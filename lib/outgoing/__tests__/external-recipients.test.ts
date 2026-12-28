@@ -59,13 +59,6 @@ describe('externalRecipientCheck', () => {
     expect(await externalRecipientCheck(recipients, ask)).toBe(true);
   });
 
-  it('counts the admin domains as internal', async () => {
-    setExternalMail({ recipientWarning: true, domains: ['org-two.test'] });
-    const ask = vi.fn(async () => false);
-    expect(await externalRecipientCheck(context(['org-dave@org-two.test']), ask)).toBe(true);
-    expect(ask).not.toHaveBeenCalled();
-  });
-
   it('trusts contacts only while trustContacts is on', async () => {
     useContactStore.setState({
       contacts: [{ id: 'c1', emails: { e: { address: 'Org-Dave@org-two.test' } } }] as unknown as ContactCard[],

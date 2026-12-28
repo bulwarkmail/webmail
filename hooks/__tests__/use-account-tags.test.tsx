@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { KEYWORD_PALETTE } from '@/stores/settings-keywords';
 import { useSettingsStore } from '@/stores/settings-store';
 import { resetSharedTags, sharedTagsKey, useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
+import { useEmailStore } from '@/stores/email-store';
 
 // A message in a group account shows the group's shared tag names and
 // colours; everywhere else, and wherever the shared ones aren't known, the
@@ -45,20 +46,8 @@ describe('tag names and colours per account', () => {
     expect(screen.getByText('My urgent')).toBeInTheDocument();
   });
 
-  it('keeps the own tags in a group account whose server keeps no metadata', () => {
-    setEntry(TEAM, { status: 'unsupported' });
-    badge('urgent', TEAM);
-    expect(screen.getByText('My urgent')).toBeInTheDocument();
-  });
-
   it('keeps the own tags while the shared ones couldn\'t be read', () => {
     setEntry(TEAM, { status: 'unavailable', tags: [{ id: 'urgent', label: 'Stale', color: 'red' }] });
-    badge('urgent', TEAM);
-    expect(screen.getByText('My urgent')).toBeInTheDocument();
-  });
-
-  it('keeps the own tags in a mailbox a person shared', () => {
-    setEntry(TEAM, { status: 'personal' });
     badge('urgent', TEAM);
     expect(screen.getByText('My urgent')).toBeInTheDocument();
   });
@@ -123,11 +112,11 @@ describe('tagScopeOf', () => {
   });
 
   it('names the group account of a message reached through a login', () => {
-    expect(tagScopeOf({ sourceClientAccountId: 'login-1', sourceAccountId: 'team' })).toEqual(TEAM);
+    expect(tagScopeOf(useEmailStore.getState, { sourceClientAccountId: 'login-1', sourceAccountId: 'team' })).toEqual(TEAM);
   });
 
   it('is null for a message in the login\'s own account', () => {
-    expect(tagScopeOf({ sourceClientAccountId: 'login-1', sourceAccountId: 'me' })).toBeNull();
-    expect(tagScopeOf(null)).toBeNull();
+    expect(tagScopeOf(useEmailStore.getState, { sourceClientAccountId: 'login-1', sourceAccountId: 'me' })).toBeNull();
+    expect(tagScopeOf(useEmailStore.getState, null)).toBeNull();
   });
 });

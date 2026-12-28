@@ -26,7 +26,6 @@ export interface UseGlobalSearchOptions {
   remoteLimit: number;
   /** Delay before the server pass; the local pass runs immediately. */
   debounceMs?: number;
-  enabled?: boolean;
   /** Injection point for tests. */
   providers?: readonly SearchProvider[];
   accounts?: () => SearchAccount[];
@@ -37,13 +36,8 @@ export interface UseGlobalSearchResult {
   outcome: SearchOutcome;
   /** Any kind still waiting on a server response. */
   isSearching: boolean;
-  /** True when the query has nothing to search for (empty, or operators only with no server-side meaning). */
-  isEmpty: boolean;
-  /** Re-run the server pass now (Enter in the palette, refresh in the tab). */
-  rerun: () => void;
   /** Mail pagination for the search tab: fetches the next page and appends. */
   loadMoreMail: () => void;
-  mailLimit: number;
 }
 
 /**
@@ -56,7 +50,7 @@ export interface UseGlobalSearchResult {
 export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearchResult {
   const {
     query, scope, accountId, localLimit, remoteLimit,
-    debounceMs = 300, enabled = true,
+    debounceMs = 300,
     providers = GLOBAL_SEARCH_PROVIDERS,
     accounts: accountsSource = getSearchAccounts,
   } = options;
@@ -67,8 +61,10 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
   }, [query, scope]);
 
   const [outcome, setOutcome] = useState<SearchOutcome>(emptyOutcome);
-  const [mailLimit, setMailLimit] = useState(remoteLimit);
-  const [runToken, setRunToken] = useState(0);
+  // How far "Load more" got, for this search only: another one starts at the normal limit.
+  const searchKey = JSON.stringify([query, scope, accountId, remoteLimit]);
+  const [raised, setRaised] = useState({ searchKey, limit: remoteLimit });
+  const mailLimit = raised.searchKey === searchKey ? raised.limit : remoteLimit;
   const searchIdRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
   const outcomeRef = useRef(outcome);
@@ -81,17 +77,13 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
 
   const hasAnything = parsed.terms.length > 0
     || (['mail', 'contacts', 'calendar', 'files'] as SearchKind[]).some((kind) => hasRemoteQuery(parsed, kind));
+  // Nothing to search for: empty, or operators only with no server-side meaning.
   const isEmpty = !hasAnything;
-
-  // Reset pagination whenever the query itself changes.
-  useEffect(() => {
-    setMailLimit(remoteLimit);
-  }, [query, scope, accountId, remoteLimit]);
 
   useEffect(() => {
     controllerRef.current?.abort();
     const searchId = ++searchIdRef.current;
-    if (!enabled || isEmpty) {
+    if (isEmpty) {
       setOutcome(emptyOutcome());
       return;
     }
@@ -135,15 +127,13 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
       clearTimeout(timer);
       controller.abort();
     };
-    // `mailLimit` intentionally drives re-runs through loadMoreMail (rerun via runToken).
+    // `mailLimit` intentionally drives re-runs through loadMoreMail.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parsed, enabled, isEmpty, resolveAccounts, providers, localLimit, remoteLimit, debounceMs, runToken]);
-
-  const rerun = useCallback(() => setRunToken((n) => n + 1), []);
+  }, [parsed, isEmpty, resolveAccounts, providers, localLimit, remoteLimit, debounceMs]);
 
   const loadMoreMail = useCallback(() => {
     const nextLimit = mailLimit + remoteLimit;
-    setMailLimit(nextLimit);
+    setRaised({ searchKey, limit: nextLimit });
     const controller = new AbortController();
     const searchId = searchIdRef.current;
     const accounts = resolveAccounts();
@@ -165,9 +155,9 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
         });
       },
     });
-  }, [mailLimit, remoteLimit, resolveAccounts, providers, parsed, localLimit]);
+  }, [searchKey, mailLimit, remoteLimit, resolveAccounts, providers, parsed, localLimit]);
 
   const isSearching = Object.values(outcome.status).some((s) => s.status === 'loading');
 
-  return { parsed, outcome, isSearching, isEmpty, rerun, loadMoreMail, mailLimit };
+  return { parsed, outcome, isSearching, loadMoreMail };
 }

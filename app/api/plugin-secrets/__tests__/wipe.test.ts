@@ -12,13 +12,12 @@ const deleted = vi.hoisted(() => [] as unknown[]);
 const session = vi.hoisted(() => ({ signedIn: false }));
 vi.mock('@/lib/stalwart/credentials', () => ({
   getStalwartCredentials: async () => (session.signedIn ? { accountName: 'me@example.org', serverUrl: 'https://mail.example.org', authHeader: 'x' } : null),
+  getLiveStalwartCredentials: async () => (session.signedIn ? { accountName: 'me@example.org', serverUrl: 'https://mail.example.org', authHeader: 'x' } : null),
 }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: { ensureLoaded: async () => {}, get: () => undefined, getPolicy: () => ({ features: { pluginsEnabled: true } }) },
 }));
-vi.mock('@/lib/plugin-secrets/known-plugins', () => ({
-  declaredUserCredential: async () => ({ inject: { type: 'bearer' } }),
-}));
+vi.mock('@/lib/plugin-secrets/known-plugins', () => ({}));
 vi.mock('@/lib/plugin-secrets/proxy', () => ({
   adminCredentialOrigins: async () => [],
   adminCredentialStatus: async () => [],

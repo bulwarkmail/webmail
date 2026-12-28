@@ -38,7 +38,9 @@ export function useUndoShortcut({ enabled, signedIn }: { enabled: boolean; signe
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!isUndoKey(e, useSettingsStore.getState().singleKeyShortcuts)) return;
+      const { singleKeyShortcuts, keySet } = useSettingsStore.getState();
+      // `z` alone is Bulwark's; Thunderbird has Ctrl+Z only.
+      if (!isUndoKey(e, singleKeyShortcuts && keySet !== "thunderbird")) return;
       e.preventDefault();
       if (!undoLatest()) toast.info(t("nothing_to_undo"));
     };

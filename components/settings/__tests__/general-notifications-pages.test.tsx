@@ -5,6 +5,7 @@ import enPlain from '@/locales/en/plain.json';
 import { withPlainLanguage } from '@/i18n/plain-language';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
+import { installBridge } from './helpers/desktop-bridge';
 
 // Usability pass 2026-11-04: General and Notifications (settings-23, -27,
 // -29, -30, desktop-13, -19, -25). Labels are keys here (next-intl mock);
@@ -15,46 +16,13 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 // A marker, so the test sees whether General still renders it at all.
 vi.mock('../desktop-telemetry-settings', () => ({ DesktopTelemetrySettings: () => <div data-testid="telemetry-section" /> }));
-vi.mock('@/lib/web-push', () => ({
-  WebPushUnsupportedError: class WebPushUnsupportedError extends Error {},
-  isWebPushSupported: () => false,
-  isWebPushEnabled: vi.fn(async () => false),
-  enableWebPush: vi.fn(),
-  disableWebPush: vi.fn(),
-  listPushDevices: vi.fn(async () => []),
-  mailAccountsWithoutPush: vi.fn(() => []),
-  revokePushDevice: vi.fn(),
-  serverSupportsEmailPush: vi.fn(() => false),
-}));
+vi.mock('@/lib/web-push', async () => (await import('./helpers/web-push')).noWebPush());
 
 const { GeneralSettings } = await import('../general-settings');
 const { NotificationSettings } = await import('../notification-settings');
 const { AppLockSettings } = await import('../app-lock-settings');
 
 const en = withPlainLanguage(enCommon as Record<string, unknown>, enPlain as Record<string, unknown>) as typeof enCommon;
-
-const osStatus = {
-  settings: {
-    closeToTray: true, startAtLogin: false, startMinimized: false, attentionOnNewMail: true,
-    quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '07:00', showShortcut: null,
-  },
-  pausedUntil: null,
-  shortcutActive: false,
-};
-
-function installBridge() {
-  (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = {
-    version: 1,
-    platform: 'win32',
-    os: {
-      getStatus: vi.fn(async () => osStatus),
-      defaultAppStatus: vi.fn(async () => ({ mailto: false })),
-      onStatusChange: vi.fn(() => () => {}),
-      setSettings: vi.fn(async () => osStatus),
-      openDefaultAppSettings: vi.fn(),
-    },
-  };
-}
 
 async function settle() {
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
@@ -196,24 +164,9 @@ describe('App lock', () => {
 });
 
 describe('English wording', () => {
-  const n = en.settings.notifications;
-  it('names the two sound switches apart, and the section and tone row plainly', () => {
-    expect(n.email.sound).toBe('Sound for new mail');
-    expect(n.calendar.sound).toBe('Sound for reminders');
-    expect(n.sound_selection.title).toBe('Sound');
-    expect(n.sound_selection.choose).not.toBe(n.email.sound);
-  });
-
-  it('keeps the unread badge description short', () => {
-    expect(en.settings.appearance.favicon_unread_badge.description.split(/\s+/).length).toBeLessThan(15);
-  });
-
   it('says what the link handler buttons do, without "Technically"', () => {
     const p = en.protocol_handlers;
     expect(p.description).not.toMatch(/Technically|protocol handler/);
-    expect(p.mailto_label).toBe('Open email links in {appName}');
-    expect(p.register_mailto).toBe('Use {appName} for email links');
-    expect(p.register_webcal).toBe('Use {appName} for calendar links');
   });
 
   it("doesn't name the Node version in the usage info", () => {

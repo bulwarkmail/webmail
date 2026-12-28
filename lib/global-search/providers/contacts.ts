@@ -1,7 +1,8 @@
 import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser';
-import { getActiveLocalAccountId, indexAccounts } from '@/lib/global-search/accounts';
+import { indexAccounts } from '@/lib/global-search/accounts';
 import type { ContactHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
+import { useAuthStore } from '@/stores/auth-store';
 import { getContactDisplayName, getContactPrimaryEmail, useContactStore } from '@/stores/contact-store';
 import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
 
@@ -67,7 +68,7 @@ export const contactsProvider: SearchProvider = {
 
   local: (parsed: ParsedQuery, accounts: SearchAccount[], limit: number) => {
     const byId = indexAccounts(accounts);
-    const active = getActiveLocalAccountId();
+    const active = useAuthStore.getState().activeAccountId;
     const { contacts, addressBooks } = useContactStore.getState();
     const hits: ContactHit[] = [];
     for (const contact of contacts) {

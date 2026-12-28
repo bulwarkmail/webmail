@@ -7,9 +7,6 @@
 // others. There is no call that deletes, shares, makes a public link or
 // moves a file to another account.
 
-/** Permissions this area adds to ALL_PERMISSIONS (it uses files:read and files:write). */
-export const PERMISSIONS = [] as const;
-
 /** Flags this area adds to api.host.features (missing on older webmails: read them as `=== true`). */
 export interface AreaHostFeaturesD {
   /** api.files: the server has Files and the administrator left it on. */

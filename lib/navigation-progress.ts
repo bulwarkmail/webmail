@@ -1,3 +1,5 @@
+import { createListeners } from '@/lib/listeners';
+
 /**
  * Whether the bar at the top of the window shows that a page is loading
  * (components/layout/navigation-progress.tsx, #2196).
@@ -18,12 +20,12 @@ export const GIVE_UP_MS = 10_000;
 let shown = false;
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 function setShown(next: boolean): void {
   if (shown === next) return;
   shown = next;
-  for (const listener of listeners) listener();
+  listeners.notify();
 }
 
 /** The pathname of the page on screen; null until the first one has drawn. */
@@ -75,9 +77,4 @@ export function isNavigationProgressShown(): boolean {
   return shown;
 }
 
-export function subscribeNavigationProgress(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeNavigationProgress = listeners.subscribe;

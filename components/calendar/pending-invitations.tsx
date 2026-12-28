@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, ChevronRight } from "@/components/icons";
+import { SidebarHeading } from "@/components/layout/sidebar/sidebar-parts";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -19,6 +19,8 @@ interface PendingInvitationsProps {
   userEmailsFor: (event: CalendarEvent) => string[];
   /** Open the event, as a click on it in the grid does. */
   onOpen: (event: CalendarEvent) => void;
+  /** Its right-click menu, the event's in the grid. */
+  onContextMenu?: (e: React.MouseEvent, event: CalendarEvent) => void;
   /** Answer the invitation; resolves to whether the answer went out. */
   onRespond: (event: CalendarEvent, participantId: string, status: RsvpStatus) => Promise<boolean>;
 }
@@ -32,7 +34,7 @@ const REFRESH_DELAY_MS = 1500;
  * the sidebar, each with Accept, Maybe and Decline. Hidden while there are
  * none.
  */
-export function PendingInvitations({ userEmailsFor, onOpen, onRespond }: PendingInvitationsProps) {
+export function PendingInvitations({ userEmailsFor, onOpen, onContextMenu, onRespond }: PendingInvitationsProps) {
   const t = useTranslations("calendar_invitations");
   const tCalendar = useTranslations("calendar");
   const locale = useLocale();
@@ -110,28 +112,24 @@ export function PendingInvitations({ userEmailsFor, onOpen, onRespond }: Pending
   };
 
   return (
-    <section className="mt-4 mb-3" data-testid="pending-invitations" aria-label={t("title")}>
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        className="w-full flex items-center gap-1 ps-3 pe-3 py-1 text-start"
-      >
-        {expanded
-          ? <ChevronDown className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-          : <ChevronRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />}
-        <span className="text-xs font-medium text-muted-foreground truncate">{t("title")}</span>
-        <span className="ms-auto rounded-full bg-primary px-1.5 text-[0.625rem] font-semibold leading-4 text-primary-foreground tabular-nums" data-testid="pending-invitations-count">
-          {pending.length}
-        </span>
-      </button>
+    <section data-testid="pending-invitations" aria-label={t("title")}>
+      <SidebarHeading
+        label={t("title")}
+        expanded={expanded}
+        onToggle={() => setExpanded((v) => !v)}
+        status={(
+          <span className="ms-auto ps-2 text-xs tabular-nums text-muted-foreground" data-testid="pending-invitations-count">
+            {pending.length}
+          </span>
+        )}
+      />
       {expanded && (
         <ul className="mt-1 space-y-1 px-2 max-h-80 overflow-y-auto">
           {pending.map((event) => {
             const summary = formatEventSummary(event);
             const organizer = eventOrganizer(event);
             return (
-              <li key={event.uid || event.id} className="rounded-md px-1 py-1.5 hover:bg-muted/50" data-testid="pending-invitation">
+              <li key={event.uid || event.id} data-menu-row="" onContextMenu={onContextMenu ? (e) => onContextMenu(e, event) : undefined} className="rounded-md px-1 py-1.5 hover:bg-muted/50" data-testid="pending-invitation">
                 <button type="button" onClick={() => onOpen(event)} className="block w-full min-w-0 text-start">
                   <span className="block truncate text-sm font-medium text-foreground">{event.title || tCalendar("events.no_title")}</span>
                   {summary.start && (

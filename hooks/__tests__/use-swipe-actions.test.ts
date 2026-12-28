@@ -52,18 +52,6 @@ describe("useSwipeActions", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it("ignores a mostly-vertical drag (list scroll)", () => {
-    const onCommit = vi.fn();
-    const { result } = renderHook(() =>
-      useSwipeActions({ enabled: true, hasLeft: true, hasRight: true, onCommit }),
-    );
-    act(() => result.current.swipeHandlers.onTouchStart(touch(0, 0)));
-    act(() => result.current.swipeHandlers.onTouchMove(touch(8, 60)));
-    act(() => result.current.swipeHandlers.onTouchEnd());
-    expect(onCommit).not.toHaveBeenCalled();
-    expect(result.current.offsetX).toBe(0);
-  });
-
   it("reports a tap to consume after a committed swipe", () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() =>

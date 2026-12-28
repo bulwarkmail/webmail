@@ -22,6 +22,7 @@ import { validateAnnotations, readCheckResult, MAX_ANNOTATIONS, type Annotation 
 import { OBJECT_CHAR, type Segment } from './segments';
 import type { CheckerSpec } from '@/lib/plugin-sandbox/checkers';
 import { errorMessage } from '@/lib/error-message';
+import { withTimeout } from '@/lib/timeout';
 
 export const CHECK_TIMEOUT_MS = 15_000;
 export const MAX_CHARS = 20_000;
@@ -114,6 +115,8 @@ export class CheckSession {
     // An answer still on its way is dropped when it lands.
     this.lastApplied = this.seq;
     this.issued.clear();
+    // The answers go, so every paragraph needs a check again.
+    this.sent.clear();
     const had = this.annotations.size > 0 || this.status !== 'off';
     this.annotations.clear();
     this.status = 'off';
@@ -177,8 +180,13 @@ export class CheckSession {
 
   /** An answer for `revision`; returns how many annotations were kept. */
   apply(revision: string, raw: unknown): number {
+    return this.use(revision, raw) ?? 0;
+  }
+
+  /** apply(), with null for an answer that was dropped (stale or switched off). */
+  private use(revision: string, raw: unknown): number | null {
     const issued = this.issued.get(revision);
-    if (this.disposed || !issued || issued.n < this.lastApplied || !this.deps.allowed()) return 0;
+    if (this.disposed || !issued || issued.n < this.lastApplied || !this.deps.allowed()) return null;
     this.lastApplied = issued.n;
     const { annotations } = validateAnnotations(raw, issued.texts, this.deps.spec().kinds);
     const bySegment = new Map<string, Annotation[]>();
@@ -238,7 +246,9 @@ export class CheckSession {
     if (this.prune(segments)) this.deps.onChange();
     const fresh = segments.filter((s) => !this.sent.has(s.id));
     if (!full && fresh.length === 0) {
-      if (this.status === 'idle' || this.status === 'off') { this.status = 'ok'; this.deps.onChange(); }
+      // Also when the text is back to what was checked: what was found applies again.
+      if (this.status === 'idle' || this.status === 'off') this.status = 'ok';
+      this.deps.onChange();
       return;
     }
     if (!this.withinRate(now)) { this.schedule('now'); return; }
@@ -269,7 +279,7 @@ export class CheckSession {
     let result: unknown;
     let failed: string | null = null;
     try {
-      result = await withTimeout(this.deps.send(request), this.deps.timeoutMs ?? CHECK_TIMEOUT_MS);
+      result = await withTimeout(this.deps.send(request), this.deps.timeoutMs ?? CHECK_TIMEOUT_MS, () => new Error('the checker took too long'));
     } catch (err) {
       failed = errorMessage(err);
     }
@@ -280,10 +290,12 @@ export class CheckSession {
     } else {
       const outcome = readCheckResult(result);
       if (outcome.status === 'ok') {
-        for (const s of chunk) this.sent.add(s.id);
-        if (!this.apply(revision, outcome.annotations)) {
-          // Dropped (stale or switched off); the status still moves on.
-          if (this.status === 'checking') { this.status = 'ok'; this.deps.onChange(); }
+        if (this.use(revision, outcome.annotations) !== null) {
+          for (const s of chunk) this.sent.add(s.id);
+        } else if (this.status === 'checking') {
+          // Dropped; the status still moves on.
+          this.status = 'ok';
+          this.deps.onChange();
         }
       } else {
         this.fail(outcome.status, outcome.message, outcome.retryAfterMs ?? (outcome.status === 'paused' ? DEFAULT_PAUSE_MS : RETRY_AFTER_FAILURE_MS), full);
@@ -304,11 +316,4 @@ export class CheckSession {
     if (wasFull) this.sentEpoch = -1;
     this.deps.onChange();
   }
-}
-
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('the checker took too long')), ms);
-    p.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
-  });
 }

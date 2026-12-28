@@ -4,6 +4,7 @@ import { getStore } from '@/lib/shared-store';
 import { jsonStateDoc, stateCollection } from '@/lib/server/json-state-doc';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { DEFAULT_LICENSE_SERVER, type LicenseStateFile, type SyncSetting } from './types';
+import { envFlag } from '@/lib/env-flag';
 
 function getDir(): string {
   return process.env.LICENSE_DATA_DIR || path.join(process.cwd(), 'data', 'license');
@@ -71,9 +72,7 @@ export function licenseServerUrl(): string {
 }
 
 function envSync(): SyncSetting | null {
-  const v = (process.env.BULWARK_LICENSE_SYNC ?? '').toLowerCase();
-  if (v === 'off' || v === 'false' || v === '0' || v === 'no') return 'off';
-  return null;
+  return envFlag('BULWARK_LICENSE_SYNC') === false ? 'off' : null;
 }
 
 export type SyncSource = 'no-third-party' | 'env' | 'file';

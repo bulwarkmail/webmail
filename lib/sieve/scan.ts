@@ -10,6 +10,7 @@
  * So markers are only looked for in the comments `topLevelCommentLines`
  * finds.
  */
+import { unescapeSieveString } from '@/lib/sieve/strings';
 
 /** Past a quoted string that starts at `i` (on its opening quote). */
 export function skipStringLit(s: string, i: number): number {
@@ -52,6 +53,39 @@ export function startsMultiLineString(s: string, i: number): boolean {
   return (s[i] === 't' || s[i] === 'T') &&
     s.slice(i, i + 5).toLowerCase() === 'text:' &&
     !/\w/.test(s[i - 1] ?? '');
+}
+
+/** Past the quoted string, `text:` string or comment that starts at `i`; `i` itself when none does. */
+export function skipToken(s: string, i: number): number {
+  const c = s[i];
+  if (c === '"') return skipStringLit(s, i);
+  if (c === '#') return skipHashComment(s, i);
+  if (c === '/' && s[i + 1] === '*') return skipBlockComment(s, i);
+  return startsMultiLineString(s, i) ? skipMultiLineString(s, i) : i;
+}
+
+/**
+ * The values of the strings in `s`, in order: quoted ones and `text:` ones.
+ * Those in comments don't count, nor one that never ends.
+ */
+export function stringValues(s: string): string[] {
+  const values: string[] = [];
+  let i = 0;
+  while (i < s.length) {
+    const end = skipToken(s, i);
+    if (end === i) { i++; continue; }
+    if (s[i] === '"') {
+      const quoted = /^"((?:[^"\\]|\\[\s\S])*)"$/.exec(s.slice(i, end));
+      if (quoted) values.push(unescapeSieveString(quoted[1]));
+    } else if (s[i] !== '#' && s[i] !== '/') {
+      // The lines between the tag's own and the lone ".", a dot doubled at
+      // the start of a line being one (RFC 5228 2.4.2).
+      const text = /^((?:[\s\S]*\n)?)\.\r?\n?$/.exec(s.slice(pastLine(s, i), end));
+      if (text) values.push(text[1].replace(/^\.\./gm, '.'));
+    }
+    i = end;
+  }
+  return values;
 }
 
 /**

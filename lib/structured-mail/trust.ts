@@ -82,7 +82,7 @@ const LINE_BREAK_RE = /\r\n?|\n/;
  */
 function htmlToLines(html: string): string {
   return html
-    .replace(/<(script|style)\b[^<>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, ' ')
+    .replace(/<(script|style)(?=[\t\n\f\r />])[^<>]*>[\s\S]*?(?:<\/\1[\t\n\f\r /]*>|$)/gi, ' ')
     .replace(/<(?:br|\/p|\/div|\/tr|\/li|\/h\d|\/td)\b[^<>]*>/gi, '\n')
     .replace(/<[^<>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ');

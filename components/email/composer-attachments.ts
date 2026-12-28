@@ -34,6 +34,8 @@ export type ComposerAttachment = {
    */
   progress?: number;
   error?: boolean;
+  /** The server won't take it: a plugin may still put it somewhere else and leave a link. */
+  tooLarge?: 'file' | 'total';
   abortController?: AbortController;
   // Carried through for parts hydrated from an existing draft so inline
   // (cid-referenced) parts survive a save/send round-trip intact.
@@ -175,15 +177,15 @@ export function attachmentBlobKey({ sourceAccountId, sourceJmapAccountId, blobId
  * Those of `items` that still fit in the server's limit per message
  * (maxSizeAttachmentsPerEmail) next to what is attached, in order; one that
  * doesn't fit is left out and the next ones are tried. All of them without
- * a limit (0).
+ * a limit (0). A file on its way elsewhere (tooLarge) takes no room.
  */
 export function fitWithinTotal<T extends { size: number }>(
   items: T[],
-  attached: readonly { size: number }[],
+  attached: readonly { size: number; tooLarge?: ComposerAttachment['tooLarge'] }[],
   maxTotal: number,
 ): T[] {
   if (maxTotal <= 0) return items;
-  let total = attached.reduce((sum, att) => sum + (att.size || 0), 0);
+  let total = attached.reduce((sum, att) => sum + (att.tooLarge ? 0 : att.size || 0), 0);
   return items.filter((item) => {
     if (total + item.size > maxTotal) return false;
     total += item.size;

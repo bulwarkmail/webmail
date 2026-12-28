@@ -71,9 +71,17 @@ describe('collectSentRecipients', () => {
 
     expect(created).toEqual([{
       addressBookIds: { collected: true },
-      name: { full: 'Nora Neu' },
+      name: { components: [{ kind: 'given', value: 'Nora' }, { kind: 'surname', value: 'Neu' }], isOrdered: true, full: 'Nora Neu' },
       emails: { email: { address: 'nora@new.example' } },
     }]);
+  });
+
+  it('names a card after the address when the recipient has no name (#2578)', async () => {
+    const { client, created } = serverWith([collectedBook]);
+
+    await useContactStore.getState().collectSentRecipients(client, [{ email: 'info@new.example' }]);
+
+    expect(created[0].name).toEqual({ components: [{ kind: 'given', value: 'info@new.example' }], isOrdered: true, full: 'info@new.example' });
   });
 
   it('creates the book once, and files an address once, when two sends overlap', async () => {
@@ -88,16 +96,6 @@ describe('collectSentRecipients', () => {
     expect(client.createAddressBook).toHaveBeenCalledWith('Collected Addresses');
     expect(created).toHaveLength(1);
     expect(created[0].addressBookIds).toEqual({ 'new-book': true });
-  });
-
-  it('files nothing with the setting off', async () => {
-    const { client, created } = serverWith([collectedBook]);
-    useSettingsStore.setState({ collectRecipientAddresses: false });
-
-    await useContactStore.getState().collectSentRecipients(client, [{ name: 'Nora', email: 'nora@new.example' }]);
-
-    expect(client.getAddressBooks).not.toHaveBeenCalled();
-    expect(created).toEqual([]);
   });
 
   it('files nothing until the user turns the setting on', async () => {

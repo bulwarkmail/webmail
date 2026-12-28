@@ -44,10 +44,6 @@ describe('a redirected session request', () => {
       fetchSpy = vi.spyOn(globalThis, 'fetch');
     });
 
-    afterEach(() => {
-      fetchSpy.mockRestore();
-    });
-
     it('re-fetches the redirected session URL with credentials after a 401', async () => {
       fetchSpy.mockImplementation(async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : input.toString();
@@ -68,6 +64,20 @@ describe('a redirected session request', () => {
       expect(sessionCall).toBeDefined();
       const headers = (sessionCall![1] as RequestInit).headers as Record<string, string>;
       expect(headers.Authorization).toMatch(/^Basic /);
+    });
+
+    it('gives up when the direct request gets no answer', async () => {
+      vi.useFakeTimers();
+      try {
+        fetchSpy.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => String(input) === WELL_KNOWN
+          ? Promise.resolve(response(401, {}, { redirected: true, url: SESSION_URL }))
+          : new Promise((_resolve, reject) => { init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)); }));
+        const failed = expect(new JMAPClient('https://mail.example.com', 'test@example.com', 'secret').connect()).rejects.toThrow();
+        await vi.advanceTimersByTimeAsync(120_000);
+        await failed;
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('still fails when the direct request is rejected as well', async () => {
@@ -112,10 +122,6 @@ describe('the session object', () => {
       headers: { 'Content-Type': 'application/json' },
     })));
   }
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
 
   describe('signing in with a session of the wrong shape', () => {
     it.each([

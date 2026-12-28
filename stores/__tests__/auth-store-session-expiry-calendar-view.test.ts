@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as browserNavigation from '@/lib/browser-navigation';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
-import { readCalendarView, setCalendarViewAside, useCalendarStore } from '../calendar-store';
+import { useCalendarStore } from '../calendar-store';
+import { readCalendarView, setCalendarViewAside } from '../calendar/persisted-cleanup';
 
 // #1790: a refused token refresh signs out with keepLocalData, and the SSO
 // sign-in that follows brings the same account back. Its calendar view has to
@@ -70,6 +71,17 @@ describe('calendar view across a sign-out that keeps the local data', () => {
     expect(calendarView()).toEqual(CHOSEN);
     expect(useCalendarStore.getState().selectedDate.getTime()).toBe(date.getTime());
     expect(localStorage.getItem('calendar-kept-view')).toBeNull();
+  });
+
+  it.each(['team-week', 'team-month'] as const)('comes back in the %s view', async (viewMode) => {
+    const account = await signIn();
+    useCalendarStore.setState({ viewMode });
+    setCalendarViewAside(readCalendarView(account));
+    useCalendarStore.setState({ viewMode: 'month' });
+
+    await signIn();
+
+    expect(calendarView().viewMode).toBe(viewMode);
   });
 
   it('is cleared as before by a sign-out the user asked for', async () => {

@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { SESSION_COOKIE_MAX_AGE, sessionCookieName } from '@/lib/auth/session-cookie';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { sessionCookieName } from '@/lib/auth/session-cookie';
+import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearStalwartAuthContextInStore } from '@/lib/stalwart/auth-context';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { clearPairReauthInStore } from '@/lib/auth/pair-reauth';
 import { revokeWopiTokens } from '@/lib/wopi/revocation';
+import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { readImpersonationConfig } from '@/lib/impersonation/master-config';
 import { IMPERSONATION_MARKER_COOKIE } from '@/lib/impersonation/marker-cookie';
 import { revokeImpersonationGrant } from '@/lib/impersonation/revoke-grant';
@@ -19,6 +20,7 @@ import {
   peekRestore,
   takeRestore,
 } from '@/lib/impersonation/restore';
+import { isRecord } from '@/lib/is-record';
 
 export const runtime = 'nodejs';
 
@@ -54,8 +56,7 @@ export async function GET() {
 
 /** The account list as the page persisted it: an object with an `accounts` array. */
 function isRegistry(value: unknown): value is { accounts: unknown[] } {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-    && Array.isArray((value as { accounts?: unknown }).accounts);
+  return isRecord(value) && Array.isArray(value.accounts);
 }
 
 export async function PUT(request: NextRequest) {
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
 
   // End the target session the way signing out of slot 0 does.
   await revokeWopiTokens(cookieStore, 0);
+  await endAdminSessionOfLogins(request, [0], 'support_session');
   cookieStore.delete(sessionCookieName(0));
   clearStalwartAuthContextInStore(cookieStore, 0);
   await revokeImpersonationGrant(cookieStore);
@@ -124,7 +126,7 @@ export async function POST(request: NextRequest) {
     cookieStore.set(
       sessionCookieName(0),
       record.session,
-      record.remembered === true ? { ...getCookieOptions(), maxAge: SESSION_COOKIE_MAX_AGE } : getSignInCookieOptions(false),
+      getSignInCookieOptions(record.remembered === true),
     );
   }
 

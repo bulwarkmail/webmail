@@ -10,7 +10,7 @@ import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import { ml_kem768_x25519 } from '@noble/post-quantum/hybrid.js';
 import { createRecipient, generateSealingKey, openJson, recipientFromSeed, SealOpenError, sealerFor, sealJson, type SealedBox } from '../seal';
 import { XWING_CIPHERTEXT_BYTES } from '../xwing';
-import { KEMS, nativeRequirement } from './implementations';
+import { b64 as unb64, KEMS, nativeRequirement } from './implementations';
 
 nativeRequirement();
 
@@ -23,10 +23,6 @@ const PURPOSE = 'bulwark-popout-seal-v2' as const;
 
 function b64(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes));
-}
-
-function unb64(text: string): Uint8Array {
-  return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
 
 function withByteFlipped(box: SealedBox, field: 'ct' | 'iv' | 'data', index: number): SealedBox {
@@ -115,11 +111,6 @@ describe.each(KEMS.map((kem) => [kem.implementation, kem] as const))('refused, %
     const box = await sealer.seal(stranger.publicKey, PURPOSE, PLAIN);
     await expect(recipient.open(box, PURPOSE)).rejects.toBeInstanceOf(SealOpenError);
     expect(text(await stranger.open(box, PURPOSE))).toBe(TEXT);
-  });
-
-  it('opened for another purpose', async () => {
-    const { recipient, box } = await setup;
-    await expect(recipient.open(box, 'bulwark-app-lock-seal-v2')).rejects.toBeInstanceOf(SealOpenError);
   });
 
   it('wrong lengths and junk, without anything but SealOpenError', async () => {

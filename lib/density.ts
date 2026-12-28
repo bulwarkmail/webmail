@@ -29,6 +29,8 @@ const REGULAR_DENSITY: DensityVars = {
   '--density-header-py': '12px',
   '--density-card-p': '16px',
   '--density-sidebar-py': '4px',
+  '--list-table-row': '34px',
+  '--list-card-row': '64px',
 };
 
 export const DEFAULT_DENSITY: Record<Density, DensityVars> = {
@@ -39,6 +41,8 @@ export const DEFAULT_DENSITY: Record<Density, DensityVars> = {
     '--density-header-py': '4px',
     '--density-card-p': '8px',
     '--density-sidebar-py': '0px',
+    '--list-table-row': '22px',
+    '--list-card-row': '44px',
   },
   compact: {
     '--list-item-height': 'auto',
@@ -47,6 +51,8 @@ export const DEFAULT_DENSITY: Record<Density, DensityVars> = {
     '--density-header-py': '6px',
     '--density-card-p': '10px',
     '--density-sidebar-py': '1px',
+    '--list-table-row': '26px',
+    '--list-card-row': '52px',
   },
   regular: REGULAR_DENSITY,
   'regular-no-avatars': { ...REGULAR_DENSITY },
@@ -57,6 +63,8 @@ export const DEFAULT_DENSITY: Record<Density, DensityVars> = {
     '--density-header-py': '16px',
     '--density-card-p': '20px',
     '--density-sidebar-py': '6px',
+    '--list-table-row': '42px',
+    '--list-card-row': '80px',
   },
 };
 

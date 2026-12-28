@@ -37,45 +37,23 @@ describe('monthRowHeight', () => {
 });
 
 describe('fitMonthWeek', () => {
-  it('shows a full day whole and cuts only the fuller one', () => {
-    // Monday has three events, Tuesday two, room for two rows.
-    const segments = [
-      { startIndex: 0, span: 1, row: 0 }, { startIndex: 0, span: 1, row: 1 }, { startIndex: 0, span: 1, row: 2 },
-      { startIndex: 1, span: 1, row: 0 }, { startIndex: 1, span: 1, row: 1 },
-    ];
-    const rows = [3, 2, 0, 0, 0, 0, 0];
-    const { limits, hidden } = fitMonthWeek(segments, rows, [0, 0, 0, 0, 0, 0, 0], 2);
-    expect(limits.slice(0, 2)).toEqual([1, 2]);
-    expect(hidden.slice(0, 2)).toEqual([2, 0]);
-  });
-
   it('counts an event over several days as more where it doesn\'t fit', () => {
     // A two-day event in row 1 over Monday (full) and Tuesday.
     const segments = [
       { startIndex: 0, span: 1, row: 0 }, { startIndex: 0, span: 1, row: 2 },
       { startIndex: 0, span: 2, row: 1 },
     ];
-    const { limits, hidden, isShown } = fitMonthWeek(segments, [3, 2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], 2);
+    const { hidden, isShown } = fitMonthWeek(segments, [3, 2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], 1);
     expect(isShown(segments[2])).toBe(false);
     expect(hidden.slice(0, 2)).toEqual([2, 1]);
-    expect(limits[1]).toBe(1);
   });
 
   it('keeps the one row for an entry when the link goes beside the date', () => {
     const segments = [{ startIndex: 2, span: 1, row: 0 }, { startIndex: 2, span: 1, row: 1 }];
-    const { limits, hidden, isShown } = fitMonthWeek(segments, [0, 0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], 1, true);
+    const { limits, hidden, isShown } = fitMonthWeek(segments, [0, 0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], 1);
     expect(limits[2]).toBe(1);
     expect(hidden[2]).toBe(1);
     expect(isShown(segments[0])).toBe(true);
-  });
-
-  it('shows "+n more" alone where only one row fits', () => {
-    const segments = [{ startIndex: 2, span: 1, row: 0 }, { startIndex: 2, span: 1, row: 1 }, { startIndex: 3, span: 1, row: 0 }];
-    const { limits, hidden } = fitMonthWeek(segments, [0, 0, 2, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], 1);
-    expect(limits[2]).toBe(0);
-    expect(hidden[2]).toBe(2);
-    expect(limits[3]).toBe(1);
-    expect(hidden[3]).toBe(0);
   });
 });
 

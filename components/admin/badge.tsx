@@ -25,7 +25,7 @@ export function Badge({ tone = 'muted', icon, children, title, className }: Badg
   return (
     <span
       title={title}
-      className={cn('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.6875rem] font-medium leading-4 whitespace-nowrap', TONES[tone], className)}
+      className={cn('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs font-medium leading-4 whitespace-nowrap', TONES[tone], className)}
     >
       {icon}
       {children}

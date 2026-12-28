@@ -8,7 +8,7 @@ const targets = new Map<string, QuickRuleTarget | null>();
 const spamBypassIds = new Set<string>();
 
 vi.mock('@/lib/filters/quick-rule-target', () => ({
-  resolveQuickRuleTarget: (email: Email) => targets.get(email.id) ?? null,
+  resolveQuickRuleTarget: (_view: unknown, email: Email) => targets.get(email.id) ?? null,
   getOwnAddresses: () => new Set(['me@example.org']),
   getRuleAccountAddresses: () => ({ own: new Set(['me@example.org']), main: new Set(['me@example.org']) }),
   knownListId: () => null,
@@ -200,7 +200,6 @@ describe('Rules entry of the message menu', () => {
     const rows = screen.getAllByTestId(/^rules:move_sender:/).map((el) => el.getAttribute('data-testid'));
     expect(rows).toEqual(['rules:move_sender:inbox', 'rules:move_sender:trash', 'rules:move_sender:shared', 'rules:move_sender:alpha', 'rules:move_sender:zeta', 'rules:move_sender:new-folder']);
     expect(screen.getByTestId('rules:move_sender:shared')).toBeDisabled();
-    expect(screen.getByTestId('rules:move_sender:shared').closest('[data-native-submenu]')).not.toBeNull();
   });
 
   it('draws Junk with the Junk icon in the folder list, as the sidebar does', () => {

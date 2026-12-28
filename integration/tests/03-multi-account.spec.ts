@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS } from './helpers/config';
-import { sendMail } from './helpers/smtp';
+import { sendToSelf } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
@@ -13,6 +13,7 @@ import {
   folderRow,
   expectFolderUnread,
   expectFolderCountsSynced,
+  subj,
 } from './helpers/app';
 
 /**
@@ -23,13 +24,6 @@ import {
  * (or not updating when a background account receives mail).
  */
 const { alice, bob } = ACCOUNTS;
-
-let seq = 0;
-const subj = (l: string) => `IT ${l} ${Date.now()}-${seq++}`;
-
-async function send(to: typeof alice, subject: string) {
-  await sendMail({ from: to.email, authPass: to.password, to: to.email, subject, body: 'x' });
-}
 
 test.describe('Multi-account sync', () => {
   test.beforeEach(async () => {
@@ -100,9 +94,9 @@ test.describe('Multi-account sync', () => {
 
   test('both accounts connect and their Inbox counters stay isolated', async ({ page }) => {
     // Pre-seed: two unread for alice, one for bob.
-    await send(alice, subj('iso-a1'));
-    await send(alice, subj('iso-a2'));
-    await send(bob, subj('iso-b1'));
+    await sendToSelf(alice, subj('iso-a1'));
+    await sendToSelf(alice, subj('iso-a2'));
+    await sendToSelf(bob, subj('iso-b1'));
 
     await login(page, alice);
     // Active = alice: her own Inbox shows 2 unread.
@@ -123,8 +117,8 @@ test.describe('Multi-account sync', () => {
   });
 
   test('the cross-account Unified Inbox aggregates unread across accounts', async ({ page }) => {
-    await send(alice, subj('agg-a'));
-    await send(bob, subj('agg-b'));
+    await sendToSelf(alice, subj('agg-a'));
+    await sendToSelf(bob, subj('agg-b'));
 
     await showFolderTotals(page);
     await seedUnifiedSettings(page);
@@ -148,7 +142,7 @@ test.describe('Multi-account sync', () => {
     await expectFolderCountsSynced(page, { name: 'unified-inbox' }, { unread: 0 });
 
     // Mail lands in alice's inbox while bob is the active account.
-    await send(alice, subj('bg'));
+    await sendToSelf(alice, subj('bg'));
 
     // The unified counter reflects the background account's new mail.
     await expectFolderCountsSynced(page, { name: 'unified-inbox' }, { unread: 1 });

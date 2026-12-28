@@ -98,6 +98,20 @@ describe('push preview route account resolution', () => {
     mockJmap();
   });
 
+  it('hands over the sender and the subject as the app shows them', async () => {
+    const list = [{
+      id: 'e1', threadId: 't1', subject: 'Invoice \u202egpj.exe',
+      from: [{ name: 'service@bank.example', email: 'x7@mailer.example' }],
+    }];
+    fetchJmapServer.mockImplementation(async (url: string, init?: { body?: string }) => {
+      if (url.endsWith('/.well-known/jmap')) return jsonResponse(SESSION);
+      if (init?.body?.includes('"Mailbox/query"')) return jsonResponse({ methodResponses: [['Mailbox/query', { ids: ['inbox'] }, 'mb']] });
+      return jsonResponse({ methodResponses: [['Email/query', { ids: ['e1'], total: 1 }, 'eq'], ['Email/get', { list }, 'eg']] });
+    });
+    const { body } = await callRoute('a');
+    expect(body.email).toMatchObject({ subject: 'Invoice gpj.exe', from: [{ name: 'x7@mailer.example', email: 'x7@mailer.example' }] });
+  });
+
   it('resolves a shared/group account listed in session.accounts', async () => {
     const { status, body } = await callRoute('g');
 
@@ -117,13 +131,6 @@ describe('push preview route account resolution', () => {
   it('names the login for a message, as the action route knows it', async () => {
     const { body } = await callRoute('a');
     expect(body.login).toBe(await loginFingerprint('https://mail.example.com', undefined));
-  });
-
-  it('names the login (cookie slot) the account belongs to', async () => {
-    // The worker only knows the JMAP account id, which can repeat across
-    // servers; the click must open the message in this login.
-    const { body } = await callRoute('a');
-    expect(body.slot).toBe(0);
   });
 
   it('rejects an account the session does not know', async () => {

@@ -25,6 +25,8 @@ export class FakeJmapMail extends FakeJmap {
   readonly refuse = new Map<string, { type: string; description?: string }>();
   /** A method answered with a per-call error once. */
   readonly failNext = new Map<string, string>();
+  /** The most records one Email/set takes. */
+  maxObjectsInSet = 500;
   identityState = 0;
   nextSubmission = 1;
 
@@ -50,6 +52,13 @@ export class FakeJmapMail extends FakeJmap {
       }
     }
     return true;
+  }
+
+  protected override queryIds(args: Record<string, unknown>): string[] {
+    return [...this.emails.values()]
+      .filter((email) => this.matches(email, args.filter as Filter | undefined))
+      .sort((a, b) => Date.parse(String(b.receivedAt)) - Date.parse(String(a.receivedAt)))
+      .map((email) => email.id);
   }
 
   private applyPatch(email: FakeEmail, patch: Record<string, unknown>): void {
@@ -97,19 +106,10 @@ export class FakeJmapMail extends FakeJmap {
         };
       case 'Quota/get':
         return { accountId: args.accountId, list: quotasForUsing(this.quotas, this.using), notFound: [] };
-      case 'Email/query': {
-        const matched = [...this.emails.values()]
-          .filter((email) => this.matches(email, args.filter as Filter | undefined))
-          .sort((a, b) => Date.parse(String(b.receivedAt)) - Date.parse(String(a.receivedAt)));
-        return {
-          accountId: args.accountId,
-          queryState: this.coll.Email.state(),
-          canCalculateChanges: true,
-          ...this.pageOf(matched.map((email) => email.id), args),
-          ...(args.calculateTotal ? { total: matched.length } : {}),
-        };
-      }
       case 'Email/set': {
+        if (Object.keys(args.update ?? {}).length + ((args.destroy as string[] | undefined)?.length ?? 0) > this.maxObjectsInSet) {
+          throw Object.assign(new Error('requestTooLarge'), { jmapError: 'requestTooLarge' });
+        }
         const out: Record<string, unknown> = { accountId: args.accountId };
         if (args.update) {
           const updated: Record<string, null> = {};

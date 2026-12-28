@@ -10,12 +10,14 @@ import { emailLinkSource } from "@/stores/email/routing";
 import { appUrl, buildMailPath } from "@/lib/deep-links";
 import { eventDraftFromEmail, savePendingEventDraft } from "@/lib/event-from-mail";
 import type { Email } from "@/lib/jmap/types";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * "Create event…" on a message (#1579): the calendar's editor opens on a new
  * event filled in from it. Null where there is no calendar to put it in.
  */
 export function useCreateEventFromMail(): ((email: Email) => void) | null {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations("event_from_mail");
   const router = useRouter();
   const supportsCalendar = useCalendarStore((s) => s.supportsCalendar);
@@ -25,14 +27,14 @@ export function useCreateEventFromMail(): ((email: Email) => void) | null {
 
   const create = useCallback((email: Email) => {
     const ownEmails = [primaryIdentity?.email, ...identities.map((i) => i.email)].filter((a): a is string => Boolean(a));
-    const link = appUrl(buildMailPath({ mailboxId: null, emailId: email.id, threadId: null, ...emailLinkSource(email) }));
+    const link = appUrl(buildMailPath({ mailboxId: null, emailId: email.id, threadId: null, ...emailLinkSource(emailStore.getState, email) }));
     savePendingEventDraft(eventDraftFromEmail(email, {
       ownEmails,
       link,
       linkLine: (value) => t("link_line", { link: value }),
     }));
     router.push("/calendar");
-  }, [primaryIdentity, identities, router, t]);
+  }, [emailStore, primaryIdentity, identities, router, t]);
 
   return supportsCalendar && calendarEnabled ? create : null;
 }

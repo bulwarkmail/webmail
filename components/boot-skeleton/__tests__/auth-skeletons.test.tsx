@@ -63,7 +63,7 @@ describe('admin skeleton', () => {
     for (const name of ['Server', 'Branding', 'Users', 'Features and settings', 'Extensions', 'System', 'Audit log']) {
       expect(text).toContain(name);
     }
-    const current = [...container.querySelectorAll('.bg-accent')].map((el) => el.textContent);
+    const current = [...container.querySelectorAll('.bg-primary\\/12')].map((el) => el.textContent);
     expect(current).toEqual(['Branding']);
   });
 
@@ -73,7 +73,7 @@ describe('admin skeleton', () => {
     const container = dom(renderToString(<AdminSkeleton page={null} label="Loading" names={NAMES} />));
     expect(container.textContent).not.toContain('Overview');
     const desktop = container.querySelector('.desk\\:flex')!;
-    expect(desktop.querySelectorAll('.bg-accent')).toHaveLength(0);
+    expect(desktop.querySelectorAll('.bg-primary\\/12')).toHaveLength(0);
     expect(desktop.textContent).not.toContain(en.admin.nav.descriptions.settings);
   });
 
@@ -81,7 +81,7 @@ describe('admin skeleton', () => {
     const container = dom(renderToString(<AdminSkeleton page="branding" label="Loading" />));
     const text = container.textContent ?? '';
     for (const name of ['Server', 'Branding', 'Users', 'Audit log']) expect(text).not.toContain(name);
-    expect(container.querySelector('.bg-accent .sk-shape')).not.toBeNull();
+    expect(container.querySelector('.bg-primary\\/12 .sk-shape')).not.toBeNull();
   });
 
   it('shows the phone list at /admin and the page below it', () => {
@@ -117,14 +117,14 @@ describe('rail with the admin panel current', () => {
     const adminCircles = [...adminRail.querySelectorAll('.rounded-full.w-8.h-8')];
     expect(adminCircles).toHaveLength(2);
     expect(adminCircles[0].className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-rail-quota:block']));
-    expect(adminCircles[1].parentElement!.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-has-rail:flex']));
+    expect(adminCircles[1].closest('.items-center')!.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-has-rail:flex']));
 
     const mailRail = dom(renderToString(<RailSkeleton active="mail" />));
     const mailCompose = mailRail.querySelector('.bg-primary.text-primary-foreground')!;
     expect(mailCompose.className.split(/\s+/)).not.toContain('hidden');
     const mailCircles = [...mailRail.querySelectorAll('.rounded-full.w-8.h-8')];
     expect(mailCircles).toHaveLength(2);
-    expect(mailCircles[1].parentElement!.className.split(/\s+/)).not.toContain('hidden');
+    expect(mailCircles[1].closest('.items-center')!.className.split(/\s+/)).not.toContain('hidden');
   });
 
   it('adds Admin to the bottom bar before Settings', () => {

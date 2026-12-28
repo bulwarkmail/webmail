@@ -53,7 +53,7 @@ async function signIn(): Promise<string> {
 /** What the route answers, as the browser gets it. */
 async function ask(): Promise<{ status: number; body: unknown; cache: string | null }> {
   const { GET } = await import('@/app/api/admin/session/route');
-  const res = await GET();
+  const res = await GET(new Request('http://localhost/api/admin/session'));
   return { status: res.status, body: await res.json(), cache: res.headers.get('cache-control') };
 }
 

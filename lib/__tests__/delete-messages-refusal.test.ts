@@ -31,7 +31,7 @@ function refuse(reason: string) {
 }
 
 async function deleteBoth() {
-  await deleteMessages({
+  await deleteMessages(useEmailStore.getState, useEmailStore.setState, {
     client, confirm: vi.fn().mockResolvedValue(true), t, tRemove: (key) => key, disableThreading: true,
     undo: { undo: 'undo', hint: 'hint', done: 'done', failed: 'failed' } as never,
   });

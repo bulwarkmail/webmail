@@ -6,7 +6,8 @@
 // file that can't be read answers with a status. Import it on demand: the
 // readers are only loaded when a file is read.
 
-import { MAX_HTML_CHARS, decodeText, htmlText, icsToText, looksLikeText, vcfText } from './plain';
+import { decodeText } from '@/lib/decode-text';
+import { MAX_HTML_CHARS, htmlText, icsToText, looksLikeText, vcfText } from './plain';
 import { pdfText } from './pdf';
 import { officeText } from './office';
 import {

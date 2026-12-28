@@ -10,26 +10,16 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { PushRole } from '@/lib/push-bindings';
+import { createListeners } from '@/lib/listeners';
 
 export type PushStateListener = (change: StateChange, client: IJMAPClient, role: PushRole) => void;
 
-const listeners = new Set<PushStateListener>();
+const listeners = createListeners<Parameters<PushStateListener>>();
 
 /** Subscribes to every login's push changes; returns the unsubscribe. */
-export function subscribePushStateChanges(listener: PushStateListener): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribePushStateChanges = listeners.subscribe;
 
-export function emitPushStateChange(change: StateChange, client: IJMAPClient, role: PushRole): void {
-  for (const listener of [...listeners]) {
-    try {
-      listener(change, client, role);
-    } catch (error) {
-      console.error('Push listener failed:', error);
-    }
-  }
-}
+export const emitPushStateChange = listeners.notify;
 
 /** Whether a change touches any of the given data types, in any account. */
 export function changesAnyType(change: StateChange, types: readonly string[]): boolean {

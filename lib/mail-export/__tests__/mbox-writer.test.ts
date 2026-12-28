@@ -3,15 +3,10 @@ import { mboxEntry, envelopeLine } from '@/lib/mail-export/mbox-writer';
 import { MboxSplitter } from '@/lib/mail-import/mbox';
 import { mboxState, withoutStateHeaders } from '@/lib/mail-import/mbox-status';
 import { readHeaderBlock } from '@/lib/mail-import/mbox';
+import { join } from '@/lib/__tests__/helpers/join-bytes';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const join = (parts: Uint8Array[]) => {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-};
 
 function reread(mbox: Uint8Array) {
   const s = new MboxSplitter();
@@ -44,14 +39,14 @@ describe('mboxEntry (mboxrd)', () => {
   it('round-trips through the importer: same bytes minus state headers, same keywords', () => {
     const msgs: { raw: string; keywords: Record<string, boolean> }[] = [
       { raw: 'Subject: one\n\n>>From x\nFrom y\n\nFrom MAILER-DAEMON Tue May  5 10:11:12 2020\n', keywords: { $seen: true, $answered: true } },
-      { raw: 'Subject: two\r\n\r\nno newline at end', keywords: { $draft: true, $forwarded: true } },
+      { raw: 'Subject: two\r\n\r\nno newline at end', keywords: { $draft: true, $forwarded: true, 'a,b': true } },
     ];
     const mbox = join(msgs.flatMap((m) => mboxEntry(enc.encode(m.raw), m.keywords, '2021-01-02T03:04:05Z')));
     const back = reread(mbox);
     expect(back).toHaveLength(2);
     expect(back[0].state.keywords).toEqual({ $seen: true, $answered: true });
     expect(back[0].text.endsWith('Subject: one\n\n>>From x\nFrom y\n\nFrom MAILER-DAEMON Tue May  5 10:11:12 2020\n')).toBe(true);
-    expect(back[1].state.keywords).toEqual({ $draft: true, $forwarded: true });
+    expect(back[1].state.keywords).toEqual({ $draft: true, $forwarded: true, 'a,b': true });
     expect(back[1].text.endsWith('Subject: two\r\n\r\nno newline at end\r\n')).toBe(true);
     expect(back[1].fromLine).toBe('From bulwark-export Sat Jan  2 03:04:05 2021');
   });

@@ -5,20 +5,23 @@ import {
   bookingEventPatch,
   bookingEventSlots,
   bookingEventUid,
-  bookingToEvents,
   eventNeedsUpdate,
   fnv1a64,
   organizationalDomain,
 } from '../calendar';
 import { normalizeCalendarEventLike, sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
-import { loadAirportZones, readStructuredMail, resolveCards, type Booking, type StructuredCard, type TransportBooking } from '..';
+import { loadAirportZones, readStructuredMailDetailed, resolveCards, type Booking, type StructuredCard, type TransportBooking } from '..';
 
 const ctx = 'http://schema.org';
+
+/** The events of a booking's live legs. */
+const bookingToEvents = (...args: Parameters<typeof bookingEventSlots>) =>
+  bookingEventSlots(...args).filter((slot) => !slot.cancelled && slot.event).map((slot) => slot.event as Partial<CalendarEvent>);
 
 /** Cards as the reader gets them: parsed, validated, merged and zone-resolved. */
 async function cards(items: unknown[], mailDate = '2026-10-30T10:00:00Z'): Promise<StructuredCard[]> {
   const html = `<html><head>${items.map((item) => `<script type="application/ld+json">${JSON.stringify(item)}</script>`).join('')}</head><body></body></html>`;
-  return resolveCards(readStructuredMail(html, { mailDate: new Date(mailDate) }), await loadAirportZones());
+  return resolveCards(readStructuredMailDetailed(html, { mailDate: new Date(mailDate) }).cards, await loadAirportZones());
 }
 
 async function booking(item: unknown, mailDate?: string): Promise<Booking> {

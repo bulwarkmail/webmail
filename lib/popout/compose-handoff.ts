@@ -6,8 +6,10 @@
  * screen, with the text in it.
  */
 
-import { openPopoutChannel, newPopoutId, type PopoutChannel } from './channel';
+import { openPopoutChannel, type PopoutChannel, postToWindows } from './channel';
+import { writeStoredJson, readStoredJson } from '@/lib/stored-record';
 import type { ComposePopoutPayload } from './compose-payload';
+import { generateUUID } from '@/lib/uuid';
 
 /** A handoff nobody asked for after this long is dropped. Above the time a save can take. */
 const PENDING_TTL_MS = 120_000;
@@ -78,7 +80,7 @@ export function createComposeHandoff(): ComposeHandoff | null {
   });
   if (!channel) return null;
 
-  const id = newPopoutId();
+  const id = generateUUID();
   pending.set(id, { requested: false, timer: setTimeout(() => forget(id), PENDING_TTL_MS) });
   return {
     id,
@@ -108,13 +110,9 @@ export function createComposeHandoff(): ComposeHandoff | null {
 
 /** Keeps the draft with this window, so a reload starts from it. */
 export function rememberComposePayload(handoffId: string, payload: ComposePopoutPayload): void {
-  try {
-    // A File doesn't go into JSON: once attached, the draft holds it.
-    const { initialFiles: _files, ...kept } = payload;
-    sessionStorage.setItem(STORAGE_PREFIX + handoffId, JSON.stringify(kept));
-  } catch {
-    // Full or unavailable: a reload then starts from the saved draft's first state.
-  }
+  // A File doesn't go into JSON: once attached, the draft holds it.
+  const { initialFiles: _files, ...kept } = payload;
+  writeStoredJson(STORAGE_PREFIX + handoffId, kept, 'session');
 }
 
 /**
@@ -122,21 +120,12 @@ export function rememberComposePayload(handoffId: string, payload: ComposePopout
  * and a page that crashes writes nothing, so it would bring back older text than the draft.
  */
 export function forgetComposePayload(handoffId: string): void {
-  try {
-    sessionStorage.removeItem(STORAGE_PREFIX + handoffId);
-  } catch {
-    // Unavailable: there's nothing remembered either.
-  }
+  writeStoredJson(STORAGE_PREFIX + handoffId, null, 'session');
 }
 
 /** The draft this window holds from before a reload. */
 export function rememberedComposePayload(handoffId: string): ComposePopoutPayload | null {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_PREFIX + handoffId);
-    return raw ? (JSON.parse(raw) as ComposePopoutPayload) : null;
-  } catch {
-    return null;
-  }
+  return readStoredJson<ComposePopoutPayload>(STORAGE_PREFIX + handoffId, 'session');
 }
 
 /**
@@ -174,9 +163,7 @@ export function receiveComposeHandoff(handoffId: string, timeoutMs: number = HAN
 
 /** The composer with the text is on screen here: the opening window can let go. */
 export function acknowledgeComposeHandoff(handoffId: string): void {
-  const sender = openPopoutChannel(() => {});
-  sender?.post({ type: 'handoff-rendered', handoffId });
-  sender?.close();
+  postToWindows({ type: 'handoff-rendered', handoffId });
 }
 
 /** Calls `onCancel` if the opening window takes the draft back. Returns the stop. */

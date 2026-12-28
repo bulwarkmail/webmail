@@ -48,6 +48,12 @@ afterEach(() => {
 });
 
 describe('setup wizard when finished', () => {
+  it('leads to the mailbox first, the dashboard second', async () => {
+    finishBody.current = { ok: true, signedIn: true };
+    await finishWizard();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/admin']);
+  });
+
   it('stays on the finished screen', async () => {
     finishBody.current = { ok: true };
     const assign = vi.fn();

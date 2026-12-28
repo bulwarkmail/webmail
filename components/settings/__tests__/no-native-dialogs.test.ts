@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // R4: no window.confirm, alert() or prompt() in Settings and the admin
-// panel. Questions go through ConfirmDialog (the useConfirmDialog hook's
+// panel. Questions go through useAskInPlace or ConfirmDialog (their
 // confirm({ ... }) is fine), results through toasts.
 
 const ROOT = join(__dirname, '..', '..', '..');

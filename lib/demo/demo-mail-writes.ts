@@ -37,7 +37,7 @@ export class DemoMailWrites extends DemoDomain {
 
   async updateEmailKeywords(emailId: string, keywords: Record<string, boolean>): Promise<void> {
     const email = this.data.emails.find(e => e.id === emailId);
-    if (email) email.keywords = { ...email.keywords, ...keywords };
+    if (email) email.keywords = Object.fromEntries(Object.entries(keywords).filter(([, value]) => value === true));
   }
 
   async setKeyword(emailId: string, keyword: string): Promise<void> {
@@ -158,14 +158,18 @@ export class DemoMailWrites extends DemoDomain {
     this.host.recalcMailboxCounts();
   }
 
-  async restoreEmails(emails: Array<{ id: string; mailboxIds: Record<string, boolean>; seen?: boolean }>): Promise<void> {
-    for (const { id, mailboxIds, seen } of emails) {
+  async restoreEmails(emails: Array<{ id: string; mailboxIds: Record<string, boolean>; seen?: boolean; spam?: Record<string, boolean> }>): Promise<void> {
+    for (const { id, mailboxIds, seen, spam } of emails) {
       const email = this.data.emails.find(e => e.id === id);
       if (!email) continue;
       email.mailboxIds = { ...mailboxIds };
       if (seen !== undefined) {
         if (seen) email.keywords.$seen = true;
         else delete email.keywords.$seen;
+      }
+      for (const [keyword, on] of Object.entries(spam ?? {})) {
+        if (on) email.keywords[keyword] = true;
+        else delete email.keywords[keyword];
       }
     }
     this.host.recalcMailboxCounts();

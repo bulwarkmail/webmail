@@ -89,8 +89,7 @@ type Call = [string, Record<string, unknown>, string];
  * accounts), answering one JMAP request body. `impersonate` gives the
  * admin's view: every account, and the `accountId` filter accepted.
  */
-export function fakeArchiveServer(items: Array<Record<string, unknown>>, options: { impersonate?: boolean; maxResults?: number } = {}) {
-  const maxResults = options.maxResults ?? 5000;
+export function fakeArchiveServer(items: Array<Record<string, unknown>>, options: { impersonate?: boolean } = {}) {
   const byId = new Map(items.map((item) => [item.id as string, item]));
   const calls: Call[] = [];
   const answer = (body: { methodCalls: Call[] }) => ({
@@ -103,7 +102,7 @@ export function fakeArchiveServer(items: Array<Record<string, unknown>>, options
         const owner = filter?.accountId ?? (options.impersonate ? null : account);
         const ascending = [...byId.values()].filter((i) => owner === null || i.accountId === owner).map((i) => i.id as string).sort();
         const position = (args.position as number | undefined) ?? 0;
-        const limit = Math.min((args.limit as number | undefined) ?? maxResults, maxResults);
+        const limit = Math.min((args.limit as number | undefined) ?? 5000, 5000);
         let ids: string[];
         if (args.calculateTotal) {
           ids = [...ascending].reverse().slice(position, position + limit);
@@ -133,5 +132,5 @@ export function fakeArchiveServer(items: Array<Record<string, unknown>>, options
       return ['error', { type: 'unknownMethod' }, callId];
     }),
   });
-  return { answer, calls, remaining: () => [...byId.keys()] };
+  return { answer, calls };
 }

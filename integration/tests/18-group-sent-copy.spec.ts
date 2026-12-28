@@ -14,6 +14,7 @@ import {
   expectEmailVisible,
   emailItem,
   waitDraftSaved,
+  subj,
 } from './helpers/app';
 
 /**
@@ -29,9 +30,6 @@ import {
  */
 const { bob, carol } = ACCOUNTS;
 const { team } = GROUP;
-
-let seq = 0;
-const subj = (l: string) => `IT ${l} ${Date.now()}-${seq++}`;
 
 async function send(page: Page): Promise<void> {
   // Focus without a click: the recipient autocomplete can overlay the field.
@@ -51,11 +49,6 @@ test.describe('Sent copy of a group identity lands in the group’s Sent (#1090)
     await jc.reset(teamId);
   });
 
-  /** Subjects of every message in the Sent folder of `accountId`. */
-  async function sentSubjects(accountId: string): Promise<string[]> {
-    return roleSubjects('sent', accountId);
-  }
-
   /** Subjects of every message in the `role` folder of `accountId`. */
   async function roleSubjects(role: string, accountId: string): Promise<string[]> {
     const sent = (await jc.mailboxByRole(role, accountId))!.id;
@@ -73,9 +66,9 @@ test.describe('Sent copy of a group identity lands in the group’s Sent (#1090)
    */
   async function expectInGroupSent(subject: string): Promise<void> {
     await expect
-      .poll(async () => (await sentSubjects(teamId)).some((x) => x.includes(subject)), { timeout: 20000, message: 'copy in team Sent' })
+      .poll(async () => (await roleSubjects('sent', teamId)).some((x) => x.includes(subject)), { timeout: 20000, message: 'copy in team Sent' })
       .toBe(true);
-    expect((await sentSubjects(jc.accountId)).filter((x) => x.includes(subject)), 'no copy in carol’s own Sent').toEqual([]);
+    expect((await roleSubjects('sent', jc.accountId)).filter((x) => x.includes(subject)), 'no copy in carol’s own Sent').toEqual([]);
   }
 
   /** Create a received message directly in the group's Inbox (carol has write access). */

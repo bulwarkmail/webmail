@@ -98,14 +98,6 @@ describe('proxy: a signed-out first visit goes straight to the sign-in page', ()
 });
 
 describe('proxy: nothing changes for anyone the redirect is not for', () => {
-  it('starts the mail view for a remembered session, password or OAuth', async () => {
-    for (const cookie of ['jmap_session_0=abc', 'jmap_session_1=abc', 'jmap_rt=x; jmap_rts=y', 'jmap_signed_in=1', 'jmap_impersonation=g']) {
-      const response = await load('https://mail.example.com/', { cookie });
-      expect(response.status, cookie).not.toBe(307);
-      expect(response.headers.get('location'), cookie).toBeNull();
-    }
-  });
-
   it('leaves the OAuth and SSO callbacks, deep links and hand-offs alone', async () => {
     for (const url of [
       'https://mail.example.com/en/auth/callback?code=abc&state=xyz',

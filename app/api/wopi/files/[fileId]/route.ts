@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { decodeFileNodeName } from '@/lib/jmap/filenode-name';
-import { getWopiFileNode } from '@/lib/wopi/files';
+import { getWopiFileNode, mayEditContent } from '@/lib/wopi/files';
 import { wopiContext } from '@/lib/wopi/request';
-import { ALL_DEVICE_LIMITS, serverDevicePolicy, wopiDeviceInfo } from '@/lib/admin/server-device-policy';
+import { ALL_DEVICE_LIMITS } from '@/lib/admin/organisation-policy';
+import { serverDevicePolicy, wopiDeviceInfo } from '@/lib/admin/server-device-policy';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * WOPI CheckFileInfo + file-level operations (#425).
@@ -22,7 +24,7 @@ import { ALL_DEVICE_LIMITS, serverDevicePolicy, wopiDeviceInfo } from '@/lib/adm
 const VIEW_ONLY_INFO = { UserCanReview: true, SupportsReviewing: false };
 
 /** GET = CheckFileInfo */
-export async function GET(
+export const GET = noStore(async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ fileId: string }> },
 ) {
@@ -68,17 +70,19 @@ export async function GET(
       return NextResponse.json({ error: 'File not found' }, { status: 404 });
     }
 
+    // As it is now: a share can be made read-only after the token was minted.
+    const canWrite = auth.payload.canWrite && mayEditContent(node);
     return NextResponse.json({
       BaseFileName: decodeFileNodeName(node.name),
       Size: node.size,
       OwnerId: auth.payload.username,
       UserId: auth.payload.username,
       UserFriendlyName: auth.payload.username,
-      UserCanWrite: auth.payload.canWrite,
+      UserCanWrite: canWrite,
       UserCanNotWriteRelative: true,
       SupportsUpdate: true,
       SupportsLocks: false,
-      ...(auth.payload.canWrite ? {} : VIEW_ONLY_INFO),
+      ...(canWrite ? {} : VIEW_ONLY_INFO),
       LastModifiedTime: node.modified,
       Version: node.blobId,
       PostMessageOrigin: auth.payload.postMessageOrigin || auth.payload.origin,
@@ -90,7 +94,7 @@ export async function GET(
     });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
 
 const LOCK_OPERATIONS = new Set(['LOCK', 'UNLOCK', 'REFRESH_LOCK', 'GET_LOCK']);
 
@@ -99,7 +103,7 @@ const LOCK_OPERATIONS = new Set(['LOCK', 'UNLOCK', 'REFRESH_LOCK', 'GET_LOCK']);
  * so they are acknowledged as no-ops (CheckFileInfo advertises
  * SupportsLocks: false; well-behaved clients don't send them at all).
  */
-export async function POST(
+export const POST = noStore(async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ fileId: string }> },
 ) {
@@ -116,4 +120,4 @@ export async function POST(
     return new NextResponse(null, { status: 200, headers });
   }
   return NextResponse.json({ error: 'Unsupported operation' }, { status: 501 });
-}
+});

@@ -33,6 +33,8 @@ export interface DesktopWindowsBridge {
    */
   /** `quick`: a composer at quick compose's size and place (a new message from outside, an Undo). */
   open?: (url: string, options: { name: string; width: number; height: number; quick?: boolean }) => void;
+  /** The kinds of windows this shell knows beyond a message and a composer. Absent in an older one. */
+  kinds?: readonly string[];
   /** One window per message: opening it again focuses it. */
   openMessage?: (target: { url: string; emailId: string }) => void;
   openComposer?: (target: { url: string; name?: string }) => void;
@@ -46,7 +48,7 @@ export interface DesktopWindowsBridge {
    * so bounds get stored and no second save runs. Works however the window opened.
    */
   closeSelf?: () => void;
-  /** What this window's open drafts come back as at the next start: pop-out composer addresses. */
+  /** What this window comes back as at the next start: the addresses of its open drafts, or of its document. */
   setRestore?: (urls: string[]) => void;
   setRestoreEnabled?: (enabled: boolean) => void;
   /** This window's name in the Window menu: lib/desktop/window-name.ts. */
@@ -140,6 +142,8 @@ export interface DesktopMenuBarMenu extends DesktopMenuBarEntry {
 /** What a page answers when asked to save before a window goes. */
 export interface DesktopFlushAnswer {
   failed?: number;
+  /** The documents among them, by name. */
+  documents?: string[];
   timedOut?: boolean;
   /** Mail waiting to be sent. */
   unsent?: number;
@@ -160,6 +164,11 @@ export interface DesktopMenuBridge {
    * it and opens on the email address.
    */
   changeConnection?: (page?: 'org') => Promise<boolean>;
+  /** The zoom of every window, in per cent. `step` 0 goes back to 100 %. An older shell has none. */
+  zoom?: {
+    level: () => Promise<number>;
+    step: (step: 1 | -1 | 0) => Promise<number>;
+  };
   /** Shows a native menu. At the pointer when `at` is left out. Answers with the id picked, or null. */
   popup?: (items: DesktopNativeMenuItem[], at?: { x: number; y: number }) => Promise<string | null>;
   /** The strip that stands in for a menu bar in a window with no native bar. */
@@ -836,7 +845,7 @@ export interface DesktopOsBridge {
   setBadge: (count: number) => void;
   /** What the tray and the jump list show. */
   setSummary: (summary: DesktopOsSummary) => void;
-  /** The taskbar's progress bar: lib/desktop/file-drag.ts setTaskbarProgress. */
+  /** The taskbar's progress bar: lib/desktop/taskbar-progress.ts showTaskbarProgress. */
   setProgress: (progress: number | null, mode?: 'normal' | 'indeterminate' | 'paused' | 'error') => void;
   /**
    * App lock's state. Main counts as locked until the main window's page says otherwise,
@@ -943,6 +952,10 @@ export type DesktopRecentFileAttachResult =
 export interface DesktopRecentFilesBridge {
   list: () => Promise<DesktopRecentFilesResult>;
   attach: (id: string) => Promise<DesktopRecentFileAttachResult>;
+  /** Whether the user let this server see the list: a stored yes, none yet, or the policy decided. Absent on older shells. */
+  accessState?: () => Promise<'stored' | 'none' | 'policy'>;
+  /** Takes back the stored yes and what was listed. Absent on older shells. */
+  revokeAccess?: () => Promise<void>;
 }
 
 /** An attachment copied to a private folder and open in its default program. */
@@ -1126,7 +1139,12 @@ export type FilesError =
   | 'unsupported'
   | 'failed';
 
-export type FilesResult<T> = { ok: true; value: T } | { ok: false; error: FilesError };
+/**
+ * `shortcut`, on Windows, from beginWrite, commitWrite and move: a shortcut that names another
+ * computer, which main keeps off this one. The error beside it is `denied` the first time and
+ * `changed` after that. Absent in older shells.
+ */
+export type FilesResult<T> = { ok: true; value: T } | { ok: false; error: FilesError; reason?: 'shortcut' };
 
 /** Something on disk under a root changed. `paths: null`: too much at once, scan it all. */
 export interface FilesChangeEvent {
@@ -1283,6 +1301,8 @@ export interface FilesDriveControls {
   /** Bytes for a fetch, in order from `offset`. False when Windows no longer wants them. */
   supply: (fetchId: string, offset: number, data: Uint8Array) => Promise<boolean>;
   fail: (fetchId: string, error: 'offline' | 'missing' | 'failed') => void;
+  /** Main didn't put a file someone opened on the disk: it's a shortcut to another computer. Absent in older shells. */
+  onHeldBack?: (listener: (event: { rootId: string; path: string }) => void) => () => void;
   setLetter: (letter: string | null) => Promise<FilesResult<FilesDriveLetterState>>;
   /** What Explorer shows for the account's drive. Absent in shells before it. */
   status?: (account: string, status: FilesDriveStatus) => void;
@@ -1319,6 +1339,16 @@ export interface DesktopSaveAsBridge {
   >;
   write: (id: string, index: number, data: Uint8Array) => Promise<boolean>;
   end: (id: string) => Promise<{ saved: number; failed: number }>;
+}
+
+/**
+ * The app's first run: nobody was signed in to it before. The page asks then, once, how the
+ * app should look (components/desktop/first-run-host.tsx). Main keeps this for the run in
+ * which somebody first signs in, and forgets it with `done`.
+ */
+export interface DesktopFirstRunBridge {
+  due: () => Promise<boolean>;
+  done: () => void;
 }
 
 export interface BulwarkDesktopBridge {
@@ -1358,6 +1388,8 @@ export interface BulwarkDesktopBridge {
   recentFiles?: DesktopRecentFilesBridge;
   /** File > Save as… and the message's own Save as: native dialogs. Absent on older shells. */
   saveAs?: DesktopSaveAsBridge;
+  /** Absent on older shells: nothing is asked. */
+  firstRun?: DesktopFirstRunBridge;
 }
 
 declare global {

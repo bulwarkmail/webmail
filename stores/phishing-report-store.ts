@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
+import { registerAccountStore } from '@/lib/account-state-manager';
 
 /**
  * The "Report phishing?" question waiting for an answer. Any menu or
@@ -62,3 +63,8 @@ export const usePhishingReportStore = create<PhishingReportState>()((set, get) =
     return { reported: next };
   }),
 }));
+
+// A message of the active login goes by its bare id here, which another login's message can have.
+registerAccountStore('phishingReport', {
+  clear: () => usePhishingReportStore.setState({ pending: null, busy: false, opener: null, reported: {} }),
+});

@@ -11,6 +11,7 @@ import {
   unwrapSafeLink,
   type MapsProvider,
 } from '../event-links';
+import { hostOrText } from '@/lib/http-url';
 
 /**
  * A Teams invitation fills LOCATION with "Microsoft Teams Meeting" and leaves
@@ -36,14 +37,14 @@ describe('findMeetingLink', () => {
     expect(findMeetingLink({
       virtualLocations: { v: { uri: 'https://zoom.us/j/123' } },
       description: TEAMS_DESCRIPTION,
-    })).toEqual({ uri: 'https://zoom.us/j/123', provider: 'Zoom', derived: false });
+    })).toEqual({ uri: 'https://zoom.us/j/123', provider: 'Zoom' });
   });
 
   it('digs the Teams join URL out of the description, skipping help links', () => {
     expect(findMeetingLink({
       locations: { l: { name: 'Réunion Microsoft Teams' } },
       description: TEAMS_DESCRIPTION,
-    })).toEqual({ uri: TEAMS_JOIN, provider: 'Teams', derived: true });
+    })).toEqual({ uri: TEAMS_JOIN, provider: 'Teams' });
   });
 
   it('recognises the short Teams, Meet and Zoom forms', () => {
@@ -68,9 +69,25 @@ describe('findMeetingLink', () => {
 
   it('falls back to an app-scheme virtual location, never a script one', () => {
     expect(findMeetingLink({ virtualLocations: { v: { uri: 'msteams:/l/meetup-join/19%3a1' } } }))
-      .toEqual({ uri: 'msteams:/l/meetup-join/19%3a1', derived: false });
+      .toEqual({ uri: 'msteams:/l/meetup-join/19%3a1' });
+    for (const uri of ['zoommtg://zoom.us/join?confno=1', 'sip:room@meet.example', 'SIPS:room@meet.example', 'tel:+4930123456', 'xmpp:room@muc.example?join']) {
+      expect(findMeetingLink({ virtualLocations: { v: { uri } } }), uri).toEqual({ uri });
+    }
     expect(findMeetingLink({ virtualLocations: { v: { uri: 'javascript:alert(1)' } } })).toBeNull();
     expect(findMeetingLink({ virtualLocations: { v: { uri: 'data:text/html,x' } } })).toBeNull();
+  });
+
+  it('opens no other app, also when the place names a meeting service', () => {
+    for (const uri of ['search-ms:query=x', 'ms-msdt:/id x', 'smb://files.example/share', 'file:///c:/x', 'ms-word:ofe|u|https://x.example/a.docx', 'vscode://x', 'mailto:a@b.example']) {
+      const meeting = findMeetingLink({ virtualLocations: { v: { uri } }, locations: { l: { name: 'Teams' } } });
+      expect(meeting, uri).toBeNull();
+      expect(locationAction('Teams', meeting), uri).toEqual({ kind: 'maps', query: 'Teams' });
+    }
+  });
+
+  it('says where a link goes, also without a host', () => {
+    expect(hostOrText('https://meet.example/room')).toBe('meet.example');
+    expect(hostOrText('sip:room@meet.example')).toBe('sip:room@meet.example');
   });
 
   it('recognises the Zoom web-client join path', () => {
@@ -97,7 +114,7 @@ describe('meetingProviderOf / unwrapSafeLink', () => {
 });
 
 describe('locationAction', () => {
-  const meeting = { uri: TEAMS_JOIN, provider: 'Teams', derived: true };
+  const meeting = { uri: TEAMS_JOIN, provider: 'Teams' };
 
   it('searches the maps for a postal address', () => {
     expect(locationAction('12 rue de la Paix, 75002 Paris', meeting)).toEqual({ kind: 'maps', query: '12 rue de la Paix, 75002 Paris' });

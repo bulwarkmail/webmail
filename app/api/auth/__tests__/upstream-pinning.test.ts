@@ -13,6 +13,7 @@ vi.mock('next/server', () => ({
     json: (data: unknown, init?: { status?: number }) => ({
       json: async () => data,
       status: init?.status ?? 200,
+      headers: new Headers(),
     }),
   },
 }));
@@ -65,8 +66,8 @@ vi.mock('@/lib/auth/verify-jmap-auth', async (original) => ({
 
 vi.mock('@/lib/auth/verify-budget', async (original) => ({
   ...(await original<object>()),
-  reserveLoginAttempt: async () => async () => {},
-  reserveVerifyProbe: async () => async () => {},
+  reserveLoginAttempt: async () => ({ refund: async () => {}, fail: async () => {} }),
+  reserveVerifyProbe: async () => ({ refund: async () => {}, fail: async () => {} }),
 }));
 
 // The route's first import compiles a good part of the app.

@@ -5,27 +5,12 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // rejection may clear its saved credentials and require sign-in. (#1167)
 const connectError = vi.hoisted(() => ({ current: null as (() => Error) | null }));
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer() { throw new Error('not used'); }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
     async connect() { if (connectError.current) throw connectError.current(); }
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -38,11 +23,8 @@ const account = {
   rememberMe: true, cookieSlot: 0, displayName: 'Bob', email: 'bob@x.test', isConnected: false, hasError: false,
   lastLoginAt: 1, avatarColor: '#000000', isDefault: true,
 };
-const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+const fetchMock = vi.fn(async (input: unknown, _init?: RequestInit) => {
   const url = String(input);
-  if (url.includes('/api/auth/session') && (!init?.method || init.method === 'GET')) {
-    return new Response(JSON.stringify({ serverUrl: account.serverUrl, username: account.username, password: 'x' }), { status: 200 });
-  }
   if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
   return new Response('{}', { status: 200 });
 });

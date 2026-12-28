@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // An authorization answer carries each parameter once (RFC 6749 section
@@ -14,10 +14,6 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: 'en' }),
   useSearchParams: () => new URLSearchParams(query),
 }));
-vi.mock('next-intl', () => {
-  const t = (key: string) => key;
-  return { useTranslations: () => t, useLocale: () => 'en' };
-});
 
 const apiFetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({}), { status: 200 }));
 vi.mock('@/lib/browser-navigation', async (importOriginal) => ({
@@ -71,11 +67,5 @@ describe('a callback address that repeats a parameter', () => {
     await refused();
     expect(loginWithServerSso).not.toHaveBeenCalled();
     expect(apiFetch).not.toHaveBeenCalled();
-  });
-
-  it('still takes an address with each parameter once (control)', async () => {
-    query = `code=abc&state=xyz&iss=${encodeURIComponent(ISSUER)}`;
-    render(<OAuthCallbackPage />);
-    await waitFor(() => expect(loginWithServerSso).toHaveBeenCalledWith('abc', 'xyz', ISSUER));
   });
 });

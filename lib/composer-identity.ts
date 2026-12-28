@@ -23,6 +23,8 @@ export interface ComposerFrom {
  * listed under the other form than the one that was chosen; it is still
  * that identity. One of the composer's own login that is gone from the list
  * (deleted on the server) falls back to the primary identity of that login.
+ * While the list has none of that login's, they are being read again (another
+ * login became the active one): it stays the chosen one, as last listed.
  *
  * An identity of another login that is not listed is never replaced by one
  * of this login: the message would leave from another address, through
@@ -49,10 +51,25 @@ export function resolveComposerFrom(
   if (localAccountId === composerLogin) {
     // Chosen while several logins were connected; the list is this login's own now.
     const own = identities.find((identity) => identity.id === rawId);
-    return { identity: own ?? primary, unlisted: false };
+    const readAgain = !own && lastListed?.id === selectedId && identities.every((identity) => {
+      const listedLogin = stripCrossAccountIdentityPrefix(identity.id).localAccountId;
+      return !!listedLogin && listedLogin !== composerLogin;
+    });
+    return { identity: own ?? (readAgain ? lastListed : primary), unlisted: false };
   }
   const kept = lastListed?.id === selectedId ? lastListed : ({ id: selectedId, email: '', name: '' } as Identity);
   return { identity: kept, unlisted: true };
+}
+
+/**
+ * The id From lists `identity` under: with several logins connected the list
+ * names the login of each, also where the identity itself goes by its bare id.
+ * Its own id when it is not listed.
+ */
+export function listedFromId(identity: Identity | null, identities: readonly Identity[], composerLogin: string | null | undefined): string | undefined {
+  if (!identity || !composerLogin || identities.some(({ id }) => id === identity.id)) return identity?.id;
+  const named = `${buildCrossAccountIdPrefix(composerLogin)}${identity.id}`;
+  return identities.some(({ id }) => id === named) ? named : identity.id;
 }
 
 /**

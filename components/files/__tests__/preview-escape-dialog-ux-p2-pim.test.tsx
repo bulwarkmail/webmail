@@ -34,4 +34,22 @@ describe('Escape with a dialog over the file preview', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(closePreview).toHaveBeenCalledTimes(1);
   });
+
+  it('leaves the arrow keys to the dialog', () => {
+    const onGo = vi.fn();
+    const { getByText } = render(
+      <>
+        <PreviewShell name="saved.eml" onClose={vi.fn()} neighbours={{ previous: null, next: 'other.eml', onGo }}>
+          <p>mail</p>
+        </PreviewShell>
+        <Dialog isOpen onClose={vi.fn()} title="Import to a mail folder">
+          <button type="button">Archive</button>
+        </Dialog>
+      </>,
+    );
+    fireEvent.keyDown(getByText('Archive'), { key: 'ArrowRight' });
+    expect(onGo).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    expect(onGo).toHaveBeenCalledWith('other.eml');
+  });
 });

@@ -24,6 +24,10 @@ export interface RawSendItem {
   submitOnly?: boolean;
   /** Delivery notifications and required TLS, as the composer set them. */
   submission?: { requestDsn?: boolean; requireTls?: boolean };
+  /** The From address in the message, which picks the rules that apply to it. */
+  sender?: string;
+  /** It carries a classification label. */
+  labelled?: boolean;
 }
 
 export type SendItem = EmailSendItem | RawSendItem;
@@ -50,11 +54,33 @@ export interface OutboxError {
   text?: string;
 }
 
+/**
+ * The other rules in force when the message was finished
+ * (lib/offline/outgoing-rules.ts). Texts and rules as hashes: an entry only
+ * has to tell whether they are the same today.
+ */
+export interface NotedRules {
+  disclaimer?: string;
+  /** The organisation's signature, when it was locked. */
+  signature?: string;
+  /** The question before mail leaves the organisation. */
+  recipientWarning?: boolean;
+  /** The data protection rules that stop or ask. */
+  protection?: string[];
+  /**
+   * Each label of the organisation, for a labelled message that can't be read
+   * back: any of them may be the one it carries.
+   */
+  labels?: string[];
+}
+
 /** What the organisation required when the message was finished. */
 export interface PolicyFingerprint {
   labelRequired: boolean;
   hasLabel: boolean;
   guards: string[];
+  /** Missing on an entry queued by an older version. */
+  rules?: NotedRules;
 }
 
 export interface StoredOutboxEntry {

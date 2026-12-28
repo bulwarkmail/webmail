@@ -266,7 +266,6 @@ export function Combobox({
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const listRef = React.useRef<HTMLDivElement>(null);
   const optionRefs = React.useRef<(HTMLDivElement | null)[]>([]);
 
   const [isOpen, setIsOpen] = React.useState(false);
@@ -281,10 +280,7 @@ export function Combobox({
     return [];
   }, [multiple, value]);
 
-  const singleValue = React.useMemo(() => {
-    if (multiple) return '';
-    return typeof value === 'string' ? value : '';
-  }, [multiple, value]);
+  const singleValue = !multiple && typeof value === 'string' ? value : '';
 
   const selectedOption = React.useMemo(() => {
     if (multiple || !singleValue) return null;
@@ -313,19 +309,18 @@ export function Combobox({
     return options.filter((o) => o.label.toLowerCase().includes(q));
   }, [options, isTyping, query]);
 
-  // When opening dropdown, pre-highlight the currently selected item or first item
+  // Opened, the selected item is highlighted, else the first; typed text
+  // highlights the first match that can be picked.
   React.useEffect(() => {
-    if (isOpen) {
-      if (multiple) {
-        setHighlightedIndex(filteredOptions.length > 0 ? 0 : -1);
-      } else {
-        const idx = filteredOptions.findIndex((o) => o.value === singleValue);
-        setHighlightedIndex(idx >= 0 ? idx : filteredOptions.length > 0 ? 0 : -1);
-      }
-    } else {
+    if (!isOpen || filteredOptions.length === 0) {
       setHighlightedIndex(-1);
+      return;
     }
-  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    const typed = isTyping && query.trim() !== '';
+    const idx = typed ? filteredOptions.findIndex((o) => !o.disabled)
+      : multiple ? 0 : filteredOptions.findIndex((o) => o.value === singleValue);
+    setHighlightedIndex(Math.max(0, idx));
+  }, [isOpen, isTyping, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-scroll highlighted option into view
   React.useEffect(() => {
@@ -662,7 +657,6 @@ export function Combobox({
 
       {isOpen && !isHostFloating && (
         <div
-          ref={listRef}
           id={listboxId}
           role="listbox"
           aria-multiselectable={multiple || undefined}
@@ -1192,7 +1186,12 @@ export function ListRow({ title, subtitle, meta, icon, fileName, folder = false,
       tabIndex={clickable ? 0 : undefined}
       onClick={clickable ? onClick : undefined}
       onDoubleClick={disabled ? undefined : onDoubleClick}
-      onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } } : undefined}
+      onKeyDown={clickable ? (e) => {
+        // Keys of the checkbox and the buttons in the row are theirs.
+        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        onClick?.();
+      } : undefined}
       style={{
         // One line: 40 px at the default density (12 px), 24 px at the
         // compact ones, 48 px comfortable; with a subtitle 52 px at the default.
@@ -1323,15 +1322,6 @@ export function Chip({ icon, leading, label, detail, onClick, onRemove, removeLa
   );
 }
 
-const INFO_TONE: Record<Tone, string> = {
-  neutral: 'text-muted-foreground',
-  info: 'text-info',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-destructive',
-  primary: 'text-primary',
-};
-
 /**
  * The reader's info bar (external content, calendar invitation, read
  * receipt): the icon plain, in the bar's tone, as the reader's notices draw
@@ -1348,7 +1338,7 @@ export function InfoBar({ tone = 'neutral', icon, eyebrow, title, children, comp
   eyebrow?: React.ReactNode;
   title?: React.ReactNode; compact?: boolean;
 } & Children) {
-  const mark = icon && <span aria-hidden="true" className={cn(KIT_NOTICE_ICON_CLASS, INFO_TONE[tone])}><Icon name={icon} size="sm" /></span>;
+  const mark = icon && <span aria-hidden="true" className={cn(KIT_NOTICE_ICON_CLASS, BADGE_ICON[tone])}><Icon name={icon} size="sm" /></span>;
   const lead = eyebrow ? <span className="font-normal text-muted-foreground">{eyebrow}{title ? ' ' : ''}</span> : null;
   if (compact) {
     return (

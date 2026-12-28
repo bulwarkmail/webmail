@@ -22,6 +22,7 @@
  *   messages a sign-out deletes without the user's word are named (lost.ts).
  */
 
+import { reportNotTold } from '@/lib/jmap/not-told';
 import { onStoreKeyMissing, storeKeyLayers } from '@/lib/app-lock/controller';
 import { IS_LITE } from '@/lib/lite';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -38,6 +39,7 @@ import { emitStoreEvent } from '@/lib/offline/store-events';
 import { STORAGE_ERROR_AREA, type StoreScope, type StoreUsage } from '@/lib/store/area';
 import type { DraftError } from '@/lib/store/drafts/pending';
 import { configureStore, getStore, type StorePageHooks } from '@/lib/store/client/api';
+import { headerValue, type RawHeader } from '@/lib/store/mail/headers';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
 import type { StoreSession } from '@/lib/store/engine/transport';
 import { onAccountRemoved, useAccountStore } from '@/stores/account-store';
@@ -51,6 +53,7 @@ import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { SendNotStartedError, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/offline-hooks';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
+import type { TellingReason } from '@/lib/jmap/not-told';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {
@@ -61,7 +64,8 @@ import {
   readQueue,
   type OutboxEntry,
 } from './queue';
-import { isLocalBlobId, type OutboxError, type OutboxSummary, type PolicyFingerprint } from '@/lib/store/outbox/items';
+import { isLocalBlobId, type OutboxError, type OutboxSummary, type PolicyFingerprint, type SendItem } from '@/lib/store/outbox/items';
+import { rulesGotStricter, rulesInForce, senderOf } from './outgoing-rules';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import {
   clearEvicted,
@@ -69,6 +73,7 @@ import {
   onStoreOwnerChanged,
   forgetAccountState,
   forgetAllAccountState,
+  forgetStoreOwners,
   forgetMailSnapshot,
   isEvicted,
   isOfflineNow,
@@ -91,7 +96,8 @@ import {
   type UserChoice,
 } from './state';
 import { effectiveScope, offlineDefaultOn, olderThanCap, platformDefault, userChoiceFor, type EffectiveScope } from './scope';
-import { hasIndexedDb, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { deleteDatabase, hasIndexedDb } from '@/lib/idb';
 import { isStandaloneDisplayMode } from '@/lib/standalone-display';
 import { readPersistence, requestPersistence } from './storage-health';
 import { nextProgress } from './sync-progress';
@@ -133,7 +139,7 @@ let notifier: ((notice: OfflineNotice) => void) | null = null;
 const earlyNotices: OfflineNotice[] = [];
 const MOST_EARLY_NOTICES = 10;
 
-function notify(notice: OfflineNotice): void {
+export function notify(notice: OfflineNotice): void {
   if (notifier) notifier(notice);
   else if (earlyNotices.length < MOST_EARLY_NOTICES) earlyNotices.push(notice);
 }
@@ -142,10 +148,6 @@ function notify(notice: OfflineNotice): void {
 export function setOfflineNotifier(fn: ((notice: OfflineNotice) => void) | null): void {
   notifier = fn;
   if (fn) for (const notice of earlyNotices.splice(0)) fn(notice);
-}
-
-export function offlineNotify(notice: OfflineNotice): void {
-  notify(notice);
 }
 
 // ---- Who may use it ----
@@ -164,11 +166,7 @@ export function scopeForAccount(account: string): EffectiveScope {
 export function accountForClient(client: OfflineClientRef): string | null {
   const auth = useAuthStore.getState();
   if (client === (auth.client as unknown) && auth.activeAccountId) return auth.activeAccountId;
-  try {
-    for (const [id, c] of auth.getAllConnectedClients()) if ((c as unknown) === client) return id;
-  } catch {
-    // A stand-in auth store in tests.
-  }
+  for (const [id, c] of auth.getAllConnectedClients()) if ((c as unknown) === client) return id;
   const server = client.getServerUrl().replace(/\/+$/, '');
   const user = client.getUsername();
   const entry = useAccountStore.getState().accounts.find((a) => a.serverUrl.replace(/\/+$/, '') === server && a.username === user);
@@ -227,7 +225,7 @@ const storeHooks: StorePageHooks = {
     const client = onlineClientFor(account);
     return {
       session: (client?.getSessionSnapshot() as StoreSession | undefined) ?? null,
-      auth: client?.getAuthHeader() ?? null,
+      auth: client?.getAuthHeader() || null,
       // Until the policy is known the store keeps its last scope, so a slow
       // start doesn't read as a wider window that has to be fetched.
       scope: scopeDecided(account) ? scopeForAccount(account).scope : undefined,
@@ -239,7 +237,7 @@ const storeHooks: StorePageHooks = {
     if (!client) return null;
     // Through the client: a 401 there runs its token renewal or re-auth.
     await client.requestNetworkOnly([['Core/echo', {}, '0']]);
-    return client.getAuthHeader();
+    return client.getAuthHeader() || null;
   },
   async ownerTaken() {
     // This tab may have sat in the background: its policy can be old. Not at a
@@ -265,6 +263,7 @@ const storeHooks: StorePageHooks = {
       const client = onlineClientFor(event.account);
       if (client) reportStoreCreatedMail(client, event.jmap, event.ids);
     }
+    if (event.type === 'notTold') reportNotTold(event.reasons);
     if (event.type === 'synced') {
       useOfflineStore.setState((s) => {
         const { [event.account]: _full, ...storageFull } = s.storageFull;
@@ -304,8 +303,8 @@ function hasWholeText(email: { bodyValues?: Record<string, { isTruncated?: boole
   return values.length > 0 && !values.some((value) => value?.isTruncated);
 }
 
-/** Mutating calls the device can't take: an import, calendar and contact changes. */
-const NEEDS_SERVER = /^(EmailSubmission|Email\/import|CalendarEvent\/set|ContactCard\/set|AddressBook\/set|Calendar\/set|Mailbox\/set|FileNode\/set|SieveScript\/set|VacationResponse\/set|Identity\/set)/;
+/** Mutating calls the device can't take: a submission, an import, calendar and contact changes. */
+const NEEDS_SERVER = /^(EmailSubmission\/set|Email\/import|CalendarEvent\/set|ContactCard\/set|AddressBook\/set|Calendar\/set|Mailbox\/set|FileNode\/set|SieveScript\/set|VacationResponse\/set|Identity\/set)/;
 let lastRefusalNotice = 0;
 
 function noticeRefused(client: OfflineClientRef, answered: OfflineResponse | null, methodCalls: OfflineMethodCall[]): void {
@@ -361,11 +360,11 @@ export function probeServer(serverUrl: string): Promise<boolean> {
 const hooks: OfflineHooks = {
   skipNetwork(client) {
     if (typeof navigator === 'undefined' || navigator.onLine !== false) return false;
-    return offlineActive(accountForClient(client));
+    return keptCopyUsable(accountForClient(client));
   },
   async answer(client, methodCalls, options) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return null;
+    if (!keptCopyUsable(account) || !account) return null;
     let answered: OfflineResponse | null = null;
     try {
       // A draft whose connection broke may be on the server already.
@@ -385,7 +384,7 @@ const hooks: OfflineHooks = {
   },
   async resolveStandIns(client, ids) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return {};
+    if (!keptCopyUsable(account) || !account) return {};
     const ask = (call: string) => getStore().area<Record<string, string | null>>(account, call, { ids }).catch(() => ({} as Record<string, string | null>));
     const [drafts, events] = await Promise.all([ask('drafts.resolveStandIns'), ask('calendar.resolveStandIns')]);
     return Object.fromEntries(ids.map((id) => [id, events[id] ?? drafts[id] ?? null]));
@@ -400,7 +399,7 @@ const hooks: OfflineHooks = {
   },
   async searchLocal(client, methodCalls) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return null;
+    if (!keptCopyUsable(account) || !account) return null;
     try {
       return await getStore().answer(account, methodCalls);
     } catch {
@@ -435,7 +434,7 @@ const hooks: OfflineHooks = {
     }
   },
   async serverGone(client, error) {
-    if (!offlineActive(accountForClient(client))) return false;
+    if (!keptCopyUsable(accountForClient(client))) return false;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
     // The proxy answered, so a probe would pass; the server behind it is what's gone.
     if (error instanceof Error && error.name === 'GatewayError') {
@@ -451,7 +450,7 @@ const hooks: OfflineHooks = {
   },
   async blob(client, blobId, jmap) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return null;
+    if (!account || !keptCopyUsable(account)) return null;
     if (isLocalBlobId(blobId)) return heldFile(account, blobId);
     // An attachment, or a file from the Files area.
     const kept = await getStore().area<KeptBlob | null>(account, 'mail.getBlob', { jmap, blobId }).catch(() => null)
@@ -470,7 +469,7 @@ const hooks: OfflineHooks = {
   },
   async holdUpload(client, file, accountId) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return null;
+    if (!account || !keptCopyUsable(account)) return null;
     return holdFile(account, file, file.name, accountId);
   },
 };
@@ -541,18 +540,22 @@ function requiredGuards(): string[] {
   return [...new Set(plugins.filter((plugin) => forced(plugin) && guardsSending(plugin)).map((plugin) => plugin.id))].sort();
 }
 
-export function policyFingerprint(account: string, hasLabel: boolean): PolicyFingerprint {
-  const labels = labelsPolicyFor({ accountId: account });
-  return { labelRequired: labels.required && labels.list.length > 0, hasLabel, guards: requiredGuards() };
+export function policyFingerprint(account: string, hasLabel: boolean, item?: SendItem): PolicyFingerprint {
+  const labels = labelsPolicyFor({ accountId: account, email: item && senderOf(item) });
+  return {
+    labelRequired: labels.required && labels.list.length > 0, hasLabel, guards: requiredGuards(),
+    ...(item ? { rules: rulesInForce(account, item) } : {}),
+  };
 }
 
 /** The organisation's rules got stricter since the message was finished. */
 export function stricterNow(entry: OutboxEntry): boolean {
   const then = entry.fingerprint;
   if (!then) return false;
-  const now = policyFingerprint(entry.account, then.hasLabel);
+  const now = policyFingerprint(entry.account, then.hasLabel, entry.item);
   if (now.labelRequired && !then.hasLabel) return true;
-  return now.guards.some((id) => !then.guards.includes(id));
+  if (now.guards.some((id) => !then.guards.includes(id))) return true;
+  return rulesGotStricter(entry.account, entry.item, then.rules);
 }
 
 function queuedResult(outboxId: number): SendEmailResult {
@@ -562,7 +565,7 @@ function queuedResult(outboxId: number): SendEmailResult {
 const outbox: OutboxHooks = {
   shouldQueue(client) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return false;
+    if (!account || !keptCopyUsable(account)) return false;
     // A local copy has no way to the server, whatever the probes last said.
     if (client.isOfflineOnly?.()) return true;
     return isOfflineNow(client.getServerUrl()) || (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -580,7 +583,8 @@ const outbox: OutboxHooks = {
     // Only its domain is used, and the sender may be written "Name <address>".
     const sender = ((args[6] as string | undefined) || client.getUsername()).replace(/>.*$/, '');
     const messageId = generateMessageId(sender);
-    const id = await queueSend(account, summary, { kind: 'email', args: stored }, policyFingerprint(account, labelled), messageId);
+    const item: SendItem = { kind: 'email', args: stored };
+    const id = await queueSend(account, summary, item, policyFingerprint(account, labelled, item), messageId);
     await refreshQueueState();
     notify({ kind: 'queued', subject: summary.subject });
     return queuedResult(id);
@@ -590,8 +594,9 @@ const outbox: OutboxHooks = {
     if (!account) throw new Error('No account for this send');
     if (pluginsNotRunning()) throw new OfflinePluginsDownError();
     const held = await holdFile(account, raw, 'message.eml');
-    const { summary, labelled, messageId } = await rawSummary(raw);
-    const id = await queueSend(account, summary, { kind: 'raw', blobId: held.blobId, ...options }, policyFingerprint(account, labelled), messageId);
+    const { summary, sender, labelled, messageId } = await rawSummary(raw);
+    const item: SendItem = { kind: 'raw', blobId: held.blobId, ...options, ...(sender ? { sender } : {}), ...(labelled ? { labelled } : {}) };
+    const id = await queueSend(account, summary, item, policyFingerprint(account, labelled, item), messageId);
     await refreshQueueState();
     notify({ kind: 'queued', subject: summary.subject });
     return queuedResult(id);
@@ -601,31 +606,23 @@ const outbox: OutboxHooks = {
   },
 };
 
-/** Subject, recipients, label and Message-ID of a raw message, for the outbox. */
-async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; labelled: boolean; messageId?: string }> {
+/** Subject, recipients, sender, label and Message-ID of a raw message, for the outbox. */
+async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; sender?: string; labelled: boolean; messageId?: string }> {
   const head = await raw.slice(0, 64 * 1024).text();
   const end = head.search(/\r?\n\r?\n/);
-  const block = (end >= 0 ? head.slice(0, end) : head).replace(/\r?\n[ \t]+/g, ' ');
-  const header = (name: string) => block.split(/\r?\n/).find((line) => line.toLowerCase().startsWith(`${name}:`))?.slice(name.length + 1).trim() ?? '';
-  const to = ['to', 'cc'].flatMap((name) => header(name).split(',')).map((s) => s.trim()).filter(Boolean);
-  return {
-    summary: { subject: decodeMimeWords(header('subject')), to },
-    labelled: header('sio-label') !== '',
-    messageId: header('message-id').match(/<([^>\s]+)>/)?.[1],
-  };
-}
-
-function decodeMimeWords(value: string): string {
-  return value.replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (whole, charset: string, encoding: string, text: string) => {
-    try {
-      const bytes = encoding.toUpperCase() === 'B'
-        ? Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
-        : Uint8Array.from(text.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))), (c) => c.charCodeAt(0));
-      return new TextDecoder(charset).decode(bytes);
-    } catch {
-      return whole;
-    }
+  const headers: RawHeader[] = (end >= 0 ? head.slice(0, end) : head).split(/\r?\n(?![ \t])/).map((field) => {
+    const colon = field.indexOf(':');
+    return { name: field.slice(0, colon).trim(), value: field.slice(colon + 1) };
   });
+  const text = (name: string) => (headerValue({ name, form: 'asText', all: false }, headers) as string | null) ?? '';
+  const to = ['to', 'cc'].flatMap((name) => (headerValue({ name, form: 'asAddresses', all: false }, headers) as Array<{ name: string | null; email: string }> | null) ?? [])
+    .map((address) => (address.name ? `${address.name} <${address.email}>` : address.email));
+  return {
+    summary: { subject: text('subject'), to },
+    sender: (headerValue({ name: 'from', form: 'asAddresses', all: false }, headers) as Array<{ email: string }> | null)?.[0]?.email,
+    labelled: text('sio-label') !== '',
+    messageId: text('message-id').match(/<([^>\s]+)>/)?.[1],
+  };
 }
 
 /** Reads the queue into the store, for the outbox view and the banner. */
@@ -634,7 +631,7 @@ export async function refreshQueueState(): Promise<void> {
   // Nothing is kept for an account that hasn't it on; and opening the
   // store would create it (on the sign-in page, after a sign-out).
   if (visibleAccounts().length === 0) {
-    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [] });
+    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [] });
     return;
   }
   try {
@@ -664,6 +661,8 @@ export async function refreshQueueState(): Promise<void> {
       conflicts,
       localDrafts: [...unreadDrafts, ...drafts],
       areaConflicts: areas.flatMap((area) => area.conflicts),
+      waitingChanges: areas.flatMap((area) => area.waiting),
+      untoldEvents: Object.fromEntries(accounts.map((account, index) => [account, areas[index].untold])),
       // An account that couldn't answer counts with what it last said.
       changesBy: { ...changesBy, ...Object.fromEntries(failed.map((account) => [account, s.changesBy[account] ?? 0])) },
     }));
@@ -682,17 +681,19 @@ export async function refreshQueueState(): Promise<void> {
   }
 }
 
-interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null }
+interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null }
+interface StoredWaitingWrite { id: number; recordId: string; createdAt: number; title: string | null; kind: string; telling: TellingReason | null }
 interface StoredContactConflict { id: number; createdAt: number; summary: string; kind: 'refused' | 'changed' | 'gone'; local: { op?: string }; error: string | null }
 
 /** What the calendar and contacts have waiting or couldn't send. An area this build doesn't have counts as empty. */
-async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; pending: number }> {
+async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; waiting: AreaConflict[]; pending: number; untold: string[] }> {
   const read = <T,>(name: string, none: T) => getStore().area<T | null | undefined>(account, name).then((value) => value ?? none, () => none);
-  const [calendar, contacts, calendarPending, contactsPending] = await Promise.all([
+  const [calendar, contacts, calendarPending, contactsPending, waiting] = await Promise.all([
     read<StoredCalendarConflict[]>('calendar.conflicts', []),
     read<StoredContactConflict[]>('contacts.conflicts', []),
     read<number>('calendar.pending', 0),
     read<number>('contacts.pending', 0),
+    read<StoredWaitingWrite[]>('calendar.waiting', []),
   ]);
   const conflicts: AreaConflict[] = [
     ...calendar.map((row): AreaConflict => ({
@@ -704,6 +705,7 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       reason: row.reason === 'refused' ? 'refused' : row.reason === 'destroyedOnServer' ? 'gone' : 'changed',
       destroy: row.kind === 'destroy',
       detail: row.description ?? row.errorType,
+      telling: row.telling,
     })),
     ...contacts.map((row): AreaConflict => ({
       area: 'contacts',
@@ -716,13 +718,42 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       detail: row.error,
     })),
   ];
-  return { conflicts, pending: calendarPending + contactsPending };
+  return {
+    conflicts,
+    waiting: waiting.filter((row) => row.telling).map((row): AreaConflict => ({
+      area: 'calendar',
+      account,
+      id: row.id,
+      createdAt: row.createdAt,
+      title: row.title ?? '',
+      reason: 'refused',
+      destroy: row.kind === 'destroy',
+      detail: null,
+      telling: row.telling,
+      waiting: true,
+    })),
+    pending: calendarPending + contactsPending,
+    untold: [...new Set(waiting.map((row) => row.recordId))],
+  };
 }
 
 /** The user has seen it: the calendar's or the contacts' copy stays as the server has it. */
 export async function dismissAreaConflict(conflict: AreaConflict): Promise<void> {
   await getStore().area(conflict.account, `${conflict.area}.dismissConflict`, { id: conflict.id });
   await refreshQueueState();
+}
+
+/** The server of this account can be asked; another account's may be down. */
+function canAsk(account: string): boolean {
+  const client = onlineClientFor(account);
+  return !!client && !isOfflineNow(client.getServerUrl());
+}
+
+/** The refused or waiting change is made after all, without telling the others. */
+export async function goOnWithoutTelling(conflict: AreaConflict): Promise<void> {
+  await getStore().area(conflict.account, conflict.waiting ? 'calendar.sendWithoutTelling' : 'calendar.goOnWithoutTelling', { id: conflict.id });
+  await refreshQueueState();
+  if (canAsk(conflict.account)) scheduleFlushAll(0);
 }
 
 export async function refreshUsage(): Promise<void> {
@@ -737,7 +768,7 @@ export async function refreshUsage(): Promise<void> {
         const result = settled[index];
         if (result.status === 'fulfilled' && result.value) usage[account] = result.value;
       });
-      return { usage, usageBytes: accounts.reduce((sum, account) => sum + (usage[account]?.bytes ?? 0), 0) };
+      return { usage };
     });
   } catch {
     /* deleted meanwhile */
@@ -831,11 +862,25 @@ function emitTypesChanged(client: NonNullable<ReturnType<typeof onlineClientFor>
   emitPushStateChange({ '@type': 'StateChange', changed } as never, client, role);
 }
 
+/** A change still waits although the server is there, for its mail server to come back say: nothing else would try it again. */
+const AREA_RETRY_MS = 5 * 60_000;
+let areaTimer: ReturnType<typeof setTimeout> | null = null;
+
+function retryAreasLater(): void {
+  if (areaTimer) clearTimeout(areaTimer);
+  areaTimer = setTimeout(() => {
+    areaTimer = null;
+    // Coming back online sends it anyway.
+    if (useOfflineStore.getState().enabled.some(canAsk)) void flushAll();
+  }, AREA_RETRY_MS);
+}
+
 async function flushAreas(account: string, client: NonNullable<ReturnType<typeof onlineClientFor>>): Promise<void> {
   for (const { call, types } of AREA_FLUSHES) {
     // Contacts may not be there in this build: nothing to flush then.
-    const tally = await getStore().area<{ sent?: number; conflicts?: number | unknown[] } | null>(account, call).catch(() => null);
+    const tally = await getStore().area<{ sent?: number; conflicts?: number | unknown[]; pending?: number } | null>(account, call).catch(() => null);
     if (!tally) continue;
+    if (tally.pending) retryAreasLater();
     const conflicts = Array.isArray(tally.conflicts) ? tally.conflicts.length : tally.conflicts ?? 0;
     if (conflicts > 0) notify({ kind: 'conflict', count: conflicts });
     if (!tally.sent && !conflicts) continue;
@@ -865,8 +910,10 @@ export async function flushAll(): Promise<void> {
   // The organisation's current word before anything goes: a label now
   // required, a send check now required or offline mode now forbidden must
   // stop what waited under the old rules.
+  const asked = Date.now();
   await usePolicyStore.getState().fetchPolicy();
-  if (usePolicyStore.getState().source !== 'server') {
+  // An answer with the public part alone leaves the rules this browser kept: it goes by those.
+  if (usePolicyStore.getState().source !== 'server' && !usePolicyStore.getState().answeredSince(asked)) {
     scheduleFlushAll(POLICY_RETRY_MS);
     return;
   }
@@ -919,6 +966,8 @@ export async function disableOffline(account: string): Promise<void> {
     // Remembered where the app would turn it on by itself.
     if (offlineDefaultOn()) writeChoice(account, { on: false });
   } finally {
+    // Agreed for this once, also when nothing was waiting.
+    confirmed.delete(account);
     disabling.delete(account);
   }
 }
@@ -937,6 +986,7 @@ export async function clearAccount(account: string): Promise<void> {
   syncTimers.delete(account);
   await nameLost(account, false);
   named.delete(account);
+  confirmed.delete(account);
   try {
     await getStore().remove(account);
   } catch {
@@ -1141,6 +1191,8 @@ export async function wipeAccount(account: string, options: { justSignedOut?: bo
     writeEnabled(useOfflineStore.getState().enabled.filter((id) => id !== account));
   }
   forgetAccountState(account);
+  // Still signed in (switched off in settings), the record goes on saying whose a store kept later is.
+  if (!useAccountStore.getState().accounts.some((entry) => entry.id === account && !entry.awaitingSignIn)) forgetStoreOwners((id) => id === account);
   // Nobody keeps mail here any more: everything goes (and isn't opened
   // again, which would create it anew).
   if (useOfflineStore.getState().enabled.length === 0) {
@@ -1166,23 +1218,20 @@ export async function wipeEverything(): Promise<void> {
   forgetAllAccountState(signedInAccountIds());
   getStore().stop();
   await purgeStoreFiles();
-  try {
-    indexedDB.deleteDatabase(LEGACY_DB_NAME);
-  } catch {
-    /* no IndexedDB */
-  }
+  void deleteDatabase(LEGACY_DB_NAME);
   await tellServiceWorker(false);
   await deleteShellCaches();
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usageBytes: 0, syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
 export function enforcePolicy(): void {
-  const { loaded } = usePolicyStore.getState();
-  if (!loaded) return;
+  const { loaded, missing } = usePolicyStore.getState();
+  // With no policy at all nobody has forbidden anything: what's here stays.
+  if (!loaded || missing) return;
   for (const account of useOfflineStore.getState().enabled) {
     if (!policyDecided(account)) continue;
     // What the organisation says, not whether this window can open the store:
@@ -1328,6 +1377,11 @@ function followOtherTabs(event: StorageEvent): void {
 function followPolicy(): void {
   cleanups.push(usePolicyStore.subscribe((state, prev) => {
     if (state.rawPolicy !== prev.rawPolicy || state.loaded !== prev.loaded || state.subject !== prev.subject || state.subjectPending !== prev.subjectPending) enforcePolicy();
+    // Copying stood still without a policy, and the outbox waits for the server's word.
+    if (prev.missing && !state.missing && state.source !== 'fallback') {
+      for (const account of useOfflineStore.getState().enabled) scheduleSync(account, 3_000);
+      scheduleFlushAll(1_000);
+    }
   }));
   cleanups.push(useAccountSubjects.subscribe(() => enforcePolicy()));
   enforcePolicy();
@@ -1340,7 +1394,9 @@ function followPolicy(): void {
  */
 function followAccountsGone(): void {
   cleanups.push(onAccountRemoved((id, reason) => {
-    if (reason === 'explicit') void wipeAccount(id);
+    if (reason !== 'explicit') return;
+    forgetStoreOwners((account) => account === id);
+    void wipeAccount(id);
   }));
   void sweepAccountsGone();
   // Also for an app that stays open past the 30 days.
@@ -1504,7 +1560,7 @@ onFullSignOut(({ keepLocalStore }) => {
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usageBytes: 0, usage: {},
+    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));
@@ -1542,7 +1598,7 @@ export async function offlineSessionFor(account: string, options: { withFolders?
   const policy = usePolicyStore.getState();
   await withinBootWait(!policy.loaded && !policy.fetching ? policy.fetchPolicy() : whenPolicySettled(BOOT_WAIT_MS));
   // Still nothing to go on: the usual start, which has its own errors.
-  if (!usePolicyStore.getState().loaded || !offlineActive(account)) return null;
+  if (!usePolicyStore.getState().loaded || !keptCopyUsable(account)) return null;
   registerOfflineHooks();
   try {
     // What's in the old database goes on moving behind the start.

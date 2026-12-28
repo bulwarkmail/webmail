@@ -28,10 +28,6 @@ describe('the documented seal construction', () => {
     const key = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new Uint8Array(hex(vector.info)) }, base, 256));
     expect(toHex(key)).toBe(vector.aesKey);
   });
-
-  it('names the purposes this build uses', () => {
-    expect(sealVectors.format.purposes).toEqual(['bulwark-app-lock-seal-v2', 'bulwark-popout-seal-v2']);
-  });
 });
 
 describe.each(KEMS.map((kem) => [kem.implementation, kem] as const))('Bulwark seal vectors, %s', (_name, kem) => {

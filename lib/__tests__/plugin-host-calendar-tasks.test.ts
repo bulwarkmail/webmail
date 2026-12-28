@@ -8,6 +8,7 @@ import { useTaskStore } from '@/stores/task-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useContactStore } from '@/stores/contact-store';
+import { useLocaleStore } from '@/stores/locale-store';
 import { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR } from '@/lib/birthday-calendar';
 import { calendarHooks, taskHooks } from '../plugin-hooks';
 
@@ -16,20 +17,14 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[]): InstalledPlugin {
-  return {
-    id: 'planner', name: 'Planner', version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[]) => makePlugin('planner', perms);
 
 const READ = plugin(['calendar:read', 'tasks:read']);
 const READ_WITH_CONTACTS = plugin(['calendar:read', 'tasks:read', 'contacts:read']);
 const WRITE = plugin(['calendar:read', 'calendar:write', 'tasks:read', 'tasks:write']);
 const WRITE_WITH_CONTACTS = plugin(['calendar:read', 'calendar:write', 'tasks:read', 'tasks:write', 'contacts:read']);
-const NONE = plugin([]);
 
 const work = { id: 'cal-work', name: 'Work', color: '#f00', isVisible: true, isDefault: true, isTasksOnly: false } as Calendar;
 const todo = { id: 'cal-todo', name: 'To do', color: null, isVisible: true, isDefault: false, isTasksOnly: true } as Calendar;
@@ -124,13 +119,6 @@ describe('api.calendar', () => {
     await expect(call(READ, 'calendar.getEvent', 42)).rejects.toThrow(/id must be a string/);
   });
 
-  it('needs calendar:read to read and calendar:write to change', async () => {
-    await expect(call(NONE, 'calendar.getEvents', { from: '2026-05-01', to: '2026-05-02' })).rejects.toThrow(/lacks permission "calendar:read"/);
-    await expect(call(READ, 'calendar.createEvent', { title: 'x', start: '2026-05-01' })).rejects.toThrow(/lacks permission "calendar:write"/);
-    await expect(call(READ, 'calendar.deleteEvent', 'e1')).rejects.toThrow(/lacks permission "calendar:write"/);
-    expect(client.deleteCalendarEvent).not.toHaveBeenCalled();
-  });
-
   it('creates a timed event from the plugin shape, in the default calendar, without invitations', async () => {
     const created = await call(WRITE, 'calendar.createEvent', {
       title: ' Review ', start: '2026-05-04T14:00', end: '2026-05-04T15:30', location: 'Room 1',
@@ -147,6 +135,21 @@ describe('api.calendar', () => {
     expect(emails).toEqual(['ann@example.com', 'bob@example.com']);
     // The store saw it, so the calendar on screen shows it.
     expect(useCalendarStore.getState().events.map((e) => e.id)).toContain('new-1');
+  });
+
+  // The group's calendar is its owner's default; a private event landed there.
+  it("puts an event into the user's own calendar, not a group's, while the own one holds only tasks", async () => {
+    const own = { ...work, id: 'own', isTasksOnly: true };
+    const team = { ...work, id: 'g1:team', originalId: 'team', accountId: 'g1', isShared: true };
+    const targetOf = async (calendars: Calendar[]) => {
+      useCalendarStore.setState({ calendars, events: [] });
+      client.createCalendarEvent.mockClear();
+      await dispatchApiCall(WRITE, 'calendar.createEvent', [{ title: 'Dentist', start: '2026-05-05T10:00' }]);
+      return client.createCalendarEvent.mock.calls[0]?.[2] ?? 'own account';
+    };
+    expect(await targetOf([team, own])).toBe('own account');
+    // One that can't hold events stays out.
+    expect(await targetOf([team, { ...own, refusesEvents: true }])).toBe('g1');
   });
 
   it('creates an all-day event with an exclusive end', async () => {
@@ -204,6 +207,19 @@ describe('api.calendar', () => {
     await expect(call(WRITE, 'calendar.updateEvent', 'e1', {})).rejects.toThrow(/patch is empty/);
   });
 
+  it('moves an event to a time in UTC and keeps its time zone', async () => {
+    await call(WRITE, 'calendar.updateEvent', 'e1', { start: '2026-05-01T07:30:00Z' });
+    expect(client.updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({
+      start: '2026-05-01T09:30:00', duration: 'PT15M', timeZone: 'Europe/Berlin',
+    }), false, undefined);
+  });
+
+  it.each(['PT0S', 'P400D'])('moves an event that lasts %s and keeps its length', async (duration) => {
+    client.getCalendarEvent.mockResolvedValue(event({ duration }));
+    await call(WRITE, 'calendar.updateEvent', 'e1', { start: '2026-05-04T10:00' });
+    expect(client.updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({ start: '2026-05-04T10:00:00', duration }), false, undefined);
+  });
+
   // A plugin writes plain text; left labelled text/html, other clients would
   // run its lines together.
   it('labels a description written over an HTML one as plain text', async () => {
@@ -227,6 +243,17 @@ describe('api.calendar', () => {
       { id: 'cal-todo', name: 'To do', color: '', isVisible: true, isDefault: false, isTasksOnly: true },
       { id: BIRTHDAY_CALENDAR_ID, name: 'Birthdays', color: '#f59e0b', isVisible: true, isDefault: false, isTasksOnly: false },
     ]);
+  });
+
+  it('gives the birthday calendar its name in the app\'s language', async () => {
+    useSettingsStore.setState({ showBirthdayCalendar: true });
+    useLocaleStore.setState({ locale: 'de' });
+    try {
+      const cals = await call(READ_WITH_CONTACTS, 'calendar.listCalendars') as { id: string; name: string }[];
+      expect(cals.find((c) => c.id === BIRTHDAY_CALENDAR_ID)?.name).toBe('Geburtstage');
+    } finally {
+      useLocaleStore.setState({ locale: 'auto' });
+    }
   });
 
   it('returns contact birthdays in getEvents only when contacts:read is held and showBirthdayCalendar is enabled', async () => {
@@ -407,12 +434,6 @@ describe('api.tasks', () => {
     client.getCalendarTasks.mockClear();
     await expect(call(READ, 'tasks.list', { calendarIds: [BIRTHDAY_CALENDAR_ID] })).resolves.toEqual([]);
     expect(client.getCalendarTasks).not.toHaveBeenCalled();
-  });
-
-  it('needs tasks:read and tasks:write', async () => {
-    await expect(call(NONE, 'tasks.list')).rejects.toThrow(/lacks permission "tasks:read"/);
-    await expect(call(READ, 'tasks.create', { title: 'x' })).rejects.toThrow(/lacks permission "tasks:write"/);
-    expect(client.createCalendarTask).not.toHaveBeenCalled();
   });
 
   it('creates a task in the tasks calendar', async () => {

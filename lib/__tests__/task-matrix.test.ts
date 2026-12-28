@@ -15,21 +15,14 @@ const range = {
 interface TestStore extends TaskStoreOperations {
   patches: Record<string, unknown>[];
   created: Partial<CalendarTask>[];
-  deleted: string[];
 }
 
-/**
- * Store double that implements Stalwart v0.16.24's behavior, as measured against
- * a local v0.16.24 container: an override with content on a
- * master with showWithoutTime: true replaces the series; exclusions and timed
- * series are stored correctly.
- */
-function createStalwartSimulatingStore(initialTasks: CalendarTask[]): TestStore {
+/** Applies updates and RFC 8620 patch paths to its own list. */
+function createTestStore(initialTasks: CalendarTask[]): TestStore {
   const store: TestStore = {
     tasks: JSON.parse(JSON.stringify(initialTasks)),
     patches: [],
     created: [],
-    deleted: [],
     async updateTask(_client: IJMAPClient, id: string, updates: Partial<CalendarTask>) {
       store.patches.push(updates as Record<string, unknown>);
       store.tasks = store.tasks.map((task) => {
@@ -63,7 +56,6 @@ function createStalwartSimulatingStore(initialTasks: CalendarTask[]): TestStore 
       return newTask;
     },
     async deleteTask(_client: IJMAPClient, id: string) {
-      store.deleted.push(id);
       store.tasks = store.tasks.filter((t) => t.id !== id);
     },
   };
@@ -297,7 +289,7 @@ describe('Automated Task Recurrence Matrix', () => {
   it.each(cases)('$name', async ({ fixtureKey, customMaster, occurrenceDate, action, scope, verify }) => {
     const rawMaster: CalendarTask = customMaster || (stalwartFixtures as Record<string, unknown>)[fixtureKey!] as CalendarTask;
     const master = normalizeCalendarEventLike(rawMaster as never) as unknown as CalendarTask;
-    const store = createStalwartSimulatingStore([master]);
+    const store = createTestStore([master]);
 
     // Expand to get the occurrence instance under test
     const occurrencesMap = groupTasksByDueDay(store.tasks, range);

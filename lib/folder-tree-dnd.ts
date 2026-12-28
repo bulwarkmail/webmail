@@ -1,4 +1,5 @@
 import type { MailboxNode } from '@/lib/mailbox-tree';
+import { moveItem } from '@/lib/move-item';
 
 /**
  * Helpers for drag & drop of the folder tree in Settings → Folders.
@@ -21,13 +22,6 @@ export interface FlatFolder {
 export interface Projection {
   depth: number;
   parentId: string | null;
-}
-
-function arrayMove<T>(array: T[], from: number, to: number): T[] {
-  const result = array.slice();
-  const [item] = result.splice(from, 1);
-  result.splice(to, 0, item);
-  return result;
 }
 
 /**
@@ -89,7 +83,7 @@ export function getProjection(
   if (overItemIndex < 0 || activeItemIndex < 0) return null;
 
   const activeItem = items[activeItemIndex];
-  const newItems = arrayMove(items, activeItemIndex, overItemIndex);
+  const newItems = moveItem(items, activeItemIndex, overItemIndex);
   const previousItem = newItems[overItemIndex - 1];
   const nextItem = newItems[overItemIndex + 1];
 
@@ -142,7 +136,7 @@ export function getDropPlan(
   if (activeIndex < 0 || overIndex < 0) return null;
 
   const activeItem = items[activeIndex];
-  const newItems = arrayMove(items, activeIndex, overIndex);
+  const newItems = moveItem(items, activeIndex, overIndex);
   const orderedSiblingIds = newItems
     .filter(i => (i.id === activeId ? projection.parentId : i.parentId) === projection.parentId)
     .map(i => i.id);

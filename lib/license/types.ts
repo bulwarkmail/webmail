@@ -4,9 +4,6 @@
 // line, early security notices) and for how many users.
 // Documented at https://bulwarkmail.org/docs/licensing
 
-/** What a licence can include. A licence may name others; those are kept and shown as they are. */
-export type KnownEntitlement = 'advisories' | 'lts' | 'support' | 'listing';
-
 export interface License {
   /** Format version of the payload. */
   v: 1;
@@ -110,6 +107,25 @@ export interface InstalledLicenseView extends License {
    * licence paid monthly would otherwise always be about to end.
    */
   renews: boolean;
+}
+
+/** What a licence says about itself, for the admin to read before it is installed. */
+export type LicenseSummary = Pick<License, 'id' | 'customer' | 'plan' | 'hosts' | 'validUntil'>;
+
+/**
+ * POST /api/admin/license answers this instead of installing when the admin
+ * has to say yes first: the licence has another id than the installed one,
+ * or a first one arrives through a link or a mail. Sending the request again
+ * with `confirm` set to the new licence's id installs it.
+ */
+export interface LicenseQuestion {
+  license: LicenseSummary;
+  /** Whether the host the admin is on is one of the new licence's hosts. */
+  hostCovered: boolean;
+  /** A licence is installed, and this one would take its place. */
+  replaces: boolean;
+  /** The installed licence, when it can be read. */
+  current: LicenseSummary | null;
 }
 
 /** What GET /api/admin/license answers. */

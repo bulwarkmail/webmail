@@ -32,6 +32,8 @@ interface FileDetailsPanelProps {
   onClose: () => void;
   /** What can be done with the selection: the primary action and the rest as rows. */
   actions: { primary: SelectionAction | null; actions: SelectionAction[] } | null;
+  /** The row that deletes the selection, or what is asked in its place. */
+  deleteRow?: React.ReactNode;
   /** Plugins' actions for the selection, as rows. */
   pluginRows?: React.ReactNode;
   onClearSelection: () => void;
@@ -58,7 +60,7 @@ function totalSize(items: FileResource[]): number {
  * details toggle, it sums up the folder on screen.
  */
 export function FileDetailsPanel({
-  resource, selection, folderName, folderItems, path, iconOptions, getImageUrl, onClose, actions, pluginRows,
+  resource, selection, folderName, folderItems, path, iconOptions, getImageUrl, onClose, actions, deleteRow, pluginRows,
   onClearSelection, className, pluginFile,
 }: FileDetailsPanelProps) {
   const t = useTranslations("files");
@@ -68,7 +70,7 @@ export function FileDetailsPanel({
     <aside aria-label={t("details")} className={cn("flex flex-col bg-background border-s border-border", className)} data-testid="files-details-pane">
       {header && (
         // h-14 like the other side panels' headers (the contact panel, the plugin panels).
-        <div className="flex items-center justify-between px-4 h-14 box-content border-b border-border flex-shrink-0" data-details-header="">
+        <div className="flex items-center justify-between px-4 h-14 box-content border-b border-border flex-shrink-0" data-details-header="" data-side-panel-head="">
           <h2 className="text-sm font-semibold">{t("details")}</h2>
           <Button variant="ghost" size="icon" className="h-7 w-7 -me-1.5" onClick={onClose} aria-label={t("close_details")}>
             <X className="w-4 h-4" />
@@ -108,7 +110,7 @@ export function FileDetailsPanel({
         )}
         primary={actions.primary}
         actions={actions.actions}
-        extra={pluginRows}
+        extra={<>{deleteRow}{pluginRows}</>}
         onClear={onClearSelection}
       />,
     );
@@ -131,6 +133,7 @@ export function FileDetailsPanel({
           <div className="aspect-[4/3] rounded-lg bg-muted/50 flex items-center justify-center overflow-hidden">
             {canShowThumbnail(resource, iconOptions) ? (
               <Thumbnail
+                key={`${resource.id}|${resource.blobId}`}
                 resource={resource}
                 getImageUrl={getImageUrl}
                 wrapperClassName="w-full h-full"
@@ -142,7 +145,7 @@ export function FileDetailsPanel({
         )}
         primary={actions.primary}
         actions={actions.actions}
-        extra={<>{pluginRows}<ShowInFolderRow nodeId={resource.id} /></>}
+        extra={<>{deleteRow}{pluginRows}<ShowInFolderRow nodeId={resource.id} /></>}
         details={(
           <>
             <dl className="space-y-3 text-sm">

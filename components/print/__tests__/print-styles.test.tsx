@@ -49,7 +49,7 @@ function printWindow(): string {
   let written = '';
   const popup = {
     opener: window as Window | null,
-    document: { write: (html: string) => { written += html; }, close: () => {} },
+    document: { write: (html: string) => { written += html; }, close: () => {}, querySelectorAll: () => [] },
     focus: vi.fn(),
     print: vi.fn(),
   };

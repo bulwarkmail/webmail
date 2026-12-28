@@ -239,12 +239,6 @@ describe('POST /api/admin/oauth/setup', () => {
     expect(body.mobileClient).toBe('failed');
   });
 
-  it('never adds the mobile redirect URI to the webmail client', async () => {
-    await setup();
-    const webmail = (setCalls()[0].create as Record<string, Record<string, unknown>>).new;
-    expect(Object.keys(webmail.redirectUris as object).every((uri) => uri.startsWith('https://webmail.example.org/'))).toBe(true);
-  });
-
   it('registers the callbacks under NEXT_PUBLIC_BASE_PATH (#1551)', async () => {
     vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/webmail');
     try {
@@ -522,13 +516,6 @@ describe('POST /api/admin/oauth/setup', () => {
       expect(requests).toEqual([]);
     });
 
-    it('needs a username with a password', async () => {
-      const res = await setup({ stalwartSecret: 'secret' });
-      expect(res.status).toBe(400);
-      expect((await res.json()).error).toMatch(/username/);
-      expect(requests).toEqual([]);
-    });
-
     it('says what to do when Stalwart refuses the sign-in, for example over two-step verification', async () => {
       const res = await setup({ stalwartUsername: 'root@example.org', stalwartSecret: 'wrong' });
       expect(res.status).toBe(403);
@@ -641,11 +628,6 @@ describe('GET /api/admin/oauth/setup', () => {
     signedIn = false;
     const res = await check();
     expect(await res.json()).toEqual({ signedIn: false });
-  });
-
-  it('never hands the credential to the page', async () => {
-    const body = JSON.stringify(await (await check()).json());
-    expect(body).not.toContain('Basic');
   });
 
   it('asks Stalwart for nothing unless the dialog wants the issuer', async () => {

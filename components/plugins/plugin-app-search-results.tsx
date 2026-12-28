@@ -6,6 +6,7 @@ import { Loader2 } from "@/components/icons";
 import { SearchSnippetText } from "@/components/email/search-snippet-text";
 import { runPluginAction } from "@/lib/plugin-sandbox/actions";
 import {
+  groupPluginResults,
   PENDING_GRACE_MS,
   provideAppSearchResults,
   type AppSearchHook,
@@ -101,27 +102,6 @@ export function usePluginAppSearchResults<R extends ProvidedAppSearchResult>(
   return state;
 }
 
-interface Group<R> {
-  id: string;
-  heading: string;
-  results: R[];
-}
-
-/** One group per plugin and source, in the order the entries came. */
-function groupResults<R extends ProvidedAppSearchResult>(results: R[], pluginName: (id: string) => string): Group<R>[] {
-  const groups = new Map<string, Group<R>>();
-  for (const r of results) {
-    const id = `${r.pluginId}\u0000${r.source ?? ""}`;
-    let group = groups.get(id);
-    if (!group) {
-      group = { id, heading: r.source ?? pluginName(r.pluginId), results: [] };
-      groups.set(id, group);
-    }
-    group.results.push(r);
-  }
-  return [...groups.values()];
-}
-
 /** Whether a plugin asked has taken longer than PENDING_GRACE_MS. */
 function useSlow(pending: boolean): boolean {
   const [slow, setSlow] = useState(false);
@@ -165,7 +145,7 @@ export function PluginAppSearchResults<R extends ProvidedAppSearchResult>({
   const plugins = usePluginStore((s) => s.plugins);
   const slow = useSlow(pending);
   const groups = useMemo(
-    () => groupResults(results, (id) => { const p = plugins.find((x) => x.id === id); return p ? displayName(p) : id; }),
+    () => groupPluginResults(results, (id) => { const p = plugins.find((x) => x.id === id); return p ? displayName(p) : id; }),
     [results, plugins],
   );
   if (groups.length === 0 && !slow) return null;

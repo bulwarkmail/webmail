@@ -73,14 +73,6 @@ describe('the signature document of a bundle', () => {
     });
   });
 
-  it('adds the frame signatures frameSignatures gives', async () => {
-    mocks.plugin = { ...PLUGIN };
-    mocks.frame.mockResolvedValue([{ alg: 'ed25519', signature: 'F' }]);
-    const { body } = await signatures();
-
-    expect(body.frameSignatures).toEqual([{ alg: 'ed25519', signature: 'F' }]);
-  });
-
   it('lists Ed25519 alone from a server without the hybrid key', async () => {
     mocks.hybrid = false;
     mocks.plugin = { ...PLUGIN };

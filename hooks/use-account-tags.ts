@@ -16,6 +16,9 @@ import {
   type SharedTagsEntry,
   type SharedTagsStatus,
 } from "@/stores/shared-tags-store";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import type { StoreGet } from "@/stores/email/types";
+import { mapFor } from '@/lib/map-for';
 
 /**
  * Which account's tags apply: a JMAP account other than the login's own,
@@ -35,11 +38,11 @@ export interface TagScope {
 export const TagScopeContext = createContext<TagScope | null>(null);
 
 /** The scope of a message: its own account when that isn't the login's. */
-export function tagScopeOf(email: Pick<Email, "sourceClientAccountId" | "sourceAccountId"> | null | undefined): TagScope | null {
+export function tagScopeOf(get: StoreGet, email: Pick<Email, "sourceClientAccountId" | "sourceAccountId"> | null | undefined): TagScope | null {
   if (!email) return null;
   try {
     const auth = useAuthStore.getState();
-    const { client, accountId, clientAccountId } = resolveEmailBlobContext(email, auth.client);
+    const { client, accountId, clientAccountId } = resolveEmailBlobContext(get, email, auth.client);
     if (!client || !accountId || accountId === client.getAccountId()) return null;
     const loginId = clientAccountId ?? auth.activeAccountId;
     return loginId ? { loginId, accountId } : null;
@@ -58,11 +61,12 @@ export function tagScopeOf(email: Pick<Email, "sourceClientAccountId" | "sourceA
  * login's own.
  */
 export function useEmailTagScope(email: Pick<Email, "sourceClientAccountId" | "sourceAccountId"> | null | undefined): TagScope | null {
+  const emailStore = useEmailStoreApi();
   useAuthStore((state) => state.activeAccountId);
   // Worked out against the store's state: the folder on screen and the
   // account viewed decide it.
   const key = useEmailStore(() => {
-    const scope = tagScopeOf(email);
+    const scope = tagScopeOf(emailStore.getState, email);
     return scope ? `${scope.loginId}\n${scope.accountId}` : "";
   });
   return useMemo(() => {
@@ -73,8 +77,8 @@ export function useEmailTagScope(email: Pick<Email, "sourceClientAccountId" | "s
 }
 
 /** The scope shared by every message given, or null when they differ. */
-export function commonTagScope(emails: Array<Pick<Email, "sourceClientAccountId" | "sourceAccountId">>): TagScope | null {
-  const scopes = emails.map((email) => tagScopeOf(email));
+export function commonTagScope(get: StoreGet, emails: Array<Pick<Email, "sourceClientAccountId" | "sourceAccountId">>): TagScope | null {
+  const scopes = emails.map((email) => tagScopeOf(get, email));
   const first = scopes[0] ?? null;
   const same = scopes.every((scope) => scope?.loginId === first?.loginId && scope?.accountId === first?.accountId);
   return same ? first : null;
@@ -127,11 +131,7 @@ const derived = new WeakMap<SharedTagsEntry, Map<boolean, KeywordDefinition[]>>(
 
 /** The shared definitions plus the tags found on the messages, worked out once per entry. */
 function groupDefinitions(entry: SharedTagsEntry, nested: boolean): KeywordDefinition[] {
-  let byNesting = derived.get(entry);
-  if (!byNesting) {
-    byNesting = new Map();
-    derived.set(entry, byNesting);
-  }
+  const byNesting = mapFor(derived, entry);
   let definitions = byNesting.get(nested);
   if (!definitions) {
     definitions = groupAccountTags(entry.tags, entry.discovered, nested).definitions;

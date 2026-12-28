@@ -51,3 +51,18 @@ export async function instrument(page: Page, requests: string[]) {
     } catch { /* not a JMAP call */ }
   });
 }
+
+export const LIST = '[data-tour="email-list"]';
+
+/** Opens the message at `index` in the list and waits for its body in the reader. */
+export async function openRow(page: Page, index: number) {
+  const row = page.locator(`${LIST} [data-index="${index}"]`).first();
+  const id = (await row.innerText()).match(/#\d+/)?.[0];
+  await row.click();
+  await page.waitForFunction((id) => {
+    const v = document.querySelector('[data-tour="email-viewer"]');
+    const frame = v?.querySelector("iframe:not([data-plugin-frame])") as HTMLIFrameElement | null;
+    const text = (v?.textContent ?? "") + (frame?.contentDocument?.body?.textContent ?? "");
+    return !!id && text.includes(id) && /Synthetic seed message|Lorem/.test(text);
+  }, id, { timeout: 20_000 });
+}

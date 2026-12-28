@@ -38,10 +38,12 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
 import { readSignInStamp } from '@/lib/auth/session-age';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
-import { fetchJmapSessionIdentity } from '@/lib/auth/verify-jmap-auth';
+import { loginClientAddress } from '@/lib/auth/client-address';
+import { fetchJmapSessionIdentity, JmapAuthVerificationError } from '@/lib/auth/verify-jmap-auth';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { readCurrentStalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
+import { acquireStoredCredential } from '@/lib/stalwart/stored-credential-budget';
 import { logger } from '@/lib/logger';
 
 export const LOGIN_GRANT_HEADER = 'X-Bulwark-Login-Grant';
@@ -86,19 +88,31 @@ export function extraAccountOnlyServer(serverUrl: string, servers: JmapServerEnt
  * An account this browser is signed in to on a configured server that isn't
  * extra-only, checked with that server now: its credential must still work.
  * Null when there is none.
+ *
+ * The check replays the credential from the cookie, so it goes through the
+ * stored-credential budget (lib/stalwart/stored-credential-budget.ts), which
+ * holds back one the server refused lately, and names the client's address.
  */
-export async function primarySignIn(servers: JmapServerEntry[]): Promise<{ serverUrl: string; account: string } | null> {
+export async function primarySignIn(request: Request, servers: JmapServerEntry[]): Promise<{ serverUrl: string; account: string } | null> {
   const cookieStore = await cookies();
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
-    const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     if (!context) continue;
     if (extraAccountOnlyServer(context.serverUrl, servers)) continue;
     if (!(await isTrustedJmapServerUrl(context.serverUrl))) continue;
+    const pass = await acquireStoredCredential(context.authHeader);
+    if (!pass) continue;
     try {
-      const identity = await fetchJmapSessionIdentity(context.serverUrl, context.authHeader, { trusted: true });
+      const identity = await fetchJmapSessionIdentity(context.serverUrl, context.authHeader, {
+        trusted: true,
+        clientIp: loginClientAddress(request, context.serverUrl),
+      });
+      pass.answered(200);
       return { serverUrl: identity.serverUrl, account: context.accountName ?? identity.addresses[0] ?? context.username };
-    } catch {
+    } catch (error) {
       // Signed out there, or the server is down: not a sign-in to count on.
+      if (error instanceof JmapAuthVerificationError && error.upstreamStatus !== undefined) pass.answered(error.upstreamStatus);
+      else pass.failed();
     }
   }
   return null;
@@ -111,7 +125,7 @@ export async function primarySignIn(servers: JmapServerEntry[]): Promise<{ serve
  * its sign-in context is for the same login, or (for a provider's token) the
  * sealed stamp of its refresh token names this server.
  */
-async function slotRenews(entry: JmapServerEntry, servers: JmapServerEntry[], slot: number, username: string, authHeader: string): Promise<boolean> {
+async function slotRenews(request: Request, entry: JmapServerEntry, servers: JmapServerEntry[], slot: number, username: string, authHeader: string): Promise<boolean> {
   const cookieStore = await cookies();
   const isEntry = (url: string | undefined) => findServerByUrl(servers, url)?.id === entry.id;
 
@@ -119,7 +133,7 @@ async function slotRenews(entry: JmapServerEntry, servers: JmapServerEntry[], sl
   const session = sealed ? decryptSession(sealed) : null;
   if (session && isEntry(session.serverUrl) && sessionAuthHeader(session) === authHeader) return true;
 
-  const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+  const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
   if (context && isEntry(context.serverUrl) && context.username.trim().toLowerCase() === username.trim().toLowerCase()) return true;
 
   if (!/^Bearer\s/i.test(authHeader)) return false;
@@ -157,6 +171,7 @@ export type ExtraAccountCheck =
  * server needs neither (see slotRenews).
  */
 export async function checkExtraAccountSignIn(
+  request: Request,
   serverUrl: string,
   username: string,
   options: { withGrant?: boolean; renewing?: { slot: number; authHeader: string } } = {},
@@ -165,10 +180,10 @@ export async function checkExtraAccountSignIn(
   const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
   const entry = extraAccountOnlyServer(serverUrl, servers);
   if (!entry) return { ok: true, headers: {} };
-  if (options.renewing && (await slotRenews(entry, servers, options.renewing.slot, username, options.renewing.authHeader))) {
+  if (options.renewing && (await slotRenews(request, entry, servers, options.renewing.slot, username, options.renewing.authHeader))) {
     return { ok: true, headers: {} };
   }
-  const primary = await primarySignIn(servers);
+  const primary = await primarySignIn(request, servers);
   if (!primary) {
     return { ok: false, response: primarySignInRequired() };
   }

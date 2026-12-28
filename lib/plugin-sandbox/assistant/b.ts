@@ -125,8 +125,10 @@ export async function doEmailGetThread(plugin: InstalledPlugin, emailIdArg: unkn
   if (!found) throw new Error(`${method}: no message with id "${emailId}"`);
   const accountId = found.accountId ?? client.getAccountId();
   // Only the newest messages are fetched, with their bodies; a thread of thousands stays one small read.
-  const emails = found.email.threadId ? await client.getThreadEmails(found.email.threadId, found.accountId, { newest: MAX_THREAD_MESSAGES }) : [];
-  // A server that knows no thread for it: the message on its own.
+  const emails = found.email.threadId
+    ? await client.getThreadEmails(found.email.threadId, found.accountId, { newest: MAX_THREAD_MESSAGES }).catch((): Email[] => [])
+    : [];
+  // A server that knows no thread for it, or doesn't answer: the message on its own.
   const list = emails.length ? emails : [found.email];
   return list
     .slice()

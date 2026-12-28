@@ -9,12 +9,15 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { brandingDocs } from '@/lib/admin/extension-store';
+import { readBodyCapped } from '@/lib/security/capped-body';
 import { fetchPublicUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
 
 /** Admin-uploaded assets are served from here but stored in C/branding (or the shared store, #1066). */
 const ADMIN_BRANDING_PREFIX = '/api/admin/branding/';
 
 const REMOTE_TIMEOUT_MS = 10_000;
+/** Largest linked picture that is taken; an uploaded one may have 5 MB. */
+const REMOTE_MAX_BYTES = 10 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 
 /**
@@ -38,10 +41,12 @@ async function fetchRemoteAsset(url: string, label: string): Promise<Buffer> {
     }
     break;
   }
-  if (!res || !res.ok) {
-    throw new Error(`Failed to fetch ${label}: ${res?.status ?? 'too many redirects'}`);
+  if (!res?.ok) {
+    throw new Error(`Failed to fetch ${label}: ${res?.status}`);
   }
-  return Buffer.from(await res.arrayBuffer());
+  const body = await readBodyCapped(res, REMOTE_MAX_BYTES);
+  if (!body) throw new Error(`Failed to fetch ${label}: larger than ${REMOTE_MAX_BYTES / (1024 * 1024)} MB`);
+  return Buffer.from(body);
 }
 
 /**

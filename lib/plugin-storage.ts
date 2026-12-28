@@ -52,20 +52,28 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
-async function putItem(storeName: string, key: string, value: string | Blob | File): Promise<void> {
+/**
+ * One change in a transaction of its own. It has failed once the transaction
+ * is aborted, which a full disk does without an error event.
+ */
+async function write(storeName: string, change: (store: IDBObjectStore) => void): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).put(value, key);
     tx.oncomplete = () => {
       db.close();
       resolve();
     };
-    tx.onerror = () => {
+    tx.onabort = () => {
       db.close();
-      reject(tx.error);
+      reject(tx.error ?? new Error('The browser did not store the data'));
     };
+    change(tx.objectStore(storeName));
   });
+}
+
+async function putItem(storeName: string, key: string, value: string | Blob | File): Promise<void> {
+  await write(storeName, (store) => store.put(value, key));
 }
 
 async function getItem<T = string>(storeName: string, key: string): Promise<T | null> {
@@ -76,7 +84,7 @@ async function getItem<T = string>(storeName: string, key: string): Promise<T | 
     request.onsuccess = () => resolve(request.result ?? null);
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
-    tx.onerror = () => db.close();
+    tx.onabort = () => db.close();
   });
 }
 
@@ -88,40 +96,16 @@ async function getKeys(storeName: string): Promise<string[]> {
     request.onsuccess = () => resolve((request.result ?? []).map(String));
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
-    tx.onerror = () => db.close();
+    tx.onabort = () => db.close();
   });
 }
 
 async function deleteItem(storeName: string, key: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).delete(key);
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
-  });
+  await write(storeName, (store) => store.delete(key));
 }
 
 async function clearItems(storeName: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).clear();
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
-  });
+  await write(storeName, (store) => store.clear());
 }
 
 // ─── Public API ──────────────────────────────────────────────
@@ -169,30 +153,39 @@ export const pluginStorage = {
   async savePreview(id: string, dataUri: string): Promise<void> {
     await putItem(STORE_PREVIEWS, id, dataUri);
   },
-  async getPreview(id: string): Promise<string | null> {
-    return getItem<string>(STORE_PREVIEWS, id);
-  },
   async deletePreview(id: string): Promise<void> {
     await deleteItem(STORE_PREVIEWS, id);
   },
 };
+
+/** Files too large to mail, by staged id: see fileStorage.holdFile. */
+const heldFiles = new Map<string, File>();
 
 /**
  * Used in host-api for plugins to access to raw data files
  * to modify them before they are uploaded.
  */
 export const fileStorage = {
-      async saveFile(fileId: string, file: File): Promise<void> {
+  /**
+   * Stage the picked file itself, without the copy saveFile makes in the
+   * browser's storage: a file of some gigabytes would fill it.
+   */
+  holdFile(fileId: string, file: File): void {
+    heldFiles.set(fileId, file);
+  },
+  async saveFile(fileId: string, file: File): Promise<void> {
     await putItem(STORE_FILE_ACCESS_PLUGIN, fileId, file);
   },
   async getFile(fileId: string): Promise<File | null> {
-    return getItem<File>(STORE_FILE_ACCESS_PLUGIN, fileId);
+    return heldFiles.get(fileId) ?? getItem<File>(STORE_FILE_ACCESS_PLUGIN, fileId);
   },
   async deleteFile(fileId: string): Promise<void> {
+    if (heldFiles.delete(fileId)) return;
     await deleteItem(STORE_FILE_ACCESS_PLUGIN, fileId);
   },
   /** Drop every staged file, e.g. on sign-out. */
   async clearFiles(): Promise<void> {
+    heldFiles.clear();
     await clearItems(STORE_FILE_ACCESS_PLUGIN);
   },
 }

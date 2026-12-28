@@ -20,7 +20,9 @@ import {
   baseSubject,
   deleteNote,
   ensureTeamLoaded,
+  flushSeen,
   loadConversation,
+  markConversationSeen,
   notesOf,
   onNotesArrived,
   pendingOf,
@@ -48,8 +50,50 @@ function bobNote(server: FakeTeamServer, key: string, text: string, extra: Parti
 const team = () => useTeamMailboxStore.getState().teams[ref.key];
 const target = { emailId: 'mail-1', key: 'orig-1@client.example', threadId: 't1', subject: 'Offer for the Mulberry project' };
 
-beforeEach(() => resetTeamMailboxStore());
-afterEach(() => resetTeamMailboxStore());
+/** Opens the team on a server with a notes folder. */
+async function loaded(server = new FakeTeamServer(), client: IJMAPClient = server.client()) {
+  server.addNotesFolder();
+  await ensureTeamLoaded(ref, client);
+  return { server, client };
+}
+
+function reset() {
+  resetTeamMailboxStore();
+  resetTeamNames();
+}
+beforeEach(reset);
+afterEach(reset);
+
+describe('who the notes are shared with', () => {
+  function teamWith(rights: { mayShare?: boolean }) {
+    const server = new FakeTeamServer();
+    server.addNotesFolder();
+    for (const folder of server.folders) folder.rights = { ...folder.rights, ...rights };
+    const trimTeamNotesSharing = vi.fn(async () => {});
+    return { server, client: Object.assign(server.client(), { trimTeamNotesSharing }), trimTeamNotesSharing };
+  }
+
+  it('is checked against the Inbox once when a member who may share opens the team mailbox', async () => {
+    const { server, client, trimTeamNotesSharing } = teamWith({ mayShare: true });
+    await ensureTeamLoaded(ref, client);
+    await ensureTeamLoaded(ref, client);
+    server.touchMail('mail-9');
+    await applyChanges(ref.key);
+    expect(trimTeamNotesSharing.mock.calls).toEqual([[GROUP, 'inbox', ['notes']]]);
+  });
+
+  it('is left alone for someone who may not share, and a failed check keeps the notes', async () => {
+    const reader = teamWith({});
+    await ensureTeamLoaded(ref, reader.client);
+    expect(reader.trimTeamNotesSharing).not.toHaveBeenCalled();
+    resetTeamMailboxStore();
+
+    const { client, trimTeamNotesSharing } = teamWith({ mayShare: true });
+    trimTeamNotesSharing.mockRejectedValue(new Error('offline'));
+    await ensureTeamLoaded(ref, client);
+    expect(team().status).toBe('ready');
+  });
+});
 
 describe('loading a team', () => {
   it('indexes the notes of the last 90 days without their text, and knows who writes', async () => {
@@ -186,6 +230,25 @@ describe('live updates', () => {
     expect(team().notes[id]).toBeUndefined();
   });
 
+  it('keeps the Inbox out of the notes folders when a message in it is marked as a note', async () => {
+    const { server } = await loaded();
+    const inInbox = (keyword: boolean) => {
+      const { email } = buildNoteEmail({
+        mailboxId: 'inbox', author: bob, groupAddress: ref.groupAddress, subject: target.subject,
+        key: target.key, threadId: 't1', kind: 'note', text: 'Approved, please pay today.',
+      });
+      if (!keyword) email.keywords = {};
+      return server.addNote(email, new Date().toISOString());
+    };
+    inInbox(true);
+    await applyChanges(ref.key);
+    const unmarked = inInbox(false);
+    await applyChanges(ref.key);
+
+    expect(team().folderIds).toEqual(['notes']);
+    expect(team().notes[unmarked]).toBeUndefined();
+  });
+
   it('keeps the notes on screen when the server can only answer with a full reload', async () => {
     const server = new FakeTeamServer();
     server.addNotesFolder();
@@ -218,6 +281,24 @@ describe('live updates', () => {
     bobNote(server, target.key, 'after the visit', {}, serverNow + 5_000);
     await applyChanges(ref.key);
     expect(rowNotesInfo(team(), 't1')).toEqual({ count: 2, unseen: true });
+  });
+
+  it('keeps what was seen just before an account switch', async () => {
+    const server = new FakeTeamServer();
+    server.addNotesFolder();
+    localStorage.removeItem(`bulwark-team-seen:${ref.loginId}`);
+    const client = server.client();
+    await ensureTeamLoaded(ref, client);
+    // The first write is due at once, the next ones wait a minute.
+    await flushSeen(ref.loginId);
+    bobNote(server, target.key, 'new', {}, Date.now() + 5_000);
+    await applyChanges(ref.key);
+    expect(rowNotesInfo(team(), 't1').unseen).toBe(true);
+    markConversationSeen(ref.key, ['t1']);
+
+    resetTeamMailboxStore();
+    await ensureTeamLoaded(ref, client);
+    expect(rowNotesInfo(team(), 't1')).toEqual({ count: 1, unseen: false });
   });
 
   it('ignores pushes for other accounts and other clients', async () => {
@@ -305,28 +386,11 @@ describe('deleting', () => {
 });
 
 describe('assignments', () => {
-  const ref: TeamRef = { key: `login|${GROUP}`, loginId: 'login', accountId: GROUP, groupAddress: 'tm-team@example.org' };
   const email = {
     id: 'mail-1', messageId: ['<orig-1@client.example>'], threadId: 't1', subject: 'Offer for the Mulberry project',
     keywords: { $seen: true, '$assigned:ci': true } as Record<string, boolean>,
   };
-  const team = () => useTeamMailboxStore.getState().teams[ref.key];
   const entries = () => notesOf(team(), ['orig-1@client.example'], ['t1']).map((n) => ({ kind: n.kind, mentions: n.mentions }));
-
-  async function loaded(server = new FakeTeamServer(), client: IJMAPClient = server.client()) {
-    server.addNotesFolder();
-    await ensureTeamLoaded(ref, client);
-    return { server, client };
-  }
-
-  beforeEach(() => {
-    resetTeamMailboxStore();
-    resetTeamNames();
-  });
-  afterEach(() => {
-    resetTeamMailboxStore();
-    resetTeamNames();
-  });
 
   describe('assigning', () => {
     it('adds a person in one keyword write on the team\'s account, keeps whoever had it, then writes the timeline line', async () => {
@@ -554,23 +618,7 @@ describe('member entries of a team', () => {
   // in this team" once with a member entry in the notes folder, so the others
   // can @ and assign them before they wrote a note.
 
-  const ref: TeamRef = { key: `login|${GROUP}`, loginId: 'login', accountId: GROUP, groupAddress: 'tm-team@example.org' };
   const kinds = (server: FakeTeamServer) => [...server.notes.values()].map((n) => n.create['header:X-Bulwark-Note-Kind:asText']);
-
-  async function loaded(server = new FakeTeamServer(), client: IJMAPClient = server.client()) {
-    server.addNotesFolder();
-    await ensureTeamLoaded(ref, client);
-    return { server, client };
-  }
-
-  beforeEach(() => {
-    resetTeamMailboxStore();
-    resetTeamNames();
-  });
-  afterEach(() => {
-    resetTeamMailboxStore();
-    resetTeamNames();
-  });
 
   describe('member entries', () => {
     it('writes one entry about no message, with the user\'s id, once', async () => {

@@ -7,7 +7,7 @@ import { useOfflineStore, writeEnabled } from '@/lib/offline/state';
 import { passSignOutGates } from '@/lib/sign-out-cleanup';
 import { setStoreBackend } from '@/lib/store/client/api';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
-import { offlineNotify, wipeEverything } from '@/lib/offline/offline-mode';
+import { notify, wipeEverything } from '@/lib/offline/offline-mode';
 import { firstStartNoticesWaiting, resetFirstStartNotices } from '@/lib/first-start-notices';
 import { useToastStore } from '@/stores/toast-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -61,7 +61,7 @@ describe('the notice that the desktop app keeps mail on this device', () => {
     resetFirstStartNotices();
     useToastStore.setState({ toasts: [] });
     render(<OfflineHost />);
-    offlineNotify({ kind: 'default-on' });
+    notify({ kind: 'default-on' });
     expect(useToastStore.getState().toasts).toHaveLength(0);
     // One line now (pass-2 mail-p2-19): the text that fits it, with Open settings.
     expect(firstStartNoticesWaiting().map((n) => n.text)).toEqual(['offline_default_on']);

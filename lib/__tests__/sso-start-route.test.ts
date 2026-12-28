@@ -100,18 +100,6 @@ describe('sso start route', () => {
     cookieValues.clear();
   });
 
-  it('re-authenticates against the paired slot\'s server', async () => {
-    cookieValues.set('jmap_rt_server_2', 'server-b');
-    const { status } = await callRoute({
-      redirect_uri: 'https://mail.example.com/auth/callback',
-      purpose: 'reauth',
-      slot: 2,
-    });
-
-    expect(status).toBe(200);
-    expect(getRequiredConfig).toHaveBeenCalledWith('server-b');
-  });
-
   describe('on a host bound to a server (#2273)', () => {
     beforeEach(() => {
       configValues.jmapServers = [

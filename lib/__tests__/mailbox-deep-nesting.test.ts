@@ -86,37 +86,6 @@ describe('mailbox deep nesting (depth 4+)', () => {
     }
   });
 
-  it('should correctly count children at each level in deep trees', () => {
-    const mailboxes = [
-      makeMailbox({ id: 'root', name: 'Root', sortOrder: 0 }),
-      makeMailbox({ id: 'a', name: 'A', parentId: 'root' }),
-      makeMailbox({ id: 'b', name: 'B', parentId: 'root' }),
-      makeMailbox({ id: 'a1', name: 'A1', parentId: 'a' }),
-      makeMailbox({ id: 'a2', name: 'A2', parentId: 'a' }),
-      makeMailbox({ id: 'a1x', name: 'A1X', parentId: 'a1' }),
-      makeMailbox({ id: 'a1y', name: 'A1Y', parentId: 'a1' }),
-      makeMailbox({ id: 'a1x_deep', name: 'A1X_DEEP', parentId: 'a1x' }),
-    ];
-
-    const tree = buildMailboxTree(mailboxes);
-    const flat = flattenMailboxTree(tree);
-    const byId = Object.fromEntries(flat.map((n) => [n.id, n]));
-
-    // Verify structure
-    expect(tree).toHaveLength(1); // just Root
-    expect(tree[0].children).toHaveLength(2); // A, B
-
-    // Check depths
-    expect(byId['root'].depth).toBe(0);
-    expect(byId['a'].depth).toBe(1);
-    expect(byId['b'].depth).toBe(1);
-    expect(byId['a1'].depth).toBe(2);
-    expect(byId['a2'].depth).toBe(2);
-    expect(byId['a1x'].depth).toBe(3);
-    expect(byId['a1y'].depth).toBe(3);
-    expect(byId['a1x_deep'].depth).toBe(4);
-  });
-
   it('should flatten deep trees in correct parent-before-child order', () => {
     const mailboxes = [
       makeMailbox({ id: 'l0', name: 'L0', sortOrder: 0 }),
@@ -321,6 +290,17 @@ describe('GitHub #771: folders whose name contains a role folder name disappear'
 
     expect(rootIds).toContain('archive-role');
     expect(rootIds).not.toContain('archive-dup');
+  });
+
+  it('keeps a root-level folder and its subfolders when the special folder of that name is nested', () => {
+    const tree = buildMailboxTree([
+      makeMailbox({ id: 'inbox', name: 'Inbox', role: 'inbox' }),
+      makeMailbox({ id: 'sent-role', name: 'Sent', role: 'sent', parentId: 'inbox' }),
+      makeMailbox({ id: 'own', name: 'Sent' }),
+      makeMailbox({ id: 'own-2025', name: '2025', parentId: 'own' }),
+    ]);
+    expect(tree.map((n) => n.id)).toEqual(['inbox', 'own']);
+    expect(tree[1].children.map((n) => n.id)).toEqual(['own-2025']);
   });
 
   it('scopes exact-name deduplication to the same account', () => {

@@ -3,39 +3,8 @@ import { useEmailStore } from '@/stores/email-store';
 import { installMailMotion } from '../mail-list-motion';
 import { renderHook } from '@testing-library/react';
 import { useListboxFocus } from '@/components/email/list-a11y';
+import { animations, lastOf, holding, moving, on, paint, parse, recordAnimations, type Recorded } from './helpers/recorded-animations';
 
-type Recorded = { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions; cancelled: boolean; anim: Animation; index: number };
-let animations: Recorded[] = [];
-let painted = 0;
-const fresh = (r: Recorded) => r.index >= painted;
-
-const span = (o: KeyframeAnimationOptions) => Number(o.delay ?? 0) + Number(o.duration);
-function fakeAnimate(this: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
-  const rec = { el: this, keyframes, options, cancelled: false, index: animations.length } as Recorded;
-  let at: number | undefined;
-  rec.anim = {
-    onfinish: null,
-    cancel() { rec.cancelled = true; },
-    get playState() { return rec.cancelled ? 'idle' : fresh(rec) && (at ?? 0) < span(options) ? 'running' : 'finished'; },
-    get currentTime() { return at ?? (fresh(rec) ? 0 : span(options)); },
-    set currentTime(t: number) { at = t; },
-  } as unknown as Animation;
-  animations.push(rec);
-  return rec.anim;
-}
-function paint() {
-  const started = animations.slice(painted);
-  painted = animations.length;
-  started.forEach((r) => { if (!r.cancelled) r.anim.onfinish?.(new Event('finish') as AnimationPlaybackEvent); });
-}
-
-const parse = (t: unknown) => {
-  const m = /([-\d.]+)px[, ]+([-\d.]+)px/.exec(String(t));
-  return m ? { x: +m[1], y: +m[2] } : { x: 0, y: 0 };
-};
-const moving = (a: Recorded) => String(a.keyframes[0].transform).startsWith('translate(');
-const holding = (a: Recorded) => a.keyframes[0].translate !== undefined;
-const lastOf = (el: Element, kind: (a: Recorded) => boolean) => animations.filter((a) => a.el === el && !a.cancelled && kind(a)).at(-1);
 function eased(easing: unknown, x: number) {
   const [x1, y1, x2, y2] = (/cubic-bezier\(([^)]*)\)/.exec(String(easing))?.[1] ?? '0,0,1,1').split(',').map(Number);
   const at = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
@@ -95,7 +64,6 @@ function layout() {
 }
 
 const row = (id: string) => document.querySelector<HTMLElement>(`[role="row"][data-row-key="${id}"]`)?.parentElement as HTMLElement;
-const on = (el: Element) => animations.filter((a) => a.el === el);
 const copies = () => [...document.querySelectorAll<HTMLElement>('[data-motion-ghost]')];
 const slidOut = (text: string) => copies().some((c) => c.textContent === text
   && on(c).some((a) => a.keyframes.at(-1)!.opacity === 0 && a.keyframes.every((k) => k.transform === undefined)));
@@ -127,12 +95,8 @@ function fakeActions(result: boolean | Error = true) {
 }
 
 beforeEach(() => {
-  animations = [];
-  painted = 0;
+  recordAnimations();
   calls = [];
-  Element.prototype.animate = fakeAnimate as unknown as Element['animate'];
-  delete document.documentElement.dataset.motion;
-  window.matchMedia = ((q: string) => ({ matches: false, media: q })) as unknown as typeof window.matchMedia;
   useEmailStore.setState({
     mailboxes: [{ id: 'mb-inbox', role: 'inbox', name: 'Inbox' }, { id: 'mb-junk', role: 'junk', name: 'Junk' }, { id: 'mb-work', role: null, name: 'Work' }],
     selectedMailbox: 'mb-inbox',

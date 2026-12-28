@@ -9,11 +9,7 @@ import type { Calendar } from '@/lib/jmap/types';
 
 // Shared calendars in Settings > Calendar management.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
 
 describe('sharing badge', () => {

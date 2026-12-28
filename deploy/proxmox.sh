@@ -3,36 +3,18 @@
 # image. Run it in the node's shell as root:
 #
 #   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)"
-#   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)" proxmox.sh --vmid 120 --hostname mail.example.com --jmap-url https://jmap.example.com --yes
+#   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)" proxmox.sh --vmid 120 --hostname webmail.example.com --jmap-url https://jmap.example.com --yes
 #
 # Asks for the VM id, storage and bridge (or takes them as flags), and
 # optionally the hostname, the JMAP server and an SSH key for cloud-init.
 # Downloads the qcow2 for the node's architecture and the release's
-# SHA256SUMS, checks the image, creates and starts the VM. Anything it
+# SHA256SUMS, checks the image (with the GitHub CLI installed also its build
+# provenance), creates and starts the VM. Anything it
 # created goes again when a step fails; it never touches an existing VM.
 #
-#   --vmid ID          VM id (default: the next free one)
-#   --storage NAME     storage for the disk (default: local-lvm, local-zfs or local)
-#   --bridge NAME      network bridge (default: vmbr0)
-#   --name NAME        VM name (default: the hostname, or bulwark)
-#   --hostname NAME    the webmail's hostname (cloud-init)
-#   --jmap-url URL     your mail server's JMAP URL (cloud-init, needs a
-#                      storage with the "snippets" content type)
-#   --ssh-key FILE     public key for the user admin (cloud-init); SSH stays
-#                      off without one
-#   --ip ADDRESS       static address with prefix length, like 192.0.2.10/24
-#                      (cloud-init; default: DHCP)
-#   --gateway ADDRESS  the gateway, needed with --ip
-#   --dns ADDRESSES    DNS servers for --ip, separated by spaces (default:
-#                      the node's)
-#   --memory MB        default 2048
-#   --cores N          default 2
-#   --disk-size SIZE   default 20G
-#   --version X        release to install (default: the latest)
-#   --start, --no-start  start the VM when it is created (default: start)
-#   --yes              ask nothing, take the defaults
+# proxmox.sh --help lists the flags.
 #
-# BULWARK_DOWNLOAD_BASE replaces the download location (tests);
+# BULWARK_DOWNLOAD_BASE replaces the download location (tests, mirrors);
 # TMPDIR is where the image is downloaded to (default /var/tmp).
 
 bulwark_proxmox() {
@@ -58,10 +40,13 @@ bulwark_proxmox() {
 		if [ "$status" -ne 0 ] && [ "${created:-0}" = 1 ]; then
 			say "Removing VM $vmid, which this run created."
 			qm stop "$vmid" --skiplock 1 >/dev/null 2>&1 || true
-			qm destroy "$vmid" --purge 1 --destroy-unreferenced-disks 1 >/dev/null 2>&1 ||
+			# A VM that stays needs its cloud-init file to start.
+			if qm destroy "$vmid" --purge 1 --destroy-unreferenced-disks 1 >/dev/null 2>&1; then
+				if [ -n "${snippet:-}" ]; then rm -f "$snippet"; fi
+			else
 				say "  Could not remove it; remove it in the web UI (VM $vmid > More > Remove)."
+			fi
 		fi
-		if [ "$status" -ne 0 ] && [ -n "${snippet:-}" ]; then rm -f "$snippet"; fi
 		if [ -n "${work:-}" ]; then rm -rf "$work"; fi
 		exit "$status"
 	}
@@ -88,7 +73,8 @@ machine image.
   --hostname NAME    the webmail's hostname (cloud-init)
   --jmap-url URL     your mail server's JMAP URL (cloud-init; needs a storage
                      with the content type "snippets")
-  --ssh-key FILE     public key for the user admin (cloud-init)
+  --ssh-key FILE     public key for the user admin (cloud-init); SSH stays off
+                     without one
   --ip ADDRESS       static address with prefix length, like 192.0.2.10/24
                      (cloud-init; default: DHCP)
   --gateway ADDRESS  the gateway, needed with --ip
@@ -97,7 +83,7 @@ machine image.
   --cores N          default 2
   --disk-size SIZE   default 20G
   --version X        release to install (default: the latest)
-  --start, --no-start
+  --start, --no-start  start the VM when it is created (default: start)
   --yes              ask nothing, take the defaults
 EOF
 			exit 0
@@ -127,6 +113,10 @@ EOF
 		esac
 		shift
 	done
+
+	case "$version" in
+	*[!0-9A-Za-z.-]*) die "--version is a release like 1.25.0" ;;
+	esac
 
 	# --- the node ---------------------------------------------------------
 	[ "$(id -u)" = 0 ] || die "run this as root in the Proxmox VE node's shell" "In the web UI: the node > Shell, or ssh root@<node>."
@@ -204,13 +194,13 @@ EOF
 	if [ "$yes" != 1 ]; then
 		say ""
 		say "Optional, for cloud-init. Left empty, the VM's console asks on the first start."
-		[ -n "$hostname" ] || hostname=$(ask "Hostname for the webmail (like mail.example.com)" "")
+		[ -n "$hostname" ] || hostname=$(ask "Hostname for the webmail (like webmail.example.com)" "")
 		[ -n "$jmap_url" ] || jmap_url=$(ask "Your mail server's JMAP URL (like https://mail.example.com)" "")
 		[ -n "$ssh_key" ] || ssh_key=$(ask "SSH public key file for the user admin" "")
 	fi
 	hostname=$(printf '%s' "$hostname" | tr '[:upper:]' '[:lower:]')
 	if [ -n "$hostname" ] && ! [[ "$hostname" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]]; then
-		die "\"$hostname\" is not a hostname like mail.example.com"
+		die "\"$hostname\" is not a hostname like webmail.example.com"
 	fi
 	if [ -n "$jmap_url" ]; then
 		case "$jmap_url" in http://* | https://*) ;; *) jmap_url="https://$jmap_url" ;; esac
@@ -267,9 +257,12 @@ EOF
 	fi
 
 	# --- download ---------------------------------------------------------
-	local url
+	# Releases come over HTTPS, also after a redirect; another location may
+	# be plain HTTP or a directory.
+	local url proto='=https'
 	if [ -n "${BULWARK_DOWNLOAD_BASE:-}" ]; then
 		url=${BULWARK_DOWNLOAD_BASE%/}
+		proto='=https,http,file'
 	elif [ -n "$version" ]; then
 		url="$base_default/download/$version"
 	else
@@ -282,19 +275,50 @@ EOF
 		die "$(dirname "$work") has $((tmp_free / 1024)) MB free; the download needs about 4 GB" "Free some space there, or run with TMPDIR set to a directory with room."
 	fi
 	say "Downloading the release's SHA256SUMS from $url"
-	curl -fsSL --retry 3 -o "$work/SHA256SUMS" "$url/SHA256SUMS" ||
+	curl -fsSL --proto "$proto" --retry 3 -o "$work/SHA256SUMS" "$url/SHA256SUMS" ||
 		die "could not download $url/SHA256SUMS" "Check the node's internet access$([ -n "$version" ] && printf ' and that release %s exists' "$version")."
 	local asset want
-	asset=$(awk -v a="$arch" '$2 ~ "^\\*?bulwark-webmail-.*-" a "\\.qcow2$" { sub(/^\*/, "", $2); print $2; exit }' "$work/SHA256SUMS")
+	asset=$(awk -v a="$arch" '$2 ~ "^\\*?bulwark-webmail-[0-9A-Za-z.-]*-" a "\\.qcow2$" { sub(/^\*/, "", $2); print $2; exit }' "$work/SHA256SUMS")
 	[ -n "$asset" ] || die "the release has no machine image for $arch" "Releases before the machine images have none; pick a newer one with --version."
 	want=$(awk -v f="$asset" '$2 == f || $2 == "*" f { print $1; exit }' "$work/SHA256SUMS")
 	say "Downloading $asset"
-	curl -fL --retry 3 --progress-bar -o "$work/$asset" "$url/$asset" ||
+	curl -fL --proto "$proto" --retry 3 --progress-bar -o "$work/$asset" "$url/$asset" ||
 		die "could not download $url/$asset" "Check the node's internet access and run the script again."
 	local got
 	got=$(sha256sum "$work/$asset" | cut -d' ' -f1)
 	[ "$got" = "$want" ] || die "the checksum of $asset does not match SHA256SUMS; the download is broken or was changed" "Nothing was created. Run the script again; if it happens again, report it at https://github.com/bulwarkmail/webmail/issues"
-	say "Checked $asset against SHA256SUMS."
+	# SHA256SUMS lies next to the image, so it shows a broken download, not
+	# who built the image. The bundle next to it does: the GitHub CLI checks
+	# that this release's workflow signed it, with Sigstore's keys, which it
+	# gets first. A gh that is too old for that, or wants a login (status 4),
+	# can't check; one that only doesn't get the keys stops the import.
+	local gh=ready gh_status=0
+	if ! command -v gh >/dev/null 2>&1; then
+		gh=none
+	else
+		gh attestation trusted-root </dev/null >/dev/null 2>"$work/gh.err" || gh_status=$?
+		if [ "$gh_status" != 0 ]; then
+			gh=none
+			if [ "$gh_status" != 4 ] && gh attestation --help </dev/null 2>/dev/null | grep trusted-root >/dev/null; then gh=nokeys; fi
+		fi
+	fi
+	if [ "$gh" = none ]; then
+		say "Checked $asset against SHA256SUMS only; its signature needs the GitHub CLI (gh)."
+	elif ! curl -fsSL --proto "$proto" --retry 3 -o "$work/bundle.json" "$url/$asset.sigstore.json"; then
+		[ -n "${BULWARK_DOWNLOAD_BASE:-}" ] || die "could not download $url/$asset.sigstore.json, the signature" "Nothing was created. Run the script again."
+		say "Checked $asset against SHA256SUMS only; there is no $asset.sigstore.json at $url."
+	elif [ "$gh" = nokeys ]; then
+		say "gh: $(head -n 1 "$work/gh.err" | cut -c 1-300)"
+		die "could not check the signature of $asset: the GitHub CLI (gh) did not get the keys for it. This node is offline, a firewall is in the way, or the server refuses it for now (rate limit)" "Nothing was created. Make sure the node reaches https://tuf-repo-cdn.sigstore.dev and https://tuf-repo.github.com, or wait a few minutes, and run the script again."
+	else
+		local ref='tags/v?[0-9][0-9A-Za-z.-]*'
+		[ -z "$version" ] || ref="tags/v?${version//./\\.}"
+		[ -z "${BULWARK_DOWNLOAD_BASE:-}" ] || ref='[^ ]+'
+		gh attestation verify "$work/$asset" --bundle "$work/bundle.json" --repo bulwarkmail/webmail --deny-self-hosted-runners \
+			--cert-identity-regex "^https://github\\.com/bulwarkmail/webmail/\\.github/workflows/images\\.yml@refs/$ref\$" </dev/null >&2 ||
+			die "the signature of $asset is not from Bulwark's release workflow; the file was changed" "Nothing was created. Please report it at https://github.com/bulwarkmail/webmail/security"
+		say "Checked $asset against SHA256SUMS and its signature."
+	fi
 
 	# --- the VM -----------------------------------------------------------
 	local create=(qm create "$vmid" --name "$name" --ostype l26 --cores "$cores" --memory "$memory"

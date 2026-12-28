@@ -31,6 +31,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
@@ -61,6 +62,7 @@ type Result struct {
 	Proxy     string   `json:"proxy"`
 	Hostname  string   `json:"hostname,omitempty"`
 	Adopted   string   `json:"adopted,omitempty"`
+	MailProxy string   `json:"mailProxy,omitempty"`
 	Notes     []string `json:"notes,omitempty"`
 }
 
@@ -85,12 +87,13 @@ type out struct {
 	notes []string
 }
 
-func (o *out) ok(format string, a ...any)   { fmt.Fprintf(o.w, "ok    "+format+"\n", a...) }
-func (o *out) skip(format string, a ...any) { fmt.Fprintf(o.w, "skip  "+format+"\n", a...) }
+func (o *out) line(mark, s string)          { fmt.Fprintf(o.w, "%-6s%s\n", mark, plain.Entry(s)) }
+func (o *out) ok(format string, a ...any)   { o.line("ok", fmt.Sprintf(format, a...)) }
+func (o *out) skip(format string, a ...any) { o.line("skip", fmt.Sprintf(format, a...)) }
 func (o *out) note(format string, a ...any) {
 	s := fmt.Sprintf(format, a...)
 	o.notes = append(o.notes, s)
-	fmt.Fprintf(o.w, "note  %s\n", s)
+	o.line("note", s)
 }
 
 // run is one setup run.
@@ -121,8 +124,13 @@ type run struct {
 
 	// envChanged: webmail.env of an existing install changed. newContainer:
 	// this run started a webmail container, which read the current file.
-	envChanged   bool
-	newContainer bool
+	envChanged bool
+	// mailProxyAdded: an existing install got the mail proxy.
+	mailProxyAdded bool
+	newContainer   bool
+	// agentStopped: firstMailProxy stopped the agent; a failed setup starts it
+	// again.
+	agentStopped bool
 	// snap holds the files a proxy mode switch rewrites, to put back when
 	// the switch fails.
 	snap           []snapFile
@@ -147,11 +155,14 @@ func Main(env Env, args []string) int {
 	}
 	res.Notes = r.o.notes
 	if opts.JSON {
-		writeJSON(env.Stdout, map[string]any{"ok": true, "data": res})
+		api.WriteJSON(env.Stdout, map[string]any{"ok": true, "data": res})
 		return 0
 	}
 	fmt.Fprintln(env.Stdout)
 	fmt.Fprintf(env.Stdout, "Bulwark Webmail %s runs at %s\n", res.Version, res.URL)
+	if res.MailProxy != "" {
+		fmt.Fprintf(env.Stdout, "Mail proxy %s runs next to it\n", res.MailProxy)
+	}
 	if res.SetupLink != "" {
 		fmt.Fprintf(env.Stdout, "\nFinish the setup in your browser (the link works for one hour):\n\n  %s\n\n", res.SetupLink)
 		fmt.Fprintln(env.Stdout, "Later: `sudo bulwark restart` issues a new link, `sudo bulwark setup` prints it.")
@@ -183,7 +194,7 @@ func usage(env Env, asJSON bool, err error) int {
 		return 0
 	}
 	if asJSON {
-		writeJSON(env.Stdout, map[string]any{"ok": false, "error": map[string]string{"code": "invalid-value", "message": err.Error()}, "data": nil})
+		api.WriteJSON(env.Stdout, map[string]any{"ok": false, "error": map[string]string{"code": "invalid-value", "message": err.Error()}, "data": nil})
 	} else {
 		fmt.Fprintf(env.Stderr, "bulwark: %v\n", err)
 	}
@@ -206,7 +217,7 @@ func report(env Env, asJSON bool, data any, err error) int {
 		if how != "" {
 			e["how"] = how
 		}
-		writeJSON(env.Stdout, map[string]any{"ok": false, "error": e, "data": data})
+		api.WriteJSON(env.Stdout, map[string]any{"ok": false, "error": e, "data": data})
 		return 1
 	}
 	if se != nil && se.Step == "preflight" {
@@ -215,18 +226,12 @@ func report(env Env, asJSON bool, data any, err error) int {
 			fmt.Fprintf(env.Stderr, "FAIL  %s\n", line)
 		}
 	} else {
-		fmt.Fprintf(env.Stderr, "FAIL  %s\n", msg)
+		fmt.Fprintf(env.Stderr, "FAIL  %s\n", plain.Entry(msg))
 	}
 	if how != "" {
 		fmt.Fprintf(env.Stderr, "      %s\n", how)
 	}
 	return 1
-}
-
-func writeJSON(w io.Writer, v any) {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	enc.Encode(v)
 }
 
 func (r *run) setupRecordPath() string { return filepath.Join(r.p.EtcDir(), "setup.json") }
@@ -281,21 +286,33 @@ func (r *run) run(ctx context.Context) (*Result, error) {
 		r.startCaddy,
 		r.firewall,
 		r.installUnits,
+		r.writeMailProxy,
+		r.firstMailProxy,
 		r.firstWebmail,
 		r.startAgent,
 		r.upgradeWebmail,
 		r.restartWebmail,
 		r.waitReady,
 	}
+	if err := r.runSteps(ctx, steps); err != nil {
+		return nil, err
+	}
+	return r.result(ctx)
+}
+
+func (r *run) runSteps(ctx context.Context, steps []func(context.Context) error) error {
 	for _, s := range steps {
 		if err := s(ctx); err != nil {
 			if r.snap != nil {
-				return nil, r.revertSwitch(ctx, err)
+				return r.revertSwitch(ctx, err)
 			}
-			return nil, err
+			if r.agentStopped {
+				r.sys.systemctl(ctx, "start", "bulwark-agent")
+			}
+			return err
 		}
 	}
-	return r.result(ctx)
+	return nil
 }
 
 // switching reports whether this run moves an existing install between
@@ -409,6 +426,15 @@ func (r *run) loadPrevious(ctx context.Context) error {
 		return fail("read setup.json", err, "Fix or remove /etc/bulwark/setup.json and run setup again.")
 	}
 	r.rec = rec
+	// An uninstall that left firewall changes in setup.json without saying
+	// that they remain has undone them. ufw is the admin's since then, and a
+	// later uninstall leaves it alone.
+	if r.prevInstall != nil && !rec.FirewallLeft && (rec.UFWEnabled || len(rec.Firewall) > 0) && uninstalled(r.p) {
+		r.rec.Firewall, r.rec.UFWEnabled = nil, false
+		if err := r.rec.Save(r.setupRecordPath()); err != nil {
+			return fail("write setup.json", err, rerun)
+		}
+	}
 	st, err := state.Open(r.p.StateFile())
 	if err != nil {
 		return fail("read state.json", err, "Fix or remove /var/lib/bulwark/state.json and run setup again.")
@@ -432,6 +458,23 @@ func (r *run) loadPrevious(ctx context.Context) error {
 		return nil
 	}
 	return r.findCompose(ctx)
+}
+
+// uninstalled reports whether uninstall ran after the last setup: it leaves
+// nothing in /var/lib/bulwark but the backups. A missing state.json alone does
+// not say so, because a setup that stopped before the first webmail ran has
+// none either, and its firewall changes still have to be undone.
+func uninstalled(p layout.Paths) bool {
+	ents, err := os.ReadDir(p.LibDir())
+	if err != nil {
+		return errors.Is(err, os.ErrNotExist)
+	}
+	for _, e := range ents {
+		if filepath.Join(p.LibDir(), e.Name()) != p.BackupsDir() {
+			return false
+		}
+	}
+	return true
 }
 
 func describeInstall(in *layout.Install) string {
@@ -523,6 +566,7 @@ func (r *run) resolveAnswers() error {
 	} else {
 		need.JMAPURL = true
 	}
+	prev.MailProxy = r.prevInstall != nil && r.prevInstall.MailProxy
 	var ask Asker
 	if a := openAsker(r.env.Stdin, r.o.w); a != nil && !r.noAsk {
 		ask = a
@@ -555,6 +599,9 @@ func (r *run) preflight(ctx context.Context) error {
 	if !local {
 		ports = append([]int{80, 443}, ports...)
 	}
+	if r.answers.MailProxy {
+		ports = append(ports, layout.PortMailProxy)
+	}
 	if c := PortConflicts(ls, ports, allowed); len(c) > 0 {
 		problems = append(problems, PortError(c, local))
 	}
@@ -571,6 +618,13 @@ func (r *run) preflight(ctx context.Context) error {
 	}
 	if b, err := os.ReadFile(r.p.Caddyfile()); err == nil && ClassifyCaddyfile(b) == CaddyfileOther {
 		problems = append(problems, caddyfileOtherError(r.p.Caddyfile()))
+	}
+	if local && r.sys.Has("caddy") {
+		if out, err := r.sys.run(ctx, nil, nil, "caddy", "version"); err == nil {
+			if err := CaddyVersionError(out); err != nil {
+				problems = append(problems, err)
+			}
+		}
 	}
 	diskPath := "/var/lib"
 	if _, err := os.Stat("/var/lib/docker"); err == nil {
@@ -594,9 +648,9 @@ func (r *run) preflight(ctx context.Context) error {
 		r.o.ok("preflight checks passed")
 		return nil
 	}
-	how := "Nothing was changed. Fix this and run setup again."
+	how := "Apart from the `bulwark` command, nothing was changed. Fix this and run `sudo bulwark setup` again."
 	if len(problems) > 1 {
-		how = "Nothing was changed. Fix these problems and run setup again."
+		how = "Apart from the `bulwark` command, nothing was changed. Fix these problems and run `sudo bulwark setup` again."
 	}
 	return &StepError{Step: "preflight", Err: errors.Join(problems...), How: how}
 }
@@ -678,7 +732,7 @@ func (r *run) confirmAdoption() error {
 		return err
 	}
 	if !ok {
-		return fail("existing install", errors.New("not taken over"), "Nothing was changed.")
+		return fail("existing install", errors.New("not taken over"), "Apart from the `bulwark` command, nothing was changed.")
 	}
 	return nil
 }
@@ -735,6 +789,11 @@ func (r *run) writeLayout(ctx context.Context) error {
 	default:
 		in = &layout.Install{Schema: 1, Hostname: r.answers.Hostname, Proxy: r.proxyMode(),
 			DataLayout: layout.LayoutSingle, EnvFile: "/etc/bulwark/webmail.env"}
+	}
+	if r.answers.MailProxy && !in.MailProxy {
+		in.MailProxy = true
+		// A running webmail needs a new container to reach the proxy.
+		r.mailProxyAdded = r.prevInstall != nil
 	}
 	if err := in.Validate(); err != nil {
 		return fail("write install.json", err, rerun)
@@ -809,7 +868,7 @@ func (r *run) writeEnv() error {
 		if adopted {
 			r.rec.LocalProxyDepth = ProxyDepth(layout.ProxyLocal, cur, true)
 		} else if modeChanged && r.prevInstall.Proxy == layout.ProxyLocal {
-			if n, err := strconv.Atoi(strings.TrimSpace(cur)); err == nil && n >= 1 {
+			if n := proxyCount(cur); n >= 1 {
 				r.rec.LocalProxyDepth = strconv.Itoa(n)
 			}
 		}
@@ -931,9 +990,6 @@ func (r *run) installPackages(ctx context.Context) error {
 				return fail("start Docker", err, "Docker is installed but does not start; `journalctl -u docker` says why.")
 			}
 		} else {
-			if err := os.MkdirAll("/etc/apt/keyrings", 0o755); err != nil {
-				return fail("add the Docker apt repository", err, rerun)
-			}
 			if err := addRepo("Docker", "https://download.docker.com/linux/"+r.osi.ID+"/gpg", dockerKeyring, dockerList, DockerSource(r.osi, runtime.GOARCH)); err != nil {
 				return err
 			}
@@ -944,9 +1000,6 @@ func (r *run) installPackages(ctx context.Context) error {
 		return err
 	}
 	if !r.sys.Has("caddy") {
-		if err := os.MkdirAll("/etc/apt/keyrings", 0o755); err != nil {
-			return fail("add the Caddy apt repository", err, rerun)
-		}
 		if err := addRepo("Caddy", "https://dl.cloudsmith.io/public/caddy/stable/gpg.key", caddyKeyring, caddyList, CaddySource()); err != nil {
 			return err
 		}
@@ -1000,9 +1053,6 @@ func (r *run) daemonJSON(ctx context.Context) error {
 	if !changed {
 		r.o.ok("Docker keeps containers running while it restarts (live-restore)")
 		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fail("configure Docker", err, rerun)
 	}
 	if _, err := WriteIfChanged(path, merged, 0o644); err != nil {
 		return fail("configure Docker", err, rerun)
@@ -1101,7 +1151,7 @@ func (r *run) firewall(ctx context.Context) error {
 		r.o.skip("firewall (--skip-firewall)")
 		return nil
 	}
-	if reason := r.foreignFirewall(ctx); reason != "" && !r.rec.UFWEnabled {
+	if reason := r.foreignFirewall(ctx); reason != "" && (!r.rec.UFWEnabled || r.rec.FirewallLeft) {
 		open := "22"
 		if !local {
 			open = "22, 80 and 443"
@@ -1149,6 +1199,12 @@ func (r *run) firewall(ctx context.Context) error {
 	for _, p := range r.rec.Firewall {
 		if wantSet[p] {
 			keep = append(keep, p)
+			continue
+		}
+		if r.rec.FirewallLeft {
+			// The admin's by now, maybe.
+			keep = append(keep, p)
+			r.o.note("left the firewall rule for %s from an earlier install; `ufw delete allow %s` removes it if you don't need it", p, p)
 			continue
 		}
 		r.sys.Run(ctx, "ufw", "delete", "allow", p)
@@ -1222,8 +1278,7 @@ func (r *run) firstWebmail(ctx context.Context) error {
 	target := (&agent.Agent{Cfg: cfg}).Target(settings.ChannelStable, pick)
 	if b := r.opts.Baked; b != nil && b.Version == r.version && b.Repo == target.Image.Repo {
 		if _, err := r.sys.Run(ctx, "docker", "image", "inspect", "--format", "{{.Id}}", b.Ref()); err == nil {
-			target.Image.Digest = b.Digest
-			target.Local = true
+			target = bakedTarget(target, b)
 		}
 	}
 
@@ -1239,7 +1294,7 @@ func (r *run) firstWebmail(ctx context.Context) error {
 		// The download happens while the old container still serves; the
 		// engine verifies the image before it runs it.
 		if _, err := r.sys.Run(ctx, "docker", "pull", "--quiet", target.Tag); err != nil {
-			return fail("download the webmail", err, "Nothing was changed; "+r.adopt.Container+" still runs. "+rerun)
+			return fail("download the webmail", err, r.adopt.Container+" still runs as before. "+rerun)
 		}
 		if err := r.stopAdopted(ctx, eng, rl); err != nil {
 			return err
@@ -1276,6 +1331,13 @@ func (r *run) firstWebmail(ctx context.Context) error {
 	return nil
 }
 
+// bakedTarget is t as the image that lies in this machine's image store.
+func bakedTarget(t engine.Target, b *layout.Baked) engine.Target {
+	t.Image.Digest, t.Image.SignedAt, t.Image.Commit = b.Digest, b.SignedAt, b.Commit
+	t.Local = true
+	return t
+}
+
 // stopAdopted backs up the old container's data, then stops it and keeps
 // it from starting again.
 func (r *run) stopAdopted(ctx context.Context, eng *engine.Engine, rl *runlog.Log) error {
@@ -1283,7 +1345,7 @@ func (r *run) stopAdopted(ctx context.Context, eng *engine.Engine, rl *runlog.Lo
 	if eng.Backups != nil {
 		id := runlog.NewID(time.Now(), "adopt")
 		if _, err := eng.Backups.Create(ctx, id, a.ImageID, r.adoptedVersion(ctx), "", r.in, time.Now(), rl.Printf); err != nil {
-			return fail("back up the existing install", err, "Nothing was changed; "+a.Container+" still runs. "+rerun)
+			return fail("back up the existing install", err, a.Container+" still runs as before. "+rerun)
 		}
 		r.o.ok("backed up %s's data (backup %s)", a.Container, id)
 	}
@@ -1392,7 +1454,7 @@ func (r *run) upgradeWebmail(ctx context.Context) error {
 // new container next to the old one and switches over, so no request is
 // dropped.
 func (r *run) restartWebmail(ctx context.Context) error {
-	if !r.envChanged || r.newContainer {
+	if !(r.envChanged || r.mailProxyAdded) || r.newContainer {
 		return nil
 	}
 	if fresh, err := state.Open(r.p.StateFile()); err != nil || fresh.Get().Current == nil {
@@ -1484,6 +1546,9 @@ func (r *run) result(ctx context.Context) (*Result, error) {
 		}
 	}
 	res.AdminURL = res.URL + "/admin"
+	if mp := r.st.Get().MailProxy; r.in.MailProxy && mp != nil && mp.Current != nil {
+		res.MailProxy = mp.Current.Version
+	}
 	if r.adopt != nil {
 		res.Adopted = r.adopt.Container
 		for _, w := range r.watchtower {
@@ -1543,12 +1608,17 @@ func (r *run) seedJMAP(ctx context.Context, container string) error {
 	return err
 }
 
+// readTokenSh prints the token file in $d, a small regular file.
+const readTokenSh = `f="$d/.setup-token"; [ -f "$f" ] && head -c 4096 "$f"`
+
 // setupToken reads the one-time setup token the webmail wrote into its
 // admin state directory at start.
 func (r *run) setupToken(ctx context.Context, container string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
 	var last error
-	for i := 0; i < 30; i++ {
-		out, err := r.sys.Run(ctx, "docker", "exec", container, "sh", "-c", stateDirSh+`cat "$d/.setup-token"`)
+	for ctx.Err() == nil {
+		out, err := r.sys.Run(ctx, "docker", "exec", container, "sh", "-c", stateDirSh+readTokenSh)
 		if err == nil {
 			var t struct {
 				Token string `json:"token"`
@@ -1558,7 +1628,9 @@ func (r *run) setupToken(ctx context.Context, container string) (string, error) 
 			}
 			err = errors.New("the token file is not what the webmail writes")
 		}
-		last = err
+		if last == nil || ctx.Err() == nil {
+			last = err
+		}
 		time.Sleep(time.Second)
 	}
 	return "", last

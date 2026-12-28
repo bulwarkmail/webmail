@@ -16,10 +16,6 @@
 #                  recreate the container, check it, roll back on failure
 #   rollback       go back to the image the last deploy replaced
 #   status         print the running image, its version and health
-#
-# Replaces Watchtower for this container: the webmail repo deploys here after
-# it publishes a release image (.github/workflows/deploy-demo.yml). The two
-# rbm.systems containers are still on Watchtower's watch list.
 set -euo pipefail
 
 IMAGE=ghcr.io/bulwarkmail/webmail
@@ -48,7 +44,7 @@ running_image_id() { docker_ inspect -f '{{.Image}}' "$NAME" 2>/dev/null || true
 version_of() { docker_ image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null || true; }
 
 # Recreate the container from $1. Mirrors the original `docker run`: demo mode,
-# host port 3002, and the three bind mounts that keep the demo past the setup
+# port 3002 on loopback for the web server in front, limits on the container, and the three bind mounts that keep the demo past the setup
 # wizard (admin/config.json holds setupComplete).
 run_container() {
   local env_args=()
@@ -57,7 +53,11 @@ run_container() {
   docker_ run -d \
     --name "$NAME" \
     --restart unless-stopped \
-    -p "${PORT}:3000" \
+    -p "127.0.0.1:${PORT}:3000" \
+    --cap-drop=ALL \
+    --security-opt=no-new-privileges \
+    --memory=1g \
+    --pids-limit=512 \
     ${env_args[@]+"${env_args[@]}"} \
     -e DEMO_MODE=true \
     -v "$DATA/admin:/app/data/admin" \

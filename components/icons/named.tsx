@@ -393,6 +393,10 @@ function loadAllIcons(): Promise<Record<string, TablerIcon>> {
   allIconsPromise ??= import('@tabler/icons-react').then((m) => {
     allIcons = m.icons as unknown as Record<string, TablerIcon>;
     return allIcons;
+  }).catch((error: unknown) => {
+    // Loaded again the next time an icon is needed.
+    allIconsPromise = null;
+    throw error;
   });
   return allIconsPromise;
 }
@@ -427,11 +431,18 @@ function lazyIcon(name: string): TablerIcon {
     useEffect(() => {
       if (Resolved) return;
       let live = true;
-      loadAllIcons().then((icons) => {
-        if (live) setResolved(() => icons[componentKey(name)] ?? IconWorld);
-      });
+      const load = () => {
+        loadAllIcons().then((icons) => {
+          if (live) setResolved(() => icons[componentKey(name)] ?? IconWorld);
+        }, () => {
+          // Stays blank until the connection is back.
+        });
+      };
+      load();
+      window.addEventListener('online', load);
       return () => {
         live = false;
+        window.removeEventListener('online', load);
       };
     }, [Resolved]);
     if (!Resolved) {

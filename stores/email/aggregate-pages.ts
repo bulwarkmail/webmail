@@ -8,6 +8,7 @@ import {
 } from "@/lib/unified-mailbox";
 import { getMessageListOrderFor } from "@/stores/settings-store";
 import { unifiedTeamFilterFor } from "@/stores/email/folder-list";
+import { getEffectiveTimeZone } from "@/lib/timezone";
 
 /** The unified or cross view on screen and the search running in it. */
 interface AggregateView {
@@ -33,21 +34,19 @@ export function loadAggregatePage(
   const teamFilter = unifiedTeamFilterFor();
   if (crossView) {
     if (hasFilters) {
-      return advancedSearchCrossViewEmails(accounts, crossView, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds()), emailsPerPage, position);
+      return advancedSearchCrossViewEmails(accounts, crossView, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone()), emailsPerPage, position);
     }
     if (searchQuery) {
       return searchCrossViewEmails(accounts, crossView, searchQuery, emailsPerPage, position);
     }
-    return teamFilter
-      ? fetchCrossViewEmails(accounts, crossView, emailsPerPage, position, teamFilter)
-      : fetchCrossViewEmails(accounts, crossView, emailsPerPage, position);
+    return fetchCrossViewEmails(accounts, crossView, emailsPerPage, position, teamFilter);
   }
   const role = unifiedRole!;
   if (hasFilters) {
     return advancedSearchUnifiedEmails(
       accounts,
       role,
-      (mailboxId) => buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds()),
+      (mailboxId) => buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds(), getEffectiveTimeZone()),
       emailsPerPage,
       position,
     );
@@ -56,7 +55,5 @@ export function loadAggregatePage(
     return searchUnifiedEmails(accounts, role, searchQuery, emailsPerPage, position);
   }
   const order = getMessageListOrderFor(role);
-  return teamFilter
-    ? fetchUnifiedEmails(accounts, role, emailsPerPage, position, order, teamFilter)
-    : fetchUnifiedEmails(accounts, role, emailsPerPage, position, order);
+  return fetchUnifiedEmails(accounts, role, emailsPerPage, position, order, teamFilter);
 }

@@ -8,11 +8,14 @@ import {
   deliver,
   getPolicy,
   jmapAs,
+  messages,
+  openMessage,
   putPolicy,
   rawMessage,
   requireEntEnv,
   shot,
   userPage,
+  type Msg,
 } from './helpers/ent';
 import { neutralizeDevOverlay, accountSwitcher } from './helpers/app';
 
@@ -20,10 +23,9 @@ import { neutralizeDevOverlay, accountSwitcher } from './helpers/app';
  * Enterprise pack, package A (mail security core), through the real UI on a
  * VM 106 test Stalwart with the ent-* accounts:
  * - item 1: the organisation's locked "block remote content" holds for
- *   trusted senders (list and address book; passes on main since
- *   f8805b8d5), the trusted-senders list offers no Add under the lock, and
- *   a reply draft started before the lock loads no remote image when
- *   reopened;
+ *   trusted senders (list and address book), the trusted-senders list
+ *   offers no Add under the lock, and a reply draft started before the lock
+ *   loads no remote image when reopened;
  * - item 2: Report phishing sends the message to ent-sec as an attachment
  *   (and as ARF), with no copy in Sent, and moves it to Junk with $phishing;
  * - item 3: a required classification label blocks sending until picked,
@@ -49,29 +51,6 @@ const GERMAN_LABELS = [
 ];
 
 let original: Record<string, unknown>;
-
-interface Msg {
-  id: string;
-  subject: string;
-  blobId: string;
-  keywords: Record<string, boolean>;
-  mailboxIds: Record<string, boolean>;
-  attachments?: Array<{ type: string; name?: string }>;
-}
-
-/** Messages of `account` whose text has `needle` (the subject filter doesn't find "Re:" subjects). */
-async function messages(account: string, needle: string): Promise<Msg[]> {
-  const client = await jmapAs(account);
-  const r = await client.request([
-    ['Email/query', { accountId: client.accountId, filter: { text: needle }, limit: 50 }, '0'],
-    ['Email/get', {
-      accountId: client.accountId,
-      '#ids': { resultOf: '0', name: 'Email/query', path: '/ids' },
-      properties: ['id', 'subject', 'blobId', 'keywords', 'mailboxIds', 'attachments'],
-    }, '1'],
-  ]);
-  return r.methodResponses[1][1].list as Msg[];
-}
 
 async function waitForMessage(account: string, needle: string, match: (m: Msg) => boolean, timeoutMs = 60_000): Promise<Msg> {
   const deadline = Date.now() + timeoutMs;
@@ -117,19 +96,6 @@ async function seededPage(browser: Browser, email: string, settings: Record<stri
   await page.click('button[type="submit"]');
   await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60_000 });
   return page;
-}
-
-async function openMessage(page: Page, subject: string): Promise<void> {
-  // By text: a thread row carries its newest message's subject.
-  const row = page.locator('[data-testid="email-list-item"], [data-thread-keys]', { hasText: subject }).first();
-  await expect(row).toBeVisible({ timeout: 60_000 }).catch(async (error) => {
-    const rows = await page.locator('[data-testid="email-list-item"]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-subject')} | ${(e as HTMLElement).innerText.replace(/\s+/g, ' ').slice(0, 80)}`));
-    console.log('rows:', JSON.stringify(rows), 'url:', page.url());
-    await page.screenshot({ path: `C:/Users/info/AppData/Local/Temp/claude/ent-a-fail-${Date.now()}.png` }).catch(() => {});
-    throw error;
-  });
-  await row.click();
-  await expect(page.getByRole('heading', { name: subject }).first()).toBeVisible({ timeout: 20_000 });
 }
 
 /** Counts the requests the page makes to the test pixel. */
@@ -203,7 +169,7 @@ test.afterAll(async ({ browser }) => {
 
 // ─── Item 1: trusted senders vs the organisation's lock ──────────────────
 
-test('item 1: a sender trusted in the list stays blocked once the organisation locks remote content (passes on main)', async ({ browser }) => {
+test('item 1: a sender trusted in the list stays blocked once the organisation locks remote content', async ({ browser }) => {
   const subject = `Trust list ${RUN}`;
   await policy({}, browser);
   await deliverAndWait({ from: ENT.bob, to: [ENT.alice], subject, html: html('Newsletter') });
@@ -238,7 +204,7 @@ test('item 1: a sender trusted in the list stays blocked once the organisation l
   await locked.context().close();
 });
 
-test('item 1: under the lock the trusted senders list offers no Add (fails on main)', async ({ browser }) => {
+test('item 1: under the lock the trusted senders list offers no Add', async ({ browser }) => {
   await policy({ restrictions: LOCK }, browser);
   const alice = await userPage(browser, ENT.alice);
   await alice.locator('a[href$="/settings"]').first().click();
@@ -251,7 +217,7 @@ test('item 1: under the lock the trusted senders list offers no Add (fails on ma
   await alice.context().close();
 });
 
-test('item 1: a reply draft from before the lock loads no remote image when reopened (fails on main)', async ({ browser }) => {
+test('item 1: a reply draft from before the lock loads no remote image when reopened', async ({ browser }) => {
   await policy({ restrictions: LOCK }, browser);
   const alice = await seededPage(browser, ENT.alice, { externalContentPolicy: 'block' });
   const pixel = pixelRequests(alice);
@@ -268,7 +234,7 @@ test('item 1: a reply draft from before the lock loads no remote image when reop
   await alice.context().close();
 });
 
-test('item 1: a sender trusted in the address book stays blocked under the lock (passes on main)', async ({ browser }) => {
+test('item 1: a sender trusted in the address book stays blocked under the lock', async ({ browser }) => {
   const subject = `Trust book ${RUN}`;
   await policy({}, browser);
   await deliverAndWait({ from: ENT.carol, to: [ENT.alice], subject, html: html('From the book') });

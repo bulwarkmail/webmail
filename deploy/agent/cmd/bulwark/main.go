@@ -20,6 +20,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/setup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
@@ -31,7 +32,8 @@ import (
 var version = "0.0.0-dev"
 
 func main() {
-	setupEnv := setup.Env{Version: version, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, NewEngine: newEngine}
+	// What setup prints holds the output of commands and names from the host.
+	setupEnv := setup.Env{Version: version, Stdin: os.Stdin, Stdout: plain.Writer{W: os.Stdout}, Stderr: plain.Writer{W: os.Stderr}, NewEngine: newEngine}
 	os.Exit(cli.Main(cli.Env{
 		Version:  version,
 		Stdout:   os.Stdout,

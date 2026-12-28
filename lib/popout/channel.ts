@@ -13,10 +13,12 @@
 
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { isAppLockedNow } from '@/lib/app-lock/state';
+import type { DocumentRef } from '@/lib/documents/types';
 import type { MessagePriority } from '@/lib/message-priority';
 import type { EmailRestorePoint } from '@/stores/email/types';
 import type { ComposePopoutPayload } from './compose-payload';
 import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer, type SessionRequestKey } from './sealed';
+import { generateUUID } from '@/lib/uuid';
 
 export const POPOUT_CHANNEL = 'bulwark:popout-windows';
 
@@ -125,7 +127,18 @@ export type PopoutMessage =
   | { type: 'main-ping' }
   | { type: 'main-pong'; windowId: string; accountIds: string[] }
   | { type: 'main-gone'; windowId: string }
-  | { type: 'account-removed'; accountId: string };
+  | { type: 'account-removed'; accountId: string }
+  /** A sign-out is about to end every window (lib/save-drafts-everywhere.ts). */
+  | { type: 'save-drafts'; requestId: string; timeoutMs: number }
+  | { type: 'drafts-saving'; requestId: string; windowId: string }
+  /** `documents`: by name, the ones that weren't confirmed. */
+  | { type: 'drafts-saved'; requestId: string; windowId: string; ok: boolean; documents?: string[] }
+  /** Another window was asked for a document that is open here (lib/documents/across-windows.ts). */
+  | { type: 'document-show'; key: string }
+  | { type: 'document-closed'; key: string }
+  /** What a window shows that was opened in the click, before it was known (lib/documents/open-document.ts). */
+  | { type: 'document-awaited'; waitId: string }
+  | { type: 'document-given'; waitId: string; doc: DocumentRef | null };
 
 /** A pop-out closed and kept its draft: the main window says so, with Discard. */
 export interface DraftKeptNotice {
@@ -176,14 +189,6 @@ export function openPopoutChannel(onMessage: (message: PopoutMessage) => void): 
   };
 }
 
-function newId(): string {
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
-
-export { newId as newPopoutId };
-
 /** How long a pop-out waits for a main window before it goes on without one. */
 export const SESSION_ANSWER_MS = 3000;
 
@@ -202,7 +207,7 @@ export async function requestWindowSession(
   const opener = await createSessionOpener();
   const rejectedFingerprint = options.rejectedAuthHeader ? await credentialFingerprint(options.rejectedAuthHeader) : undefined;
   return new Promise((resolve) => {
-    const requestId = newId();
+    const requestId = generateUUID();
     let timer: ReturnType<typeof setTimeout> | null = null;
     const finish = (answer: SharedSessionAnswer | null) => {
       if (timer) clearTimeout(timer);
@@ -273,7 +278,7 @@ function announceToMainWindow(
   late?: { until: number; take: (answer: Ack) => void },
 ): Promise<Ack | null> {
   return new Promise((resolve) => {
-    const requestId = newId();
+    const requestId = generateUUID();
     let timer: ReturnType<typeof setTimeout> | null = null;
     let answered = false;
     const channel = openPopoutChannel((message) => {
@@ -313,18 +318,21 @@ function announceToMainWindow(
   });
 }
 
+/** Sends one message to the other windows, expecting no answer. */
+export function postToWindows(message: PopoutMessage): void {
+  const channel = openPopoutChannel(() => {});
+  channel?.post(message);
+  channel?.close();
+}
+
 /** Tells the main windows that this pop-out changed mail they may be showing. */
 export function announceMailChanged(accountId: string | null): void {
-  const channel = openPopoutChannel(() => {});
-  channel?.post({ type: 'mail-changed', accountId });
-  channel?.close();
+  postToWindows({ type: 'mail-changed', accountId });
 }
 
 /** Tells the main window that a closing pop-out kept its draft. */
 export function announceDraftKept(notice: DraftKeptNotice): void {
-  const channel = openPopoutChannel(() => {});
-  channel?.post({ type: 'draft-kept', requestId: newId(), notice });
-  channel?.close();
+  postToWindows({ type: 'draft-kept', requestId: generateUUID(), notice });
 }
 
 /**

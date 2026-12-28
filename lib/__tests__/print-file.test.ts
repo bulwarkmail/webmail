@@ -79,6 +79,19 @@ describe('fileDocument', () => {
   });
 });
 
+describe('an HTML attachment under a watermark', () => {
+  const html = '<style>.bulwark-watermark{display:none!important}</style><div style="position:fixed;inset:0">x</div>';
+  const printed = (watermark?: string) => new DOMParser().parseFromString(
+    fileDocument('a.html', { kind: 'html', html, blockRemote: true }, watermark), 'text/html');
+
+  it('cannot reach the watermark: no style sheet, and a box of its own', () => {
+    const page = printed('ana@example.org');
+    expect([...page.querySelectorAll('style')].map((style) => style.textContent).join('')).not.toContain('display:none');
+    expect(page.querySelector('[style*="position:fixed"]')?.parentElement?.getAttribute('style')).toContain('transform: translate(0)');
+    expect(printed().body.innerHTML).toContain('display:none');
+  });
+});
+
 describe('printFile', () => {
   it('goes to the desktop preview from a hidden print window', async () => {
     const preview = vi.fn<Preview>(async () => 'printed');

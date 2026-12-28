@@ -17,7 +17,7 @@ vi.mock('@/lib/phishing-report', async (importOriginal) => ({
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { stampProSource } from '@/components/pro/pro-email-tab-body';
+import { stampProSource } from '@/components/pro/pro-email-view';
 import { reportEmailsAsPhishing } from '@/lib/phishing-report-flow';
 
 const OWN = 'ee';
@@ -78,14 +78,14 @@ describe('Report phishing from a Pro message tab while another account\'s folder
     const { SendUnconfirmedError } = await import('@/lib/jmap/email-submission');
     vi.mocked(sendPhishingReport).mockRejectedValueOnce(new SendUnconfirmedError());
     const email = stampProSource(message('OWN private note', 'a'), { client: client as never, accountId: OWN }, 'login-a');
-    expect(await reportEmailsAsPhishing([email])).toMatchObject({ unconfirmed: [email], failed: [], reported: [], moved: [] });
+    expect(await reportEmailsAsPhishing(useEmailStore.getState, [email])).toMatchObject({ unconfirmed: [email], failed: [], reported: [], moved: [] });
     expect(client.markAsSpam).not.toHaveBeenCalled();
   });
 
   it('reports and moves the own message, not the team message', async () => {
     // What the tab holds: read through the active login from its own account.
     const tabEmail = stampProSource(message('OWN private note', 'a'), { client: client as never, accountId: OWN }, 'login-a');
-    await reportEmailsAsPhishing([tabEmail]);
+    await reportEmailsAsPhishing(useEmailStore.getState, [tabEmail]);
 
     expect({
       // The account the report's copy of the message is taken from.

@@ -43,7 +43,8 @@ vi.mock('@/lib/sender-icon-access', () => ({
   lookupLease: () => ({ take: async () => state.leaseOk, release: async () => {} }),
 }));
 vi.mock('@/lib/auth/session-secret', () => ({ hasSessionSecret: () => state.secret }));
-vi.mock('@/lib/security/url-guard', () => ({
+vi.mock('@/lib/security/url-guard', async (original) => ({
+  ...(await original<typeof import('@/lib/security/url-guard')>()),
   fetchPublicUrl: async (url: string, init: { headers?: Record<string, string> }) => {
     state.calls.push({ url, init });
     const next = state.upstream.shift();
@@ -186,6 +187,53 @@ describe('GET /api/remote-content/<token>', () => {
   });
 });
 
+describe('many pictures at once', () => {
+  const MB = 1024 * 1024;
+  const picture = (size: number) => new Response(Buffer.concat([PNG, Buffer.alloc(size)]));
+  const ask = (i: number) => {
+    const token = encodeRemoteUrl(`https://t.example/${i}.png`);
+    return GET(new NextRequest(`https://mail.example.com/api/remote-content/${token}`, { headers: { 'sec-fetch-site': 'same-origin' } }), { params: Promise.resolve({ token }) });
+  };
+
+  it('holds so many megabytes of them, and serves the others as an empty pixel until there is room', async () => {
+    state.upstream.push(...Array.from({ length: 24 }, () => picture(9 * MB)));
+    const answers = await Promise.all(Array.from({ length: 24 }, (_, i) => ask(i)));
+    const pictures = answers.filter((res) => res.headers.get('content-type') === 'image/png');
+    const refused = answers.filter((res) => res.headers.get('content-type') === 'image/gif');
+    expect(pictures.length).toBeGreaterThan(0);
+    expect(pictures.length).toBeLessThanOrEqual(5);
+    expect(refused.length).toBe(24 - pictures.length);
+    expect(refused.every((res) => res.headers.get('cache-control') === 'no-store')).toBe(true);
+    expect((await pictures[0].arrayBuffer()).byteLength).toBe(PNG.length + 9 * MB);
+    await Promise.all(pictures.slice(1).map((res) => res.body?.cancel()));
+
+    state.upstream.push(picture(9 * MB));
+    const next = await ask(99);
+    expect(next.headers.get('content-type')).toBe('image/png');
+    await next.body?.cancel();
+  });
+
+  it('serves a newsletter with a hundred pictures', async () => {
+    state.upstream.push(...Array.from({ length: 100 }, () => picture(200 * 1024)));
+    const answers = await Promise.all(Array.from({ length: 100 }, (_, i) => ask(i)));
+    expect(answers.every((res) => res.headers.get('content-type') === 'image/png')).toBe(true);
+    await Promise.all(answers.map((res) => res.arrayBuffer()));
+  });
+
+  it('never runs more fetches at once than its limit, however many start together', async () => {
+    let end = () => {};
+    const ended = new Promise<void>((resolve) => { end = resolve; });
+    state.upstream.push(...Array.from({ length: 300 }, () => new Response(new ReadableStream({
+      async pull(c) { await ended; c.enqueue(PNG); c.close(); },
+    }, { highWaterMark: 0 }))));
+    const all = Promise.all(Array.from({ length: 300 }, (_, i) => ask(i)));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(state.calls.length).toBe(128);
+    end();
+    await all;
+  });
+});
+
 describe('GET /api/remote-content/<token> through a dedicated proxy', () => {
   beforeEach(() => {
     vi.stubEnv('REMOTE_CONTENT_PROXY_URL', 'https://rcp.internal:8443/');
@@ -209,6 +257,13 @@ describe('GET /api/remote-content/<token> through a dedicated proxy', () => {
     expect(Object.keys(sent).map((h) => h.toLowerCase()).sort()).toEqual(['accept', 'authorization', 'user-agent']);
     expect(sent['User-Agent']).not.toContain('Reader Browser');
   });
+
+  it.each(['http://169.254.169.254/latest/meta-data/', 'http://localhost:9000/x.png', 'https://10.0.0.5/a.png', 'http://nas.internal/a.png'])(
+    'does not ask the proxy for %s', async (url) => {
+      const { body } = await get(url);
+      expect(body.toString('base64')).toBe(GIF_PLACEHOLDER);
+      expect(state.delegated).toHaveLength(0);
+    });
 
   it('asks for a picture under one token, whichever form of it the page used', async () => {
     const url = 'https://t.example/p.png';

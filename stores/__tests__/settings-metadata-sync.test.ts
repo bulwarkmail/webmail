@@ -96,6 +96,9 @@ type Modules = {
   errors: typeof import('@/lib/jmap/bulwark-metadata');
 };
 
+const emitPush: typeof import('@/lib/push-events').emitPushStateChange = (...args) => push.emitPushStateChange(...args);
+let push: typeof import('@/lib/push-events');
+
 /** A fresh module graph over the same localStorage, as a page load gets. */
 async function load(): Promise<Modules> {
   vi.resetModules();
@@ -120,6 +123,7 @@ let initial: { settings: object; theme: object; policy: object };
 
 beforeAll(async () => {
   base = await load();
+  push = await import('@/lib/push-events');
   initial = {
     settings: base.settings.useSettingsStore.getState(),
     theme: base.theme.useThemeStore.getState(),
@@ -217,6 +221,25 @@ describe('settings in the account metadata', () => {
     expect(writes).toContainEqual({ key: shardKey(0), member: 'showPreview', value: { v: false, at } });
   });
 
+  it.each([
+    ['the page is shown again', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['the account reports a change', () => emitPush({ changed: { [ACCOUNT]: { Mailbox: 'elsewhere' } } } as never, client as never, 'active')],
+  ])('syncs after a failed round as soon as %s, not ten minutes later', async (_when, event) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    await signIn();
+    await vi.advanceTimersByTimeAsync(5000);
+    client.getBulwarkMetadata.mockResolvedValueOnce(null as never);
+    await round();
+    expect(m.sync.useSettingsMetadataSyncStore.getState().status).toBe('unreachable');
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(m.sync.useSettingsMetadataSyncStore.getState().status).toBe('unreachable');
+    event();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(m.sync.useSettingsMetadataSyncStore.getState().status).toBe('synced');
+    vi.restoreAllMocks();
+  });
+
   it('keeps a change made here that is newer than the account’s', async () => {
     entries[shardKey(shardOf('showPreview'))] = { showPreview: { v: true, at: 1000 } };
     m.settings.useSettingsStore.getState().updateSetting('showPreview', false);
@@ -306,6 +329,33 @@ describe('settings in the account metadata', () => {
     await round();
     expect(m.settings.useSettingsStore.getState().showPreview).toBe(false);
     expect(shard('showPreview').showPreview.v).toBe(false);
+  });
+
+  it('offers back only what the account in use replaced', async () => {
+    const auth = (await import('../auth-store')).useAuthStore;
+    const useAccount = (username: string) => auth.setState({ username } as never);
+    const offered = () => m.sync.useSettingsMetadataSyncStore.getState();
+    m.settings.useSettingsStore.setState({ showPreview: false, explicitSettings: ['showPreview'] });
+    localStorage.removeItem('settings-sync-stamps');
+    entries[shardKey(shardOf('showPreview'))] = { showPreview: { v: true, at: 1000 } };
+    await signIn();
+    expect(offered().replaced).toEqual({ showPreview: false });
+
+    // Another account, before its settings are there: the way back is not for it.
+    useAccount('bob@example.org');
+    try {
+      offered().keepReplaced();
+      expect(m.settings.useSettingsStore.getState().showPreview).toBe(true);
+      expect(offered().replaced).toBeNull();
+
+      useAccount(USER);
+      m.sync.useSettingsMetadataSyncStore.setState({ replaced: { showPreview: false } });
+      useAccount('bob@example.org');
+      m.settings.useSettingsStore.getState().enableSync('bob@example.org', SERVER);
+      expect(offered().replaced).toBeNull();
+    } finally {
+      useAccount(USER);
+    }
   });
 
   it('asks nothing of a server without private metadata', async () => {

@@ -9,7 +9,7 @@ import type {
   IdentityView, InstalledPlugin, TemplateInput, VacationInput, VacationView, TemplateView,
 } from '../plugin-types';
 import type { EmailAddress, Identity } from '../jmap/types';
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import { personalTemplatesFor } from '@/lib/templates/personal-templates';
 import { usePolicyStore } from '@/stores/policy-store';
 import { updateIdentityWithHooks, useIdentityStore } from '@/stores/identity-store';
@@ -20,7 +20,7 @@ import { sanitizePluginBodyHtml } from '../email-sanitization';
 import { htmlToPlainText } from '../html-to-text';
 import { isPeriodBoundary } from '../sieve/period';
 import {
-  addressOf, nameOf, readAddressList, readBoolean, readId, readObject, readString, sessionClient, withinRate,
+  addressOf, nameOf, readAddressList, readBoolean, readId, readObject, readString, sessionClient, assertWithinRate,
 } from './host-api-input';
 import { errorMessage } from '@/lib/error-message';
 
@@ -34,10 +34,6 @@ const MAX_TEMPLATE_SUBJECT = 998;
 const MAX_TEMPLATE_BODY = 100_000;
 const TEMPLATE_FIELDS = ['name', 'subject', 'body', 'isHTML', 'category'] as const;
 
-// The active account's own templates: kept in the account on Stalwart 1.0,
-// in the browser's list otherwise (lib/templates/personal-templates.ts).
-const personal = () => personalTemplatesFor();
-
 // The admin hid personal templates for the active account
 // (`personalTemplates`): plugins see none and can't make any either.
 const personalHidden = () => usePolicyStore.getState().policy.restrictions?.personalTemplates?.hidden === true;
@@ -48,13 +44,13 @@ function refuseIfHidden(method: string): void {
 
 export function doTemplatesList(): TemplateView[] {
   if (personalHidden()) return [];
-  return personal().templates().map(templateToView);
+  return personalTemplatesFor().templates().map(templateToView);
 }
 
 export function doTemplatesGet(id: unknown): TemplateView | null {
   const templateId = readId(id, 'templates.get');
   if (personalHidden()) return null;
-  const template = personal().templates().find((t) => t.id === templateId);
+  const template = personalTemplatesFor().templates().find((t) => t.id === templateId);
   return template ? templateToView(template) : null;
 }
 
@@ -79,7 +75,7 @@ export function doTemplatesCreate(input: unknown): TemplateView {
   const data = readObject(input, method, 'template', TEMPLATE_FIELDS) as TemplateInput & Record<string, unknown>;
   if (data.name === undefined) throw new Error(`${method}: name is required`);
   refuseIfHidden(method);
-  const store = personal();
+  const store = personalTemplatesFor();
   if (store.templates().length >= MAX_PLUGIN_TEMPLATES) {
     throw new Error(`${method}: there are already ${MAX_PLUGIN_TEMPLATES} templates`);
   }
@@ -102,7 +98,7 @@ export function doTemplatesUpdate(id: unknown, patch: unknown): TemplateView {
   const data = readObject(patch, method, 'patch', TEMPLATE_FIELDS);
   if (Object.keys(data).length === 0) throw new Error(`${method}: patch is empty`);
   refuseIfHidden(method);
-  const store = personal();
+  const store = personalTemplatesFor();
   const existing = store.templates().find((t) => t.id === templateId);
   if (!existing) throw new Error(`${method}: no template with id "${templateId}"`);
   const isHTML = data.isHTML === undefined ? !!existing.isHTML : readBoolean(data.isHTML, method, 'isHTML');
@@ -117,7 +113,7 @@ export function doTemplatesDelete(id: unknown): void {
   const method = 'templates.delete';
   const templateId = readId(id, method);
   refuseIfHidden(method);
-  const store = personal();
+  const store = personalTemplatesFor();
   if (!store.templates().some((t) => t.id === templateId)) {
     throw new Error(`${method}: no template with id "${templateId}"`);
   }
@@ -185,9 +181,7 @@ export const IDENTITY_REFRESHES_PER_MINUTE = 10;
 export async function doIdentitiesRefresh(plugin: InstalledPlugin): Promise<Identity[]> {
   const method = 'identities.refresh';
   sessionClient(method);
-  if (!withinRate('identities-refresh', plugin.id, IDENTITY_REFRESHES_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${IDENTITY_REFRESHES_PER_MINUTE} reloads a minute`);
-  }
+  assertWithinRate(method, 'identities-refresh', plugin.id, IDENTITY_REFRESHES_PER_MINUTE, 'reloads a minute');
   try {
     await useAuthStore.getState().refreshIdentities({ throwOnError: true });
   } catch (error) {
@@ -266,10 +260,8 @@ export async function doVacationSet(input: unknown): Promise<VacationView | null
   }
 
   const client = vacationClient(method);
-  // Returns false once the onBeforeVacationUpdate hook is wired into the
-  // store and a plugin said no; nothing (undefined) before that.
-  const outcome: unknown = await useVacationStore.getState().updateVacationResponse(client, updates);
-  if (outcome === false) return null;
+  // False when a plugin's onBeforeVacationUpdate said no.
+  if (!await useVacationStore.getState().updateVacationResponse(client, updates)) return null;
   return vacationViewFromStore();
 }
 
@@ -277,11 +269,11 @@ export const SETTINGS_METHODS: ApiMethods = {
   // Message templates.
   'templates.list': { permission: 'templates:read', run: () => doTemplatesList() },
   'templates.get': { permission: 'templates:read', run: (_plugin, args) => doTemplatesGet(args[0]) },
-  'templates.create': { permission: 'templates:write', run: (_plugin, args) => doTemplatesCreate(args[0]) },
-  'templates.update': { permission: 'templates:write', run: (_plugin, args) => doTemplatesUpdate(args[0], args[1]) },
-  'templates.delete': { permission: 'templates:write', run: (_plugin, args) => { doTemplatesDelete(args[0]); } },
+  'templates.create': { permission: 'templates:write', rate: WRITE_RATES.templates, run: (_plugin, args) => doTemplatesCreate(args[0]) },
+  'templates.update': { permission: 'templates:write', rate: WRITE_RATES.templates, run: (_plugin, args) => doTemplatesUpdate(args[0], args[1]) },
+  'templates.delete': { permission: 'templates:write', rate: WRITE_RATES.templates, run: (_plugin, args) => { doTemplatesDelete(args[0]); } },
   // Sender identities: name, reply-to and signatures, never the address.
-  'identities.update': { permission: 'identity:write', run: (_plugin, args) => doIdentitiesUpdate(args[0], args[1]) },
+  'identities.update': { permission: 'identity:write', rate: WRITE_RATES.identities, run: (_plugin, args) => doIdentitiesUpdate(args[0], args[1]) },
   // Reload them from the server after a plugin added an address.
   'identities.refresh': { permission: 'identity:read', run: (plugin) => doIdentitiesRefresh(plugin) },
 };

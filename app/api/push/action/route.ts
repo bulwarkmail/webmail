@@ -7,7 +7,7 @@ import { resolvePolicy } from '@/lib/admin/policy-scopes';
 import { strictDeviceSubject } from '@/lib/admin/server-device-policy';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
-import { UPSTREAM_JSON_MAX_BYTES, UpstreamBodyTooLargeError, readBodyCapped, readJsonCapped } from '@/lib/security/capped-body';
+import { UPSTREAM_JSON_MAX_BYTES, UpstreamBodyTooLargeError, readBodyCapped, readJsonCapped, sessionDocumentMaxBytes } from '@/lib/security/capped-body';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 import type { StalwartAuthContext } from '@/lib/stalwart/auth-context';
@@ -94,11 +94,11 @@ function emailSetOutcome(set: Record<string, unknown> | undefined, emailId: stri
 }
 
 /** The signed-in logins this browser's cookies name as `login`: the notification's own, or none. */
-async function loginsNamed(login: string): Promise<StalwartAuthContext[]> {
+async function loginsNamed(request: Request, login: string): Promise<StalwartAuthContext[]> {
   const cookieStore = await cookies();
   const found: StalwartAuthContext[] = [];
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
-    const ctx = await readPushAuthContext(cookieStore, slot);
+    const ctx = await readPushAuthContext(cookieStore, slot, request);
     if (ctx && (await loginFingerprint(ctx.serverUrl, ctx.username)) === login) found.push(ctx);
   }
   return found;
@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
     const body = await readActionRequest(request);
     if (!body) return fail(400, 'Invalid request');
 
-    const logins = await loginsNamed(body.login);
+    const logins = await loginsNamed(request, body.login);
     if (logins.length === 0) return fail(401, 'Not authenticated');
     if (logins.length > 1) return fail(409, 'Login is in more than one cookie slot');
     const ctx = logins[0];
@@ -196,7 +196,7 @@ export async function POST(request: NextRequest) {
     // An expired token (only a page refreshes it), or a password changed since.
     if (sessionRes.status === 401 || sessionRes.status === 403) return fail(401, 'Not authenticated');
     if (!sessionRes.ok) return fail(502, 'JMAP session failed');
-    const session = (await readJsonCapped(sessionRes, UPSTREAM_JSON_MAX_BYTES)) as {
+    const session = (await readJsonCapped(sessionRes, sessionDocumentMaxBytes(trusted))) as {
       apiUrl?: string;
       primaryAccounts?: Record<string, string>;
       accounts?: Record<string, { accountCapabilities?: Record<string, { mayCreateTopLevelMailbox?: boolean }> }>;

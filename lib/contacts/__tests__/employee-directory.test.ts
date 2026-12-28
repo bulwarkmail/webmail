@@ -6,7 +6,6 @@ import {
   departmentPathOf,
   inDepartment,
   matchesDirectorySearch,
-  profileKey,
 } from '../employee-directory';
 import type { ContactCard } from '@/lib/jmap/types';
 
@@ -180,9 +179,5 @@ describe('matchesDirectorySearch', () => {
   it('ignores case and accents', () => {
     expect(matchesDirectorySearch({ name: 'José Núñez', email: 'jose@example.org' }, undefined, 'jose nunez')).toBe(true);
     expect(matchesDirectorySearch({ name: 'Ana', email: 'ANA@example.org' }, undefined, 'ana@EXAMPLE')).toBe(true);
-  });
-
-  it('keys entries by address, lowercase', () => {
-    expect(profileKey(' Ana@Example.org ')).toBe('ana@example.org');
   });
 });

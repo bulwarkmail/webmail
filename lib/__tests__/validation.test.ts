@@ -3,7 +3,6 @@ import {
   isValidEmail,
   looksLikeEmailAddress,
   validateEmailList,
-  getEmailValidationError,
   isValidUnsubscribeUrl,
   parseUnsubscribeUrls,
   parseMailtoUrl,
@@ -115,40 +114,6 @@ describe('validation', () => {
     });
   });
 
-  describe('getEmailValidationError', () => {
-    it('should return null for valid email', () => {
-      expect(getEmailValidationError('user@example.com')).toBeNull();
-      expect(getEmailValidationError('user+tag@example.com')).toBeNull();
-    });
-
-    it('should return error for whitespace-only email', () => {
-      const error = getEmailValidationError('   ');
-      expect(error).not.toBeNull();
-      expect(error).toContain('required');
-    });
-
-    it('should return error for overly long email', () => {
-      const longEmail = 'a'.repeat(256) + '@example.com';
-      const error = getEmailValidationError(longEmail);
-      expect(error).not.toBeNull();
-      expect(error).toContain('too long');
-      expect(error).toContain('254');
-    });
-
-    it('should return error for dangerous characters', () => {
-      const error = getEmailValidationError('test\r\nBcc:evil@example.com');
-      expect(error).not.toBeNull();
-      expect(error).toContain('invalid characters');
-    });
-
-    it('should return error for invalid format', () => {
-      const error = getEmailValidationError('not-an-email');
-      expect(error).not.toBeNull();
-      expect(error).toContain('valid email');
-    });
-
-  });
-
   describe('isValidUnsubscribeUrl', () => {
     describe('HTTP/HTTPS URLs', () => {
       it('should accept valid HTTP URLs', () => {
@@ -222,11 +187,6 @@ describe('validation', () => {
         expect(isValidUnsubscribeUrl('not-a-url')).toBe(false);
         expect(isValidUnsubscribeUrl('example.com/unsub')).toBe(false);
         expect(isValidUnsubscribeUrl('//example.com')).toBe(false);
-      });
-
-      it('should reject relative URLs', () => {
-        expect(isValidUnsubscribeUrl('/unsubscribe')).toBe(false);
-        expect(isValidUnsubscribeUrl('../unsub')).toBe(false);
       });
     });
   });

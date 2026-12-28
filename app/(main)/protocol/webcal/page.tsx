@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { WebcalProtocolClient } from "@/components/protocol/webcal-protocol-client";
+import { railLabels } from "@/components/boot-skeleton/shell";
 import { calendarSkeletonText } from "@/components/boot-skeleton/calendar-skeleton";
 
 export default async function WebcalProtocolPage() {
@@ -10,13 +11,7 @@ export default async function WebcalProtocolPage() {
   return (
     <WebcalProtocolClient
       openingText={t("opening_webcal")}
-      labels={{
-        mail: tSidebar("mail"),
-        calendar: tSidebar("calendar"),
-        contacts: tSidebar("contacts"),
-        files: tSidebar("files"),
-        settings: tSidebar("settings"),
-      }}
+      labels={railLabels(tSidebar)}
       text={calendarSkeletonText(tCalendar)}
     />
   );

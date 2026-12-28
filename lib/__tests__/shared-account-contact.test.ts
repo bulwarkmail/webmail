@@ -4,7 +4,6 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import {
   buildSharedAccountContactName,
   findContactInBookByEmail,
-  iconForegroundColor,
   removeSharedAccountContactPhoto,
   resolveSharedAccountContactEmail,
   resolveSharedAccountContactName,
@@ -12,6 +11,7 @@ import {
   saveSharedAccountContactPhoto,
 } from '../shared-account-contact';
 import { useContactStore } from '@/stores/contact-store';
+import { blackOrWhiteOn } from '@/lib/color-transform';
 
 const makeBook = (overrides: Partial<AddressBook> & { id: string; name: string }): AddressBook => ({
   myRights: { mayRead: true, mayWrite: true, mayDelete: true },
@@ -23,13 +23,13 @@ const makeContact = (overrides: Partial<ContactCard> & { id: string }): ContactC
   ...overrides,
 });
 
-describe('iconForegroundColor', () => {
+describe('blackOrWhiteOn', () => {
   it('picks white for dark backgrounds and black for bright backgrounds', () => {
-    expect(iconForegroundColor('#2563eb')).toBe('#ffffff');
-    expect(iconForegroundColor('#000000')).toBe('#ffffff');
-    expect(iconForegroundColor('#facc15')).toBe('#000000');
-    expect(iconForegroundColor('#ffffff')).toBe('#000000');
-    expect(iconForegroundColor('not-a-color')).toBe('#ffffff');
+    expect(blackOrWhiteOn('#2563eb')).toBe('#ffffff');
+    expect(blackOrWhiteOn('#000000')).toBe('#ffffff');
+    expect(blackOrWhiteOn('#facc15')).toBe('#000000');
+    expect(blackOrWhiteOn('#ffffff')).toBe('#000000');
+    expect(blackOrWhiteOn('not-a-color')).toBe('#ffffff');
   });
 });
 

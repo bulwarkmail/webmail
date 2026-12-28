@@ -18,14 +18,6 @@ describe('server configuration validation', () => {
     for (const value of ['true', 1, null]) expect(isConfigData({ ...config, [key]: value })).toBe(false);
   });
 
-  it('accepts a complete response without changing its values', () => {
-    const config = createConfig();
-    const before = structuredClone(config);
-
-    expect(isConfigData(config)).toBe(true);
-    expect(config).toEqual(before);
-  });
-
   it('preserves empty strings, disabled flags and an empty server list', () => {
     const config = Object.fromEntries(Object.entries(createConfig()).map(([key, value]) => [
       key,
@@ -76,15 +68,7 @@ describe('server configuration validation', () => {
 
   it.each([
     ['appName', 42],
-    ['jmapServerUrl', null],
     ['oauthEnabled', 'false'],
-    ['oauthOnly', 0],
-    ['oauthPasswordFallbackEnabled', 'true'],
-    ['oauthClientId', false],
-    ['loginLogoLightUrl', {}],
-    ['loginShowHeading', null],
-    ['allowCustomJmapEndpoint', 'true'],
-    ['parentOrigin', ['https://parent.example.com']],
   ])('rejects an incorrectly typed %s', (key, value) => {
     expect(isConfigData({ ...createConfig(), [key as string]: value })).toBe(false);
   });

@@ -171,6 +171,14 @@ describe('SchedulingTimeline', () => {
     fireEvent.pointerUp(slot(), { pointerId: 1, clientX: at(10, 50) });
     expect(onPick).toHaveBeenCalledWith({ start: new Date('2026-11-05T09:30:00Z'), end: new Date('2026-11-05T10:30:00Z') });
 
+    // The system takes the pointer: the event goes back.
+    onPick.mockClear();
+    fireEvent.pointerDown(slot(), { button: 0, pointerId: 3, clientX: at(10, 20) });
+    fireEvent.pointerMove(slot(), { pointerId: 3, clientX: at(10, 50) });
+    fireEvent.pointerCancel(slot(), { pointerId: 3 });
+    expect(slot().getAttribute('data-slot-start')).toBe(START.toISOString());
+    expect(onPick).not.toHaveBeenCalled();
+
     // Its end dragged to 12:00.
     const handle = slot().querySelector('[data-slot-resize]')!;
     fireEvent.pointerDown(handle, { button: 0, pointerId: 2, clientX: at(11) });

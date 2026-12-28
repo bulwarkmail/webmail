@@ -10,8 +10,8 @@ import {
   parseSioLabelMarking,
   receivedLabel,
   sioLabelValue,
-  textColorOn,
 } from '@/lib/classification/labels';
+import { blackOrWhiteOn } from '@/lib/color-transform';
 
 // The headers a classification label writes (SIO-Label per RFC 7444 with
 // RFC 2231 for non-ASCII markings, Sensitivity per RFC 2156, the admin's
@@ -26,8 +26,8 @@ const vsnfd = byId(german.list, 'vs-nfd');
 describe('SIO-Label', () => {
   it('writes an ASCII marking quoted, with readable colours', () => {
     expect(sioLabelValue(confidential)).toBe(' marking="CONFIDENTIAL"; fgcolor=#000000; bgcolor=#d97706');
-    expect(textColorOn('#1e3a8a')).toBe('#ffffff');
-    expect(textColorOn('#fde68a')).toBe('#000000');
+    expect(blackOrWhiteOn('#1e3a8a')).toBe('#ffffff');
+    expect(blackOrWhiteOn('#fde68a')).toBe('#000000');
   });
 
   it('writes a non-ASCII marking with RFC 2231, never an encoded word, folded under 78 columns', () => {

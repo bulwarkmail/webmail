@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { uiHooks } from '../plugin-hooks';
 import { canOpenUrlInNewWindow, isStandaloneDisplayMode, openPreviewInNewWindow } from '../standalone-display';
 
 // An installed app (PWA) hands window.open(url, "_blank") to the system
@@ -58,13 +59,6 @@ describe('openPreviewInNewWindow', () => {
     expect(openSpy).not.toHaveBeenCalled();
   });
 
-  it('does not open a blob: URL in an iOS home-screen app', () => {
-    mockDisplayMode(null);
-    (navigator as Navigator & { standalone?: boolean }).standalone = true;
-    expect(openPreviewInNewWindow('blob:https://mail.example/abc', undefined, png())).toBe(false);
-    expect(openSpy).not.toHaveBeenCalled();
-  });
-
   // A blob: URL opens as a document of the webmail origin: only for a Blob
   // whose type is on the inline-safe list, spelled as the list spells it.
   it.each([
@@ -94,6 +88,26 @@ describe('openPreviewInNewWindow', () => {
   it.each(['image/png', 'image/jpeg', 'video/mp4', 'audio/mpeg', 'application/pdf', 'text/plain;charset=utf-8'])('opens a blob: URL of a Blob typed %j', (type) => {
     expect(openPreviewInNewWindow('blob:https://mail.example/abc', undefined, new Blob(['x'], { type }))).toBe(true);
     expect(openSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<p>x', 'data:application/pdf;base64,JVBERi0=', 'file:///etc/passwd', 'about:blank', 'mailto:a@b.example', 'tel:123', '//viewer.example/doc', '/settings', '', 'x'])(
+    'does not open %j, so the caller shows the file in the app', (url) => {
+      expect(openPreviewInNewWindow(url, undefined, png())).toBe(false);
+      expect(openSpy).not.toHaveBeenCalled();
+    });
+
+  it('asks the link checks about a web URL, as for a link in a message', async () => {
+    const seen: string[] = [];
+    const check = uiHooks.onBeforeExternalLink.register('link-check', ((ctx: { href: string }) => { seen.push(ctx.href); return !ctx.href.includes('bad'); }) as never);
+    try {
+      expect(openPreviewInNewWindow('https://viewer.example/bad')).toBe(true);
+      expect(openPreviewInNewWindow('https://viewer.example/doc')).toBe(true);
+      await vi.waitFor(() => expect(openSpy).toHaveBeenCalledTimes(1));
+      expect(seen).toEqual(['https://viewer.example/bad', 'https://viewer.example/doc']);
+      expect(openSpy).toHaveBeenCalledWith('https://viewer.example/doc', '_blank', 'noopener,noreferrer');
+    } finally {
+      check.dispose();
+    }
   });
 
   it('still opens a web URL (e.g. a plugin viewer) in an installed app', () => {

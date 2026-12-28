@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/locales/en/common.json';
+import { getByPath } from '@/lib/get-by-path';
 
 // R-SET-5: every settings search result lands on a row of its page. This
 // renders every settings page in English, with the Advanced switch on and
@@ -18,6 +19,11 @@ vi.unmock('next-intl');
 vi.mock('@/components/plugins/plugin-iframe-slot', () => ({ PluginIframeSlot: () => null }));
 // The messagePopouts variant: an installed app, where a message can open in a window of its own.
 const popouts = vi.hoisted(() => ({ on: false }));
+const lite = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/lite', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/lite')>()),
+  get IS_LITE() { return lite.on; },
+}));
 vi.mock('@/hooks/use-popouts-available', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/use-popouts-available')>();
   return {
@@ -51,9 +57,10 @@ const { useAccountStore } = await import('@/stores/account-store');
 const { useIdentityStore } = await import('@/stores/identity-store');
 const { useFilesSyncStore } = await import('@/stores/files-sync-store');
 const { TourProvider } = await import('@/components/tour/tour-provider');
+const { EmbeddedContext } = await import('@/hooks/use-is-embedded');
 const { SETTINGS_TAB_IDS } = await import('@/lib/settings-tabs');
 const { AdvancedSettingsProvider } = await import('../settings-section');
-const { tabSearchEntries, getByPath, withAppName, settingsTabLabelKey } = await import('@/lib/settings-search');
+const { tabSearchEntries, withAppName, settingsTabLabelKey } = await import('@/lib/settings-search');
 const { setStoreBackend } = await import('@/lib/store/client/api');
 const pages = {
   account: (await import('../account-settings')).AccountSettings,
@@ -81,7 +88,7 @@ const pages = {
   offline: (await import('@/components/offline/offline-settings')).OfflineSettings,
   privacy: (await import('../privacy-settings')).PrivacySettings,
   about: (await import('../about-data-settings')).AboutSettings,
-  desktop: (await import('../desktop-app-settings')).DesktopAppSettings,
+  desktop: (await import('../desktop-os-settings')).DesktopOsSettings,
   troubleshooting: (await import('../about-data-settings')).TroubleshootingSettings,
 };
 
@@ -105,7 +112,7 @@ const DESKTOP_BRIDGE = {
   platform: 'win32',
   mode: 'standalone',
   windows: {},
-  menu: { bar: { setPinned: () => {}, onEvent: () => () => {} } },
+  menu: { changeConnection: () => {}, zoom: { level: async () => 100, step: async () => 100 }, bar: { setPinned: () => {}, onEvent: () => () => {} } },
   os: {
     getStatus: async () => ({
       settings: {
@@ -185,6 +192,12 @@ describe('settings search index', () => {
     setUpStores();
     const out: Record<string, Record<string, { on: string[]; off: string[]; sections: string[]; error?: string }>> = {};
     const realMatchMedia = window.matchMedia;
+    const twoAccounts = () => {
+      useAccountStore.setState({ accounts: [
+        { id: 'a', label: 'A', email: 'a@example.com', username: 'a@example.com', serverUrl: 'https://x', isDefault: true },
+        { id: 'b', label: 'B', email: 'b@example.com', username: 'b@example.com', serverUrl: 'https://x', isDefault: false },
+      ] } as never);
+    };
     const variants: Record<string, () => void> = {
       base: () => {},
       // Files on this computer: the engine runs, on Windows, with the drive on offer.
@@ -194,18 +207,17 @@ describe('settings search index', () => {
       },
       mountainView: () => { useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never); },
       messagePopouts: () => { popouts.on = true; },
-      multiAccount: () => {
-        useAccountStore.setState({ accounts: [
-          { id: 'a', label: 'A', email: 'a@example.com', username: 'a@example.com', serverUrl: 'https://x', isDefault: true },
-          { id: 'b', label: 'B', email: 'b@example.com', username: 'b@example.com', serverUrl: 'https://x', isDefault: false },
-        ] } as never);
-      },
+      lite: () => { lite.on = true; },
+      multiAccount: twoAccounts,
+      // As a tab, with the accounts Files asks between.
+      filesAccounts: twoAccounts,
     };
     // A variant is read only for the entries shown in it, so it draws only their
     // pages. Mountain View is read for every row with Advanced on, and with it
     // off only for its own entries.
     const onlyPages: Record<string, Set<string>> = {
-      touch: pagesWith('touch'), messagePopouts: pagesWith('messagePopouts'), multiAccount: pagesWith('multiAccount'),
+      touch: pagesWith('touch'), messagePopouts: pagesWith('messagePopouts'), multiAccount: pagesWith('multiAccount'), filesAccounts: pagesWith('filesAccounts'),
+      lite: pagesWith('lite'),
     };
     const mountainViewOff = pagesWith('mountainView');
     const settingsInitial = useSettingsStore.getState();
@@ -216,6 +228,7 @@ describe('settings search index', () => {
     window.matchMedia = realMatchMedia;
     window.bulwarkDesktop = undefined;
     popouts.on = false;
+    lite.on = false;
     useFilesSyncStore.getState().reset();
     apply();
     out[variant] = {};
@@ -233,7 +246,9 @@ describe('settings search index', () => {
           <NextIntlClientProvider locale="en" messages={en}>
             <TourProvider>
               <AdvancedSettingsProvider>
-                <Page supportsCalendar />
+                <EmbeddedContext.Provider value={variant === 'filesAccounts'}>
+                  <Page supportsCalendar />
+                </EmbeddedContext.Provider>
               </AdvancedSettingsProvider>
             </TourProvider>
           </NextIntlClientProvider>,

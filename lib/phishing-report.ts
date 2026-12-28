@@ -120,7 +120,7 @@ export async function sendPhishingReport(email: Email, ctx: ReportContext): Prom
 
   // The original's own blob, attached by id; copied over when the message
   // lives in another account than the one the report goes out from.
-  const sendAccountId = (await client.resolveSendAccountId?.(identity.email)) ?? client.getAccountId();
+  const sendAccountId = await client.resolveSendAccountId(identity.email);
   let blobId = email.blobId;
   if (ctx.sourceAccountId !== sendAccountId) {
     const copied = await client.copyBlobs(ctx.sourceAccountId, [blobId], sendAccountId);

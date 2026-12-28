@@ -14,7 +14,7 @@ vi.mock('@/lib/pwa-notify/page-actions', () => ({ isNotificationActionRequest: (
 vi.mock('@/lib/pwa-notify/plugin-veto', () => ({ pluginsMayVeto: () => false }));
 vi.mock('@/lib/offline/offline-mode', () => ({ scheduleFlushAll: () => {} }));
 vi.mock('@/lib/archive-gate', () => ({ useArchiveActionEnabled: () => false }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 vi.mock('@/stores/auth-store', () => ({ useAuthStore: (select: (s: typeof state) => unknown) => select(state) }));
 vi.mock('@/stores/settings-store', () => ({
   useSettingsStore: (select: (s: typeof state & { archiveMode: string }) => unknown) => select({ ...state, archiveMode: 'single' }),

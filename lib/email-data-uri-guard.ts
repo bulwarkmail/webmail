@@ -1,3 +1,6 @@
+import { applyCssEdits, styleElementText, type CssEdit } from './email-external-resources';
+import { cssPieces } from './style-declarations';
+
 /**
  * Media elements where DOMPurify waves any `data:` URI through. Its attribute
  * check short-circuits on `DATA_URI_TAGS` *before* ALLOWED_URI_REGEXP is
@@ -64,4 +67,37 @@ export function restrictDataUriResourcesOnNode(node: Element): void {
       node.removeAttribute(attr);
     }
   }
+}
+
+/** A data: address of an SVG picture, blanks taken out. */
+const SVG_DATA_URI = /^data:[^,;]*svg/i;
+
+/** CSS without the SVG pictures written into it; pictures of pixels, fonts and all else stay as they are. */
+export function withoutSvgPictures(css: string): string {
+  // `data:` can hide behind escapes and tabs only.
+  if (!/data:|[\\\t]/i.test(css)) return css;
+  const edits: CssEdit[] = [];
+  for (const { type, start, end, value } of cssPieces(css)) {
+    // eslint-disable-next-line no-control-regex
+    if (type === 'comment' || !SVG_DATA_URI.test(value.replace(/[\u0000-\u0020]+/g, ''))) continue;
+    edits.push({ start, end, text: type === 'url' ? 'url()' : '""' });
+  }
+  return edits.length > 0 ? applyCssEdits(css, edits) : css;
+}
+
+/**
+ * The attribute rule above for the CSS of a sanitized element, its style and
+ * for a <style> its sheet: pictures of pixels only. Runs last, so it judges
+ * the CSS as it goes out.
+ */
+export function restrictCssPicturesOnNode(node: Element): void {
+  for (const attr of ['style', 'data-blocked-style']) {
+    const style = node.getAttribute(attr);
+    const next = style && withoutSvgPictures(style);
+    if (next !== style) node.setAttribute(attr, next ?? '');
+  }
+  if (node.tagName !== 'STYLE') return;
+  const css = node.textContent || '';
+  const next = withoutSvgPictures(css);
+  if (next !== css) node.textContent = styleElementText(next);
 }

@@ -2,12 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
-import { renderCache } from '@/lib/admin/render-cache';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-} from '@/lib/admin/domain-branding';
+import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
+import { hostBranding } from '@/lib/admin/host-branding';
+import { parseColor } from '@/lib/color-transform';
+import { parseHexColor } from '@/lib/tag-hex-color';
 
 /**
  * Link-preview (OpenGraph / Twitter card) image.
@@ -41,22 +39,6 @@ type Rgb = { r: number; g: number; b: number };
 
 const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 
-/** Parse `#rgb` / `#rrggbb`. Returns null for anything else so callers can fall back. */
-function parseHexColor(value: string): Rgb | null {
-  const hex = value.trim().replace(/^#/, '');
-  if (hex.length === 3) {
-    const [r, g, b] = hex.split('').map((c) => parseInt(c + c, 16));
-    return Number.isNaN(r! + g! + b!) ? null : { r: r!, g: g!, b: b! };
-  }
-  if (hex.length === 6) {
-    const r = parseInt(hex.slice(0, 2), 16);
-    const g = parseInt(hex.slice(2, 4), 16);
-    const b = parseInt(hex.slice(4, 6), 16);
-    return Number.isNaN(r + g + b) ? null : { r, g, b };
-  }
-  return null;
-}
-
 /** Perceived brightness (0-255) - decides whether the light or dark logo reads better. */
 function isDarkColor({ r, g, b }: Rgb): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b < 128;
@@ -67,15 +49,13 @@ function isDarkColor({ r, g, b }: Rgb): boolean {
 // An uploaded logo's URL carries its version. Capped, and dropped on a
 // branding change.
 const cache = renderCache('og-image');
+/** A bundled picture standing in for one that can't be read: asked for again soon. */
+const FALLBACK_CACHE = 'public, max-age=300';
 
 export async function GET(req: NextRequest) {
   await configManager.ensureLoaded();
 
-  const host = pickRequestHost(req);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
+  const domainOverrides = hostBranding(req);
   const sources = configManager.getAllWithSources();
   /** Configured value for `key`, ignoring built-in defaults (those are placeholders, not branding). */
   const configured = (key: keyof typeof domainOverrides): string => {
@@ -85,32 +65,28 @@ export async function GET(req: NextRequest) {
     return entry && entry.source !== 'default' ? ((entry.value as string) ?? '') : '';
   };
 
-  const background = parseHexColor(configured('pwaBackgroundColor')) ?? WHITE;
+  const colour = parseHexColor(configured('pwaBackgroundColor'));
+  const background: Rgb = (colour && parseColor(colour)) || WHITE;
   const dark = isDarkColor(background);
 
   // Prefer the app logo for the matching background, then the other logo
   // variant, then the square app icon / favicon, then the bundled wordmark.
+  const bundledLogo = dark ? DEFAULT_LOGO_ON_DARK : DEFAULT_LOGO_ON_LIGHT;
   const logoUrl =
     (dark ? configured('appLogoDarkUrl') : configured('appLogoLightUrl')) ||
     (dark ? configured('appLogoLightUrl') : configured('appLogoDarkUrl')) ||
     (dark ? configured('loginLogoDarkUrl') : configured('loginLogoLightUrl')) ||
     configured('pwaIconUrl') ||
     configured('faviconUrl') ||
-    (dark ? DEFAULT_LOGO_ON_DARK : DEFAULT_LOGO_ON_LIGHT);
+    bundledLogo;
 
   const pngHeaders = {
     'Content-Type': 'image/png',
     'Cache-Control': 'public, max-age=86400',
     Vary: 'Host, X-Forwarded-Host',
   };
-  const cacheKey = `${logoUrl}|${background.r},${background.g},${background.b}`;
-
-  try {
-    if (cache.has(cacheKey)) {
-      return new NextResponse(cache.get(cacheKey)!, { headers: pngHeaders });
-    }
-
-    const sourceBuffer = await fetchBrandingAsset(logoUrl, 'OG image logo');
+  const render = (url: string) => cache.render(`${url}|${background.r},${background.g},${background.b}`, async () => {
+    const sourceBuffer = await fetchBrandingAsset(url, 'OG image logo');
     // 'contain' pads the logo out to exactly CONTENT_WIDTH x CONTENT_HEIGHT with
     // transparency, so compositing it centre-gravity keeps the original aspect
     // ratio without any arithmetic on the intrinsic size. withoutEnlargement is
@@ -135,14 +111,20 @@ export async function GET(req: NextRequest) {
       .png()
       .toBuffer();
 
-    const ab = new ArrayBuffer(card.byteLength);
-    new Uint8Array(ab).set(card);
-    const blob = new Blob([ab], { type: 'image/png' });
-    cache.set(cacheKey, blob);
+    return new Blob([new Uint8Array(card)], { type: 'image/png' });
+  });
 
-    return new NextResponse(blob, { headers: pngHeaders });
+  try {
+    return new NextResponse(await render(logoUrl), { headers: pngHeaders });
   } catch (err) {
-    console.error('Failed to generate OG image:', err);
+    if (!(err instanceof RecentlyFailedError)) console.error('Failed to generate OG image:', err);
+    if (logoUrl !== bundledLogo) {
+      try {
+        return new NextResponse(await render(bundledLogo), { headers: { ...pngHeaders, 'Cache-Control': FALLBACK_CACHE } });
+      } catch {
+        // Not even the bundled logo: the error below.
+      }
+    }
     return new NextResponse('Failed to generate OG image', { status: 500 });
   }
 }

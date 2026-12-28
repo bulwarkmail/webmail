@@ -6,9 +6,6 @@ import { getBrowserTimeZone } from '@/lib/timezone';
 import { useSettingsStore } from '@/stores/settings-store';
 import { RuleEditor } from '../rule-editor';
 
-const toastError = vi.hoisted(() => vi.fn());
-vi.mock('@/stores/toast-store', () => ({ toast: { error: toastError, success: vi.fn(), info: vi.fn() } }));
-
 const rule = (extra: Partial<FilterRule> = {}): FilterRule => ({
   id: 'r1',
   name: 'Urlaub',
@@ -38,7 +35,6 @@ afterAll(() => {
 
 const initialSettings = useSettingsStore.getState();
 beforeEach(() => {
-  toastError.mockClear();
   useSettingsStore.setState({ timeZone: 'Europe/Berlin', dateLocale: 'en-GB', timeFormat: '24h' });
 });
 afterEach(() => {

@@ -50,6 +50,8 @@ const SERVER = 'https://mail.example.org';
 const USER = 'alice@example.org';
 vi.mock('@/lib/stalwart/credentials', () => ({
   getStalwartCredentials: async () => ({ username: USER, accountName: USER, serverUrl: SERVER, authHeader: 'x' }),
+  getLiveStalwartCredentials: async () => ({ username: USER, accountName: USER, serverUrl: SERVER, authHeader: 'x', confirmed: true }),
+  slotLoginLiveness: async () => 'valid',
 }));
 vi.mock('@/lib/plugin-secrets/known-plugins', () => ({
   declaringPlugin: async () => ({ name: 'Nextcloud', spec: { scope: 'user', label: 'Nextcloud', inject: { type: 'basic' } } }),
@@ -97,10 +99,10 @@ function asideOf(dir: string, file: string): string | undefined {
 
 describe('settings that do not decrypt', () => {
   it('read as nothing stored, and a file too short to hold any as well', async () => {
-    const { loadUserSettings, saveUserSettings } = await import('@/lib/settings-sync');
+    const { loadUserSettings, updateUserSettings } = await import('@/lib/settings-sync');
     expect(await loadUserSettings(USER, SERVER)).toBeNull();
 
-    await saveUserSettings(USER, SERVER, { theme: 'dark' });
+    await updateUserSettings(USER, SERVER, () => ({ theme: 'dark' }));
     secret = 'b'.repeat(64);
     expect(await loadUserSettings(USER, SERVER)).toBeNull();
 
@@ -109,8 +111,8 @@ describe('settings that do not decrypt', () => {
   });
 
   it('are moved aside unchanged by the next save, which then goes through', async () => {
-    const { saveUserSettings, loadUserSettings } = await import('@/lib/settings-sync');
-    await saveUserSettings(USER, SERVER, { theme: 'dark', templates: [{ id: 'a' }] });
+    const { updateUserSettings, loadUserSettings } = await import('@/lib/settings-sync');
+    await updateUserSettings(USER, SERVER, () => ({ theme: 'dark', templates: [{ id: 'a' }] }));
     const dir = path.join(dataDir, 'settings');
     const file = onlyFile(dir);
     const before = readFileSync(file);

@@ -61,9 +61,9 @@ export function canKeepFrames(): boolean {
   return typeof Element !== 'undefined' && typeof (Element.prototype as unknown as { moveBefore?: unknown }).moveBefore === 'function';
 }
 
-/** What a kept frame must match to be used again: plugin, bundle, tier, slot and whether it fills its panel. */
-export function keepKey(pluginId: string, bundleHash: string | undefined, tier: string, slot: string, fill: boolean): string {
-  return [pluginId, bundleHash ?? '', tier, slot, fill ? 'fill' : 'flow'].join('\n');
+/** What a kept frame must match to be used again: plugin, bundle, tier, slot, whether it fills its panel, and the account it is for when its place names one. */
+export function keepKey(pluginId: string, bundleHash: string | undefined, tier: string, slot: string, fill: boolean, account?: string | null): string {
+  return [pluginId, bundleHash ?? '', tier, slot, fill ? 'fill' : 'flow', account ?? ''].join('\n');
 }
 
 function move(parent: Element, node: Element): boolean {
@@ -137,7 +137,7 @@ function trim(): void {
  * caller destroys it then.
  */
 export function parkFrame(key: string, frame: KeepableFrame): boolean {
-  if (!canKeepFrames() || frame.closed || !frame.iframe.isConnected || typeof frame.park !== 'function') return false;
+  if (!canKeepFrames() || frame.closed || !frame.iframe.isConnected) return false;
   const active = getActivePlugin(frame.pluginId);
   if (!active || active.failed) return false;
   // Kept at its width, so the frame doesn't lay out again at 0 px in the lot.
