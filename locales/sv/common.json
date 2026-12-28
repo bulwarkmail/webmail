@@ -1373,6 +1373,8 @@
     },
     "upload_cancel": "Avbryt uppladdning",
     "upload_failed": "Det gick inte att ladda upp {filename}",
+    "signature_images_offline_signed": "Signaturbilder förblir länkar i meddelanden som signeras eller krypteras offline.",
+    "signature_images_not_embedded": "{count, plural, one {En signaturbild kunde inte bäddas in och skickades som en länk} other {# signaturbilder kunde inte bäddas in och skickades som länkar}}",
     "attachment_too_large": "”{name}” är större än servern tillåter ({max} per fil)",
     "attachments_total_too_large": "Bilagorna skulle överstiga serverns gräns på {max} per meddelande",
     "drop_files": "Släpp filer för att bifoga",
@@ -1876,6 +1878,12 @@
       "admin_enforced": "Påtvingat av administratören",
       "show_all": "Visa alla {count} teman",
       "show_fewer": "Visa färre",
+      "more": "Fler teman",
+      "more_browse": "Bläddra bland teman",
+      "more_open": "Öppna marknadsplatsen",
+      "more_ask": "Be din administratör att lägga till fler",
+      "moved": "{name} finns nu i tilläggskatalogen. Det kommer tillbaka när din administratör lägger till det.",
+      "moved_admin": "{name} finns nu i tilläggskatalogen. Det kommer tillbaka när du installerar det.",
       "changes": "Ändrar även {parts}. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
       "part": {
         "tabs": "flikarna",
@@ -1886,7 +1894,36 @@
         "writing": "skrivandet",
         "keys": "tangentbordsgenvägarna"
       },
-      "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema."
+      "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
+      "custom_tokens": {
+        "title": "Anpassa färger",
+        "description": "Ändra enskilda färger i det aktiva temat.",
+        "reset_all": "Återställ alla",
+        "reset_one": "Återställ färg",
+        "reset_variant": "Återställ färger ({mode})",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Ytor",
+          "text": "Text",
+          "status": "Kanter och status"
+        },
+        "tokens": {
+          "primary": "Primär accentfärg",
+          "selection": "Markering",
+          "unread": "Markering av olästa meddelanden",
+          "background": "Bakgrund",
+          "sidebar": "Sidofält",
+          "card": "Kort och menyer",
+          "foreground": "Primär text",
+          "muted_foreground": "Sekundär text",
+          "border": "Kanter",
+          "input": "Fältkanter",
+          "destructive": "Fel",
+          "success": "Lyckades",
+          "warning": "Varning",
+          "info": "Information"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Appar",
@@ -2744,6 +2781,7 @@
         "signed_in": "Inloggad på {count, plural, one {# konto} other {# konton}} med det sparade lösenordet.",
         "sign_in_failed": "{count, plural, one {# sparat lösenord} other {# sparade lösenord}} avvisades: logga in på de kontona från kontolistan.",
         "deleted": "Den sparade listan har tagits bort.",
+        "save_again": "Om du har sparat en lista tidigare behöver du spara den igen.",
         "prompt_title": "Återställa dina andra konton?",
         "prompt_description": "En kontolista är sparad för {account}. Ange dess lösenord för säkerhetskopia för att lägga till dem i den här webbläsaren, eller gör det senare från Inställningar.",
         "prompt_not_now": "Inte nu",
@@ -3117,7 +3155,6 @@
       "error_create": "Kunde inte skapa mappen",
       "error_rename": "Kunde inte byta namn på mappen",
       "error_delete": "Kunde inte ta bort mappen",
-      "error_delete_has_children": "Kunde inte ta bort mappen: den innehåller fortfarande undermappar. Ta bort eller flytta dem först.",
       "error_delete_has_email": "Kunde inte ta bort mappen: den innehåller fortfarande e-post. Flytta eller ta bort dem först.",
       "error_role": "Kunde inte ändra mapprollen",
       "hide_unsubscribed": {
@@ -4460,7 +4497,6 @@
     "toast_error_empty_all_partial": "Papperskorgen tömdes, men vissa konton misslyckades",
     "toast_error_empty_all": "Det gick inte att tömma papperskorgen",
     "delete_confirm_title": "Ta bort mapp",
-    "delete_confirm_message": "Ta bort mappen ”{name}” permanent? Åtgärden kan inte ångras.",
     "prompt_new_folder": "Ange ett namn för den nya mappen.",
     "placeholder_folder_name": "Mappnamn",
     "create": "Skapa",
@@ -4476,9 +4512,20 @@
     "toast_error_create": "Det gick inte att skapa mappen",
     "toast_error_rename": "Det gick inte att byta namn på mappen",
     "toast_error_delete": "Det gick inte att ta bort mappen",
-    "toast_error_delete_has_children": "Mappen har undermappar. Ta bort dem först.",
-    "delete_with_contents_message": "Mappen ”{name}” innehåller fortfarande {count, plural, one {1 meddelande} other {# meddelanden}}. Ta bort mappen och alla dess meddelanden? Det går inte att ångra.",
-    "delete_with_contents_confirm": "Ta bort mapp och meddelanden",
+    "trash_tree": "Flytta ”{name}” ({contents}) till papperskorgen?",
+    "delete_tree_forever": "Ta bort ”{name}” ({contents}) permanent?",
+    "trash_tree_rules": "Flytta ”{name}” ({contents}) till papperskorgen och stänga av {ruleCount, plural, =1 {filterregeln} other {filterreglerna}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Filterregeln} other {Filterreglerna}} {rules} stängs av.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filterregeln} other {Filterreglerna}} {rules} {ruleCount, plural, =1 {förblir aktiv} other {förblir aktiva}}.",
+    "filters_unavailable": "Det går inte att kontrollera filtren här.",
+    "empty_tree": "Ta bort {folders} och {messages} permanent från papperskorgen?",
+    "quoted": "”{name}”",
+    "folder_count": "{count, plural, one {# mapp} other {# mappar}}",
+    "tree_changed": "Mappens innehåll har ändrats. Kontrollera det och försök igen.",
+    "move_unknown": "Det gick inte att bekräfta flytten. Kontrollera papperskorgen.",
+    "delete_incomplete": "Borttagningen slutfördes inte. Kontrollera vilka mappar som finns kvar.",
+    "filters_off": "Vissa filter kan fortfarande vara avstängda. Kontrollera filtren.",
+    "folder_restored": "Mappen har återställts. Kontrollera vilka filterregler som fortfarande är avstängda.",
     "hide_folder": "Dölj i sidopanelen",
     "change_shared_account_icon": "Ändra ikon eller bild…",
     "mark_all_confirm": "Markera alla olästa meddelanden i ditt personliga konto som lästa? Det går inte att ångra.",
@@ -6020,6 +6067,11 @@
     "images_dropped": "{count, plural, one {En bild kunde inte läsas in och utelämnades.} other {# bilder kunde inte läsas in och utelämnades.}}",
     "too_large_to_sync": "Mallen är större än de 8 KB som servern sparar per mall, så den finns bara kvar i den här webbläsaren."
   },
+  "color_picker": {
+    "hue": "Nyans",
+    "saturation": "Mättnad",
+    "brightness": "Ljusstyrka"
+  },
   "flag_colors": {
     "menu": "Stjärnfärg",
     "red": "Röd",
@@ -7265,6 +7317,7 @@
       "error_signature_unchecked": "Insticksprogrammets signatur kunde inte kontrolleras. Det körs igen nästa gång appen öppnas, så snart kontrollen fungerar.",
       "error_signing_key_gone": "Servern listar inte längre nyckeln som det här insticksprogrammet signerades med, så det körs inte. Din administratör kan ta bort det och installera det igen.",
       "error_signing_key_changed": "Serverns signeringsnyckel har ändrats. Det här insticksprogrammet startar igen när din administratör har signerat det.",
+      "error_signing_key_not_pinned": "Servern signerar tillägg med en nyckel som den här webbmejlen inte litar på, så tillägget förblir avstängt. Kontakta din administratör.",
       "accounts_heading": "Anslutna konton",
       "account_waiting": "{label} på {host} (inloggningen är inte klar)",
       "forward_heading": "Vidarebefordrar e-post till",
@@ -7273,6 +7326,7 @@
       "forward_remove_label": "Sluta vidarebefordra till {address}",
       "disconnect": "Koppla från",
       "disconnect_failed": "Det gick inte att koppla från {label}",
+      "connect_again": "Om du har anslutit konton här tidigare behöver du ansluta dem igen.",
       "install_needs_version": "Det här insticksprogrammet kräver Bulwark {required} eller senare. Det här är Bulwark {current}: be din administratör att uppdatera eller installera en äldre version av insticksprogrammet.",
       "install_storage": "Webbläsaren kunde inte spara insticksprogrammet ({details}). Frigör diskutrymme eller låt webbplatsen lagra data och försök igen.",
       "toast_updated": "{name} uppdaterat till {version}",
@@ -8356,6 +8410,22 @@
       "saved": "Ditt namn har sparats.",
       "error": "Ditt namn kunde inte sparas. Försök igen."
     },
+    "your_picture": {
+      "label": "Din bild",
+      "description": "Sparas på ditt kontaktkort.",
+      "change": "Ändra",
+      "remove": "Ta bort",
+      "saved": "Din bild har sparats.",
+      "removed": "Din bild togs bort.",
+      "save_error": "Det gick inte att spara din bild. Försök igen.",
+      "remove_error": "Det gick inte att ta bort din bild. Försök igen.",
+      "not_writable": "Ingen skrivbar personlig adressbok.",
+      "offline": "Inte tillgänglig offline.",
+      "load_failed": "Det gick inte att läsa in kontakter.",
+      "loading": "Läser in kontakter…",
+      "change_aria": "Byt bild",
+      "remove_aria": "Ta bort bild"
+    },
     "addresses": {
       "description": "Adresserna du kan skicka från, var och en med sitt eget namn och sin egen signatur.",
       "title": "Adresser och signaturer",
@@ -8390,12 +8460,15 @@
       "use_label": "Signatur",
       "own": "Egen signatur",
       "same_as": "Samma som {address}",
-      "shared_note": "Använder signaturen för {address}. Redigera den där."
+      "shared_note": "Använder signaturen för {address}. Redigera den där.",
+      "embed_images_label": "Bädda in bilder i skickade meddelanden",
+      "embed_images_hint": "Signaturens https-bilder hämtas och bifogas varje meddelande som skickas från webbmailen, så att de visas även när mottagaren blockerar fjärrinnehåll."
     },
     "search": {
       "addresses": "identitet identiteter alias avsändare avsändaradress från-adress från-namn",
       "signatures": "signatur e-postsignatur avslutning sidfot identitet avsändare från-adress",
-      "your_name": "visningsnamn fullständigt namn avsändarnamn från-namn"
+      "your_name": "visningsnamn fullständigt namn avsändarnamn från-namn",
+      "your_picture": "avatar foto bild profilbild porträtt"
     }
   },
   "desktop_sign_in": {

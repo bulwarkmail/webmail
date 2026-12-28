@@ -126,6 +126,16 @@ describe('the lock list (lib/admin/restriction-keys.ts)', () => {
     expect(applied('singleKeyShortcuts', { restrictions: { singleKeyShortcuts: { locked: true, value: false } } }, true)).toBe(false);
     expect(applied('toastDuration', { restrictions: { toastDuration: { min: 20 } }, defaults: { toastDuration: 5 } }, 10)).toBeUndefined();
   });
+
+  it('offers the Tabs layout as a default and a lock (#2619)', () => {
+    const tabs = policyKeys.find((def) => def.key === 'proInterface');
+    expect(tabs).toMatchObject({ label: 'Tabs', labelKey: 'settings.appearance.interface_layout.tabs', type: 'boolean', defaultValue: false });
+    const setting = PRESETTABLE_SETTINGS.find((entry) => entry.key === 'proInterface');
+    expect(setting).toMatchObject({ category: 'Appearance', type: 'boolean', defaultValue: false });
+    expect(applied('proInterface', { defaults: { proInterface: true } })).toBe(true);
+    expect(applied('proInterface', { restrictions: { proInterface: { locked: true, value: true } } })).toBe(true);
+    expect(applied('proInterface', { restrictions: { proInterface: { locked: true, value: false } } }, true)).toBe(false);
+  });
 });
 
 describe('the words the admin panel shows (#2078)', () => {

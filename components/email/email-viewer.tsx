@@ -60,9 +60,11 @@ import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } fr
 import { QuickReplyBox } from "./quick-reply-box";
 import { ReplyDraftRow, type ReplyDraft } from "./reply-draft-row";
 import { DraftBanner, PartlySignedNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
-import { useQuickReply } from "@/hooks/use-quick-reply";
-import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { useQuickReply, type QuickReplyExtras } from "@/hooks/use-quick-reply";
+import { deliveryAddresses, findReplyIdentityId } from "@/lib/reply-identity";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
+import { ownIdentitiesFor, withoutOpenMailbox } from "@/lib/group-reply-addresses";
 import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { rememberBodyHeight, rememberedBodyHeight } from "@/lib/reader-body-height";
@@ -129,7 +131,7 @@ import { useIsPaneScoped, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
 import { useDeleteDestroys } from "@/hooks/use-delete-destroys";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { trashRestoreTarget } from "@/lib/trash-restore-target";
@@ -243,7 +245,7 @@ export interface EmailViewerProps {
   /** Resolves false when nothing was sent (the user went back), so the text stays. */
   /** `composerId`: the id plugins know the quick reply by, for its send checks. */
   /** `identityId`: the identity a plugin picked for it (onSelectReplyIdentity). */
-  onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
+  onQuickReply?: (body: string, extra?: QuickReplyExtras) => Promise<boolean | void>;
   /** Keeps the typed quick reply as a draft before an automatic sign-out (lib/compose-flush-registry.ts). */
   onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }) => Promise<string | void>;
   /** Hands the quick reply's text to another window as this one closes (useQuickReply). */
@@ -642,6 +644,10 @@ export function EmailViewer({
     if (!scid) return client;
     return useAuthStore.getState().getClientForAccount(scid) ?? (scid === activeAccountId ? client : null);
   }, [isUnifiedView, email?.sourceClientAccountId, client, activeAccountId]);
+  // Reply all keeps a group identity of the user in To/Cc (#2514).
+  const replyLogin = blobSource?.clientAccountId ?? email?.sourceClientAccountId;
+  const replyOwnAddresses = ownReplyAddresses(ownIdentitiesFor(replyLogin, identities).map((identity) => identity.email), [currentUserEmail]);
+  const replyGroupAddresses = useGroupReplyAddresses(client, activeAccountId, replyOwnAddresses);
   // Where the open message is: what the host says (a Pro tab, a message
   // window, the Mail tab's reader), else its stamps or the login browsed.
   // What the reader sends or notes for the message (a read receipt and its
@@ -719,10 +725,9 @@ export function EmailViewer({
   const [externalLoadedFor, setExternalLoadedFor] = useQuietState<string | null>(null);
   // The quick reply under the message: its text, the identity it goes out
   // from, sending, and its draft when the user is signed out.
-  const quickReplySharedEmail = useMemo(
-    () => resolveSharedMailboxEmail(mailboxes, { selectedMailbox, ownerAccountId: blobSource?.accountId, email }),
-    [mailboxes, selectedMailbox, blobSource?.accountId, email],
-  );
+  const quickReplySharedEmail = useEmailStore((state) => (email
+    ? sharedMailboxEmailOf(state, email, { clientAccountId: blobSource?.clientAccountId })
+    : undefined));
   const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply,
     // A reply found after typing started belongs to the full editor. Never
     // replace it with the box's text or save another draft alongside it.
@@ -1735,7 +1740,7 @@ export function EmailViewer({
     teamNote: teamNoteAllowed ? () => requestNoteField(teamOfEmail!.ref.key, email.id) : undefined,
   });
   // The buttons in the header are few: Reply all is one of them where it reaches somebody besides the sender.
-  const replyAllReaches = headerButtons && !!email && replyAllReachesMore({ ...email, replyToAddresses: email.replyTo }, ownReplyAddresses(identities.map((identity) => identity.email), [currentUserEmail]));
+  const replyAllReaches = headerButtons && !!email && replyAllReachesMore({ ...email, replyToAddresses: email.replyTo }, replyOwnAddresses, withoutOpenMailbox(replyGroupAddresses, quickReplySharedEmail));
   const toolbarProps: ReaderToolbarProps = {
     t, tActions, tP3, tWindows, tSidebar, email, barActions: headerButtons && !replyAllReaches ? { ...barActions, replies: barActions.replies.filter(({ key }) => key !== 'reply_all') } : barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,
     interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, mvPosition, onBack, onNavigatePrev, onNavigateNext, listSteps,
@@ -2180,7 +2185,7 @@ export function EmailViewer({
         <div className={cn("grow shrink-0 flex flex-col", sourceFills && "hidden")}>
 
           {/* Email Body. data-reader-body: a reply dock keeps some of it in view (compose-p3-7). */}
-          <div ref={bodyWrapRef} data-reader-body="" className={cn(
+          <div ref={bodyWrapRef} data-reader-body="" data-reader-light={!isDark && resolvedTheme === 'dark' ? "" : undefined} className={cn(
             "email-content-wrapper overflow-x-auto relative",
             // Folded, the body stays mounted so unfolding does not reload it.
             (openBodyHidden || openSource) && "hidden",
@@ -2607,6 +2612,7 @@ function PlainEmailBody({
     <>
       <div
         ref={attachRef}
+        data-reader-plain=""
         className="email-content-text text-foreground"
         dir="auto"
         lang={bodyLanguage ?? undefined}

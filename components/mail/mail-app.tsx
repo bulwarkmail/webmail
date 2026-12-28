@@ -382,8 +382,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // one-pane flow, with Mountain View's own app chrome.
   const mvShell = interfaceLayout === 'mountain-view' && !isMobile && !isEmbedded;
   const mvMobile = interfaceLayout === 'mountain-view' && isMobile && !isEmbedded;
-  const { desktopClicks, emptyPane, listHeader, topBar } = useSettingsStore(useShallow((state) => ({
-    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, listHeader: state.listHeader, topBar: state.topBar,
+  const { desktopClicks, emptyPane, listHeader, listHeaderActions, topBar, composeFullArea } = useSettingsStore(useShallow((state) => ({
+    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, listHeader: state.listHeader, listHeaderActions: state.listHeaderActions, topBar: state.topBar, composeFullArea: state.composeFullArea,
   })));
   const mailLayoutKeys = useOwnsKeyboard();
   // Without a reading pane beside it, a list in a tab has that cursor too: the row of the
@@ -816,6 +816,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       setTagRow: (emailId, tagId, emailKey, conversation) => setTagRow(emailId, tagId, emailKey, conversation),
       handleEditAsNew: (email) => handleEditAsNew(email).catch(reportEditAsNewFailure),
       handleMarkFolderRead: (mailboxId) => handleMarkFolderRead(mailboxId),
+      handleDeleteFolder: (id, at, login) => handleDeleteFolder(id, at, login),
       handleRenameFolder: async (mailboxId, fromFolderList, options) => handleRenameFolder(mailboxId, fromFolderList, options),
       handleArchiveRow: (email, conversation) => handleArchiveRow(email, conversation),
       handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
@@ -954,7 +955,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // This makes the Pro composer behave like Thunderbird's pop-out window.
   // A reply docks under its message there as it does in the standard layout, and
   // "Open in tab" moves it out.
-  const opensDocked = !isMobile && replyUnderMessage && !!selectedEmail && !selectedEmail.keywords?.$draft
+  const opensDocked = !isMobile && replyUnderMessage && Boolean(selectedEmail && !cursorOnly) && !selectedEmail?.keywords?.$draft
     && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId);
   useEffect(() => {
     if (!isEmbedded || !showComposer || opensDocked) return;
@@ -968,7 +969,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     // attachment "Forward as attachment" stages), falling back to a normal
     // quoted forward instead.
     const replyTo = pendingDraft?.replyTo ?? (selectedEmail ? mailPageReplyContext(selectedEmail, {
-      mailboxes: viewMailboxes, selectedMailbox, viewingAccountId, source: selectedSource,
+      state: emailStore.getState(), source: selectedSource,
       mode: composerMode, attachOriginals: composerAttachOriginals, quoteHeader: composerQuoteHeader,
     }) : undefined);
 
@@ -1458,7 +1459,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   // What the composer answers: the draft's own, or the message it was opened on.
   const inlineComposerReplyTo = pendingDraft !== null ? pendingDraft.replyTo : (composerSourceEmail ? mailPageReplyContext(composerSourceEmail, {
-    mailboxes: viewMailboxes, selectedMailbox, viewingAccountId, source: composerSource,
+    state: emailStore.getState(), source: composerSource,
     mode: composerMode, attachOriginals: composerAttachOriginals, quoteHeader: composerQuoteHeader,
   }) : undefined);
 
@@ -1958,7 +1959,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // draft resumed on its message (#1937), opens in the conversation.
   const mvInlineReply = mvShell && showComposer && !isEmbedded && !mvReplyPoppedOut
     && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId)
-    && Boolean(selectedEmail);
+    && Boolean(selectedEmail && !cursorOnly);
   const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
   // Elsewhere on a computer a reply or forward docks under the message it
   // answers, which stays readable above it, as in Gmail and Outlook. Not
@@ -1970,7 +1971,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // the setting changes while it is open.
   const dockCandidate = !mvShell && !isMobile && showComposer && !floatingComposer
     && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId);
-  const dockWanted = dockCandidate && Boolean(selectedEmail) && !selectedEmail?.keywords?.$draft;
+  const dockWanted = dockCandidate && Boolean(selectedEmail && !cursorOnly) && !selectedEmail?.keywords?.$draft;
   if (dockWanted && !replyUnderMessage && dockedSession !== composerSessionId && paneSession !== composerSessionId) {
     setPaneSession(composerSessionId);
   }
@@ -2012,7 +2013,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     || (isFocusedMailLayout && openFailure !== null && !cursorOnly && !isLoadingEmail);
   // A linked message on a phone opens over the list, as one picked there does.
   const mobileView = deepLinkPane !== null && isMobile ? 'viewer' : activeView;
-  const shouldCollapseListPane = !isMobile && isFocusedMailLayout && hasViewerContent;
+  const composerTakesMainArea = !isMobile && !isEmbedded && composeFullArea && showComposer && !floatingComposer && !mvInlineReply && !dockedReply;
+  const shouldCollapseListPane = !isMobile && ((isFocusedMailLayout && hasViewerContent) || composerTakesMainArea);
   // A message takes the list's place, on a phone's width as in the focused layout.
   const opensOverList = isMobile || isFocusedMailLayout;
   const listHeldOver = listHold.held && (shouldCollapseListPane || (isMobile && mobileView !== 'list'));
@@ -2237,9 +2239,25 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // so history.back() would pop to the previous email rather than the list.
   // The OS / hardware back button is still wired through popstate → handleNavRestore.
   // Where the list has a cursor it stays on the message's row.
-  const handleMobileBack = () => {
+  // A reply or forward docked under the message closes first, as its own X
+  // does (keeping the draft; asking when that fails), and Back goes on once
+  // it has closed; a floating Mountain View compose window stays open (#2621).
+  const leaveToList = () => {
     if (paneCursor && emailStore.getState().selectedEmail) setCursorOnly(true);
     else closeMessage();
+  };
+
+  const handleMobileBack = () => {
+    if (showComposerRef.current && !floatingComposer) {
+      const requestClose = composerRequestCloseRef.current;
+      if (requestClose) requestClose(leaveToList);
+      else {
+        clearComposer();
+        leaveToList();
+      }
+      return;
+    }
+    leaveToList();
   };
 
   // A double click opened the message elsewhere: the list its first click covered is back.
@@ -2436,11 +2454,20 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               <ListHeader
                 name={currentMailboxName}
                 total={isUnifiedView || isScheduledView || selectedKeyword ? undefined : viewMailboxes.find((mb) => mb.id === selectedMailbox)?.totalEmails}
+                onSelectToggle={isScheduledView ? undefined : () => {
+                  if (selectedEmailKeys.size > 0) clearSelection();
+                  else if (activeEmails.length > 0) selectAllEmails();
+                }}
+                hasEmails={activeEmails.length > 0}
+                onRefresh={() => void handleManualRefresh()}
+                isRefreshing={isManualRefreshing}
+                disabled={isScheduledView}
                 menu={(
                   <MailFolderMenu
                     viewItems
+                    showLabel={listHeaderActions}
                     icon={SlidersHorizontal}
-                    label={t('mail_list.display')}
+                    label={listHeaderActions ? t('email_composer.options') : t('mail_list.display')}
                     disabled={isScheduledView}
                     folderRole={conversationRole}
                     onRefresh={() => void handleManualRefresh()}
@@ -2532,7 +2559,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           </section>
 
           {/* Email list resize handle (desktop only) */}
-          {!isMobile && !isFocusedMailLayout && !isHorizontalMailLayout && !shouldHideViewerPane && !fullscreenReading && (
+          {!isMobile && !isFocusedMailLayout && !isHorizontalMailLayout && !shouldHideViewerPane && !fullscreenReading && !composerTakesMainArea && (
             <StableResizeHandle
               pane="messageList"
               value={emailListWidth}

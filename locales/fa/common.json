@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "لغو بارگذاری",
     "upload_failed": "بارگذاری {filename} ناموفق بود",
+    "signature_images_offline_signed": "در پیام‌هایی که آفلاین امضا یا رمزگذاری می‌شوند، تصاویر امضا به‌صورت پیوند باقی می‌مانند.",
+    "signature_images_not_embedded": "{count, plural, one {یک تصویر امضا جاسازی نشد و به‌صورت پیوند ارسال شد} other {# تصویر امضا جاسازی نشدند و به‌صورت پیوند ارسال شدند}}",
     "attachment_too_large": "«{name}» بزرگ‌تر از حدی است که سرور اجازه می‌دهد ({max} برای هر فایل)",
     "attachments_total_too_large": "پیوست‌ها از سقف {max} سرور برای هر پیام بیشتر می‌شوند",
     "drop_files": "فایل‌ها را اینجا رها کنید",
@@ -1865,6 +1867,12 @@
       "admin_enforced": "اجباری از سوی مدیر",
       "show_all": "نمایش همه {count} پوسته",
       "show_fewer": "نمایش کمتر",
+      "more": "پوسته‌های بیشتر",
+      "more_browse": "مرور پوسته‌ها",
+      "more_open": "باز کردن فروشگاه",
+      "more_ask": "از مدیر خود بخواهید پوسته‌های بیشتری اضافه کند",
+      "moved": "پوسته {name} اکنون در فهرست افزونه‌ها است. وقتی مدیر شما آن را اضافه کند، برمی‌گردد.",
+      "moved_admin": "پوسته {name} اکنون در فهرست افزونه‌ها است. وقتی آن را نصب کنید، برمی‌گردد.",
       "changes": "همچنین {parts} را تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد.",
       "part": {
         "tabs": "زبانه‌ها",
@@ -1875,7 +1883,36 @@
         "writing": "نوشتن",
         "keys": "میانبرهای صفحه کلید"
       },
-      "changes_much": "چیدمان پنجره، فهرست پیام‌ها و میانبرهای صفحه کلید را هم تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد."
+      "changes_much": "چیدمان پنجره، فهرست پیام‌ها و میانبرهای صفحه کلید را هم تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد.",
+      "custom_tokens": {
+        "title": "سفارشی‌سازی رنگ‌ها",
+        "description": "رنگ‌های دلخواه را در پوستهٔ فعال تغییر دهید.",
+        "reset_all": "بازنشانی همه",
+        "reset_one": "بازنشانی رنگ",
+        "reset_variant": "بازنشانی رنگ‌ها ({mode})",
+        "groups": {
+          "accent": "تأکید",
+          "surfaces": "سطوح",
+          "text": "متن",
+          "status": "حاشیه‌ها و وضعیت"
+        },
+        "tokens": {
+          "primary": "رنگ تأکیدی اصلی",
+          "selection": "انتخاب",
+          "unread": "نشانگر پیام‌های خوانده‌نشده",
+          "background": "پس‌زمینه",
+          "sidebar": "نوار کناری",
+          "card": "کارت‌ها و منوها",
+          "foreground": "متن اصلی",
+          "muted_foreground": "متن فرعی",
+          "border": "حاشیه‌ها",
+          "input": "حاشیهٔ فیلدها",
+          "destructive": "خطا",
+          "success": "موفقیت",
+          "warning": "هشدار",
+          "info": "اطلاعات"
+        }
+      }
     },
     "tab_groups": {
       "apps": "برنامه‌ها",
@@ -2733,6 +2770,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "اگر قبلاً فهرستی ذخیره کرده‌اید، دوباره آن را ذخیره کنید.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3106,7 +3144,6 @@
       "error_create": "ایجاد پوشه ناموفق بود",
       "error_rename": "تغییر نام پوشه ناموفق بود",
       "error_delete": "حذف پوشه ناموفق بود",
-      "error_delete_has_children": "نمی‌توان پوشه را حذف کرد: همچنان زیرپوشه دارد. ابتدا آنها را حذف یا منتقل کنید.",
       "error_delete_has_email": "نمی‌توان پوشه را حذف کرد: همچنان حاوی ایمیل است. ابتدا آنها را منتقل یا حذف کنید.",
       "error_role": "به‌روزرسانی نقش پوشه ناموفق بود",
       "hide_unsubscribed": {
@@ -4449,7 +4486,6 @@
     "toast_error_empty_all_partial": "زباله‌دان خالی شد، اما برخی حساب‌ها ناموفق بودند",
     "toast_error_empty_all": "خالی کردن زباله‌دان ناموفق بود",
     "delete_confirm_title": "حذف پوشه",
-    "delete_confirm_message": "پوشه \"{name}\" حذف شود؟",
     "prompt_new_folder": "نام پوشه جدید",
     "placeholder_folder_name": "نام پوشه",
     "create": "ایجاد",
@@ -4465,9 +4501,20 @@
     "toast_error_create": "خطای ایجاد",
     "toast_error_rename": "خطای تغییر نام",
     "toast_error_delete": "خطای حذف",
-    "toast_error_delete_has_children": "زیرپوشه دارد",
-    "delete_with_contents_message": "پوشه «{name}» هنوز شامل {count, plural, one {۱ پیام} other {# پیام}} است. پوشه و همه پیام‌های آن حذف شود؟ این عمل قابل بازگشت نیست.",
-    "delete_with_contents_confirm": "حذف پوشه و پیام‌ها",
+    "trash_tree": "«{name}» ({contents}) به زباله‌دان منتقل شود؟",
+    "delete_tree_forever": "«{name}» ({contents}) برای همیشه حذف شود؟",
+    "trash_tree_rules": "«{name}» ({contents}) به زباله‌دان منتقل و {ruleCount, plural, =1 {قانون فیلتر} other {قوانین فیلتر}} {rules} غیرفعال {ruleCount, plural, =1 {شود} other {شوند}}؟",
+    "disable_rules": "{ruleCount, plural, =1 {قانون فیلتر} other {قوانین فیلتر}} {rules} {ruleCount, plural, =1 {غیرفعال می‌شود} other {غیرفعال می‌شوند}}.",
+    "readonly_rules": "{ruleCount, plural, =1 {قانون فیلتر} other {قوانین فیلتر}} {rules} {ruleCount, plural, =1 {فعال می‌ماند} other {فعال می‌مانند}}.",
+    "filters_unavailable": "بررسی فیلترها در اینجا ممکن نیست.",
+    "empty_tree": "محتوای زباله‌دان ({folders} و {messages}) برای همیشه حذف شود؟",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# پوشه} other {# پوشه}}",
+    "tree_changed": "محتوای پوشه تغییر کرد. آن را بررسی و دوباره تلاش کنید.",
+    "move_unknown": "انتقال تأیید نشد. زباله‌دان را بررسی کنید.",
+    "delete_incomplete": "حذف کامل نشد. پوشه‌های باقی‌مانده را بررسی کنید.",
+    "filters_off": "ممکن است برخی فیلترها هنوز غیرفعال باشند. فیلترها را بررسی کنید.",
+    "folder_restored": "پوشه بازیابی شد. قوانین فیلتری را که هنوز غیرفعال‌اند بررسی کنید.",
     "hide_folder": "پنهان کردن از نوار کناری",
     "change_shared_account_icon": "تغییر نماد یا تصویر…",
     "mark_all_confirm": "همه پیام‌های خوانده نشده علامت‌گذاری شوند؟ این کار برگشت‌پذیر نیست.",
@@ -6009,6 +6056,11 @@
     "images_dropped": "{count, plural, one {یک تصویر بارگذاری نشد و کنار گذاشته شد.} other {# تصویر بارگذاری نشدند و کنار گذاشته شدند.}}",
     "too_large_to_sync": "این قالب بزرگ‌تر از ۸ KB است که سرور برای هر قالب نگه می‌دارد، پس فقط در این مرورگر می‌ماند."
   },
+  "color_picker": {
+    "hue": "فام",
+    "saturation": "اشباع",
+    "brightness": "روشنایی"
+  },
   "flag_colors": {
     "menu": "رنگ ستاره",
     "red": "قرمز",
@@ -7254,6 +7306,7 @@
       "error_signature_unchecked": "امضای این افزونه بررسی نشد. دفعهٔ بعد که برنامه را باز کنید، به‌محض اینکه بررسی کار کند، دوباره کار می‌کند.",
       "error_signing_key_gone": "سرور دیگر کلیدی را که این افزونه با آن امضا شده فهرست نمی‌کند، به همین دلیل اجرا نمی‌شود. مدیر شما می‌تواند آن را حذف و دوباره نصب کند.",
       "error_signing_key_changed": "کلید امضای سرور تغییر کرده است. این افزونه به‌محض اینکه مدیر شما آن را امضا کند، دوباره اجرا می‌شود.",
+      "error_signing_key_not_pinned": "سرور افزونه‌ها را با کلیدی امضا می‌کند که این وب‌میل به آن اعتماد ندارد، بنابراین افزونه خاموش می‌ماند. با مدیر سیستم تماس بگیرید.",
       "accounts_heading": "حساب‌های متصل",
       "account_waiting": "{label} روی {host} (ورود کامل نشده)",
       "forward_heading": "ایمیل را هدایت می‌کند به",
@@ -7262,6 +7315,7 @@
       "forward_remove_label": "توقف هدایت به {address}",
       "disconnect": "قطع اتصال",
       "disconnect_failed": "قطع اتصال {label} ممکن نشد",
+      "connect_again": "اگر قبلاً حساب‌هایی را اینجا متصل کرده‌اید، دوباره آن‌ها را متصل کنید.",
       "install_needs_version": "این افزونه به Bulwark {required} یا جدیدتر نیاز دارد. این Bulwark {current} است: از مدیر بخواهید آن را به‌روز کند، یا نسخه قدیمی‌تری از افزونه را نصب کنید.",
       "install_storage": "این مرورگر نتوانست افزونه را ذخیره کند ({details}). کمی فضا آزاد کنید یا به این سایت اجازه ذخیره داده بدهید و دوباره امتحان کنید.",
       "toast_updated": "{name} به {version} به‌روز شد",
@@ -8345,6 +8399,22 @@
       "saved": "نام شما ذخیره شد.",
       "error": "نام شما ذخیره نشد. دوباره امتحان کنید."
     },
+    "your_picture": {
+      "label": "تصویر شما",
+      "description": "در کارت مخاطب شما ذخیره می‌شود.",
+      "change": "تغییر",
+      "remove": "حذف",
+      "saved": "تصویر شما ذخیره شد.",
+      "removed": "تصویر شما حذف شد.",
+      "save_error": "ذخیره تصویر شما ممکن نشد. دوباره تلاش کنید.",
+      "remove_error": "حذف تصویر شما ممکن نشد. دوباره تلاش کنید.",
+      "not_writable": "دفترچه آدرس شخصی قابل نوشتن وجود ندارد.",
+      "offline": "در حالت آفلاین در دسترس نیست.",
+      "load_failed": "بارگیری مخاطبان ممکن نشد.",
+      "loading": "در حال بارگیری مخاطبین…",
+      "change_aria": "تغییر تصویر",
+      "remove_aria": "حذف تصویر"
+    },
     "addresses": {
       "description": "نشانی‌هایی که می‌توانید از آن‌ها نامه بفرستید، هر کدام با نام و امضای خودش.",
       "title": "نشانی‌ها و امضاها",
@@ -8379,12 +8449,15 @@
       "use_label": "امضا",
       "own": "امضای خودش",
       "same_as": "مانند {address}",
-      "shared_note": "از امضای {address} استفاده می‌کند. آن را همان‌جا ویرایش کنید."
+      "shared_note": "از امضای {address} استفاده می‌کند. آن را همان‌جا ویرایش کنید.",
+      "embed_images_label": "جاسازی تصاویر در پیام‌های ارسالی",
+      "embed_images_hint": "تصاویر https امضا دانلود و به هر پیامی که از وب‌میل ارسال می‌شود پیوست می‌شوند، تا حتی وقتی گیرنده محتوای خارجی را مسدود کرده است نمایش داده شوند."
     },
     "search": {
       "addresses": "هویت هویت‌ها نام مستعار فرستنده نشانی فرستنده نشانی از identity alias sender",
       "signatures": "امضا امضای ایمیل پانویس هویت فرستنده نشانی از signature",
-      "your_name": "نام نمایشی نام کامل نام فرستنده display name"
+      "your_name": "نام نمایشی نام کامل نام فرستنده display name",
+      "your_picture": "آواتار عکس تصویر پروفایل avatar photo picture"
     }
   },
   "desktop_sign_in": {

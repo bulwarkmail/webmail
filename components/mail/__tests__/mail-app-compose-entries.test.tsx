@@ -2,12 +2,14 @@ import React, { Suspense, lazy } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox, ThreadGroup } from '@/lib/jmap/types';
+import { resetConfirmedGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useUIStore } from '@/stores/ui-store';
+import { useIdentityStore } from '@/stores/identity-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { requestInternalMailto } from '@/lib/protocol-handlers/mailto';
@@ -69,7 +71,10 @@ vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }) }));
 vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
+const loginB = vi.hoisted(() => [{ id: 'b', email: 'b@example.org' }, { id: 'team', email: 'team@example.org' }]);
+vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
+  useProMultiAccountIdentities: () => [], cachedIdentitiesForAccount: (login: string) => (login === 'login-b' ? loginB : undefined),
+}));
 vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
@@ -143,7 +148,7 @@ const viewer = async () => {
   await screen.findByTestId('reader', {}, { timeout: 5000 });
   return seen.viewer!;
 };
-type ReplyTo = { subject?: string; attachments?: unknown[] } | undefined;
+type ReplyTo = { subject?: string; attachments?: unknown[]; sharedMailboxEmail?: string } | undefined;
 
 describe.each([
   ['a computer', false],
@@ -602,11 +607,96 @@ describe('closing the composer', () => {
   });
 });
 
+// #2525: a reply is written from the team mailbox its message is in, whatever folder is open.
+describe('the shared mailbox a reply is written in', () => {
+  const TEAM = 'team@example.org';
+  const team = (login: string) => ({ id: `${login}:inbox`, name: 'Inbox', role: 'inbox', isShared: true, accountId: login, accountName: TEAM }) as Mailbox;
+  const own = { ...inbox, accountId: 'acc', accountName: 'me@example.org' };
+  const replyTo = async (stamps: Partial<Email>, state: object) => {
+    const open = { ...message('m1', 30), ...stamps };
+    useEmailStore.setState({ emails: [open], selectedEmail: open, ...state } as never);
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReply as () => Promise<void>)(); });
+    await composer();
+    return seen.composer?.replyTo as ReplyTo;
+  };
+
+  it('is none for a message of the own inbox found from the open team folder', async () => {
+    const found = await replyTo({ sourceClientAccountId: 'login', sourceAccountId: 'acc' }, {
+      mailboxes: [own, team('team')], selectedMailbox: 'team:inbox', searchQuery: 'Subject', searchMailboxId: '',
+    });
+    expect(found?.sharedMailboxEmail).toBeUndefined();
+  });
+
+  it('is the team mailbox of another login in a merged view', async () => {
+    const inTeam = await replyTo({ sourceClientAccountId: 'login-b', sourceAccountId: 'team', mailboxIds: { 'team:inbox': true } }, {
+      mailboxes: [own], selectedMailbox: '', isUnifiedView: true, unifiedRole: 'inbox', accountMailboxes: { 'login-b|team': [team('team')] },
+    });
+    expect(inTeam?.sharedMailboxEmail).toBe(TEAM);
+  });
+});
+
 describe('floating compose button with folderHeader on compact widths (#2535)', () => {
   it('shows the floating compose button when folderHeader is enabled but the sidebar is folded', () => {
     device.current = { isMobile: false, isCompact: true };
     useSettingsStore.setState({ folderHeader: true, proInterface: true } as never);
     render(<EmbeddedContext.Provider value={true}><MailApp /></EmbeddedContext.Provider>);
     expect(screen.getByRole('button', { name: 'sidebar.compose' })).toBeInTheDocument();
+  });
+});
+
+// #2514: Reply all keeps the user's group, except in the group's own mailbox.
+describe('the recipients a plugin is asked with for a reply to all', () => {
+  const TEAM = 'team@example.org';
+  const team = { id: 'team:inbox', name: 'Inbox', role: 'inbox', isShared: true, accountId: 'team', accountName: TEAM } as Mailbox;
+  afterEach(() => {
+    resetConfirmedGroups();
+    useIdentityStore.setState({ identities: [] });
+  });
+
+  it.each([
+    ["the user's own mailbox", 'inbox', ['ann@example.org', TEAM]],
+    ["the group's mailbox", team.id, ['ann@example.org']],
+  ])('are right for a message to the group in %s', async (_name, selectedMailbox, expected) => {
+    const client = Object.assign(useAuthStore.getState().client!, { getAccountInfo: (id: string) => (id === 'team' ? { name: TEAM, isPersonal: false } : null) });
+    useConfirmedGroups.getState().groups.set(client, new Set(['team']));
+    useIdentityStore.setState({ identities: [{ id: 'me', email: 'me@example.org' }, { id: 'team', email: TEAM }] as never });
+    const toGroup = { ...message('m1', 30), to: [{ email: TEAM }], cc: [], mailboxIds: { [selectedMailbox]: true } };
+    useEmailStore.setState({ mailboxes: [inbox, team], selectedMailbox, emails: [toGroup], selectedEmail: toGroup } as never);
+    const asked = vi.fn((_options: { to: string[]; cc: string[] }) => undefined);
+    emailHooks.onBeforeCompose.register('test', asked as never);
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReplyAll as () => Promise<void>)(); });
+    await composer();
+    const { to, cc } = asked.mock.calls[0][0];
+    expect([...to, ...cc].map((address) => /[^\s<>]+@[^\s<>]+/.exec(address)?.[0])).toEqual(expected);
+  });
+
+  it.each([
+    ['its own inbox', { sourceAccountId: 'acc-b', mailboxIds: { inbox: true } }, ['ann@example.org', TEAM]],
+    ["the group's mailbox", { sourceAccountId: 'team', mailboxIds: { 'team:inbox': true } }, ['ann@example.org']],
+  ])('are right in a merged view for a message to the group of another login in %s', async (_name, place, expected) => {
+    const active = useAuthStore.getState().client!;
+    const other = { ...active, getAccountId: () => 'acc-b', getAccountInfo: (id: string) => (id === 'team' ? { name: TEAM, isPersonal: false } : null) };
+    useConfirmedGroups.getState().groups.set(other, new Set(['team']));
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => (id === 'login-b' ? other : active) as never,
+      getAllConnectedClients: () => new Map([['login', active], ['login-b', other]]) as never,
+    });
+    const toGroup = { ...message('m1', 30), to: [{ email: TEAM }], cc: [], sourceClientAccountId: 'login-b', ...place };
+    useEmailStore.setState({
+      selectedMailbox: '', isUnifiedView: true, unifiedRole: 'inbox', emails: [toGroup], selectedEmail: toGroup,
+      accountMailboxes: { 'login-b|acc-b': [{ ...inbox, accountId: 'acc-b' }], 'login-b|team': [team] },
+    } as never);
+    const asked = vi.fn((_options: { to: string[]; cc: string[] }) => undefined);
+    emailHooks.onBeforeCompose.register('test', asked as never);
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReplyAll as () => Promise<void>)(); });
+    await composer();
+    const { to, cc } = asked.mock.calls[0][0];
+    expect([...to, ...cc].map((address) => /[^\s<>]+@[^\s<>]+/.exec(address)?.[0])).toEqual(expected);
   });
 });

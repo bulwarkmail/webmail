@@ -105,7 +105,7 @@ describe('viewer send failures', () => {
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('submission_quota'));
-    expect(onQuickReply).toHaveBeenCalledWith('Thanks!', { composerId: expect.any(String), quickReplyKey: expect.any(String) });
+    expect(onQuickReply).toHaveBeenCalledWith('Thanks!', { composerId: expect.any(String), quickReplyKey: expect.any(String), signal: expect.any(AbortSignal) });
     expect((box as HTMLTextAreaElement).value).toBe('Thanks!');
   });
 

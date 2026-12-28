@@ -66,6 +66,8 @@ export type SettingsSearchCondition =
   | 'messagePopouts'
   /** The account has a calendar and the admin has not turned the calendar off. */
   | 'calendar'
+  /** The account has contacts and the admin has not turned contacts off. */
+  | 'contacts'
   /** The mail server takes REQUIRETLS (delivery over secure connections only). */
   | 'requireTls';
 
@@ -101,6 +103,7 @@ const syn3 = (id: string) => `ux_p3_search.search.${id}`;
 export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
   account: [
     { label: 'uxs2_ident.your_name.label', synonyms: 'uxs2_ident.search.your_name' },
+    { label: 'uxs2_ident.your_picture.label', when: 'contacts', synonyms: 'uxs2_ident.search.your_picture' },
     { label: 'settings.account.email.label' },
     { label: 'settings.account.auth_method_label' },
     { label: 'settings.account.server.label', advanced: true },

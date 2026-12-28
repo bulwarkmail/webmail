@@ -44,6 +44,21 @@ export class DemoAddressBooks extends DemoDomain {
     return this.data.contacts.find(c => c.id === contactId) ?? null;
   }
 
+  async getContactWithState(contactId: string): Promise<{ card: ContactCard | null; state: string | null }> {
+    const card = this.data.contacts.find(c => c.id === contactId) ?? null;
+    return { card: card ? structuredClone(card) : null, state: null };
+  }
+  async patchContact(contactId: string, patch: Record<string, unknown>): Promise<void> {
+    const contact = this.data.contacts.find(c => c.id === contactId);
+    if (!contact) return;
+    for (const [key, value] of Object.entries(patch)) {
+      if (!key.startsWith('media/')) { (contact as unknown as Record<string, unknown>)[key] = value === null ? undefined : value; continue; }
+      const media = { ...(contact.media ?? {}) };
+      if (value === null) delete media[key.slice(6)]; else media[key.slice(6)] = value as NonNullable<ContactCard['media']>[string];
+      contact.media = Object.keys(media).length > 0 ? media : undefined;
+    }
+  }
+
   async createContact(contact: Partial<ContactCard>): Promise<ContactCard> {
     const full: ContactCard = {
       id: generateDemoId('contact'),

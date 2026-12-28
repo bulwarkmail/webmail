@@ -104,8 +104,9 @@ export const POST = noStore(async function POST(request: NextRequest) {
     let normalizedServerUrl: string;
     let accountName: string;
     let address: string;
+    let sessionName: string;
     try {
-      ({ serverUrl: normalizedServerUrl, accountName, address } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
+      ({ serverUrl: normalizedServerUrl, accountName, address, sessionName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
         extraHeaders: extraAccount.headers,
@@ -163,6 +164,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       authHeader,
       ...(accountName !== username ? { accountName } : {}),
       address,
+      sessionName,
     });
 
     void recordLogin(username, normalizedServerUrl);

@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "إلغاء الرفع",
     "upload_failed": "فشل رفع {filename}",
+    "signature_images_offline_signed": "تبقى صور التوقيع روابط في الرسائل التي تُوقَّع أو تُشفَّر دون اتصال.",
+    "signature_images_not_embedded": "{count, plural, one {تعذّر تضمين صورة من التوقيع فأُرسلت كرابط} other {تعذّر تضمين # صور من التوقيع فأُرسلت كروابط}}",
     "attachment_too_large": "\"{name}\" أكبر مما يسمح به الخادم ({max} لكل ملف)",
     "attachments_total_too_large": "ستتجاوز المرفقات حد الخادم البالغ {max} لكل رسالة",
     "drop_files": "أفلت الملفات لإرفاقها",
@@ -1866,6 +1868,12 @@
       "admin_enforced": "مفروضة من المسؤول",
       "show_all": "إظهار كل السمات ({count})",
       "show_fewer": "إظهار أقل",
+      "more": "المزيد من السمات",
+      "more_browse": "تصفح السمات",
+      "more_open": "فتح المتجر",
+      "more_ask": "اطلب من المسؤول إضافة المزيد",
+      "moved": "أصبحت السمة {name} الآن في دليل الإضافات. ستعود بمجرد أن يضيفها المسؤول.",
+      "moved_admin": "أصبحت السمة {name} الآن في دليل الإضافات. ستعود بمجرد أن تثبّتها.",
       "changes": "يغيّر أيضًا {parts}. تعود إعداداتك الخاصة عند اختيار سمة أخرى.",
       "part": {
         "tabs": "علامات التبويب",
@@ -1876,7 +1884,36 @@
         "writing": "الكتابة",
         "keys": "اختصارات لوحة المفاتيح"
       },
-      "changes_much": "يعيد أيضًا ترتيب النافذة وقائمة الرسائل واختصارات لوحة المفاتيح. تعود إعداداتك الخاصة عند اختيار سمة أخرى."
+      "changes_much": "يعيد أيضًا ترتيب النافذة وقائمة الرسائل واختصارات لوحة المفاتيح. تعود إعداداتك الخاصة عند اختيار سمة أخرى.",
+      "custom_tokens": {
+        "title": "تخصيص الألوان",
+        "description": "غيّر ألوانًا محددة في السمة الحالية.",
+        "reset_all": "إعادة ضبط الكل",
+        "reset_one": "إعادة ضبط اللون",
+        "reset_variant": "إعادة ضبط الألوان ({mode})",
+        "groups": {
+          "accent": "التمييز",
+          "surfaces": "الأسطح",
+          "text": "النص",
+          "status": "الحدود والحالة"
+        },
+        "tokens": {
+          "primary": "لون التمييز الرئيسي",
+          "selection": "التحديد",
+          "unread": "مؤشر الرسائل غير المقروءة",
+          "background": "الخلفية",
+          "sidebar": "الشريط الجانبي",
+          "card": "البطاقات والقوائم",
+          "foreground": "النص الأساسي",
+          "muted_foreground": "النص الثانوي",
+          "border": "الحدود",
+          "input": "حدود الحقول",
+          "destructive": "خطأ",
+          "success": "نجاح",
+          "warning": "تحذير",
+          "info": "معلومات"
+        }
+      }
     },
     "tab_groups": {
       "apps": "التطبيقات",
@@ -2734,6 +2771,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "إذا كنت قد حفظت قائمة من قبل، فاحفظها مرة أخرى.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3107,7 +3145,6 @@
       "error_create": "فشل إنشاء المجلد",
       "error_rename": "فشلت إعادة تسمية المجلد",
       "error_delete": "فشل حذف المجلد",
-      "error_delete_has_children": "لا يمكن حذف المجلد: لا يزال يحتوي على مجلدات فرعية. احذفها أو انقلها أولًا.",
       "error_delete_has_email": "لا يمكن حذف المجلد: لا يزال يحتوي على رسائل. انقلها أو احذفها أولًا.",
       "error_role": "فشل تحديث دور المجلد",
       "hide_unsubscribed": {
@@ -4450,7 +4487,6 @@
     "toast_error_empty_all_partial": "تم إفراغ سلة المحذوفات، لكن فشلت بعض الحسابات",
     "toast_error_empty_all": "فشل إفراغ سلة المحذوفات",
     "delete_confirm_title": "حذف المجلد",
-    "delete_confirm_message": "هل تريد حذف المجلد \"{name}\" نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.",
     "prompt_new_folder": "أدخل اسمًا للمجلد الجديد.",
     "placeholder_folder_name": "اسم المجلد",
     "create": "إنشاء",
@@ -4466,9 +4502,20 @@
     "toast_error_create": "فشل إنشاء المجلد",
     "toast_error_rename": "فشلت إعادة تسمية المجلد",
     "toast_error_delete": "فشل حذف المجلد",
-    "toast_error_delete_has_children": "المجلد يحتوي على مجلدات فرعية. أزلها أولًا.",
-    "delete_with_contents_message": "لا يزال المجلد \"{name}\" يحتوي على {count, plural, one {رسالة واحدة} other {# رسائل}}. هل تريد حذف المجلد وكل رسائله؟ لا يمكن التراجع عن هذا.",
-    "delete_with_contents_confirm": "حذف المجلد والرسائل",
+    "trash_tree": "نقل «{name}» ({contents}) إلى المهملات؟",
+    "delete_tree_forever": "حذف «{name}» ({contents}) نهائيًا؟",
+    "trash_tree_rules": "نقل «{name}» ({contents}) إلى المهملات وتعطيل {ruleCount, plural, =1 {قاعدة التصفية} other {قواعد التصفية}} {rules}؟",
+    "disable_rules": "سيتم تعطيل {ruleCount, plural, =1 {قاعدة التصفية} other {قواعد التصفية}} {rules}.",
+    "readonly_rules": "ستبقى {ruleCount, plural, =1 {قاعدة التصفية} other {قواعد التصفية}} {rules} نشطة.",
+    "filters_unavailable": "لا يمكن التحقق من المرشحات هنا.",
+    "empty_tree": "حذف محتويات المهملات نهائيًا ({folders} و{messages})؟",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, zero {# مجلد} one {مجلد واحد} two {مجلدان} few {# مجلدات} many {# مجلد} other {# مجلد}}",
+    "tree_changed": "تغيّرت محتويات المجلد. راجعها وحاول مجددًا.",
+    "move_unknown": "تعذّر تأكيد النقل. راجع المهملات.",
+    "delete_incomplete": "لم يكتمل الحذف. راجع المجلدات المتبقية.",
+    "filters_off": "قد تظل بعض قواعد التصفية معطلة. راجع المرشحات.",
+    "folder_restored": "تمت استعادة المجلد. راجع قواعد التصفية التي ما زالت معطلة.",
     "hide_folder": "إخفاء من الشريط الجانبي",
     "change_shared_account_icon": "تغيير الأيقونة أو الصورة…",
     "mark_all_confirm": "هل تريد تمييز كل رسالة غير مقروءة في حسابك الشخصي كمقروءة؟ لا يمكن التراجع عن ذلك.",
@@ -6010,6 +6057,11 @@
     "images_dropped": "{count, plural, one {تعذّر تحميل صورة واحدة فتُركت.} other {تعذّر تحميل # من الصور فتُركت.}}",
     "too_large_to_sync": "هذا القالب أكبر من 8 KB التي يحفظها الخادم لكل قالب، لذا سيبقى في هذا المتصفح فقط."
   },
+  "color_picker": {
+    "hue": "تدرج اللون",
+    "saturation": "التشبع",
+    "brightness": "السطوع"
+  },
   "flag_colors": {
     "menu": "لون النجمة",
     "red": "أحمر",
@@ -7255,6 +7307,7 @@
       "error_signature_unchecked": "تعذّر التحقق من توقيع هذه الإضافة. ستعمل من جديد في المرة القادمة التي تفتح فيها التطبيق، بمجرد أن يعمل التحقق.",
       "error_signing_key_gone": "لم يعد الخادم يذكر المفتاح الذي وُقّعت به هذه الإضافة، لذا لا تعمل. يمكن لمسؤولك إزالتها وتثبيتها من جديد.",
       "error_signing_key_changed": "تغيّر مفتاح التوقيع على الخادم. ستعمل هذه الإضافة من جديد بمجرد أن يوقّعها مسؤولك.",
+      "error_signing_key_not_pinned": "يوقّع الخادم الإضافات بمفتاح لا يثق به بريد الويب هذا، لذا تبقى الإضافة متوقفة. تواصل مع المسؤول.",
       "accounts_heading": "الحسابات المرتبطة",
       "account_waiting": "{label} على {host} (لم يكتمل تسجيل الدخول)",
       "forward_heading": "يعيد توجيه البريد إلى",
@@ -7263,6 +7316,7 @@
       "forward_remove_label": "إيقاف إعادة التوجيه إلى {address}",
       "disconnect": "فصل",
       "disconnect_failed": "تعذّر فصل {label}",
+      "connect_again": "إذا كنت قد ربطت حسابات هنا من قبل، فاربطها مرة أخرى.",
       "install_needs_version": "تحتاج هذه الإضافة إلى Bulwark {required} أو أحدث. هذا Bulwark {current}: اطلب من المسؤول تحديثه، أو ثبّت إصدارًا أقدم من الإضافة.",
       "install_storage": "تعذّر على هذا المتصفح حفظ الإضافة ({details}). حرّر بعض المساحة أو اسمح لهذا الموقع بتخزين البيانات، ثم حاول مجددًا.",
       "toast_updated": "تم تحديث {name} إلى {version}",
@@ -8346,6 +8400,22 @@
       "saved": "تم حفظ اسمك.",
       "error": "تعذّر حفظ اسمك. حاول مرة أخرى."
     },
+    "your_picture": {
+      "label": "صورتك",
+      "description": "يُحفظ في بطاقة جهة اتصالك.",
+      "change": "تغيير",
+      "remove": "إزالة",
+      "saved": "تم حفظ صورتك.",
+      "removed": "تمت إزالة صورتك.",
+      "save_error": "تعذّر حفظ صورتك. حاول مجدداً.",
+      "remove_error": "تعذّرت إزالة صورتك. حاول مجدداً.",
+      "not_writable": "لا يوجد دفتر عناوين شخصي قابل للكتابة.",
+      "offline": "غير متاح أثناء عدم الاتصال.",
+      "load_failed": "تعذّر تحميل جهات الاتصال.",
+      "loading": "جارٍ تحميل جهات الاتصال…",
+      "change_aria": "تغيير الصورة",
+      "remove_aria": "إزالة الصورة"
+    },
     "addresses": {
       "description": "العناوين التي يمكنك الإرسال منها، لكل منها اسمه وتوقيعه.",
       "title": "العناوين والتوقيعات",
@@ -8380,12 +8450,15 @@
       "use_label": "التوقيع",
       "own": "توقيعه الخاص",
       "same_as": "مثل {address}",
-      "shared_note": "يستخدم توقيع {address}. عدّله هناك."
+      "shared_note": "يستخدم توقيع {address}. عدّله هناك.",
+      "embed_images_label": "تضمين الصور في الرسائل المرسلة",
+      "embed_images_hint": "تُنزَّل صور التوقيع ذات عناوين https وتُرفق بكل رسالة تُرسل من بريد الويب، فتظهر حتى عندما يحظر المستلم المحتوى الخارجي."
     },
     "search": {
       "addresses": "هوية هويات اسم مستعار مرسل عنوان المرسل عنوان من identity alias sender",
       "signatures": "توقيع توقيع البريد تذييل هوية مرسل عنوان من signature",
-      "your_name": "الاسم المعروض الاسم الكامل اسم المرسل display name"
+      "your_name": "الاسم المعروض الاسم الكامل اسم المرسل display name",
+      "your_picture": "صورة شخصية أفاتار صورة ملف شخصي avatar photo picture"
     }
   },
   "desktop_sign_in": {

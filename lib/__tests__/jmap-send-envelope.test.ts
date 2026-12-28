@@ -166,6 +166,12 @@ describe('JMAPClient.sendEmail envelope MAIL FROM (#1009)', () => {
     expect(result).toMatchObject({ emailId: 'email-9', emailSubmissionId: 'sub-3' });
   });
 
+  it('does not expand a bare envelope sender to a login address', async () => {
+    const submissions = mockServer();
+    await send(createClient(), 'user@example.com', 'sales');
+    expect(submissions[0].identityId).toBe('identity-1');
+  });
+
   it('sends through the identity that owns the override address', async () => {
     const submissions = mockServer({ refuseMailFrom: true });
 

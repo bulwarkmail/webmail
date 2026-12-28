@@ -396,6 +396,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const filesAccounts = useAccountStore((s) => s.accounts.length > 1) && isEmbedded;
   const messagePopouts = usePopoutsAvailable('message');
   const calendarShown = (client?.supportsCalendars?.() ?? false) && isFeatureEnabled('calendarEnabled');
+  const contactsShown = (client?.supportsContacts?.() ?? false) && isFeatureEnabled('contactsEnabled');
   const requireTlsOffered = client?.supportsSubmissionExtension?.('REQUIRETLS') ?? false;
   const { tabSearchHaystacks, tabSubResults } = useMemo(() => {
     const haystacks: Partial<Record<Tab, string>> = {};
@@ -420,6 +421,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (entry.when === 'lite') return IS_LITE;
       if (entry.when === 'messagePopouts') return messagePopouts && !desktop;
       if (entry.when === 'calendar') return calendarShown;
+      if (entry.when === 'contacts') return contactsShown;
       if (entry.when === 'requireTls') return requireTlsOffered;
       return true;
     };
@@ -489,7 +491,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       ];
     }
     return { tabSearchHaystacks: haystacks, tabSubResults: subs };
-  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, filesAccounts, messagePopouts, calendarShown, requireTlsOffered, locale]);
+  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, filesAccounts, messagePopouts, calendarShown, contactsShown, requireTlsOffered, locale]);
 
   // The phone's page list keeps its place while a page is open on top of it.
   const mobileListScrollTop = useRef(0);
@@ -1079,7 +1081,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       label={activeTabLabel}
       className={cn("relative flex-1 overflow-y-auto", !isDesktop && "p-4")}
     >
-      <div className={isDesktop ? (effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) ? "px-6 py-6" : "max-w-3xl mx-auto px-6 py-6") : undefined}>
+      <div data-settings-content="" className={isDesktop ? (effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) ? "px-6 py-6" : "max-w-3xl mx-auto px-6 py-6") : undefined}>
         {/* The page's heading for screen readers; the sidebar shows which
             page is open (the phone header has a visible one). */}
         {isDesktop && <h1 className="sr-only">{activeTabLabel}</h1>}

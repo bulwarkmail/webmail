@@ -35,6 +35,7 @@ vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
+  takeOverSettings: async () => {},
   storedSettingsBytes: async () => 0,
   loadUserSettings: async (username: string, serverUrl: string) => store.get(`${username}|${serverUrl}`) ?? null,
   updateUserSettings: async (username: string, serverUrl: string, change: (stored: Record<string, unknown> | null) => Record<string, unknown>) => {
@@ -49,7 +50,7 @@ const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'content-type': 'applicat
 async function signIn(context: { username: string; accountName?: string }) {
   jar.clear();
   const { setStalwartAuthContextInStore } = await import('@/lib/stalwart/auth-context');
-  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', ...context });
+  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', sessionName: context.accountName ?? context.username, ...context });
 }
 
 beforeEach(() => {

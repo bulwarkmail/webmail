@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "Zrušiť nahrávanie",
     "upload_failed": "Súbor {filename} sa nepodarilo nahrať",
+    "signature_images_offline_signed": "V správach podpísaných alebo zašifrovaných offline zostanú obrázky podpisu ako odkazy.",
+    "signature_images_not_embedded": "{count, plural, one {Obrázok podpisu sa nepodarilo vložiť a bol odoslaný ako odkaz} other {# obrázkov podpisu sa nepodarilo vložiť a boli odoslané ako odkazy}}",
     "attachment_too_large": "„{name}“ je väčší, než server povoľuje ({max} na súbor)",
     "attachments_total_too_large": "Prílohy by prekročili limit servera {max} na správu",
     "drop_files": "Presuňte súbory sem na priloženie",
@@ -1870,6 +1872,12 @@
       "admin_enforced": "Vynútené správcom",
       "show_all": "Zobraziť všetky motívy ({count})",
       "show_fewer": "Zobraziť menej",
+      "more": "Ďalšie motívy",
+      "more_browse": "Prehliadať motívy",
+      "more_open": "Otvoriť Marketplace",
+      "more_ask": "Požiadajte správcu, aby pridal ďalšie",
+      "moved": "Motív {name} je teraz v katalógu rozšírení. Vráti sa, keď ho správca pridá.",
+      "moved_admin": "Motív {name} je teraz v katalógu rozšírení. Vráti sa, keď ho nainštalujete.",
       "changes": "Mení aj {parts}. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív.",
       "part": {
         "tabs": "karty",
@@ -1880,7 +1888,36 @@
         "writing": "písanie",
         "keys": "klávesové skratky"
       },
-      "changes_much": "Zmení aj usporiadanie okna, zoznamu správ a klávesových skratiek. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív."
+      "changes_much": "Zmení aj usporiadanie okna, zoznamu správ a klávesových skratiek. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív.",
+      "custom_tokens": {
+        "title": "Prispôsobiť farby",
+        "description": "Zmeňte jednotlivé farby aktívneho motívu.",
+        "reset_all": "Obnoviť všetko",
+        "reset_one": "Obnoviť farbu",
+        "reset_variant": "Obnoviť farby ({mode})",
+        "groups": {
+          "accent": "Zvýraznenie",
+          "surfaces": "Plochy",
+          "text": "Text",
+          "status": "Orámovanie a stav"
+        },
+        "tokens": {
+          "primary": "Hlavná farba zvýraznenia",
+          "selection": "Výber",
+          "unread": "Označenie neprečítaných správ",
+          "background": "Pozadie",
+          "sidebar": "Bočný panel",
+          "card": "Karty a ponuky",
+          "foreground": "Hlavný text",
+          "muted_foreground": "Vedľajší text",
+          "border": "Orámovanie",
+          "input": "Orámovanie polí",
+          "destructive": "Chyba",
+          "success": "Úspech",
+          "warning": "Upozornenie",
+          "info": "Informácie"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikácie",
@@ -2738,6 +2775,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "Ak ste si už predtým uložili zoznam, uložte ho znova.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3111,7 +3149,6 @@
       "error_create": "Priečinok sa nepodarilo vytvoriť",
       "error_rename": "Priečinok sa nepodarilo premenovať",
       "error_delete": "Priečinok sa nepodarilo odstrániť",
-      "error_delete_has_children": "Priečinok sa nedá odstrániť: stále obsahuje podpriečinky. Najprv ich odstráňte alebo presuňte.",
       "error_delete_has_email": "Priečinok sa nedá odstrániť: stále obsahuje e-maily. Najprv ich presuňte alebo odstráňte.",
       "error_role": "Rolu priečinka sa nepodarilo aktualizovať",
       "hide_unsubscribed": {
@@ -4454,7 +4491,6 @@
     "toast_error_empty_all_partial": "Kôš bol vyprázdnený, no pri niektorých účtoch to zlyhalo",
     "toast_error_empty_all": "Vyprázdnenie koša zlyhalo",
     "delete_confirm_title": "Zmazať priečinok",
-    "delete_confirm_message": "Trvalo zmazať priečinok \"{name}\"? Túto akciu nie je možné vrátiť.",
     "prompt_new_folder": "Zadajte názov nového priečinka.",
     "placeholder_folder_name": "Názov priečinka",
     "create": "Vytvoriť",
@@ -4470,9 +4506,20 @@
     "toast_error_create": "Nepodarilo sa vytvoriť priečinok",
     "toast_error_rename": "Nepodarilo sa premenovať priečinok",
     "toast_error_delete": "Nepodarilo sa zmazať priečinok",
-    "toast_error_delete_has_children": "Priečinok obsahuje podpriečinky. Najprv ich odstráňte.",
-    "delete_with_contents_message": "Priečinok „{name}“ stále obsahuje {count, plural, one {1 správu} few {# správy} other {# správ}}. Odstrániť priečinok aj všetky jeho správy? Túto akciu nie je možné vrátiť späť.",
-    "delete_with_contents_confirm": "Odstrániť priečinok a správy",
+    "trash_tree": "Presunúť „{name}“ ({contents}) do koša?",
+    "delete_tree_forever": "Natrvalo odstrániť „{name}“ ({contents})?",
+    "trash_tree_rules": "Presunúť „{name}“ ({contents}) do koša a vypnúť {ruleCount, plural, =1 {pravidlo filtra} other {pravidlá filtrov}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Vypne sa pravidlo filtra} other {Vypnú sa pravidlá filtrov}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Pravidlo filtra} other {Pravidlá filtrov}} {rules} {ruleCount, plural, =1 {zostane aktívne} other {zostanú aktívne}}.",
+    "filters_unavailable": "Tu sa nedajú skontrolovať filtre.",
+    "empty_tree": "Natrvalo odstrániť obsah koša ({folders} a {messages})?",
+    "quoted": "„{name}“",
+    "folder_count": "{count, plural, one {# priečinok} few {# priečinky} many {# priečinka} other {# priečinkov}}",
+    "tree_changed": "Obsah priečinka sa zmenil. Skontrolujte ho a skúste to znova.",
+    "move_unknown": "Presun sa nepodarilo potvrdiť. Skontrolujte kôš.",
+    "delete_incomplete": "Odstránenie sa nedokončilo. Skontrolujte zostávajúce priečinky.",
+    "filters_off": "Niektoré filtre môžu byť stále vypnuté. Skontrolujte ich.",
+    "folder_restored": "Priečinok bol obnovený. Skontrolujte, ktoré pravidlá filtrov zostali vypnuté.",
     "hide_folder": "Skryť z bočného panela",
     "change_shared_account_icon": "Zmeniť ikonu alebo obrázok…",
     "mark_all_confirm": "Označiť každú neprečítanú správu vo vašom osobnom účte ako prečítanú? Nedá sa to vrátiť späť.",
@@ -6014,6 +6061,11 @@
     "images_dropped": "{count, plural, one {Jeden obrázok sa nepodarilo načítať a bol vynechaný.} few {# obrázky sa nepodarilo načítať a boli vynechané.} other {# obrázkov sa nepodarilo načítať a boli vynechané.}}",
     "too_large_to_sync": "Táto šablóna je väčšia ako 8 KB, ktoré server ukladá na jednu šablónu, takže zostane iba v tomto prehliadači."
   },
+  "color_picker": {
+    "hue": "Odtieň",
+    "saturation": "Sýtosť",
+    "brightness": "Jas"
+  },
   "flag_colors": {
     "menu": "Farba hviezdičky",
     "red": "Červená",
@@ -7259,6 +7311,7 @@
       "error_signature_unchecked": "Podpis tohto doplnku sa nepodarilo overiť. Znova pobeží, keď nabudúce otvoríte aplikáciu a overenie bude fungovať.",
       "error_signing_key_gone": "Server už neuvádza kľúč, ktorým bol tento doplnok podpísaný, preto nebeží. Váš správca ho môže odstrániť a nainštalovať znova.",
       "error_signing_key_changed": "Podpisový kľúč servera sa zmenil. Tento doplnok sa znova spustí, keď ho váš správca podpíše.",
+      "error_signing_key_not_pinned": "Server podpisuje doplnky kľúčom, ktorému tento webmail nedôveruje, preto doplnok zostáva vypnutý. Obráťte sa na správcu.",
       "accounts_heading": "Pripojené účty",
       "account_waiting": "{label} na {host} (prihlásenie nedokončené)",
       "forward_heading": "Preposiela poštu na",
@@ -7267,6 +7320,7 @@
       "forward_remove_label": "Prestať preposielať na {address}",
       "disconnect": "Odpojiť",
       "disconnect_failed": "{label} sa nepodarilo odpojiť",
+      "connect_again": "Ak ste tu už predtým pripojili účty, pripojte ich znova.",
       "install_needs_version": "Tento doplnok potrebuje Bulwark {required} alebo novší. Toto je Bulwark {current}: požiadajte správcu o aktualizáciu alebo nainštalujte staršiu verziu doplnku.",
       "install_storage": "Tento prehliadač nemohol doplnok uložiť ({details}). Uvoľnite miesto na disku alebo povoľte tejto stránke ukladať údaje a skúste to znova.",
       "toast_updated": "{name} aktualizovaný na {version}",
@@ -8350,6 +8404,22 @@
       "saved": "Vaše meno je uložené.",
       "error": "Vaše meno sa nepodarilo uložiť. Skúste to znova."
     },
+    "your_picture": {
+      "label": "Vaša fotka",
+      "description": "Ukladá sa na vašu kartu kontaktu.",
+      "change": "Zmeniť",
+      "remove": "Odstrániť",
+      "saved": "Vaša fotka bola uložená.",
+      "removed": "Vaša fotka bola odstránená.",
+      "save_error": "Vašu fotku sa nepodarilo uložiť. Skúste to znova.",
+      "remove_error": "Vašu fotku sa nepodarilo odstrániť. Skúste to znova.",
+      "not_writable": "Žiadny osobný adresár na zápis.",
+      "offline": "Nedostupné v režime offline.",
+      "load_failed": "Kontakty sa nepodarilo načítať.",
+      "loading": "Načítavanie kontaktov…",
+      "change_aria": "Zmeniť obrázok",
+      "remove_aria": "Odstrániť obrázok"
+    },
     "addresses": {
       "description": "Adresy, z ktorých môžete odosielať, každá s vlastným menom a podpisom.",
       "title": "Adresy a podpisy",
@@ -8384,12 +8454,15 @@
       "use_label": "Podpis",
       "own": "Vlastný podpis",
       "same_as": "Rovnaký ako {address}",
-      "shared_note": "Používa podpis adresy {address}. Upravte ho tam."
+      "shared_note": "Používa podpis adresy {address}. Upravte ho tam.",
+      "embed_images_label": "Vkladať obrázky do odoslaných správ",
+      "embed_images_hint": "Obrázky podpisu s adresou https sa stiahnu a priložia ku každej správe odoslanej z webmailu, takže sa zobrazia aj príjemcovi, ktorý blokuje externý obsah."
     },
     "search": {
       "addresses": "identita identity alias odosielateľ adresa odosielateľa adresa od identity sender",
       "signatures": "podpis e-mailový podpis päta identita odosielateľ adresa od signature",
-      "your_name": "zobrazované meno celé meno meno odosielateľa display name"
+      "your_name": "zobrazované meno celé meno meno odosielateľa display name",
+      "your_picture": "avatar fotka fotografia obrázok profilová fotka"
     }
   },
   "desktop_sign_in": {

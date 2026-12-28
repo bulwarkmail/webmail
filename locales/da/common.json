@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "Annuller upload",
     "upload_failed": "Kunne ikke uploade {filename}",
+    "signature_images_offline_signed": "Signaturbilleder forbliver links i beskeder, der signeres eller krypteres offline.",
+    "signature_images_not_embedded": "{count, plural, one {Et signaturbillede kunne ikke indlejres og blev sendt som et link} other {# signaturbilleder kunne ikke indlejres og blev sendt som links}}",
     "attachment_too_large": "\"{name}\" er større, end serveren tillader ({max} pr. fil)",
     "attachments_total_too_large": "Vedhæftningerne ville overskride serverens grænse på {max} pr. besked",
     "drop_files": "Træk filer hertil for at vedhæfte",
@@ -1868,6 +1870,12 @@
       "admin_enforced": "Gennemtvunget af administrator",
       "show_all": "Vis alle {count} temaer",
       "show_fewer": "Vis færre",
+      "more": "Flere temaer",
+      "more_browse": "Gennemse temaer",
+      "more_open": "Åbn markedspladsen",
+      "more_ask": "Bed din administrator om at tilføje flere",
+      "moved": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når din administrator tilføjer det.",
+      "moved_admin": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når du installerer det.",
       "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
       "part": {
         "tabs": "faner",
@@ -1878,7 +1886,36 @@
         "writing": "skrivningen",
         "keys": "tastaturgenvejene"
       },
-      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema."
+      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
+      "custom_tokens": {
+        "title": "Tilpas farver",
+        "description": "Skift enkelte farver i det aktive tema.",
+        "reset_all": "Nulstil alle",
+        "reset_one": "Nulstil farve",
+        "reset_variant": "Nulstil farver ({mode})",
+        "groups": {
+          "accent": "Fremhævning",
+          "surfaces": "Flader",
+          "text": "Tekst",
+          "status": "Kanter og status"
+        },
+        "tokens": {
+          "primary": "Primær fremhævningsfarve",
+          "selection": "Markering",
+          "unread": "Markering af ulæste beskeder",
+          "background": "Baggrund",
+          "sidebar": "Sidepanel",
+          "card": "Kort og menuer",
+          "foreground": "Primær tekst",
+          "muted_foreground": "Sekundær tekst",
+          "border": "Kanter",
+          "input": "Feltkanter",
+          "destructive": "Fejl",
+          "success": "Succes",
+          "warning": "Advarsel",
+          "info": "Information"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2736,6 +2773,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "Hvis du tidligere har gemt en liste, skal du gemme den igen.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3105,7 +3143,6 @@
       "error_create": "Kunne ikke oprette mappe",
       "error_rename": "Kunne ikke omdøbe mappe",
       "error_delete": "Kunne ikke slette mappe",
-      "error_delete_has_children": "Kan ikke slette mappe: den indeholder stadig undermapper. Slet eller flyt dem først.",
       "error_delete_has_email": "Kan ikke slette mappe: den indeholder stadig e-mails. Flyt eller slet dem først.",
       "error_role": "Kunne ikke opdatere mappens rolle",
       "hide_unsubscribed": {
@@ -4452,7 +4489,6 @@
     "toast_error_empty_all_partial": "Papirkurv tømt, men nogle konti mislykkedes",
     "toast_error_empty_all": "Kunne ikke tømme papirkurv",
     "delete_confirm_title": "Slet mappe",
-    "delete_confirm_message": "Slet mappen \"{name}\" permanent? Denne handling kan ikke fortrydes.",
     "prompt_new_folder": "Indtast et navn til den nye mappe.",
     "placeholder_folder_name": "Mappenavn",
     "create": "Opret",
@@ -4468,9 +4504,20 @@
     "toast_error_create": "Kunne ikke oprette mappe",
     "toast_error_rename": "Kunne ikke omdøbe mappe",
     "toast_error_delete": "Kunne ikke slette mappe",
-    "toast_error_delete_has_children": "Mappen har undermapper. Fjern dem først.",
-    "delete_with_contents_message": "Mappen \"{name}\" indeholder stadig {count, plural, one {1 besked} other {# beskeder}}. Slet mappen og alle dens beskeder? Dette kan ikke fortrydes.",
-    "delete_with_contents_confirm": "Slet mappe og beskeder",
+    "trash_tree": "Flyt “{name}” ({contents}) til papirkurven?",
+    "delete_tree_forever": "Slet “{name}” ({contents}) permanent?",
+    "trash_tree_rules": "Flyt “{name}” ({contents}) til papirkurven og slå {ruleCount, plural, =1 {filterreglen} other {filterreglerne}} {rules} fra?",
+    "disable_rules": "{ruleCount, plural, =1 {Filterreglen} other {Filterreglerne}} {rules} slås fra.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filterreglen} other {Filterreglerne}} {rules} {ruleCount, plural, =1 {forbliver aktiv} other {forbliver aktive}}.",
+    "filters_unavailable": "Filtrene kan ikke kontrolleres her.",
+    "empty_tree": "Slet {folders} og {messages} permanent fra papirkurven?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# mappe} other {# mapper}}",
+    "tree_changed": "Mappens indhold er ændret. Tjek det, og prøv igen.",
+    "move_unknown": "Flytningen kunne ikke bekræftes. Tjek papirkurven.",
+    "delete_incomplete": "Sletningen blev ikke fuldført. Tjek de resterende mapper.",
+    "filters_off": "Nogle filtre kan stadig være slået fra. Tjek filtrene.",
+    "folder_restored": "Mappen er gendannet. Tjek, hvilke filterregler der stadig er slået fra.",
     "hide_folder": "Skjul i sidepanelet",
     "change_shared_account_icon": "Skift ikon eller billede…",
     "mark_all_confirm": "Markér alle ulæste beskeder på din personlige konto som læst? Det kan ikke fortrydes.",
@@ -6012,6 +6059,11 @@
     "images_dropped": "{count, plural, one {Ét billede kunne ikke indlæses og blev udeladt.} other {# billeder kunne ikke indlæses og blev udeladt.}}",
     "too_large_to_sync": "Skabelonen er større end de 8 KB, serveren gemmer pr. skabelon, så den bliver kun i denne browser."
   },
+  "color_picker": {
+    "hue": "Farvetone",
+    "saturation": "Mætning",
+    "brightness": "Lysstyrke"
+  },
   "flag_colors": {
     "menu": "Stjernefarve",
     "red": "Rød",
@@ -7257,6 +7309,7 @@
       "error_signature_unchecked": "Pluginnets signatur kunne ikke kontrolleres. Det kører igen, næste gang appen åbnes, når kontrollen virker.",
       "error_signing_key_gone": "Serveren viser ikke længere den nøgle, som dette plugin blev signeret med, så det kører ikke. Din administrator kan fjerne det og installere det igen.",
       "error_signing_key_changed": "Serverens signeringsnøgle er ændret. Dette plugin starter igen, når din administrator har signeret det.",
+      "error_signing_key_not_pinned": "Serveren signerer plugins med en nøgle, som denne webmail ikke stoler på, så pluginet forbliver slået fra. Kontakt din administrator.",
       "accounts_heading": "Forbundne konti",
       "account_waiting": "{label} på {host} (login ikke afsluttet)",
       "forward_heading": "Videresender post til",
@@ -7265,6 +7318,7 @@
       "forward_remove_label": "Stop videresendelse til {address}",
       "disconnect": "Afbryd forbindelse",
       "disconnect_failed": "Kunne ikke afbryde forbindelsen til {label}",
+      "connect_again": "Hvis du tidligere har forbundet konti her, skal du forbinde dem igen.",
       "install_needs_version": "Dette plugin kræver Bulwark {required} eller nyere. Dette er Bulwark {current}: bed din administrator om at opdatere, eller installer en ældre version af pluginnet.",
       "install_storage": "Denne browser kunne ikke gemme pluginnet ({details}). Frigør diskplads eller tillad dette websted at gemme data, og prøv igen.",
       "toast_updated": "{name} opdateret til {version}",
@@ -8348,6 +8402,22 @@
       "saved": "Dit navn er gemt.",
       "error": "Dit navn kunne ikke gemmes. Prøv igen."
     },
+    "your_picture": {
+      "label": "Dit billede",
+      "description": "Gemmes på dit kontaktkort.",
+      "change": "Skift",
+      "remove": "Fjern",
+      "saved": "Dit billede er gemt.",
+      "removed": "Dit billede blev fjernet.",
+      "save_error": "Dit billede kunne ikke gemmes. Prøv igen.",
+      "remove_error": "Dit billede kunne ikke fjernes. Prøv igen.",
+      "not_writable": "Ingen skrivbar personlig adressebog.",
+      "offline": "Utilgængelig offline.",
+      "load_failed": "Kontakter kunne ikke indlæses.",
+      "loading": "Indlæser kontakter…",
+      "change_aria": "Skift billede",
+      "remove_aria": "Fjern billede"
+    },
     "addresses": {
       "description": "De adresser, du kan sende fra, hver med sit eget navn og sin egen signatur.",
       "title": "Adresser og signaturer",
@@ -8382,12 +8452,15 @@
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruger signaturen fra {address}. Rediger den dér."
+      "shared_note": "Bruger signaturen fra {address}. Rediger den dér.",
+      "embed_images_label": "Indlejr billeder i sendte beskeder",
+      "embed_images_hint": "Signaturens https-billeder hentes og vedhæftes hver besked, der sendes fra webmailen, så de vises, selv når modtageren blokerer eksternt indhold."
     },
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",
       "signatures": "signatur e-mailsignatur sidefod identitet afsender fra-adresse signature",
-      "your_name": "visningsnavn fulde navn afsendernavn display name"
+      "your_name": "visningsnavn fulde navn afsendernavn display name",
+      "your_picture": "avatar foto billede profilbillede portræt"
     }
   },
   "desktop_sign_in": {

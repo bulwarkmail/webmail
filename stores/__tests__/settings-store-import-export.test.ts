@@ -61,6 +61,20 @@ describe('settings export', () => {
     expect(settings()).toMatchObject({ emailDownloadTemplate, filenameLowercase, postExportAction });
   });
 
+  it('restores custom colours for both modes from a settings file without adding them to a sync push', () => {
+    const theme = useThemeStore.getState();
+    theme.activateTheme(null);
+    theme.setCustomToken(null, 'light', 'primary', '#147852');
+    theme.setCustomToken(null, 'dark', 'primary', '#abcdef');
+    const file = settings().exportSettings();
+    expect(JSON.parse(settings().exportSettings({ forSync: true }))).not.toHaveProperty('customTokens');
+    theme.resetCustomTokens(null);
+    expect(settings().importSettings(file)).toBe(true);
+    expect(useThemeStore.getState().customTokens.default).toEqual({ light: { primary: '#147852' }, dark: { primary: '#abcdef' } });
+    expect(document.getElementById('active-theme')?.textContent).toContain('#147852');
+    theme.resetCustomTokens(null);
+  });
+
   it('keeps the theme when the file names a mode this build does not know', () => {
     useThemeStore.getState().setTheme('dark', { chosen: true });
     expect(imports({ theme: 'future-mode' })).toBe(true);

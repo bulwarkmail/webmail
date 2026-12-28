@@ -40,7 +40,7 @@ describe('signInThemeFor', () => {
 
   it('names nothing for a built-in default, a disabled theme, or no theme', async () => {
     registry.themes = [theme('corp'), theme('off', { enabled: false, forceEnabled: true })];
-    expect(await signInThemeFor(policy({}, 'builtin-nord'))).toBeNull();
+    expect(await signInThemeFor(policy({}, 'builtin-onyx'))).toBeNull();
     expect(await signInThemeFor(policy({}, 'off'))).toBeNull();
     expect(await signInThemeFor(policy())).toBeNull();
   });

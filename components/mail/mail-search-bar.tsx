@@ -92,7 +92,7 @@ export function renderMailSearchBar({
           the field, the folder menu. Long-press and pull-to-refresh
           cover select and refresh on the list itself. */}
       {(!isMobile || mobileSearchOpen) && (
-      <div className={cn(
+      <div data-mail-search-bar="" className={cn(
         "border-b border-border bg-background",
         isMobile && mobileSearchOpen && "fixed inset-0 z-50 overflow-y-auto pt-[var(--app-top-inset)]"
       )}>
@@ -125,6 +125,7 @@ export function renderMailSearchBar({
             ) : (
             /* Select / Select All toggle */
             <ToolbarButton
+              data-search-select=""
               onClick={() => {
                 // One click ticks every loaded row, a second clears
                 // them, as Gmail's box does (mail-p2-11). The bar then
@@ -177,6 +178,7 @@ export function renderMailSearchBar({
             />
             {/* The folder's actions, as the Mountain View list ⋮ has them. */}
             <MailFolderMenu
+              searchBar
               pluginActions={!isMobile}
               viewItems={!isMobile}
               disabled={isScheduledView}

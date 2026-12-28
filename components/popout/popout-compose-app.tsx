@@ -28,7 +28,7 @@ import { announceSent } from "@/lib/plugin-after-send";
 import { releaseHeldSend, takeHeldSend } from "@/lib/outgoing/held-registry";
 import { confirmUndo, onUndoConfirmed, undoFailureToast, UnconfirmedCancellation } from "@/lib/outgoing/undo";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
-import { announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraftId, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
+import { WARNING_READ_MS, announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraftId, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
 import { acknowledgeComposeHandoff, forgetComposePayload, receiveComposeHandoff, rememberComposePayload, rememberedComposePayload, watchHandoffCancel } from "@/lib/popout/compose-handoff";
 import type { ComposePopoutPayload } from "@/lib/popout/compose-payload";
 import { returnComposerToMain, type ReturnResult } from "@/lib/popout/return-to-main";
@@ -43,9 +43,6 @@ import { useIdentityStore } from "@/stores/identity-store";
 import type { Email } from "@/lib/jmap/types";
 import { Send } from "@/components/icons";
 import { PopoutNotice, PopoutShell, PopoutSkeleton } from "./popout-shell";
-
-/** A warning with no main window left to show it stays this long before the window goes. */
-const WARNING_READ_MS = 8000;
 
 type ComposerProps = React.ComponentProps<typeof EmailComposer>;
 type SendData = Parameters<NonNullable<ComposerProps["onSend"]>>[0];
@@ -351,12 +348,14 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
       await flag?.();
     }
     const rejectedRecipients = result.rejectedRecipients?.length ? formatRejectedRecipients(result.rejectedRecipients) : undefined;
+    const linkedSignatureImages = [...new Set([...(data.linkedSignatureImages ?? []), ...(result.linkedSignatureImages ?? [])])];
     const notice: HeldReplyNotice = {
       accountId,
       scheduled: !!result.scheduled,
       queued: !!result.queued,
       filingError: !!result.filingError,
       rejectedRecipients,
+      ...(linkedSignatureImages.length && { linkedSignatureImages }),
       pendingUndoSend: keepHere ? null : withLogin,
       releasesAt: keepHere?.sendAt,
       heldSubmissionId: keepHere?.submissionId,
@@ -375,10 +374,14 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     // without the logins of this send can't write the flag.
     if (keepHere && !flagged) heldSettleRef.current = flag;
     // No main window to say so, and this is the only notice these get (#1123).
-    if (!taken && (result.filingError || rejectedRecipients)) {
+    if (!taken && (result.filingError || rejectedRecipients || linkedSignatureImages.length)) {
+      if (linkedSignatureImages.length) {
+        toast.warning(t("email_composer.signature_images_not_embedded", { count: linkedSignatureImages.length }),
+          { message: linkedSignatureImages.join('\n'), duration: WARNING_READ_MS });
+      }
       if (result.filingError) toast.warning(t("email_composer.send_filing_warning"));
       if (rejectedRecipients) toast.warning(t("email_composer.send_some_recipients_rejected"), { message: rejectedRecipients, duration: WARNING_READ_MS });
-      await new Promise((resolve) => setTimeout(resolve, WARNING_READ_MS));
+      if (!keepHere) await new Promise((resolve) => setTimeout(resolve, WARNING_READ_MS));
     }
   }, [client, mode, payload.sourceEmailId, payload.sourceEmailSource, t]);
   const handleSend = useCallback(async (data: SendData) => {

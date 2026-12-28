@@ -27,6 +27,7 @@ export function ComposerDiscardButton({ mvWindow, handleDiscardClick }: {
       variant="ghost"
       onClick={handleDiscardClick}
       data-testid="composer-discard"
+      data-composer-discard=""
       aria-label={t('discard')}
       title={t('discard')}
       className="shrink-0 px-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 max-md:h-11 max-md:w-11"
@@ -48,7 +49,7 @@ interface SendButtonProps {
 export function ComposerSendButton({ mvWindow, disabled, tooltip, onSend, arrow }: SendButtonProps) {
   const t = useTranslations('email_composer');
   return arrow ? (
-    <div data-mv-send={mvWindow ? "" : undefined} className="relative inline-flex shrink-0">
+    <div data-composer-send="" data-mv-send={mvWindow ? "" : undefined} className="relative inline-flex shrink-0">
       <Button
         onClick={() => onSend()}
         disabled={disabled}
@@ -78,6 +79,7 @@ export function ComposerSendButton({ mvWindow, disabled, tooltip, onSend, arrow 
       disabled={disabled}
       title={tooltip}
       data-testid="composer-send"
+      data-composer-send=""
       data-mv-send={mvWindow ? "" : undefined}
       className="shrink-0 max-md:h-11 max-md:px-4"
     >

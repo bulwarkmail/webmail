@@ -10,7 +10,7 @@ import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, sourceRowMatcher } from "@/stores/email/routing";
+import { resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
@@ -23,12 +23,14 @@ import { useOpenAttachment } from "@/components/mail/use-open-attachment";
 import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
-import { deliveryAddresses, resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { deliveryAddresses } from "@/lib/reply-identity";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, type ProComposeTabData, type ProReplyContext } from "@/stores/pro-tab-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill } from "@/lib/plugin-compose-gate";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
+import { ownIdentitiesFor, withoutOpenMailbox } from "@/lib/group-reply-addresses";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
@@ -178,12 +180,6 @@ function replyLogin(email: Email, source: EmailWriteSource): string | undefined 
 }
 
 export function buildReplyContext(email: Email, source: EmailWriteSource, mode: 'reply' | 'forward' = 'reply'): ProReplyContext {
-  const emailStore = useEmailStore.getState();
-  const knownMailboxes = [
-    ...emailStore.mailboxes,
-    ...Object.values(emailStore.accountMailboxes).flat(),
-    ...Object.values(emailStore.accountSharedMailboxes).flat(),
-  ];
   return {
     phishingMarked: phishingMarkedNow(email),
     senderCheckFailed: senderCheckFailed(email),
@@ -193,10 +189,7 @@ export function buildReplyContext(email: Email, source: EmailWriteSource, mode: 
     cc: email.cc,
     bcc: email.bcc,
     deliveredTo: deliveryAddresses(email.headers),
-    sharedMailboxEmail: resolveSharedMailboxEmail(knownMailboxes, {
-      ownerAccountId: source.accountId ?? email.sourceAccountId,
-      email,
-    }),
+    sharedMailboxEmail: sharedMailboxEmailOf(useEmailStore.getState(), email, source),
     subject: email.subject,
     ...getQuoteBodies(email, mode),
     receivedAt: email.receivedAt,
@@ -277,6 +270,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   // The login and account the message was read in, for its $answered /
   // $forwarded flag once a reply or forward from here is sent.
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  // Group identities stay in To/Cc on Reply all (#2514).
+  const groupReplyEmails = useGroupReplyAddresses(client, localAccountId ?? activeAccountId, ownIdentitiesFor(localAccountId, identities).map((i) => i.email));
   const writeSource = useMemo<EmailWriteSource>(() => ({
     clientAccountId: blobSource.clientAccountId ?? (clientOverride ? localAccountId : activeAccountId ?? undefined),
     accountId: blobSource.accountId,
@@ -341,13 +336,14 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     }
     void runBeforeCompose(composeOptionsFor(data.mode, {
       ...fields,
-      ownEmails: identities.map((i) => i.email).filter((e): e is string => Boolean(e)),
+      ownEmails: ownIdentitiesFor(localAccountId, identities).map((i) => i.email).filter((e): e is string => Boolean(e)),
+      groupEmails: withoutOpenMailbox(groupReplyEmails, data.replyTo?.sharedMailboxEmail),
       replyPrefix: t('email_composer.prefix.reply'),
       forwardPrefix: t('email_composer.prefix.forward'),
     })).then((prefill) => {
       if (prefill) open(Object.keys(prefill).length > 0 ? prefill : null);
     });
-  }, [identities, onOpenCompose, openComposeTabNow, t]);
+  }, [identities, localAccountId, groupReplyEmails, onOpenCompose, openComposeTabNow, t]);
 
   // Held in a ref so a host passing an inline callback doesn't refetch the
   // message on every render.
@@ -936,11 +932,13 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const login = extra?.login ?? localAccountId;
     const saveClient = login ? loginClientOf(login) : client;
     if (!saveClient || !answered || !body.trim()) return;
+    const sharedEmail = sharedMailboxEmailOf(useEmailStore.getState(), answered, extra?.email ? { clientAccountId: login } : writeSource);
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'),
       pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
+      selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     });
-  }, [client, email, identitiesOf, localAccountId, t]);
+  }, [client, email, writeSource, identitiesOf, localAccountId, t]);
 
   // A message window closes at once: the main window saves what was typed there.
   const mainWindowRef = useRef<ReturnType<typeof watchMainWindow> | null>(null);
@@ -956,10 +954,12 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const handleHandOverQuickReply = useCallback((body: string, extra?: { identityId?: string; draftId?: string }): boolean => {
     const login = localAccountId ?? activeAccountId;
     if (!mainWindowRef.current || !email || !login) return false;
+    const sharedEmail = sharedMailboxEmailOf(useEmailStore.getState(), email, writeSource);
     return mainWindowRef.current.rescue(rescuedQuickReply({
       login, client: loginClientOf(login), draftId: extra?.draftId, email, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'), pluginIdentityId: extra?.identityId,
+      selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     }));
-  }, [email, identitiesOf, localAccountId, activeAccountId, t]);
+  }, [email, writeSource, identitiesOf, localAccountId, activeAccountId, t]);
 
   const handleEditDraft = useCallback(() => {
     if (!email) return;

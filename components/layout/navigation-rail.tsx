@@ -2,7 +2,7 @@
 
 import { useFolderHeaderShown } from "@/hooks/use-folder-header-shown";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Mail, Calendar, ListCheck, Users, Folder } from "@/components/icons";
+import { Mail, Calendar, ListCheck, Users, Folder, Settings } from "@/components/icons";
 import { useConfig } from "@/hooks/use-config";
 import { useThemeStore } from "@/stores/theme-store";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -137,6 +137,7 @@ export function NavigationRail({
   const railHints = adminActive && !client && (!!onLogout || !!onCompose) ? readRailHints() : null;
   const supportsFiles = client ? client.supportsFiles() : (railHints?.includes('files') ?? false);
   const showRailAccountList = useSettingsStore((s) => s.showRailAccountList);
+  const railSettingsWithApps = useSettingsStore((s) => s.railSettingsWithApps);
   const showAccessibilityButton = useSettingsStore((s) => s.showAccessibilityButton);
   const simpleMode = useSettingsStore((s) => s.simpleMode);
   const statusBar = useSettingsStore((s) => s.statusBar);
@@ -237,12 +238,14 @@ export function NavigationRail({
 
 
 
+  const settingsInApps = orientation === "vertical" && railSettingsWithApps;
   const navItems: NavItem[] = [
     { id: "mail", icon: Mail, labelKey: "mail", href: "/", badge: inboxUnread },
     { id: "calendar", icon: Calendar, labelKey: "calendar", href: "/calendar", hidden: !appsShown.calendar },
     { id: "tasks", icon: ListCheck, labelKey: "tasks", href: "/tasks", hidden: !appsShown.tasks },
     { id: "contacts", icon: Users, labelKey: "contacts", href: "/contacts", hidden: !appsShown.contacts },
     { id: "files", icon: Folder, labelKey: "files", href: "/files", hidden: !supportsFiles || !filesEnabled },
+    { id: "settings", icon: Settings, labelKey: "settings", href: "/settings", hidden: !settingsInApps },
   ];
 
   // When the host (e.g. the Pro shell) takes over navigation via `onNavigate`,
@@ -317,7 +320,7 @@ export function NavigationRail({
   useEffect(() => {
     if (!client || adminActive) return;
     const items: RailHint[] = [];
-    for (const item of navItems) if (item.id !== 'mail' && !item.hidden) items.push(item.id as RailHint);
+    for (const item of navItems) if (item.id !== 'mail' && item.id !== 'settings' && !item.hidden) items.push(item.id as RailHint);
     if (sidebarAppsEnabled && onManageApps) items.push('add-app');
     // Not yet answered: what the last session saw stands.
     if (adminKnown ? isStalwartAdmin : adminHeld) items.push('admin');
@@ -497,7 +500,7 @@ export function NavigationRail({
 
       {/* Footer: Admin + Settings + Help + Storage Quota + Sign Out + Push Status */}
       {renderRailFooter({
-        accounts, activeAccountId, activeAppId, adminActive: adminActive || (!!onNavigate && activeItemId === 'admin'), foldable, handleNavClick, hasUpdate, isSettingsActive,
+        accounts, activeAccountId, activeAppId, adminActive: adminActive || (!!onNavigate && activeItemId === 'admin'), foldable, handleNavClick, hasUpdate, hideSettings: settingsInApps, isSettingsActive,
         isStalwartAdmin: isStalwartAdmin || adminHeld || adminTabOpen, quotaHeld: quotaHeld && !quotaInStatusBar,
         logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota: quotaInStatusBar ? null : quota,
         quotaUsagePercent, router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList,

@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { Email } from '@/lib/jmap/types';
 import { ProTabFocusContext } from '@/hooks/use-pane-context';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { resetConfirmedGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import { useEmailStore } from '@/stores/email-store';
+import { useIdentityStore } from '@/stores/identity-store';
 import { noteListOfTab } from '@/stores/email/tab-lists';
 import { useAuthStore } from '@/stores/auth-store';
 import { useProTabStore, type ProEmailTabData } from '@/stores/pro-tab-store';
@@ -117,5 +120,32 @@ describe('a message in a tab', () => {
     const { handOver } = (composer.props!.openInTab as () => { handOver: (state: unknown) => Promise<boolean> })();
     await act(async () => { await handOver({ mode: 'reply', subject: 'Re: Subject m1', body: 'half a sentence' }); });
     expect(useProTabStore.getState().tabs.at(-1)).toMatchObject({ kind: 'compose', title: 'Re: Subject m1', composeData: { sourceEmailId: 'm1', initialData: { body: 'half a sentence' } } });
+  });
+
+  // #2514: Reply all keeps the user's group, except in the group's own mailbox.
+  it.each([
+    ["the user's own mailbox", 'acc', ['sender@example.com', 'team@example.org']],
+    ["the group's mailbox", 'team', ['sender@example.com']],
+  ])('asks a plugin with the right recipients for a reply to all in %s', async (_name, accountId, expected) => {
+    const toGroup = { ...email('m1'), to: [{ email: 'team@example.org' }] };
+    const client = Object.assign(useAuthStore.getState().client!, {
+      getEmail: async () => toGroup, getAccountInfo: (id: string) => (id === 'team' ? { name: 'team@example.org', isPersonal: false } : null),
+    });
+    useConfirmedGroups.getState().groups.set(client, new Set(['team']));
+    useIdentityStore.setState({ identities: [{ id: 'me', email: 'a@example.org' }, { id: 'team', email: 'team@example.org' }] as never });
+    useEmailStore.setState({ mailboxes: [{ id: 'team:inbox', name: 'Inbox', role: 'inbox', isShared: true, accountId: 'team', accountName: 'team@example.org' }] as never });
+    useProTabStore.getState().tabs.forEach((each) => { if (each.emailData) each.emailData.accountId = accountId; });
+    const asked = vi.fn((_options: { to: string[]; cc: string[] }) => undefined);
+    emailHooks.onBeforeCompose.register('test', asked as never);
+    try {
+      await open();
+      await press('onReplyAll');
+      const { to, cc } = asked.mock.calls[0][0];
+      expect([...to, ...cc].map((address) => /[^\s<>]+@[^\s<>]+/.exec(address)?.[0])).toEqual(expected);
+    } finally {
+      clearAllHooks();
+      resetConfirmedGroups();
+      useIdentityStore.setState({ identities: [] });
+    }
   });
 });

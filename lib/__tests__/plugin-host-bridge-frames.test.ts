@@ -45,6 +45,23 @@ function booted<T extends { iframe: HTMLIFrameElement }>(inst: T): T {
   postFrom(inst.iframe.contentWindow, 'null', { type: 'init-done', hooks: [], slots: [], shortcuts: [] });
   return inst;
 }
+
+describe('a build that pins its plugin signing keys', () => {
+  it.each([[Buffer.alloc(32, 7).toString('base64'), true], ['', undefined]])('tells a frame that checks a signature (%j)', async (pin, told) => {
+    vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', pin);
+    const inst = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted', codeSignatures: [{ alg: 'ed25519', signature: 'x' }] });
+    instances.push(inst);
+    const sent = vi.spyOn(inst.iframe.contentWindow!, 'postMessage');
+    postFrom(inst.iframe.contentWindow, 'null', { type: 'sandbox-ready' });
+    vi.unstubAllEnvs();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const init = sent.mock.calls.map(([msg]) => msg as { type: string; payload?: { signingKeysPinned?: boolean } }).find((m) => m.type === 'init');
+    expect(init?.payload).toBeDefined();
+    expect(init?.payload?.signingKeysPinned).toBe(told);
+  });
+});
+
 describe('host bridge origin pin for untrusted sandboxes', () => {
   it('answers API requests from the null-origin sandbox document', async () => {
     const inst = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' });

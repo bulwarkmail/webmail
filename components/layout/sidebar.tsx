@@ -1,5 +1,6 @@
 "use client";
 
+import { trashIds, trashChildren } from '@/lib/folder-trash';
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { Fragment, memo, useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useId } from "react";
@@ -117,7 +118,7 @@ interface SidebarProps {
   onCreateFolder?: (accountId?: string) => void;
   onRenameFolder?: (mailboxId: string) => void;
   onMoveFolder?: (mailboxId: string, newParentId: string | null) => void | Promise<boolean>;
-  onDeleteFolder?: (mailboxId: string, at: string) => void;
+  onDeleteFolder?: (mailboxId: string, at: string, login?: string) => void;
   onShareFolder?: (mailboxId: string) => void;
   onImportEmail?: (mailboxId: string) => void;
   onRefreshMailboxes?: () => void;
@@ -312,10 +313,10 @@ function SidebarImpl({
     ? activeAccountEntry.email || activeAccountEntry.username
     : "";
   const hasGroupInboxes = useMemo(() => mailboxes.some(m => m.isShared), [mailboxes]);
-  // Pro shell treats the unified mailbox as a core part of the multi-account
-  // UI, so it ignores the user-facing `enableUnifiedMailbox` toggle. With a
-  // single account we still surface unified when the user has opted into
-  // merging group/shared inboxes — otherwise the counts would just duplicate
+  // Pro shell treats the merged folders of several logins as a core part of
+  // its UI, so for those it ignores the user-facing `enableUnifiedMailbox`
+  // toggle. With a single login the section needs the toggle and something to
+  // merge, such as group inboxes. Otherwise the counts would just duplicate
   // the one inbox.
   // Only show the section when mail-app will actually populate it: cross-account
   // needs the admin gate + user toggle (`crossAccountActive`, which already
@@ -329,8 +330,8 @@ function SidebarImpl({
     : [];
   const anyCrossViewEnabled = showCrossUnread || showCrossStarred || showCrossAll || customNames.length > 0;
   const showUnified =
-    (multiAccountMode || enableUnifiedMailbox) &&
-    (crossAccountActive || (includeGroupInUnified && hasGroupInboxes) || anyCrossViewEnabled);
+    (multiAccountMode && crossAccountActive) ||
+    (enableUnifiedMailbox && (crossAccountActive || (includeGroupInUnified && hasGroupInboxes) || anyCrossViewEnabled));
   const { unifiedCounts } = useEmailStore(useShallow((state) => ({ unifiedCounts: state.unifiedCounts })));
   // The default layout's "All accounts", a choice of the account menu: while
   // one of its folders is open the sidebar lists the merged folders in place
@@ -456,11 +457,12 @@ function SidebarImpl({
     walk(mailboxTree);
     return byId;
   }, [mailboxTree]);
+  const trashed = useMemo(() => trashIds(mailboxes), [mailboxes]);
   const favoriteEntries: { id: string; node?: MailboxNode }[] = favoriteFolderIds(favoriteFolders, activeAccountId)
     .flatMap((id) => {
       if (id === SCHEDULED_MAILBOX_ID) return showScheduledMailbox ? [{ id }] : [];
       const node = nodesById.get(id);
-      return node && !node.id.startsWith('shared-') ? [{ id, node }] : [];
+      return node && (node.role === 'trash' || !trashed.has(id)) && !node.id.startsWith('shared-') ? [{ id, node }] : [];
     });
   // The bar above the folders and the sections it chooses. Without a choice the
   // pane keeps Bulwark's own arrangement.
@@ -650,8 +652,8 @@ function SidebarImpl({
     openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite });
   };
 
-  const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef) => {
-    openMailboxContextMenu(e, { kind: "account-folder", folder });
+  const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef, canDelete: boolean) => {
+    openMailboxContextMenu(e, { kind: "account-folder", folder, canDelete });
   }, [openMailboxContextMenu]);
 
   const handleFoldersHeaderContextMenu = (e: React.MouseEvent) => {
@@ -664,6 +666,8 @@ function SidebarImpl({
       role: count.role,
       label: t(`unified_${count.role}`),
       totalEmails: count.totalEmails,
+      hasChildren: count.role === 'trash' && unifiedScope.some(a =>
+        a.mailboxes.some(m => m.role === 'trash' && trashChildren(m, a.mailboxes).length > 0)),
     });
   };
 
@@ -920,7 +924,7 @@ function SidebarImpl({
     startSharedAccountDrag, t, toggleSharedAccount, treeHandlers,
   };
   return (
-    <FolderTabMenuContext.Provider value={isEmbedded ? openFolderTabMenu : null}>
+    <FolderTabMenuContext.Provider value={isEmbedded || onDeleteFolder ? openFolderTabMenu : null}>
     <FolderDragContext.Provider value={folderDragValue}>
     <FolderNamingContext.Provider value={folderNaming}>
     <div
@@ -1041,6 +1045,7 @@ function SidebarImpl({
               onClick={isFolderDrawer ? closeRailPeek : toggleSidebarCollapsed}
               className={cn("hidden desk:flex h-8 w-8 flex-shrink-0", SIDEBAR_HEAD_BUTTON)}
               data-testid="sidebar-collapse"
+              data-sidebar-fold=""
               title={isCollapsed ? t("expand_tooltip") : t("collapse_tooltip")}
             >
               {/* The arrows point the way the column goes; the app's global RTL mirror turns them in RTL. */}
@@ -1506,6 +1511,10 @@ function SidebarImpl({
         onDeleteFolder={onDeleteFolder ? (mailboxId) => {
           unfoldRail();
           const target = mailboxContextMenu.data;
+          if (target?.kind === "account-folder" && target.folder.accountId) {
+            onDeleteFolder(mailboxId, folderPlace(mailboxId, target.folder.accountId), target.folder.accountId);
+            return;
+          }
           onDeleteFolder(mailboxId, target?.kind === "mailbox" && target.favorite ? favoritePlace(mailboxId) : folderPlace(mailboxId));
         } : undefined}
         onShareFolder={onShareFolder}

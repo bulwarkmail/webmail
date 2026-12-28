@@ -1373,6 +1373,8 @@
     },
     "upload_cancel": "Prekliči nalaganje",
     "upload_failed": "Nalaganje datoteke {filename} ni uspelo",
+    "signature_images_offline_signed": "V sporočilih, podpisanih ali šifriranih brez povezave, slike v podpisu ostanejo povezave.",
+    "signature_images_not_embedded": "{count, plural, one {Ene slike v podpisu ni bilo mogoče vdelati, zato je bila poslana kot povezava} other {Nekaterih slik v podpisu (#) ni bilo mogoče vdelati, zato so bile poslane kot povezave}}",
     "attachment_too_large": "»{name}« je večja, kot dovoljuje strežnik ({max} na datoteko)",
     "attachments_total_too_large": "Priponke bi presegle omejitev strežnika {max} na sporočilo",
     "drop_files": "Spustite datoteke, da jih priložite",
@@ -1875,6 +1877,12 @@
       "admin_enforced": "Določil skrbnik",
       "show_all": "Pokaži vse teme ({count})",
       "show_fewer": "Pokaži manj",
+      "more": "Več tem",
+      "more_browse": "Prebrskaj teme",
+      "more_open": "Odpri tržnico",
+      "more_ask": "Prosite skrbnika, naj doda še druge",
+      "moved": "Tema {name} je zdaj v imeniku razširitev. Vrne se, ko jo skrbnik doda.",
+      "moved_admin": "Tema {name} je zdaj v imeniku razširitev. Vrne se, ko jo namestite.",
       "changes": "Spremeni tudi {parts}. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
       "part": {
         "tabs": "zavihke",
@@ -1885,7 +1893,36 @@
         "writing": "pisanje",
         "keys": "bližnjice na tipkovnici"
       },
-      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo."
+      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
+      "custom_tokens": {
+        "title": "Prilagodi barve",
+        "description": "Spremenite posamezne barve aktivne teme.",
+        "reset_all": "Ponastavi vse",
+        "reset_one": "Ponastavi barvo",
+        "reset_variant": "Ponastavi barve ({mode})",
+        "groups": {
+          "accent": "Poudarek",
+          "surfaces": "Površine",
+          "text": "Besedilo",
+          "status": "Obrobe in stanje"
+        },
+        "tokens": {
+          "primary": "Glavna barva poudarka",
+          "selection": "Izbor",
+          "unread": "Oznaka neprebranih sporočil",
+          "background": "Ozadje",
+          "sidebar": "Stranska vrstica",
+          "card": "Kartice in meniji",
+          "foreground": "Glavno besedilo",
+          "muted_foreground": "Pomožno besedilo",
+          "border": "Obrobe",
+          "input": "Obrobe polj",
+          "destructive": "Napaka",
+          "success": "Uspeh",
+          "warning": "Opozorilo",
+          "info": "Informacije"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikacije",
@@ -2743,6 +2780,7 @@
         "signed_in": "S shranjenim geslom {count, plural, one {je prijavljen # račun} two {sta prijavljena # računa} few {so prijavljeni # računi} other {je prijavljenih # računov}}.",
         "sign_in_failed": "{count, plural, one {# shranjeno geslo je bilo zavrnjeno} two {# shranjeni gesli sta bili zavrnjeni} few {# shranjena gesla so bila zavrnjena} other {# shranjenih gesel je bilo zavrnjenih}}: v te račune se prijavite s seznama računov.",
         "deleted": "Shranjeni seznam je izbrisan.",
+        "save_again": "Če ste seznam že shranili, ga shranite znova.",
         "prompt_title": "Obnovim vaše druge račune?",
         "prompt_description": "Za {account} je shranjen seznam računov. Vnesite geslo varnostne kopije, da jih dodate v ta brskalnik, ali to storite pozneje v Nastavitvah.",
         "prompt_not_now": "Ne zdaj",
@@ -3116,7 +3154,6 @@
       "error_create": "Mape ni bilo mogoče ustvariti",
       "error_rename": "Mape ni bilo mogoče preimenovati",
       "error_delete": "Mape ni bilo mogoče izbrisati",
-      "error_delete_has_children": "Mape ni bilo mogoče izbrisati: še vsebuje podmape. Najprej jih izbrišite ali premaknite.",
       "error_delete_has_email": "Mape ni bilo mogoče izbrisati: še vsebuje sporočila. Najprej jih premaknite ali izbrišite.",
       "error_role": "Vloge mape ni bilo mogoče spremeniti",
       "hide_unsubscribed": {
@@ -4460,7 +4497,6 @@
     "toast_error_empty_all_partial": "Koš je izpraznjen, vendar pri nekaterih računih ni uspelo",
     "toast_error_empty_all": "Praznjenje koša ni uspelo",
     "delete_confirm_title": "Izbriši mapo",
-    "delete_confirm_message": "Ali želite trajno izbrisati mapo »{name}«? Tega dejanja ni mogoče razveljaviti.",
     "prompt_new_folder": "Vnesite ime nove mape.",
     "placeholder_folder_name": "Ime mape",
     "create": "Ustvari",
@@ -4476,9 +4512,20 @@
     "toast_error_create": "Ustvarjanje mape ni uspelo",
     "toast_error_rename": "Preimenovanje mape ni uspelo",
     "toast_error_delete": "Brisanje mape ni uspelo",
-    "toast_error_delete_has_children": "Mapa ima podmape. Najprej jih odstranite.",
-    "delete_with_contents_message": "Mapa »{name}« še vsebuje {count, plural, one {1 sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}. Ali želite izbrisati mapo in vsa njena sporočila? Tega ni mogoče razveljaviti.",
-    "delete_with_contents_confirm": "Izbriši mapo in sporočila",
+    "trash_tree": "Premaknem »{name}« ({contents}) v koš?",
+    "delete_tree_forever": "Trajno izbrišem »{name}« ({contents})?",
+    "trash_tree_rules": "Premaknem »{name}« ({contents}) v koš in izklopim {ruleCount, plural, =1 {pravilo filtra} other {pravila filtrov}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Izklopljeno bo pravilo filtra} other {Izklopljena bodo pravila filtrov}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Pravilo filtra} other {Pravila filtrov}} {rules} {ruleCount, plural, =1 {ostane aktivno} other {ostanejo aktivna}}.",
+    "filters_unavailable": "Tukaj ni mogoče preveriti filtrov.",
+    "empty_tree": "Trajno izbrišem vsebino koša ({folders} in {messages})?",
+    "quoted": "»{name}«",
+    "folder_count": "{count, plural, one {# mapa} two {# mapi} few {# mape} other {# map}}",
+    "tree_changed": "Vsebina mape se je spremenila. Preverite jo in poskusite znova.",
+    "move_unknown": "Premika ni bilo mogoče potrditi. Preverite koš.",
+    "delete_incomplete": "Brisanje ni končano. Preverite preostale mape.",
+    "filters_off": "Nekateri filtri so morda še izklopljeni. Preverite filtre.",
+    "folder_restored": "Mapa je obnovljena. Preverite, katera pravila filtrov so še izklopljena.",
     "hide_folder": "Skrij iz stranske vrstice",
     "mark_all_confirm": "Ali želite vsa neprebrana sporočila v osebnem računu označiti kot prebrana? Tega ni mogoče razveljaviti.",
     "name_in": "Nova mapa v: {parent}",
@@ -6019,6 +6066,11 @@
     "images_dropped": "{count, plural, one {# slike ni bilo mogoče naložiti in je izpuščena.} two {# slik ni bilo mogoče naložiti in sta izpuščeni.} few {# slik ni bilo mogoče naložiti in so izpuščene.} other {# slik ni bilo mogoče naložiti in so izpuščene.}}",
     "too_large_to_sync": "Ta predloga je večja od 8 KB, kolikor strežnik hrani na predlogo, zato bo ostala samo v tem brskalniku."
   },
+  "color_picker": {
+    "hue": "Odtenek",
+    "saturation": "Nasičenost",
+    "brightness": "Svetlost"
+  },
   "flag_colors": {
     "menu": "Barva zvezdice",
     "red": "Rdeča",
@@ -7264,6 +7316,7 @@
       "error_signature_unchecked": "Podpisa tega vtičnika ni bilo mogoče preveriti. Znova bo deloval, ko boste naslednjič odprli aplikacijo in bo preverjanje delovalo.",
       "error_signing_key_gone": "Strežnik ne navaja več ključa, s katerim je bil ta vtičnik podpisan, zato se ne izvaja. Vaš skrbnik ga lahko odstrani in znova namesti.",
       "error_signing_key_changed": "Podpisni ključ strežnika se je spremenil. Ta vtičnik se znova zažene, ko ga bo vaš skrbnik podpisal.",
+      "error_signing_key_not_pinned": "Strežnik podpisuje vtičnike s ključem, ki mu ta spletna pošta ne zaupa, zato vtičnik ostane izklopljen. Obrnite se na skrbnika.",
       "accounts_heading": "Povezani računi",
       "account_waiting": "{label} na {host} (prijava ni dokončana)",
       "forward_heading": "Posreduje pošto na",
@@ -7272,6 +7325,7 @@
       "forward_remove_label": "Ne posreduj več na {address}",
       "disconnect": "Prekini povezavo",
       "disconnect_failed": "Povezave {label} ni bilo mogoče prekiniti",
+      "connect_again": "Če ste tukaj že povezali račune, jih povežite znova.",
       "install_needs_version": "Ta vtičnik potrebuje Bulwark {required} ali novejši. To je Bulwark {current}: prosite skrbnika za posodobitev ali namestite starejšo različico vtičnika.",
       "install_storage": "Ta brskalnik ni mogel shraniti vtičnika ({details}). Sprostite prostor ali dovolite tej strani shranjevanje podatkov in poskusite znova.",
       "toast_updated": "{name} posodobljen na {version}",
@@ -8355,6 +8409,22 @@
       "saved": "Vaše ime je shranjeno.",
       "error": "Vašega imena ni bilo mogoče shraniti. Poskusite znova."
     },
+    "your_picture": {
+      "label": "Vaša slika",
+      "description": "Shrani se na vašo kartico stika.",
+      "change": "Spremeni",
+      "remove": "Odstrani",
+      "saved": "Vaša slika je shranjena.",
+      "removed": "Vaša slika je bila odstranjena.",
+      "save_error": "Vaše slike ni bilo mogoče shraniti. Poskusite znova.",
+      "remove_error": "Vaše slike ni bilo mogoče odstraniti. Poskusite znova.",
+      "not_writable": "Ni zapisljivega osebnega imenika.",
+      "offline": "Ni na voljo brez povezave.",
+      "load_failed": "Stikov ni bilo mogoče naložiti.",
+      "loading": "Nalaganje stikov…",
+      "change_aria": "Spremeni sliko",
+      "remove_aria": "Odstrani sliko"
+    },
     "addresses": {
       "description": "Naslovi, s katerih lahko pošiljate, vsak s svojim imenom in podpisom.",
       "title": "Naslovi in podpisi",
@@ -8389,12 +8459,15 @@
       "use_label": "Podpis",
       "own": "Lasten podpis",
       "same_as": "Enako kot {address}",
-      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam."
+      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam.",
+      "embed_images_label": "Vdelaj slike v poslana sporočila",
+      "embed_images_hint": "Slike https iz podpisa se prenesejo in priložijo vsakemu sporočilu, poslanemu iz spletne pošte, zato se prikažejo tudi, če prejemnik blokira zunanjo vsebino."
     },
     "search": {
       "addresses": "identiteta identitete vzdevek vzdevki pošiljatelj naslov pošiljatelja od ime pošiljatelja identity alias sender from",
       "signatures": "podpis e-poštni podpis pozdrav noga identiteta pošiljatelj naslov signature footer sender",
-      "your_name": "prikazno ime polno ime ime pošiljatelja od display name full name sender name"
+      "your_name": "prikazno ime polno ime ime pošiljatelja od display name full name sender name",
+      "your_picture": "avatar fotografija slika profilna slika portret"
     }
   },
   "desktop_sign_in": {

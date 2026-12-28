@@ -11,7 +11,7 @@ import type { ContactSearchField } from "@/components/search/search-box";
 import type { ContactSuggestion } from "@/lib/search-suggestions";
 import type { OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
-import { confirmAt, selectionPlace, type MailAsk } from "@/components/email/mail-ask";
+import { confirmAt, favoritePlace, folderPlace, selectionPlace, type MailAsk } from "@/components/email/mail-ask";
 import { findNextUnreadIndex } from "@/lib/next-unread-email";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { conversationInList, emailKeyFor, getEmailTagIds, threadKeyFor } from "@/lib/thread-utils";
@@ -111,6 +111,7 @@ interface LaterHandlers {
   setTagRow: (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => Promise<void>;
   handleEditAsNew: (email: Email) => Promise<void>;
   handleMarkFolderRead: (mailboxId: string) => Promise<void>;
+  handleDeleteFolder?: (mailboxId: string, at: string, login?: string) => Promise<void>;
   handleRenameFolder: (mailboxId: string, fromFolderList?: boolean, options?: { targetLoginId?: string; section?: 'unread' | 'recent' }) => Promise<void>;
 }
 
@@ -201,7 +202,7 @@ export function useMailShortcuts({
     handleMailboxSelect, handleSelectContactSuggestion, handleSearch, markReadWithUndo,
     toastUpdateFailure, deleteSelectedRows, handleManualRefresh,
     handleDeleteRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow, handleMoveRow, toggleStarWithUndo, markReadRow,
-    setTagRow, handleEditAsNew, handleMarkFolderRead, handleRenameFolder,
+    setTagRow, handleEditAsNew, handleMarkFolderRead, handleRenameFolder, handleDeleteFolder,
   } = later;
   // A Mountain View cursor on a row that isn't open is that row: its keys
   // act on the messages the row holds, as its buttons do. An open message
@@ -441,6 +442,13 @@ export function useMailShortcuts({
     },
     onRefresh: async () => {
       if (client) await refreshMailView(emailStore.getState, client);
+    },
+    onDeleteFolder: (row: HTMLElement) => {
+      const favorite = row.dataset.favoriteId;
+      const id = favorite ?? row.dataset.mailboxId;
+      const login = row.dataset.folderLogin;
+      if (!id || (!login && row.closest('[data-other-login]'))) return;
+      void handleDeleteFolder?.(id, favorite ? favoritePlace(id) : folderPlace(id), login);
     },
     onRenameFolder: () => {
       const active = document.activeElement instanceof Element ? document.activeElement : null;

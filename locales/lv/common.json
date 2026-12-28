@@ -1370,6 +1370,8 @@
     },
     "upload_cancel": "Atcelt augšupielādi",
     "upload_failed": "Neizdevās augšupielādēt {filename}",
+    "signature_images_offline_signed": "Bezsaistē parakstītos vai šifrētos ziņojumos paraksta attēli paliek kā saites.",
+    "signature_images_not_embedded": "{count, plural, one {Paraksta attēlu neizdevās iegult, tas tika nosūtīts kā saite} other {# paraksta attēlus neizdevās iegult, tie tika nosūtīti kā saites}}",
     "attachment_too_large": "“{name}” ir lielāks, nekā serveris atļauj ({max} vienam failam)",
     "attachments_total_too_large": "Pielikumi pārsniegtu servera ierobežojumu – {max} vienai ziņai",
     "drop_files": "Velciet failus šeit, lai pievienotu",
@@ -1867,6 +1869,12 @@
       "admin_enforced": "Noteicis administrators",
       "show_all": "Rādīt visas {count} tēmas",
       "show_fewer": "Rādīt mazāk",
+      "more": "Vairāk tēmu",
+      "more_browse": "Pārlūkot tēmas",
+      "more_open": "Atvērt katalogu",
+      "more_ask": "Palūdziet administratoram pievienot vairāk",
+      "moved": "{name} tagad ir papildinājumu katalogā. Tā atgriezīsies, kad administrators to pievienos.",
+      "moved_admin": "{name} tagad ir papildinājumu katalogā. Tā atgriezīsies, kad to instalēsiet.",
       "changes": "Maina arī: {parts}. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu.",
       "part": {
         "tabs": "cilnes",
@@ -1877,7 +1885,36 @@
         "writing": "rakstīšana",
         "keys": "īsinājumtaustiņi"
       },
-      "changes_much": "Pārkārto arī logu, ziņojumu sarakstu un īsinājumtaustiņus. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu."
+      "changes_much": "Pārkārto arī logu, ziņojumu sarakstu un īsinājumtaustiņus. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu.",
+      "custom_tokens": {
+        "title": "Pielāgot krāsas",
+        "description": "Mainiet atsevišķas aktīvā motīva krāsas.",
+        "reset_all": "Atiestatīt visu",
+        "reset_one": "Atiestatīt krāsu",
+        "reset_variant": "Atiestatīt krāsas ({mode})",
+        "groups": {
+          "accent": "Izcēlums",
+          "surfaces": "Virsmas",
+          "text": "Teksts",
+          "status": "Apmales un statuss"
+        },
+        "tokens": {
+          "primary": "Galvenā izcēluma krāsa",
+          "selection": "Atlase",
+          "unread": "Nelasīto vēstuļu indikators",
+          "background": "Fons",
+          "sidebar": "Sānjosla",
+          "card": "Kartītes un izvēlnes",
+          "foreground": "Pamatteksts",
+          "muted_foreground": "Papildteksts",
+          "border": "Apmales",
+          "input": "Lauku apmales",
+          "destructive": "Kļūda",
+          "success": "Izdevās",
+          "warning": "Brīdinājums",
+          "info": "Informācija"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Lietotnes",
@@ -2735,6 +2772,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "Ja iepriekš saglabājāt sarakstu, saglabājiet to vēlreiz.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3105,7 +3143,6 @@
       "error_rename": "Neizdevās pārdēvēt mapi",
       "error_delete": "Neizdevās izdzēst mapi",
       "error_role": "Neizdevās atjaunināt mapes lomu",
-      "error_delete_has_children": "Nevar dzēst mapi: tajā joprojām ir apakšmapes. Vispirms tās dzēsiet vai pārvietojiet.",
       "error_delete_has_email": "Nevar dzēst mapi: tajā joprojām ir e-pasti. Vispirms tos pārvietojiet vai dzēsiet.",
       "hide_unsubscribed": {
         "label": "Paslēpt neabonētās mapes",
@@ -4454,7 +4491,6 @@
     "toast_error_empty_all_partial": "Atkritne iztukšota, bet dažiem kontiem neizdevās",
     "toast_error_empty_all": "Neizdevās iztukšot atkritni",
     "delete_confirm_title": "Dzēst mapi",
-    "delete_confirm_message": "Neatgriezeniski dzēst mapi \"{name}\"? Šo darbību nevar atsaukt.",
     "prompt_new_folder": "Ievadiet nosaukumu jaunajai mapei.",
     "toast_marked_read_count": "{count, plural, one {1 ziņa atzīmēta} other {# ziņas atzīmētas}} kā lasītas",
     "toast_already_read": "Nav nelasītu ziņu",
@@ -4467,9 +4503,20 @@
     "toast_error_create": "Neizdevās izveidot mapi",
     "toast_error_rename": "Neizdevās pārsaukt mapi",
     "toast_error_delete": "Neizdevās dzēst mapi",
-    "toast_error_delete_has_children": "Mapei ir apakšmapes. Vispirms noņemiet tās.",
-    "delete_with_contents_message": "Mapē “{name}” joprojām ir {count, plural, one {1 ziņa} other {# ziņas}}. Dzēst mapi un visas tās ziņas? To nevar atsaukt.",
-    "delete_with_contents_confirm": "Dzēst mapi un ziņas",
+    "trash_tree": "Pārvietot “{name}” ({contents}) uz atkritni?",
+    "delete_tree_forever": "Neatgriezeniski dzēst “{name}” ({contents})?",
+    "trash_tree_rules": "Pārvietot “{name}” ({contents}) uz atkritni un izslēgt {ruleCount, plural, =1 {filtra noteikumu} other {filtra noteikumus}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Tiks izslēgts filtra noteikums} other {Tiks izslēgti filtra noteikumi}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filtra noteikums} other {Filtra noteikumi}} {rules} {ruleCount, plural, =1 {paliks aktīvs} other {paliks aktīvi}}.",
+    "filters_unavailable": "Šeit nevar pārbaudīt filtrus.",
+    "empty_tree": "Neatgriezeniski iztukšot atkritni ({folders} un {messages})?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, zero {# mapju} one {# mape} other {# mapes}}",
+    "tree_changed": "Mapes saturs mainījās. Pārbaudiet to un mēģiniet vēlreiz.",
+    "move_unknown": "Neizdevās apstiprināt pārvietošanu. Pārbaudiet atkritni.",
+    "delete_incomplete": "Dzēšana nav pabeigta. Pārbaudiet atlikušās mapes.",
+    "filters_off": "Daži filtri var būt izslēgti. Pārbaudiet filtrus.",
+    "folder_restored": "Mape atjaunota. Pārbaudiet, kuri filtra noteikumi joprojām ir izslēgti.",
     "placeholder_folder_name": "Mapes nosaukums",
     "create": "Izveidot",
     "rename_confirm": "Pārsaukt",
@@ -6608,6 +6655,11 @@
     "images_dropped": "{count, plural, one {# attēlu neizdevās ielādēt, un tas tika izlaists.} other {# attēlus neizdevās ielādēt, un tie tika izlaisti.}}",
     "too_large_to_sync": "Šī veidne ir lielāka par 8 KB, ko serveris glabā vienai veidnei, tāpēc tā paliks tikai šajā pārlūkā."
   },
+  "color_picker": {
+    "hue": "Tonis",
+    "saturation": "Piesātinājums",
+    "brightness": "Spilgtums"
+  },
   "flag_colors": {
     "menu": "Zvaigznītes krāsa",
     "red": "Sarkana",
@@ -7259,6 +7311,7 @@
       "error_signature_unchecked": "Šī spraudņa parakstu neizdevās pārbaudīt. Tas atkal darbosies nākamreiz, kad atvērsiet lietotni, tiklīdz pārbaude darbosies.",
       "error_signing_key_gone": "Serveris vairs nenorāda atslēgu, ar kuru šis spraudnis tika parakstīts, tāpēc tas nedarbojas. Jūsu administrators var to noņemt un instalēt no jauna.",
       "error_signing_key_changed": "Servera parakstīšanas atslēga ir mainījusies. Šis spraudnis atkal startēs, tiklīdz jūsu administrators to būs parakstījis.",
+      "error_signing_key_not_pinned": "Serveris paraksta spraudņus ar atslēgu, kurai šis tīmekļa pasts neuzticas, tāpēc spraudnis paliek izslēgts. Sazinieties ar administratoru.",
       "accounts_heading": "Savienotie konti",
       "account_waiting": "{label} serverī {host} (pierakstīšanās nav pabeigta)",
       "forward_heading": "Pārsūta pastu uz",
@@ -7267,6 +7320,7 @@
       "forward_remove_label": "Pārtraukt pārsūtīšanu uz {address}",
       "disconnect": "Atvienot",
       "disconnect_failed": "Neizdevās atvienot {label}",
+      "connect_again": "Ja iepriekš šeit pievienojāt kontus, pievienojiet tos vēlreiz.",
       "install_needs_version": "Šim spraudnim vajag Bulwark {required} vai jaunāku. Šis ir Bulwark {current}: lūdziet administratoram to atjaunināt vai instalējiet vecāku spraudņa versiju.",
       "install_storage": "Šī pārlūkprogramma nevarēja saglabāt spraudni ({details}). Atbrīvojiet vietu vai atļaujiet šai vietnei glabāt datus un mēģiniet vēlreiz.",
       "toast_updated": "{name} atjaunināts uz {version}",
@@ -8350,6 +8404,22 @@
       "saved": "Jūsu vārds ir saglabāts.",
       "error": "Jūsu vārdu neizdevās saglabāt. Mēģiniet vēlreiz."
     },
+    "your_picture": {
+      "label": "Jūsu attēls",
+      "description": "Tiek saglabāts jūsu kontaktkartītē.",
+      "change": "Mainīt",
+      "remove": "Noņemt",
+      "saved": "Jūsu attēls ir saglabāts.",
+      "removed": "Jūsu attēls tika noņemts.",
+      "save_error": "Neizdevās saglabāt jūsu attēlu. Mēģiniet vēlreiz.",
+      "remove_error": "Neizdevās noņemt jūsu attēlu. Mēģiniet vēlreiz.",
+      "not_writable": "Nav rakstāmas personīgās adrešu grāmatas.",
+      "offline": "Nav pieejams bezsaistē.",
+      "load_failed": "Neizdevās ielādēt kontaktus.",
+      "loading": "Ielādē kontaktus…",
+      "change_aria": "Mainīt attēlu",
+      "remove_aria": "Noņemt attēlu"
+    },
     "addresses": {
       "description": "Adreses, no kurām varat sūtīt, katrai savs vārds un paraksts.",
       "title": "Adreses un paraksti",
@@ -8384,12 +8454,15 @@
       "use_label": "Paraksts",
       "own": "Savs paraksts",
       "same_as": "Tāds pats kā {address}",
-      "shared_note": "Izmanto adreses {address} parakstu. Rediģējiet to tur."
+      "shared_note": "Izmanto adreses {address} parakstu. Rediģējiet to tur.",
+      "embed_images_label": "Iegult attēlus nosūtītajos ziņojumos",
+      "embed_images_hint": "Paraksta https attēli tiek lejupielādēti un pievienoti katram no tīmekļa pasta nosūtītajam ziņojumam, tāpēc tie redzami arī tad, ja adresāts bloķē ārējo saturu."
     },
     "search": {
       "addresses": "identitāte identitātes aizstājvārds sūtītājs sūtītāja adrese no adrese identity alias sender",
       "signatures": "paraksts e-pasta paraksts kājene identitāte sūtītājs no adrese signature",
-      "your_name": "parādāmais vārds pilns vārds sūtītāja vārds display name"
+      "your_name": "parādāmais vārds pilns vārds sūtītāja vārds display name",
+      "your_picture": "avatārs foto attēls profila bilde portrets"
     }
   },
   "desktop_sign_in": {

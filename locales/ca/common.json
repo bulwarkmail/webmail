@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "Cancel·la la pujada",
     "upload_failed": "No s'ha pogut pujar {filename}",
+    "signature_images_offline_signed": "Les imatges de la signatura es mantenen com a enllaços als missatges signats o xifrats sense connexió.",
+    "signature_images_not_embedded": "{count, plural, one {No s'ha pogut incrustar una imatge de la signatura i s'ha enviat com a enllaç} other {No s'han pogut incrustar # imatges de la signatura i s'han enviat com a enllaços}}",
     "attachment_too_large": "«{name}» supera la mida que permet el servidor ({max} per fitxer)",
     "attachments_total_too_large": "Els adjunts superarien el límit del servidor de {max} per missatge",
     "drop_files": "Deixeu anar els fitxers per adjuntar-los",
@@ -1871,6 +1873,12 @@
       "admin_enforced": "Imposat per l'administrador",
       "show_all": "Mostra els {count} temes",
       "show_fewer": "Mostra'n menys",
+      "more": "Més temes",
+      "more_browse": "Explora els temes",
+      "more_open": "Obre el mercat",
+      "more_ask": "Demaneu al vostre administrador que n'afegeixi més",
+      "moved": "{name} ara és al directori d'extensions. Tornarà quan el vostre administrador l'afegeixi.",
+      "moved_admin": "{name} ara és al directori d'extensions. Tornarà quan l'instal·leu.",
       "changes": "També canvia {parts}. La vostra configuració torna quan trieu un altre tema.",
       "part": {
         "tabs": "les pestanyes",
@@ -1881,7 +1889,36 @@
         "writing": "la redacció",
         "keys": "les dreceres de teclat"
       },
-      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema."
+      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema.",
+      "custom_tokens": {
+        "title": "Personalitza els colors",
+        "description": "Canvia colors concrets del tema actiu.",
+        "reset_all": "Restableix-ho tot",
+        "reset_one": "Restableix el color",
+        "reset_variant": "Restableix els colors ({mode})",
+        "groups": {
+          "accent": "Ressaltat",
+          "surfaces": "Superfícies",
+          "text": "Text",
+          "status": "Vores i estat"
+        },
+        "tokens": {
+          "primary": "Color de ressaltat principal",
+          "selection": "Selecció",
+          "unread": "Indicador de missatges no llegits",
+          "background": "Fons",
+          "sidebar": "Barra lateral",
+          "card": "Targetes i menús",
+          "foreground": "Text principal",
+          "muted_foreground": "Text secundari",
+          "border": "Vores",
+          "input": "Vores dels camps",
+          "destructive": "Error",
+          "success": "Èxit",
+          "warning": "Avís",
+          "info": "Informació"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicacions",
@@ -2739,6 +2776,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "Si abans ja n'havíeu desat una, torneu-la a desar.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3112,7 +3150,6 @@
       "error_create": "No s'ha pogut crear la carpeta",
       "error_rename": "No s'ha pogut canviar el nom de la carpeta",
       "error_delete": "No s'ha pogut suprimir la carpeta",
-      "error_delete_has_children": "No es pot suprimir la carpeta: encara conté subcarpetes. Suprimiu-les o moveu-les primer.",
       "error_delete_has_email": "No es pot suprimir la carpeta: encara conté correus. Moveu-los o suprimiu-los primer.",
       "error_role": "No s'ha pogut actualitzar el rol de la carpeta",
       "hide_unsubscribed": {
@@ -4455,7 +4492,6 @@
     "toast_error_empty_all_partial": "S’ha buidat la paperera, però alguns comptes han fallat",
     "toast_error_empty_all": "No s’ha pogut buidar la paperera",
     "delete_confirm_title": "Suprimeix la carpeta",
-    "delete_confirm_message": "Voleu suprimir definitivament la carpeta «{name}»? Aquesta acció no es pot desfer.",
     "prompt_new_folder": "Introduïu un nom per a la carpeta nova.",
     "placeholder_folder_name": "Nom de la carpeta",
     "create": "Crea",
@@ -4471,9 +4507,20 @@
     "toast_error_create": "No s'ha pogut crear la carpeta",
     "toast_error_rename": "No s'ha pogut canviar el nom de la carpeta",
     "toast_error_delete": "No s'ha pogut suprimir la carpeta",
-    "toast_error_delete_has_children": "La carpeta té subcarpetes. Elimineu-les primer.",
-    "delete_with_contents_message": "La carpeta \"{name}\" encara conté {count, plural, one {1 missatge} other {# missatges}}. Vols suprimir la carpeta i tots els seus missatges? No es pot desfer.",
-    "delete_with_contents_confirm": "Suprimeix la carpeta i els missatges",
+    "trash_tree": "Vols moure «{name}» ({contents}) a la paperera?",
+    "delete_tree_forever": "Vols suprimir «{name}» ({contents}) definitivament?",
+    "trash_tree_rules": "Vols moure «{name}» ({contents}) a la paperera i desactivar {ruleCount, plural, =1 {la regla de filtre} other {les regles de filtre}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Es desactivarà la regla de filtre} other {Es desactivaran les regles de filtre}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {La regla de filtre} other {Les regles de filtre}} {rules} {ruleCount, plural, =1 {continuarà activa} other {continuaran actives}}.",
+    "filters_unavailable": "Aquí no es poden comprovar els filtres.",
+    "empty_tree": "Vols suprimir definitivament {folders} i {messages} de la paperera?",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# carpeta} other {# carpetes}}",
+    "tree_changed": "El contingut de la carpeta ha canviat. Revisa’l i torna-ho a provar.",
+    "move_unknown": "No s’ha pogut confirmar el trasllat. Revisa la paperera.",
+    "delete_incomplete": "La supressió no s’ha completat. Revisa quines carpetes queden.",
+    "filters_off": "Pot ser que alguns filtres encara estiguin desactivats. Revisa els filtres.",
+    "folder_restored": "Carpeta restaurada. Revisa quines regles de filtre encara estan desactivades.",
     "hide_folder": "Amaga de la barra lateral",
     "change_shared_account_icon": "Canvia la icona o la imatge…",
     "mark_all_confirm": "Voleu marcar tots els missatges no llegits del vostre compte personal com a llegits? No es pot desfer.",
@@ -6015,6 +6062,11 @@
     "images_dropped": "{count, plural, one {No s'ha pogut carregar una imatge i s'ha deixat fora.} other {No s'han pogut carregar # imatges i s'han deixat fora.}}",
     "too_large_to_sync": "Aquesta plantilla supera els 8 kB que el servidor desa per plantilla, així que només es quedarà en aquest navegador."
   },
+  "color_picker": {
+    "hue": "To",
+    "saturation": "Saturació",
+    "brightness": "Brillantor"
+  },
   "flag_colors": {
     "menu": "Color de l'estrella",
     "red": "Vermell",
@@ -7260,6 +7312,7 @@
       "error_signature_unchecked": "No s'ha pogut comprovar la signatura d'aquest connector. Tornarà a funcionar la propera vegada que obriu l'aplicació, quan la comprovació funcioni.",
       "error_signing_key_gone": "El servidor ja no inclou la clau amb què es va signar aquest connector, per això no s'executa. El vostre administrador pot treure'l i tornar-lo a instal·lar.",
       "error_signing_key_changed": "La clau de signatura del servidor ha canviat. Aquest connector es tornarà a iniciar quan el vostre administrador l'hagi signat.",
+      "error_signing_key_not_pinned": "El servidor signa els connectors amb una clau en què aquest webmail no confia, així que el connector continua desactivat. Consulteu l'administrador.",
       "accounts_heading": "Comptes connectats",
       "account_waiting": "{label} a {host} (inici de sessió sense acabar)",
       "forward_heading": "Reenvia el correu a",
@@ -7268,6 +7321,7 @@
       "forward_remove_label": "Deixa de reenviar a {address}",
       "disconnect": "Desconnecta",
       "disconnect_failed": "No s'ha pogut desconnectar {label}",
+      "connect_again": "Si abans ja hi havíeu connectat comptes, torneu-los a connectar.",
       "install_needs_version": "Aquest connector necessita Bulwark {required} o posterior. Aquest és Bulwark {current}: demaneu a l'administrador que l'actualitzi o instal·leu una versió anterior del connector.",
       "install_storage": "Aquest navegador no ha pogut desar el connector ({details}). Allibereu espai o permeteu que aquest lloc desi dades i torneu-ho a provar.",
       "toast_updated": "{name} s'ha actualitzat a {version}",
@@ -8351,6 +8405,22 @@
       "saved": "S'ha desat el vostre nom.",
       "error": "No s'ha pogut desar el vostre nom. Torneu-ho a provar."
     },
+    "your_picture": {
+      "label": "La vostra imatge",
+      "description": "Es desa a la vostra targeta de contacte.",
+      "change": "Canvia",
+      "remove": "Elimina",
+      "saved": "S’ha desat la vostra imatge.",
+      "removed": "S’ha eliminat la vostra imatge.",
+      "save_error": "No s’ha pogut desar la vostra imatge. Torneu-ho a provar.",
+      "remove_error": "No s’ha pogut eliminar la vostra imatge. Torneu-ho a provar.",
+      "not_writable": "No hi ha cap llibreta d’adreces personal on es pugui escriure.",
+      "offline": "No disponible fora de línia.",
+      "load_failed": "No s’han pogut carregar els contactes.",
+      "loading": "S’estan carregant els contactes…",
+      "change_aria": "Canvia la imatge",
+      "remove_aria": "Suprimeix la imatge"
+    },
     "addresses": {
       "description": "Les adreces des de les quals podeu enviar, cadascuna amb el seu nom i la seva signatura.",
       "title": "Adreces i signatures",
@@ -8385,12 +8455,15 @@
       "use_label": "Signatura",
       "own": "La seva pròpia signatura",
       "same_as": "La mateixa que {address}",
-      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà."
+      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà.",
+      "embed_images_label": "Incrusta les imatges als missatges enviats",
+      "embed_images_hint": "Les imatges https de la signatura es baixen i s'adjunten a cada missatge enviat des del correu web, de manera que es veuen fins i tot quan el destinatari bloqueja el contingut extern."
     },
     "search": {
       "addresses": "identitat identitats àlies remitent adreça del remitent adreça de identity alias sender",
       "signatures": "signatura signatura de correu peu identitat remitent adreça de signature",
-      "your_name": "nom visible nom complet nom del remitent display name"
+      "your_name": "nom visible nom complet nom del remitent display name",
+      "your_picture": "avatar foto imatge retrat perfil"
     }
   },
   "desktop_sign_in": {

@@ -143,7 +143,8 @@ export function MailboxTreeRows({
   const { baseDepth = 0 } = props;
   // Its questions too: they take the folder's row (useRowAsk in the sidebar).
   const ask = useMailAsk();
-  const asks = (id: string) => ask?.askingAt === folderPlace(id) && !!props.onContextMenu && !props.isCollapsed;
+  const place = (id: string) => folderPlace(id, props.dragAccountId);
+  const asks = (id: string) => ask?.askingAt === place(id) && (!!props.onContextMenu || !!props.dragAccountId) && !props.isCollapsed;
   return <>
     {rows.slice(0, visibleCount).map(({ node, alias, root, after }, index) => {
       const row = (
@@ -161,7 +162,7 @@ export function MailboxTreeRows({
       <Fragment key={node.id}>
         {naming?.request.kind === 'rename' && index === namedIndex
           ? <FolderNameField naming={naming} depth={node.depth + baseDepth} />
-          : ask && asks(node.id) ? ask.place(folderPlace(node.id), row) : row}
+          : ask && asks(node.id) ? ask.place(place(node.id), row) : row}
         {naming?.request.kind === 'create' && index === namedIndex && <FolderNameField naming={naming} depth={node.depth + baseDepth + 1} />}
         {after.map((item, index) => <Fragment key={index}>{item}</Fragment>)}
       </Fragment>
@@ -383,7 +384,7 @@ function MailboxTreeItemRow({
         testRole={node.role}
         testName={node.name}
         testMailboxId={node.id}
-        testLoginId={rowLoginId}
+        testLoginId={rowLoginId ?? dragAccountId ?? undefined}
         testShared={node.isShared}
         depth={node.depth + baseDepth}
         isSelected={isSelected}
@@ -408,7 +409,8 @@ function MailboxTreeItemRow({
         isValidDropTarget={(isValidDropTarget && !pickOnly) || (folderDragOver && canReceiveFolderDrop)}
         onContextMenu={isVirtualNode ? undefined
           : onContextMenu ? (e) => onContextMenu(e, node)
-          : tabDrag && dragAccountId && openTabMenu ? (e) => openTabMenu(e, folderRef)
+          : dragAccountId && !pickOnly && openTabMenu && (tabDrag || (!node.role && node.myRights?.mayDelete))
+            ? (e) => openTabMenu(e, folderRef, !node.role && !!node.myRights?.mayDelete)
           : undefined}
         muted={muted}
         subfolderUnread={hasChildren && (isCollapsed || !isExpanded) ? subtreeUnread(node) : 0}

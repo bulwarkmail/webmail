@@ -1370,6 +1370,8 @@
     },
     "upload_cancel": "Cancelar envio",
     "upload_failed": "Falha ao enviar {filename}",
+    "signature_images_offline_signed": "As imagens da assinatura mantêm-se como ligações nas mensagens assinadas ou cifradas sem ligação à Internet.",
+    "signature_images_not_embedded": "{count, plural, one {Não foi possível incorporar uma imagem da assinatura, que foi enviada como ligação} other {Não foi possível incorporar # imagens da assinatura, que foram enviadas como ligações}}",
     "attachment_too_large": "\"{name}\" é maior do que o servidor permite ({max} por arquivo)",
     "attachments_total_too_large": "Os anexos excederiam o limite do servidor de {max} por mensagem",
     "send_failed": "Falha ao enviar o e-mail",
@@ -1871,6 +1873,12 @@
       "admin_enforced": "Imposto pelo administrador",
       "show_all": "Mostrar todos os {count} temas",
       "show_fewer": "Mostrar menos",
+      "more": "Mais temas",
+      "more_browse": "Explorar temas",
+      "more_open": "Abrir o marketplace",
+      "more_ask": "Peça ao seu administrador para adicionar mais",
+      "moved": "O tema {name} está agora no diretório de extensões. Volta assim que o seu administrador o adicionar.",
+      "moved_admin": "O tema {name} está agora no diretório de extensões. Volta assim que o instalar.",
       "changes": "Também altera {parts}. Suas próprias configurações voltam quando você escolhe outro tema.",
       "part": {
         "tabs": "as abas",
@@ -1881,7 +1889,36 @@
         "writing": "a escrita",
         "keys": "os atalhos do teclado"
       },
-      "changes_much": "Também reorganiza a janela, a lista de mensagens e os atalhos do teclado. Suas próprias configurações voltam quando você escolhe outro tema."
+      "changes_much": "Também reorganiza a janela, a lista de mensagens e os atalhos do teclado. Suas próprias configurações voltam quando você escolhe outro tema.",
+      "custom_tokens": {
+        "title": "Personalizar cores",
+        "description": "Substitua tokens de cor individuais do tema ativo.",
+        "reset_all": "Redefinir tudo",
+        "reset_one": "Redefinir cor",
+        "reset_variant": "Redefinir cores ({mode})",
+        "groups": {
+          "accent": "Destaque",
+          "surfaces": "Superfícies",
+          "text": "Texto",
+          "status": "Bordas e estado"
+        },
+        "tokens": {
+          "primary": "Cor principal",
+          "selection": "Seleção",
+          "unread": "Indicador de não lido",
+          "background": "Fundo",
+          "sidebar": "Barra lateral",
+          "card": "Cartões e menus",
+          "foreground": "Texto principal",
+          "muted_foreground": "Texto secundário",
+          "border": "Bordas",
+          "input": "Bordas de campos",
+          "destructive": "Erro",
+          "success": "Sucesso",
+          "warning": "Aviso",
+          "info": "Informação"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicativos",
@@ -2739,6 +2776,7 @@
         "signed_in": "Conectado a {count, plural, one {# conta} other {# contas}} com a senha salva.",
         "sign_in_failed": "{count, plural, one {# senha salva foi recusada} other {# senhas salvas foram recusadas}}: entre nessas contas pela lista de contas.",
         "deleted": "Lista salva excluída.",
+        "save_again": "Se você já tinha salvado uma, salve-a novamente.",
         "prompt_title": "Restaurar suas outras contas?",
         "prompt_description": "Há uma lista de contas salva para {account}. Digite a senha do backup para adicioná-las a este navegador ou faça isso mais tarde nas Configurações.",
         "prompt_not_now": "Agora não",
@@ -3108,7 +3146,6 @@
       "error_create": "Falha ao criar a pasta",
       "error_rename": "Falha ao renomear a pasta",
       "error_delete": "Falha ao excluir a pasta",
-      "error_delete_has_children": "Não é possível excluir a pasta: ela ainda contém subpastas. Exclua ou mova-as primeiro.",
       "error_delete_has_email": "Não é possível excluir a pasta: ela ainda contém e-mails. Mova ou exclua-os primeiro.",
       "error_role": "Não foi possível alterar a função da pasta",
       "hide_unsubscribed": {
@@ -4458,7 +4495,6 @@
     "toast_error_empty_all_partial": "Lixeira esvaziada, mas algumas contas falharam",
     "toast_error_empty_all": "Falha ao esvaziar a lixeira",
     "delete_confirm_title": "Excluir pasta",
-    "delete_confirm_message": "Excluir permanentemente a pasta \"{name}\"? Esta ação não pode ser desfeita.",
     "prompt_new_folder": "Digite um nome para a nova pasta.",
     "toast_marked_read_count": "{count, plural, one {1 mensagem marcada como lida} other {# mensagens marcadas como lidas}}",
     "toast_already_read": "Nenhuma mensagem não lida",
@@ -4471,9 +4507,20 @@
     "toast_error_create": "Falha ao criar a pasta",
     "toast_error_rename": "Falha ao renomear a pasta",
     "toast_error_delete": "Falha ao excluir a pasta",
-    "toast_error_delete_has_children": "A pasta contém subpastas. Remova-as primeiro.",
-    "delete_with_contents_message": "A pasta \"{name}\" ainda contém {count, plural, one {1 mensagem} other {# mensagens}}. Excluir a pasta e todas as suas mensagens? Esta ação não pode ser desfeita.",
-    "delete_with_contents_confirm": "Excluir pasta e mensagens",
+    "trash_tree": "Mover “{name}” ({contents}) para a Lixeira?",
+    "delete_tree_forever": "Excluir “{name}” ({contents}) permanentemente?",
+    "trash_tree_rules": "Mover “{name}” ({contents}) para a Lixeira e desativar {ruleCount, plural, =1 {a regra de filtro} other {as regras de filtro}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {A regra de filtro} other {As regras de filtro}} {rules} {ruleCount, plural, =1 {será desativada} other {serão desativadas}}.",
+    "readonly_rules": "{ruleCount, plural, =1 {A regra de filtro} other {As regras de filtro}} {rules} {ruleCount, plural, =1 {continuará ativa} other {continuarão ativas}}.",
+    "filters_unavailable": "Não é possível verificar os filtros aqui.",
+    "empty_tree": "Excluir permanentemente {folders} e {messages} da Lixeira?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# pasta} other {# pastas}}",
+    "tree_changed": "O conteúdo da pasta mudou. Confira e tente novamente.",
+    "move_unknown": "Não foi possível confirmar a movimentação. Verifique a Lixeira.",
+    "delete_incomplete": "A exclusão não foi concluída. Confira as pastas restantes.",
+    "filters_off": "Alguns filtros podem continuar desativados. Confira os filtros.",
+    "folder_restored": "Pasta restaurada. Confira quais regras de filtro continuam desativadas.",
     "placeholder_folder_name": "Nome da pasta",
     "create": "Criar",
     "rename_confirm": "Renomear",
@@ -6612,6 +6659,11 @@
     "images_dropped": "{count, plural, one {Não foi possível carregar uma imagem, que foi deixada de fora.} other {Não foi possível carregar # imagens, que foram deixadas de fora.}}",
     "too_large_to_sync": "Este modelo ultrapassa os 8 KB que o servidor armazena por modelo, por isso fica só neste navegador."
   },
+  "color_picker": {
+    "hue": "Matiz",
+    "saturation": "Saturação",
+    "brightness": "Brilho"
+  },
   "flag_colors": {
     "menu": "Cor da estrela",
     "red": "Vermelho",
@@ -7263,6 +7315,7 @@
       "error_signature_unchecked": "Não foi possível verificar a assinatura deste plugin. Ele volta a funcionar na próxima vez que o app for aberto, assim que a verificação funcionar.",
       "error_signing_key_gone": "O servidor não lista mais a chave com que este plugin foi assinado, por isso ele não é executado. Seu administrador pode removê-lo e instalá-lo de novo.",
       "error_signing_key_changed": "A chave de assinatura do servidor mudou. Este plugin volta a iniciar assim que seu administrador o tiver assinado.",
+      "error_signing_key_not_pinned": "O servidor assina os plugins com uma chave em que este webmail não confia, por isso o plugin fica desativado. Fale com o administrador.",
       "accounts_heading": "Contas conectadas",
       "account_waiting": "{label} em {host} (login não concluído)",
       "forward_heading": "Encaminha e-mails para",
@@ -7271,6 +7324,7 @@
       "forward_remove_label": "Parar de encaminhar para {address}",
       "disconnect": "Desconectar",
       "disconnect_failed": "Não foi possível desconectar {label}",
+      "connect_again": "Se você já tinha conectado contas aqui, conecte-as novamente.",
       "install_needs_version": "Este plugin precisa do Bulwark {required} ou mais recente. Este é o Bulwark {current}: peça ao administrador para o atualizar ou instale uma versão mais antiga do plugin.",
       "install_storage": "Este navegador não conseguiu guardar o plugin ({details}). Liberte espaço ou permita que este site guarde dados e tente novamente.",
       "toast_updated": "{name} atualizado para {version}",
@@ -8354,6 +8408,22 @@
       "saved": "Seu nome foi salvo.",
       "error": "Não foi possível salvar seu nome. Tente novamente."
     },
+    "your_picture": {
+      "label": "Sua foto",
+      "description": "Salvo no seu cartão de contato.",
+      "change": "Alterar",
+      "remove": "Remover",
+      "saved": "Sua foto foi salva.",
+      "removed": "Sua foto foi removida.",
+      "save_error": "Não foi possível salvar sua foto. Tente novamente.",
+      "remove_error": "Não foi possível remover sua foto. Tente novamente.",
+      "not_writable": "Nenhum catálogo de endereços pessoal gravável.",
+      "offline": "Indisponível offline.",
+      "load_failed": "Não foi possível carregar os contatos.",
+      "loading": "Carregando contatos…",
+      "change_aria": "Alterar imagem",
+      "remove_aria": "Remover imagem"
+    },
     "addresses": {
       "description": "Os endereços a partir dos quais você pode enviar, cada um com seu próprio nome e assinatura.",
       "title": "Endereços e assinaturas",
@@ -8388,12 +8458,15 @@
       "use_label": "Assinatura",
       "own": "A sua própria assinatura",
       "same_as": "A mesma de {address}",
-      "shared_note": "Usa a assinatura de {address}. Edite-a lá."
+      "shared_note": "Usa a assinatura de {address}. Edite-a lá.",
+      "embed_images_label": "Incorporar as imagens nas mensagens enviadas",
+      "embed_images_hint": "As imagens https da assinatura são transferidas e anexadas a cada mensagem enviada a partir do webmail, para que apareçam mesmo quando o destinatário bloqueia conteúdo externo."
     },
     "search": {
       "addresses": "identidade identidades alias remetente endereço do remetente endereço de envio identity sender",
       "signatures": "assinatura assinatura de e-mail rodapé identidade remetente endereço de envio signature",
-      "your_name": "nome de exibição nome completo nome do remetente display name"
+      "your_name": "nome de exibição nome completo nome do remetente display name",
+      "your_picture": "avatar foto imagem retrato foto de perfil"
     }
   },
   "desktop_sign_in": {

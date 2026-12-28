@@ -112,7 +112,7 @@ function serverMailboxes(mailboxes: Mailbox[]): Mailbox[] {
 }
 
 /** Whether `client` may read and write the Sieve script of `accountId`. */
-function accountSupportsSieve(client: IJMAPClient, accountId: string): boolean {
+export function accountSupportsSieve(client: IJMAPClient, accountId: string): boolean {
   if (typeof client.supportsSieve !== 'function' || !client.supportsSieve()) return false;
   if (accountId === client.getSieveAccountId()) return true;
   const accounts = typeof client.getSieveAccounts === 'function' ? client.getSieveAccounts() : null;

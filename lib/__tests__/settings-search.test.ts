@@ -311,6 +311,14 @@ describe('settings search: addresses, signatures and your name', () => {
     expect(everywhereIn(en, 'display name')).toContain('account: Your name');
   });
 
+  it('finds "Your picture" only while contacts are available, not via unconditional account keywords', () => {
+    for (const word of ['avatar', 'picture', 'photo', 'portrait']) {
+      expect(matchesAllWords(tabKeywords.account, word), word).toBe(false);
+      expect(everywhere(word, (when) => when !== 'contacts'), word).not.toContain('account: Your picture');
+      expect(everywhere(word), word).toContain('account: Your picture');
+    }
+  });
+
   it('finds them in German too', () => {
     expect(everywhereIn(de, 'Absender')).toContain('account: Signatur');
     expect(everywhereIn(de, 'Identität')).toContain('account: Adressen und Signaturen');

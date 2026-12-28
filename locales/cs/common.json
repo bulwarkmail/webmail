@@ -1370,6 +1370,8 @@
     },
     "upload_cancel": "Zrušit nahrávání",
     "upload_failed": "Soubor {filename} se nepodařilo nahrát",
+    "signature_images_offline_signed": "Ve zprávách podepsaných nebo zašifrovaných offline zůstanou obrázky podpisu jako odkazy.",
+    "signature_images_not_embedded": "{count, plural, one {Obrázek podpisu se nepodařilo vložit a byl odeslán jako odkaz} other {# obrázků podpisu se nepodařilo vložit a byly odeslány jako odkazy}}",
     "attachment_too_large": "„{name}“ je větší, než server povoluje ({max} na soubor)",
     "attachments_total_too_large": "Přílohy by překročily limit serveru {max} na zprávu",
     "drop_files": "Přetáhněte soubory sem a připojte je",
@@ -1868,6 +1870,12 @@
       "admin_enforced": "Vynuceno správcem",
       "show_all": "Zobrazit všechny motivy ({count})",
       "show_fewer": "Zobrazit méně",
+      "more": "Další motivy",
+      "more_browse": "Procházet motivy",
+      "more_open": "Otevřít katalog",
+      "more_ask": "Požádejte správce, aby přidal další",
+      "moved": "Motiv {name} je teď v katalogu rozšíření. Vrátí se, jakmile ho správce přidá.",
+      "moved_admin": "Motiv {name} je teď v katalogu rozšíření. Vrátí se, jakmile ho nainstalujete.",
       "changes": "Mění také {parts}. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv.",
       "part": {
         "tabs": "karty",
@@ -1878,7 +1886,36 @@
         "writing": "psaní",
         "keys": "klávesové zkratky"
       },
-      "changes_much": "Také nově uspořádá okno, seznam zpráv a klávesové zkratky. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv."
+      "changes_much": "Také nově uspořádá okno, seznam zpráv a klávesové zkratky. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv.",
+      "custom_tokens": {
+        "title": "Přizpůsobit barvy",
+        "description": "Změňte jednotlivé barvy aktivního motivu.",
+        "reset_all": "Obnovit vše",
+        "reset_one": "Obnovit barvu",
+        "reset_variant": "Obnovit barvy ({mode})",
+        "groups": {
+          "accent": "Zvýraznění",
+          "surfaces": "Plochy",
+          "text": "Text",
+          "status": "Ohraničení a stav"
+        },
+        "tokens": {
+          "primary": "Hlavní barva zvýraznění",
+          "selection": "Výběr",
+          "unread": "Označení nepřečtených zpráv",
+          "background": "Pozadí",
+          "sidebar": "Postranní panel",
+          "card": "Karty a nabídky",
+          "foreground": "Hlavní text",
+          "muted_foreground": "Vedlejší text",
+          "border": "Ohraničení",
+          "input": "Ohraničení polí",
+          "destructive": "Chyba",
+          "success": "Úspěch",
+          "warning": "Varování",
+          "info": "Informace"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikace",
@@ -2736,6 +2773,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "Pokud jste si už dříve seznam uložili, uložte ho znovu.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3105,7 +3143,6 @@
       "error_create": "Složku se nepodařilo vytvořit",
       "error_rename": "Složku se nepodařilo přejmenovat",
       "error_delete": "Složku se nepodařilo odstranit",
-      "error_delete_has_children": "Složku nelze odstranit: stále obsahuje podsložky. Nejprve je odstraňte nebo přesuňte.",
       "error_delete_has_email": "Složku nelze odstranit: stále obsahuje zprávy. Nejprve je přesuňte nebo odstraňte.",
       "error_role": "Roli složky se nepodařilo aktualizovat",
       "hide_unsubscribed": {
@@ -4455,7 +4492,6 @@
     "toast_error_empty_all_partial": "Koš byl vyprázdněn, ale u některých účtů se to nezdařilo",
     "toast_error_empty_all": "Vyprázdnění koše se nezdařilo",
     "delete_confirm_title": "Smazat složku",
-    "delete_confirm_message": "Trvale smazat složku \"{name}\"? Tuto akci nelze vrátit.",
     "prompt_new_folder": "Zadejte název nové složky.",
     "placeholder_folder_name": "Název složky",
     "create": "Vytvořit",
@@ -4471,9 +4507,20 @@
     "toast_error_create": "Nepodařilo se vytvořit složku",
     "toast_error_rename": "Nepodařilo se přejmenovat složku",
     "toast_error_delete": "Nepodařilo se smazat složku",
-    "toast_error_delete_has_children": "Složka obsahuje podsložky. Nejprve je odstraňte.",
-    "delete_with_contents_message": "Složka „{name}“ stále obsahuje {count, plural, one {1 zprávu} few {# zprávy} other {# zpráv}}. Smazat složku i všechny její zprávy? Tuto akci nelze vrátit.",
-    "delete_with_contents_confirm": "Smazat složku i zprávy",
+    "trash_tree": "Přesunout „{name}“ ({contents}) do koše?",
+    "delete_tree_forever": "Trvale odstranit „{name}“ ({contents})?",
+    "trash_tree_rules": "Přesunout „{name}“ ({contents}) do koše a vypnout {ruleCount, plural, =1 {pravidlo filtru} other {pravidla filtrů}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Vypne se pravidlo filtru} other {Vypnou se pravidla filtrů}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Pravidlo filtru} other {Pravidla filtrů}} {rules} {ruleCount, plural, =1 {zůstane aktivní} other {zůstanou aktivní}}.",
+    "filters_unavailable": "Zde nelze zkontrolovat filtry.",
+    "empty_tree": "Trvale smazat obsah koše ({folders} a {messages})?",
+    "quoted": "„{name}“",
+    "folder_count": "{count, plural, one {# složka} few {# složky} many {# složky} other {# složek}}",
+    "tree_changed": "Obsah složky se změnil. Zkontrolujte ho a zkuste to znovu.",
+    "move_unknown": "Přesun se nepodařilo potvrdit. Zkontrolujte koš.",
+    "delete_incomplete": "Mazání se nedokončilo. Zkontrolujte zbývající složky.",
+    "filters_off": "Některé filtry mohou být stále vypnuté. Zkontrolujte je.",
+    "folder_restored": "Složka byla obnovena. Zkontrolujte, která pravidla filtrů zůstala vypnutá.",
     "hide_folder": "Skrýt z postranního panelu",
     "change_shared_account_icon": "Změnit ikonu nebo obrázek…",
     "mark_all_confirm": "Označit všechny nepřečtené zprávy ve vašem osobním účtu jako přečtené? Nelze to vrátit zpět.",
@@ -6609,6 +6656,11 @@
     "images_dropped": "{count, plural, one {Jeden obrázek se nepodařilo načíst a byl vynechán.} few {# obrázky se nepodařilo načíst a byly vynechány.} other {# obrázků se nepodařilo načíst a byly vynechány.}}",
     "too_large_to_sync": "Tato šablona je větší než 8 KB, které server ukládá na jednu šablonu, takže zůstane jen v tomto prohlížeči."
   },
+  "color_picker": {
+    "hue": "Odstín",
+    "saturation": "Sytost",
+    "brightness": "Jas"
+  },
   "flag_colors": {
     "menu": "Barva hvězdičky",
     "red": "Červená",
@@ -7260,6 +7312,7 @@
       "error_signature_unchecked": "Podpis tohoto pluginu se nepodařilo ověřit. Znovu poběží, až příště otevřete aplikaci a ověření bude fungovat.",
       "error_signing_key_gone": "Server už neuvádí klíč, kterým byl tento plugin podepsán, takže neběží. Váš správce ho může odebrat a nainstalovat znovu.",
       "error_signing_key_changed": "Podpisový klíč serveru se změnil. Tento plugin se znovu spustí, jakmile ho váš správce podepíše.",
+      "error_signing_key_not_pinned": "Server podepisuje pluginy klíčem, kterému tento webmail nedůvěřuje, proto plugin zůstává vypnutý. Obraťte se na správce.",
       "accounts_heading": "Připojené účty",
       "account_waiting": "{label} na {host} (přihlášení nedokončeno)",
       "forward_heading": "Přeposílá poštu na",
@@ -7268,6 +7321,7 @@
       "forward_remove_label": "Přestat přeposílat na {address}",
       "disconnect": "Odpojit",
       "disconnect_failed": "{label} se nepodařilo odpojit",
+      "connect_again": "Pokud jste zde už dříve připojili účty, připojte je znovu.",
       "install_needs_version": "Tento plugin potřebuje Bulwark {required} nebo novější. Toto je Bulwark {current}: požádejte správce o aktualizaci, nebo nainstalujte starší verzi pluginu.",
       "install_storage": "Tento prohlížeč nemohl plugin uložit ({details}). Uvolněte místo na disku nebo povolte tomuto webu ukládat data a zkuste to znovu.",
       "toast_updated": "{name} aktualizován na {version}",
@@ -8351,6 +8405,22 @@
       "saved": "Vaše jméno je uloženo.",
       "error": "Vaše jméno se nepodařilo uložit. Zkuste to znovu."
     },
+    "your_picture": {
+      "label": "Vaše fotka",
+      "description": "Ukládá se na vaši vizitku kontaktu.",
+      "change": "Změnit",
+      "remove": "Odebrat",
+      "saved": "Vaše fotka byla uložena.",
+      "removed": "Vaše fotka byla odebrána.",
+      "save_error": "Vaši fotku se nepodařilo uložit. Zkuste to znovu.",
+      "remove_error": "Vaši fotku se nepodařilo odebrat. Zkuste to znovu.",
+      "not_writable": "Žádný osobní adresář pro zápis.",
+      "offline": "Nedostupné v režimu offline.",
+      "load_failed": "Kontakty se nepodařilo načíst.",
+      "loading": "Načítání kontaktů…",
+      "change_aria": "Změnit obrázek",
+      "remove_aria": "Odebrat obrázek"
+    },
     "addresses": {
       "description": "Adresy, ze kterých můžete odesílat, každá s vlastním jménem a podpisem.",
       "title": "Adresy a podpisy",
@@ -8385,12 +8455,15 @@
       "use_label": "Podpis",
       "own": "Vlastní podpis",
       "same_as": "Stejný jako {address}",
-      "shared_note": "Používá podpis adresy {address}. Upravte ho tam."
+      "shared_note": "Používá podpis adresy {address}. Upravte ho tam.",
+      "embed_images_label": "Vkládat obrázky do odeslaných zpráv",
+      "embed_images_hint": "Obrázky podpisu s adresou https se stáhnou a přiloží ke každé zprávě odeslané z webmailu, takže se zobrazí i příjemci, který blokuje externí obsah."
     },
     "search": {
       "addresses": "identita identity alias aliasy odesílatel adresa odesílatele adresa od identity alias sender",
       "signatures": "podpis e-mailový podpis zápatí identita odesílatel adresa od signature",
-      "your_name": "zobrazované jméno celé jméno jméno odesílatele display name"
+      "your_name": "zobrazované jméno celé jméno jméno odesílatele display name",
+      "your_picture": "avatar fotka fotografie obrázek profilová fotka"
     }
   },
   "desktop_sign_in": {

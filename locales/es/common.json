@@ -1370,6 +1370,8 @@
     },
     "upload_cancel": "Cancelar subida",
     "upload_failed": "Error al subir {filename}",
+    "signature_images_offline_signed": "Las imágenes de la firma se mantienen como enlaces en los mensajes firmados o cifrados sin conexión.",
+    "signature_images_not_embedded": "{count, plural, one {No se pudo incrustar una imagen de la firma y se envió como enlace} other {No se pudieron incrustar # imágenes de la firma y se enviaron como enlaces}}",
     "attachment_too_large": "\"{name}\" supera el tamaño que permite el servidor ({max} por archivo)",
     "attachments_total_too_large": "Los adjuntos superarían el límite del servidor de {max} por mensaje",
     "send_failed": "Error al enviar el correo",
@@ -1874,6 +1876,12 @@
       "admin_enforced": "Impuesto por el administrador",
       "show_all": "Mostrar los {count} temas",
       "show_fewer": "Mostrar menos",
+      "more": "Más temas",
+      "more_browse": "Explorar temas",
+      "more_open": "Abrir el mercado",
+      "more_ask": "Pida a su administrador que añada más",
+      "moved": "{name} está ahora en el directorio de extensiones. Volverá cuando su administrador lo añada.",
+      "moved_admin": "{name} está ahora en el directorio de extensiones. Volverá cuando lo instale.",
       "changes": "También cambia {parts}. Tus propios ajustes vuelven cuando eliges otro tema.",
       "part": {
         "tabs": "las pestañas",
@@ -1884,7 +1892,36 @@
         "writing": "la redacción",
         "keys": "los atajos de teclado"
       },
-      "changes_much": "También reorganiza la ventana, la lista de mensajes y los atajos de teclado. Tus propios ajustes vuelven cuando eliges otro tema."
+      "changes_much": "También reorganiza la ventana, la lista de mensajes y los atajos de teclado. Tus propios ajustes vuelven cuando eliges otro tema.",
+      "custom_tokens": {
+        "title": "Personalizar colores",
+        "description": "Sobrescribe tokens de color del tema activo.",
+        "reset_all": "Restablecer todo",
+        "reset_one": "Restablecer color",
+        "reset_variant": "Restablecer colores ({mode})",
+        "groups": {
+          "accent": "Acento",
+          "surfaces": "Superficies",
+          "text": "Texto",
+          "status": "Bordes y estado"
+        },
+        "tokens": {
+          "primary": "Acento principal",
+          "selection": "Selección",
+          "unread": "Indicador de no leído",
+          "background": "Fondo",
+          "sidebar": "Barra lateral",
+          "card": "Tarjetas y menús",
+          "foreground": "Texto principal",
+          "muted_foreground": "Texto secundario",
+          "border": "Bordes",
+          "input": "Bordes de campos",
+          "destructive": "Error",
+          "success": "Éxito",
+          "warning": "Aviso",
+          "info": "Información"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicaciones",
@@ -2742,6 +2779,7 @@
         "signed_in": "Sesión iniciada en {count, plural, one {# cuenta} other {# cuentas}} con la contraseña guardada.",
         "sign_in_failed": "{count, plural, one {# contraseña guardada fue rechazada} other {# contraseñas guardadas fueron rechazadas}}: inicia sesión en esas cuentas desde la lista de cuentas.",
         "deleted": "Lista guardada eliminada.",
+        "save_again": "Si ya había guardado una, vuelva a guardarla.",
         "prompt_title": "¿Restaurar tus otras cuentas?",
         "prompt_description": "Hay una lista de cuentas guardada para {account}. Introduce la contraseña de la copia para añadirlas a este navegador, o hazlo más tarde desde Ajustes.",
         "prompt_not_now": "Ahora no",
@@ -3111,7 +3149,6 @@
       "error_create": "Error al crear la carpeta",
       "error_rename": "Error al renombrar la carpeta",
       "error_delete": "Error al eliminar la carpeta",
-      "error_delete_has_children": "No se puede eliminar la carpeta: aún contiene subcarpetas. Elimínelas o muévalas primero.",
       "error_delete_has_email": "No se puede eliminar la carpeta: aún contiene correos. Muévalos o elimínelos primero.",
       "error_role": "Error al actualizar el rol de la carpeta",
       "hide_unsubscribed": {
@@ -4461,7 +4498,6 @@
     "toast_error_empty_all_partial": "Papelera vaciada, pero algunas cuentas fallaron",
     "toast_error_empty_all": "No se pudo vaciar la papelera",
     "delete_confirm_title": "Eliminar carpeta",
-    "delete_confirm_message": "¿Eliminar permanentemente la carpeta \"{name}\"? Esta acción no se puede deshacer.",
     "prompt_new_folder": "Ingrese un nombre para la nueva carpeta.",
     "toast_marked_read_count": "Se marcaron {count, plural, one {1 mensaje} other {# mensajes}} como leídos",
     "toast_already_read": "No hay mensajes no leídos",
@@ -4474,9 +4510,20 @@
     "toast_error_create": "Error al crear la carpeta",
     "toast_error_rename": "Error al renombrar la carpeta",
     "toast_error_delete": "Error al eliminar la carpeta",
-    "toast_error_delete_has_children": "La carpeta tiene subcarpetas. Elimínelas primero.",
-    "delete_with_contents_message": "La carpeta \"{name}\" aún contiene {count, plural, one {1 mensaje} other {# mensajes}}. ¿Eliminar la carpeta y todos sus mensajes? Esta acción no se puede deshacer.",
-    "delete_with_contents_confirm": "Eliminar carpeta y mensajes",
+    "trash_tree": "¿Mover «{name}» ({contents}) a la papelera?",
+    "delete_tree_forever": "¿Eliminar «{name}» ({contents}) definitivamente?",
+    "trash_tree_rules": "¿Mover «{name}» ({contents}) a la papelera y desactivar {ruleCount, plural, =1 {la regla de filtrado} other {las reglas de filtrado}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Se desactivará la regla de filtrado} other {Se desactivarán las reglas de filtrado}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {La regla de filtrado} other {Las reglas de filtrado}} {rules} {ruleCount, plural, =1 {seguirá activa} other {seguirán activas}}.",
+    "filters_unavailable": "Aquí no se pueden comprobar los filtros.",
+    "empty_tree": "¿Eliminar definitivamente {folders} y {messages} de la papelera?",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# carpeta} other {# carpetas}}",
+    "tree_changed": "El contenido de la carpeta ha cambiado. Revísalo y vuelve a intentarlo.",
+    "move_unknown": "No se pudo confirmar el traslado. Revisa la papelera.",
+    "delete_incomplete": "La eliminación no se completó. Revisa qué carpetas quedan.",
+    "filters_off": "Puede que algunos filtros sigan desactivados. Revisa los filtros.",
+    "folder_restored": "Carpeta restaurada. Revisa qué reglas de filtrado siguen desactivadas.",
     "placeholder_folder_name": "Nombre de carpeta",
     "create": "Crear",
     "rename_confirm": "Renombrar",
@@ -6615,6 +6662,11 @@
     "images_dropped": "{count, plural, one {No se pudo cargar una imagen y se ha omitido.} other {No se pudieron cargar # imágenes y se han omitido.}}",
     "too_large_to_sync": "Esta plantilla supera los 8 KB que el servidor guarda por plantilla, así que solo se quedará en este navegador."
   },
+  "color_picker": {
+    "hue": "Tono",
+    "saturation": "Saturación",
+    "brightness": "Brillo"
+  },
   "flag_colors": {
     "menu": "Color del destacado",
     "red": "Rojo",
@@ -7266,6 +7318,7 @@
       "error_signature_unchecked": "No se ha podido comprobar la firma de este complemento. Volverá a funcionar la próxima vez que abras la aplicación, en cuanto la comprobación funcione.",
       "error_signing_key_gone": "El servidor ya no incluye la clave con la que se firmó este complemento, así que no se ejecuta. Tu administrador puede quitarlo e instalarlo de nuevo.",
       "error_signing_key_changed": "La clave de firma del servidor ha cambiado. Este complemento vuelve a iniciarse en cuanto tu administrador lo haya firmado.",
+      "error_signing_key_not_pinned": "El servidor firma los complementos con una clave en la que este webmail no confía, por lo que el complemento sigue desactivado. Consulta a tu administrador.",
       "accounts_heading": "Cuentas conectadas",
       "account_waiting": "{label} en {host} (inicio de sesión sin terminar)",
       "forward_heading": "Reenvía correo a",
@@ -7274,6 +7327,7 @@
       "forward_remove_label": "Dejar de reenviar a {address}",
       "disconnect": "Desconectar",
       "disconnect_failed": "No se pudo desconectar {label}",
+      "connect_again": "Si ya había conectado cuentas aquí, vuelva a conectarlas.",
       "install_needs_version": "Este complemento necesita Bulwark {required} o posterior. Esta es Bulwark {current}: pide a tu administrador que la actualice o instala una versión anterior del complemento.",
       "install_storage": "Este navegador no pudo guardar el complemento ({details}). Libera espacio o permite que este sitio guarde datos e inténtalo de nuevo.",
       "toast_updated": "{name} actualizado a {version}",
@@ -8357,6 +8411,22 @@
       "saved": "Tu nombre se ha guardado.",
       "error": "No se ha podido guardar tu nombre. Inténtalo de nuevo."
     },
+    "your_picture": {
+      "label": "Tu foto",
+      "description": "Se guarda en tu tarjeta de contacto.",
+      "change": "Cambiar",
+      "remove": "Quitar",
+      "saved": "Tu foto se ha guardado.",
+      "removed": "Tu foto se ha quitado.",
+      "save_error": "No se pudo guardar tu foto. Inténtalo de nuevo.",
+      "remove_error": "No se pudo quitar tu foto. Inténtalo de nuevo.",
+      "not_writable": "No hay ninguna libreta de direcciones personal en la que escribir.",
+      "offline": "No disponible sin conexión.",
+      "load_failed": "No se pudieron cargar los contactos.",
+      "loading": "Cargando contactos…",
+      "change_aria": "Cambiar imagen",
+      "remove_aria": "Eliminar imagen"
+    },
     "addresses": {
       "description": "Las direcciones desde las que puedes enviar, cada una con su propio nombre y firma.",
       "title": "Direcciones y firmas",
@@ -8391,12 +8461,15 @@
       "use_label": "Firma",
       "own": "Su propia firma",
       "same_as": "La misma que {address}",
-      "shared_note": "Usa la firma de {address}. Edítala allí."
+      "shared_note": "Usa la firma de {address}. Edítala allí.",
+      "embed_images_label": "Incrustar las imágenes en los mensajes enviados",
+      "embed_images_hint": "Las imágenes https de la firma se descargan y se adjuntan a cada mensaje enviado desde el correo web, de modo que se muestran incluso cuando el destinatario bloquea el contenido externo."
     },
     "search": {
       "addresses": "identidad identidades alias remitente dirección del remitente dirección de envío identity alias sender",
       "signatures": "firma firma de correo pie identidad remitente dirección de envío signature",
-      "your_name": "nombre visible nombre completo nombre del remitente display name"
+      "your_name": "nombre visible nombre completo nombre del remitente display name",
+      "your_picture": "avatar foto imagen retrato foto de perfil"
     }
   },
   "desktop_sign_in": {

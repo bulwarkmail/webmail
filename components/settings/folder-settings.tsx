@@ -20,6 +20,7 @@ import { FOLDER_ICON_CHOICES, folderIconNamed } from '@/components/icons/folder-
 import { SIDEBAR_COUNT_UNREAD, SIDEBAR_INDENT_STEP } from '@/components/layout/sidebar/sidebar-look';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { useDeleteFolder } from '@/components/mail/use-delete-folder';
 import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
@@ -156,7 +157,7 @@ function FoldersOfAccount() {
   const folderName = (mb: { role?: string | null; name: string }): string =>
     localizeMailboxName(mb.role, mb.name, (k) => tSidebar(`mailboxes.${k}`));
   const { client } = useAuthStore();
-  const { mailboxes, fetchMailboxes, createMailbox, renameMailbox, deleteMailbox, setMailboxRole, setMailboxSubscribed, reorderMailboxes, moveMailbox, moveMailboxes } = useEmailStore();
+  const { mailboxes, fetchMailboxes, createMailbox, renameMailbox, setMailboxRole, setMailboxSubscribed, reorderMailboxes, moveMailbox, moveMailboxes } = useEmailStore();
 
   const sensors = useSensors(
     // Small activation distance so clicking the row's buttons still works.
@@ -265,6 +266,11 @@ function FoldersOfAccount() {
     }
 
     const sourceFolder = ownMailboxes.find((mb) => mb.id === activeId);
+    if (sourceFolder && ownMailboxes.some(m => m.id === plan.parentId && m.role === 'trash')
+      && !isTrashOrBelow(sourceFolder.id, ownMailboxes)) {
+      void removeFolder(sourceFolder, sourceFolder.id);
+      return;
+    }
     const check = validateFolderMove(sourceFolder, plan.parentId, ownMailboxes);
     if (!check.ok) {
       if (check.reason === 'name-taken') toast.error(tDelete('name_taken'));
@@ -442,47 +448,8 @@ function FoldersOfAccount() {
 
   const ask = useAskForAccount();
 
-  // Not reversible, so it asks first (R3). The server keeps a folder that still has mail
-  // unless it is told to take the messages along, so the question says how many go.
-  const handleDelete = async (mailbox: MailboxNode) => {
-    if (!client) return;
-    // The server keeps a folder that has subfolders: say so before asking anything.
-    if (ownMailboxes.some((mb) => mb.parentId === mailbox.id)) {
-      toast.error(t('error_delete_has_children'));
-      return;
-    }
-    const name = folderName(mailbox);
-    const count = mailbox.totalEmails;
-    const ok = await ask.confirm({
-      at: mailbox.id,
-      title: tDelete('delete_confirm_title'),
-      message: count > 0 ? tDelete('delete_with_contents_message', { name, count }) : tDelete('delete_confirm_message', { name }),
-      messageOnly: true,
-      confirmText: count > 0 ? tDelete('delete_with_contents_confirm') : tDelete('delete_folder'),
-      variant: 'destructive',
-    });
-    if (!ok) return;
-    setIsLoading(true);
-    try {
-      if (!(await deleteMailbox(client, mailbox.id, count > 0 ? { removeEmails: true } : undefined))) return;
-      toast.success(t('folder_deleted'));
-    } catch (err: unknown) {
-      switch (jmapErrorType(err)) {
-        case 'mailboxHasChild':
-          toast.error(t('error_delete_has_children'));
-          break;
-        case 'mailboxHasEmail':
-          toast.error(t('error_delete_has_email'));
-          // Mail came in since the list was read: the next question counts it.
-          void fetchMailboxes(client);
-          break;
-        default:
-          toast.error(t('error_delete'));
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const removeFolder = useDeleteFolder(ask);
+  const handleDelete = (mailbox: MailboxNode) => removeFolder(mailbox, mailbox.id);
 
   const handleRoleChange = async (role: string, mailboxId: string) => {
     if (!client) return;

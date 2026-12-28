@@ -13,7 +13,7 @@ import { sanitizeSignatureDetails } from '@/lib/org-signature';
 import { sanitizeFavoriteFolderNames, sanitizeFavoriteFolders } from '@/lib/favorite-folders';
 import { ACCESSIBILITY_KEYS, isAllowedAccessibilityValue } from '@/lib/accessibility-settings';
 import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
-import { SETTINGS_STAMPS_FIELD, localChangeWins, readStamps } from '@/lib/settings-sync-stamps';
+import { NEVER_CHANGED, SETTINGS_STAMPS_FIELD, localChangeWins, readStamps } from '@/lib/settings-sync-stamps';
 import { PLUGIN_SYNC_FIELD } from '@/lib/plugin-sync';
 import { exportPluginSync, importPluginSync } from '@/lib/plugin-sandbox/synced-prefs';
 import { sanitizeCustomFolders } from "@/lib/custom-unified";
@@ -51,7 +51,7 @@ const SKIP = Symbol('skip');
 
 /** What a settings file carries from the other stores (buildExport). */
 const CROSS_STORE_KEYS = new Set([
-  'theme', 'themeChosen', 'activeThemeId', 'themeChoiceMade',
+  'theme', 'themeChosen', 'activeThemeId', 'themeChoiceMade', 'customTokens',
   'locale', 'calendarView',
   'templates', 'deletedTemplateIds',
   'icalSubscriptions', 'deletedSubscriptionIds',
@@ -359,6 +359,8 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       themeChosen: useThemeStore.getState().themeChosen,
       // The picked theme: activeThemeId and themeChoiceMade.
       ...syncedThemePick(),
+      // A file backs up this browser's colours. They stay local during account sync.
+      ...(!opts?.forSync ? { customTokens: useThemeStore.getState().customTokens } : {}),
       locale: useLocaleStore.getState().locale,
       ...(calendarViewSyncBridge ? { calendarView: calendarViewSyncBridge.get() } : {}),
       // Omitted entirely (rather than emitted empty) if the bridge has
@@ -413,16 +415,24 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
 
       migrateImportedSettings(settings);
 
+      // What the blob says the user chose.
+      const blobExplicit: string[] = Array.isArray(settings.explicitSettings)
+        ? settings.explicitSettings.filter((key: unknown): key is string => typeof key === 'string')
+        : legacyExplicitSettings(settings);
+
       // A server copy doesn't replace a setting changed here after that
       // copy was written, whose push never got through (a reload inside
       // the debounce, a closed window, no connection). A later change on
       // another device still wins for that setting.
       const serverStamps = fromServer ? readStamps(settings[SETTINGS_STAMPS_FIELD]) : null;
       const local = serverStamps ? getLocalStamps() : null;
-      const keepsLocal = (key: string) => serverStamps !== null && local !== null && localChangeWins(local, serverStamps, key);
+      const chosenHere = new Set(get().explicitSettings);
+      const keepsLocal = (key: string) => serverStamps !== null && local !== null && localChangeWins(local, serverStamps, key, chosenHere.has(key));
       const takeOverStamp = (key: string) => {
         if (!serverStamps || !local) return;
-        if (serverStamps[key]) local.stamps[key] = serverStamps[key];
+        // A chosen setting keeps the oldest stamp too: it was set before anybody noted when.
+        const at = serverStamps[key] ?? 0;
+        if (at > NEVER_CHANGED || (at && blobExplicit.includes(key))) local.stamps[key] = at;
         else delete local.stamps[key];
         delete local.dirty[key];
       };
@@ -437,12 +447,12 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       Object.keys(settings).forEach((key) => {
         // explicitSettings is merged below, once it is known which settings were taken over.
         if (!Object.hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings') return;
+        if (DEVICE_LOCAL_SETTING_KEYS.has(key)) return;
+        if (opts?.keepCrossAccountViews && CROSS_ACCOUNT_VIEW_KEYS.has(key)) return;
         const perAccountMap = fromServer && PER_ACCOUNT_MAP_KEYS.has(key);
         if (keepsLocal(key) && !perAccountMap) return;
         const value = importedValue(key, settings[key]);
         if (value === SKIP) return;
-        if (DEVICE_LOCAL_SETTING_KEYS.has(key)) return;
-        if (opts?.keepCrossAccountViews && CROSS_ACCOUNT_VIEW_KEYS.has(key)) return;
         // Per-account maps (accountId -> value) live in every account's
         // synced settings blob, so a per-account server load must NOT
         // replace the whole map - each account's server is authoritative
@@ -475,9 +485,6 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       // value that differs from the build default as chosen.
       const takenOver = new Set(imported);
       for (const key of takenOver) takeOverStamp(key);
-      const blobExplicit: string[] = Array.isArray(settings.explicitSettings)
-        ? settings.explicitSettings.filter((key: unknown): key is string => typeof key === 'string')
-        : legacyExplicitSettings(settings);
       set({
         explicitSettings: [
           ...new Set([
@@ -496,7 +503,9 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       // A mode this build does not know (a newer build's, or a hand-edited
       // file) leaves the theme of this browser as it is.
       const isKnownThemeMode = settings.theme === 'light' || settings.theme === 'dark' || settings.theme === 'system';
-      if (isKnownThemeMode && !keepsLocal('theme')) {
+      // The mark goes with the mode, also when this browser's stay.
+      const keepsTheme = [keepsLocal('theme'), keepsLocal('themeChosen')].includes(true);
+      if (isKnownThemeMode && !keepsTheme) {
         // A mode the user never chose leaves room for the operator's
         // default (#1280). Blobs from before themeChosen count any mode
         // but the built-in default as chosen.
@@ -508,10 +517,15 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       // The picked theme. A blob from before it was kept there has no
       // themeChoiceMade and leaves the theme of this browser as it is.
       const themePick = readThemePick(settings);
-      if (themePick && !keepsLocal('activeThemeId')) {
+      const keepsPick = [keepsLocal('activeThemeId'), keepsLocal('themeChoiceMade')].includes(true);
+      if (themePick && !keepsPick) {
         useThemeStore.getState().applySyncedThemePick(themePick);
         takeOverStamp('activeThemeId');
         takeOverStamp('themeChoiceMade');
+      }
+      if (!fromServer && isRecord(settings.customTokens)) {
+        useThemeStore.getState().restoreCustomTokens(settings.customTokens);
+        imported.push('customTokens');
       }
       if (settings.locale && !keepsLocal('locale')) {
         useLocaleStore.getState().setLocale(settings.locale);

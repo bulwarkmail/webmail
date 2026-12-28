@@ -5,6 +5,7 @@ import type { ReplyThreadingHeaders } from '@/lib/email-threading';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
+import { hasMarkedSignatureImage, linkedForSigning } from '@/lib/signature-inline-images';
 import { inlineSignatureImages } from '@/lib/data-images';
 import { debug } from '@/lib/debug';
 import { toast } from '@/stores/toast-store';
@@ -139,8 +140,9 @@ async function tryTakeover(
   // submits the message does without it. It may also leave the send to the
   // host, so nothing is uploaded: it reads them from memory.
   const images = new Map<string, Blob>();
-  const handed = sealed.html && emailHooks.onComposeSend.size
-    ? await inlineSignatureImages(sealed.html, async (file) => {
+  const forSigning = sealed.html && emailHooks.onComposeSend.size ? linkedForSigning(sealed.html) : sealed.html;
+  const handed = forSigning && emailHooks.onComposeSend.size
+    ? await inlineSignatureImages(forSigning, async (file) => {
       const blobId = newTakeoverImageId();
       images.set(blobId, file);
       return { blobId };
@@ -219,7 +221,9 @@ async function tryTakeover(
     toast.error(t('send_plugin_failed'));
     return;
   }
-  return pluginOutcome === 'handled' ? 'handled' as const : 'default' as const;
+  if (pluginOutcome !== 'handled') return 'default' as const;
+  return { handled: true as const, delayedUntil: effectiveDelayedUntil,
+    offlineSignedImages: !!sealed.html && forSigning !== sealed.html && hasMarkedSignatureImage(sealed.html) };
 }
 
 /** Run the checks and finalisers in send order. A stopped send leaves the
@@ -276,7 +280,7 @@ async function checkAndPrepare(input: Delivery, memory: ConfirmMemory) {
   const delayedUntil = input.sendDelayTime();
   const outcome = await tryTakeover(input, labelPolicy, sendLabel, takeoverLabelled, sealed, delayedUntil);
   if (!outcome || outcome === 'changed') return outcome;
-  if (outcome === 'handled') return { handled: true as const, delayedUntil };
+  if (outcome !== 'default') return outcome;
 
   const uploadedAttachments = outgoingParts(input.attachments(), inlineAttachments);
   const tags = input.tags.map(id => KEYWORD_PREFIX + id);

@@ -1370,6 +1370,8 @@
     },
     "upload_cancel": "Upload annuleren",
     "upload_failed": "Uploaden van {filename} mislukt",
+    "signature_images_offline_signed": "Afbeeldingen in de handtekening blijven links in berichten die offline zijn ondertekend of versleuteld.",
+    "signature_images_not_embedded": "{count, plural, one {Een handtekeningafbeelding kon niet worden ingesloten en is als link verzonden} other {# handtekeningafbeeldingen konden niet worden ingesloten en zijn als links verzonden}}",
     "attachment_too_large": "\"{name}\" is groter dan de server toestaat ({max} per bestand)",
     "attachments_total_too_large": "De bijlagen zouden de serverlimiet van {max} per bericht overschrijden",
     "send_failed": "E-mail verzenden mislukt",
@@ -1868,6 +1870,12 @@
       "admin_enforced": "Afgedwongen door beheerder",
       "show_all": "Alle {count} thema's tonen",
       "show_fewer": "Minder tonen",
+      "more": "Meer thema's",
+      "more_browse": "Thema's bekijken",
+      "more_open": "Marktplaats openen",
+      "more_ask": "Vraag je beheerder om er meer toe te voegen",
+      "moved": "{name} staat nu in de add-onmap. Het komt terug zodra je beheerder het toevoegt.",
+      "moved_admin": "{name} staat nu in de add-onmap. Het komt terug zodra je het installeert.",
       "changes": "Wijzigt ook {parts}. Je eigen instellingen komen terug als je een ander thema kiest.",
       "part": {
         "tabs": "tabbladen",
@@ -1878,7 +1886,36 @@
         "writing": "het schrijven",
         "keys": "de sneltoetsen"
       },
-      "changes_much": "Deelt ook het venster, de berichtenlijst en de sneltoetsen anders in. Je eigen instellingen komen terug als je een ander thema kiest."
+      "changes_much": "Deelt ook het venster, de berichtenlijst en de sneltoetsen anders in. Je eigen instellingen komen terug als je een ander thema kiest.",
+      "custom_tokens": {
+        "title": "Kleuren aanpassen",
+        "description": "Overschrijf afzonderlijke kleurwaarden voor het actieve thema.",
+        "reset_all": "Alles herstellen",
+        "reset_one": "Kleur herstellen",
+        "reset_variant": "{mode}-kleuren herstellen",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Oppervlakken",
+          "text": "Tekst",
+          "status": "Randen en status"
+        },
+        "tokens": {
+          "primary": "Hoofdaccent",
+          "selection": "Selectie",
+          "unread": "Ongelezen-indicator",
+          "background": "Achtergrond",
+          "sidebar": "Zijbalk",
+          "card": "Kaarten en menu’s",
+          "foreground": "Hoofdtekst",
+          "muted_foreground": "Secundaire tekst",
+          "border": "Randen",
+          "input": "Veldranden",
+          "destructive": "Fout",
+          "success": "Geslaagd",
+          "warning": "Waarschuwing",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2736,6 +2773,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "Als u eerder een lijst had opgeslagen, sla die dan opnieuw op.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3105,7 +3143,6 @@
       "error_create": "Map maken mislukt",
       "error_rename": "Map hernoemen mislukt",
       "error_delete": "Map verwijderen mislukt",
-      "error_delete_has_children": "Map kan niet worden verwijderd: deze bevat nog submappen. Verwijder of verplaats deze eerst.",
       "error_delete_has_email": "Map kan niet worden verwijderd: deze bevat nog e-mails. Verplaats of verwijder deze eerst.",
       "error_role": "Maprol bijwerken mislukt",
       "hide_unsubscribed": {
@@ -4455,7 +4492,6 @@
     "toast_error_empty_all_partial": "Prullenbak geleegd, maar sommige accounts zijn mislukt",
     "toast_error_empty_all": "Prullenbak legen mislukt",
     "delete_confirm_title": "Map verwijderen",
-    "delete_confirm_message": "Map \"{name}\" definitief verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "prompt_new_folder": "Voer een naam in voor de nieuwe map.",
     "toast_marked_read_count": "{count, plural, one {1 bericht} other {# berichten}} gemarkeerd als gelezen",
     "toast_already_read": "Geen ongelezen berichten",
@@ -4468,9 +4504,20 @@
     "toast_error_create": "Map aanmaken mislukt",
     "toast_error_rename": "Map hernoemen mislukt",
     "toast_error_delete": "Map verwijderen mislukt",
-    "toast_error_delete_has_children": "Map bevat submappen. Verwijder deze eerst.",
-    "delete_with_contents_message": "De map \"{name}\" bevat nog {count, plural, one {1 bericht} other {# berichten}}. De map en al haar berichten verwijderen? Dit kan niet ongedaan worden gemaakt.",
-    "delete_with_contents_confirm": "Map en berichten verwijderen",
+    "trash_tree": "‘{name}’ ({contents}) naar de prullenbak verplaatsen?",
+    "delete_tree_forever": "‘{name}’ ({contents}) definitief verwijderen?",
+    "trash_tree_rules": "‘{name}’ ({contents}) naar de prullenbak verplaatsen en {ruleCount, plural, =1 {de filterregel} other {de filterregels}} {rules} uitschakelen?",
+    "disable_rules": "{ruleCount, plural, =1 {De filterregel} other {De filterregels}} {rules} {ruleCount, plural, =1 {wordt} other {worden}} uitgeschakeld.",
+    "readonly_rules": "{ruleCount, plural, =1 {De filterregel} other {De filterregels}} {rules} {ruleCount, plural, =1 {blijft} other {blijven}} actief.",
+    "filters_unavailable": "De filters kunnen hier niet worden gecontroleerd.",
+    "empty_tree": "{folders} en {messages} definitief verwijderen uit de prullenbak?",
+    "quoted": "‘{name}’",
+    "folder_count": "{count, plural, one {# map} other {# mappen}}",
+    "tree_changed": "De inhoud van de map is gewijzigd. Controleer die en probeer het opnieuw.",
+    "move_unknown": "De verplaatsing kon niet worden bevestigd. Controleer de prullenbak.",
+    "delete_incomplete": "Verwijderen is niet voltooid. Controleer de resterende mappen.",
+    "filters_off": "Sommige filters staan mogelijk nog uit. Controleer de filters.",
+    "folder_restored": "Map hersteld. Controleer welke filterregels nog uitstaan.",
     "placeholder_folder_name": "Mapnaam",
     "create": "Aanmaken",
     "rename_confirm": "Hernoemen",
@@ -6609,6 +6656,11 @@
     "images_dropped": "{count, plural, one {Eén afbeelding kon niet worden geladen en is weggelaten.} other {# afbeeldingen konden niet worden geladen en zijn weggelaten.}}",
     "too_large_to_sync": "Dit sjabloon is groter dan de 8 KB die de server per sjabloon bewaart en blijft daarom alleen in deze browser."
   },
+  "color_picker": {
+    "hue": "Kleurtoon",
+    "saturation": "Verzadiging",
+    "brightness": "Helderheid"
+  },
   "flag_colors": {
     "menu": "Sterkleur",
     "red": "Rood",
@@ -7260,6 +7312,7 @@
       "error_signature_unchecked": "De handtekening van deze plug-in kon niet worden gecontroleerd. Hij draait weer zodra de app de volgende keer opent en de controle werkt.",
       "error_signing_key_gone": "De server vermeldt de sleutel waarmee deze plug-in is ondertekend niet meer, dus hij draait niet. Je beheerder kan hem verwijderen en opnieuw installeren.",
       "error_signing_key_changed": "De ondertekeningssleutel van de server is gewijzigd. Deze plug-in start weer zodra je beheerder hem heeft ondertekend.",
+      "error_signing_key_not_pinned": "De server ondertekent plug-ins met een sleutel die deze webmail niet vertrouwt, dus de plug-in blijft uit. Vraag het je beheerder.",
       "accounts_heading": "Gekoppelde accounts",
       "account_waiting": "{label} op {host} (inloggen niet afgerond)",
       "forward_heading": "Stuurt e-mail door naar",
@@ -7268,6 +7321,7 @@
       "forward_remove_label": "Niet meer doorsturen naar {address}",
       "disconnect": "Ontkoppelen",
       "disconnect_failed": "Kan {label} niet ontkoppelen",
+      "connect_again": "Als u hier eerder accounts had gekoppeld, koppel ze dan opnieuw.",
       "install_needs_version": "Deze plug-in heeft Bulwark {required} of nieuwer nodig. Dit is Bulwark {current}: vraag je beheerder om bij te werken, of installeer een oudere versie van de plug-in.",
       "install_storage": "Deze browser kon de plug-in niet opslaan ({details}). Maak ruimte vrij of sta deze site toe gegevens op te slaan en probeer het opnieuw.",
       "toast_updated": "{name} bijgewerkt naar {version}",
@@ -8351,6 +8405,22 @@
       "saved": "Uw naam is opgeslagen.",
       "error": "Uw naam kon niet worden opgeslagen. Probeer het opnieuw."
     },
+    "your_picture": {
+      "label": "Uw foto",
+      "description": "Wordt opgeslagen op uw contactkaart.",
+      "change": "Wijzigen",
+      "remove": "Verwijderen",
+      "saved": "Uw foto is opgeslagen.",
+      "removed": "Uw foto is verwijderd.",
+      "save_error": "Uw foto kon niet worden opgeslagen. Probeer het opnieuw.",
+      "remove_error": "Uw foto kon niet worden verwijderd. Probeer het opnieuw.",
+      "not_writable": "Geen beschrijfbaar persoonlijk adresboek.",
+      "offline": "Niet beschikbaar zonder verbinding.",
+      "load_failed": "Contacten konden niet worden geladen.",
+      "loading": "Contacten laden…",
+      "change_aria": "Afbeelding wijzigen",
+      "remove_aria": "Afbeelding verwijderen"
+    },
     "addresses": {
       "description": "De adressen waarvanaf u kunt verzenden, elk met een eigen naam en handtekening.",
       "title": "Adressen en handtekeningen",
@@ -8385,12 +8455,15 @@
       "use_label": "Handtekening",
       "own": "Eigen handtekening",
       "same_as": "Dezelfde als {address}",
-      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar."
+      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar.",
+      "embed_images_label": "Afbeeldingen insluiten in verzonden berichten",
+      "embed_images_hint": "De https-afbeeldingen van de handtekening worden gedownload en bij elk bericht uit de webmail gevoegd, zodat ze ook zichtbaar zijn als de ontvanger externe inhoud blokkeert."
     },
     "search": {
       "addresses": "identiteit identiteiten alias afzender afzenderadres van-adres identity sender",
       "signatures": "handtekening e-mailhandtekening voettekst identiteit afzender van-adres signature",
-      "your_name": "weergavenaam volledige naam afzendernaam display name"
+      "your_name": "weergavenaam volledige naam afzendernaam display name",
+      "your_picture": "avatar foto afbeelding profielfoto portret"
     }
   },
   "desktop_sign_in": {

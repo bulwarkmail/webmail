@@ -46,6 +46,7 @@ export const RESTRICTION_KEYS: readonly RestrictionKeyDef[] = [
   // presets live in lib/admin/policy-settings.ts.
   { key: 'density', label: 'Density', labelKey: 'settings.appearance.list_density.label', category: 'Appearance', type: 'enum', allowedValues: ['extra-compact', 'compact', 'regular', 'regular-no-avatars', 'comfortable'], page: 'policy', defaultValue: 'regular' },
   { key: 'interfaceLayout', label: 'Interface layout', labelKey: 'settings.appearance.interface_layout.label', category: 'Appearance', type: 'enum', allowedValues: ['default', 'mountain-view'], page: 'policy', defaultValue: 'default' },
+  { key: 'proInterface', label: 'Tabs', labelKey: 'settings.appearance.interface_layout.tabs', category: 'Appearance', type: 'boolean', page: 'policy', defaultValue: false },
   {
     key: 'singleKeyShortcuts',
     label: 'Single-key shortcuts',

@@ -15,6 +15,7 @@ import type { HeldLock } from '@/lib/shared-store/file-lock';
 import { isSharedMode, type StoredDoc } from '@/lib/shared-store';
 import { announceChange, onSharedChange } from '@/lib/shared-store/changes';
 import { adminConfigDocs } from './admin-store';
+import { movePolicyThemes } from '@/lib/moved-themes';
 import { envFlag } from '@/lib/env-flag';
 
 function parseEnvValue(value: string, mapping: (typeof CONFIG_ENV_MAP)[string]): unknown {
@@ -630,6 +631,7 @@ class ConfigManager {
       policy.features.crossAllViewEnabled = true;
       policy.features.allMailViewEnabled = false;
     }
+    movePolicyThemes(policy);
     // Users pick a relay from this list, so half-filled or malformed entries
     // must never reach them as a selectable option.
     policy.pushRelays = (Array.isArray(policy.pushRelays) ? policy.pushRelays : [])

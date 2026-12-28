@@ -54,6 +54,13 @@ function saveKept(kept: KeptDraft, text: string, save: (draftId?: string) => Pro
   return kept.saving;
 }
 
+export interface QuickReplyExtras {
+  composerId?: string;
+  identityId?: string;
+  quickReplyKey?: string;
+  signal?: AbortSignal;
+}
+
 interface QuickReplyInput {
   email: Email | null | undefined;
   /** Where the message is, when the view hands that in (a Pro tab, a link): see messageIdentity. */
@@ -64,7 +71,7 @@ interface QuickReplyInput {
   /** Owner email of the shared/group mailbox holding `email`, when applicable (#2194). */
   sharedMailboxEmail?: string;
   /** Sends the reply. True once it went out, false when the user stepped back from a pre-send question, nothing when it goes on in the composer. */
-  onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
+  onQuickReply?: (body: string, extra?: QuickReplyExtras) => Promise<boolean | void>;
   /**
    * Saves text as a reply draft and resolves to the draft's id: the box's
    * text on an automatic sign-out or as its message is left, or a reply whose
@@ -341,6 +348,8 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       });
     },
   }), [setIsQuickReplyFocused, setQuickReplyText]);
+  const pendingPictures = useRef<AbortController | null>(null);
+  useEffect(() => () => { pendingPictures.current?.abort(); }, [quickReplyKey]);
   const handleSendQuickReply = async () => {
     if (!quickReplyText.trim() || !onQuickReply || isSendingQuickReply) return;
     const key = quickReplyKey;
@@ -354,9 +363,12 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     const text = quickReplyText;
     // Sent again: no longer a reply that did not go out.
     if (unsentRef.current?.key === key) unsentRef.current = null;
+    const controller = new AbortController();
+    pendingPictures.current = controller;
     setSendingFor(key);
     try {
       const sent = await onQuickReply(quickReplyText, {
+        signal: controller.signal,
         composerId: quickReplyComposerId,
         quickReplyKey: key,
         ...(quickReplyPluginIdentityId ? { identityId: quickReplyPluginIdentityId } : {}),
@@ -390,6 +402,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
         ...(draft.openDraft ? { openDraft: draft.openDraft } : {}),
       });
     } finally {
+      if (pendingPictures.current === controller) pendingPictures.current = null;
       setSendingFor((now) => (now === key ? null : now));
     }
   };

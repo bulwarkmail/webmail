@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-channel';
 import { openPopoutChannel, type PopoutMessage, type RescuedDraft } from '@/lib/popout/channel';
 import { createComposeHandoff, rememberComposePayload, rememberedComposePayload } from '@/lib/popout/compose-handoff';
+import { useToastStore } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -678,17 +679,37 @@ describe('a send held for undo', () => {
   const DATA = { to: ['a@example.org'], cc: [], bcc: [], subject: 'Hi', body: 'Text', localAccountId: 'alice' };
 
   /** Opens the window, sends from it and lets the composer close, as it does after a send. */
-  async function sendFromWindow(seconds: number) {
+  async function sendFromWindow(seconds: number, linkedSignatureImages?: string[]) {
     sendAt = new Date(Date.now() + seconds * 1000).toISOString();
     window.history.replaceState(null, '', '/en/popout/compose?draft=d0&account=alice');
     render(<PopoutComposeApp />);
     await until(() => expect(screen.getByTestId('composer').textContent).toBe('Before sending'));
     const props = composer as unknown as Sending;
     let sending: Promise<unknown> = Promise.resolve();
-    act(() => { sending = props.onSend(DATA); });
+    act(() => { sending = props.onSend({ ...DATA, linkedSignatureImages }); });
     await untilDone(sending);
     act(() => props.onClose());
   }
+
+  it('reports signature links to the main window and shows them here if it is closed', async () => {
+    useToastStore.setState({ toasts: [] });
+    const linkedSignatureImages = ['https://brand.example/logo.png'];
+    useEmailStore.setState({ sendEmail: vi.fn(async () => ({ linkedSignatureImages })) } as never);
+    await sendFromWindow(0);
+    const sent = heard.find(message => message.type === 'sent');
+    expect(sent?.notice).toMatchObject({ linkedSignatureImages });
+    expect(useToastStore.getState().toasts).toContainEqual(expect.objectContaining({
+      type: 'warning', message: linkedSignatureImages[0],
+    }));
+  });
+
+  it('shows Undo alongside the signature picture notice in a standalone window', async () => {
+    useToastStore.setState({ toasts: [] });
+    const logo = 'https://brand.example/logo.png';
+    await sendFromWindow(5, [logo]);
+    expect(screen.getByRole('button', { name: 'undo_send' })).toBeInTheDocument();
+    expect(useToastStore.getState().toasts).toContainEqual(expect.objectContaining({ type: 'warning', message: logo }));
+  });
 
   it('stays open with "Sending in" and Undo, and does not hand the undo to the main window', async () => {
     await sendFromWindow(5);

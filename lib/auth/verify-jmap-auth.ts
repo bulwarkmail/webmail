@@ -194,7 +194,7 @@ export async function verifyJmapAuth(
 }
 
 /** Upper and lower case aside, character for character: a locale comparison skips invisible characters and takes full-width letters for plain ones. */
-function usernamesEqual(a: string, b: string): boolean {
+export function usernamesEqual(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
 
@@ -259,6 +259,8 @@ export interface ResolvedJmapIdentity {
    * The organisation's domain rules follow this one.
    */
   address: string;
+  /** The user the server names for the credential, empty when it names none. Data is filed under it (lib/auth/stored-name.ts). */
+  sessionName: string;
 }
 
 export interface JmapSessionIdentity {
@@ -272,6 +274,8 @@ export interface JmapSessionIdentity {
   addresses: string[];
   /** The account's address as the session reports it, empty when it has none with a domain (reportedAddress). */
   address: string;
+  /** The user the session names, empty when it names none. */
+  username: string;
 }
 
 /**
@@ -296,6 +300,7 @@ export async function fetchJmapSessionIdentity(
     serverUrl: normalizedServerUrl,
     addresses: [...addresses].map((a) => a.trim().toLowerCase()).filter(Boolean),
     address: reportedAddress(session),
+    username: session.username ?? '',
   };
 }
 
@@ -317,20 +322,21 @@ export async function resolveJmapIdentity(
 
   const { serverUrl: normalizedServerUrl, session } = await fetchVerifiedSession(serverUrl, authHeader, options);
   const address = reportedAddress(session);
+  const sessionName = session.username ?? '';
   if (isBasic) {
     // The server just accepted exactly this user:password, and a bare name
     // resolves to one account on it.
-    return { serverUrl: normalizedServerUrl, accountName: claimedUsername, address };
+    return { serverUrl: normalizedServerUrl, accountName: claimedUsername, address, sessionName };
   }
 
   if (usernameMatchesSession(claimedUsername, session.username)) {
     const bareClaim = !claimedUsername.includes('@') && session.username!.includes('@');
-    return { serverUrl: normalizedServerUrl, accountName: bareClaim ? session.username! : claimedUsername, address };
+    return { serverUrl: normalizedServerUrl, accountName: bareClaim ? session.username! : claimedUsername, address, sessionName };
   }
 
   const identityEmails = await fetchIdentityEmails(normalizedServerUrl, authHeader, session, options);
   if (identityEmails.some((email) => usernamesEqual(email, claimedUsername))) {
-    return { serverUrl: normalizedServerUrl, accountName: claimedUsername, address };
+    return { serverUrl: normalizedServerUrl, accountName: claimedUsername, address, sessionName };
   }
 
   throw new JmapAuthVerificationError('Username does not match credentials', 403);

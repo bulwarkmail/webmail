@@ -91,6 +91,15 @@ afterEach(() => {
 });
 
 describe('signature images and a plugin that may send the message', () => {
+  it('leaves a link in a message signed offline and keeps the marker for a regular outbox send', async () => {
+    const html = '<img class="bulwark-embed" src="https://brand.example/logo.png">';
+    let signed = '';
+    emailHooks.onComposeSend.register('smime', ((request: Request) => { signed = request.htmlBody; }) as never);
+    const delivery = await deliver(html);
+    expect(signed).toBe('<img src="https://brand.example/logo.png">');
+    expect(delivery).toMatchObject({ handled: false, outgoing: { htmlBody: html } });
+  });
+
   it('lets a plugin that signs or encrypts read the image, without an upload', async () => {
     let bytes: Uint8Array | undefined;
     let request: Request | undefined;

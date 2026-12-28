@@ -82,12 +82,15 @@ import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
 import { attachmentBlobKey, attachmentIdentity, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
-import type { RescuedDraft } from "@/lib/popout/channel";
+import { signatureSender } from "@/lib/identity-order";
+import { announceSentToMainWindow, WARNING_READ_MS, type RescuedDraft } from "@/lib/popout/channel";
 import { useDraftVersion, useDraftSession, useDraftSaving } from "./use-draft-saving";
 import { prepareComposerDelivery } from "./prepare-composer-delivery";
 import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
 import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
+import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits } from "@/lib/signature-inline-images";
+import { reportSignatureLinks, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { adoptEmbeddedImages, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
@@ -164,7 +167,7 @@ import enMessages from "@/locales/en/common.json";
 import { TemplatePicker } from "@/components/templates/template-picker";
 import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
-import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
+import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
@@ -178,6 +181,8 @@ import { findComposeIdentityId, pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
+import { withoutOpenMailbox } from "@/lib/group-reply-addresses";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
 import { composerSendErrorToast } from "@/components/email/composer-send-error";
 import {
@@ -860,17 +865,20 @@ function ComposerSession({
   );
   const sharedMailboxEmail = replyTo?.sharedMailboxEmail;
   const selfSentEmails = sharedMailboxEmail ? [sharedMailboxEmail] : sourceAccountEmails;
-  const ownIdentityEmailsKey = [...ownIdentityEmails, '|', ...selfSentEmails].map((e) => e.toLowerCase()).join(',');
+  // A group identity stays in To/Cc on Reply all (#2514), but not in the group's own mailbox.
+  const activeAuthClient = useAuthStore((s) => s.client);
+  const groupReplyEmails = withoutOpenMailbox(useGroupReplyAddresses(activeAuthClient, composerAccountIdRef.current, ownIdentityEmails), sharedMailboxEmail);
+  const ownIdentityEmailsKey = [...ownIdentityEmails, '|', ...selfSentEmails, '|', ...groupReplyEmails].map((e) => e.toLowerCase()).join(',');
 
   // Initialize with reply/forward data if provided
   const getInitialTo = (): Recipient[] => {
     if (mode !== 'reply' && mode !== 'replyAll') return [];
-    return buildReplyRecipients(replyTo, mode, ownIdentityEmails, selfSentEmails).to.map(toRecipient);
+    return buildReplyRecipients(replyTo, mode, ownIdentityEmails, selfSentEmails, groupReplyEmails).to.map(toRecipient);
   };
 
   const getInitialCc = (): Recipient[] => {
     if (mode !== 'replyAll') return [];
-    return buildReplyRecipients(replyTo, mode, ownIdentityEmails, selfSentEmails).cc.map(toRecipient);
+    return buildReplyRecipients(replyTo, mode, ownIdentityEmails, selfSentEmails, groupReplyEmails).cc.map(toRecipient);
   };
 
   const getInitialSubject = () => {
@@ -1144,6 +1152,10 @@ function ComposerSession({
   // The formatting toolbar is folded away behind Formatting, with a small bar
   // over selected text instead; opened, it stays open on this device.
   const [showFormatting, setFormattingBar] = usePersistedState(FORMATTING_BAR_KEY, false, formattingBarFormat);
+  const composerSendFooter = useSettingsStore((s) => s.composerSendFooter);
+  // With composerSendFooter on, the formatting toolbar starts open inside the
+  // editor frame without writing to the user's own persisted toggle.
+  const [footerFormattingOpen, setFooterFormattingOpen] = useState(true);
   // Inside Mountain View's compose window the composer draws Gmail's chrome:
   // the window's title bar, and a bottom bar led by Send with the formatting
   // bar folded away behind "Aa" until asked for.
@@ -1157,6 +1169,12 @@ function ComposerSession({
   const [maximized, setMaximized] = useState(false);
   const canMaximize = !ownWindow && !mvWindow;
   const dockCompact = docked && !maximized;
+  const sendInFooter = composerSendFooter && !mvWindow && !dockCompact;
+  const formattingVisible = sendInFooter ? footerFormattingOpen : showFormatting;
+  const setFormattingVisible = (next: boolean) => {
+    if (sendInFooter) setFooterFormattingOpen(next);
+    else setFormattingBar(next);
+  };
   // Reply and Reply all switched in place from a docked reply's kind menu:
   // only the recipients differ, and the text stays (inline-reply).
   const [replyKindSwitched, setReplyKindSwitched] = useState<'reply' | 'replyAll' | null>(null);
@@ -3367,12 +3385,10 @@ function ComposerSession({
   noteFileLeftOutRef.current = () => {
     if (sendAttemptRef.current) sendAttemptRef.current.fileLeftOut = true;
   };
-  const cancelSendAttempt = () => {
-    if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
-  };
-  useEffect(() => () => {
-    if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
+  const cancelSendAttempt = useCallback(() => {
+    sendAttemptRef.current?.controller.abort();
   }, []);
+  useEffect(() => cancelSendAttempt, [cancelSendAttempt]);
   const confirmingSendRef = useRef(false);
   // Warnings answered with "Send anyway", each keyed with what it looked at:
   // the subject, the text, the words a missing file was found in, the
@@ -3659,6 +3675,7 @@ function ComposerSession({
     finalDraftId: string | null,
     sendDelayTime: () => string | undefined,
     remember: (state: ComposerDraftData) => void,
+    linkedSignatureImages?: string[],
   ) => {
     const { fromEmail, fromName, envelopeMailFrom } = sender;
     const threadingHeaders = replyThreadingHeaders;
@@ -3701,6 +3718,7 @@ function ComposerSession({
       // Always the login the message is written from, even after switching login.
       localAccountId: identityLocalAccountId ?? composerAccountIdRef.current ?? undefined,
       attachments: uploadedAttachments,
+      ...(linkedSignatureImages && { linkedSignatureImages }),
       inReplyTo: threadingHeaders?.inReplyTo,
       references: threadingHeaders?.references,
       requestReadReceipt, requestDsn: sendDsn || undefined, requireTls: requireTls || undefined,
@@ -3779,11 +3797,31 @@ function ComposerSession({
       if (attempt.cancelled) return;
       if (changed()) return 'changed';
 
+      const appendedSignature = !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null;
       const { inlineAttachments, ...bodies } = buildComposerBody({
         body, plainTextMode, inlineImages: inlineImagesRef.current, imageAlt: imageAltText,
         style: composeTextStyleCss(composeStyle), separator: signatureSeparatorEnabled,
-        signature: !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null,
+        signature: appendedSignature,
       });
+      let linkedSignatureImages: string[] | undefined;
+      if (bodies.html?.includes(SIGNATURE_EMBED_CLASS)) {
+        const own = multiAccountIdentities.enabled
+          ? identityGroups.find(group => group.localAccountId === composingAccountId)?.identities ?? []
+          : activeIdentities;
+        const from = signatureSender(own, composerClient?.getUsername?.() ?? '', sendFromEmail, currentIdentity?.id);
+        const embedded = await embedSignatureImages(bodies.html, url => fetchSignatureImage(url, attempt.controller.signal), {
+          scope: 'body', signature: from?.htmlSignature,
+          appended: appendHtmlSignature('', appendedSignature, { separator: signatureSeparatorEnabled }),
+          defer: deferSignatureImages(composerClient),
+          ...signatureImageLimits(composerClient, outgoingParts(currentFiles(), inlineAttachments)),
+        });
+        if (attempt.cancelled) return;
+        if (changed()) return 'changed';
+        if (embedded.failed.length && reportSignatureLinks()) {
+          linkedSignatureImages = embedded.failed;
+        }
+        bodies.html = embedded.html;
+      }
       // Organisation signatures are added only at send. The disclaimer runs
       // on the final message after plugins have had their say.
       const finalized = finalizeOutgoing(bodies, outgoingContext);
@@ -3827,10 +3865,24 @@ function ComposerSession({
           // the active account, where the id doesn't resolve (#461).
           void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
         }
+      }
+      const offlineSignedImages = delivery.handled && delivery.offlineSignedImages;
+      if ((!ownWindow || delivery.handled) && (linkedSignatureImages || offlineSignedImages)) {
+        const taken = ownWindow && (await announceSentToMainWindow({
+          accountId: composingAccountId, linkedSignatureImages, offlineSignedImages,
+        })).taken;
+        if (!taken) {
+          if (offlineSignedImages) toast.warning(t('signature_images_offline_signed'), { duration: WARNING_READ_MS });
+          if (linkedSignatureImages) toast.warning(t('signature_images_not_embedded', { count: linkedSignatureImages.length }),
+            { message: linkedSignatureImages.join('\n'), duration: WARNING_READ_MS });
+          if (ownWindow) await new Promise(resolve => setTimeout(resolve, WARNING_READ_MS));
+        }
+      }
+      if (delivery.handled) {
         if (delivery.delayedUntil) await onScheduledSendCreated?.();
       } else if (!await submitToHost(
         { ...delivery, uploadedAttachments: outgoingParts(currentFiles(), inlineAttachments) },
-        finalDraftId, sendDelayTime, state => { handedToHost = state; },
+        finalDraftId, sendDelayTime, state => { handedToHost = state; }, ownWindow ? linkedSignatureImages : undefined,
       )) {
         return;
       }
@@ -3898,7 +3950,7 @@ function ComposerSession({
   // `checksAnswered`: what each pre-send check said yes to in this Send.
   // `fileLeftOut`: a plugin took a file off the message meanwhile, and put
   // nothing in its place: the user sees that before it goes.
-  type SendAttempt = { cancelled: boolean; userEdits: number; checksAnswered: Map<string, string>; fileLeftOut?: boolean };
+  type SendAttempt = { controller: AbortController; readonly cancelled: boolean; userEdits: number; checksAnswered: Map<string, string>; fileLeftOut?: boolean };
   // The user changed the message while Send waited: the checks start again
   // on the message as it is now.
   type SendOutcome = 'changed' | void;
@@ -3991,7 +4043,10 @@ function ComposerSession({
     if (isSendingRef.current) return;
     // A click while an earlier one still waits or asks does nothing.
     if (sendAttemptRef.current && !sendAttemptRef.current.cancelled) return;
-    const attempt: SendAttempt = { cancelled: false, userEdits: 0, checksAnswered: new Map() };
+    const attempt: SendAttempt = {
+      controller: new AbortController(), get cancelled() { return this.controller.signal.aborted; },
+      userEdits: 0, checksAnswered: new Map(),
+    };
     sendAttemptRef.current = attempt;
     const stopWatching = watchUserEdits(composerRootEl, () => { attempt.userEdits += 1; });
     try {
@@ -4248,8 +4303,8 @@ function ComposerSession({
       return;
     }
     if (!replyTo) return;
-    const one = buildReplyRecipients(replyTo, 'reply', ownIdentityEmails, selfSentEmails);
-    const all = buildReplyRecipients(replyTo, 'replyAll', ownIdentityEmails, selfSentEmails);
+    const one = buildReplyRecipients(replyTo, 'reply', ownIdentityEmails, selfSentEmails, groupReplyEmails);
+    const all = buildReplyRecipients(replyTo, 'replyAll', ownIdentityEmails, selfSentEmails, groupReplyEmails);
     const key = (email?: string) => (email ?? '').trim().toLowerCase();
     const have = new Set([...to, ...cc, ...bcc].map((r) => key(r.email)));
     if (next === 'replyAll') {
@@ -4731,7 +4786,7 @@ function ComposerSession({
             <ProofreadingStatus proofreading={proofreading} plainTextMode={plainTextMode} />
             <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
             {/* Plugins' formatting buttons, while the toolbar is folded away: at the row's end, next to Formatting. */}
-            {!plainTextMode && !mvWindow && !showFormatting && (
+            {!plainTextMode && !mvWindow && !formattingVisible && (
               <ComposerPluginFormatButtons surface="composer-format-actions" context={composerActionContext} />
             )}
           </div>
@@ -4744,12 +4799,12 @@ function ComposerSession({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setFormattingBar(!showFormatting)}
-                className={cn("h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5", showFormatting && "bg-accent text-accent-foreground")}
+                onClick={() => setFormattingVisible(!formattingVisible)}
+                className={cn("h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5", formattingVisible && "bg-accent text-accent-foreground")}
                 data-formatting-toggle=""
                 title={t('formatting')}
                 aria-label={t('formatting')}
-                aria-pressed={showFormatting}
+                aria-pressed={formattingVisible}
               >
                 <Type className="w-4 h-4" aria-hidden="true" />
                 <span className={cn(barLabelClasses(dockCompact, barLabelsFit).label, "text-sm")} aria-hidden="true">{t('formatting')}</span>
@@ -4869,12 +4924,13 @@ function ComposerSession({
 
           <ComposerTitle title={composerTitle} saveStatus={saveStatus} phoneLayout={phoneLayout} savedOnDevice={savedOnDevice} />
         </div>
+        {sendInFooter && composerBar}
         <ComposerHeaderPluginActions composerId={pluginComposerId} />
         {rightPanelToggle}
-        {offlineLabel}
+        {!sendInFooter && offlineLabel}
         {!rightPanelOpen && windowTools}
         {discardControl}
-        {sendControl}
+        {!sendInFooter && sendControl}
         {!rightPanelOpen && !closeBesideControls && composerCloseButton}
         </div>
         {panelHead('right', 'ps-1.5 pe-4', windowButtons, 'gap-3')}
@@ -4913,7 +4969,7 @@ function ComposerSession({
         ref={composerMainRef}
         className={cn("flex-1 min-h-0 flex flex-col", !pinFields && "overflow-y-auto")}
       >
-      <div ref={composerFieldsRef} className={cn("shrink-0 space-y-0 border-b", dockCompact && "@container/dock-fields")}>
+      <div ref={composerFieldsRef} data-composer-fields="" className={cn("shrink-0 space-y-0 border-b", dockCompact && "@container/dock-fields")}>
           {/* From field */}
           <div className={cn("flex items-center gap-2 px-4 py-2.5 border-b border-border/50", dockCompact && "py-1", dockCompact && !dockFromShown && "hidden")} data-composer-from="">
             <span className="text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap">{t('from')}:</span>
@@ -5278,7 +5334,7 @@ function ComposerSession({
           )}
           <ComposerMailTips accountId={composingAccountId} senderEmail={currentIdentity?.email}
             to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} onFixAddress={fixRecipientAddress} />
-          {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
+          {!mvWindow && <>{!sendInFooter && composerBar}{pluginRow}{offlineNotice}</>}
       </div>
 
       {/* The writing area: text, signature and quote read as one page, with the focus shown on it (app/accessibility.css). */}
@@ -5340,9 +5396,9 @@ function ComposerSession({
               placeholder={t('body_placeholder')}
               ariaLabel={t('body_label')}
               defaultTextStyle={composeStyle}
-              toolbarPlacement={mvWindow ? (mvShowFormatting ? 'bottom' : 'hidden') : showFormatting ? 'top' : 'hidden'}
+              toolbarPlacement={mvWindow ? (mvShowFormatting ? 'bottom' : 'hidden') : formattingVisible ? 'top' : 'hidden'}
               selectionToolbar={!mvWindow}
-              onShowToolbar={mvWindow ? () => setMvShowFormatting(true) : () => setFormattingBar(true)}
+              onShowToolbar={mvWindow ? () => setMvShowFormatting(true) : () => setFormattingVisible(true)}
               onEditorReady={handleEditorReady}
               mentionCandidates={recipientMentionsEnabled ? mentionCandidates : undefined}
               findMentionContacts={recipientMentionsEnabled && mentionAddsRecipientTo !== 'off' ? findMentionContacts : undefined}
@@ -5384,6 +5440,14 @@ function ComposerSession({
 
         {uploadWait}
         {attachmentActions.list}
+
+        {/* Bottom footer bar for Send when composerSendFooter is active. */}
+        {sendInFooter && (
+          <div data-composer-footer="" data-toast-avoid="bottom" className="flex items-center gap-2 border-t border-border bg-background px-4 py-2 shrink-0">
+            {sendControl}
+            {offlineLabel}
+          </div>
+        )}
 
         {/* Mountain View's window keeps its bar at the bottom, led by Send. */}
         {mvWindow && <>{pluginRow}{offlineNotice}{composerBar}</>}
