@@ -395,6 +395,15 @@ describe('bookingEventUid', () => {
     expect(bookingToEvents(both, { senderDomain: 'lufthansa.com' }).map((e) => e.title)).toEqual(['LH 401 JFK → FRA']);
   });
 
+  it('offers the new flight date when the same flight on the old date was cancelled', async () => {
+    const old = lh(['2026-12-01T10:15:00+01:00', '2026-12-01T13:05:00-05:00'], { status: 'ReservationCancelled' });
+    const moved = lh(['2026-12-08T10:15:00+01:00', '2026-12-08T13:05:00-05:00']);
+    const [card] = await cards([old, moved]) as TransportBooking[];
+    const slots = bookingEventSlots(card, { senderDomain: 'lufthansa.com' });
+    expect(slots[0]).toMatchObject({ cancelled: false, event: null });
+    expect(slots[1]).toMatchObject({ uid: slots[0].uid, cancelled: false, event: { start: '2026-12-08T10:15:00' } });
+  });
+
   it('ignores spaces in train numbers', async () => {
     const train = (number: string) => ({
       '@context': ctx, '@type': 'TrainReservation', reservationNumber: 'ZUG577',
