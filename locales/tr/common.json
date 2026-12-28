@@ -1870,6 +1870,7 @@
       "show_all": "Tüm {count} temayı göster",
       "show_fewer": "Daha az göster",
       "more": "Daha fazla tema",
+      "more_browse": "Temalara göz at",
       "more_open": "Pazar yerini aç",
       "more_ask": "Yöneticinizden daha fazlasını eklemesini isteyin",
       "changes": "Şunlar da değişir: {parts}. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir.",

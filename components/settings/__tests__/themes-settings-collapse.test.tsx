@@ -62,15 +62,16 @@ describe('ThemesSettings collapse', () => {
     render(<ThemesSettings />);
     expect(screen.queryByTestId('themes-more')).toBeNull();
     fireEvent.click(screen.getByTestId('themes-show-all'));
-    fireEvent.click(screen.getByTestId('themes-more'));
+    fireEvent.click(screen.getByRole('button', { name: 'more_open' }));
     expect(openAdminConsole).toHaveBeenCalledWith('/admin/marketplace?type=theme');
   });
 
-  it('tells everybody else to ask an administrator', () => {
+  it('lets everybody else look at the directory and ask an administrator', () => {
     vi.mocked(useStalwartAdmin).mockReturnValue(false);
     render(<ThemesSettings />);
     fireEvent.click(screen.getByTestId('themes-show-all'));
-    expect(screen.getByTestId('themes-more').tagName).toBe('DIV');
+    expect(screen.queryByRole('button', { name: 'more_open' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'more_browse' })).toHaveAttribute('href', 'https://extensions.bulwarkmail.org/themes');
     expect(screen.getByTestId('themes-more')).toHaveTextContent('more_ask');
   });
 

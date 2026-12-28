@@ -1874,6 +1874,7 @@
       "show_all": "Show all {count} themes",
       "show_fewer": "Show fewer",
       "more": "More themes",
+      "more_browse": "Browse themes",
       "more_open": "Open the marketplace",
       "more_ask": "Ask your administrator to add more",
       "changes": "Also changes {parts}. Your own settings return when you pick another theme.",

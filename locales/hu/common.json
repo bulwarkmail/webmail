@@ -1868,6 +1868,7 @@
       "show_all": "Mind a(z) {count} téma megjelenítése",
       "show_fewer": "Kevesebb megjelenítése",
       "more": "További témák",
+      "more_browse": "Témák böngészése",
       "more_open": "Piactér megnyitása",
       "more_ask": "Kérd meg a rendszergazdát, hogy adjon hozzá továbbiakat",
       "changes": "A következőket is módosítja: {parts}. A saját beállításai visszatérnek, ha másik témát választ.",
