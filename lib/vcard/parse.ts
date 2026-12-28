@@ -207,6 +207,7 @@ const KEY_FORMATS: Record<string, string | undefined> = {
 
 const NAME_PROPERTIES: Record<string, PropertyHandler> = {
   FN: ({ card }, { val }) => {
+    if (!val.trim()) return;
     // Keep the verbatim FN in `full` (RFC 9553): it feeds the mandatory
     // vCard FN on re-export, which strict clients require (#430).
     if (!card.name) {

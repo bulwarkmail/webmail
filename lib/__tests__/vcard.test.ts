@@ -1553,3 +1553,25 @@ describe("addresses, labels and line breaks (issue #2521)", () => {
     expect(note("NOTE:a=", " b")).toBe("a=b");
   });
 });
+
+describe("cards without a name of their own (issue #2578)", () => {
+  const card = (extra: Partial<ContactCard>): ContactCard => ({ id: "c1", addressBookIds: {}, ...extra });
+
+  it("exports FN and N for a card with only an address", () => {
+    const vcf = generateVCard([card({ emails: { e: { address: "info@example.com" } } })]);
+    expect(vcf).toContain("FN:info@example.com\r\n");
+    expect(vcf).toMatch(/^N:/m);
+  });
+
+  it("takes an empty FN for no name", () => {
+    const [parsed] = parseVCard("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nEMAIL:info@example.com\r\nEND:VCARD");
+    expect(parsed.name).toBeUndefined();
+  });
+
+  it("recognises an organization again, stored with or without the name standing in", () => {
+    const organizations = { o: { name: "Acme Corp" } };
+    const phones = { p: { number: "+49301" } };
+    const name = { components: [{ kind: "given" as const, value: "Acme Corp" }], isOrdered: true, full: "Acme Corp" };
+    expect(detectDuplicates([card({ organizations, phones })], [card({ id: "i1", organizations, phones, name })]).size).toBe(1);
+  });
+});

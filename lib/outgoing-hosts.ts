@@ -7,40 +7,14 @@
  * true while the mode is on and while the config isn't known yet.
  */
 
-import { hostnameOf } from './http-url';
 import { noThirdPartyTraffic } from './third-party-mode';
+import { BUILT_IN_HOSTNAMES, isBuiltInHost } from './built-in-hosts';
 
-/** Exact host names of the built-in outside hosts (the registry repeats them; a test keeps both equal). */
-export const BUILT_IN_HOSTNAMES: readonly string[] = [
-  'telemetry.bulwarkmail.org',
-  'version.telemetry.bulwarkmail.org',
-  'license.bulwarkmail.org',
-  'notifications.relay.bulwarkmail.org',
-  'extensions.bulwarkmail.org',
-  'connector.bulwarkmail.org',
-  'icons.duckduckgo.com',
-  'www.google.com',
-  'www.openstreetmap.org',
-  'cartes.app',
-  'randomuser.me',
-  'img.freepik.com',
-  'redirector.gvt1.com',
-];
-
-/** Whether a URL points at one of the built-in outside hosts. */
-export function isBuiltInHost(url: string): boolean {
-  const host = hostnameOf(url);
-  return !!host && BUILT_IN_HOSTNAMES.includes(host);
-}
+export { BUILT_IN_HOSTNAMES, isBuiltInHost };
 
 /** A push relay may be used: always, except the built-in one in the mode. */
 export function relayAllowed(url: string): boolean {
   return !(noThirdPartyTraffic() && isBuiltInHost(url));
-}
-
-/** Sender icons through /api/favicon. */
-export function senderFaviconsAllowed(): boolean {
-  return !noThirdPartyTraffic();
 }
 
 /** OpenPGP WKD lookups at the recipient's domain. */
