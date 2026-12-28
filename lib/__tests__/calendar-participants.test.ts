@@ -942,11 +942,11 @@ it('drags an invitation with no organizer without asking its attendees again', (
 });
 
 describe('userOrganizes', () => {
-  it('recognizes aliases and lets the user invite the first guests', () => {
+  it('is the user under any of their addresses, or anyone for an event without an organizer', () => {
     const own = makeEvent({ org: { '@type': 'Participant', calendarAddress: 'mailto:Alias@Example.com', roles: { owner: true } } }, { isOrigin: false });
     expect(userOrganizes(own, ['me@example.com', 'alias@example.com'])).toBe(true);
     expect(userOrganizes(own, ['me@example.com'])).toBe(false);
-    expect(userOrganizes(makeEvent(null), ['me@example.com'])).toBe(true);
+    expect(userOrganizes(makeEvent({ bob: { '@type': 'Participant', calendarAddress: 'mailto:bob@example.org' } }, { isOrigin: false }), ['me@example.com'])).toBe(true);
   });
 
   // What userb sees in userc's calendar, shared read & write, as each version

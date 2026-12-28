@@ -968,6 +968,27 @@ function actions(master: CalendarEvent | null) {
   } satisfies OccurrenceEditActions;
 }
 
+describe.each(occurrences)('an attendee editing one occurrence on Stalwart %s', (_label, version, make) => {
+  afterEach(() => useCalendarStore.getState().clearState());
+
+  it('keeps the colour change local without copying guests or the organizer into a new override', async () => {
+    const event = { ...make(), recurrenceOverrides: null };
+    useCalendarStore.setState({ events: [event], calendars: [], error: null });
+    const updateCalendarEvent = vi.fn().mockResolvedValue(undefined);
+    const client = { updateCalendarEvent, queryAllCalendarEvents: vi.fn().mockResolvedValue([]) } as unknown as IJMAPClient;
+
+    await saveOccurrenceEdit('this', {
+      event, updates: { color: '#ef4444' }, userEmails: [ATTENDEE], editor: editorOn(event), sendScheduling: false,
+    }, { ...actions(series(version)), client, updateEvent: useCalendarStore.getState().updateEvent });
+
+    const patch = updateCalendarEvent.mock.calls[0][1];
+    const override = event.baseEventId ? patch : patch.recurrenceOverrides[event.recurrenceId!];
+    expect(override.color).toBe('#ef4444');
+    expect(override).not.toHaveProperty('participants');
+    expect(override).not.toHaveProperty('organizerCalendarAddress');
+  });
+});
+
 describe('a series with guests but no organizer', () => {
   const master = {
     ...series('1.0'), organizerCalendarAddress: null, recurrenceOverrides: null,

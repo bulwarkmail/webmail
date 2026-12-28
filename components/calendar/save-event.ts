@@ -8,8 +8,8 @@ import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
-import { participantFieldsToSave } from "@/lib/calendar-participants";
-import { changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
+import { hasGuestsWithoutOrganizer, participantFieldsToSave } from "@/lib/calendar-participants";
+import { attendeeChanges, changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
 import { eventLengthMs } from "@/lib/calendar-event-length";
 import { generateUUID } from "@/lib/uuid";
 import { confirmInvitationRecipients } from "@/lib/outgoing/external-recipients";
@@ -284,19 +284,17 @@ export async function saveEvent(form: EventDraft) {
   const data = eventDetails(form, timing);
   const ruleChanged = applyRecurrenceAndAlerts(form, data);
 
-  // A reschedule asks attendees again. Other edits leave the stored
-  // answers and organizer alone unless the guest list itself changed.
-  const rescheduled = !!event && (changesWhen(event, when) || timeZoneChanged || (ruleChanged && !event.recurrenceId));
-  const guestsChanged = JSON.stringify(initialAttendees) !== JSON.stringify(effectiveAttendees);
-  // Splitting a series creates a new meeting with its own invitations.
-  const newMeeting = !event || (series.scoped && series.scope === "this_and_future");
-  if (userIsOrganizer && (newMeeting || guestsChanged || (rescheduled && effectiveAttendees.length > 0))) {
+  // An invitation can arrive without an organizer. Saving its existing
+  // guests would make the user the organizer, even on a colour change.
+  const saveGuests = userIsOrganizer && (!event || !hasGuestsWithoutOrganizer(event)
+    || attendeeChanges(initialAttendees, effectiveAttendees).changed);
+  if (saveGuests) {
     Object.assign(data, participantFieldsToSave(event, effectiveAttendees, {
       userEmail: currentUserEmails[0],
       userEmails: currentUserEmails,
       organizer: organizerOnBehalf,
       resolveName: resolveContactName,
-      rescheduled,
+      rescheduled: !!event && (changesWhen(event, when) || timeZoneChanged || (ruleChanged && !event.recurrenceId)),
     }));
   }
 
@@ -325,7 +323,7 @@ export async function saveEvent(form: EventDraft) {
       }
     }
 
-    const shouldSendScheduling = userIsOrganizer && effectiveAttendees.length > 0 && sendInvitations;
+    const shouldSendScheduling = saveGuests && effectiveAttendees.length > 0 && sendInvitations;
     // Invitations are mail too: newly invited people outside the
     // organisation get the same confirm as a message (Back keeps the
     // editor open, nothing saved).

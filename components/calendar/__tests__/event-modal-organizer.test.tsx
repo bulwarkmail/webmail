@@ -116,7 +116,9 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal organizer and a
     }));
 
     expect(data).not.toHaveProperty('organizerCalendarAddress');
-    expect(data).not.toHaveProperty('participants');
+    const participants = data.participants as Record<string, CalendarParticipant>;
+    expect(participants.org.calendarAddress).toBe('mailto:ME@Example.com');
+    expect(participants.guest.participationStatus).toBe('tentative');
   });
 });
 
@@ -174,7 +176,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
 
     // Written in its own zone, as it was (pim-2); it was rewritten into the user's.
     expect(data).toMatchObject({ start: '2026-10-12T08:00:00', timeZone: 'America/New_York', duration: 'PT1H' });
-    expect(data).not.toHaveProperty('participants');
+    expect(statuses(data)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
   });
 
   it('keeps the answers when the title changes', async () => {
@@ -183,7 +185,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
     });
 
     expect(data.title).toBe('Planning, room 2');
-    expect(data).not.toHaveProperty('participants');
+    expect(statuses(data)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
   });
 
   it('never asks again when the user did not organize the event', async () => {
@@ -227,7 +229,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
 
     // Switched to a plain weekly rule: a change.
     expect(statuses(touched)).toEqual({ org: 'accepted', bob: 'needs-action', carol: 'needs-action' });
-    expect(untouched).not.toHaveProperty('participants');
+    expect(statuses(untouched)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
   });
 
   it('keeps the answers when a rule is changed on one occurrence, where it does not apply', async () => {
@@ -235,7 +237,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
 
     const data = await save(occurrence, pickRecurrence('weekly', 'daily'));
 
-    expect(data).not.toHaveProperty('participants');
+    expect(statuses(data)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
   });
 
   it('keeps an event that lasts no time as it is, answers included', async () => {
@@ -244,7 +246,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
     const data = await save(deadline, () => {});
 
     expect(data.duration).toBe('PT0M');
-    expect(data).not.toHaveProperty('participants');
+    expect(statuses(data)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
   });
 });
 
@@ -283,10 +285,13 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal on the owner\'s
     return { data: onSave.mock.calls[0][0] as Partial<CalendarEvent>, send: onSave.mock.calls[0][1] };
   }
 
-  it('leaves the owner\'s participants untouched and sends the change', async () => {
+  it('writes the owner\'s participants, the user among them, and sends the change', async () => {
     const { data, send } = await saveAs(inShared('userc@example.org', true));
 
-    expect(data).not.toHaveProperty('participants');
+    const participants = data.participants as Record<string, CalendarParticipant>;
+    expect(participants.owner).toMatchObject({ calendarAddress: 'mailto:userc@example.org', roles: { owner: true } });
+    expect(Object.keys(participants).sort()).toEqual(['anna', 'bea', 'owner']);
+    expect(participants.bea.participationStatus).toBe('tentative');
     expect(data).not.toHaveProperty('organizerCalendarAddress');
     expect(send).toBe(true);
   });
