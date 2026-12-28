@@ -190,6 +190,13 @@ export function bootAppLock(): void {
   if (file.on) {
     // The X-Wing code from the start: a lock never waits for it (lib/app-lock/vault.ts).
     void preloadSealing();
+    // This tab just enabled the lock and already holds the key: don't hold or
+    // unmount the app for a startup check (#2524).
+    if (heldKey && !file.locked) {
+      setLockedHere(false);
+      markDocument(false);
+      return;
+    }
     setLockedHere(true);
     hold = newHold();
     if (file.locked) {

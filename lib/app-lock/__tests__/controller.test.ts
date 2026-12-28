@@ -1664,3 +1664,12 @@ describe('Windows Hello', () => {
     expect(await helloState()).toEqual({ shown: false, on: false });
   });
 });
+
+describe('booting after enabling in the same tab', () => {
+  it('stays open without holding or unmounting the app (#2524)', async () => {
+    await enableAppLock(PIN);
+    bootAppLock();
+    expect(appLockHold()).toBeNull();
+    expect(getAppLockPhase()).toBe('open');
+  });
+});
