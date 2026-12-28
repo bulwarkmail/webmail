@@ -219,4 +219,69 @@ describe('Settings > Contacts > Export with groups', () => {
     expect(store.contacts[0].name?.full).toBe('Solo Empty Group');
     expect(store.getGroupMembers(store.contacts[0].id)).toEqual([]);
   });
+
+  it('keeps a shared group pointed at its own member when an own contact has the same UID', async () => {
+    const aliceOwn: ContactCard = {
+      id: 'c1', originalId: 'c1', uid: 'urn:uuid:same-uid', accountId: 'own',
+      addressBookIds: { b1: true },
+      name: { full: 'Alice Own' }, emails: { e0: { address: 'alice@example.org' } },
+    };
+    const carolShared: ContactCard = {
+      id: 'shared:c1', originalId: 'c1', uid: 'urn:uuid:same-uid', accountId: 'shared', isShared: true,
+      addressBookIds: { 'shared:ab': true },
+      name: { full: 'Carol Shared' }, emails: { e0: { address: 'carol@example.org' } },
+    };
+    const sharedGroup: ContactCard = {
+      id: 'shared:g1', originalId: 'g1', accountId: 'shared', isShared: true,
+      addressBookIds: { 'shared:ab': true },
+      kind: 'group', name: { full: 'Shared Team' }, members: { c1: true },
+    };
+
+    const vcf = await exportFromSettings(
+      [aliceOwn, carolShared, sharedGroup],
+      [
+        book('b1', 'Personal', { isDefault: true, accountId: 'own' }),
+        book('shared:ab', 'Team', { accountId: 'shared', isShared: true }),
+      ],
+    );
+    await importIntoFreshAccount(vcf);
+
+    const store = useContactStore.getState();
+    const team = store.contacts.find((c) => c.kind === 'group' && c.name?.full === 'Shared Team');
+    expect(team).toBeDefined();
+    expect(store.getGroupMembers(team!.id).map((m) => m.name?.full)).toEqual(['Carol Shared']);
+    expect(store.contacts.filter((c) => c.kind !== 'group').map((c) => c.name?.full)).toEqual(['Alice Own', 'Carol Shared']);
+  });
+
+  it('leaves out unlisted group members while keeping mailto addresses', async () => {
+    const aliceOwn: ContactCard = {
+      id: 'c1', addressBookIds: { b1: true },
+      name: { full: 'Alice Own' }, emails: { e0: { address: 'alice@example.org' } },
+    };
+    const bobOwn: ContactCard = {
+      id: 'c2', uid: 'c2', accountId: 'own', addressBookIds: { b1: true },
+      name: { full: 'Bob Own' }, emails: { e0: { address: 'bob@example.org' } },
+    };
+    const sharedGroup: ContactCard = {
+      id: 'shared:g1', originalId: 'g1', accountId: 'shared', isShared: true,
+      addressBookIds: { 'shared:ab': true },
+      kind: 'group', name: { full: 'Shared Team' },
+      members: { c1: true, 'urn:uuid:c2': true, 'mailto:ext@example.org': true },
+    };
+
+    const vcf = await exportFromSettings(
+      [aliceOwn, bobOwn, sharedGroup],
+      [
+        book('b1', 'Personal', { isDefault: true, accountId: 'own' }),
+        book('shared:ab', 'Team', { accountId: 'shared', isShared: true }),
+      ],
+    );
+    await importIntoFreshAccount(vcf);
+
+    const store = useContactStore.getState();
+    const team = store.contacts.find((c) => c.kind === 'group' && c.name?.full === 'Shared Team');
+    expect(team).toBeDefined();
+    expect(store.getGroupMembers(team!.id)).toEqual([]);
+    expect(store.getGroupAddressMembers(team!.id)).toEqual(['ext@example.org']);
+  });
 });

@@ -4,12 +4,13 @@ import { useSyncExternalStore } from "react";
 import { generateVCard } from "@/lib/vcard/generate";
 import { downloadBlob } from "@/lib/download-blob";
 import type { ContactCard } from "@/lib/jmap/types";
-import { getContactDisplayName } from "@/stores/contact-store";
+import { getContactDisplayName, memberKeyAddress } from "@/stores/contact-store";
 import { inlineContactMediaForExport } from "@/lib/contact-media";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
-import { bareUid, memberKeys, membersOfGroup } from "@/lib/contacts/merge";
+import { bareUid, membersOfGroup, sameContactAccount } from "@/lib/contacts/merge";
 import { exportFileStem } from "@/lib/export-filename";
 import { createListeners } from "@/lib/listeners";
+import { generateUUID } from "@/lib/uuid";
 
 // On Stalwart 1.0 an export first downloads every photo, which takes a while
 // for a large address book; a second click meanwhile would start it all over.
@@ -48,30 +49,86 @@ export function exportContact(contact: ContactCard): Promise<boolean> {
   return runExport([contact], `${exportFileStem(name, "contact")}.vcf`);
 }
 
-const withExportUid = (card: ContactCard): ContactCard => (card.uid ? card : { ...card, uid: card.id });
+function freshExportUid(used: Set<string>): string {
+  for (;;) {
+    const raw = generateUUID();
+    if (!used.has(raw)) {
+      used.add(raw);
+      return `urn:uuid:${raw}`;
+    }
+  }
+}
 
-/** A group card whose member keys match the uids its members carry in the export. */
-function exportGroupCard(group: ContactCard, members: ContactCard[]): ContactCard {
-  const listed = new Set(members.flatMap(memberKeys).map(bareUid));
-  const others = Object.entries(group.members ?? {}).filter(([key, on]) => on && !listed.has(bareUid(key)));
+/**
+ * Gives every card in an export a UID that is unique across the file (comparing
+ * bare UIDs). Explicit UIDs are kept first; cards without one use their id when
+ * free, and any repeat gets a fresh `urn:uuid:` UID.
+ */
+function allocateExportUids(cards: ContactCard[]): Map<ContactCard, string> {
+  const used = new Set<string>();
+  const assigned = new Map<ContactCard, string>();
+
+  for (const card of cards) {
+    if (!card.uid || memberKeyAddress(card.uid)) continue;
+    const key = bareUid(card.uid);
+    if (!used.has(key)) {
+      used.add(key);
+      assigned.set(card, card.uid);
+    }
+  }
+
+  for (const card of cards) {
+    if (assigned.has(card)) continue;
+    if (!card.uid && card.id && !memberKeyAddress(card.id)) {
+      const key = bareUid(card.id);
+      if (!used.has(key)) {
+        used.add(key);
+        assigned.set(card, card.id);
+        continue;
+      }
+    }
+    assigned.set(card, freshExportUid(used));
+  }
+
+  return assigned;
+}
+
+/**
+ * A group card whose `members` list only cards of the same login and account
+ * present in the file (by their exported UIDs), plus direct `mailto:` members.
+ */
+function exportGroupCard(
+  group: ContactCard,
+  members: ContactCard[],
+  exportUids: ReadonlyMap<ContactCard, string>,
+): ContactCard {
+  const resolved = members
+    .map((member) => exportUids.get(member))
+    .filter((uid): uid is string => !!uid)
+    .map((uid) => [uid, true] as const);
+  const mailto = Object.entries(group.members ?? {})
+    .filter(([key, on]) => on && memberKeyAddress(key) !== null)
+    .map(([key]) => [key, true] as const);
   return {
     ...group,
     kind: "group" as const,
-    members: Object.fromEntries([...members.map((member) => [member.uid || member.id, true] as const), ...others]),
+    uid: exportUids.get(group) ?? group.uid,
+    members: Object.fromEntries([...resolved, ...mailto]),
   };
 }
 
 /**
- * When an export includes groups, rewrite each group's members to the uids
- * their cards carry in the file and fill in missing uids so an import puts
- * every group together again.
+ * When an export includes groups, give every card an unambiguous UID and write
+ * each group's members using the exported UIDs of its same-account cards.
  */
 function prepareForExport(contacts: ContactCard[]): ContactCard[] {
   if (!contacts.some((card) => card.kind === "group")) return contacts;
-  return contacts.map((card) => {
-    const next = card.kind === "group" ? exportGroupCard(card, membersOfGroup(card, contacts)) : card;
-    return withExportUid(next);
-  });
+  const exportUids = allocateExportUids(contacts);
+  return contacts.map((card) => (
+    card.kind === "group"
+      ? exportGroupCard(card, membersOfGroup(card, contacts), exportUids)
+      : { ...card, uid: exportUids.get(card)! }
+  ));
 }
 
 export function exportContacts(contacts: ContactCard[]): Promise<boolean> {
@@ -83,8 +140,13 @@ export function exportContacts(contacts: ContactCard[]): Promise<boolean> {
  * uid their cards carry in it, so an import puts the group together again.
  */
 export function exportGroup(group: ContactCard, members: ContactCard[]): Promise<boolean> {
+  const sameAccountMembers = members.filter((member) => member.id !== group.id && sameContactAccount(group, member));
+  const exportUids = allocateExportUids([group, ...sameAccountMembers]);
   return runExport(
-    [withExportUid(exportGroupCard(group, members)), ...members.map(withExportUid)],
+    [
+      exportGroupCard(group, sameAccountMembers, exportUids),
+      ...sameAccountMembers.map((member) => ({ ...member, uid: exportUids.get(member)! })),
+    ],
     `${exportFileStem(getContactDisplayName(group) || "group", "group")}.vcf`,
   );
 }

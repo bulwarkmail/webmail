@@ -259,9 +259,11 @@ export const bareUid = (key: string) => (key.startsWith('urn:uuid:') ? key.slice
  * other accounts can share a server id with them, and with every login listed
  * (Pro interface, desktop) the same card can be there once per login.
  */
-function sameAccount(group: ContactCard, card: ContactCard): boolean {
+export function sameContactAccount(group: ContactCard, card: ContactCard): boolean {
+  if (Boolean(group.isShared) !== Boolean(card.isShared)) return false;
+  if (group.isShared && (!group.accountId || group.accountId !== card.accountId)) return false;
   const same = (a?: string, b?: string) => !a || !b || a === b;
-  return same(group.accountId, card.accountId) && same(group.localAccountId, card.localAccountId);
+  return same(group.accountId, card.accountId) && (group.localAccountId ?? '') === (card.localAccountId ?? '');
 }
 
 /**
@@ -270,7 +272,7 @@ function sameAccount(group: ContactCard, card: ContactCard): boolean {
  */
 export function groupsOfContact(groups: ContactCard[], card: ContactCard): ContactCard[] {
   const keys = new Set(memberKeys(card).map(bareUid));
-  return groups.filter((group) => group.id !== card.id && sameAccount(group, card)
+  return groups.filter((group) => group.id !== card.id && sameContactAccount(group, card)
     && Object.entries(group.members ?? {}).some(([key, on]) => on && keys.has(bareUid(key))));
 }
 
@@ -278,7 +280,7 @@ export function groupsOfContact(groups: ContactCard[], card: ContactCard): Conta
 export function membersOfGroup(group: ContactCard, cards: ContactCard[]): ContactCard[] {
   const listed = new Set(Object.entries(group.members ?? {}).filter(([, on]) => on).map(([key]) => bareUid(key)));
   if (listed.size === 0) return [];
-  return cards.filter((card) => card.id !== group.id && sameAccount(group, card)
+  return cards.filter((card) => card.id !== group.id && sameContactAccount(group, card)
     && memberKeys(card).some((key) => listed.has(bareUid(key))));
 }
 
