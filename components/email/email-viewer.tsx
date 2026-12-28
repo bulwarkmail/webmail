@@ -209,6 +209,10 @@ const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
   'copy_conversation_link', 'create_event', 'open_window', 'export',
 ];
 
+// A draft found after typing started and the text in the box are separate.
+// Keep the latter only for this signed-in client and this message.
+const interruptedReplies = new WeakMap<object, Map<string, string>>();
+
 export interface EmailViewerProps {
   email: Email | null;
   /** Captured message routing supplied by the standard mail UI. */
@@ -719,7 +723,12 @@ export function EmailViewer({
     () => resolveSharedMailboxEmail(mailboxes, { selectedMailbox, ownerAccountId: blobSource?.accountId, email }),
     [mailboxes, selectedMailbox, blobSource?.accountId, email],
   );
-  const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply, onSaveQuickReplyDraft, onHandOverQuickReply, onOpenQuickReplyDraft });
+  const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply,
+    // A reply found after typing started belongs to the full editor. Never
+    // replace it with the box's text or save another draft alongside it.
+    onSaveQuickReplyDraft: replyDraft ? async () => undefined : onSaveQuickReplyDraft,
+    onHandOverQuickReply: replyDraft ? undefined : onHandOverQuickReply, onOpenQuickReplyDraft,
+  });
   const {
     setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, boxRef: quickReplyBoxRef,
   } = quickReply;
@@ -1290,8 +1299,31 @@ export function EmailViewer({
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [replyComposerOpen, email?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per reply opened
 
+  // If a draft arrived while typing, keep the box in place until the user
+  // finishes. On navigation keep that separate text with this message.
+  const [localReader] = useState(() => ({}));
+  const replyClient = messageSource?.client ?? localReader;
+  const { key: boxKey, setText: restoreText } = quickReply;
+  useEffect(() => {
+    const held = interruptedReplies.get(replyClient);
+    const text = held?.get(boxKey);
+    if (text) {
+      held?.delete(boxKey);
+      restoreText(text);
+    }
+  }, [replyClient, boxKey, restoreText]);
+  useEffect(() => {
+    if (!replyDraft || !quickReply.text.trim() || quickReply.sending) {
+      interruptedReplies.get(replyClient)?.delete(boxKey);
+      return;
+    }
+    const held = interruptedReplies.get(replyClient) ?? new Map<string, string>();
+    held.set(boxKey, quickReply.text);
+    interruptedReplies.set(replyClient, held);
+  }, [replyClient, replyDraft, boxKey, quickReply.text, quickReply.sending]);
+
   // Mountain View shows it above Reply, until it opens in place (#1937).
-  const showReplyDraft = !!email && !!replyDraft && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
+  const showReplyDraft = !!email && !!replyDraft && !quickReply.started && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
   // Where the quick reply box will be once the body is in. The box is drawn
   // from the start, its reply row hidden until the body is ready, so neither
   // it nor the team note line docked in it moves when the body arrives.
