@@ -1,5 +1,6 @@
 "use client";
 
+import { trashIds, trashChildren } from '@/lib/folder-trash';
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { Fragment, memo, useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useId } from "react";
@@ -117,7 +118,7 @@ interface SidebarProps {
   onCreateFolder?: (accountId?: string) => void;
   onRenameFolder?: (mailboxId: string) => void;
   onMoveFolder?: (mailboxId: string, newParentId: string | null) => void | Promise<boolean>;
-  onDeleteFolder?: (mailboxId: string, at: string) => void;
+  onDeleteFolder?: (mailboxId: string, at: string, login?: string) => void;
   onShareFolder?: (mailboxId: string) => void;
   onImportEmail?: (mailboxId: string) => void;
   onRefreshMailboxes?: () => void;
@@ -456,11 +457,12 @@ function SidebarImpl({
     walk(mailboxTree);
     return byId;
   }, [mailboxTree]);
+  const trashed = useMemo(() => trashIds(mailboxes), [mailboxes]);
   const favoriteEntries: { id: string; node?: MailboxNode }[] = favoriteFolderIds(favoriteFolders, activeAccountId)
     .flatMap((id) => {
       if (id === SCHEDULED_MAILBOX_ID) return showScheduledMailbox ? [{ id }] : [];
       const node = nodesById.get(id);
-      return node && !node.id.startsWith('shared-') ? [{ id, node }] : [];
+      return node && (node.role === 'trash' || !trashed.has(id)) && !node.id.startsWith('shared-') ? [{ id, node }] : [];
     });
   // The bar above the folders and the sections it chooses. Without a choice the
   // pane keeps Bulwark's own arrangement.
@@ -650,8 +652,8 @@ function SidebarImpl({
     openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite });
   };
 
-  const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef) => {
-    openMailboxContextMenu(e, { kind: "account-folder", folder });
+  const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef, canDelete: boolean) => {
+    openMailboxContextMenu(e, { kind: "account-folder", folder, canDelete });
   }, [openMailboxContextMenu]);
 
   const handleFoldersHeaderContextMenu = (e: React.MouseEvent) => {
@@ -664,6 +666,8 @@ function SidebarImpl({
       role: count.role,
       label: t(`unified_${count.role}`),
       totalEmails: count.totalEmails,
+      hasChildren: count.role === 'trash' && unifiedScope.some(a =>
+        a.mailboxes.some(m => m.role === 'trash' && trashChildren(m, a.mailboxes).length > 0)),
     });
   };
 
@@ -920,7 +924,7 @@ function SidebarImpl({
     startSharedAccountDrag, t, toggleSharedAccount, treeHandlers,
   };
   return (
-    <FolderTabMenuContext.Provider value={isEmbedded ? openFolderTabMenu : null}>
+    <FolderTabMenuContext.Provider value={isEmbedded || onDeleteFolder ? openFolderTabMenu : null}>
     <FolderDragContext.Provider value={folderDragValue}>
     <FolderNamingContext.Provider value={folderNaming}>
     <div
@@ -1506,6 +1510,10 @@ function SidebarImpl({
         onDeleteFolder={onDeleteFolder ? (mailboxId) => {
           unfoldRail();
           const target = mailboxContextMenu.data;
+          if (target?.kind === "account-folder" && target.folder.accountId) {
+            onDeleteFolder(mailboxId, folderPlace(mailboxId, target.folder.accountId), target.folder.accountId);
+            return;
+          }
           onDeleteFolder(mailboxId, target?.kind === "mailbox" && target.favorite ? favoritePlace(mailboxId) : folderPlace(mailboxId));
         } : undefined}
         onShareFolder={onShareFolder}

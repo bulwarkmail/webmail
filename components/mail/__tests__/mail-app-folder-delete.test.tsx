@@ -81,6 +81,8 @@ function box(id: string, name: string, extra: Partial<Mailbox> = {}): Mailbox {
 
 const initialBoxes = () => [
   box('inbox', 'Inbox', { role: 'inbox', accountId: 'own' }),
+  box('trash', 'Trash', { role: 'trash', accountId: 'own' }),
+  box('owner:trash', 'Trash', { role: 'trash', originalId: 'trash', isShared: true, accountId: 'owner', accountName: 'Team' }),
   box('projects', 'Projects', { accountId: 'own' }),
   box('other', 'Other', { accountId: 'own' }),
   box('owner:projects', 'Shared projects', { originalId: 'projects', accountId: 'owner', accountName: 'Team', isShared: true }),
@@ -98,6 +100,10 @@ function fixtureClient() {
   return {
     getAccountId: () => 'own', getServerUrl: () => 'https://mail.example.test', getUsername: () => 'a@example.test',
     getCapabilities: () => ({}), getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
+    supportsSieve: () => false,
+    getMailboxes: async (accountId = 'own') => useEmailStore.getState().mailboxes
+      .filter(m => m.accountId === accountId).map(m => ({ ...m, id: m.originalId || m.id })),
+    updateMailbox: vi.fn(real.updateMailbox.bind(real)),
     deleteMailbox: vi.fn(real.deleteMailbox.bind(real)),
     getAllMailboxes: vi.fn().mockResolvedValue(initialBoxes()),
   };
@@ -117,14 +123,14 @@ async function openDelete(id: string) {
   const item = await screen.findByTestId('mailbox-delete');
   expect(item).not.toBeDisabled();
   fireEvent.click(item);
-  await screen.findByRole('group', { name: 'mailbox_context_menu.delete_confirm_message' });
+  await screen.findByRole('group', { name: /mailbox_context_menu.trash_tree/ });
   expect(screen.queryByRole('alertdialog')).toBeNull();
 }
 async function confirmDelete(id: string, previousRequests = 0) {
   await openDelete(id);
   expect(network).toHaveBeenCalledTimes(previousRequests);
-  fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.delete_folder' }));
-  await waitFor(() => expect(screen.queryByRole('group', { name: 'mailbox_context_menu.delete_confirm_message' })).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_folder_move' }));
+  await waitFor(() => expect(screen.queryByRole('group', { name: /mailbox_context_menu.trash_tree/ })).toBeNull());
   await waitFor(() => expect(network).toHaveBeenCalledTimes(previousRequests + 1));
 }
 function response(method: string, result: Record<string, unknown>) {
@@ -135,9 +141,9 @@ function response(method: string, result: Record<string, unknown>) {
 function expectRequest(shared: boolean, index = 0) {
   expect(network.mock.calls[index][0]).toBe('https://mail.example.test/jmap');
   expect(JSON.parse(network.mock.calls[index][1]!.body as string).methodCalls).toEqual([
-    ['Mailbox/set', { accountId: shared ? 'owner' : 'own', destroy: ['projects'] }, '0'],
+    ['Mailbox/set', { accountId: shared ? 'owner' : 'own', update: { projects: { parentId: 'trash' } } }, '0'],
   ]);
-  expect(client.deleteMailbox).toHaveBeenLastCalledWith('projects', shared ? 'owner' : undefined);
+  expect(client.updateMailbox).toHaveBeenLastCalledWith('projects', { parentId: 'trash' }, shared ? 'owner' : undefined);
 }
 function expectPending(id: string) {
   expect(useEmailStore.getState().mailboxes).toEqual(initialBoxes());
@@ -148,14 +154,13 @@ function expectPending(id: string) {
 }
 async function resolveSuccess(shared: boolean) {
   await act(async () => { reply.resolve(response('Mailbox/set', {
-    accountId: shared ? 'owner' : 'own', oldState: 's0', newState: 's1', destroyed: ['projects'],
+    accountId: shared ? 'owner' : 'own', oldState: 's0', newState: 's1', updated: { projects: null },
   })); });
   const id = targetId(shared);
-  expect(useEmailStore.getState().mailboxes).toEqual(initialBoxes().filter(b => b.id !== id));
-  expect(row(id)).toBeUndefined();
+  expect(client.deleteMailbox).not.toHaveBeenCalled();
   expect(useEmailStore.getState().selectedMailbox).toBe('inbox');
   expect(deleted).toHaveBeenCalledExactlyOnceWith({ mailboxId: id, name: shared ? 'Shared projects' : 'Projects' });
-  expect(toastTitles()).toContainEqual(['success', 'mailbox_context_menu.toast_folder_deleted']);
+  expect(toastTitles()).toContainEqual(['success', 'mail_list_extra.moved_to']);
 }
 beforeEach(() => {
   clearAllHooks(); evictAll();
@@ -200,9 +205,8 @@ it.each([false, true])('method refusal preserves folder and selection and allows
   expect(useEmailStore.getState().mailboxes).toEqual(initialBoxes());
   expect(useEmailStore.getState().selectedMailbox).toBe(id);
   expect(row(id)!.querySelector('button')).toHaveAttribute('aria-current', 'page');
-  expect(useEmailStore.getState().error).toBe('Delete mailbox failed: Deletion refused by policy');
-  expect(toastTitles()).toEqual([['error', 'mailbox_context_menu.toast_error_delete']]);
-  expect(screen.getByText('mailbox_context_menu.toast_error_delete')).toBeVisible();
+  expect(toastTitles()).toEqual([['error', 'settings.folders.move_error']]);
+  expect(screen.getByText('settings.folders.move_error')).toBeVisible();
   expect(deleted).not.toHaveBeenCalled();
   expect(network).toHaveBeenCalledTimes(1);
 
@@ -213,42 +217,24 @@ it.each([false, true])('method refusal preserves folder and selection and allows
   await resolveSuccess(shared);
   expect(network).toHaveBeenCalledTimes(2);
   expect(toastTitles()).toEqual([
-    ['error', 'mailbox_context_menu.toast_error_delete'],
-    ['success', 'mailbox_context_menu.toast_folder_deleted'],
+    ['error', 'settings.folders.move_error'],
+    ['success', 'mail_list_extra.moved_to'],
   ]);
 });
-it('keeps the specialized mailboxHasChild refusal handling', async () => {
-  await renderMail('projects'); await confirmDelete('projects');
-  await act(async () => { reply.resolve(response('Mailbox/set', {
-    notDestroyed: { projects: { type: 'mailboxHasChild', description: 'Server child restriction' } },
-  })); });
-  expect(useEmailStore.getState().mailboxes).toEqual(initialBoxes());
-  expect(useEmailStore.getState().selectedMailbox).toBe('projects');
-  expect(useEmailStore.getState().error).toBe('Server child restriction');
-  expect(toastTitles()).toEqual([['error', 'mailbox_context_menu.toast_error_delete_has_children']]);
-  expect(deleted).not.toHaveBeenCalled();
-});
-
 const withFolders = (change: (boxes: Mailbox[]) => Mailbox[]) => useEmailStore.setState({ mailboxes: change(initialBoxes()) } as never);
 
-it('says once how many messages go with the folder, and deletes them together', async () => {
-  withFolders((boxes) => boxes.map((mb) => (mb.id === 'projects' ? { ...mb, totalEmails: 12 } : mb)));
+it('moves a parent with mail and subfolders from the keyboard with a single update', async () => {
+  withFolders(boxes => [...boxes, box('sub', 'Sub', { accountId: 'own', parentId: 'projects', totalEmails: 12 })]);
   await renderMail('inbox');
-  fireEvent.contextMenu(row('projects')!, { clientX: 20, clientY: 20 });
-  fireEvent.click(await screen.findByTestId('mailbox-delete'));
-  await screen.findByRole('group', { name: 'mailbox_context_menu.delete_with_contents_message' });
-  fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.delete_with_contents_confirm' }));
-  await waitFor(() => expect(client.deleteMailbox).toHaveBeenCalledExactlyOnceWith('projects', undefined, { removeEmails: true }));
-});
-it('says that a folder has subfolders instead of asking', async () => {
-  withFolders((boxes) => [...boxes, box('sub', 'Sub', { accountId: 'own', parentId: 'projects' })]);
-  await renderMail('inbox');
-  fireEvent.contextMenu(row('projects')!, { clientX: 20, clientY: 20 });
-  fireEvent.click(await screen.findByTestId('mailbox-delete'));
-  await waitFor(() => expect(toastTitles()).toEqual([['error', 'mailbox_context_menu.toast_error_delete_has_children']]));
-  expect(document.querySelector('[data-inline-question]')).toBeNull();
+  const button = row('projects')!.querySelector('button')!;
+  button.focus();
+  fireEvent.keyDown(button, { key: 'Delete' });
+  await screen.findByRole('group', { name: /mailbox_context_menu.trash_tree/ });
+  fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_folder_move' }));
+  await waitFor(() => expectRequest(false));
   expect(client.deleteMailbox).not.toHaveBeenCalled();
 });
+
 it('empties a folder from its menu by opening it and asking above its list', async () => {
   withFolders((boxes) => boxes.map((mb) => (mb.id === 'other' ? { ...mb, totalEmails: 4 } : mb)));
   const emptyMailbox = vi.fn().mockResolvedValue(true);

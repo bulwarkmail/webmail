@@ -18,6 +18,12 @@ describe('where Restore puts a message', () => {
     expect(restoreTarget(null, { id: 'e1', mailboxIds: { trash: true } }, mailboxes, 'trash')).toBe('work');
   });
 
+  it('falls back to Inbox if the original folder is now in Trash', () => {
+    rememberTrashOrigins(null, [{ id: 'm', mailboxIds: { work: true } }], mailboxes);
+    const moved = mailboxes.map(m => m.id === 'work' ? { ...m, parentId: 'trash' } : m);
+    expect(restoreTarget(null, { id: 'm', mailboxIds: { trash: true } }, moved)).toBe('inbox');
+  });
+
   it('the Inbox when nothing was noted, or the folder is gone', () => {
     expect(restoreTarget(null, { id: 'e2', mailboxIds: { trash: true } }, mailboxes, 'trash')).toBe('inbox');
     rememberTrashOrigins(null, [{ id: 'e3', mailboxIds: { gone: true } }], mailboxes);

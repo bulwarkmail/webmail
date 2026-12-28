@@ -62,12 +62,12 @@ export type MailboxContextTarget =
   /** The app's own virtual Scheduled view of the user's own account (#2027):
    *  it can be a favourite, and moves there when `favorite` is set. */
   | { kind: "scheduled"; favorite?: boolean }
-  /** Tabs only: a folder of another login. What can be done here is open it (folder-tabs.ts). */
-  | { kind: "account-folder"; folder: FolderRef }
+  /** A folder listed under a different login. */
+  | { kind: "account-folder"; folder: FolderRef; canDelete?: boolean }
   // A unified/cross-account row ("All Trash", "All Inbox", ...) - a virtual
   // aggregate, not a single mailbox, so only actions that make sense across
   // every account's copy (empty, rules, refresh) apply; rename/delete/share/etc. don't.
-  | { kind: "unified-mailbox"; role: UnifiedMailboxRole; label: string; totalEmails: number };
+  | { kind: "unified-mailbox"; role: UnifiedMailboxRole; label: string; totalEmails: number; hasChildren?: boolean };
 
 const PATH_SEPARATOR = " › ";
 
@@ -404,6 +404,10 @@ export function MailboxContextMenu({
         <ContextMenuHeader>{target.folder.name}</ContextMenuHeader>
         {openInTabItem(target.folder)}
         {openToSideItem(target.folder)}
+        {target.canDelete && onDeleteFolder && (
+          <ContextMenuItem icon={Trash2} label={t("delete_folder")} destructive disabled={offline}
+            onClick={() => handleAction(() => onDeleteFolder(target.folder.mailboxId))} testId="mailbox-delete" />
+        )}
       </ContextMenu>
     );
   }
@@ -447,7 +451,7 @@ export function MailboxContextMenu({
               icon={TrashX}
               label={t("empty_folder_all_accounts")}
               onClick={() => handleAction(() => onEmptyUnifiedMailbox?.(target.role))}
-              disabled={!onEmptyUnifiedMailbox || target.totalEmails === 0}
+              disabled={!onEmptyUnifiedMailbox || offline || (target.totalEmails === 0 && !target.hasChildren)}
               destructive
             />
           </>
@@ -666,7 +670,7 @@ export function MailboxContextMenu({
           icon={TrashX}
           label={mailbox.role === "trash" ? tP2("empty_trash") : tP2("empty_spam")}
           onClick={() => handleAction(() => onEmptyFolder?.(mailbox.id))}
-          disabled={!onEmptyFolder || mailbox.totalEmails === 0 || !canRemoveItems || offline}
+          disabled={!onEmptyFolder || (mailbox.totalEmails === 0 && !(mailbox.role === 'trash' && target.hasChildren)) || !canRemoveItems || offline}
           destructive
           testId="mailbox-empty"
         />
