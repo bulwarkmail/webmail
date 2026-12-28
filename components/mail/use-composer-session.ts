@@ -172,6 +172,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
 
   /** Closes the composer and forgets everything it was opened with. */
   const clearComposer = useCallback(() => {
+    showComposerRef.current = false;
     setShowComposer(false);
     setComposerMode('compose');
     setComposerDraftText('');

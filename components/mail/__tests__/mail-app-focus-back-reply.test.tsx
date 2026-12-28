@@ -22,23 +22,29 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 type ComposerProps = {
   onClose: () => void;
   requestCloseRef?: { current: ((afterClose?: () => void) => void) | null };
+  onRestoreDiscarded?: (data: Record<string, unknown>) => void;
 };
 
 const composerClose = vi.hoisted(() => ({
   request: vi.fn<(afterClose?: () => void) => void>(),
   offered: false,
   onClose: undefined as undefined | (() => void),
+  restoreDiscarded: undefined as undefined | ((data: Record<string, unknown>) => void),
 }));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({
-  Sidebar: ({ onMailboxSelect }: { onMailboxSelect: (mailboxId: string) => void }) => (
-    <button onClick={() => onMailboxSelect('archive')}>stub archive folder</button>
+  Sidebar: ({ onMailboxSelect, onCompose }: { onMailboxSelect: (mailboxId: string) => void; onCompose?: () => void }) => (
+    <>
+      <button onClick={() => onMailboxSelect('archive')}>stub archive folder</button>
+      <button onClick={() => onCompose?.()}>stub compose</button>
+    </>
   ),
 }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: function Composer({ onClose, requestCloseRef }: ComposerProps) {
+  EmailComposer: function Composer({ onClose, requestCloseRef, onRestoreDiscarded }: ComposerProps) {
     composerClose.onClose = onClose;
+    composerClose.restoreDiscarded = onRestoreDiscarded;
     React.useEffect(() => {
       if (!requestCloseRef) return;
       requestCloseRef.current = composerClose.request;
@@ -56,14 +62,19 @@ vi.mock('@/components/email/email-composer', () => ({
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: ({
-    email, onReply, onBack, replyComposerOpen,
+    email, onReply, onBack, onMarkAsRead, replyComposerOpen,
   }: {
-    email?: { id: string } | null; onReply: () => void; onBack?: () => void; replyComposerOpen?: boolean;
+    email?: { id: string } | null;
+    onReply: () => void;
+    onBack?: () => void;
+    onMarkAsRead?: (id: string, read: boolean) => Promise<void> | void;
+    replyComposerOpen?: boolean;
   }) => (
     <div data-testid="viewer" data-email={email?.id ?? 'none'} data-reply-open={replyComposerOpen ? 'yes' : 'no'}>
       {email ? `reading ${email.id}` : 'No conversation selected'}
       <button onClick={() => onReply()}>stub reply</button>
       <button onClick={() => onBack?.()}>stub back</button>
+      <button onClick={() => { if (email) void onMarkAsRead?.(email.id, false); }}>stub mark unread</button>
     </div>
   ),
 }));
@@ -129,6 +140,7 @@ beforeEach(() => {
   });
   composerClose.offered = false;
   composerClose.onClose = undefined;
+  composerClose.restoreDiscarded = undefined;
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
@@ -159,6 +171,15 @@ beforeEach(() => {
     fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails,
     fetchQuota: vi.fn().mockResolvedValue(undefined), fetchTagCounts: vi.fn().mockResolvedValue(undefined),
     refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined), fetchEmailContent,
+    markAsRead: vi.fn(async (_c: unknown, id: string, read: boolean) => {
+      useEmailStore.setState((s) => ({
+        emails: s.emails.map((e) => (e.id === id ? { ...e, keywords: { ...e.keywords, $seen: read } } : e)),
+        selectedEmail: s.selectedEmail?.id === id
+          ? { ...s.selectedEmail, keywords: { ...s.selectedEmail.keywords, $seen: read } }
+          : s.selectedEmail,
+      }));
+      return true;
+    }),
   } as never);
   useProTabStore.setState({
     tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }],
@@ -310,5 +331,62 @@ describe('the reading pane Back arrow in the focused list layout with a reply op
     await clickBack();
     await waitFor(() => expect(listPane()).not.toHaveAttribute('inert'));
     expect(listPane().className).not.toContain('desk:invisible');
+  });
+
+  it('opens an undone reply in a compose tab after Back in a Pro tab instead of docking over an empty reader', async () => {
+    render(
+      <EmbeddedContext.Provider value>
+        <MailApp />
+      </EmbeddedContext.Provider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('viewer')).toHaveTextContent('reading m1'));
+    await openReply();
+    const restore = composerClose.restoreDiscarded!;
+
+    await clickBack();
+    await waitFor(() => expect(composer()).toBeNull());
+    expect(selectedId()).toBe('m1');
+    expect(listPane()).not.toHaveAttribute('inert');
+
+    await act(async () => {
+      restore({ mode: 'reply', subject: 'Re: m1', body: '<p>Draft text</p>' });
+    });
+
+    await waitFor(() => {
+      expect(useProTabStore.getState().tabs.filter((tab) => tab.kind === 'compose')).toHaveLength(1);
+    });
+    expect(document.querySelector('[data-reply-dock]')).toBeNull();
+    expect(listPane()).not.toHaveAttribute('inert');
+  });
+
+  it('closes the docked reply when marking the message unread returns to the list', async () => {
+    useSettingsStore.setState({ afterMessageAction: 'list' } as never);
+    render(<MailApp />);
+    await waitFor(() => expect(screen.getByTestId('viewer')).toHaveTextContent('reading m1'));
+    await openReply();
+
+    fireEvent.click(screen.getByText('stub mark unread'));
+
+    await waitFor(() => expect(composerClose.request).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(selectedId()).toBeNull());
+    expect(composer()).toBeNull();
+    expect(document.querySelector('[data-reply-dock]')).toBeNull();
+    expect(listPane()).not.toHaveAttribute('inert');
+    expect(readerPane().className).toContain('desk:hidden');
+  });
+
+  it('keeps a Mountain View floating compose window open when pressing Back on a message', async () => {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view', mailLayout: 'focus' } as never);
+    render(<MailApp />);
+    await waitFor(() => expect(screen.getByTestId('viewer')).toHaveTextContent('reading m1'));
+    fireEvent.click(screen.getByText('stub compose'));
+    await waitFor(() => expect(composer()).not.toBeNull());
+    await waitFor(() => expect(composerClose.offered).toBe(true));
+
+    await clickBack();
+
+    expect(composerClose.request).not.toHaveBeenCalled();
+    expect(composer()).not.toBeNull();
+    expect(listPane()).not.toHaveAttribute('inert');
   });
 });
