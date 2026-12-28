@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.22.6 (2026-12-28)
+
+1.22.6 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
+
+It is 1.22.5 with one security fix from 1.26.2, rated medium, and two repairs, and nothing else. We don't know of anyone using the hole. Please update soon.
+
+The Docker tags `1.22.6` and `1.22` have this release. `latest` and `1` stay on the current release, which refuses the sign-in on an older Stalwart. The admin dashboard goes on offering the current release as an update. Leave it until your server runs Stalwart 1.0.3.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@svenblum](https://github.com/svenblum)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@spss20](https://github.com/spss20)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### After you update
+
+- If you sign in through a provider and your user name at the mail server isn't your address, connect your plugin accounts again and save your account list again. Both pages say so
+- Signing in with a password changes nothing. Admins don't have to do anything
+
+### Security
+
+- **Accounts**: Settings, connected plugin accounts and the backup of the account list are kept on Bulwark's server under the name the mail server reports for a sign-in
+
+### Fixes
+
+- **Settings**: With settings sync on, two accounts open in two tabs no longer change each other's settings, templates, theme or language
+- **Mail**: Plain mail keeps its light text in dark mode when a style sheet in the page can't be read, as behind some proxies (#2581, thanks @ghozty)
+
 ## 1.22.5 (2026-12-27)
 
 1.22.5 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
