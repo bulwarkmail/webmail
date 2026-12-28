@@ -524,12 +524,24 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
    * settings (device-only ones kept) and templates. Never pushed, since
    * sync may still point at the account the state came from.
    */
-  const resetSyncedState = (opts?: { keepCrossAccountViews?: boolean; keepSavedSearches?: boolean }) => {
+  const resetSyncedState = (opts?: {
+    keepCrossAccountViews?: boolean;
+    keepSavedSearches?: boolean;
+    keepFolderOwners?: ReadonlySet<string>;
+  }) => {
     const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const key of DEVICE_LOCAL_SETTING_KEYS) delete defaults[key];
     // What this person changed under a theme isn't the next one's.
     defaults.themeOverrides = {};
     if (opts?.keepCrossAccountViews) for (const key of CROSS_ACCOUNT_VIEW_KEYS) delete defaults[key];
+    // A login syncs only its own custom views. Keep the other logins' entries
+    // through the reset so the incoming copy can merge with them.
+    const owners = opts?.keepFolderOwners;
+    if (owners) {
+      defaults.customUnifiedFolders = Object.fromEntries(
+        Object.entries(get().customUnifiedFolders).filter(([id]) => owners.has(id)),
+      );
+    }
     if (opts?.keepSavedSearches) delete defaults.savedSearches;
     // What the visitor set on the sign-in page stays, and counts as a
     // change made here, newer than the server copy (lib/signed-out-choices.ts).
@@ -601,6 +613,14 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         const owner = readSettingsOwner();
         return owner !== null && owner !== accountId;
       };
+      // A successful load replaces this login's views. On a fetch error
+      // keep its local copy too. Never carry over a removed login.
+      const folderOwners = (loaded: boolean) => {
+        const owners = new Set(useAccountStore.getState().accounts.map(a => a.id));
+        if (!owners.has(accountId)) return undefined;
+        if (loaded) owners.delete(accountId);
+        return owners;
+      };
       // The owner is named first: other tabs go by it when they hear of the writes.
       const takeOver = (keepCrossAccountViews: boolean) => {
         const foreign = heldByOther();
@@ -609,14 +629,14 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         // previous account left in this browser (#1185). Importing merges
         // templates and leaves keys the blob lacks as they are, so that
         // state would carry over and be pushed to this one's server copy.
-        if (foreign) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true });
+        if (foreign) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true, keepFolderOwners: folderOwners(true) });
       };
       // The local settings belong to another account and this one's could
       // not be read: show defaults and keep sync off, rather than showing
       // the other account's settings or pushing them under this name.
       const failWithoutForeignState = () => {
         if (heldByOther()) {
-          resetSyncedState({ keepSavedSearches: true });
+          resetSyncedState({ keepSavedSearches: true, keepFolderOwners: folderOwners(false) });
           writeSettingsOwner(null);
           blockedSyncAccountId = accountId;
         }
