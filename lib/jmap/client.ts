@@ -162,7 +162,7 @@ const SUBMISSION_METHODS: readonly (keyof AsyncMethods<SubmissionSteps> & string
 const ADDRESS_BOOK_METHODS: readonly (keyof AsyncMethods<AddressBookSteps> & string)[] = [
   'getAddressBooks', 'getAllAddressBooks', 'createAddressBook', 'updateAddressBook',
   'setDefaultAddressBook', 'deleteAddressBook', 'getContacts', 'getAllContacts',
-  'getContact', 'createContact', 'updateContact', 'deleteContact', 'searchContacts',
+  'getContact', 'getContactWithState', 'createContact', 'updateContact', 'patchContact', 'deleteContact', 'searchContacts',
 ];
 const CALENDAR_METHODS: readonly (keyof AsyncMethods<CalendarSteps> & string)[] = [
   'getCalendarEventNotifications', 'destroyCalendarEventNotifications',

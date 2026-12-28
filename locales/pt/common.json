@@ -8390,16 +8390,19 @@
     },
     "your_picture": {
       "label": "Sua foto",
-      "description": "Salva no seu cartão de contato.",
+      "description": "Salvo no seu cartão de contato.",
       "change": "Alterar",
       "remove": "Remover",
       "saved": "Sua foto foi salva.",
       "removed": "Sua foto foi removida.",
       "save_error": "Não foi possível salvar sua foto. Tente novamente.",
       "remove_error": "Não foi possível remover sua foto. Tente novamente.",
-      "not_writable": "Nenhum catálogo de endereços editável.",
+      "not_writable": "Nenhum catálogo de endereços pessoal gravável.",
       "offline": "Indisponível offline.",
-      "load_failed": "Não foi possível carregar os contatos."
+      "load_failed": "Não foi possível carregar os contatos.",
+      "loading": "Carregando contatos…",
+      "change_aria": "Alterar imagem",
+      "remove_aria": "Remover imagem"
     },
     "addresses": {
       "description": "Os endereços a partir dos quais você pode enviar, cada um com seu próprio nome e assinatura.",

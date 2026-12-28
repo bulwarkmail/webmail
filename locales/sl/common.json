@@ -8391,16 +8391,19 @@
     },
     "your_picture": {
       "label": "Vaša slika",
-      "description": "Shranjeno na vaši kartici stika.",
+      "description": "Shrani se na vašo kartico stika.",
       "change": "Spremeni",
       "remove": "Odstrani",
       "saved": "Vaša slika je shranjena.",
       "removed": "Vaša slika je bila odstranjena.",
       "save_error": "Vaše slike ni bilo mogoče shraniti. Poskusite znova.",
       "remove_error": "Vaše slike ni bilo mogoče odstraniti. Poskusite znova.",
-      "not_writable": "Ni imenika s pravico pisanja.",
+      "not_writable": "Ni zapisljivega osebnega imenika.",
       "offline": "Ni na voljo brez povezave.",
-      "load_failed": "Stikov ni bilo mogoče naložiti."
+      "load_failed": "Stikov ni bilo mogoče naložiti.",
+      "loading": "Nalaganje stikov…",
+      "change_aria": "Spremeni sliko",
+      "remove_aria": "Odstrani sliko"
     },
     "addresses": {
       "description": "Naslovi, s katerih lahko pošiljate, vsak s svojim imenom in podpisom.",

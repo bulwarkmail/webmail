@@ -8383,16 +8383,19 @@
     },
     "your_picture": {
       "label": "Az Ön képe",
-      "description": "A saját névjegykártyáján tárolva.",
+      "description": "A névjegykártyájára menti.",
       "change": "Módosítás",
       "remove": "Eltávolítás",
       "saved": "A képe elmentve.",
       "removed": "A képe eltávolítva.",
       "save_error": "A kép mentése nem sikerült. Próbálja újra.",
       "remove_error": "A kép eltávolítása nem sikerült. Próbálja újra.",
-      "not_writable": "Nincs írható címjegyzék.",
+      "not_writable": "Nincs írható személyes címjegyzék.",
       "offline": "Kapcsolat nélkül nem érhető el.",
-      "load_failed": "A névjegyek betöltése nem sikerült."
+      "load_failed": "A névjegyek betöltése nem sikerült.",
+      "loading": "Névjegyek betöltése…",
+      "change_aria": "Kép módosítása",
+      "remove_aria": "Kép eltávolítása"
     },
     "addresses": {
       "description": "A címek, amelyekről küldhet, mindegyik saját névvel és aláírással.",

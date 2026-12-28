@@ -1,210 +1,266 @@
-import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_CONTACT_PHOTO_BYTES } from '@/components/contacts/contact-photo-file';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import en from '@/locales/en/common.json';
+import { getByPath } from '@/lib/get-by-path';
+import { YourPictureRow } from '../your-picture-row';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAccountStore } from '@/stores/account-store';
+import { useContactStore } from '@/stores/contact-store';
+import { useIdentityStore } from '@/stores/identity-store';
+import { usePolicyStore } from '@/stores/policy-store';
 
-const processImageFile = vi.hoisted(() => vi.fn());
-vi.mock('@/components/contacts/contact-photo-file', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/components/contacts/contact-photo-file')>()),
-  processImageFile,
+vi.mock('next-intl', () => ({
+  useTranslations: (ns?: string) => (key: string) => {
+    const val = getByPath(en, ns ? `${ns}.${key}` : key);
+    return typeof val === 'string' ? val : key;
+  },
+  useLocale: () => 'en',
 }));
 
-const connection = vi.hoisted(() => ({ offline: false, canChangeMail: true }));
+vi.mock('@/components/contacts/contact-photo-file', () => ({
+  MAX_CONTACT_PHOTO_BYTES: 10 * 1024 * 1024,
+  processImageFile: vi.fn(async () => ({ uri: 'data:image/jpeg;base64,NEWPHOTO', mediaType: 'image/jpeg' })),
+}));
+
+let mockOffline = false;
 vi.mock('@/hooks/use-connection-state', () => ({
-  useConnectionState: () => connection,
+  useConnectionState: () => ({ offline: mockOffline, reconnecting: false }),
 }));
 
-vi.mock('@/stores/toast-store', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+vi.mock('@/lib/offline/state', () => ({
+  isOfflineNow: () => mockOffline,
 }));
 
-const { YourPictureRow } = await import('../your-picture-row');
-const { useAuthStore } = await import('@/stores/auth-store');
-const { useAccountStore } = await import('@/stores/account-store');
-const { useContactStore } = await import('@/stores/contact-store');
-const { useIdentityStore } = await import('@/stores/identity-store');
-const { usePolicyStore } = await import('@/stores/policy-store');
-const { DEFAULT_POLICY } = await import('@/lib/admin/types');
+const renderRow = (fallbackName?: string) => render(<YourPictureRow fallbackName={fallbackName} />);
 
-const PHOTO = 'data:image/jpeg;base64,SCALED';
 const personalBook: AddressBook = {
-  id: 'ab-1',
+  id: 'book-personal',
   name: 'Personal',
   isDefault: true,
   isShared: false,
-  myRights: { mayRead: true, mayWrite: true, mayDelete: true },
+  myRights: { mayRead: true, mayWrite: true, mayDelete: true, mayShare: true },
 };
 
-const updateContact = vi.fn();
-const createContact = vi.fn();
-const getContact = vi.fn();
-const getAllContacts = vi.fn();
-const getAllAddressBooks = vi.fn();
+const makeClient = (overrides: Partial<IJMAPClient> = {}): IJMAPClient => ({
+  supportsContacts: () => true,
+  getContactsAccountId: () => 'acc-primary',
+  getAccountInfo: (id: string) => (id === 'acc-primary' ? { name: 'alice@example.com', isPersonal: true, isReadOnly: false, accountCapabilities: {} } : null),
+  getSharedAccounts: () => [],
+  getSessionUsername: () => 'alice@example.com',
+  getServerUrl: () => 'https://mail.example.com',
+  getAllAddressBooks: vi.fn(async () => [personalBook]),
+  getAllContacts: vi.fn(async () => []),
+  getContactWithState: vi.fn(async () => ({ card: null, state: 's1' })),
+  patchContact: vi.fn(async () => {}),
+  createContact: vi.fn(async (card) => ({ id: 'created-1', addressBookIds: { 'book-personal': true }, ...card } as ContactCard)),
+  supportsContactBlobMedia: () => false,
+  ...overrides,
+} as unknown as IJMAPClient);
 
-function makeClient(supportsContacts = true) {
-  return {
-    supportsContacts: () => supportsContacts,
-    supportsContactBlobMedia: () => false,
-    getContactsAccountId: () => 'acc-jmap',
-    getServerUrl: () => 'https://mail.example',
-    updateContact,
-    createContact,
-    getContact,
-    getAllContacts,
-    getAllAddressBooks,
-  };
-}
-
-beforeEach(() => {
-  connection.offline = false;
-  processImageFile.mockReset().mockResolvedValue({ uri: PHOTO, mediaType: 'image/jpeg' });
-  updateContact.mockReset().mockResolvedValue(undefined);
-  createContact.mockReset().mockImplementation(async (card: Partial<ContactCard>) => ({
-    id: 'c-new',
-    addressBookIds: card.addressBookIds ?? { 'ab-1': true },
-    ...card,
-  }));
-  getContact.mockReset().mockResolvedValue(null);
-  getAllContacts.mockReset().mockResolvedValue([]);
-  getAllAddressBooks.mockReset().mockResolvedValue([personalBook]);
-
-  usePolicyStore.setState({
-    policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, contactsEnabled: true } },
-    demoFeatureOverrides: {},
-  });
-  useAccountStore.setState({
-    accounts: [{ id: 'acc-1', email: 'nora@meridianlabs.example', username: 'nora@meridianlabs.example', displayName: 'Nora Lindqvist', avatarColor: '#0d9488' } as never],
-  });
-  useIdentityStore.setState({
-    identities: [{ id: 'id-1', name: 'Nora Lindqvist', email: 'nora@meridianlabs.example', mayDelete: false } as never],
-  });
+const seedStores = (client: IJMAPClient | null) => {
   useAuthStore.setState({
-    client: makeClient(true) as never,
-    activeAccountId: 'acc-1',
-    username: 'nora@meridianlabs.example',
-    primaryIdentity: { id: 'id-1', name: 'Nora Lindqvist', email: 'nora@meridianlabs.example' } as never,
-  });
-  useContactStore.setState({
-    contacts: [],
-    addressBooks: [personalBook],
-    contactsLoaded: true,
-    supportsSync: true,
-    error: null,
-  });
-});
-
-afterEach(() => {
-  useContactStore.setState({ contacts: [], addressBooks: [], contactsLoaded: false, error: null });
-  useAccountStore.setState({ accounts: [] });
-});
+    client,
+    activeAccountId: 'acct-1',
+    username: 'alice@example.com',
+    primaryIdentity: { id: 'id-1', name: 'Alice Example', email: 'alice@example.com', mayDelete: false },
+  } as never);
+  useIdentityStore.setState({
+    identities: [{ id: 'id-1', name: 'Alice Example', email: 'alice@example.com', mayDelete: false }],
+  } as never);
+  useAccountStore.setState({
+    accounts: [{ id: 'acct-1', email: 'alice@example.com', username: 'alice@example.com', displayName: 'Alice Example', avatarColor: '#2563eb' }],
+    activeAccountId: 'acct-1',
+  } as never);
+  usePolicyStore.setState({
+    policy: { features: { contactsEnabled: true } },
+    isFeatureEnabled: (key: string) => key !== 'contactsEnabled' || true,
+  } as never);
+};
 
 describe('YourPictureRow', () => {
-  it('hides when the server has no contacts capability or the policy disables contacts', () => {
-    useAuthStore.setState({ client: makeClient(false) as never });
-    const noCap = render(<YourPictureRow />);
-    expect(noCap.container.firstChild).toBeNull();
-    noCap.unmount();
-
-    useAuthStore.setState({ client: makeClient(true) as never });
-    usePolicyStore.setState({
-      policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, contactsEnabled: false } },
-    });
-    const policyOff = render(<YourPictureRow />);
-    expect(policyOff.container.firstChild).toBeNull();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockOffline = false;
+    bumpStoreEpoch();
+    useContactStore.setState({ contacts: [], addressBooks: [], contactsLoaded: false, isLoading: false, error: null });
+    seedStores(makeClient());
   });
 
-  it('creates an own contact card when picking a valid picture and no own card exists', async () => {
-    render(<YourPictureRow />);
-    expect(screen.queryByTestId('own-picture-remove')).toBeNull();
+  it('hides when contacts capability or policy is off', () => {
+    seedStores(makeClient({ supportsContacts: () => false }));
+    const { container, unmount } = renderRow();
+    expect(container.innerHTML).toBe('');
+    unmount();
 
-    const input = screen.getByTestId('own-picture-input') as HTMLInputElement;
-    const file = new File(['img'], 'me.png', { type: 'image/png' });
-    await act(async () => {
-      fireEvent.change(input, { target: { files: [file] } });
-    });
-
-    expect(processImageFile).toHaveBeenCalledWith(file);
-    expect(createContact).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('own-picture-remove')).not.toBeNull();
+    seedStores(makeClient());
+    usePolicyStore.setState({ isFeatureEnabled: () => false } as never);
+    const res = renderRow();
+    expect(res.container.innerHTML).toBe('');
   });
 
-  it('rejects oversized and broken image files without saving', async () => {
-    render(<YourPictureRow />);
-    const input = screen.getByTestId('own-picture-input') as HTMLInputElement;
-
-    const huge = new File(['x'], 'huge.jpg', { type: 'image/jpeg' });
-    Object.defineProperty(huge, 'size', { value: MAX_CONTACT_PHOTO_BYTES + 1 });
-    await act(async () => {
-      fireEvent.change(input, { target: { files: [huge] } });
-    });
-    expect(screen.getByRole('alert').textContent).toBe('photo_too_large');
-    expect(createContact).not.toHaveBeenCalled();
-
-    processImageFile.mockRejectedValueOnce(new Error('invalid-image'));
-    const broken = new File(['not-an-image'], 'broken.jpg', { type: 'image/jpeg' });
-    await act(async () => {
-      fireEvent.change(input, { target: { files: [broken] } });
-    });
-    expect(screen.getByRole('alert').textContent).toBe('photo_invalid');
-    expect(createContact).not.toHaveBeenCalled();
-  });
-
-  it('removes the photo from an existing own card and leaves the card', async () => {
-    const existing: ContactCard = {
-      id: 'c-1',
-      addressBookIds: { 'ab-1': true },
-      name: { full: 'Nora Lindqvist' },
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-      media: { photo: { kind: 'photo', uri: PHOTO, mediaType: 'image/jpeg' } },
-    };
-    useContactStore.setState({ contacts: [existing] });
-    getContact.mockResolvedValue(existing);
-
-    render(<YourPictureRow />);
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('own-picture-remove'));
-    });
-
-    expect(updateContact).toHaveBeenCalledWith('c-1', { media: null }, undefined);
-    expect(useContactStore.getState().contacts.some((c) => c.id === 'c-1')).toBe(true);
-    expect(screen.queryByTestId('own-picture-remove')).toBeNull();
-  });
-
-  it('explains why and disables Change when no address book is writable', () => {
-    useContactStore.setState({
-      addressBooks: [{ ...personalBook, myRights: { mayRead: true, mayWrite: false, mayDelete: false } }],
-    });
-    render(<YourPictureRow />);
-    expect((screen.getByTestId('own-picture-change') as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('not_writable')).not.toBeNull();
-  });
-
-  it('disables Change and Remove while offline', () => {
-    connection.offline = true;
-    useContactStore.setState({
-      contacts: [{
-        id: 'c-1',
-        addressBookIds: { 'ab-1': true },
-        emails: { e0: { address: 'nora@meridianlabs.example' } },
-        media: { photo: { kind: 'photo', uri: PHOTO, mediaType: 'image/jpeg' } },
-      }],
-    });
-    render(<YourPictureRow />);
-    expect((screen.getByTestId('own-picture-change') as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId('own-picture-remove') as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('offline')).not.toBeNull();
-  });
-
-  it('loads contacts before enabling Change when contacts are not loaded yet', async () => {
+  it('shows Loading contacts while fetching, then borderless buttons with accessible names', async () => {
     let resolveContacts!: (cards: ContactCard[]) => void;
-    getAllContacts.mockReturnValue(new Promise<ContactCard[]>((r) => { resolveContacts = r; }));
-    useContactStore.setState({ contacts: [], addressBooks: [], contactsLoaded: false });
+    const ownCard: ContactCard = {
+      id: 'c1',
+      addressBookIds: { 'book-personal': true },
+      emails: { e0: { address: 'alice@example.com' } },
+      media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OWN', mediaType: 'image/png' } },
+    };
+    const client = makeClient({
+      getAllContacts: vi.fn(() => new Promise<ContactCard[]>((r) => { resolveContacts = r; })),
+    });
+    seedStores(client);
+    renderRow();
 
-    render(<YourPictureRow />);
-    expect((screen.getByTestId('own-picture-change') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Loading contacts…')).toBeTruthy();
+    expect(screen.getByTestId('own-picture-change')).toBeDisabled();
+    expect(screen.queryByTestId('own-picture-remove')).toBeNull();
 
-    await act(async () => { resolveContacts([]); });
-    await waitFor(() => expect((screen.getByTestId('own-picture-change') as HTMLButtonElement).disabled).toBe(false));
+    resolveContacts([ownCard]);
+
+    await waitFor(() => expect(screen.getByTestId('own-picture-change')).not.toBeDisabled());
+    const changeBtn = screen.getByRole('button', { name: 'Change picture' });
+    const removeBtn = screen.getByRole('button', { name: 'Remove picture' });
+    expect(changeBtn.getAttribute('data-button')).toBe('ghost');
+    expect(removeBtn.getAttribute('data-button')).toBe('ghost');
+    expect(changeBtn.getAttribute('aria-describedby')).toBeTruthy();
+    expect(screen.getByText('Saves to your contact card.')).toBeTruthy();
+  });
+
+  it('shows initials and no Remove when only a shared or alias card has a photo', async () => {
+    const sharedBook: AddressBook = { ...personalBook, id: 'book-shared', name: 'Team', isShared: true, isDefault: false, accountId: 'acc-shared' };
+    const sharedCard: ContactCard = {
+      id: 'shared-1', isShared: true, accountId: 'acc-shared', addressBookIds: { 'book-shared': true },
+      emails: { e0: { address: 'alice@example.com' } },
+      media: { photo: { kind: 'photo', uri: 'data:image/png;base64,SHARED', mediaType: 'image/png' } },
+    };
+    const aliasCard: ContactCard = {
+      id: 'alias-1', addressBookIds: { 'book-personal': true },
+      emails: { e0: { address: 'alias@example.com' } },
+      media: { photo: { kind: 'photo', uri: 'data:image/png;base64,ALIAS', mediaType: 'image/png' } },
+    };
+    const client = makeClient({
+      getAllAddressBooks: vi.fn(async () => [personalBook, sharedBook]),
+      getAllContacts: vi.fn(async () => [sharedCard, aliasCard]),
+    });
+    seedStores(client);
+    renderRow('Alice Example');
+
+    await waitFor(() => expect(screen.getByTestId('own-picture-change')).not.toBeDisabled());
+    expect(screen.queryByTestId('own-picture-remove')).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('AE')).toBeTruthy();
+  });
+
+  it('blocks creating a second card after a failed contacts load even after remount', async () => {
+    const createContact = vi.fn();
+    const client = makeClient({
+      getAllContacts: vi.fn(async () => { throw new Error('network'); }),
+      createContact,
+    });
+    seedStores(client);
+    const { unmount } = renderRow();
+
+    await waitFor(() => expect(screen.getByText('Contacts could not be loaded.')).toBeTruthy());
+    expect(screen.getByTestId('own-picture-change')).toBeDisabled();
+    unmount();
+
+    // Remounting still retries and blocks create when the load fails again.
+    renderRow();
+    await waitFor(() => expect(screen.getByText('Contacts could not be loaded.')).toBeTruthy());
+    expect(screen.getByTestId('own-picture-change')).toBeDisabled();
+    expect(createContact).not.toHaveBeenCalled();
+  });
+
+  it('keeps Change and Remove disabled across unmount and remount while a write is running', async () => {
+    const ownCard: ContactCard = {
+      id: 'c1',
+      addressBookIds: { 'book-personal': true },
+      emails: { e0: { address: 'alice@example.com' } },
+      media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OWN', mediaType: 'image/png' } },
+    };
+    let finishPatch!: () => void;
+    const patchContact = vi.fn(() => new Promise<void>((r) => { finishPatch = r; }));
+    const client = makeClient({
+      getAllContacts: vi.fn(async () => [ownCard]),
+      getContactWithState: vi.fn(async () => ({ card: structuredClone(ownCard), state: 's1' })),
+      patchContact,
+    });
+    seedStores(client);
+
+    const { unmount } = renderRow();
+    await waitFor(() => expect(screen.getByTestId('own-picture-remove')).not.toBeDisabled());
+    fireEvent.click(screen.getByTestId('own-picture-remove'));
+    await waitFor(() => expect(patchContact).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('own-picture-change')).toBeDisabled();
+    expect(screen.getByTestId('own-picture-remove')).toBeDisabled();
+
+    // Leave and reopen the page while the request is still in flight.
+    unmount();
+    renderRow();
+    expect(screen.getByTestId('own-picture-change')).toBeDisabled();
+    expect(screen.getByTestId('own-picture-remove')).toBeDisabled();
+
+    finishPatch();
+    await waitFor(() => expect(screen.getByTestId('own-picture-change')).not.toBeDisabled());
+    expect(screen.queryByTestId('own-picture-remove')).toBeNull();
+  });
+
+  it('moves focus to Change after Remove succeeds', async () => {
+    const ownCard: ContactCard = {
+      id: 'c1',
+      addressBookIds: { 'book-personal': true },
+      emails: { e0: { address: 'alice@example.com' } },
+      media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OWN', mediaType: 'image/png' } },
+    };
+    const client = makeClient({
+      getAllContacts: vi.fn(async () => [ownCard]),
+      getContactWithState: vi.fn(async () => ({ card: structuredClone(ownCard), state: 's1' })),
+      patchContact: vi.fn(async () => {}),
+    });
+    seedStores(client);
+    renderRow();
+
+    const removeBtn = await screen.findByRole('button', { name: 'Remove picture' });
+    removeBtn.focus();
+    fireEvent.click(removeBtn);
+
+    const changeBtn = screen.getByRole('button', { name: 'Change picture' });
+    await waitFor(() => expect(document.activeElement).toBe(changeBtn));
+  });
+
+  it('disables and explains when no writable personal address book exists or when offline', async () => {
+    const roBook: AddressBook = { ...personalBook, myRights: { mayRead: true, mayWrite: false, mayDelete: false, mayShare: false } };
+    const sharedWritable: AddressBook = { ...personalBook, id: 'book-shared', isShared: true, isDefault: false, accountId: 'acc-shared' };
+    seedStores(makeClient({ getAllAddressBooks: vi.fn(async () => [roBook, sharedWritable]), getAllContacts: vi.fn(async () => []) }));
+    const { unmount } = renderRow();
+
+    await waitFor(() => expect(screen.getByText('No writable personal address book.')).toBeTruthy());
+    expect(screen.getByTestId('own-picture-change')).toBeDisabled();
+    unmount();
+
+    mockOffline = true;
+    seedStores(makeClient());
+    renderRow();
+    expect(screen.getByText('Unavailable while offline.')).toBeTruthy();
+    expect(screen.getByTestId('own-picture-change')).toBeDisabled();
+  });
+
+  it('rejects non-image and oversized files with an alert', async () => {
+    const client = makeClient({ getAllContacts: vi.fn(async () => []) });
+    seedStores(client);
+    renderRow();
+    await waitFor(() => expect(screen.getByTestId('own-picture-change')).not.toBeDisabled());
+
+    const input = screen.getByTestId('own-picture-input');
+    fireEvent.change(input, { target: { files: [new File(['hi'], 'doc.txt', { type: 'text/plain' })] } });
+    expect(screen.getByText(en.contacts.form.photo_invalid)).toBeTruthy();
+
+    const big = new File([new Uint8Array(11 * 1024 * 1024)], 'big.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [big] } });
+    expect(screen.getByText(en.contacts.form.photo_too_large)).toBeTruthy();
   });
 });

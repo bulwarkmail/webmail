@@ -8386,16 +8386,19 @@
     },
     "your_picture": {
       "label": "Jūsu attēls",
-      "description": "Saglabāts jūsu kontaktkartē.",
+      "description": "Tiek saglabāts jūsu kontaktkartītē.",
       "change": "Mainīt",
       "remove": "Noņemt",
       "saved": "Jūsu attēls ir saglabāts.",
       "removed": "Jūsu attēls tika noņemts.",
       "save_error": "Neizdevās saglabāt jūsu attēlu. Mēģiniet vēlreiz.",
       "remove_error": "Neizdevās noņemt jūsu attēlu. Mēģiniet vēlreiz.",
-      "not_writable": "Nav rediģējamas adrešu grāmatas.",
+      "not_writable": "Nav rakstāmas personīgās adrešu grāmatas.",
       "offline": "Nav pieejams bezsaistē.",
-      "load_failed": "Neizdevās ielādēt kontaktus."
+      "load_failed": "Neizdevās ielādēt kontaktus.",
+      "loading": "Ielādē kontaktus…",
+      "change_aria": "Mainīt attēlu",
+      "remove_aria": "Noņemt attēlu"
     },
     "addresses": {
       "description": "Adreses, no kurām varat sūtīt, katrai savs vārds un paraksts.",

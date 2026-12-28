@@ -8394,9 +8394,12 @@
       "removed": "S’ha eliminat la vostra imatge.",
       "save_error": "No s’ha pogut desar la vostra imatge. Torneu-ho a provar.",
       "remove_error": "No s’ha pogut eliminar la vostra imatge. Torneu-ho a provar.",
-      "not_writable": "No hi ha cap llibreta d’adreces on es pugui escriure.",
+      "not_writable": "No hi ha cap llibreta d’adreces personal on es pugui escriure.",
       "offline": "No disponible fora de línia.",
-      "load_failed": "No s’han pogut carregar els contactes."
+      "load_failed": "No s’han pogut carregar els contactes.",
+      "loading": "S’estan carregant els contactes…",
+      "change_aria": "Canvia la imatge",
+      "remove_aria": "Suprimeix la imatge"
     },
     "addresses": {
       "description": "Les adreces des de les quals podeu enviar, cadascuna amb el seu nom i la seva signatura.",

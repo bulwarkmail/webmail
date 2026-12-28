@@ -8384,16 +8384,19 @@
     },
     "your_picture": {
       "label": "Bildet ditt",
-      "description": "Lagret på kontaktkortet ditt.",
+      "description": "Lagres på kontaktkortet ditt.",
       "change": "Endre",
       "remove": "Fjern",
       "saved": "Bildet ditt er lagret.",
       "removed": "Bildet ditt ble fjernet.",
       "save_error": "Kunne ikke lagre bildet ditt. Prøv igjen.",
       "remove_error": "Kunne ikke fjerne bildet ditt. Prøv igjen.",
-      "not_writable": "Ingen skrivbar adressebok.",
+      "not_writable": "Ingen skrivbar personlig adressebok.",
       "offline": "Utilgjengelig uten nett.",
-      "load_failed": "Kunne ikke laste inn kontakter."
+      "load_failed": "Kunne ikke laste inn kontakter.",
+      "loading": "Laster inn kontakter…",
+      "change_aria": "Endre bilde",
+      "remove_aria": "Fjern bilde"
     },
     "addresses": {
       "description": "Adressene du kan sende fra, hver med sitt eget navn og sin egen signatur.",

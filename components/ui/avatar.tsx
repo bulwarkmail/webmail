@@ -6,11 +6,8 @@ import { cn } from "@/lib/cn";
 import { AlertTriangle } from "@/components/icons";
 import { blackOrWhiteOn } from "@/lib/color-transform";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useContactStore, getContactPhotoIndex, getLoginContactPhotoIndex, getSharedContactPhotoIndex, type ContactPhotoRef } from "@/stores/contact-store";
+import { useContactStore, getContactPhotoIndex, getSharedContactPhotoIndex, type ContactPhotoRef } from "@/stores/contact-store";
 import { useAccountStore } from "@/stores/account-store";
-import { useIdentityStore } from "@/stores/identity-store";
-import { collectOwnAddresses } from "@/lib/own-contact-photo";
-import { setOwnAccountPhoto, useOwnAccountPhoto } from "@/lib/own-account-photos";
 import { generateAvatarColor } from "@/lib/account-utils";
 import { useConfig } from "@/hooks/use-config";
 import { useContactPhotoSrc } from "@/hooks/use-contact-photo";
@@ -232,11 +229,9 @@ interface AvatarProps {
   title?: string | null;
   /** Prefer shared contact cards over personal ones when resolving an email's photo. */
   preferSharedContact?: boolean;
-  /** Signed-in login this account avatar represents; scopes contact lookup to that login. */
-  accountId?: string;
 }
 
-export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain, brandExact = false, title, preferSharedContact = false, accountId }: AvatarProps) {
+export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain, brandExact = false, title, preferSharedContact = false }: AvatarProps) {
   const [imgError, setImgError] = useQuietState(false);
   // After a sender icon didn't show: which ones to skip is in failedBrandDomains and failedFaviconDomains.
   const [, drawAgain] = useReducer((n: number) => n + 1, 0);
@@ -251,24 +246,14 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const senderFavicons = useSettingsStore((s) => s.senderFavicons);
   const faviconRefreshedAt = useFaviconRefreshStore((s) => s.refreshedAt);
   const contacts = useContactStore((s) => s.contacts);
-  const accountClients = useContactStore((s) => s.accountClients);
   // The server's contacts are in: they alone decide a shared account's picture then.
   const contactsSettled = useContactStore((s) => s.contactsLoaded && !s.error);
-  const activeAccountId = useAuthStore((s) => s.activeAccountId);
-  const primaryIdentityEmail = useAuthStore((s) => s.primaryIdentity?.email);
-  const identities = useIdentityStore((s) => s.identities);
   // A signed-in account's own address keeps the colour it has in the account
   // switcher, and shows the photo its identity provider gave (#2118).
   const account = useAccountStore((s) => {
-    if (accountId) return s.accounts.find((a) => a.id === accountId);
     const key = email?.trim().toLowerCase();
     if (!key) return undefined;
     return s.accounts.find((a) => (a.email || a.username || "").trim().toLowerCase() === key);
-  });
-  const activeAccountEmail = useAccountStore((s) => {
-    if (!activeAccountId) return undefined;
-    const active = s.accounts.find((a) => a.id === activeAccountId);
-    return active?.email || active?.username;
   });
   const accountColor = account?.avatarColor;
   const accountPicture = useAccountPicture(account, disableImages);
@@ -277,92 +262,20 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   // Re-render when the config arrives: until then nothing outside is asked (#903).
   useNoThirdPartyTraffic();
 
-  const targetLoginId = accountId ?? account?.id ?? null;
-  const rememberedOwnPhoto = useOwnAccountPhoto(targetLoginId);
-
-  const activePrimaryAddresses = useMemo(() => {
-    if (!activeAccountId) return null;
-    const list = collectOwnAddresses({
-      primaryIdentity: primaryIdentityEmail ? { email: primaryIdentityEmail } : null,
-      account: activeAccountEmail ? { email: activeAccountEmail, username: activeAccountEmail } : null,
-    });
-    return list.length > 0 ? list : null;
-  }, [activeAccountId, primaryIdentityEmail, activeAccountEmail]);
-
-  const activeOwnAddresses = useMemo(() => {
-    if (!activeAccountId) return null;
-    const list = collectOwnAddresses({
-      primaryIdentity: primaryIdentityEmail ? { email: primaryIdentityEmail } : null,
-      identities,
-      account: activeAccountEmail ? { email: activeAccountEmail, username: activeAccountEmail } : null,
-    });
-    return list.length > 0 ? list : null;
-  }, [activeAccountId, primaryIdentityEmail, identities, activeAccountEmail]);
-
-  const contactsCoverAccount = useMemo(() => {
-    if (!accountId) return false;
-    if (accountClients) return accountClients.some((a) => a.localAccountId === accountId);
-    if (contacts.some((c) => !!c.localAccountId)) return contacts.some((c) => c.localAccountId === accountId);
-    return !activeAccountId || accountId === activeAccountId;
-  }, [accountId, accountClients, contacts, activeAccountId]);
-
   // The caller's contact photo, else the photo of a contact with this address.
-  const { photoRef, liveLoginPhoto } = useMemo((): { photoRef: ContactPhotoRef | null; liveLoginPhoto: ContactPhotoRef | null } => {
-    if (disableImages) return { photoRef: null, liveLoginPhoto: null };
-    if (contactPhoto !== undefined) return { photoRef: contactPhoto, liveLoginPhoto: null };
-
-    if (accountId) {
-      if (contactsCoverAccount) {
-        const index = getLoginContactPhotoIndex(contacts, accountId, activeAccountId);
-        let found: ContactPhotoRef | null = email ? (index.get(email.trim().toLowerCase()) ?? null) : null;
-        if (!found && accountId === activeAccountId && activePrimaryAddresses) {
-          for (const addr of activePrimaryAddresses) {
-            const match = index.get(addr);
-            if (match) { found = match; break; }
-          }
-        }
-        return { photoRef: found, liveLoginPhoto: found };
-      }
-      return { photoRef: rememberedOwnPhoto ?? null, liveLoginPhoto: null };
-    }
-
-    if (!email) return { photoRef: null, liveLoginPhoto: null };
-    const lowerEmail = email.trim().toLowerCase();
+  const photoRef = useMemo(() => {
+    if (disableImages) return null;
+    if (contactPhoto !== undefined) return contactPhoto;
+    if (!email) return null;
     const index = preferSharedContact ? getSharedContactPhotoIndex(contacts) : getContactPhotoIndex(contacts);
-    const direct = index.get(lowerEmail) ?? null;
-    if (direct || preferSharedContact) return { photoRef: direct, liveLoginPhoto: null };
-
-    // Sent mail from an alias identity of the active login inherits the login's primary contact photo.
-    if (activeAccountId && activeOwnAddresses && activePrimaryAddresses && activeOwnAddresses.includes(lowerEmail)) {
-      const ownIndex = getLoginContactPhotoIndex(contacts, activeAccountId, activeAccountId);
-      for (const addr of activePrimaryAddresses) {
-        const match = ownIndex.get(addr);
-        if (match) return { photoRef: match, liveLoginPhoto: null };
-      }
-    }
-
-    // Another signed-in login's address when its contacts are not in the active list.
-    if (account && account.id !== activeAccountId && rememberedOwnPhoto) {
-      return { photoRef: rememberedOwnPhoto, liveLoginPhoto: null };
-    }
-
-    return { photoRef: null, liveLoginPhoto: null };
-  }, [
-    disableImages, contactPhoto, accountId, contactsCoverAccount, contacts, activeAccountId,
-    email, activeOwnAddresses, activePrimaryAddresses, rememberedOwnPhoto, preferSharedContact, account,
-  ]);
-
-  useEffect(() => {
-    if (!accountId || !contactsCoverAccount || !contactsSettled || disableImages || contactPhoto !== undefined) return;
-    setOwnAccountPhoto(accountId, liveLoginPhoto);
-  }, [accountId, contactsCoverAccount, contactsSettled, disableImages, contactPhoto, liveLoginPhoto]);
-
+    return index.get(email.toLowerCase()) ?? null;
+  }, [disableImages, contactPhoto, email, contacts, preferSharedContact]);
   const { src: contactPhotoSrc, observe } = useContactPhotoSrc(photoRef);
   const resolvedContactPhoto = contactPhotoSrc && contactPhotoSrc !== failedContactPhoto && avatarUrlAllowed(contactPhotoSrc) ? contactPhotoSrc : undefined;
 
   // A shared account in the sidebar: the picture it showed on the last visit
   // stands in until the contacts arrive (lib/shared-account-picture.ts).
-  const pictureLogin = preferSharedContact ? activeAccountId : null;
+  const pictureLogin = useAuthStore((s) => (preferSharedContact ? s.activeAccountId : null));
   const sharedEmail = preferSharedContact && !disableImages && contactPhoto === undefined && email ? email.trim().toLowerCase() : null;
   const rememberedPicture = useMemo(
     () => (sharedEmail && pictureLogin && !(contactsSettled && !photoRef) ? rememberedSharedPicture(pictureLogin, sharedEmail) : undefined),

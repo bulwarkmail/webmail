@@ -8387,16 +8387,19 @@
     },
     "your_picture": {
       "label": "Fotografia dvs.",
-      "description": "Salvată pe fișa dvs. de contact.",
+      "description": "Se salvează în fișa ta de contact.",
       "change": "Modificare",
       "remove": "Eliminare",
       "saved": "Fotografia dvs. a fost salvată.",
       "removed": "Fotografia dvs. a fost eliminată.",
       "save_error": "Fotografia dvs. nu a putut fi salvată. Încercați din nou.",
       "remove_error": "Fotografia dvs. nu a putut fi eliminată. Încercați din nou.",
-      "not_writable": "Nu există o agendă care să poată fi modificată.",
+      "not_writable": "Nu există o agendă personală cu permisiune de scriere.",
       "offline": "Indisponibil offline.",
-      "load_failed": "Contactele nu au putut fi încărcate."
+      "load_failed": "Contactele nu au putut fi încărcate.",
+      "loading": "Se încarcă contactele…",
+      "change_aria": "Schimbă imaginea",
+      "remove_aria": "Elimină imaginea"
     },
     "addresses": {
       "description": "Adresele de pe care puteți trimite, fiecare cu numele și semnătura ei.",

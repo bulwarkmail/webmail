@@ -8393,16 +8393,19 @@
     },
     "your_picture": {
       "label": "Tu foto",
-      "description": "Guardada en tu tarjeta de contacto.",
+      "description": "Se guarda en tu tarjeta de contacto.",
       "change": "Cambiar",
       "remove": "Quitar",
       "saved": "Tu foto se ha guardado.",
       "removed": "Tu foto se ha quitado.",
       "save_error": "No se pudo guardar tu foto. Inténtalo de nuevo.",
       "remove_error": "No se pudo quitar tu foto. Inténtalo de nuevo.",
-      "not_writable": "No hay ninguna libreta de direcciones modificable.",
+      "not_writable": "No hay ninguna libreta de direcciones personal en la que escribir.",
       "offline": "No disponible sin conexión.",
-      "load_failed": "No se pudieron cargar los contactos."
+      "load_failed": "No se pudieron cargar los contactos.",
+      "loading": "Cargando contactos…",
+      "change_aria": "Cambiar imagen",
+      "remove_aria": "Eliminar imagen"
     },
     "addresses": {
       "description": "Las direcciones desde las que puedes enviar, cada una con su propio nombre y firma.",

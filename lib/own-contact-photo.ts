@@ -1,318 +1,197 @@
+import { useSyncExternalStore } from 'react';
+import { mediaForPhotoEdit } from '@/components/contacts/contact-form-model';
 import { cardNameFromText, standInCardName } from '@/lib/contacts/card-name';
 import { isCollectedAddressesBook } from '@/lib/contacts/collected-addresses';
+import { isBlobMediaRejection } from '@/lib/contact-media';
+import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { dataUriToBlob } from '@/lib/data-uri';
+import { debug } from '@/lib/debug';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 import type { AddressBook, ContactCard, ContactMedia, Identity } from '@/lib/jmap/types';
-import { mediaForPhotoEdit } from '@/components/contacts/contact-form-model';
-import { writableCollection } from '@/stores/collection-defaults';
-import {
-  findContactPhotoEntry,
-  getContactPhotoRef,
-  hasContactPhoto,
-  TRUSTED_SENDERS_BOOK_NAME,
-  useContactStore,
-  type ContactPhotoRef,
-} from '@/stores/contact-store';
+import { contactHooks } from '@/lib/plugin-hooks';
+import { contactToView } from '@/lib/plugin-projection';
+import { currentStoreEpoch } from '@/lib/store-epoch';
 import type { AccountEntry } from '@/stores/account-store';
+import { writableCollection } from '@/stores/collection-defaults';
+import { serverRef } from '@/stores/contacts/routing';
+import {
+  findContactPhotoEntry, getContactPhotoRef, hasContactPhoto, hasOwnContactsAnswer,
+  TRUSTED_SENDERS_BOOK_NAME, useContactStore, type ContactPhotoRef,
+} from '@/stores/contact-store';
 
-/** Addresses belonging to the active login, normalized and deduplicated in priority order. */
-export function collectOwnAddresses({
-  primaryIdentity,
-  identities,
-  account,
-  username,
-  excludedAddresses,
-}: {
-  primaryIdentity?: Pick<Identity, 'email'> | null;
-  identities?: ReadonlyArray<Pick<Identity, 'email'>>;
-  account?: Pick<AccountEntry, 'email' | 'username'> | null;
-  username?: string | null;
-  excludedAddresses?: ReadonlyArray<string | null | undefined>;
-}): string[] {
-  const excluded = new Set(
-    (excludedAddresses ?? [])
-      .map((v) => v?.trim().toLowerCase())
-      .filter((v): v is string => !!v),
-  );
-  const seen = new Set<string>();
-  const ordered: string[] = [];
-  const add = (value: string | null | undefined, allowExcluded = false) => {
-    const normalized = value?.trim().toLowerCase();
-    if (!normalized || seen.has(normalized)) return;
-    if (!allowExcluded && excluded.has(normalized)) return;
-    seen.add(normalized);
-    ordered.push(normalized);
-  };
-  add(primaryIdentity?.email, true);
-  add(account?.email, true);
-  add(account?.username, true);
-  add(username, true);
-  for (const identity of identities ?? []) add(identity.email);
-  return ordered;
-}
-
-function belongsToLogin(item: { localAccountId?: string }, activeAccountId: string | null | undefined): boolean {
-  return !item.localAccountId || (!!activeAccountId && item.localAccountId === activeAccountId);
-}
-
-function isUserAddressBook(book: AddressBook): boolean {
-  if (!book.isShared && book.name === TRUSTED_SENDERS_BOOK_NAME) return false;
-  if (isCollectedAddressesBook(book)) return false;
-  return true;
-}
-
-function contactHasAddress(contact: ContactCard, lowerAddress: string): boolean {
-  return Object.values(contact.emails ?? {}).some((entry) => entry?.address?.trim().toLowerCase() === lowerAddress);
-}
-
-function contactHasAnyAddress(contact: ContactCard, addresses: ReadonlySet<string>): boolean {
-  return Object.values(contact.emails ?? {}).some((entry) => {
-    const addr = entry?.address?.trim().toLowerCase();
-    return !!addr && addresses.has(addr);
-  });
-}
-
-function isSharedCard(contact: ContactCard, booksById: ReadonlyMap<string, AddressBook>): boolean {
-  if (contact.isShared) return true;
-  const bookIds = Object.keys(contact.addressBookIds ?? {}).filter((id) => contact.addressBookIds?.[id]);
-  const matched = bookIds.map((id) => booksById.get(id)).filter((b): b is AddressBook => !!b);
-  return matched.length > 0 && matched.every((b) => b.isShared);
-}
-
-function isCardWritable(contact: ContactCard, booksById: ReadonlyMap<string, AddressBook>): boolean {
-  const bookIds = Object.keys(contact.addressBookIds ?? {}).filter((id) => contact.addressBookIds?.[id]);
-  const matched = bookIds.map((id) => booksById.get(id)).filter((b): b is AddressBook => !!b);
-  if (matched.length > 0) return matched.some(writableCollection);
-  if (contact.isShared) return false;
-  return [...booksById.values()].some((b) => !b.isShared && writableCollection(b));
-}
-
-/**
- * The contact card the avatar currently uses for the given addresses, matching
- * getContactPhotoIndex's priority (personal cards first, then shared, in array order).
- */
-export function findAvatarContactCard(
-  scopedContacts: readonly ContactCard[],
-  orderedAddresses: readonly string[],
-): ContactCard | null {
-  const withPhoto = [
-    ...scopedContacts.filter((c) => !c.isShared && hasContactPhoto(c)),
-    ...scopedContacts.filter((c) => c.isShared && hasContactPhoto(c)),
-  ];
-  for (const address of orderedAddresses) {
-    const match = withPhoto.find((c) => contactHasAddress(c, address));
-    if (match) return match;
-  }
-  return null;
-}
-
+export interface OwnPersonalIdentity { email: string; name: string }
+export type OwnPictureOp = 'saving' | 'removing';
 export type OwnContactPhotoResolution =
-  | {
-      kind: 'existing';
-      contact: ContactCard;
-      shownPhoto: ContactPhotoRef | null;
-      hasPhoto: boolean;
-    }
-  | {
-      kind: 'create';
-      addressBook: AddressBook;
-      shownPhoto: ContactPhotoRef | null;
-      hasPhoto: false;
-    }
-  | {
-      kind: 'unwritable';
-      shownPhoto: ContactPhotoRef | null;
-      hasPhoto: false;
-    };
+  | { kind: 'existing'; contact: ContactCard; photo: ContactPhotoRef | null; rawWritableBookIds: Set<string>; rawKnownBookIds: Set<string> }
+  | { kind: 'create'; addressBook: AddressBook; photo: null }
+  | { kind: 'unwritable'; photo: null };
 
-/**
- * Picks which contact card (or personal address book to create in) stores the
- * signed-in user's own picture:
- *
- * - Prefers a writable personal contact card matching one of the login's own
- *   addresses. When several exist, takes the one the avatar already uses.
- * - Never writes into a shared or group address book unless the user's only
- *   existing own card is already there (and writable).
- * - When no suitable card exists, creates one in the default writable personal
- *   address book (ignoring internal books like Trusted Senders / Collected
- *   Addresses).
- */
-export function resolveOwnContactPhotoTarget({
-  contacts,
-  addressBooks,
-  activeAccountId,
-  ownAddresses,
-  avatarEmail,
-  createEmail,
-}: {
-  contacts: readonly ContactCard[];
-  addressBooks: readonly AddressBook[];
-  activeAccountId: string | null | undefined;
-  ownAddresses: readonly string[];
-  avatarEmail?: string | null;
-  createEmail?: string | null;
+const pendingOps = new Map<string, OwnPictureOp>();
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((fn) => fn());
+export const useOwnPicturePending = (loginKey: string): OwnPictureOp | null =>
+  useSyncExternalStore((fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => pendingOps.get(loginKey) ?? null, () => null);
+export async function runOwnPictureOperation<T>(loginKey: string, op: OwnPictureOp, fn: () => Promise<T>): Promise<T | undefined> {
+  if (pendingOps.has(loginKey)) return undefined;
+  pendingOps.set(loginKey, op); notify();
+  try { return await fn(); }
+  finally { if (pendingOps.get(loginKey) === op) { pendingOps.delete(loginKey); notify(); } }
+}
+
+export const belongsToLogin = (item: { localAccountId?: string }, login: string | null | undefined): boolean =>
+  !item.localAccountId || (!!login && item.localAccountId === login);
+const emailOnly = (v: string | null | undefined): string => { const s = v?.trim() ?? ''; return s.includes('@') ? s : ''; };
+const activeBookIds = (c: Pick<ContactCard, 'addressBookIds'>): string[] => Object.keys(c.addressBookIds ?? {}).filter((id) => Boolean(c.addressBookIds?.[id]));
+const hasAddress = (c: ContactCard, lower: string): boolean => Object.values(c.emails ?? {}).some((e) => e?.address?.trim().toLowerCase() === lower);
+const rawBookId = (b: AddressBook): string => b.originalId || stripLocalAccountPrefix(b.id, b.localAccountId);
+const escapePtr = (k: string): string => k.replace(/~/g, '~0').replace(/\//g, '~1');
+
+/** Resolves this login's own personal address and name, excluding team/shared accounts. */
+export function resolveOwnPersonalIdentity(input: {
+  client?: IJMAPClient | null; addressBooks?: readonly AddressBook[]; activeAccountId?: string | null;
+  primaryIdentity?: Pick<Identity, 'email' | 'name'> | null; identities?: ReadonlyArray<Pick<Identity, 'email' | 'name' | 'mayDelete'>>;
+  account?: Pick<AccountEntry, 'email' | 'username' | 'displayName'> | null; username?: string | null; fallbackName?: string;
+}): OwnPersonalIdentity | null {
+  const { client, addressBooks, activeAccountId, primaryIdentity, identities, account, username, fallbackName } = input;
+  const excluded = new Set<string>();
+  const skip = (v: string | null | undefined) => { const s = v?.trim().toLowerCase(); if (s) excluded.add(s); };
+  for (const a of client?.getSharedAccounts?.() ?? []) if (!a.isPrimary) { skip(a.name); skip(client?.getAccountInfo?.(a.id)?.name); }
+  for (const b of addressBooks ?? []) if (b.isShared && belongsToLogin(b, activeAccountId)) skip(b.accountName);
+  const primaryId = client?.getContactsAccountId?.();
+  const primaryInfo = primaryId ? client?.getAccountInfo?.(primaryId) : null;
+  const email = [
+    primaryInfo && primaryInfo.isPersonal !== false ? primaryInfo.name : undefined,
+    client?.getSessionUsername?.(), client?.getUsername?.(), account?.username, username, primaryIdentity?.email, account?.email,
+    ...(identities ?? []).filter((id) => !id.mayDelete).map((id) => id.email), ...(identities ?? []).map((id) => id.email),
+  ].map(emailOnly).find((c) => c && !excluded.has(c.toLowerCase())) ?? '';
+  if (!email) return null;
+  const lower = email.toLowerCase();
+  const matched = (identities ?? []).find((id) => id.email.trim().toLowerCase() === lower);
+  const name = matched?.name?.trim() || (primaryIdentity?.email?.trim().toLowerCase() === lower ? primaryIdentity.name?.trim() : '')
+    || fallbackName?.trim() || account?.displayName?.trim() || '';
+  return { email, name };
+}
+
+/** Picks the single eligible personal card for this login, or the default writable personal user book. */
+export function resolveOwnContactPhotoTarget(input: {
+  contacts: readonly ContactCard[]; addressBooks: readonly AddressBook[]; activeAccountId: string | null | undefined;
+  personalEmail: string | null | undefined; primaryAccountId?: string | null;
 }): OwnContactPhotoResolution {
-  const scopedBooks = addressBooks.filter((b) => belongsToLogin(b, activeAccountId));
-  const scopedContacts = contacts.filter((c) => belongsToLogin(c, activeAccountId) && c.kind !== 'group');
-  const booksById = new Map(scopedBooks.map((b) => [b.id, b]));
+  const { contacts, addressBooks, activeAccountId, personalEmail, primaryAccountId } = input;
+  const personalBooks = addressBooks.filter((b) => belongsToLogin(b, activeAccountId) && !b.isShared && (!primaryAccountId || !b.accountId || b.accountId === primaryAccountId));
+  const knownIds = new Set(personalBooks.map((b) => b.id));
+  const writable = personalBooks.filter((b) => writableCollection(b) && b.name !== TRUSTED_SENDERS_BOOK_NAME && !isCollectedAddressesBook(b)).sort((a, b) => (a.isDefault ? 0 : 1) - (b.isDefault ? 0 : 1));
+  const writableIds = new Set(writable.map((b) => b.id));
+  const lowerEmail = emailOnly(personalEmail).toLowerCase();
+  if (!lowerEmail || writable.length === 0) return { kind: 'unwritable', photo: null };
+  const eligible = contacts.filter((c) => {
+    if (!belongsToLogin(c, activeAccountId) || c.isShared || (primaryAccountId && c.accountId && c.accountId !== primaryAccountId)) return false;
+    if ((c.kind && c.kind !== 'individual') || !hasAddress(c, lowerEmail)) return false;
+    const ids = activeBookIds(c);
+    return ids.length > 0 && ids.every((id) => knownIds.has(id)) && ids.some((id) => writableIds.has(id));
+  });
+  if (eligible.length === 0) return { kind: 'create', addressBook: writable[0], photo: null };
+  const contact = eligible.find(hasContactPhoto) ?? eligible[0];
+  return { kind: 'existing', contact, photo: getContactPhotoRef(contact) ?? null, rawWritableBookIds: new Set(writable.map(rawBookId)), rawKnownBookIds: new Set(personalBooks.map(rawBookId)) };
+}
 
-  const normalizedAvatarEmail = avatarEmail?.trim().toLowerCase() || '';
-  const addressPriority: string[] = [];
-  if (normalizedAvatarEmail) addressPriority.push(normalizedAvatarEmail);
-  for (const addr of ownAddresses) {
-    const lower = addr.trim().toLowerCase();
-    if (lower && !addressPriority.includes(lower)) addressPriority.push(lower);
+async function editOwnContactMedia(
+  client: IJMAPClient,
+  target: Extract<OwnContactPhotoResolution, { kind: 'existing' }>,
+  personalEmail: string,
+  edit: { kind: 'new'; uri: string; mediaType: string } | { kind: 'removed' },
+): Promise<boolean> {
+  const epoch = currentStoreEpoch();
+  const { contact, rawWritableBookIds, rawKnownBookIds } = target;
+  const { client: owner, id: originalId, accountId } = serverRef(client, contact, contact.id);
+  const targetAccountId = accountId || owner.getContactsAccountId();
+  const lowerEmail = personalEmail.trim().toLowerCase();
+  let blob: { id: string; mime: string } | null = null;
+  const bytes = edit.kind === 'new' && owner.supportsContactBlobMedia?.(targetAccountId) ? dataUriToBlob(edit.uri, edit.mediaType) : null;
+  if (bytes && edit.kind === 'new') {
+    try {
+      const { blobId } = await owner.uploadBlob(new File([bytes], 'photo', { type: bytes.type }), owner.getContactsAccountId());
+      blob = { id: blobId, mime: edit.mediaType || bytes.type };
+    } catch (err) { debug.warn('contacts', 'Contact photo upload failed, saving it inline:', err); }
   }
-  const addressSet = new Set(addressPriority);
 
-  const writablePersonalBooks = scopedBooks
-    .filter((b) => !b.isShared && writableCollection(b) && isUserAddressBook(b))
-    .sort((a, b) => (a.isDefault ? 0 : 1) - (b.isDefault ? 0 : 1));
-  const defaultPersonalBook = writablePersonalBooks[0] ?? null;
-
-  const ownContacts = addressSet.size > 0
-    ? scopedContacts.filter((c) => contactHasAnyAddress(c, addressSet))
-    : [];
-
-  const avatarCard = findAvatarContactCard(ownContacts, addressPriority);
-  const shownPhoto = avatarCard ? getContactPhotoRef(avatarCard) ?? null : null;
-
-  const personalOwn = ownContacts.filter((c) => !isSharedCard(c, booksById));
-  const writablePersonalOwn = personalOwn.filter((c) => isCardWritable(c, booksById));
-
-  const pickFrom = (candidates: ContactCard[]): ContactCard => {
-    // Prefer addresses in priority order (avatar / primary identity first).
-    // Within the highest-priority address that has matching cards, take the
-    // card the avatar already uses (first with a photo), else the first match.
-    // Removing the photo from the primary card therefore stays on that card
-    // instead of falling over to a secondary or team identity card.
-    for (const addr of addressPriority) {
-      const forAddr = candidates.filter((c) => contactHasAddress(c, addr));
-      if (forAddr.length === 0) continue;
-      if (avatarCard && forAddr.includes(avatarCard)) return avatarCard;
-      const withPhoto = forAddr.find(hasContactPhoto);
-      return withPhoto ?? forAddr[0];
+  let intercepted = false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { card: fresh, state } = await owner.getContactWithState(originalId, accountId);
+    if (currentStoreEpoch() !== epoch) return false;
+    const freshBooks = fresh ? activeBookIds(fresh) : [];
+    if (!fresh || (fresh.kind && fresh.kind !== 'individual') || !hasAddress(fresh, lowerEmail)
+      || freshBooks.length === 0 || !freshBooks.every((id) => rawKnownBookIds.has(id)) || !freshBooks.some((id) => rawWritableBookIds.has(id))) {
+      throw new Error('Contact card is no longer eligible for this picture');
     }
-    return candidates[0];
-  };
 
-  if (writablePersonalOwn.length > 0) {
-    const contact = pickFrom(writablePersonalOwn);
-    return {
-      kind: 'existing',
-      contact,
-      shownPhoto: getContactPhotoRef(contact) ?? shownPhoto,
-      hasPhoto: hasContactPhoto(contact),
-    };
+    const freshMedia = fresh.media ?? {};
+    const hasMedia = Object.keys(freshMedia).length > 0;
+    let localMedia: Record<string, ContactMedia> | undefined;
+    let wireMedia: Record<string, ContactMedia> | null;
+    let keyPatch: Record<string, unknown> | null = null;
+    let skipWrite = false;
+    if (edit.kind === 'new') {
+      const prevKey = findContactPhotoEntry(contact)?.[0];
+      const shownKey = (prevKey && freshMedia[prevKey]?.kind === 'photo' ? prevKey : undefined) ?? findContactPhotoEntry(fresh)?.[0];
+      const edited = mediaForPhotoEdit(freshMedia, contact.media ?? {}, shownKey, edit);
+      const photoKey = edited.photoKey!;
+      localMedia = edited.media ?? undefined;
+      const base = edited.media![photoKey];
+      const wireEntry: ContactMedia = blob ? (({ uri: _u, ...rest }) => ({ ...rest, mediaType: blob.mime, blobId: blob.id }))(base) : base;
+      wireMedia = { ...freshMedia, [photoKey]: wireEntry };
+      if (hasMedia) keyPatch = { [`media/${escapePtr(photoKey)}`]: wireEntry };
+    } else {
+      const photoKeys = Object.keys(freshMedia).filter((k) => freshMedia[k]?.kind === 'photo');
+      const kept = Object.fromEntries(Object.entries(freshMedia).filter(([k]) => !photoKeys.includes(k)));
+      localMedia = Object.keys(kept).length > 0 ? kept : undefined;
+      wireMedia = localMedia ?? null;
+      skipWrite = photoKeys.length === 0;
+      if (hasMedia && !skipWrite) keyPatch = Object.fromEntries(photoKeys.map((k) => [`media/${escapePtr(k)}`, null]));
+    }
+    if (!skipWrite) {
+      if (!intercepted) {
+        intercepted = true;
+        if (!(await contactHooks.onBeforeContactUpdate.intercept({ contactId: contact.id, patch: { media: localMedia } })) || currentStoreEpoch() !== epoch) return false;
+      }
+      const opts = { accountId, ifInState: state ?? undefined };
+      const sendWhole = async () => {
+        try { await owner.patchContact(originalId, { media: wireMedia }, opts); }
+        catch (err) {
+          if (edit.kind === 'new' && blob && isBlobMediaRejection(err)) {
+            owner.rejectContactBlobMedia?.(targetAccountId); blob = null;
+            await owner.patchContact(originalId, { media: localMedia ?? null }, opts);
+          } else throw err;
+        }
+      };
+      try {
+        if (keyPatch) {
+          try { await owner.patchContact(originalId, keyPatch, { accountId }); }
+          catch (err) { const t = jmapErrorType(err); if (t !== 'invalidPatch' && t !== 'invalidProperties') throw err; await sendWhole(); }
+        } else await sendWhole();
+      } catch (err) { if (attempt === 0 && jmapErrorType(err) === 'stateMismatch') continue; throw err; }
+    }
+    if (currentStoreEpoch() !== epoch) return false;
+    useContactStore.setState((s) => ({ error: null, contacts: s.contacts.map((c) => (c.id === contact.id && c.localAccountId === contact.localAccountId ? { ...c, media: localMedia } : c)) }));
+    const updated = useContactStore.getState().contacts.find((c) => c.id === contact.id && c.localAccountId === contact.localAccountId);
+    if (updated && !skipWrite) void contactHooks.onAfterContactUpdate.emit(contactToView(updated));
+    return true;
   }
-
-  const sharedOwn = ownContacts.filter((c) => isSharedCard(c, booksById));
-  const writableSharedOwn = sharedOwn.filter((c) => isCardWritable(c, booksById));
-
-  // Only write into a shared book when no personal own card exists and the
-  // card in the shared book is already the only own card (or no personal book
-  // can be written to).
-  if (
-    personalOwn.length === 0
-    && writableSharedOwn.length > 0
-    && (sharedOwn.length === 1 || !defaultPersonalBook)
-  ) {
-    const contact = pickFrom(writableSharedOwn);
-    return {
-      kind: 'existing',
-      contact,
-      shownPhoto: getContactPhotoRef(contact) ?? shownPhoto,
-      hasPhoto: hasContactPhoto(contact),
-    };
-  }
-
-  const effectiveCreateEmail = createEmail?.trim() || avatarEmail?.trim() || ownAddresses[0] || '';
-  if (defaultPersonalBook && effectiveCreateEmail) {
-    return {
-      kind: 'create',
-      addressBook: defaultPersonalBook,
-      shownPhoto,
-      hasPhoto: false,
-    };
-  }
-
-  return {
-    kind: 'unwritable',
-    shownPhoto,
-    hasPhoto: false,
-  };
+  return false;
 }
 
-/**
- * Saves a newly picked photo on the user's own contact card, or creates a card
- * with the default identity's name and address in the default personal address
- * book when none exists. On an existing card, only `media` is written so every
- * other property stays intact.
- */
-export async function saveOwnContactPhoto({
-  client,
-  target,
-  email,
-  displayName,
-  photo,
-}: {
-  client: IJMAPClient;
-  target: Extract<OwnContactPhotoResolution, { kind: 'existing' | 'create' }>;
-  email: string;
-  displayName?: string;
-  photo: { uri: string; mediaType: string };
-}): Promise<boolean> {
-  const store = useContactStore.getState();
-
-  if (target.kind === 'existing') {
-    const { contact } = target;
-    const current = await store.fetchContactFromServer(client, contact.id).catch(() => null);
-    const known = contact.media ?? {};
-    const shownKey = findContactPhotoEntry(contact)?.[0];
-    const edited = mediaForPhotoEdit(current ? current.media ?? {} : known, known, shownKey, {
-      kind: 'new',
-      uri: photo.uri,
-      mediaType: photo.mediaType,
-    });
-    return store.updateContact(
-      client,
-      contact.id,
-      { media: edited.media as Record<string, ContactMedia> },
-      edited.photoKey ? { photoKey: edited.photoKey } : undefined,
-    );
-  }
-
-  const trimmedName = displayName?.trim() || '';
-  const trimmedEmail = email.trim();
-  const nameValue = trimmedName ? cardNameFromText(trimmedName) : standInCardName(trimmedEmail);
-  const newCard: Partial<ContactCard> = {
-    name: nameValue,
-    emails: { e0: { address: trimmedEmail } },
-    addressBookIds: { [target.addressBook.id]: true },
-    media: { photo: { kind: 'photo', uri: photo.uri, mediaType: photo.mediaType } },
-    ...(target.addressBook.localAccountId ? { localAccountId: target.addressBook.localAccountId } : {}),
-  };
-  return store.createContact(client, newCard, { photoKey: 'photo' });
+export async function saveOwnContactPhoto(input: { client: IJMAPClient; target: Extract<OwnContactPhotoResolution, { kind: 'existing' | 'create' }>; email: string; displayName?: string; photo: { uri: string; mediaType: string } }): Promise<boolean> {
+  if (input.target.kind === 'existing') return editOwnContactMedia(input.client, input.target, input.email, { kind: 'new', ...input.photo });
+  if (!hasOwnContactsAnswer(input.client)) throw new Error('Contacts have not finished loading');
+  const email = input.email.trim();
+  const name = input.displayName?.trim() || '';
+  return useContactStore.getState().createContact(input.client, {
+    name: name ? cardNameFromText(name) : standInCardName(email), emails: { e0: { address: email } },
+    addressBookIds: { [input.target.addressBook.id]: true },
+    media: { photo: { kind: 'photo', uri: input.photo.uri, mediaType: input.photo.mediaType } },
+    ...(input.target.addressBook.localAccountId ? { localAccountId: input.target.addressBook.localAccountId } : {}),
+  }, { photoKey: 'photo' });
 }
-
-/**
- * Removes the photo from the user's own contact card while leaving the card
- * and any non-photo media (such as logos or sounds) in place.
- */
-export async function removeOwnContactPhoto({
-  client,
-  contact,
-}: {
-  client: IJMAPClient;
-  contact: ContactCard;
-}): Promise<boolean> {
-  const store = useContactStore.getState();
-  const current = await store.fetchContactFromServer(client, contact.id).catch(() => null);
-  const known = contact.media ?? {};
-  const shownKey = findContactPhotoEntry(contact)?.[0];
-  const edited = mediaForPhotoEdit(current ? current.media ?? {} : known, known, shownKey, {
-    kind: 'removed',
-  });
-  return store.updateContact(client, contact.id, {
-    media: edited.media as Record<string, ContactMedia>,
-  });
-}
+export const removeOwnContactPhoto = (input: { client: IJMAPClient; target: Extract<OwnContactPhotoResolution, { kind: 'existing' }>; email: string }): Promise<boolean> =>
+  editOwnContactMedia(input.client, input.target, input.email, { kind: 'removed' });

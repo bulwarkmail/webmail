@@ -8389,16 +8389,19 @@
     },
     "your_picture": {
       "label": "Ảnh của bạn",
-      "description": "Được lưu trong thẻ liên hệ của bạn.",
+      "description": "Lưu vào thẻ liên hệ của bạn.",
       "change": "Thay đổi",
       "remove": "Xóa",
       "saved": "Đã lưu ảnh của bạn.",
       "removed": "Đã xóa ảnh của bạn.",
       "save_error": "Không thể lưu ảnh của bạn. Hãy thử lại.",
       "remove_error": "Không thể xóa ảnh của bạn. Hãy thử lại.",
-      "not_writable": "Không có sổ địa chỉ nào có thể ghi.",
+      "not_writable": "Không có sổ địa chỉ cá nhân nào có thể ghi.",
       "offline": "Không khả dụng khi ngoại tuyến.",
-      "load_failed": "Không thể tải danh bạ."
+      "load_failed": "Không thể tải danh bạ.",
+      "loading": "Đang tải danh bạ…",
+      "change_aria": "Đổi ảnh",
+      "remove_aria": "Xóa ảnh"
     },
     "addresses": {
       "description": "Các địa chỉ bạn có thể gửi thư, mỗi địa chỉ có tên và chữ ký riêng.",

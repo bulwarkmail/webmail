@@ -8392,9 +8392,12 @@
       "removed": "사진이 제거되었습니다.",
       "save_error": "사진을 저장할 수 없습니다. 다시 시도해 주세요.",
       "remove_error": "사진을 제거할 수 없습니다. 다시 시도해 주세요.",
-      "not_writable": "쓸 수 있는 주소록이 없습니다.",
+      "not_writable": "쓰기 가능한 개인 주소록이 없습니다.",
       "offline": "오프라인에서는 사용할 수 없습니다.",
-      "load_failed": "연락처를 불러올 수 없습니다."
+      "load_failed": "연락처를 불러올 수 없습니다.",
+      "loading": "연락처를 불러오는 중…",
+      "change_aria": "사진 변경",
+      "remove_aria": "사진 삭제"
     },
     "addresses": {
       "description": "보낼 때 쓸 수 있는 주소입니다. 주소마다 이름과 서명이 따로 있습니다.",

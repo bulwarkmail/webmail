@@ -8386,16 +8386,19 @@
     },
     "your_picture": {
       "label": "Vaša fotka",
-      "description": "Uložené na vašej kontaktnej karte.",
+      "description": "Ukladá sa na vašu kartu kontaktu.",
       "change": "Zmeniť",
       "remove": "Odstrániť",
       "saved": "Vaša fotka bola uložená.",
       "removed": "Vaša fotka bola odstránená.",
       "save_error": "Vašu fotku sa nepodarilo uložiť. Skúste to znova.",
       "remove_error": "Vašu fotku sa nepodarilo odstrániť. Skúste to znova.",
-      "not_writable": "Žiadny zapisovateľný adresár.",
+      "not_writable": "Žiadny osobný adresár na zápis.",
       "offline": "Nedostupné v režime offline.",
-      "load_failed": "Kontakty sa nepodarilo načítať."
+      "load_failed": "Kontakty sa nepodarilo načítať.",
+      "loading": "Načítavanie kontaktov…",
+      "change_aria": "Zmeniť obrázok",
+      "remove_aria": "Odstrániť obrázok"
     },
     "addresses": {
       "description": "Adresy, z ktorých môžete odosielať, každá s vlastným menom a podpisom.",

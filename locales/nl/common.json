@@ -8387,16 +8387,19 @@
     },
     "your_picture": {
       "label": "Uw foto",
-      "description": "Opgeslagen op uw contactkaart.",
+      "description": "Wordt opgeslagen op uw contactkaart.",
       "change": "Wijzigen",
       "remove": "Verwijderen",
       "saved": "Uw foto is opgeslagen.",
       "removed": "Uw foto is verwijderd.",
       "save_error": "Uw foto kon niet worden opgeslagen. Probeer het opnieuw.",
       "remove_error": "Uw foto kon niet worden verwijderd. Probeer het opnieuw.",
-      "not_writable": "Geen beschrijfbaar adresboek.",
+      "not_writable": "Geen beschrijfbaar persoonlijk adresboek.",
       "offline": "Niet beschikbaar zonder verbinding.",
-      "load_failed": "Contacten konden niet worden geladen."
+      "load_failed": "Contacten konden niet worden geladen.",
+      "loading": "Contacten laden…",
+      "change_aria": "Afbeelding wijzigen",
+      "remove_aria": "Afbeelding verwijderen"
     },
     "addresses": {
       "description": "De adressen waarvanaf u kunt verzenden, elk met een eigen naam en handtekening.",

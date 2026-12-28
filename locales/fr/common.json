@@ -8391,16 +8391,19 @@
     },
     "your_picture": {
       "label": "Votre photo",
-      "description": "Enregistrée sur votre fiche de contact.",
+      "description": "Enregistrée sur votre fiche contact.",
       "change": "Modifier",
       "remove": "Supprimer",
       "saved": "Votre photo est enregistrée.",
       "removed": "Votre photo a été supprimée.",
       "save_error": "Impossible d’enregistrer votre photo. Réessayez.",
       "remove_error": "Impossible de supprimer votre photo. Réessayez.",
-      "not_writable": "Aucun carnet d’adresses modifiable.",
+      "not_writable": "Aucun carnet d’adresses personnel modifiable.",
       "offline": "Indisponible hors ligne.",
-      "load_failed": "Impossible de charger les contacts."
+      "load_failed": "Impossible de charger les contacts.",
+      "loading": "Chargement des contacts…",
+      "change_aria": "Modifier la photo",
+      "remove_aria": "Supprimer la photo"
     },
     "addresses": {
       "description": "Les adresses depuis lesquelles vous pouvez envoyer, chacune avec son nom et sa signature.",

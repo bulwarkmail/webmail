@@ -8388,16 +8388,19 @@
     },
     "your_picture": {
       "label": "Ihr Bild",
-      "description": "Auf Ihrer Kontaktkarte gespeichert.",
+      "description": "Wird auf Ihrer Kontaktkarte gespeichert.",
       "change": "Ändern",
       "remove": "Entfernen",
       "saved": "Ihr Bild wurde gespeichert.",
       "removed": "Ihr Bild wurde entfernt.",
       "save_error": "Ihr Bild konnte nicht gespeichert werden. Versuchen Sie es erneut.",
       "remove_error": "Ihr Bild konnte nicht entfernt werden. Versuchen Sie es erneut.",
-      "not_writable": "Kein beschreibbares Adressbuch.",
+      "not_writable": "Kein beschreibbares persönliches Adressbuch.",
       "offline": "Offline nicht verfügbar.",
-      "load_failed": "Kontakte konnten nicht geladen werden."
+      "load_failed": "Kontakte konnten nicht geladen werden.",
+      "loading": "Kontakte werden geladen…",
+      "change_aria": "Bild ändern",
+      "remove_aria": "Bild entfernen"
     },
     "addresses": {
       "description": "Die Adressen, von denen Sie senden können, jede mit eigenem Namen und eigener Signatur.",

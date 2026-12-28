@@ -8386,16 +8386,19 @@
     },
     "your_picture": {
       "label": "你的头像",
-      "description": "保存在你自己的联系人名片中。",
+      "description": "保存到您的联系人卡片中。",
       "change": "更改",
       "remove": "移除",
       "saved": "头像已保存。",
       "removed": "头像已移除。",
       "save_error": "无法保存头像，请重试。",
       "remove_error": "无法移除头像，请重试。",
-      "not_writable": "没有可写入的通讯录。",
+      "not_writable": "没有可写入的个人通讯录。",
       "offline": "离线时不可用。",
-      "load_failed": "无法加载联系人。"
+      "load_failed": "无法加载联系人。",
+      "loading": "正在加载联系人…",
+      "change_aria": "更改图片",
+      "remove_aria": "移除图片"
     },
     "addresses": {
       "description": "你可以用来发信的地址,每个地址都有自己的名字和签名。",

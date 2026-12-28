@@ -362,7 +362,6 @@ function AccountRow({
         <Avatar
           name={account.displayName || account.label}
           email={account.email || account.username}
-          accountId={account.id}
           size="sm"
           className="w-9 h-9 text-sm"
           disableFavicon

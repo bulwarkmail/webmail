@@ -189,7 +189,6 @@ export function renderRailFooter({
                 <Avatar
                   name={accountAvatarName(account, accounts)}
                   email={account.email || account.username}
-                  accountId={account.id}
                   size="sm"
                   disableFavicon
                   fallbackColor={account.avatarColor}

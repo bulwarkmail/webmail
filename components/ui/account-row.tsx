@@ -40,7 +40,6 @@ export function AccountRow({ account, accounts, active = false, disabled, onClic
       <Avatar
         name={accountAvatarName(account, accounts)}
         email={account.email || account.username}
-        accountId={account.id}
         size="sm"
         className="h-9 w-9 shrink-0 text-sm"
         disableFavicon

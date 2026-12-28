@@ -8389,16 +8389,19 @@
     },
     "your_picture": {
       "label": "La tua foto",
-      "description": "Salvata nella tua scheda contatto.",
+      "description": "Viene salvata nella tua scheda contatto.",
       "change": "Cambia",
       "remove": "Rimuovi",
       "saved": "La tua foto è stata salvata.",
       "removed": "La tua foto è stata rimossa.",
       "save_error": "Impossibile salvare la tua foto. Riprova.",
       "remove_error": "Impossibile rimuovere la tua foto. Riprova.",
-      "not_writable": "Nessuna rubrica modificabile.",
+      "not_writable": "Nessuna rubrica personale scrivibile.",
       "offline": "Non disponibile offline.",
-      "load_failed": "Impossibile caricare i contatti."
+      "load_failed": "Impossibile caricare i contatti.",
+      "loading": "Caricamento contatti…",
+      "change_aria": "Cambia immagine",
+      "remove_aria": "Rimuovi immagine"
     },
     "addresses": {
       "description": "Gli indirizzi da cui puoi inviare, ognuno con il proprio nome e la propria firma.",

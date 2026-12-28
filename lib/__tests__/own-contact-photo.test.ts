@@ -1,327 +1,394 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { jmapError } from '@/lib/jmap/core/errors';
+import { PartialAccountsError } from '@/lib/jmap/partial-accounts';
+import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import {
-  collectOwnAddresses,
   removeOwnContactPhoto,
   resolveOwnContactPhotoTarget,
+  resolveOwnPersonalIdentity,
+  runOwnPictureOperation,
   saveOwnContactPhoto,
 } from '@/lib/own-contact-photo';
-import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '@/stores/contact-store';
-import { COLLECTED_ADDRESSES_BOOK_NAME } from '@/lib/contacts/collected-addresses';
-import type { AddressBook, ContactCard } from '@/lib/jmap/types';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
+import { useContactStore } from '@/stores/contact-store';
 
-const PHOTO_A = 'data:image/jpeg;base64,PHOTO_A';
-const PHOTO_B = 'data:image/jpeg;base64,PHOTO_B';
-const PHOTO_NEW = 'data:image/jpeg;base64,PHOTO_NEW';
+const makeBook = (overrides: Partial<AddressBook> = {}): AddressBook => ({
+  id: 'book-personal',
+  name: 'Personal',
+  isDefault: true,
+  isShared: false,
+  myRights: { mayRead: true, mayWrite: true, mayDelete: true, mayShare: true },
+  ...overrides,
+});
 
-function book(overrides: Partial<AddressBook> & { id: string; name: string }): AddressBook {
-  return {
-    isDefault: false,
-    isShared: false,
-    myRights: { mayRead: true, mayWrite: true, mayDelete: true },
-    ...overrides,
-  };
-}
+const makeContact = (overrides: Partial<ContactCard> = {}): ContactCard => ({
+  id: 'card-1',
+  addressBookIds: { 'book-personal': true },
+  name: { full: 'Alice Example' },
+  emails: { e0: { address: 'alice@example.com' } },
+  ...overrides,
+});
 
-function card(overrides: Partial<ContactCard> & { id: string }): ContactCard {
-  return {
-    addressBookIds: { 'ab-personal': true },
-    ...overrides,
-  };
-}
+const mockClient = (overrides: Partial<IJMAPClient> = {}): IJMAPClient => ({
+  supportsContacts: () => true,
+  getContactsAccountId: () => 'acc-primary',
+  getAccountInfo: (id: string) => (id === 'acc-primary' ? { name: 'alice@example.com', isPersonal: true, isReadOnly: false, accountCapabilities: {} } : null),
+  getSharedAccounts: () => [],
+  getAllContacts: vi.fn(async () => []),
+  getAllAddressBooks: vi.fn(async () => [makeBook()]),
+  getContactWithState: vi.fn(async () => ({ card: null, state: 's1' })),
+  patchContact: vi.fn(async () => {}),
+  createContact: vi.fn(async (card) => ({ id: 'created-1', addressBookIds: { 'book-personal': true }, ...card } as ContactCard)),
+  supportsContactBlobMedia: () => false,
+  uploadBlob: vi.fn(async () => ({ blobId: 'blob-new', size: 10, type: 'image/jpeg' })),
+  rejectContactBlobMedia: vi.fn(),
+  ...overrides,
+} as unknown as IJMAPClient);
 
-describe('own-contact-photo resolution', () => {
-  const personalDefault = book({ id: 'ab-personal', name: 'Personal', isDefault: true });
-  const sharedTeam = book({
-    id: 'team:ab-team',
-    originalId: 'ab-team',
-    name: 'Team',
-    isDefault: true,
-    isShared: true,
-    accountId: 'team',
-  });
-
-  it('picks the card the avatar already uses when several own cards exist', () => {
-    const plain = card({
-      id: 'c-plain',
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-    });
-    const shown = card({
-      id: 'c-shown',
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-      media: { photo: { kind: 'photo', uri: PHOTO_A, mediaType: 'image/jpeg' } },
-    });
-    const secondWithPhoto = card({
-      id: 'c-other',
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-      media: { photo: { kind: 'photo', uri: PHOTO_B, mediaType: 'image/jpeg' } },
-    });
-
-    const res = resolveOwnContactPhotoTarget({
-      contacts: [plain, shown, secondWithPhoto],
-      addressBooks: [personalDefault],
-      activeAccountId: 'acc-1',
-      ownAddresses: ['nora@meridianlabs.example'],
-      avatarEmail: 'nora@meridianlabs.example',
-    });
-
-    expect(res.kind).toBe('existing');
-    if (res.kind === 'existing') {
-      expect(res.contact.id).toBe('c-shown');
-      expect(res.hasPhoto).toBe(true);
-    }
-  });
-
-  it('keeps targeting the primary address card when its photo is removed even if another identity card has a photo', () => {
-    const primaryWithoutPhoto = card({
-      id: 'c-primary',
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-    });
-    const supportCard = card({
-      id: 'c-support',
-      emails: { e0: { address: 'support@meridianlabs.example' } },
-      media: { photo: { kind: 'photo', uri: PHOTO_A, mediaType: 'image/jpeg' } },
-    });
-
-    const res = resolveOwnContactPhotoTarget({
-      contacts: [primaryWithoutPhoto, supportCard],
-      addressBooks: [personalDefault],
-      activeAccountId: 'acc-1',
-      ownAddresses: ['nora@meridianlabs.example', 'support@meridianlabs.example'],
-      avatarEmail: 'nora@meridianlabs.example',
-    });
-
-    expect(res.kind).toBe('existing');
-    if (res.kind === 'existing') {
-      expect(res.contact.id).toBe('c-primary');
-      expect(res.hasPhoto).toBe(false);
-    }
-  });
-
-  it('prefers the personal card over a shared card and never creates in a shared book', () => {
-    const sharedCard = card({
-      id: 'team:c-shared',
-      originalId: 'c-shared',
-      isShared: true,
-      accountId: 'team',
-      addressBookIds: { 'team:ab-team': true },
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-      media: { photo: { kind: 'photo', uri: PHOTO_A, mediaType: 'image/jpeg' } },
-    });
-    const personalCard = card({
-      id: 'c-personal',
-      addressBookIds: { 'ab-personal': true },
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-    });
-
-    const withBoth = resolveOwnContactPhotoTarget({
-      contacts: [sharedCard, personalCard],
-      addressBooks: [sharedTeam, personalDefault],
-      activeAccountId: 'acc-1',
-      ownAddresses: ['nora@meridianlabs.example'],
-      avatarEmail: 'nora@meridianlabs.example',
-    });
-    expect(withBoth.kind).toBe('existing');
-    if (withBoth.kind === 'existing') expect(withBoth.contact.id).toBe('c-personal');
-
-    // Only shared card exists and is writable: allowed as the sole own card.
-    const onlyShared = resolveOwnContactPhotoTarget({
-      contacts: [sharedCard],
-      addressBooks: [sharedTeam, personalDefault],
-      activeAccountId: 'acc-1',
-      ownAddresses: ['nora@meridianlabs.example'],
-      avatarEmail: 'nora@meridianlabs.example',
-    });
-    expect(onlyShared.kind).toBe('existing');
-    if (onlyShared.kind === 'existing') expect(onlyShared.contact.id).toBe('team:c-shared');
-
-    // No own card and only a shared book: never creates in a shared book.
-    const onlySharedBook = resolveOwnContactPhotoTarget({
-      contacts: [],
-      addressBooks: [sharedTeam],
-      activeAccountId: 'acc-1',
-      ownAddresses: ['nora@meridianlabs.example'],
-      avatarEmail: 'nora@meridianlabs.example',
-    });
-    expect(onlySharedBook.kind).toBe('unwritable');
-  });
-
-  it('creates in the default personal book, skipping internal books and other logins', () => {
-    const trusted = book({ id: 'ab-trusted', name: TRUSTED_SENDERS_BOOK_NAME, isDefault: true });
-    const collected = book({ id: 'ab-collected', name: COLLECTED_ADDRESSES_BOOK_NAME });
-    const otherLoginBook = book({ id: 'acc-2::ab-1', originalId: 'ab-1', name: 'Personal', isDefault: true, localAccountId: 'acc-2' });
-    const ownLoginBook = book({ id: 'acc-1::ab-2', originalId: 'ab-2', name: 'Contacts', isDefault: true, localAccountId: 'acc-1' });
-    const otherLoginCard = card({
-      id: 'acc-2::c-1',
-      originalId: 'c-1',
-      localAccountId: 'acc-2',
-      addressBookIds: { 'acc-2::ab-1': true },
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-      media: { photo: { kind: 'photo', uri: PHOTO_A, mediaType: 'image/jpeg' } },
-    });
-
-    const res = resolveOwnContactPhotoTarget({
-      contacts: [otherLoginCard],
-      addressBooks: [trusted, collected, otherLoginBook, ownLoginBook],
-      activeAccountId: 'acc-1',
-      ownAddresses: ['nora@meridianlabs.example'],
-      avatarEmail: 'nora@meridianlabs.example',
-    });
-
-    expect(res.kind).toBe('create');
-    if (res.kind === 'create') expect(res.addressBook.id).toBe('acc-1::ab-2');
-  });
-
-  it('reports unwritable when every personal book is read-only', () => {
-    const readOnly = book({
-      id: 'ab-ro',
-      name: 'Personal',
-      isDefault: true,
-      myRights: { mayRead: true, mayWrite: false, mayDelete: false },
-    });
-    const roCard = card({
-      id: 'c-ro',
-      addressBookIds: { 'ab-ro': true },
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-    });
-
-    const res = resolveOwnContactPhotoTarget({
-      contacts: [roCard],
-      addressBooks: [readOnly],
-      activeAccountId: 'acc-1',
-      ownAddresses: ['nora@meridianlabs.example'],
-      avatarEmail: 'nora@meridianlabs.example',
-    });
-    expect(res.kind).toBe('unwritable');
-  });
-
-  it('collects own addresses in priority order without duplicates', () => {
-    expect(collectOwnAddresses({
-      primaryIdentity: { email: 'Nora.Lead@meridianlabs.example' },
-      account: { email: 'nora@meridianlabs.example', username: 'nora@meridianlabs.example' },
-      identities: [
-        { email: 'nora.lead@meridianlabs.example' },
-        { email: 'ops@meridianlabs.example' },
+describe('resolveOwnPersonalIdentity', () => {
+  it('uses the personal login address even when a team/shared account is the default identity', () => {
+    const client = mockClient({
+      getSharedAccounts: () => [
+        { id: 'acc-primary', name: 'alice@example.com', isPrimary: true, capabilities: { mail: true, sieve: true, calendars: true, contacts: true, filenode: false } },
+        { id: 'acc-team', name: 'Team', isPrimary: false, capabilities: { mail: true, sieve: false, calendars: false, contacts: true, filenode: false } },
       ],
-    })).toEqual([
-      'nora.lead@meridianlabs.example',
-      'nora@meridianlabs.example',
-      'ops@meridianlabs.example',
-    ]);
+      getAccountInfo: (id: string) => {
+        if (id === 'acc-primary') return { name: 'alice@example.com', isPersonal: true, isReadOnly: false, accountCapabilities: {} };
+        if (id === 'acc-team') return { name: 'team@example.com', isPersonal: false, isReadOnly: false, accountCapabilities: {} };
+        return null;
+      },
+    });
+    const identity = resolveOwnPersonalIdentity({
+      client,
+      primaryIdentity: { email: 'team@example.com', name: 'Support Team' },
+      account: { email: 'team@example.com', username: 'alice@example.com', displayName: 'Support Team' },
+      identities: [
+        { email: 'team@example.com', name: 'Support Team', mayDelete: true },
+        { email: 'alice@example.com', name: 'Alice', mayDelete: false },
+      ],
+      username: 'alice@example.com',
+    });
+    expect(identity).toEqual({ email: 'alice@example.com', name: 'Alice' });
+  });
+
+  it('excludes shared addresses when login username is not an email', () => {
+    const client = mockClient({
+      getAccountInfo: (id: string) => {
+        if (id === 'acc-primary') return { name: 'alice', isPersonal: true, isReadOnly: false, accountCapabilities: {} };
+        if (id === 'acc-team') return { name: 'team@example.com', isPersonal: false, isReadOnly: false, accountCapabilities: {} };
+        return null;
+      },
+      getSharedAccounts: () => [
+        { id: 'acc-primary', name: 'alice', isPrimary: true, capabilities: { mail: true, sieve: false, calendars: false, contacts: true, filenode: false } },
+        { id: 'acc-team', name: 'Team', isPrimary: false, capabilities: { mail: true, sieve: false, calendars: false, contacts: true, filenode: false } },
+      ],
+    });
+    const identity = resolveOwnPersonalIdentity({
+      client,
+      primaryIdentity: { email: 'team@example.com', name: 'Team' },
+      account: { email: 'team@example.com', username: 'alice', displayName: 'Team' },
+      identities: [
+        { email: 'team@example.com', name: 'Team', mayDelete: true },
+        { email: 'alice@example.com', name: 'Alice', mayDelete: false },
+      ],
+      username: 'alice',
+    });
+    expect(identity).toEqual({ email: 'alice@example.com', name: 'Alice' });
+  });
+
+  it('returns null when only shared/team addresses exist', () => {
+    const client = mockClient({
+      getAccountInfo: (id: string) => (id === 'acc-team' ? { name: 'team@example.com', isPersonal: false, isReadOnly: false, accountCapabilities: {} } : null),
+      getSharedAccounts: () => [
+        { id: 'acc-team', name: 'team@example.com', isPrimary: false, capabilities: { mail: true, sieve: false, calendars: false, contacts: true, filenode: false } },
+      ],
+    });
+    expect(resolveOwnPersonalIdentity({
+      client,
+      primaryIdentity: { email: 'team@example.com', name: 'Team' },
+      identities: [{ email: 'team@example.com', name: 'Team', mayDelete: true }],
+    })).toBeNull();
   });
 });
 
-describe('own-contact-photo mutations', () => {
-  const personalDefault = book({ id: 'ab-personal', name: 'Personal', isDefault: true });
-  let client: IJMAPClient;
-  const updateContact = vi.fn();
-  const createContact = vi.fn();
-  const deleteContact = vi.fn();
-  const getContact = vi.fn();
+describe('resolveOwnContactPhotoTarget', () => {
+  it('picks only a personal writable user-book individual card matching the personal address', () => {
+    const books = [
+      makeBook({ id: 'book-personal', isDefault: true }),
+      makeBook({ id: 'book-ro', name: 'Read only', isDefault: false, myRights: { mayRead: true, mayWrite: false, mayDelete: false, mayShare: false } }),
+      makeBook({ id: 'book-shared', name: 'Shared', isDefault: false, isShared: true, accountId: 'acc-shared' }),
+      makeBook({ id: 'book-ts', name: 'Trusted Senders', isDefault: false }),
+      makeBook({ id: 'book-collected', name: 'Collected Addresses', isDefault: false }),
+    ];
+    const cards = [
+      makeContact({ id: 'shared-card', isShared: true, accountId: 'acc-shared', addressBookIds: { 'book-shared': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,SHARED' } } }),
+      makeContact({ id: 'ts-card', addressBookIds: { 'book-ts': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,TS' } } }),
+      makeContact({ id: 'collected-card', addressBookIds: { 'book-collected': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,COL' } } }),
+      makeContact({ id: 'ro-card', addressBookIds: { 'book-ro': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,RO' } } }),
+      makeContact({ id: 'unknown-book', addressBookIds: { 'book-missing': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,UNK' } } }),
+      makeContact({ id: 'empty-books', addressBookIds: {}, media: { p: { kind: 'photo', uri: 'data:image/png;base64,EMPTY' } } }),
+      makeContact({ id: 'group-card', kind: 'group', addressBookIds: { 'book-personal': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,GRP' } } }),
+      makeContact({ id: 'org-card', kind: 'org', addressBookIds: { 'book-personal': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,ORG' } } }),
+      makeContact({ id: 'other-login', localAccountId: 'login-b', addressBookIds: { 'book-personal': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,B' } } }),
+      makeContact({ id: 'alias-card', emails: { e0: { address: 'alias@example.com' } }, addressBookIds: { 'book-personal': true }, media: { p: { kind: 'photo', uri: 'data:image/png;base64,ALIAS' } } }),
+    ];
 
+    // None of those cards are eligible -> offers to create in default personal book, showing initials (photo: null).
+    const createRes = resolveOwnContactPhotoTarget({
+      contacts: cards,
+      addressBooks: books,
+      activeAccountId: 'login-a',
+      personalEmail: 'alice@example.com',
+      primaryAccountId: 'acc-primary',
+    });
+    expect(createRes.kind).toBe('create');
+    expect(createRes.photo).toBeNull();
+    if (createRes.kind === 'create') expect(createRes.addressBook.id).toBe('book-personal');
+
+    // Adding an eligible card selects exactly that card.
+    const ownCard = makeContact({ id: 'own-card', media: { p: { kind: 'photo', uri: 'data:image/png;base64,OWN' } } });
+    const existingRes = resolveOwnContactPhotoTarget({
+      contacts: [...cards, ownCard],
+      addressBooks: books,
+      activeAccountId: 'login-a',
+      personalEmail: 'alice@example.com',
+      primaryAccountId: 'acc-primary',
+    });
+    expect(existingRes.kind).toBe('existing');
+    if (existingRes.kind === 'existing') {
+      expect(existingRes.contact.id).toBe('own-card');
+      expect(existingRes.photo).toEqual({ uri: 'data:image/png;base64,OWN' });
+    }
+  });
+
+  it('returns unwritable when only shared or read-only books are writable', () => {
+    const books = [
+      makeBook({ id: 'book-shared', isShared: true, accountId: 'acc-shared' }),
+      makeBook({ id: 'book-ro', myRights: { mayRead: true, mayWrite: false, mayDelete: false, mayShare: false } }),
+      makeBook({ id: 'book-ts', name: 'Trusted Senders' }),
+      makeBook({ id: 'book-collected', name: 'Collected Addresses' }),
+    ];
+    const res = resolveOwnContactPhotoTarget({
+      contacts: [makeContact({ id: 'shared-card', isShared: true, accountId: 'acc-shared', addressBookIds: { 'book-shared': true } })],
+      addressBooks: books,
+      activeAccountId: 'login-a',
+      personalEmail: 'alice@example.com',
+      primaryAccountId: 'acc-primary',
+    });
+    expect(res).toEqual({ kind: 'unwritable', photo: null });
+  });
+});
+
+describe('saveOwnContactPhoto and removeOwnContactPhoto', () => {
   beforeEach(() => {
-    updateContact.mockReset().mockResolvedValue(undefined);
-    createContact.mockReset().mockImplementation(async (c: Partial<ContactCard>) => ({
-      id: 'c-created',
-      addressBookIds: c.addressBookIds ?? { 'ab-personal': true },
-      ...c,
-    }));
-    deleteContact.mockReset().mockResolvedValue(undefined);
-    getContact.mockReset().mockResolvedValue(null);
-    client = {
-      updateContact,
+    bumpStoreEpoch();
+    useContactStore.setState({ contacts: [], addressBooks: [], contactsLoaded: false, error: null });
+  });
+
+  it('stops with an error when fresh read fails or returns null', async () => {
+    const card = makeContact({ id: 'c1', media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OLD', mediaType: 'image/png' } } });
+    const book = makeBook();
+    useContactStore.setState({ contacts: [card], addressBooks: [book] });
+    const target = resolveOwnContactPhotoTarget({ contacts: [card], addressBooks: [book], activeAccountId: null, personalEmail: 'alice@example.com' });
+    expect(target.kind).toBe('existing');
+    if (target.kind !== 'existing') return;
+
+    const patchContact = vi.fn(async () => {});
+    const clientNull = mockClient({ getContactWithState: vi.fn(async () => ({ card: null, state: 's1' })), patchContact });
+    await expect(saveOwnContactPhoto({ client: clientNull, target, email: 'alice@example.com', photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' } })).rejects.toThrow();
+    expect(patchContact).not.toHaveBeenCalled();
+
+    const clientErr = mockClient({ getContactWithState: vi.fn(async () => { throw new Error('network'); }), patchContact });
+    await expect(removeOwnContactPhoto({ client: clientErr, target, email: 'alice@example.com' })).rejects.toThrow('network');
+    expect(patchContact).not.toHaveBeenCalled();
+  });
+
+  it('stops without writing if address, kind, or address book changed on the server', async () => {
+    const card = makeContact({ id: 'c1' });
+    const book = makeBook();
+    useContactStore.setState({ contacts: [card], addressBooks: [book] });
+    const target = resolveOwnContactPhotoTarget({ contacts: [card], addressBooks: [book], activeAccountId: null, personalEmail: 'alice@example.com' });
+    if (target.kind !== 'existing') throw new Error('expected existing');
+
+    const badVariants: ContactCard[] = [
+      makeContact({ id: 'c1', emails: { e0: { address: 'other@example.com' } } }),
+      makeContact({ id: 'c1', kind: 'group' }),
+      makeContact({ id: 'c1', addressBookIds: { 'book-unknown': true } }),
+    ];
+    for (const fresh of badVariants) {
+      const patchContact = vi.fn(async () => {});
+      const client = mockClient({ getContactWithState: vi.fn(async () => ({ card: fresh, state: 's1' })), patchContact });
+      await expect(saveOwnContactPhoto({ client, target, email: 'alice@example.com', photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' } })).rejects.toThrow();
+      expect(patchContact).not.toHaveBeenCalled();
+    }
+  });
+
+  it('uses a key-level media patch so a sound or logo added concurrently survives change and remove', async () => {
+    const card = makeContact({ id: 'c1', media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OLD', mediaType: 'image/png' } } });
+    const book = makeBook();
+    useContactStore.setState({ contacts: [card], addressBooks: [book] });
+    const target = resolveOwnContactPhotoTarget({ contacts: [card], addressBooks: [book], activeAccountId: null, personalEmail: 'alice@example.com' });
+    if (target.kind !== 'existing') throw new Error('expected existing');
+
+    const serverCard = makeContact({
+      id: 'c1',
+      media: {
+        photo: { kind: 'photo', uri: 'data:image/png;base64,OLD', mediaType: 'image/png' },
+        sound: { kind: 'sound', uri: 'data:audio/mpeg;base64,SND', mediaType: 'audio/mpeg' },
+      },
+    });
+    const patchContact = vi.fn(async (_id: string, patch: Record<string, unknown>) => {
+      for (const [k, v] of Object.entries(patch)) {
+        if (k.startsWith('media/')) {
+          const sub = k.slice(6);
+          if (v === null) delete serverCard.media![sub];
+          else serverCard.media![sub] = v as NonNullable<ContactCard['media']>[string];
+        }
+      }
+    });
+    const client = mockClient({
+      getContactWithState: vi.fn(async () => ({ card: structuredClone(serverCard), state: 's1' })),
+      patchContact,
+    });
+
+    await saveOwnContactPhoto({ client, target, email: 'alice@example.com', photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' } });
+    expect(patchContact).toHaveBeenCalledWith('c1', {
+      'media/photo': { kind: 'photo', uri: 'data:image/png;base64,NEW', mediaType: 'image/png' },
+    }, { accountId: undefined });
+    expect(serverCard.media?.sound).toBeDefined();
+
+    await removeOwnContactPhoto({ client, target, email: 'alice@example.com' });
+    expect(patchContact).toHaveBeenLastCalledWith('c1', { 'media/photo': null }, { accountId: undefined });
+    expect(serverCard.media?.photo).toBeUndefined();
+    expect(serverCard.media?.sound).toEqual({ kind: 'sound', uri: 'data:audio/mpeg;base64,SND', mediaType: 'audio/mpeg' });
+  });
+
+  it('falls back to whole-media patch with ifInState and retries once on stateMismatch so a concurrent sound survives', async () => {
+    const card = makeContact({ id: 'c1', media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OLD', mediaType: 'image/png' } } });
+    const book = makeBook();
+    useContactStore.setState({ contacts: [card], addressBooks: [book] });
+    const target = resolveOwnContactPhotoTarget({ contacts: [card], addressBooks: [book], activeAccountId: null, personalEmail: 'alice@example.com' });
+    if (target.kind !== 'existing') throw new Error('expected existing');
+
+    let readCount = 0;
+    const getContactWithState = vi.fn(async () => {
+      readCount++;
+      if (readCount === 1) {
+        return { card: makeContact({ id: 'c1', media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OLD', mediaType: 'image/png' } } }), state: 'state-1' };
+      }
+      return {
+        card: makeContact({
+          id: 'c1',
+          media: {
+            photo: { kind: 'photo', uri: 'data:image/png;base64,OLD', mediaType: 'image/png' },
+            logo: { kind: 'logo', uri: 'data:image/png;base64,LOGO', mediaType: 'image/png' },
+          },
+        }),
+        state: 'state-2',
+      };
+    });
+
+    const receivedPatches: Array<{ patch: Record<string, unknown>; ifInState?: string }> = [];
+    const patchContact = vi.fn(async (_id: string, patch: Record<string, unknown>, opts?: { ifInState?: string }) => {
+      receivedPatches.push({ patch, ifInState: opts?.ifInState });
+      if (Object.keys(patch).some((k) => k.startsWith('media/'))) {
+        throw jmapError('Invalid patch', { type: 'invalidPatch' });
+      }
+      if (opts?.ifInState === 'state-1') {
+        throw jmapError('State mismatch', { type: 'stateMismatch' });
+      }
+    });
+
+    const client = mockClient({ getContactWithState, patchContact });
+    await saveOwnContactPhoto({ client, target, email: 'alice@example.com', photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' } });
+
+    expect(readCount).toBe(2);
+    const finalWhole = receivedPatches.at(-1)!;
+    expect(finalWhole.ifInState).toBe('state-2');
+    expect(finalWhole.patch).toEqual({
+      media: {
+        photo: { kind: 'photo', uri: 'data:image/png;base64,NEW', mediaType: 'image/png' },
+        logo: { kind: 'logo', uri: 'data:image/png;base64,LOGO', mediaType: 'image/png' },
+      },
+    });
+  });
+
+  it('refuses to create a card when contacts load failed or was partial for the own account, and allows after complete load', async () => {
+    const book = makeBook();
+    const target = resolveOwnContactPhotoTarget({ contacts: [], addressBooks: [book], activeAccountId: null, personalEmail: 'alice@example.com' });
+    if (target.kind !== 'create') throw new Error('expected create');
+
+    const createContact = vi.fn(async (c: Partial<ContactCard>) => ({ id: 'created-1', addressBookIds: { 'book-personal': true }, ...c } as ContactCard));
+    const failingClient = mockClient({
+      getAllContacts: vi.fn(async () => { throw new Error('500'); }),
       createContact,
-      deleteContact,
-      getContact,
-      getContactsAccountId: () => 'acc-jmap',
-      supportsContactBlobMedia: () => false,
-    } as unknown as IJMAPClient;
-    useContactStore.setState({
-      contacts: [],
-      addressBooks: [personalDefault],
-      contactsLoaded: true,
-      supportsSync: true,
-      error: null,
     });
-  });
+    await useContactStore.getState().fetchContacts(failingClient);
+    await expect(saveOwnContactPhoto({
+      client: failingClient, target, email: 'alice@example.com', displayName: 'Alice',
+      photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' },
+    })).rejects.toThrow();
+    expect(createContact).not.toHaveBeenCalled();
 
-  it('changes only the photo on an existing card and leaves every other field intact', async () => {
-    const existing = card({
-      id: 'c-me',
-      name: { full: 'Nora Lindqvist', components: [{ kind: 'given', value: 'Nora' }, { kind: 'surname', value: 'Lindqvist' }] },
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-      phones: { p0: { number: '+49 30 555 0199' } },
-      notes: { n0: { note: 'Keep this note' } },
-      media: {
-        photo: { kind: 'photo', uri: PHOTO_A, mediaType: 'image/jpeg', pref: 1 },
-        logo: { kind: 'logo', uri: 'data:image/png;base64,LOGO', mediaType: 'image/png' },
-      },
+    // Partial load where primary account failed also blocks create.
+    const partialPrimaryClient = mockClient({
+      getAllContacts: vi.fn(async () => { throw new PartialAccountsError([], ['acc-primary'], 'acc-primary', new Error('fail')); }),
+      createContact,
     });
-    useContactStore.setState({ contacts: [existing] });
-    getContact.mockResolvedValue(existing);
+    await useContactStore.getState().fetchContacts(partialPrimaryClient);
+    await expect(saveOwnContactPhoto({
+      client: partialPrimaryClient, target, email: 'alice@example.com', displayName: 'Alice',
+      photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' },
+    })).rejects.toThrow();
+    expect(createContact).not.toHaveBeenCalled();
 
-    const saved = await saveOwnContactPhoto({
-      client,
-      target: { kind: 'existing', contact: existing, shownPhoto: { uri: PHOTO_A }, hasPhoto: true },
-      email: 'nora@meridianlabs.example',
-      displayName: 'Nora Lindqvist',
-      photo: { uri: PHOTO_NEW, mediaType: 'image/jpeg' },
+    // Complete load succeeds and allows creating the card.
+    const goodClient = mockClient({ getAllContacts: vi.fn(async () => []), createContact });
+    await useContactStore.getState().fetchContacts(goodClient);
+    const created = await saveOwnContactPhoto({
+      client: goodClient, target, email: 'alice@example.com', displayName: 'Alice',
+      photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' },
     });
-
-    expect(saved).toBe(true);
-    expect(updateContact).toHaveBeenCalledTimes(1);
-    const [id, patch] = updateContact.mock.calls[0];
-    expect(id).toBe('c-me');
-    expect(Object.keys(patch)).toEqual(['media']);
-    expect(patch.media).toEqual({
-      photo: { kind: 'photo', uri: PHOTO_NEW, mediaType: 'image/jpeg', pref: 1 },
-      logo: { kind: 'logo', uri: 'data:image/png;base64,LOGO', mediaType: 'image/png' },
-    });
-    const stored = useContactStore.getState().contacts.find((c) => c.id === 'c-me')!;
-    expect(stored.phones?.p0.number).toBe('+49 30 555 0199');
-    expect(stored.notes?.n0.note).toBe('Keep this note');
-  });
-
-  it('creates a card with the default identity name and address in the default personal book', async () => {
-    const saved = await saveOwnContactPhoto({
-      client,
-      target: { kind: 'create', addressBook: personalDefault, shownPhoto: null, hasPhoto: false },
-      email: 'nora@meridianlabs.example',
-      displayName: 'Nora Lindqvist',
-      photo: { uri: PHOTO_NEW, mediaType: 'image/jpeg' },
-    });
-
-    expect(saved).toBe(true);
+    expect(created).toBe(true);
     expect(createContact).toHaveBeenCalledTimes(1);
-    const [createdPayload] = createContact.mock.calls[0];
-    expect(createdPayload.name?.full).toBe('Nora Lindqvist');
-    expect(createdPayload.emails).toEqual({ e0: { address: 'nora@meridianlabs.example' } });
-    expect(createdPayload.addressBookIds).toEqual({ 'ab-personal': true });
-    expect(createdPayload.media).toEqual({
-      photo: { kind: 'photo', uri: PHOTO_NEW, mediaType: 'image/jpeg' },
-    });
   });
 
-  it('removes the photo and leaves the card and non-photo media in place', async () => {
-    const existing = card({
-      id: 'c-me',
-      name: { full: 'Nora Lindqvist' },
-      emails: { e0: { address: 'nora@meridianlabs.example' } },
-      media: {
-        photo: { kind: 'photo', uri: PHOTO_A, mediaType: 'image/jpeg' },
-        logo: { kind: 'logo', uri: 'data:image/png;base64,LOGO', mediaType: 'image/png' },
-      },
+  it('ignores a late response after account switch or sign-out (store epoch change)', async () => {
+    const card = makeContact({ id: 'c1', media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OLD', mediaType: 'image/png' } } });
+    const book = makeBook();
+    useContactStore.setState({ contacts: [card], addressBooks: [book] });
+    const target = resolveOwnContactPhotoTarget({ contacts: [card], addressBooks: [book], activeAccountId: null, personalEmail: 'alice@example.com' });
+    if (target.kind !== 'existing') throw new Error('expected existing');
+
+    let finishPatch!: () => void;
+    const patchContact = vi.fn(() => new Promise<void>((resolve) => { finishPatch = resolve; }));
+    const client = mockClient({
+      getContactWithState: vi.fn(async () => ({ card: structuredClone(card), state: 's1' })),
+      patchContact,
     });
-    useContactStore.setState({ contacts: [existing] });
-    getContact.mockResolvedValue(existing);
 
-    const removed = await removeOwnContactPhoto({ client, contact: existing });
+    const op = saveOwnContactPhoto({ client, target, email: 'alice@example.com', photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' } });
+    await vi.waitFor(() => expect(patchContact).toHaveBeenCalledTimes(1));
 
-    expect(removed).toBe(true);
-    expect(deleteContact).not.toHaveBeenCalled();
-    expect(updateContact).toHaveBeenCalledWith('c-me', {
-      media: { logo: { kind: 'logo', uri: 'data:image/png;base64,LOGO', mediaType: 'image/png' } },
-    }, undefined);
-    expect(useContactStore.getState().contacts.some((c) => c.id === 'c-me')).toBe(true);
+    // User switches to another login while write is in flight.
+    bumpStoreEpoch();
+    const otherLoginCard = makeContact({ id: 'c1', emails: { e0: { address: 'bob@example.com' } }, media: { photo: { kind: 'photo', uri: 'data:image/png;base64,BOB', mediaType: 'image/png' } } });
+    useContactStore.setState({ contacts: [otherLoginCard] });
+
+    finishPatch();
+    expect(await op).toBe(false);
+    expect(useContactStore.getState().contacts[0].media?.photo?.uri).toBe('data:image/png;base64,BOB');
+  });
+
+  it('runs only one operation per login at a time while allowing another login independently', async () => {
+    let releaseA!: () => void;
+    const first = runOwnPictureOperation('login-a', 'saving', () => new Promise<string>((r) => { releaseA = () => r('ok-a'); }));
+    const secondSame = await runOwnPictureOperation('login-a', 'removing', async () => 'blocked');
+    const otherLogin = await runOwnPictureOperation('login-b', 'saving', async () => 'ok-b');
+    expect(secondSame).toBeUndefined();
+    expect(otherLogin).toBe('ok-b');
+    releaseA();
+    expect(await first).toBe('ok-a');
   });
 });

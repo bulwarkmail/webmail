@@ -531,7 +531,7 @@ export const ARCHIVE_ACTION_SEARCH_PATHS: ReadonlySet<string> = new Set([
 // Extra English keywords per tab so common search terms hit even when the
 // translation doesn't contain the literal word.
 export const tabKeywords: Record<Tab, string> = {
-  account: 'profile email user signin signout reorder rearrange drag dropdown switcher multi-account identities from address signature plus addressing unified mailbox shared group avatar picture photo portrait',
+  account: 'profile email user signin signout reorder rearrange drag dropdown switcher multi-account identities from address signature plus addressing unified mailbox shared group',
   general: 'language locale region timezone date time format mailto webcal links default app protocol handler tour onboarding',
   notifications: 'sound alert push badge favicon tab icon unread count background relay device',
   appearance: 'theme dark light font size accent color animation density custom theme css skin toolbar sidebar account switcher icons rail layout reading pane',

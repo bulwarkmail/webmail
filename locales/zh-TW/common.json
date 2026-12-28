@@ -8386,16 +8386,19 @@
     },
     "your_picture": {
       "label": "你的大頭貼",
-      "description": "儲存在你自己的聯絡人名片中。",
+      "description": "儲存至您的聯絡人卡片中。",
       "change": "變更",
       "remove": "移除",
       "saved": "已儲存你的大頭貼。",
       "removed": "已移除你的大頭貼。",
       "save_error": "無法儲存你的大頭貼，請再試一次。",
       "remove_error": "無法移除你的大頭貼，請再試一次。",
-      "not_writable": "沒有可寫入的通訊錄。",
+      "not_writable": "沒有可寫入的個人通訊錄。",
       "offline": "離線時無法使用。",
-      "load_failed": "無法載入聯絡人。"
+      "load_failed": "無法載入聯絡人。",
+      "loading": "正在載入聯絡人…",
+      "change_aria": "變更圖片",
+      "remove_aria": "移除圖片"
     },
     "addresses": {
       "description": "你可以用來寄信的地址,每個地址都有自己的名稱和簽名。",

@@ -8384,16 +8384,19 @@
     },
     "your_picture": {
       "label": "Teie pilt",
-      "description": "Salvestatud teie kontaktikaardile.",
+      "description": "Salvestatakse sinu kontaktikaardile.",
       "change": "Muuda",
       "remove": "Eemalda",
       "saved": "Teie pilt on salvestatud.",
       "removed": "Teie pilt on eemaldatud.",
       "save_error": "Teie pilti ei saanud salvestada. Proovige uuesti.",
       "remove_error": "Teie pilti ei saanud eemaldada. Proovige uuesti.",
-      "not_writable": "Kirjutatavat aadressiraamatut pole.",
+      "not_writable": "Kirjutatav isiklik aadressiraamat puudub.",
       "offline": "Võrguühenduseta pole saadaval.",
-      "load_failed": "Kontakte ei saanud laadida."
+      "load_failed": "Kontakte ei saanud laadida.",
+      "loading": "Kontaktide laadimine…",
+      "change_aria": "Muuda pilti",
+      "remove_aria": "Eemalda pilt"
     },
     "addresses": {
       "description": "Aadressid, millelt saate saata, igaühel oma nimi ja allkiri.",

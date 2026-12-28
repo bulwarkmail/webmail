@@ -8389,16 +8389,19 @@
     },
     "your_picture": {
       "label": "Your picture",
-      "description": "Saved on your contact card.",
+      "description": "Saves to your contact card.",
       "change": "Change",
       "remove": "Remove",
       "saved": "Your picture is saved.",
       "removed": "Your picture was removed.",
       "save_error": "Your picture could not be saved. Try again.",
       "remove_error": "Your picture could not be removed. Try again.",
-      "not_writable": "No writable address book.",
+      "not_writable": "No writable personal address book.",
       "offline": "Unavailable while offline.",
-      "load_failed": "Contacts could not be loaded."
+      "load_failed": "Contacts could not be loaded.",
+      "loading": "Loading contacts…",
+      "change_aria": "Change picture",
+      "remove_aria": "Remove picture"
     },
     "addresses": {
       "description": "The addresses you can send from, each with its own name and signature.",

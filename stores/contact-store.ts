@@ -36,7 +36,6 @@ import { currentStoreEpoch } from '@/lib/store-epoch';
 import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
 import { cardNameFromText, hasStandInName, standInCardName } from '@/lib/contacts/card-name';
 import { planRelatedToCleanup } from '@/lib/contact-related';
-import { clearOwnAccountPhotos, forgetOwnAccountPhoto } from '@/lib/own-account-photos';
 
 /** What a merge changed, to put it back with Undo. */
 export interface MergeUndo {
@@ -139,6 +138,13 @@ function openAccounts(client: IJMAPClient): Set<string> {
   const failed = unanswered.get(client);
   if (!isListed(client) || !failed) return new Set([EVERY]);
   return new Set([...failed, ...(uncertain.get(client)?.keys() ?? [])]);
+}
+
+/** Whether this login's own contacts account answered completely without error in the current store epoch. */
+export function hasOwnContactsAnswer(client: IJMAPClient | null): boolean {
+  if (!client) return false;
+  const open = openAccounts(client);
+  return !open.has(EVERY) && !open.has('');
 }
 
 /** The server of this login can't be reached; another login's may be. */
@@ -360,65 +366,25 @@ export function hasContactPhoto(contact: ContactCard): boolean {
 
 const photoIndexes = new WeakMap<ContactCard[], Map<string, ContactPhotoRef>>();
 const sharedPhotoIndexes = new WeakMap<ContactCard[], Map<string, ContactPhotoRef>>();
-const loginPhotoIndexes = new WeakMap<ContactCard[], Map<string, Map<string, ContactPhotoRef>>>();
-
-function buildPhotoIndex(contacts: Iterable<ContactCard>, sharedFirst: boolean): Map<string, ContactPhotoRef> {
-  const index = new Map<string, ContactPhotoRef>();
-  const list = Array.isArray(contacts) ? contacts : [...contacts];
-  const record = (contact: ContactCard) => {
-    const photo = getContactPhotoRef(contact);
-    if (!photo) return;
-    for (const entry of Object.values(contact.emails ?? {})) {
-      const address = entry?.address?.toLowerCase();
-      if (address && !index.has(address)) index.set(address, photo);
-    }
-  };
-  for (const contact of list) if (!!contact.isShared === sharedFirst) record(contact);
-  for (const contact of list) if (!!contact.isShared !== sharedFirst) record(contact);
-  return index;
-}
 
 /**
  * Lowercased address to the photo of the first contact that has both, built
- * once per contacts array. Personal cards take priority over shared ones.
- * Every avatar looks its sender up here; scanning all contacts per avatar
- * was quadratic on the mail list.
+ * once per contacts array. Every avatar looks its sender up here; scanning
+ * all contacts per avatar was quadratic on the mail list.
  */
 export function getContactPhotoIndex(contacts: ContactCard[]): Map<string, ContactPhotoRef> {
   let index = photoIndexes.get(contacts);
   if (!index) {
-    index = buildPhotoIndex(contacts, false);
+    index = new Map();
+    for (const contact of contacts) {
+      const photo = getContactPhotoRef(contact);
+      if (!photo) continue;
+      for (const entry of Object.values(contact.emails ?? {})) {
+        const address = entry?.address?.toLowerCase();
+        if (address && !index.has(address)) index.set(address, photo);
+      }
+    }
     photoIndexes.set(contacts, index);
-  }
-  return index;
-}
-
-/**
- * Lowercased address to photo index scoped to a single login's cards.
- * In multi-account mode (cards prefixed with localAccountId), only cards of
- * `loginId` are indexed; in single-account mode, cards belong only to
- * `activeAccountId` so one login's contacts never bleed into another login's
- * account avatar.
- */
-export function getLoginContactPhotoIndex(
-  contacts: ContactCard[],
-  loginId: string,
-  activeAccountId: string | null,
-): Map<string, ContactPhotoRef> {
-  let byLogin = loginPhotoIndexes.get(contacts);
-  if (!byLogin) {
-    byLogin = new Map();
-    loginPhotoIndexes.set(contacts, byLogin);
-  }
-  const cacheKey = `${loginId}\0${activeAccountId ?? ''}`;
-  let index = byLogin.get(cacheKey);
-  if (!index) {
-    const hasPrefixed = contacts.some((c) => !!c.localAccountId);
-    const scoped = hasPrefixed
-      ? contacts.filter((c) => c.localAccountId === loginId)
-      : (!activeAccountId || loginId === activeAccountId ? contacts : []);
-    index = buildPhotoIndex(scoped, false);
-    byLogin.set(cacheKey, index);
   }
   return index;
 }
@@ -431,7 +397,17 @@ export function getLoginContactPhotoIndex(
 export function getSharedContactPhotoIndex(contacts: ContactCard[]): Map<string, ContactPhotoRef> {
   let index = sharedPhotoIndexes.get(contacts);
   if (!index) {
-    index = buildPhotoIndex(contacts, true);
+    index = new Map();
+    const record = (contact: ContactCard) => {
+      const photo = getContactPhotoRef(contact);
+      if (!photo) return;
+      for (const entry of Object.values(contact.emails ?? {})) {
+        const address = entry?.address?.toLowerCase();
+        if (address && !index!.has(address)) index!.set(address, photo);
+      }
+    };
+    for (const contact of contacts) if (contact.isShared) record(contact);
+    for (const contact of contacts) if (!contact.isShared) record(contact);
     sharedPhotoIndexes.set(contacts, index);
   }
   return index;
@@ -1048,7 +1024,9 @@ export const useContactStore = create<ContactStore>()(
       },
 
       createContact: async (client, contact, options) => {
+        const epoch = currentStoreEpoch();
         if (!(await contactHooks.onBeforeContactCreate.intercept(draftContactView(contact)))) return false;
+        if (currentStoreEpoch() !== epoch) return false;
         set({ isLoading: true, error: null });
         try {
           // Determine target account from the selected address book. Also
@@ -1075,6 +1053,7 @@ export const useContactStore = create<ContactStore>()(
             ? await writeContactWithNewPhoto(owner, accountId, cleanedContact, options.photoKey,
               (card) => owner.createContact(card, accountId))
             : await owner.createContact(cleanedContact, accountId);
+          if (currentStoreEpoch() !== epoch) return false;
           // The card under the id the listings give it (getAllContacts, then
           // prefixContactsWithLocalAccount): card ids repeat across accounts,
           // and one from a shared book kept under its bare id was taken for
@@ -1097,7 +1076,7 @@ export const useContactStore = create<ContactStore>()(
           return true;
         } catch (error) {
           const msg = error instanceof Error ? error.message : 'Failed to create contact';
-          set({ error: msg, isLoading: false });
+          if (currentStoreEpoch() === epoch) set({ error: msg, isLoading: false });
           throw error;
         }
       },
@@ -1204,7 +1183,6 @@ export const useContactStore = create<ContactStore>()(
 
       clearContacts: () => {
         sharedRecentRecipientsRead.clear();
-        if (useAccountStore.getState().accounts.length === 0) clearOwnAccountPhotos();
         set({
           contacts: [],
           contactsLoaded: false,
@@ -2396,7 +2374,6 @@ useContactStore.subscribe((state, prev) => {
  * nothing done to them could reach its server.
  */
 export function forgetLoginContacts(localAccountId: string): void {
-  forgetOwnAccountPhoto(localAccountId);
   const ofLogin = (item: { localAccountId?: string }) => item.localAccountId === localAccountId;
   const state = useContactStore.getState();
   if (!state.contacts.some(ofLogin) && !state.addressBooks.some(ofLogin)) return;

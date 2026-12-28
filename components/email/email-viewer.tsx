@@ -2356,7 +2356,6 @@ export function EmailViewer({
               bodyReady={!isBodyLoading}
               quickReply={quickReply}
               account={{
-                id: activeAccount?.id,
                 name: activeAccount?.displayName || currentUserName || "You",
                 email: activeAccount?.email || activeAccount?.username || currentUserEmail || "",
                 color: activeAccount?.avatarColor,

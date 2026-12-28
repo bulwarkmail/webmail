@@ -50,7 +50,6 @@ function AccountAvatar({ account, accounts, size = "sm" }: { account: AccountEnt
     <Avatar
       name={accountAvatarName(account, accounts)}
       email={account.email || account.username}
-      accountId={account.id}
       size="sm"
       className={cn(
         "flex-shrink-0",
@@ -73,7 +72,6 @@ function AllAccountsAvatar({ accounts, size = "sm" }: { accounts: AccountEntry[]
           key={account.id}
           name={accountAvatarName(account, accounts)}
           email={account.email || account.username}
-          accountId={account.id}
           size="sm"
           className={cn(
             "absolute",

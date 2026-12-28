@@ -8387,16 +8387,19 @@
     },
     "your_picture": {
       "label": "Vaše fotka",
-      "description": "Uloženo na vaší vizitce kontaktu.",
+      "description": "Ukládá se na vaši vizitku kontaktu.",
       "change": "Změnit",
       "remove": "Odebrat",
       "saved": "Vaše fotka byla uložena.",
       "removed": "Vaše fotka byla odebrána.",
       "save_error": "Vaši fotku se nepodařilo uložit. Zkuste to znovu.",
       "remove_error": "Vaši fotku se nepodařilo odebrat. Zkuste to znovu.",
-      "not_writable": "Žádný zapisovatelný adresář.",
+      "not_writable": "Žádný osobní adresář pro zápis.",
       "offline": "Nedostupné v režimu offline.",
-      "load_failed": "Kontakty se nepodařilo načíst."
+      "load_failed": "Kontakty se nepodařilo načíst.",
+      "loading": "Načítání kontaktů…",
+      "change_aria": "Změnit obrázek",
+      "remove_aria": "Odebrat obrázek"
     },
     "addresses": {
       "description": "Adresy, ze kterých můžete odesílat, každá s vlastním jménem a podpisem.",

@@ -8392,16 +8392,19 @@
     },
     "your_picture": {
       "label": "Din bild",
-      "description": "Sparad på ditt kontaktkort.",
+      "description": "Sparas på ditt kontaktkort.",
       "change": "Ändra",
       "remove": "Ta bort",
       "saved": "Din bild har sparats.",
       "removed": "Din bild togs bort.",
       "save_error": "Det gick inte att spara din bild. Försök igen.",
       "remove_error": "Det gick inte att ta bort din bild. Försök igen.",
-      "not_writable": "Ingen skrivbar adressbok.",
+      "not_writable": "Ingen skrivbar personlig adressbok.",
       "offline": "Inte tillgänglig offline.",
-      "load_failed": "Det gick inte att läsa in kontakter."
+      "load_failed": "Det gick inte att läsa in kontakter.",
+      "loading": "Läser in kontakter…",
+      "change_aria": "Byt bild",
+      "remove_aria": "Ta bort bild"
     },
     "addresses": {
       "description": "Adresserna du kan skicka från, var och en med sitt eget namn och sin egen signatur.",
