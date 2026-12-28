@@ -29,7 +29,7 @@ import {
   type AddressEntry, type AnniversaryEntry, type EmailEntry, type OnlineServiceEntry, type PersonalInfoEntry,
   type PhoneEntry, type PhotoEdit,
 } from "./contact-form-model";
-import { processImageFile } from "./contact-photo-file";
+import { MAX_CONTACT_PHOTO_BYTES, processImageFile } from "./contact-photo-file";
 import { CategoryComboBox } from "./category-combo-box";
 import { anniversaryDateToString } from "@/lib/vcard/dates";
 
@@ -444,7 +444,7 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
       setPhotoError(t("photo_invalid"));
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
+    if (file.size > MAX_CONTACT_PHOTO_BYTES) {
       setPhotoError(t("photo_too_large"));
       return;
     }

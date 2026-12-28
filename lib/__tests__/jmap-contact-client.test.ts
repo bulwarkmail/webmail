@@ -41,6 +41,12 @@ describe('JMAPClient contact methods', () => {
     });
   });
 
+  it('requires a state for a contact read used to edit the card', async () => {
+    const client = createClient();
+    mockFetch({ methodResponses: [['ContactCard/get', { list: [mockContact] }, '0']] });
+    await expect(client.getContactWithState(mockContact.id)).rejects.toThrow();
+  });
+
   describe('getAddressBooks', () => {
     it('should return empty array when list is missing', async () => {
       const client = createClient();

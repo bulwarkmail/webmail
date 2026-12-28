@@ -8401,6 +8401,22 @@
       "saved": "Adınız kaydedildi.",
       "error": "Adınız kaydedilemedi. Yeniden deneyin."
     },
+    "your_picture": {
+      "label": "Fotoğrafınız",
+      "description": "Kişi kartınıza kaydedilir.",
+      "change": "Değiştir",
+      "remove": "Kaldır",
+      "saved": "Fotoğrafınız kaydedildi.",
+      "removed": "Fotoğrafınız kaldırıldı.",
+      "save_error": "Fotoğrafınız kaydedilemedi. Tekrar deneyin.",
+      "remove_error": "Fotoğrafınız kaldırılamadı. Tekrar deneyin.",
+      "not_writable": "Yazılabilir kişisel adres defteri yok.",
+      "offline": "Çevrimdışıyken kullanılamaz.",
+      "load_failed": "Kişiler yüklenemedi.",
+      "loading": "Kişiler yükleniyor…",
+      "change_aria": "Resmi değiştir",
+      "remove_aria": "Resmi kaldır"
+    },
     "addresses": {
       "description": "Gönderebileceğiniz adresler; her birinin kendi adı ve imzası var.",
       "title": "Adresler ve imzalar",
@@ -8440,7 +8456,8 @@
     "search": {
       "addresses": "kimlik kimlikler takma ad gönderen gönderen adresi kimden adresi identity alias sender",
       "signatures": "imza e-posta imzası alt bilgi kimlik gönderen kimden adresi signature",
-      "your_name": "görünen ad tam ad gönderen adı display name"
+      "your_name": "görünen ad tam ad gönderen adı display name",
+      "your_picture": "avatar fotoğraf resim profil fotoğrafı portre"
     }
   },
   "desktop_sign_in": {

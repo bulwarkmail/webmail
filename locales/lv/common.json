@@ -8399,6 +8399,22 @@
       "saved": "Jūsu vārds ir saglabāts.",
       "error": "Jūsu vārdu neizdevās saglabāt. Mēģiniet vēlreiz."
     },
+    "your_picture": {
+      "label": "Jūsu attēls",
+      "description": "Tiek saglabāts jūsu kontaktkartītē.",
+      "change": "Mainīt",
+      "remove": "Noņemt",
+      "saved": "Jūsu attēls ir saglabāts.",
+      "removed": "Jūsu attēls tika noņemts.",
+      "save_error": "Neizdevās saglabāt jūsu attēlu. Mēģiniet vēlreiz.",
+      "remove_error": "Neizdevās noņemt jūsu attēlu. Mēģiniet vēlreiz.",
+      "not_writable": "Nav rakstāmas personīgās adrešu grāmatas.",
+      "offline": "Nav pieejams bezsaistē.",
+      "load_failed": "Neizdevās ielādēt kontaktus.",
+      "loading": "Ielādē kontaktus…",
+      "change_aria": "Mainīt attēlu",
+      "remove_aria": "Noņemt attēlu"
+    },
     "addresses": {
       "description": "Adreses, no kurām varat sūtīt, katrai savs vārds un paraksts.",
       "title": "Adreses un paraksti",
@@ -8438,7 +8454,8 @@
     "search": {
       "addresses": "identitāte identitātes aizstājvārds sūtītājs sūtītāja adrese no adrese identity alias sender",
       "signatures": "paraksts e-pasta paraksts kājene identitāte sūtītājs no adrese signature",
-      "your_name": "parādāmais vārds pilns vārds sūtītāja vārds display name"
+      "your_name": "parādāmais vārds pilns vārds sūtītāja vārds display name",
+      "your_picture": "avatārs foto attēls profila bilde portrets"
     }
   },
   "desktop_sign_in": {

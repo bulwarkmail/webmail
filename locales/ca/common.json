@@ -8400,6 +8400,22 @@
       "saved": "S'ha desat el vostre nom.",
       "error": "No s'ha pogut desar el vostre nom. Torneu-ho a provar."
     },
+    "your_picture": {
+      "label": "La vostra imatge",
+      "description": "Es desa a la vostra targeta de contacte.",
+      "change": "Canvia",
+      "remove": "Elimina",
+      "saved": "S’ha desat la vostra imatge.",
+      "removed": "S’ha eliminat la vostra imatge.",
+      "save_error": "No s’ha pogut desar la vostra imatge. Torneu-ho a provar.",
+      "remove_error": "No s’ha pogut eliminar la vostra imatge. Torneu-ho a provar.",
+      "not_writable": "No hi ha cap llibreta d’adreces personal on es pugui escriure.",
+      "offline": "No disponible fora de línia.",
+      "load_failed": "No s’han pogut carregar els contactes.",
+      "loading": "S’estan carregant els contactes…",
+      "change_aria": "Canvia la imatge",
+      "remove_aria": "Suprimeix la imatge"
+    },
     "addresses": {
       "description": "Les adreces des de les quals podeu enviar, cadascuna amb el seu nom i la seva signatura.",
       "title": "Adreces i signatures",
@@ -8439,7 +8455,8 @@
     "search": {
       "addresses": "identitat identitats àlies remitent adreça del remitent adreça de identity alias sender",
       "signatures": "signatura signatura de correu peu identitat remitent adreça de signature",
-      "your_name": "nom visible nom complet nom del remitent display name"
+      "your_name": "nom visible nom complet nom del remitent display name",
+      "your_picture": "avatar foto imatge retrat perfil"
     }
   },
   "desktop_sign_in": {

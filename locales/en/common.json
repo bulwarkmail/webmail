@@ -8402,6 +8402,22 @@
       "saved": "Your name is saved.",
       "error": "Your name could not be saved. Try again."
     },
+    "your_picture": {
+      "label": "Your picture",
+      "description": "Saves to your contact card.",
+      "change": "Change",
+      "remove": "Remove",
+      "saved": "Your picture is saved.",
+      "removed": "Your picture was removed.",
+      "save_error": "Your picture could not be saved. Try again.",
+      "remove_error": "Your picture could not be removed. Try again.",
+      "not_writable": "No writable personal address book.",
+      "offline": "Unavailable while offline.",
+      "load_failed": "Contacts could not be loaded.",
+      "loading": "Loading contacts…",
+      "change_aria": "Change picture",
+      "remove_aria": "Remove picture"
+    },
     "addresses": {
       "description": "The addresses you can send from, each with its own name and signature.",
       "title": "Addresses and signatures",
@@ -8441,7 +8457,8 @@
     "search": {
       "addresses": "identity identities alias aliases sender sender address from address from name",
       "signatures": "signature email signature sign-off footer identity sender from address",
-      "your_name": "display name full name sender name from name"
+      "your_name": "display name full name sender name from name",
+      "your_picture": "avatar photo picture portrait profile picture"
     }
   },
   "desktop_sign_in": {

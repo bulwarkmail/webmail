@@ -8397,6 +8397,22 @@
       "saved": "Teie nimi on salvestatud.",
       "error": "Teie nime ei õnnestunud salvestada. Proovige uuesti."
     },
+    "your_picture": {
+      "label": "Teie pilt",
+      "description": "Salvestatakse sinu kontaktikaardile.",
+      "change": "Muuda",
+      "remove": "Eemalda",
+      "saved": "Teie pilt on salvestatud.",
+      "removed": "Teie pilt on eemaldatud.",
+      "save_error": "Teie pilti ei saanud salvestada. Proovige uuesti.",
+      "remove_error": "Teie pilti ei saanud eemaldada. Proovige uuesti.",
+      "not_writable": "Kirjutatav isiklik aadressiraamat puudub.",
+      "offline": "Võrguühenduseta pole saadaval.",
+      "load_failed": "Kontakte ei saanud laadida.",
+      "loading": "Kontaktide laadimine…",
+      "change_aria": "Muuda pilti",
+      "remove_aria": "Eemalda pilt"
+    },
     "addresses": {
       "description": "Aadressid, millelt saate saata, igaühel oma nimi ja allkiri.",
       "title": "Aadressid ja allkirjad",
@@ -8436,7 +8452,8 @@
     "search": {
       "addresses": "identiteet identiteedid alias saatja saatja aadress saatja nimi identity alias sender",
       "signatures": "allkiri e-kirja allkiri jalus identiteet saatja saatja aadress signature",
-      "your_name": "kuvatav nimi täisnimi saatja nimi display name"
+      "your_name": "kuvatav nimi täisnimi saatja nimi display name",
+      "your_picture": "avatar foto pilt profiilipilt portree"
     }
   },
   "desktop_sign_in": {

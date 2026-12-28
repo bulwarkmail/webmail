@@ -8397,6 +8397,22 @@
       "saved": "Navnet ditt er lagret.",
       "error": "Navnet ditt kunne ikke lagres. Prøv igjen."
     },
+    "your_picture": {
+      "label": "Bildet ditt",
+      "description": "Lagres på kontaktkortet ditt.",
+      "change": "Endre",
+      "remove": "Fjern",
+      "saved": "Bildet ditt er lagret.",
+      "removed": "Bildet ditt ble fjernet.",
+      "save_error": "Kunne ikke lagre bildet ditt. Prøv igjen.",
+      "remove_error": "Kunne ikke fjerne bildet ditt. Prøv igjen.",
+      "not_writable": "Ingen skrivbar personlig adressebok.",
+      "offline": "Utilgjengelig uten nett.",
+      "load_failed": "Kunne ikke laste inn kontakter.",
+      "loading": "Laster inn kontakter…",
+      "change_aria": "Endre bilde",
+      "remove_aria": "Fjern bilde"
+    },
     "addresses": {
       "description": "Adressene du kan sende fra, hver med sitt eget navn og sin egen signatur.",
       "title": "Adresser og signaturer",
@@ -8436,7 +8452,8 @@
     "search": {
       "addresses": "identitet identiteter alias avsender avsenderadresse fra-adresse identity sender",
       "signatures": "signatur e-postsignatur bunntekst identitet avsender fra-adresse signature",
-      "your_name": "visningsnavn fullt navn avsendernavn display name"
+      "your_name": "visningsnavn fullt navn avsendernavn display name",
+      "your_picture": "avatar foto bilde profilbilde portrett"
     }
   },
   "desktop_sign_in": {

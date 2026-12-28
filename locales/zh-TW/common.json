@@ -8399,6 +8399,22 @@
       "saved": "你的名稱已儲存。",
       "error": "無法儲存你的名稱。請再試一次。"
     },
+    "your_picture": {
+      "label": "你的大頭貼",
+      "description": "儲存至您的聯絡人卡片中。",
+      "change": "變更",
+      "remove": "移除",
+      "saved": "已儲存你的大頭貼。",
+      "removed": "已移除你的大頭貼。",
+      "save_error": "無法儲存你的大頭貼，請再試一次。",
+      "remove_error": "無法移除你的大頭貼，請再試一次。",
+      "not_writable": "沒有可寫入的個人通訊錄。",
+      "offline": "離線時無法使用。",
+      "load_failed": "無法載入聯絡人。",
+      "loading": "正在載入聯絡人…",
+      "change_aria": "變更圖片",
+      "remove_aria": "移除圖片"
+    },
     "addresses": {
       "description": "你可以用來寄信的地址,每個地址都有自己的名稱和簽名。",
       "title": "地址和簽名",
@@ -8438,7 +8454,8 @@
     "search": {
       "addresses": "身分 別名 寄件者 寄件者地址 寄件地址 identity alias sender",
       "signatures": "簽名 郵件簽名 頁尾 身分 寄件者 寄件地址 signature",
-      "your_name": "顯示名稱 全名 寄件者名稱 display name"
+      "your_name": "顯示名稱 全名 寄件者名稱 display name",
+      "your_picture": "大頭貼 頭像 照片 圖片 個人照片 avatar photo"
     }
   },
   "desktop_sign_in": {

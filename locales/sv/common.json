@@ -8405,6 +8405,22 @@
       "saved": "Ditt namn har sparats.",
       "error": "Ditt namn kunde inte sparas. Försök igen."
     },
+    "your_picture": {
+      "label": "Din bild",
+      "description": "Sparas på ditt kontaktkort.",
+      "change": "Ändra",
+      "remove": "Ta bort",
+      "saved": "Din bild har sparats.",
+      "removed": "Din bild togs bort.",
+      "save_error": "Det gick inte att spara din bild. Försök igen.",
+      "remove_error": "Det gick inte att ta bort din bild. Försök igen.",
+      "not_writable": "Ingen skrivbar personlig adressbok.",
+      "offline": "Inte tillgänglig offline.",
+      "load_failed": "Det gick inte att läsa in kontakter.",
+      "loading": "Läser in kontakter…",
+      "change_aria": "Byt bild",
+      "remove_aria": "Ta bort bild"
+    },
     "addresses": {
       "description": "Adresserna du kan skicka från, var och en med sitt eget namn och sin egen signatur.",
       "title": "Adresser och signaturer",
@@ -8444,7 +8460,8 @@
     "search": {
       "addresses": "identitet identiteter alias avsändare avsändaradress från-adress från-namn",
       "signatures": "signatur e-postsignatur avslutning sidfot identitet avsändare från-adress",
-      "your_name": "visningsnamn fullständigt namn avsändarnamn från-namn"
+      "your_name": "visningsnamn fullständigt namn avsändarnamn från-namn",
+      "your_picture": "avatar foto bild profilbild porträtt"
     }
   },
   "desktop_sign_in": {

@@ -8400,6 +8400,22 @@
       "saved": "名前を保存しました。",
       "error": "名前を保存できませんでした。もう一度お試しください。"
     },
+    "your_picture": {
+      "label": "あなたの写真",
+      "description": "自分の連絡先カードに保存されます。",
+      "change": "変更",
+      "remove": "削除",
+      "saved": "写真を保存しました。",
+      "removed": "写真を削除しました。",
+      "save_error": "写真を保存できませんでした。もう一度お試しください。",
+      "remove_error": "写真を削除できませんでした。もう一度お試しください。",
+      "not_writable": "書き込み可能な個人アドレス帳がありません。",
+      "offline": "オフライン中は利用できません。",
+      "load_failed": "連絡先を読み込めませんでした。",
+      "loading": "連絡先を読み込み中…",
+      "change_aria": "画像を変更",
+      "remove_aria": "画像を削除"
+    },
     "addresses": {
       "description": "送信に使えるアドレスです。アドレスごとに名前と署名があります。",
       "title": "アドレスと署名",
@@ -8439,7 +8455,8 @@
     "search": {
       "addresses": "ID アイデンティティ エイリアス 差出人 差出人アドレス 送信元アドレス identity alias sender",
       "signatures": "署名 メール署名 フッター アイデンティティ 差出人 送信元アドレス signature",
-      "your_name": "表示名 氏名 差出人名 display name"
+      "your_name": "表示名 氏名 差出人名 display name",
+      "your_picture": "アバター 写真 画像 プロフィール写真 顔写真 avatar photo"
     }
   },
   "desktop_sign_in": {

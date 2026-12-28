@@ -8406,6 +8406,22 @@
       "saved": "Tu nombre se ha guardado.",
       "error": "No se ha podido guardar tu nombre. Inténtalo de nuevo."
     },
+    "your_picture": {
+      "label": "Tu foto",
+      "description": "Se guarda en tu tarjeta de contacto.",
+      "change": "Cambiar",
+      "remove": "Quitar",
+      "saved": "Tu foto se ha guardado.",
+      "removed": "Tu foto se ha quitado.",
+      "save_error": "No se pudo guardar tu foto. Inténtalo de nuevo.",
+      "remove_error": "No se pudo quitar tu foto. Inténtalo de nuevo.",
+      "not_writable": "No hay ninguna libreta de direcciones personal en la que escribir.",
+      "offline": "No disponible sin conexión.",
+      "load_failed": "No se pudieron cargar los contactos.",
+      "loading": "Cargando contactos…",
+      "change_aria": "Cambiar imagen",
+      "remove_aria": "Eliminar imagen"
+    },
     "addresses": {
       "description": "Las direcciones desde las que puedes enviar, cada una con su propio nombre y firma.",
       "title": "Direcciones y firmas",
@@ -8445,7 +8461,8 @@
     "search": {
       "addresses": "identidad identidades alias remitente dirección del remitente dirección de envío identity alias sender",
       "signatures": "firma firma de correo pie identidad remitente dirección de envío signature",
-      "your_name": "nombre visible nombre completo nombre del remitente display name"
+      "your_name": "nombre visible nombre completo nombre del remitente display name",
+      "your_picture": "avatar foto imagen retrato foto de perfil"
     }
   },
   "desktop_sign_in": {

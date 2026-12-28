@@ -8402,6 +8402,22 @@
       "saved": "Đã lưu tên của bạn.",
       "error": "Không lưu được tên của bạn. Hãy thử lại."
     },
+    "your_picture": {
+      "label": "Ảnh của bạn",
+      "description": "Lưu vào thẻ liên hệ của bạn.",
+      "change": "Thay đổi",
+      "remove": "Xóa",
+      "saved": "Đã lưu ảnh của bạn.",
+      "removed": "Đã xóa ảnh của bạn.",
+      "save_error": "Không thể lưu ảnh của bạn. Hãy thử lại.",
+      "remove_error": "Không thể xóa ảnh của bạn. Hãy thử lại.",
+      "not_writable": "Không có sổ địa chỉ cá nhân nào có thể ghi.",
+      "offline": "Không khả dụng khi ngoại tuyến.",
+      "load_failed": "Không thể tải danh bạ.",
+      "loading": "Đang tải danh bạ…",
+      "change_aria": "Đổi ảnh",
+      "remove_aria": "Xóa ảnh"
+    },
     "addresses": {
       "description": "Các địa chỉ bạn có thể gửi thư, mỗi địa chỉ có tên và chữ ký riêng.",
       "title": "Địa chỉ và chữ ký",
@@ -8441,7 +8457,8 @@
     "search": {
       "addresses": "danh tính bí danh người gửi địa chỉ người gửi địa chỉ gửi từ identity alias sender",
       "signatures": "chữ ký chữ ký email chân trang danh tính người gửi địa chỉ gửi từ signature",
-      "your_name": "tên hiển thị họ tên tên người gửi display name"
+      "your_name": "tên hiển thị họ tên tên người gửi display name",
+      "your_picture": "ảnh đại diện avatar hình ảnh ảnh hồ sơ chân dung"
     }
   },
   "desktop_sign_in": {

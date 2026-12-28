@@ -8402,6 +8402,22 @@
       "saved": "Il tuo nome è stato salvato.",
       "error": "Non è stato possibile salvare il tuo nome. Riprova."
     },
+    "your_picture": {
+      "label": "La tua foto",
+      "description": "Viene salvata nella tua scheda contatto.",
+      "change": "Cambia",
+      "remove": "Rimuovi",
+      "saved": "La tua foto è stata salvata.",
+      "removed": "La tua foto è stata rimossa.",
+      "save_error": "Impossibile salvare la tua foto. Riprova.",
+      "remove_error": "Impossibile rimuovere la tua foto. Riprova.",
+      "not_writable": "Nessuna rubrica personale scrivibile.",
+      "offline": "Non disponibile offline.",
+      "load_failed": "Impossibile caricare i contatti.",
+      "loading": "Caricamento contatti…",
+      "change_aria": "Cambia immagine",
+      "remove_aria": "Rimuovi immagine"
+    },
     "addresses": {
       "description": "Gli indirizzi da cui puoi inviare, ognuno con il proprio nome e la propria firma.",
       "title": "Indirizzi e firme",
@@ -8441,7 +8457,8 @@
     "search": {
       "addresses": "identità alias mittente indirizzo del mittente indirizzo da identity sender",
       "signatures": "firma firma email piè di pagina identità mittente indirizzo da signature",
-      "your_name": "nome visualizzato nome completo nome del mittente display name"
+      "your_name": "nome visualizzato nome completo nome del mittente display name",
+      "your_picture": "avatar foto immagine ritratto foto profilo"
     }
   },
   "desktop_sign_in": {
