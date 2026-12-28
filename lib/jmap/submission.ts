@@ -500,7 +500,7 @@ export class SubmissionSteps {
     // when `envelope` is omitted the server derives mailFrom itself.
     const buildSubmissionCreate = (emailRef: string, mailFrom: string): Record<string, unknown> => {
       const create: Record<string, unknown> = { emailId: emailRef, identityId: finalIdentityId };
-      const parameters = submissionEnvelopeParameters(options, holdForSeconds);
+      const parameters = submissionEnvelopeParameters(options, holdForSeconds?.());
       const hasMailFromParams = Object.keys(parameters.mailFrom).length > 0;
       const hasRcptToParams = Object.keys(parameters.rcptTo).length > 0;
       if (hasMailFromParams || hasRcptToParams || mailFrom.toLowerCase() !== identityMailFrom.toLowerCase()) {
@@ -942,16 +942,18 @@ export class SubmissionSteps {
       && hasFutureRelease
       && this.getMaxDelayedSend(accountId) > 0;
   }
-  async #validateDelayedUntil(delayedUntil: string, accountId?: string): Promise<number> {
+  async #validateDelayedUntil(delayedUntil: string, accountId?: string): Promise<() => number> {
     // An Undo delay counts from now, however long the questions before the
-    // send took (lib/outgoing/undo-delay.ts).
+    // send took (lib/outgoing/undo-delay.ts), and keeps its full length even
+    // after uploads or preparation.
     const undoSeconds = undoDelaySeconds(delayedUntil);
     if (undoSeconds !== undefined) {
       const maxDelayedSend = this.getMaxDelayedSend(accountId);
       if (!this.hasDelayedSend(accountId) || maxDelayedSend <= 0) {
         throw new Error('Scheduled send is not supported for this account');
       }
-      return Math.max(1, Math.min(undoSeconds + UNDO_HOLD_MARGIN_SECONDS, maxDelayedSend));
+      const seconds = Math.max(1, Math.min(undoSeconds + UNDO_HOLD_MARGIN_SECONDS, maxDelayedSend));
+      return () => seconds;
     }
     const time = new Date(delayedUntil).getTime();
     if (!Number.isFinite(time)) {
@@ -969,7 +971,7 @@ export class SubmissionSteps {
       const found = await this.#beforeSubmission(() => this.#learnMaxDelayedSend(accountId));
       if (time > now + found * 1000) throw new ScheduleTooLateError(found);
     }
-    return Math.max(1, Math.ceil((time - Date.now()) / 1000));
+    return () => Math.max(1, Math.ceil((time - Date.now()) / 1000));
   }
   async #getEmailSubmissionSendAt(submissionId: string, accountId?: string): Promise<string | undefined> {
     // Read back after the submission: the message is on its way whatever
@@ -1326,7 +1328,7 @@ export class SubmissionSteps {
     const importMailboxId = draftMailboxId || sentMailboxId;
     const identities = await this.#beforeSubmission(() => this.c.api.getIdentities());
     const identity = identities.find(item => item.id === identityId);
-    const envelope = createDelayedSubmissionEnvelope(identity?.email || this.c.username, holdForSeconds, envelopeRecipients, submission);
+    const mailFrom = identity?.email || this.c.username;
     // These raw/S-MIME paths submit through the primary submission account, so
     // report that as the owning account rather than leaving it unset.
     const submissionAccountId = this.getSubmissionAccountId();
@@ -1344,24 +1346,27 @@ export class SubmissionSteps {
       }),
       existingCopyId ?? 'raw-import',
       submissionAccountId,
-      (submitEmailId) => ({
-        accountId: submissionAccountId,
-        create: {
-          'raw-submit': {
-            emailId: submitEmailId,
-            identityId,
-            ...(envelope ? { envelope } : {}),
-          },
-        },
-        ...(draftMailboxId ? {
-          onSuccessUpdateEmail: {
-            '#raw-submit': {
-              ...mailboxIdsReplacement(sentMailboxId),
-              [keywordPointer(KEYWORD_DRAFT)]: null,
+      (submitEmailId) => {
+        const envelope = createDelayedSubmissionEnvelope(mailFrom, holdForSeconds?.(), envelopeRecipients, submission);
+        return {
+          accountId: submissionAccountId,
+          create: {
+            'raw-submit': {
+              emailId: submitEmailId,
+              identityId,
+              ...(envelope ? { envelope } : {}),
             },
           },
-        } : {}),
-      }),
+          ...(draftMailboxId ? {
+            onSuccessUpdateEmail: {
+              '#raw-submit': {
+                ...mailboxIdsReplacement(sentMailboxId),
+                [keywordPointer(KEYWORD_DRAFT)]: null,
+              },
+            },
+          } : {}),
+        };
+      },
       'Failed to send raw email',
     );
     let serverSendAt = sendAt;
@@ -1402,7 +1407,7 @@ export class SubmissionSteps {
 
     const identities = await this.#beforeSubmission(() => this.c.api.getIdentities());
     const identity = identities.find(item => item.id === identityId);
-    const envelope = createDelayedSubmissionEnvelope(identity?.email || this.c.username, holdForSeconds, envelopeRecipients, submission);
+    const mailFrom = identity?.email || this.c.username;
     const submissionAccountId = this.getSubmissionAccountId();
 
     //Temporarily import the raw email into Drafts to satisfy JMAP's requirement that an EmailSubmission references an existing Email.
@@ -1420,18 +1425,21 @@ export class SubmissionSteps {
       }),
       existingCopyId ?? 'temp-submit',
       submissionAccountId,
-      (submitEmailId) => ({
-        accountId: submissionAccountId,
-        create: {
-          'raw-submit': {
-            emailId: submitEmailId,
-            identityId,
-            ...(envelope ? { envelope } : {}),
+      (submitEmailId) => {
+        const envelope = createDelayedSubmissionEnvelope(mailFrom, holdForSeconds?.(), envelopeRecipients, submission);
+        return {
+          accountId: submissionAccountId,
+          create: {
+            'raw-submit': {
+              emailId: submitEmailId,
+              identityId,
+              ...(envelope ? { envelope } : {}),
+            },
           },
-        },
-        //destroy the temporary email after submission to avoid leaving a draft behind.
-        onSuccessDestroyEmail: ['#raw-submit'],
-      }),
+          //destroy the temporary email after submission to avoid leaving a draft behind.
+          onSuccessDestroyEmail: ['#raw-submit'],
+        };
+      },
       'Failed to submit raw email',
     );
     let serverSendAt = sendAt;
@@ -1767,7 +1775,7 @@ export class SubmissionSteps {
     // in the wrong account (and the original left running). See #874.
     const submissionAccountId = accountId ?? await this.#resolveSubmissionAccountId(submissionId);
     const holdForSeconds = await this.#validateDelayedUntil(delayedUntil, submissionAccountId);
-    const holdUntil = Date.now() + holdForSeconds * 1000;
+    const holdUntil = Date.now() + holdForSeconds() * 1000;
     const mailboxes = await this.c.api.getMailboxes(submissionAccountId);
     const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     const sentMailbox = mailboxes.find(mb => mb.role === 'sent');

@@ -1375,6 +1375,30 @@ describe('the hold limit an administrator configured', () => {
     const submitted = server.submissions.get(undo.emailSubmissionId!)!;
     expect(Date.parse(submitted.sendAt!) - Date.now()).toBeGreaterThan(8_000);
   });
+
+  it('recomputes remaining hold seconds right before submission for exact times, while keeping full Undo delay', async () => {
+    vi.useFakeTimers();
+    const start = Date.parse('2026-12-28T12:00:00Z');
+    vi.setSystemTime(start);
+    const server = fakeStalwart({
+      version: '1.0',
+      intercept: ([name]) => {
+        // Simulate 15 seconds spent preparing / uploading before EmailSubmission/set.
+        if (name === 'Mailbox/get') vi.setSystemTime(Date.now() + 15_000);
+        return undefined;
+      },
+    });
+    const client = stalwartClient();
+
+    await send(client, { delayedUntil: new Date(start + 60_000).toISOString() });
+    const exactHold = holdOf(Object.values(server.calls('EmailSubmission/set')[0].create as Record<string, Record<string, unknown>>)[0]);
+    expect(exactHold).toBe(45);
+
+    vi.setSystemTime(start);
+    await send(client, { delayedUntil: undoDelayUntil(10) });
+    const undoHold = holdOf(Object.values(server.calls('EmailSubmission/set')[1].create as Record<string, Record<string, unknown>>)[0]);
+    expect(undoHold).toBeGreaterThanOrEqual(10);
+  });
 });
 
 describe('sendReadReceipt', () => {
