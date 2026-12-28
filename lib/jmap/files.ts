@@ -13,7 +13,8 @@ import { jmapError } from "./core/errors";
 import { deniesAccountAccess } from "./partial-accounts";
 import type { ClientHost } from "./client-host";
 import { scopedId, splitScopedId } from "./scoped-ids";
-import { FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities } from "./core/protocol";
+import { BLOB_CAPABILITY } from "./core/blobs";
+import { FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities } from "./core/protocol";
 import { acceptedFileName, composedName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
 import { folderDepthError, partialCopyError } from "@/lib/file-errors";
 import { mediaTypeEssence } from "@/lib/media-type";
@@ -346,9 +347,13 @@ export class FileSteps {
     if (blobIds.length === 0 || fromAccountId === toAccountId) {
       return Object.fromEntries(blobIds.map((id) => [id, id]));
     }
+    // Stalwart answers unknownMethod unless the blob capability is named,
+    // although RFC 8620 has Blob/copy in the core. A server that doesn't
+    // list the capability would refuse the request for naming it.
+    const using = this.c.api.hasCapability(BLOB_CAPABILITY) ? usingCapabilities(MAIL_CAPABILITY, BLOB_CAPABILITY) : undefined;
     const result = await invoke(this.c.transport,
       call("Blob/copy", { fromAccountId, accountId: toAccountId, blobIds }, "bc0"),
-      { onError: 'throw', message: "Blob/copy failed", serverReason: true, jmap: true },
+      { onError: 'throw', message: "Blob/copy failed", serverReason: true, jmap: true }, using,
     );
     const copied = result.copied ?? {};
     const missing = blobIds.filter((id) => !copied[id]);
