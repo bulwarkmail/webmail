@@ -1,8 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
 import { getMailboxPath } from "@/lib/mailbox-tree";
+import { buildFolderMoveMenu } from "@/lib/folder-tree-dnd";
 import { SCHEDULED_MAILBOX_ID } from "@/lib/deep-links";
 import { canHideFolder } from "@/lib/folder-subscriptions";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -10,12 +11,16 @@ import {
   ContextMenu,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSubMenu,
   ContextMenuHeader,
 } from "@/components/ui/context-menu";
+import { MoveFolderList } from "@/components/email/move-target-list";
 import { MenuGroups, MoreActionsSubMenu } from "@/components/ui/more-actions-submenu";
 import {
   CheckCheck,
   ChevronRight,
+  Folder,
+  FolderInput,
   MoreHorizontal,
   Trash2,
   FolderPlus,
@@ -142,6 +147,7 @@ interface MailboxContextMenuProps {
   onCreateSubfolder?: (parentId: string) => void;
   onCreateFolder?: (accountId?: string) => void;
   onRenameFolder?: (mailboxId: string) => void;
+  onMoveFolder?: (mailboxId: string, newParentId: string | null) => void;
   onDeleteFolder?: (mailboxId: string) => void;
   /** Share the folder with other principals (mail:share); omitted when the server lacks it. */
   onShareFolder?: (mailboxId: string) => void;
@@ -191,6 +197,7 @@ export function MailboxContextMenu({
   onCreateSubfolder,
   onCreateFolder,
   onRenameFolder,
+  onMoveFolder,
   onDeleteFolder,
   onShareFolder,
   onImportEmail,
@@ -208,6 +215,9 @@ export function MailboxContextMenu({
   const tSidebar = useTranslations("sidebar");
   const tImport = useTranslations("mail_import");
   const tExport = useTranslations("mail_export");
+  const tContextMenu = useTranslations("context_menu");
+  const tFolders = useTranslations("settings.folders");
+  const locale = useLocale();
   // Organisation > Devices > No export hides it; import stays.
   const exportOff = useDevicePolicy().noExport;
   // Folders, rules and sharing need the server. Marking read waits in the outbox
@@ -472,6 +482,9 @@ export function MailboxContextMenu({
   const canShare = !!onShareFolder && (!mailbox.isShared || mailbox.myRights?.mayShare === true);
 
   // A compact shared mailbox's row is named after its account, so is its menu.
+  const canMove = !mailbox.role && mailbox.myRights?.mayRename !== false;
+  const folderMoveModel = canMove && onMoveFolder ? buildFolderMoveMenu(mailbox, mailboxes, locale) : null;
+  const canPickMoveTarget = !!folderMoveModel && (!!mailbox.parentId || folderMoveModel.targetCount > 0);
   const fullPath = target.sharedAccountId && mailbox.accountName
     ? mailbox.accountName
     : mailbox.role && !mailbox.parentId
@@ -599,6 +612,35 @@ export function MailboxContextMenu({
                 disabled={!onRenameFolder || !canRename || offline}
                 testId="mailbox-rename"
               />
+            ),
+            !mailbox.role && onMoveFolder && (
+              <ContextMenuSubMenu
+                key="move-to"
+                icon={FolderInput}
+                label={tContextMenu("move_to_dialog")}
+                disabled={!canMove || !canPickMoveTarget || offline}
+                testId="mailbox-move-to"
+              >
+                {mailbox.parentId && (
+                  <>
+                    <ContextMenuItem
+                      icon={Folder}
+                      label={tFolders("move_to_top_level")}
+                      onClick={() => handleAction(() => onMoveFolder(mailbox.id, null))}
+                      testId="folder-move-top-level"
+                    />
+                    {folderMoveModel && folderMoveModel.nodes.length > 0 && <ContextMenuSeparator />}
+                  </>
+                )}
+                {folderMoveModel && folderMoveModel.nodes.length > 0 && (
+                  <MoveFolderList
+                    model={folderMoveModel}
+                    onPick={(targetId) => handleAction(() => onMoveFolder(mailbox.id, targetId))}
+                    noRecent
+                    testIdPrefix="folder-move-to:"
+                  />
+                )}
+              </ContextMenuSubMenu>
             ),
             favoriteItem(mailbox.id),
             onShareFolder && (

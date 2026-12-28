@@ -19,7 +19,7 @@ import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/delete
 import { captureEmailListView, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
-import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -661,13 +661,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       }
     },
 
-    moveMailbox: async (client, mailboxId, newParentId, orderedSiblingIds) => {
+    moveMailbox: async (client, mailboxId, newParentId, orderedSiblingIds, scope) => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const target = resolveMailboxMutationContext(get, client, mailboxId);
-      // The new parent may itself be a namespaced shared id; the server needs
-      // the owner's bare id. Cross-account moves are not supported by JMAP.
-      const parentTarget = newParentId ? resolveMailboxMutationContext(get, client, newParentId) : null;
       const sortUpdates = (orderedSiblingIds ?? []).map((id, idx) => ({ id, sortOrder: idx + 1 }));
       const movedSort = sortUpdates.find(u => u.id === mailboxId);
 
@@ -681,6 +677,75 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           if (u) patch.sortOrder = u.sortOrder;
           return Object.keys(patch).length > 0 ? { ...mb, ...patch } : mb;
         });
+
+      if (scope) {
+        const auth = useAuthStore.getState();
+        const scopedClient = scope.loginId
+          ? loginClient(scope.loginId)
+          : (!auth.activeAccountId ? client : undefined);
+        if (!scopedClient) throw new Error('Not connected');
+        const target = resolveOwnerAccountTarget(scopedClient, scope.ownerAccountId);
+
+        // Patch only the folder list that belongs to `scope.loginId`, never
+        // whichever account happens to be open on screen.
+        const isActiveLogin = scope.loginId === auth.activeAccountId;
+        const preMoveList = isActiveLogin ? get().mailboxes : (scope.loginId ? get().accountMailboxes[scope.loginId] ?? [] : []);
+        const prevParentId = preMoveList.find((mb) => mb.id === mailboxId)?.parentId;
+        const restoreLocal = (list: Mailbox[]) =>
+          list.map((mb) => (mb.id === mailboxId ? { ...mb, parentId: prevParentId } : mb));
+        set((state) => {
+          const next: Partial<EmailStore> = {};
+          if (isActiveLogin) next.mailboxes = applyLocal(state.mailboxes);
+          if (scope.loginId && state.accountMailboxes[scope.loginId]) {
+            next.accountMailboxes = {
+              ...state.accountMailboxes,
+              [scope.loginId]: applyLocal(state.accountMailboxes[scope.loginId]),
+            };
+          }
+          return next;
+        });
+
+        const refreshScoped = async () => {
+          if (scope.loginId && loginClient(scope.loginId) !== scopedClient) return;
+          const activeNow = useAuthStore.getState().activeAccountId;
+          if (scope.loginId === activeNow) {
+            await get().fetchMailboxes(scopedClient);
+          }
+          if (scope.loginId && (scope.loginId !== activeNow || get().accountMailboxes[scope.loginId])) {
+            await get().fetchAccountMailboxes(scopedClient, scope.loginId);
+          }
+        };
+
+        try {
+          await target.client.updateMailbox(
+            scope.jmapMailboxId,
+            { parentId: scope.jmapParentId, ...(movedSort ? { sortOrder: movedSort.sortOrder } : {}) },
+            target.accountId,
+          );
+        } catch (error) {
+          set((state) => {
+            const next: Partial<EmailStore> = {};
+            if (scope.loginId === useAuthStore.getState().activeAccountId) next.mailboxes = restoreLocal(state.mailboxes);
+            if (scope.loginId && state.accountMailboxes[scope.loginId]) {
+              next.accountMailboxes = {
+                ...state.accountMailboxes,
+                [scope.loginId]: restoreLocal(state.accountMailboxes[scope.loginId]),
+              };
+            }
+            return next;
+          });
+          setHere({ error: error instanceof Error ? error.message : 'Failed to move folder' });
+          await refreshScoped();
+          throw error;
+        }
+        await refreshScoped();
+        return;
+      }
+
+      const target = resolveMailboxMutationContext(get, client, mailboxId);
+      // The new parent may itself be a namespaced shared id; the server needs
+      // the owner's bare id. Cross-account moves are not supported by JMAP.
+      const parentTarget = newParentId ? resolveMailboxMutationContext(get, client, newParentId) : null;
       const viewingId = get().viewingAccountId;
       if (viewingId) {
         set((state) => ({

@@ -23,13 +23,16 @@ import {
 } from "@/lib/keyword-nesting";
 import { Mailbox } from "@/lib/jmap/types";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { SIDEBAR_HEAD_BUTTON, sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
+import { SIDEBAR_HEAD_BUTTON, SIDEBAR_ROW_DROP, sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
 import { SidebarHeading } from "@/components/layout/sidebar/sidebar-parts";
 import { IconButton } from "@/components/ui/icon-button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu } from "./mailbox-context-menu";
 import { useAccountStore } from '@/stores/account-store';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { canDropFolderOnTarget, FOLDER_DRAG_THRESHOLD_PX, FOLDER_MOVE_DRAG_MIME } from '@/lib/folder-tree-dnd';
+import { carriesFolderMove, FolderDragContext, type FolderDragContextValue } from '@/components/layout/sidebar/folder-drag';
 import { useShallow } from "zustand/react/shallow";
 import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import type { UnifiedMailboxRole } from '@/lib/jmap/types';
@@ -113,6 +116,7 @@ interface SidebarProps {
   onCreateSubfolder?: (parentId: string) => void;
   onCreateFolder?: (accountId?: string) => void;
   onRenameFolder?: (mailboxId: string) => void;
+  onMoveFolder?: (mailboxId: string, newParentId: string | null) => void | Promise<boolean>;
   onDeleteFolder?: (mailboxId: string, at: string) => void;
   onShareFolder?: (mailboxId: string) => void;
   onImportEmail?: (mailboxId: string) => void;
@@ -217,6 +221,7 @@ function SidebarImpl({
   onCreateSubfolder,
   onCreateFolder,
   onRenameFolder,
+  onMoveFolder,
   onDeleteFolder,
   onShareFolder,
   onImportEmail,
@@ -403,7 +408,7 @@ function SidebarImpl({
 
   // Large imports first show their top-level folders; saved expansion
   // choices take precedence.
-  const [expandedFolders, handleToggleExpand] = useExpandedSet('expandedMailboxes', mailboxes, () => {
+  const [expandedFolders, handleToggleExpand, expandFolder] = useExpandedSet('expandedMailboxes', mailboxes, () => {
     const collectExpandable = (nodes: MailboxNode[]): string[] => {
       const ids: string[] = [];
       for (const node of nodes) {
@@ -773,6 +778,92 @@ function SidebarImpl({
 
   const { notificationActions } = useMailboxNotificationActions();
 
+  // Sidebar folder drag-and-drop (desktop fine-pointer only; phones stay as they are).
+  const coarsePointer = useMediaQuery('(pointer: coarse)');
+  const [draggedFolder, setDraggedFolder] = useState<Mailbox | null>(null);
+  const [mvRootDropOver, setMvRootDropOver] = useState(false);
+  const draggedFolderRef = useRef<Mailbox | null>(null);
+  const dragPointerDownRef = useRef<{ x: number; y: number } | null>(null);
+  const dragThresholdCrossedRef = useRef(false);
+  const dragTouchGestureRef = useRef(false);
+  const mailboxesRef = useRef(mailboxes);
+  mailboxesRef.current = mailboxes;
+  const folderDragEnabled = !!onMoveFolder && !isDrawer && !coarsePointer && !isCollapsed;
+
+  const endFolderDrag = useCallback(() => {
+    draggedFolderRef.current = null;
+    dragPointerDownRef.current = null;
+    dragThresholdCrossedRef.current = false;
+    dragTouchGestureRef.current = false;
+    setDraggedFolder(null);
+    setMvRootDropOver(false);
+  }, []);
+
+  const movedPastThreshold = useCallback((e: Pick<React.DragEvent, "clientX" | "clientY">) => {
+    if (dragThresholdCrossedRef.current) return true;
+    const start = dragPointerDownRef.current;
+    if (!start || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return true;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) >= FOLDER_DRAG_THRESHOLD_PX) {
+      dragThresholdCrossedRef.current = true;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const folderDragValue = useMemo<FolderDragContextValue>(() => ({
+    enabled: folderDragEnabled,
+    draggedFolder,
+    mailboxes,
+    recordPointerDown: (e) => {
+      if (e.pointerType === 'touch') {
+        dragTouchGestureRef.current = true;
+        dragPointerDownRef.current = null;
+        dragThresholdCrossedRef.current = false;
+        return;
+      }
+      if (e.pointerType) dragTouchGestureRef.current = false;
+      if (dragTouchGestureRef.current) return;
+      if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+        dragPointerDownRef.current = { x: e.clientX, y: e.clientY };
+        dragThresholdCrossedRef.current = false;
+      }
+    },
+    clearPointerDown: (resetTouch = false) => {
+      if (!draggedFolderRef.current) {
+        dragPointerDownRef.current = null;
+        dragThresholdCrossedRef.current = false;
+        if (resetTouch) dragTouchGestureRef.current = false;
+      }
+    },
+    isTouchGesture: () => dragTouchGestureRef.current,
+    movedPastThreshold,
+    startFolderDrag: (mailbox, e) => {
+      if (dragTouchGestureRef.current) return;
+      e.dataTransfer.setData(FOLDER_MOVE_DRAG_MIME, mailbox.id);
+      e.dataTransfer.effectAllowed = 'copyMove';
+      if (!dragPointerDownRef.current && Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX !== 0 || e.clientY !== 0)) {
+        dragPointerDownRef.current = { x: e.clientX, y: e.clientY };
+      }
+      dragThresholdCrossedRef.current = false;
+      draggedFolderRef.current = mailbox;
+      setDraggedFolder(mailbox);
+    },
+    endFolderDrag,
+    dropOnParent: (newParentId) => {
+      const source = draggedFolderRef.current;
+      endFolderDrag();
+      if (!source || !onMoveFolder) return;
+      const result = onMoveFolder(source.id, newParentId);
+      if (newParentId) {
+        void Promise.resolve(result).then((moved) => {
+          if (moved !== false) expandFolder(newParentId);
+        });
+      }
+    },
+  }), [folderDragEnabled, draggedFolder, mailboxes, movedPastThreshold, endFolderDrag, onMoveFolder, expandFolder]);
+
+  const mvCanTakeRootDrop = !!draggedFolder && !draggedFolder.isShared && canDropFolderOnTarget(draggedFolder, null, mailboxes);
+
   // What is in the way of the field for a folder's name unfolds: the column, the sections,
   // the folders above it and the one it goes in.
   const namingRequest = folderNaming?.request ?? null;
@@ -828,6 +919,7 @@ function SidebarImpl({
   };
   return (
     <FolderTabMenuContext.Provider value={isEmbedded ? openFolderTabMenu : null}>
+    <FolderDragContext.Provider value={folderDragValue}>
     <FolderNamingContext.Provider value={folderNaming}>
     <div
       ref={rootRef}
@@ -1148,6 +1240,8 @@ function SidebarImpl({
                 label={t("folders")}
                 expanded={foldersExpanded}
                 onToggle={toggleFolders}
+                onDragHoverOpen={toggleFolders}
+                rootDropAccountId={null}
                 onSettings={openFolderSettings}
                 settingsTitle={t('settings')}
                 isCollapsed={isCollapsed}
@@ -1231,7 +1325,37 @@ function SidebarImpl({
 
         {allShown && mvFlat && !useMultiAccount && (
           <div data-mv-labels="">
-            <div className="flex items-center justify-between ps-[26px] pe-3 pt-4 pb-1">
+            <div
+              className={cn(
+                "flex items-center justify-between ps-[26px] pe-3 pt-4 pb-1",
+                mvRootDropOver && mvCanTakeRootDrop && cn("rounded-md", SIDEBAR_ROW_DROP),
+              )}
+              onDragEnter={mvCanTakeRootDrop ? (e) => {
+                if (!carriesFolderMove(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (movedPastThreshold(e)) setMvRootDropOver(true);
+              } : undefined}
+              onDragOver={mvCanTakeRootDrop ? (e) => {
+                if (!carriesFolderMove(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const past = movedPastThreshold(e);
+                e.dataTransfer.dropEffect = past ? "move" : "none";
+                if (past !== mvRootDropOver) setMvRootDropOver(past);
+              } : undefined}
+              onDragLeave={mvCanTakeRootDrop ? (e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMvRootDropOver(false);
+              } : undefined}
+              onDrop={mvCanTakeRootDrop ? (e) => {
+                if (!carriesFolderMove(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setMvRootDropOver(false);
+                if (movedPastThreshold(e)) folderDragValue.dropOnParent(null);
+                else endFolderDrag();
+              } : undefined}
+            >
               <span className="text-base font-medium text-foreground">{t("labels")}</span>
               {onCreateFolder && (
                 <button
@@ -1357,6 +1481,14 @@ function SidebarImpl({
         onCreateSubfolder={onCreateSubfolder}
         onCreateFolder={onCreateFolder}
         onRenameFolder={onRenameFolder}
+        onMoveFolder={onMoveFolder ? (mailboxId, newParentId) => {
+          const result = onMoveFolder(mailboxId, newParentId);
+          if (newParentId) {
+            void Promise.resolve(result).then((moved) => {
+              if (moved !== false) expandFolder(newParentId);
+            });
+          }
+        } : undefined}
         onDeleteFolder={onDeleteFolder ? (mailboxId) => {
           unfoldRail();
           const target = mailboxContextMenu.data;
@@ -1381,6 +1513,7 @@ function SidebarImpl({
       )}
     </div>
     </FolderNamingContext.Provider>
+    </FolderDragContext.Provider>
     </FolderTabMenuContext.Provider>
   );
 }

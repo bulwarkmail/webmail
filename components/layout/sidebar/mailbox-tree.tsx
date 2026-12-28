@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useContext, useState, useMemo, Fragment } from "react";
+import { memo, useContext, useEffect, useState, useMemo, Fragment } from "react";
 import { useTranslations } from "next-intl";
 import {
   ChevronDown,
@@ -15,6 +15,8 @@ import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
 import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
 import { MAILBOX_DRAG_MIME } from "@/components/pro/pro-shell-drop";
+import { canDropFolderOnTarget, canMoveMailbox, isMailboxDescendantOrSelf, isTrashOrBelow } from "@/lib/folder-tree-dnd";
+import { carriesFolderMove, useFolderDrag } from "./folder-drag";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
@@ -232,10 +234,19 @@ function MailboxTreeItemRow({
   const muted = useMutedMailbox(isVirtualNode || dragAccountId || pickOnly ? null : node);
 
   const isEmbedded = useIsEmbedded();
+  const folderDrag = useFolderDrag();
+  const [folderDragOver, setFolderDragOver] = useState(false);
+  const draggingFolder = folderDrag?.draggedFolder ?? null;
+  useEffect(() => {
+    if (!draggingFolder) setFolderDragOver(false);
+  }, [draggingFolder]);
   // Pro shell only: folder rows are drag sources so a folder can be dropped
   // onto a tab strip / pane and open as its own tab. Native HTML5 DnD - the
   // Pro shell's drop targets live outside any dnd-kit context.
   const tabDrag = isEmbedded && !isVirtualNode && !pickOnly;
+  // Active login's own non-system folders can also be dragged onto another
+  // folder in the sidebar to reparent them (desktop fine-pointer only).
+  const folderMoveDrag = !!folderDrag?.enabled && !pickOnly && !dragAccountId && canMoveMailbox(node);
   const paneId = usePaneId();
   const openTabMenu = useContext(FolderTabMenuContext);
   const folderRef = { mailboxId: node.id, name: label, accountId: dragAccountId ?? null };
@@ -250,20 +261,44 @@ function MailboxTreeItemRow({
     },
   } : undefined;
   const folderDragHandlers: Record<string, unknown> | undefined =
-    tabDrag || onRowDragStart
+    tabDrag || folderMoveDrag || onRowDragStart
       ? {
           draggable: true,
+          ...(folderMoveDrag ? {
+            onMouseDown: (e: React.MouseEvent) => {
+              if (tabDrag && e.button === 1) e.preventDefault();
+              if (e.button === 0) folderDrag?.recordPointerDown(e);
+            },
+            onMouseUp: () => folderDrag?.clearPointerDown(true),
+            onPointerDown: (e: React.PointerEvent) => {
+              if (e.pointerType === 'touch' || e.button === 0) folderDrag?.recordPointerDown(e);
+            },
+            onPointerUp: () => folderDrag?.clearPointerDown(true),
+            // Keep touch gesture marked across pointercancel when native drag takes over.
+            onPointerCancel: () => folderDrag?.clearPointerDown(false),
+          } : {}),
           onDragStart: (e: React.DragEvent) => {
+            const touchDrag = folderMoveDrag && !!folderDrag?.isTouchGesture();
+            if (touchDrag && !tabDrag && !onRowDragStart) {
+              e.preventDefault();
+              return;
+            }
             if (tabDrag) {
               e.dataTransfer.setData(
                 MAILBOX_DRAG_MIME,
                 JSON.stringify({ mailboxId: node.id, name: label, accountId: dragAccountId }),
               );
-              e.dataTransfer.effectAllowed = 'copy';
+              e.dataTransfer.effectAllowed = folderMoveDrag && !touchDrag ? 'copyMove' : 'copy';
+            }
+            if (folderMoveDrag && !touchDrag) {
+              folderDrag?.startFolderDrag(node, e);
             }
             onRowDragStart?.(e);
           },
-          ...(onRowDragEnd ? { onDragEnd: onRowDragEnd } : {}),
+          onDragEnd: () => {
+            if (folderMoveDrag) folderDrag?.endFolderDrag();
+            onRowDragEnd?.();
+          },
         }
       : undefined;
 
@@ -273,10 +308,57 @@ function MailboxTreeItemRow({
     accountId: dragAccountId ?? undefined,
     ...moveToasts,
   });
-  // Dragged mail resting on a closed folder opens it, so a subfolder can
-  // take the drop (#1952). It stays open afterwards.
+
+  const canReceiveFolderDrop = !!draggingFolder && !pickOnly && !dragAccountId && !isVirtualNode
+    && canDropFolderOnTarget(draggingFolder, node.id, folderDrag?.mailboxes ?? []);
+  const folderDropHandlers: Record<string, unknown> | undefined =
+    draggingFolder && !pickOnly && !dragAccountId && !isVirtualNode
+      ? {
+          onDragEnter: (e: React.DragEvent<HTMLDivElement>) => {
+            if (!carriesFolderMove(e)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (folderDrag?.movedPastThreshold(e)) setFolderDragOver(true);
+          },
+          onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+            if (!carriesFolderMove(e)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const past = folderDrag?.movedPastThreshold(e) ?? false;
+            if (past && canReceiveFolderDrop) {
+              e.dataTransfer.dropEffect = 'move';
+              if (!folderDragOver) setFolderDragOver(true);
+            } else {
+              e.dataTransfer.dropEffect = 'none';
+              if (past && !folderDragOver) setFolderDragOver(true);
+              if (!past && folderDragOver) setFolderDragOver(false);
+            }
+          },
+          onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFolderDragOver(false);
+          },
+          onDrop: (e: React.DragEvent<HTMLDivElement>) => {
+            if (!carriesFolderMove(e)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setFolderDragOver(false);
+            if (folderDrag?.movedPastThreshold(e) && canReceiveFolderDrop) {
+              folderDrag.dropOnParent(node.id);
+            } else {
+              folderDrag?.endFolderDrag();
+            }
+          },
+        }
+      : undefined;
+
+  // Dragged mail or a dragged folder resting on a closed folder opens it, so a
+  // subfolder can take the drop (#1952, #2480). It stays open afterwards.
+  const folderHoverOpens = folderDragOver
+    && !!draggingFolder
+    && !isMailboxDescendantOrSelf(node.id, draggingFolder.id, folderDrag?.mailboxes ?? [])
+    && !isTrashOrBelow(node.id, folderDrag?.mailboxes ?? []);
   useDragHoverOpen(
-    !!isDropTarget && globalDragging && !pickOnly && hasChildren && !isExpanded && !isCollapsed,
+    ((!!isDropTarget && globalDragging) || folderHoverOpens) && !pickOnly && hasChildren && !isExpanded && !isCollapsed,
     () => onToggleExpand(node.id),
   );
 
@@ -307,15 +389,16 @@ function MailboxTreeItemRow({
         onExpandToggle={() => onToggleExpand(node.id)}
         isCollapsed={isCollapsed}
         dropHandlers={
-          folderDragHandlers || (globalDragging && !pickOnly)
+          folderDragHandlers || folderDropHandlers || (globalDragging && !pickOnly)
             ? {
-                ...(folderDragHandlers ?? {}),
                 ...(middleClickHandlers ?? {}),
+                ...(folderDragHandlers ?? {}),
                 ...(globalDragging && !pickOnly ? (dropHandlers as Record<string, unknown>) : {}),
+                ...(folderDropHandlers && !globalDragging ? folderDropHandlers : {}),
               }
             : undefined
         }
-        isValidDropTarget={isValidDropTarget && !pickOnly}
+        isValidDropTarget={(isValidDropTarget && !pickOnly) || (folderDragOver && canReceiveFolderDrop)}
         onContextMenu={isVirtualNode ? undefined
           : onContextMenu ? (e) => onContextMenu(e, node)
           : tabDrag && dragAccountId && openTabMenu ? (e) => openTabMenu(e, folderRef)
