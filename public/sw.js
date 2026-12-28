@@ -277,26 +277,19 @@ function mayBeKeptCode(request) {
 }
 
 /**
- * The response with its body read. Chromium reads the body of a cached one only
- * after it was handed over, and now and then drops it halfway: the page is left
- * without one of its scripts and never starts.
+ * How to ask a cache for `key` while answering the request for it. Asked for
+ * exactly the address a request waits for, Chromium starts to read the file
+ * ahead, and now and then drops that halfway after the worker answered
+ * (net::ERR_ABORTED): the page is left without one of its scripts and never
+ * starts. A cache doesn't look at the part after the #, so it finds the same.
  */
-async function wholeResponse(response) {
-  // A kept redirect has no body, and must stay one.
-  if (response.status !== 200) return response;
-  const body = await response.arrayBuffer();
-  const headers = new Headers(response.headers);
-  // They describe the body as the network sent it; this one is decoded.
-  headers.delete("content-encoding");
-  headers.delete("content-length");
-  return new Response(body, { status: response.status, statusText: response.statusText, headers });
-}
+const askedAs = (key) => key + "#kept";
 
 async function respondWithKeptCode(request, key) {
   try {
     const name = keptCode && keptCode.get(key);
-    const hit = name && (await caches.has(name)) ? await (await caches.open(name)).match(key) : null;
-    if (hit) return await wholeResponse(hit);
+    const hit = name && (await caches.has(name)) ? await (await caches.open(name)).match(askedAs(key)) : null;
+    if (hit) return hit;
   } catch (_) {
     // The cache went: the network.
   }
@@ -321,15 +314,6 @@ function documentKey(url) {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
-/** The kept page, or null for none and for one that can't be read: the next one may do. */
-async function readablePage(hit) {
-  try {
-    return hit ? await wholeResponse(hit) : null;
-  } catch (_) {
-    return null;
-  }
-}
-
 /** A page the cache has for this address: the page itself, its section, the app's start page. */
 async function cachedDocument(url) {
   const path = appPagePath(url) || "/";
@@ -345,13 +329,13 @@ async function cachedDocument(url) {
   if (await caches.has(SHELL_CACHE)) {
     const own = await caches.open(SHELL_CACHE);
     for (const key of candidates) {
-      const page = await readablePage(await own.match(key));
-      if (page) return page;
+      const hit = await own.match(askedAs(key));
+      if (hit) return hit;
     }
   }
   for (const key of candidates) {
-    const page = await readablePage(await caches.match(key));
-    if (page) return page;
+    const hit = await caches.match(askedAs(key));
+    if (hit) return hit;
   }
   return null;
 }
@@ -388,12 +372,8 @@ async function respondWithDocument(request) {
 
 async function respondWithStatic(request) {
   const key = staticKey(new URL(request.url));
-  try {
-    const hit = await caches.match(key);
-    if (hit) return await wholeResponse(hit);
-  } catch (_) {
-    // It couldn't be read: the network.
-  }
+  const hit = await caches.match(askedAs(key));
+  if (hit) return hit;
   const response = await fetch(request);
   // Not a redirect, and not a page in place of a file (a proxy's error page with a 200).
   const type = response.headers.get("content-type") || "";
@@ -416,8 +396,8 @@ async function respondWithConfig(request) {
     }
     return response;
   } catch (error) {
-    const hit = await caches.match(key);
-    if (hit) return wholeResponse(hit);
+    const hit = await caches.match(askedAs(key));
+    if (hit) return hit;
     throw error;
   }
 }
