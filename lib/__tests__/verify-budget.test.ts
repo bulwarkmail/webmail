@@ -137,11 +137,15 @@ describe('the failure budget', () => {
     await wrong.fail(T0);
     await wrong.fail(T0);
     await wrong.refund();
+    // One slot was freed, not one per call: nine still run, and one failure
+    // leaves room for eight.
+    await inFlight[1]!.refund();
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+    await inFlight[2]!.refund();
     const freed = await budget.reserveLoginAttempt(client, T0);
     expect(freed).not.toBeNull();
-    // Only one slot was freed, not one per call.
     expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
-    for (const attempt of inFlight.slice(1)) await attempt.refund();
+    for (const attempt of inFlight.slice(3)) await attempt.refund();
     await freed!.refund();
     // The one wrong try was counted; four more are allowed.
     for (let i = 0; i < 4; i++) {
@@ -175,6 +179,23 @@ describe('the failure budget', () => {
     expect(await budget.reserveLoginAttempt(client, next)).toBeNull();
     for (const attempt of rest) await attempt.refund();
     await first!.refund();
+  });
+
+  it('leaves room for two checks at once after four wrong passwords', async () => {
+    const client = '198.51.100.18';
+    for (let i = 0; i < 4; i++) await (await budget.reserveLoginAttempt(client, T0))!.fail(T0);
+    const last = [await budget.reserveLoginAttempt(client, T0), await budget.reserveLoginAttempt(client, T0)];
+    expect(last.every(Boolean)).toBe(true);
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+    // A right one among them still gets in.
+    await last[0]!.refund();
+    expect(await budget.reserveLoginAttempt(client, T0)).not.toBeNull();
+  });
+
+  it('counts running pre-checks and failures together against the ceiling', async () => {
+    for (let i = 0; i < 20; i++) await (await budget.reserveVerifyProbe(`203.0.113.${i}`, T0))!.fail(T0);
+    for (let i = 0; i < 10; i++) expect(await budget.reserveVerifyProbe(`198.51.100.${i}`, T0)).not.toBeNull();
+    expect(await budget.reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
   });
 
   it('holds the pre-check ceiling of 30 only for probes that fail', async () => {

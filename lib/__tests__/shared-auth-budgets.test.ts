@@ -131,6 +131,47 @@ describe('sign-in budgets with a shared store', () => {
     expect(await (await budgets()).reserveLoginAttempt(CLIENT, T0)).toBeNull();
   });
 
+  it('lets a check that got a freed slot see the failure that freed it', async () => {
+    // A steady stream of wrong passwords: each check that ends makes room for
+    // the next one at once, while the store is still busy counting.
+    let running = 0;
+    let wrong = 0;
+    const counting: Promise<void>[] = [];
+    const budget = await budgets();
+    const guess = async () => {
+      for (;;) {
+        const attempt = await budget.reserveLoginAttempt(CLIENT, T0);
+        if (!attempt) return;
+        running++;
+        expect(running).toBeLessThanOrEqual(10);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        running--;
+        wrong++;
+        counting.push(attempt.fail(T0));
+      }
+    };
+    const hit = store.counters.hit.bind(store.counters);
+    store.counters.hit = async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return hit(...args);
+    };
+    await Promise.all(Array.from({ length: 40 }, guess));
+    await Promise.all(counting);
+    expect(wrong).toBeLessThanOrEqual(10);
+  });
+
+  it('keeps the slot when the failure could not be counted', async () => {
+    const budget = await budgets();
+    const attempt = await budget.reserveLoginAttempt(CLIENT, T0);
+    store.down = true;
+    await attempt!.fail(T0);
+    store.down = false;
+    const rest = [];
+    for (let i = 0; i < 9; i++) rest.push(await budget.reserveLoginAttempt(CLIENT, T0));
+    expect(rest.every(Boolean)).toBe(true);
+    expect(await budget.reserveLoginAttempt(CLIENT, T0)).toBeNull();
+  });
+
   it('frees an in-flight slot on either settle across replicas', async () => {
     const inFlight = [];
     for (let i = 0; i < 10; i++) {
@@ -138,16 +179,19 @@ describe('sign-in budgets with a shared store', () => {
       expect(attempt).not.toBeNull();
       inFlight.push(attempt!);
     }
-    // A failed check frees its slot while counting one failure.
-    await inFlight[0]!.fail(T0);
-    const afterFail = await (await budgets()).reserveLoginAttempt(CLIENT, T0);
-    expect(afterFail).not.toBeNull();
     // A right check frees its slot without counting a failure.
-    await inFlight[1]!.refund();
+    await inFlight[0]!.refund();
     const afterRefund = await (await budgets()).reserveLoginAttempt(CLIENT, T0);
     expect(afterRefund).not.toBeNull();
+    // A wrong one frees its slot and leaves room for eight in all.
+    await inFlight[1]!.fail(T0);
+    await inFlight[2]!.refund();
     expect(await (await budgets()).reserveLoginAttempt(CLIENT, T0)).toBeNull();
-    for (const attempt of inFlight.slice(2)) await attempt.refund();
+    await inFlight[3]!.refund();
+    const afterFail = await (await budgets()).reserveLoginAttempt(CLIENT, T0);
+    expect(afterFail).not.toBeNull();
+    expect(await (await budgets()).reserveLoginAttempt(CLIENT, T0)).toBeNull();
+    for (const attempt of inFlight.slice(4)) await attempt.refund();
     await afterFail!.refund();
     await afterRefund!.refund();
   });
@@ -202,6 +246,19 @@ describe('sign-in budgets with a shared store', () => {
       await attempt!.fail(T0);
     }
     expect(await (await budgets()).reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
+  });
+
+  it('counts running pre-checks and failures together against the ceiling', async () => {
+    const budget = await budgets();
+    for (let i = 0; i < 20; i++) await (await budget.reserveVerifyProbe(`203.0.113.${i}`, T0))!.fail(T0);
+    const running = [];
+    for (let i = 0; i < 10; i++) running.push(await budget.reserveVerifyProbe(`198.51.100.${i}`, T0));
+    expect(running.every(Boolean)).toBe(true);
+    expect(await budget.reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
+    // The refused one took no slot: one that ends makes room for one.
+    await running[0]!.refund();
+    expect(await budget.reserveVerifyProbe('203.0.113.200', T0)).not.toBeNull();
+    expect(await budget.reserveVerifyProbe('203.0.113.201', T0)).toBeNull();
   });
 
   it('bounds a burst of pre-check probes across replicas at the shared in-flight cap', async () => {
