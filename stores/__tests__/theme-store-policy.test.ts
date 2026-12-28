@@ -8,6 +8,7 @@ vi.mock('@/lib/plugin-storage', async () => (await import('@/lib/__tests__/helpe
 import { useSettingsStore } from '../settings-store';
 import { useThemeStore } from '../theme-store';
 import { usePolicyStore } from '../policy-store';
+import { NEVER_CHANGED } from '@/lib/settings-sync-stamps';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
 import { DEFAULT_POLICY, DEFAULT_THEME_POLICY, type SignInTheme, type ThemePolicy } from '@/lib/admin/types';
 import type { InstalledTheme } from '@/lib/plugin-types';
@@ -118,7 +119,8 @@ describe('the picked theme and the settings sync', () => {
       const sent = posted().at(-1)!;
       expect(sent.settings.activeThemeId).toBeNull();
       expect(sent.settings.themeChoiceMade).toBe(false);
-      expect(sent.settings.settingsModifiedAt).not.toHaveProperty('activeThemeId');
+      // As the first copy on this server, older than any pick.
+      expect(sent.settings.settingsModifiedAt).toHaveProperty('activeThemeId', NEVER_CHANGED);
     });
 
     it('comes back in another browser', async () => {

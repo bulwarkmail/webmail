@@ -11,12 +11,13 @@ vi.mock('@/components/plugins/plugin-iframe-slot', () => ({ PluginIframeSlot: ()
 const forget = vi.hoisted(() => ({
   resolve: null as null | ((ok: boolean) => void),
   accounts: [{ credentialId: 'nc', label: 'Nextcloud', origin: 'https://cloud.example', username: 'alice', connected: true }] as unknown[],
+  renamed: false,
   changed: null as null | ((pluginId: string) => void),
   /** When set, list reads wait here and are answered by the test, in any order. */
   pending: null as null | Array<(accounts: unknown[]) => void>,
 }));
 vi.mock('@/lib/plugin-sandbox/connect-dialog', () => ({
-  listConnectedAccounts: () => (forget.pending ? new Promise((resolve) => { forget.pending!.push(resolve); }) : Promise.resolve(forget.accounts)),
+  credentialOverview: () => (forget.pending ? new Promise<unknown[]>((resolve) => { forget.pending!.push(resolve); }) : Promise.resolve(forget.accounts)).then((credentials) => ({ credentials, admin: [], adminOrigins: [], renamed: forget.renamed })),
   forgetCredentials: () => new Promise<boolean>((resolve) => { forget.resolve = resolve; }),
   subscribeConnectedAccounts: (fn: (pluginId: string) => void) => { forget.changed = fn; return () => { forget.changed = null; }; },
 }));
@@ -61,6 +62,20 @@ describe('Disconnect of a connected account', () => {
     forget.accounts = [{ credentialId: 'nc', label: 'Nextcloud', origin: 'https://cloud.example', username: 'alice', connected: true }];
     await act(async () => { forget.changed?.('nextcloud'); });
     expect(await screen.findByRole('button', { name: 'disconnect' })).toBeInTheDocument();
+  });
+
+  it('says to connect again when accounts from before can\'t show here', async () => {
+    Object.assign(forget, { accounts: [], renamed: true });
+    usePolicyStore.setState({ loaded: true, isFeatureEnabled: () => true, isPluginForceEnabled: () => false } as never);
+    usePluginStore.setState({ plugins: [plugin], initialized: true, initializePlugins: vi.fn() } as never);
+    const page = render(<PluginSettingsPage pluginId="nextcloud" />);
+    expect(await screen.findByText('connect_again')).toBeInTheDocument();
+    page.unmount();
+    forget.accounts = [{ credentialId: 'nc', label: 'Nextcloud', origin: 'https://cloud.example', connected: true }];
+    render(<PluginSettingsPage pluginId="nextcloud" />);
+    await screen.findByRole('button', { name: 'disconnect' });
+    expect(screen.queryByText('connect_again')).toBeNull();
+    forget.renamed = false;
   });
 
   it('keeps the latest list when a connect and a disconnect answer out of order', async () => {

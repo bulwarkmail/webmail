@@ -6,6 +6,7 @@ import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
+import { storedName } from '@/lib/auth/stored-name';
 import { isInstanceServer } from '@/lib/auth/instance-details';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
@@ -66,15 +67,21 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (!creds) return notAuthenticated();
     // The list is of the organisation's devices: none for an account at a server the user typed.
     if (!creds.trusted && !(await isInstanceServer(creds.serverUrl))) return NextResponse.json({ wipe: null });
+    const stored = await storedName(creds, request);
+    if (stored === 'unavailable') {
+      return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { 'Retry-After': '30' } });
+    }
+    if (!stored) return NextResponse.json({ wipe: null });
     // Per account, not per address: one hour-long counter per signed-in
     // account, so nobody can fill the counter store by changing addresses.
-    const account = createHash('sha256').update(`${creds.serverUrl}\n${creds.accountName}`).digest('base64url');
+    const account = createHash('sha256').update(`${creds.serverUrl}\n${stored.name}`).digest('base64url');
     const newRows = await getStore().counters.reserve([
       { key: `device-register:${account}`, max: REGISTER_PER_HOUR, windowMs: 60 * 60 * 1000 },
     ]).catch(() => ({ ok: true }));
     if (!newRows.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429 });
-    const created = await registerDevice(creds.accountName, creds.serverUrl, info);
-    return NextResponse.json({ ...created, wipe: null });
+    const created = await registerDevice(stored.name, creds.serverUrl, info);
+    // The device checks the row is for the account it asked for, by the name it signed in with.
+    return NextResponse.json({ ...created, user: creds.username, wipe: null });
   } catch (error) {
     if (error instanceof TooManyDevicesError) {
       return NextResponse.json({ error: 'too_many_devices' }, { status: 429 });

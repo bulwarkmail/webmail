@@ -118,7 +118,7 @@ const request = (url: string, method = 'GET', body?: unknown, headers: Record<st
 
 async function signedIn(slot: number, username: string, authHeader: string, serverUrl = MAIL) {
   const { setStalwartAuthContext } = await import('@/lib/stalwart/auth-context');
-  await setStalwartAuthContext(slot, { serverUrl, username, authHeader, address: username });
+  await setStalwartAuthContext(slot, { serverUrl, username, authHeader, address: username, sessionName: username });
 }
 
 const calendar = async () => (await import('@/app/api/fetch-ical/route')).POST(request('/api/fetch-ical', 'POST', { feedId: 'board' }));

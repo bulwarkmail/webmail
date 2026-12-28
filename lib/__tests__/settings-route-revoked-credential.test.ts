@@ -31,6 +31,7 @@ vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
+  takeOverSettings: async () => {},
   loadUserSettings: async (username: string, serverUrl: string) => store.get(`${username}|${serverUrl}`) ?? null,
   updateUserSettings: async (username: string, serverUrl: string, change: (stored: Record<string, unknown> | null) => Record<string, unknown>) => {
     store.set(`${username}|${serverUrl}`, change(store.get(`${username}|${serverUrl}`) ?? null));
@@ -56,7 +57,7 @@ function basic(pass: string): string {
 async function signIn(authHeader: string) {
   jar.clear();
   const { setStalwartAuthContextInStore } = await import('@/lib/stalwart/auth-context');
-  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, username: USER, authHeader });
+  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, username: USER, authHeader, sessionName: USER });
 }
 
 async function read() {

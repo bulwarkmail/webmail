@@ -11,6 +11,7 @@ import {
   readStalwartAuthContextFromStore,
   setStalwartAuthContextInStore,
   wopiSignInOf,
+  type StalwartAuthContext,
 } from '@/lib/stalwart/auth-context';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { noteCredentialWorked } from '@/lib/stalwart/credential-liveness';
@@ -125,14 +126,14 @@ function restoredAccount(
   return 'unknown';
 }
 
-/** The account's address as the slot's context of the same sign-in holds it. */
-function knownAddress(
+/** The slot's context when it is of the same sign-in: what the mail server said of it is there. */
+function sameSignIn(
   cookieStore: Awaited<ReturnType<typeof cookies>>,
   slot: number,
   credentials: SessionCredentials,
-): string | undefined {
+): StalwartAuthContext | undefined {
   const context = readStalwartAuthContextFromStore(cookieStore, slot);
-  return context?.authHeader === sessionAuthHeader(credentials) && context.serverUrl === credentials.serverUrl ? context.address : undefined;
+  return context?.authHeader === sessionAuthHeader(credentials) && context.serverUrl === credentials.serverUrl ? context : undefined;
 }
 
 /**
@@ -157,13 +158,15 @@ function restoreContext(
   }
   const { accountName } = account;
   // Without one, the policy lookup asks the mail server (lib/auth/policy-address.ts).
-  const address = credentials.address ?? knownAddress(cookieStore, slot, credentials);
+  const known = sameSignIn(cookieStore, slot, credentials);
+  const address = credentials.address ?? known?.address;
   setStalwartAuthContextInStore(cookieStore, slot, {
     serverUrl: credentials.serverUrl,
     username: credentials.username,
     authHeader: sessionAuthHeader(credentials),
     ...(accountName && accountName !== credentials.username ? { accountName } : {}),
     ...(address !== undefined ? { address } : {}),
+    ...(known?.sessionName !== undefined ? { sessionName: known.sessionName } : {}),
   });
 }
 
@@ -261,8 +264,9 @@ export const POST = noStore(async function POST(request: NextRequest) {
     let normalizedServerUrl: string;
     let accountName: string;
     let address: string;
+    let sessionName: string;
     try {
-      ({ serverUrl: normalizedServerUrl, accountName, address } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
+      ({ serverUrl: normalizedServerUrl, accountName, address, sessionName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
       }));
@@ -293,6 +297,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       authHeader,
       ...(accountName !== username ? { accountName } : {}),
       address,
+      sessionName,
     });
 
     void recordLogin(username, normalizedServerUrl);
