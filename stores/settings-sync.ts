@@ -22,7 +22,7 @@ import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { writeStoredRecord } from '@/lib/stored-record';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
 import { ownSettings } from './settings-layer';
-import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner, type SettingsLoadOutcome } from './settings-owner';
+import { readSettingsOwner, readShownOwner, settleSettingsLoad, writeSettingsOwner, writeShownOwner, type SettingsLoadOutcome } from './settings-owner';
 import {
   CROSS_ACCOUNT_VIEW_KEYS,
   DEFAULT_SETTINGS,
@@ -72,10 +72,6 @@ let requestSync: (() => void) | null = null;
 // another account's. enableSync leaves sync off for it, or the next change
 // would push the other account's settings under its name (#1185).
 let blockedSyncAccountId: string | null = null;
-// The account whose settings this tab has in memory. Another tab can write its
-// own account's into the storage without this one taking them over. Undefined
-// until startSettingsSync: then the storage says it.
-let shownOwner: string | null | undefined;
 // The account the server had no settings of at the last load: what goes up is
 // its first copy (asFirstCopy).
 let firstCopyFor: string | null = null;
@@ -131,14 +127,14 @@ export function saveLocalStamps(local: LocalSettingStamps): void {
 
 /** Whether what the browser keeps now is another tab's account's, not the one synced or, while sync is off, shown here. */
 export function storageIsAnothers(): boolean {
-  const own = syncedAccountId() ?? shownOwner;
+  const own = syncedAccountId() ?? readShownOwner();
   const owner = own ? readSettingsOwner() : null;
   return owner !== null && owner !== own;
 }
 
 /** What the tab shows and what the browser keeps are this account's from now on. */
 function ownBy(accountId: string | null): void {
-  shownOwner = accountId;
+  writeShownOwner(accountId);
   writeSettingsOwner(accountId);
 }
 
@@ -651,7 +647,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
       // The storage can be this account's by now while the tab still shows
       // the one before: then what is shown isn't this account's either.
       const isAnothers = (owner: string | null | undefined) => owner !== null && owner !== undefined && owner !== accountId;
-      const heldByOther = () => isAnothers(readSettingsOwner()) || isAnothers(shownOwner);
+      const heldByOther = () => isAnothers(readSettingsOwner()) || isAnothers(readShownOwner());
       // A successful load replaces this login's views. On a fetch error
       // keep its local copy too. Never carry over a removed login.
       const folderOwners = (loaded: boolean) => {
@@ -820,7 +816,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
  */
 export function startSettingsSync(store: SettingsStoreApi): void {
   settingsStore = store;
-  shownOwner = readSettingsOwner();
+  writeShownOwner(readSettingsOwner());
   // Removing a background login need not load settings again. The current
   // settings owner may also be unknown after an unsuccessful switch.
   useAccountStore.subscribe?.((state, before) => {

@@ -20,7 +20,7 @@ import { useAccountStore } from './account-store';
 import { useAuthStore } from './auth-store';
 import { usePolicyStore } from './policy-store';
 import { useSettingsStore } from './settings-store';
-import { onSettingsLoadSettled, readSettingsOwner, settingsLoadOutcome } from './settings-owner';
+import { onSettingsLoadSettled, settingsLoadOutcome, shownSettingsOwner } from './settings-owner';
 
 export interface NotificationFilter {
   inboxOnly: boolean;
@@ -81,18 +81,19 @@ function policySettled(): boolean {
  */
 function deviceWide(): boolean {
   const config = getCachedConfig();
-  // Before the config is in: a browser that never synced names no login.
-  return config ? !config.settingsSyncEnabled : readSettingsOwner() === null;
+  // Before the config is in: a tab that never synced shows no login's.
+  return config ? !config.settingsSyncEnabled : shownSettingsOwner() === null;
 }
 
 /**
- * Whether the settings on screen are this login's own: its copy was read in
- * this page, it is the active login, and its own policy is in. Until then,
- * after a sign-out and when its copy could not be read, they are nobody's.
+ * Whether the settings on screen are this login's own: this tab shows its
+ * copy, read in this page, it is the active login, and its own policy is in.
+ * Until then, after a sign-out and when its copy could not be read, they are
+ * nobody's. Another tab can name its own login in the browser's storage.
  */
 function ownOnScreen(loginId: string): boolean {
   const outcome = settingsLoadOutcome(loginId);
-  return readSettingsOwner() === loginId
+  return shownSettingsOwner() === loginId
     && (useAuthStore.getState?.().activeAccountId ?? null) === loginId
     && (outcome === 'copy' || outcome === 'none')
     && policySettled();

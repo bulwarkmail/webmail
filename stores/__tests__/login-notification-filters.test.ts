@@ -230,6 +230,30 @@ describe('the notification filter of each login on a device with several', () =>
     expect(useLoginNotificationFilters.getState().filters.a).toEqual({ inboxOnly: true, mutes: NONE });
   });
 
+  it('goes by the login whose settings this tab shows, not the one another tab names', async () => {
+    await makeActive(A);
+    const ownerA = localStorage.getItem('settings-sync-owner');
+    await makeActive(B);
+
+    // Back to A: its copy is still on the way, B's are on screen.
+    let answer: (response: Response) => void = () => {};
+    apiFetch.mockImplementationOnce(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    useAuthStore.setState({ activeAccountId: A.id, client: { login: A.id } as never });
+    const loading = useSettingsStore.getState().loadFromServer(A.username, A.serverUrl);
+    // Another tab, with A open, names A as the owner of the browser's settings.
+    localStorage.setItem('settings-sync-owner', ownerA as string);
+    usePolicyStore.setState({ policy: { ...policy } });
+    expect(useSettingsStore.getState().pushNotifyInboxOnly).toBe(false);
+    expect(notificationFilterFor('a')).toEqual({ inboxOnly: true, mutes: A_MUTED });
+
+    answer(json({ settings: { pushNotifyInboxOnly: true, notificationMutes: A_MUTED } }));
+    await loading;
+    expect(useLoginNotificationFilters.getState().filters).toEqual({
+      a: { inboxOnly: true, mutes: A_MUTED },
+      b: { inboxOnly: false, mutes: NONE },
+    });
+  });
+
   it('has nothing for a login whose settings were not on screen yet', async () => {
     await makeActive(A);
     expect(notificationFilterFor('b')).toBeNull();

@@ -164,9 +164,11 @@ describe('the watch', () => {
   it('goes by the Inbox only of the login the mail came to, not the active one\'s', async () => {
     const { startNewMailWatch } = await import('../new-mail');
     const { useLoginNotificationFilters } = await import('@/stores/login-notification-filters');
+    const { readShownOwner, writeShownOwner } = await import('@/stores/settings-owner');
+    const shownBefore = readShownOwner();
     // Alice is active, her copy is still loading. Each login's own, from when
     // its settings were on screen: Alice's Inbox only, Bob's every folder.
-    localStorage.setItem('settings-sync-owner', 'alice@one');
+    writeShownOwner('alice@one');
     client = fakeClient({ m: email('m', { mailboxIds: { news: true } }) });
     const bob = fakeClient({ n: email('n', { mailboxIds: { news: true } }) });
     others.set('bob@two', bob);
@@ -179,7 +181,7 @@ describe('the watch', () => {
     expect(seen).toEqual(['n']);
     watch.stop();
     others.clear();
-    localStorage.removeItem('settings-sync-owner');
+    writeShownOwner(shownBefore);
     useLoginNotificationFilters.setState({ filters: {} });
   });
 
