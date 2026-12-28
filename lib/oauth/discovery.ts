@@ -2,6 +2,7 @@ import { withoutTrailingSlashes } from '@/lib/http-url';
 import { errorMessage } from '@/lib/error-message';
 import { OAUTH_ANSWER_MAX_BYTES, TYPED_SERVER_DOCUMENT_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import type { ProviderFetch } from '@/lib/oauth/provider-fetch';
+import { setBounded } from '@/lib/bounded-map';
 
 export interface OAuthMetadata {
   issuer: string;
@@ -129,23 +130,14 @@ const sleep = (ms: number): Promise<void> =>
 function rememberMetadata(serverUrl: string, metadata: OAuthMetadata): void {
   // Bound the cache so callers that can supply arbitrary serverUrl values
   // (e.g. unauthenticated routes that fall back to user input) cannot
-  // exhaust memory. Map preserves insertion order, so the oldest entry is
-  // always the first one yielded by keys().
-  if (metadataCache.size >= CACHE_MAX_ENTRIES) {
-    const oldest = metadataCache.keys().next().value;
-    if (oldest !== undefined) metadataCache.delete(oldest);
-  }
-  metadataCache.set(serverUrl, { metadata, expiresAt: Date.now() + CACHE_TTL_MS });
+  // exhaust memory.
+  setBounded(metadataCache, serverUrl, { metadata, expiresAt: Date.now() + CACHE_TTL_MS }, CACHE_MAX_ENTRIES);
 }
 
 function rememberFailure(serverUrl: string): void {
   // Bound like metadataCache: a user-supplied serverUrl must not grow this map
   // without limit.
-  if (negativeCache.size >= CACHE_MAX_ENTRIES) {
-    const oldest = negativeCache.keys().next().value;
-    if (oldest !== undefined) negativeCache.delete(oldest);
-  }
-  negativeCache.set(serverUrl, Date.now() + DISCOVERY_FAILURE_TTL_MS);
+  setBounded(negativeCache, serverUrl, Date.now() + DISCOVERY_FAILURE_TTL_MS, CACHE_MAX_ENTRIES);
 }
 
 // Endpoints come from an attacker-controllable JSON document when callers pass

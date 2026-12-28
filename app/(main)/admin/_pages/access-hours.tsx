@@ -44,8 +44,7 @@ export function AccessHours({ value, change, expiry }: {
   const [when, setWhen] = useState('');
   const valid = value && validWindow(value);
   const assessment = when && valid ? evaluateWindow(value, Date.parse(when + 'Z') / 1000) : null;
-  const time = (n: number) => !Number.isInteger(n) ? '' :
-    [Math.floor(n/60),n%60].map(part => String(part).padStart(2,'0')).join(':');
+  const time = (n: number) => Number.isInteger(n) ? clock(n) : '';
   return <fieldset className="sm:col-span-2 space-y-2 min-w-0">
     <legend>{t('legend')}</legend>
     <label className="block">{t('label')}<select className={inputClass} value={value?.mode ?? 'off'}

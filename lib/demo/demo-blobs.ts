@@ -4,6 +4,7 @@ import { GONOGO_INVITE_BLOB } from './fixtures/emails';
 import { createGoNoGoInvitationIcs } from './fixtures/calendars';
 import { createSpreehostInvoiceXml, INVOICE_BLOB } from './fixtures/invoice';
 import { withBasePath } from '@/lib/browser-navigation';
+import { downloadBlob } from '@/lib/download-blob';
 import { toInertBlob } from '@/lib/file-preview';
 import { buildDemoEml, demoEmlEmailId } from './demo-eml';
 import { DemoDomain } from './demo-domain';
@@ -82,14 +83,6 @@ export class DemoBlobs extends DemoDomain {
   }
 
   async downloadBlob(blobId: string, name?: string): Promise<void> {
-    const blob = await this.host.api.fetchBlob(blobId);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name || 'download';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadBlob(await this.host.api.fetchBlob(blobId), name || 'download');
   }
 }

@@ -11,6 +11,8 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 export interface PendingNotificationStore<T extends { id: string }> {
   /** Notifications fetched but not yet shown / acknowledged. */
   pending: T[];
+  /** The login they belong to: the one fetched for last. Ids are only unique within it. */
+  owner: IJMAPClient | null;
   fetch: (client: IJMAPClient) => Promise<void>;
   /** Acknowledge shown notifications: drop them locally and destroy them on the server. */
   acknowledge: (client: IJMAPClient, ids: string[]) => Promise<void>;
@@ -30,37 +32,46 @@ export function createPendingNotificationStore<T extends { id: string }>(
 ): UseBoundStore<StoreApi<PendingNotificationStore<T>>> {
   // Ids already handed to the toaster; a fetch racing an acknowledge must not
   // re-queue them.
-  const seen = new Set<string>();
+  let seen = new Set<string>();
   let inFlight: Promise<void> | null = null;
 
   return create<PendingNotificationStore<T>>((set, get) => ({
     pending: [],
+    owner: null,
 
     fetch: (client) => {
+      // Another login: what the last one left unshown waits on its server.
+      if (get().owner !== client) {
+        seen = new Set();
+        inFlight = null;
+        set({ pending: [], owner: client });
+      }
       // Coalesce: a push arriving while the previous fetch runs joins it.
       if (inFlight) return inFlight;
       const listing = source.list(client);
       if (!listing) return Promise.resolve();
-      inFlight = (async () => {
+      const run = (async () => {
         try {
           const list = await listing;
+          if (get().owner !== client) return;
           const fresh = list.filter((n) => !seen.has(n.id));
           if (fresh.length === 0) return;
           for (const n of fresh) seen.add(n.id);
           set((state) => ({ pending: [...state.pending, ...fresh] }));
         } catch (error) {
           console.error(`Failed to fetch ${source.name}:`, error);
-        } finally {
-          inFlight = null;
         }
-      })();
-      return inFlight;
+      })().finally(() => {
+        if (inFlight === run) inFlight = null;
+      });
+      inFlight = run;
+      return run;
     },
 
     acknowledge: async (client, ids) => {
       if (ids.length === 0) return;
       const idSet = new Set(ids);
-      set({ pending: get().pending.filter((n) => !idSet.has(n.id)) });
+      if (get().owner === client) set({ pending: get().pending.filter((n) => !idSet.has(n.id)) });
       try {
         await source.destroy(client, ids);
       } catch (error) {
@@ -70,8 +81,9 @@ export function createPendingNotificationStore<T extends { id: string }>(
     },
 
     reset: () => {
-      seen.clear();
-      set({ pending: [] });
+      seen = new Set();
+      inFlight = null;
+      set({ pending: [], owner: null });
     },
   }));
 }

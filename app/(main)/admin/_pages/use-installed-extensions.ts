@@ -78,13 +78,11 @@ export function useInstalledExtensions(kind: 'plugins' | 'themes', text: Extensi
   }
 
   function switchOne(id: string, enabled: boolean) {
-    setMessage(null);
     setEnabledDraft((prev) => ({ ...prev, [id]: enabled }));
   }
 
   function switchAll(enabled: boolean) {
     setEnabledDraft(Object.fromEntries(entries.map((entry) => [entry.id, enabled])));
-    setMessage(null);
   }
 
   return {

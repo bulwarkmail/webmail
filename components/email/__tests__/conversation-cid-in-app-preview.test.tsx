@@ -60,11 +60,15 @@ describe('a link to a picture part in a conversation message, in an installed ap
       bodyValues: { '1': { value: '<a id="part" href="cid:logo@x">logo</a>' } },
     };
     const { container } = render(<ConversationEmailBody email={email as never} allowExternal={false} onAllowExternal={() => {}} />);
-    const iframe = container.querySelector('iframe')!;
+    // The document with the part's address has a frame of its own, in place of the first.
+    const iframe = await waitFor(() => {
+      const frame = container.querySelector<HTMLIFrameElement>('iframe:not([inert])')!;
+      expect(frame.getAttribute('srcdoc')).toContain('blob:test/logo');
+      return frame;
+    });
     const doc = iframe.contentDocument!;
     doc.body.innerHTML = '<a id="part" data-bulwark-href="blob:test/logo">logo</a>';
     fireEvent.load(iframe);
-    await waitFor(() => expect(iframe.getAttribute('srcdoc')).toContain('blob:test/logo'));
 
     act(() => { doc.getElementById('part')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
     expect(await screen.findByTestId('in-app-preview')).toHaveTextContent('logo.png');

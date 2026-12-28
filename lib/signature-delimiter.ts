@@ -1,7 +1,7 @@
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
 
-type SignatureSource = {
+export type SignatureSource = {
   textSignature?: string;
   htmlSignature?: string;
 };

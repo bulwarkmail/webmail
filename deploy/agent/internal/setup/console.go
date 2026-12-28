@@ -167,18 +167,11 @@ func (c *Console) drain() {
 	}
 }
 
-// Ask asks a question and waits for an answer; an empty answer gives def.
-// It implements Asker.
-func (c *Console) Ask(question, def string) (string, error) {
-	v, _, err := c.AskTimeout(context.Background(), question, def, 0)
-	return v, err
-}
-
-// AskTimeout is Ask that gives up after d (0: never) and returns def with
-// timedOut set.
-func (c *Console) AskTimeout(ctx context.Context, question, def string, d time.Duration) (answer string, timedOut bool, err error) {
+// AskTimeout asks a question and waits for an answer until d is over
+// (0: forever); an empty answer or none in time gives def.
+func (c *Console) AskTimeout(ctx context.Context, question, def string, d time.Duration) (string, error) {
 	if !c.Usable() {
-		return "", false, errors.New("no console to ask on")
+		return "", errors.New("no console to ask on")
 	}
 	c.drain()
 	if def != "" {
@@ -198,14 +191,14 @@ func (c *Console) AskTimeout(ctx context.Context, question, def string, d time.D
 		select {
 		case <-ctx.Done():
 			c.Printf("\n")
-			return "", false, ctx.Err()
+			return "", ctx.Err()
 		case <-timeout:
 			c.Printf("\n")
-			return def, true, nil
+			return def, nil
 		case <-tick.C:
 			if c.Interrupt != nil && c.Interrupt() {
 				c.Printf("\n")
-				return "", false, ErrInterrupted
+				return "", ErrInterrupted
 			}
 		case l := <-c.lines:
 			if l.err != nil && l.text == "" {
@@ -225,15 +218,15 @@ func (c *Console) AskTimeout(ctx context.Context, question, def string, d time.D
 			}
 			c.mu.Unlock()
 			if v == "" {
-				return def, false, nil
+				return def, nil
 			}
-			return v, false, nil
+			return v, nil
 		}
 	}
 }
 
-// AskSecret asks without echo.
-func (c *Console) AskSecret(question string) (string, error) {
+// AskSecret asks without echo, until ctx ends.
+func (c *Console) AskSecret(ctx context.Context, question string) (string, error) {
 	var saved []*unix.Termios
 	for _, t := range c.ttys {
 		tm, err := unix.IoctlGetTermios(int(t.Fd()), unix.TCGETS)
@@ -255,14 +248,19 @@ func (c *Console) AskSecret(question string) (string, error) {
 	}()
 	c.drain()
 	c.Printf("%s: ", question)
-	for l := range c.lines {
-		if l.err != nil && l.text == "" {
-			continue
+	for {
+		select {
+		case <-ctx.Done():
+			c.Printf("\n")
+			return "", ctx.Err()
+		case l := <-c.lines:
+			if l.err != nil && l.text == "" {
+				continue
+			}
+			c.Printf("\n")
+			return strings.TrimRight(l.text, "\r\n"), nil
 		}
-		c.Printf("\n")
-		return strings.TrimRight(l.text, "\r\n"), nil
 	}
-	return "", errors.New("no console")
 }
 
 // Close closes the consoles.

@@ -22,6 +22,7 @@
  * client alone.
  */
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { cookies } from 'next/headers';
@@ -91,11 +92,7 @@ const PROCESS_START = Date.now() - Math.round(process.uptime() * 1000);
 // One memo per process, not one per bundle: every bundle must agree.
 const MEMO_KEY = Symbol.for('bulwark.sessionLimitsSince');
 
-function memo(): { since: Promise<number> | null } {
-  const g = globalThis as typeof globalThis & { [MEMO_KEY]?: { since: Promise<number> | null } };
-  g[MEMO_KEY] ??= { since: null };
-  return g[MEMO_KEY];
-}
+const memo = () => processState<{ since: Promise<number> | null }>(MEMO_KEY, () => ({ since: null }));
 
 /**
  * The time in the shared store (#1066). Its local layout is today's file in

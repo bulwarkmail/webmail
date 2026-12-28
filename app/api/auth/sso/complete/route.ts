@@ -8,8 +8,8 @@ import {
   hasClientSecret,
 } from '@/lib/oauth/token-exchange';
 import { buildRedeemBundle } from '@/lib/auth/pair-bundle';
-import { isHandoffCodeChallenge, stashHandoff } from '@/lib/auth/handoff-store';
-import { desktopHandoffTarget } from '@/lib/auth/mobile-handoff';
+import { stashHandoff } from '@/lib/auth/handoff-store';
+import { desktopHandoffTarget, isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { writeProviderSignInCookies } from '@/lib/oauth/provider-sign-in-cookies';
 import { dropWebAppSignIn, isWebAppState, parkWebAppSignIn, takeWebAppSignIn } from '@/lib/auth/web-app-handoff';
@@ -155,7 +155,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       typeof pending.mobile_redirect_uri === 'string' ? pending.mobile_redirect_uri : null;
     const mobileState = typeof pending.mobile_state === 'string' ? pending.mobile_state : null;
     const isMobileFlow = Boolean(mobileRedirectUri);
-    const mobileCodeChallenge = isHandoffCodeChallenge(pending.mobile_code_challenge)
+    const mobileCodeChallenge = isMobileCodeChallenge(pending.mobile_code_challenge)
       ? pending.mobile_code_challenge
       : null;
     const remember = pending.remember !== false;

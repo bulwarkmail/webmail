@@ -6,12 +6,12 @@
 
 import type { Email } from '../../jmap/types';
 import type { IJMAPClient } from '../../jmap/client-interface';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { type EmailRestoreBatch, type BatchActionTarget } from '@/stores/email/types';
 import { useSettingsStore } from '@/stores/settings-store';
 import { isArchiveActionEnabled } from '../../archive-gate';
 import { recordUndo, runUndo } from '../../undo-history';
-import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from '../../thread-utils';
+import { KEYWORD_PREFIX, tagKeywords } from '../../thread-utils';
 import { WRITE_RATES } from '../api-method';
 import { readId, readObject, readString, sessionClient, withinRate } from '../host-api-input';
 import { MAX_PLUGIN_MOVES_PER_MINUTE } from '../host-api-mail';
@@ -45,12 +45,12 @@ function readIds(value: unknown, method: string): string[] {
   return [...new Set(value.map((id, i) => readId(id, method, `emailIds[${i}]`)))];
 }
 
-const hasTag = (email: Email, tagId: string) => !!(email.keywords?.[KEYWORD_PREFIX + tagId] || email.keywords?.[KEYWORD_PREFIX_LEGACY + tagId]);
+const hasTag = (email: Email, tagId: string) => tagKeywords(tagId).some((key) => email.keywords?.[key]);
 
 function withTag(email: Email, tagId: string, on: boolean): Email {
   const keywords = { ...email.keywords };
   if (on) keywords[KEYWORD_PREFIX + tagId] = true;
-  else { delete keywords[KEYWORD_PREFIX + tagId]; delete keywords[KEYWORD_PREFIX_LEGACY + tagId]; }
+  else for (const key of tagKeywords(tagId)) delete keywords[key];
   return { ...email, keywords };
 }
 
@@ -68,7 +68,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
   if (action !== 'move' && data.mailboxId !== undefined) throw new Error(`${method}: mailboxId is only for move`);
   if (action !== 'tag' && action !== 'untag' && data.tagId !== undefined) throw new Error(`${method}: tagId is only for tag and untag`);
   const client = sessionClient(method);
-  const store = useEmailStore.getState();
+  const store = frontMailView().getState();
 
   let mailboxId = '';
   if (action === 'move') {
@@ -116,7 +116,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
       : await store.batchMoveToMailbox(client, mailboxId, target);
     if (!ok) return none;
     done = found.length;
-    undo = () => useEmailStore.getState().undoMove(client, batches, []);
+    undo = () => frontMailView().getState().undoMove(client, batches, []);
     label = `${action} ${done}`;
   } else if (action === 'read' || action === 'unread') {
     const read = action === 'read';
@@ -124,7 +124,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
     if (changed.length > 0 && !(await store.batchMarkAsRead(client, read, { emailIds: changed, client }))) return none;
     done = found.length;
     undo = async () => {
-      if (changed.length > 0 && !(await useEmailStore.getState().batchMarkAsRead(client, !read, { emailIds: changed, client }))) {
+      if (changed.length > 0 && !(await frontMailView().getState().batchMarkAsRead(client, !read, { emailIds: changed, client }))) {
         throw new Error('stopped');
       }
     };
@@ -136,7 +136,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
     done = found.length;
     const after = changed.map((e) => withTag(e, tagId, add));
     undo = async () => {
-      if (after.length > 0 && !(await useEmailStore.getState().batchSetTag(client, tagId, !add, { emailIds: after.map((e) => e.id), client, emails: after }))) {
+      if (after.length > 0 && !(await frontMailView().getState().batchSetTag(client, tagId, !add, { emailIds: after.map((e) => e.id), client, emails: after }))) {
         throw new Error('stopped');
       }
     };

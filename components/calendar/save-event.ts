@@ -6,7 +6,7 @@ import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
-import { addToWall, compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
+import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
 import { participantFieldsToSave } from "@/lib/calendar-participants";
 import { changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
@@ -20,6 +20,7 @@ import type { EventDraft } from "@/components/calendar/event-modal";
 import { formEnd, formStart, savedStatusFields, timedFormDuration } from "@/lib/calendar-event-form-values";
 import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 import { blankContactKeywords } from "@/lib/contacts/keywords";
+import { shiftWallClock } from "@/lib/calendar-event-time";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
   return {
@@ -58,7 +59,7 @@ function eventTiming(form: EventDraft) {
       && getEventEndDate(event).getTime() === getEventStartDate(event).getTime();
     const order = compareWall(endWall, startWall);
     if (order < 0 || (order === 0 && !lastedNoTime)) {
-      endWall = addToWall(startWall, eventLengthMs(defaultEventLength));
+      endWall = shiftWallClock(startWall, 0, eventLengthMs(defaultEventLength) / 1000);
     }
     // Exact time in the event's zone, not the browser's.
     duration = timedFormDuration(startWall, endWall, timeZone, event?.duration);
@@ -187,6 +188,7 @@ function applyRecurrenceAndAlerts(form: EventDraft, data: Partial<CalendarEvent>
     && !sameRecurrenceRules(event.recurrenceRules, data.recurrenceRules === undefined ? event.recurrenceRules : data.recurrenceRules);
 }
 
+/** Resolves with the meeting link a plugin put in, or null when none did. */
 async function applyFormPlugins(
   form: EventDraft, data: Partial<CalendarEvent>, startStr: string, effectiveAttendees: EditorAttendee[],
 ) {
@@ -219,7 +221,9 @@ async function applyFormPlugins(
     } else {
       delete data.virtualLocations;
     }
+    return pluginPatch.virtualLocation.trim();
   }
+  return null;
 }
 
 async function applyAttachments(form: EventDraft, data: Partial<CalendarEvent>) {
@@ -251,7 +255,8 @@ export async function saveEvent(form: EventDraft) {
   const { event, onSave, currentUserEmails } = form.props;
   const { t } = form.display;
   const { userIsOrganizer, resolveContactName } = form.permissions;
-  const { title, description, location } = form.when;
+  const { title, description, location, virtualLocation, setVirtualLocation } = form.when;
+  const { series, closeSaved } = form.discard;
   const {
     isSaving, setIsSaving, savingRef, initialAttendees, attendees, sendInvitations, organizerOnBehalf,
     participantInputRef,
@@ -306,7 +311,19 @@ export async function saveEvent(form: EventDraft) {
   savingRef.current = true;
   setIsSaving(true);
   try {
-    await applyFormPlugins(form, data, startStr, effectiveAttendees);
+    const pluginLink = await applyFormPlugins(form, data, startStr, effectiveAttendees);
+    if (series.repeats && !series.scoped) {
+      // A link a plugin puts in as it saves is a change like a typed one: the form
+      // takes it, and asks which occurrences get it.
+      if (pluginLink !== null && pluginLink !== virtualLocation.trim()) {
+        setVirtualLocation(pluginLink);
+        return;
+      }
+      if (!series.seriesWide) {
+        closeSaved();
+        return;
+      }
+    }
 
     const shouldSendScheduling = userIsOrganizer && effectiveAttendees.length > 0 && sendInvitations;
     // Invitations are mail too: newly invited people outside the
@@ -325,7 +342,7 @@ export async function saveEvent(form: EventDraft) {
       ruleChanged,
       ...(timeZoneChanged ? { timeZoneChanged } : {}),
       ...(organizerOnBehalf ? { organizer: organizerOnBehalf } : {}),
-    });
+    }, series.repeats ? series.scope : undefined);
   } finally {
     savingRef.current = false;
     setIsSaving(false);

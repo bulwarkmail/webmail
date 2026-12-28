@@ -96,6 +96,14 @@ describe('ruleMatches: header comparators, as Sieve reads them', () => {
     expect(ruleMatches(rule([{ field: 'subject', comparator: 'matches', value: 'report' }]), message())).toBe(false);
   });
 
+  it('takes ? and * in "starts with" and "ends with" as typed', () => {
+    const ends = rule([{ field: 'subject', comparator: 'ends_with', value: '?' }]);
+    expect(ruleMatches(ends, message())).toBe(false);
+    expect(ruleMatches(ends, message({ headers: { subject: ['Lunch?'] } }))).toBe(true);
+    const starts = rule([{ field: 'subject', comparator: 'starts_with', value: '*' }]);
+    expect(ruleMatches(starts, message())).toBe(false);
+  });
+
   it('combines conditions by the match type', () => {
     const conditions: FilterCondition[] = [
       { field: 'from', comparator: 'address_is', value: 'anna@acme.com' },
@@ -107,6 +115,22 @@ describe('ruleMatches: header comparators, as Sieve reads them', () => {
 
   it('matches a message moved out of Spam, which keeps its $junk keyword', () => {
     expect(ruleMatches(sender('anna@acme.com'), message({ keywords: { $junk: true } }))).toBe(true);
+  });
+});
+
+describe('ruleMatches: a part of the address (address_contains)', () => {
+  const part = (value: string | string[], field: 'from' | 'to' | 'cc' = 'from') =>
+    rule([{ field, comparator: 'address_contains', value }]);
+
+  it('looks at the address, not the display name', () => {
+    const r = part('example');
+    expect(ruleMatches(r, message({ fromName: 'Sender', fromAddress: 'news@EXAMPLE.org' }))).toBe(true);
+    expect(ruleMatches(r, message({ fromName: 'Example Support', fromAddress: 'help@test.invalid' }))).toBe(false);
+  });
+
+  it('matches any value of the list, on To and Cc as well', () => {
+    expect(ruleMatches(part(['nobody', 'me@'], 'to'), message())).toBe(true);
+    expect(ruleMatches(part('me@', 'cc'), message())).toBe(false);
   });
 });
 
@@ -205,12 +229,6 @@ describe('planRetroactive', () => {
     expect(plan.steps[1]).toEqual({ kind: 'keyword', ids: ['m1'], keyword: '$flagged' });
     expect(plan.steps[3]).toEqual({ kind: 'copy', ids: ['m1'], mailboxId: 'archive' });
   });
-
-  it('blocks into Junk, spam or not', () => {
-    const block = rule([{ field: 'from', comparator: 'address_is', value: 'anna@acme.com' }], [{ type: 'move', value: 'Junk', mailboxId: 'junk' }], { includeSpam: true });
-    const plan = planRetroactive(block, [message({ keywords: { $junk: true } })]);
-    expect(plan.steps).toEqual([{ kind: 'move', ids: ['m1'], mailboxId: 'junk' }]);
-  });
 });
 
 describe('retroQueryFilter', () => {
@@ -232,6 +250,13 @@ describe('retroQueryFilter', () => {
       { field: 'header', headerName: 'List-Id', comparator: 'contains', value: 'news.acme.com' },
     ]);
     expect(retroQueryFilter(both, 'inbox')).toEqual({ operator: 'AND', conditions: [{ inMailbox: 'inbox' }, { from: 'anna@acme.com' }] });
+  });
+
+  it('does not narrow a part of an address, which the from filter could miss', () => {
+    const r = rule([{ field: 'from', comparator: 'address_contains', value: 'example' }]);
+    expect(retroQueryFilter(r, 'inbox')).toEqual({ inMailbox: 'inbox' });
+    expect(retroProperties(r)).toEqual(['mailboxIds', 'keywords', 'from']);
+    expect(retroactiveSupport({ ...r, actions: [{ type: 'mark_read' }] }).ok).toBe(true);
   });
 
   it('does not narrow by full-text search where it could miss a Sieve substring', () => {

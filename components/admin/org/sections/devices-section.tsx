@@ -20,7 +20,7 @@ interface DeviceField {
   description: string;
 }
 
-export const DEVICE_FIELDS: DeviceField[] = [
+const DEVICE_FIELDS: DeviceField[] = [
   { key: 'noDownloads', label: 'no_downloads', description: 'no_downloads_description' },
   { key: 'noExport', label: 'no_export', description: 'no_export_description' },
   { key: 'noPrint', label: 'no_print', description: 'no_print_description' },

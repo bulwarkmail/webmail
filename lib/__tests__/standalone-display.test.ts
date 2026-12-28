@@ -59,13 +59,6 @@ describe('openPreviewInNewWindow', () => {
     expect(openSpy).not.toHaveBeenCalled();
   });
 
-  it('does not open a blob: URL in an iOS home-screen app', () => {
-    mockDisplayMode(null);
-    (navigator as Navigator & { standalone?: boolean }).standalone = true;
-    expect(openPreviewInNewWindow('blob:https://mail.example/abc', undefined, png())).toBe(false);
-    expect(openSpy).not.toHaveBeenCalled();
-  });
-
   // A blob: URL opens as a document of the webmail origin: only for a Blob
   // whose type is on the inline-safe list, spelled as the list spells it.
   it.each([

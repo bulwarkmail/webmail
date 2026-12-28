@@ -3,7 +3,7 @@ import { changeAdminPassword, isAdminPasswordConflict } from '@/lib/admin/passwo
 import { adminSessionOpener, requireAdminAuth, getAdminDeviceId, getClientIP, setAdminSessionCookie } from '@/lib/admin/session';
 import { claimBlockedAuditLine, reservePasswordTry } from '@/lib/admin/rate-limit';
 import { auditLog } from '@/lib/admin/audit';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (isAdminPasswordConflict(error)) return NextResponse.json({ error: error.message }, { status: 409 });
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Admin change password error', error);
   }

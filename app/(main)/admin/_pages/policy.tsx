@@ -1,9 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { iconForName } from '@/components/icons/named';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
 import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
@@ -11,6 +12,7 @@ import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_SIDEBAR_APP_ID_PREFIX, MAX_DEFAULT_SIDEBAR_APPS } from '@/lib/sidebar-apps';
 import { generateUUID } from '@/lib/uuid';
+import { parseHttpUrl } from '@/lib/http-url';
 import { cn } from '@/lib/cn';
 import {
   DEFAULT_RELAY_BASE_URL,
@@ -81,18 +83,8 @@ const FEATURE_GATE_TEXT: Partial<Record<keyof FeatureGates, { label: string; des
   structuredMailEnabled: { label: 'feature_structured_mail', description: 'feature_structured_mail_description' },
 };
 
-const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';
+const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
-
-/** Mirrors the sanitizer's URL rule so the admin sees the drop before saving. */
-function isValidDefaultAppUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw.trim());
-    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && !!parsed.host;
-  } catch {
-    return false;
-  }
-}
 
 export function PolicyPage() {
   const nav = useAdminNavText();
@@ -111,7 +103,7 @@ export function PolicyPage() {
     ...Object.fromEntries(Object.entries(FEATURE_GATE_TEXT).map(([key, gate]) => [key, t(gate!.label)])),
     subAddressingEnabled: subAddressing.label,
   };
-  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft();
+  const { policy, setPolicy, savedPolicy, loadPolicy, loadFailed, savePolicy } = usePolicyDraft();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
@@ -128,31 +120,40 @@ export function PolicyPage() {
   function setFeature(key: keyof FeatureGates, value: boolean | undefined) {
     setPolicy(prev => withFeatureAt(prev, scopeId, key, value));
     setDirty(true);
-    setMessage(null);
   }
 
+  // The default relay whose address was emptied to type another one.
+  const emptiedDefaultRelay = useRef<number | null>(null);
+
   function setPushRelayUrl(value: string) {
+    emptiedDefaultRelay.current = null;
     setPolicy(prev => ({ ...prev, pushRelayUrl: value }));
     setDirty(true);
-    setMessage(null);
   }
 
   function updatePushRelay(index: number, patch: Partial<PushRelayOption>) {
+    const defaultUrl = normalizeRelayUrl(policy.pushRelayUrl);
+    const isDefault = defaultUrl
+      ? (policy.pushRelays ?? []).findIndex((relay) => normalizeRelayUrl(relay.url) === defaultUrl) === index
+      : emptiedDefaultRelay.current === index;
+    // The default is stored as an address, so it follows the relay's.
+    const movedDefault = isDefault && patch.url !== undefined ? normalizeRelayUrl(patch.url) : null;
+    if (movedDefault !== null) emptiedDefaultRelay.current = movedDefault ? null : index;
     setPolicy(prev => ({
       ...prev,
       pushRelays: (prev.pushRelays ?? []).map((relay, i) => (i === index ? { ...relay, ...patch } : relay)),
+      ...(movedDefault !== null ? { pushRelayUrl: movedDefault } : {}),
     }));
     setDirty(true);
-    setMessage(null);
   }
 
   function addPushRelay() {
     setPolicy(prev => ({ ...prev, pushRelays: [...(prev.pushRelays ?? []), { label: '', url: '' }] }));
     setDirty(true);
-    setMessage(null);
   }
 
   function removePushRelay(index: number) {
+    emptiedDefaultRelay.current = null;
     setPolicy(prev => {
       const remaining = (prev.pushRelays ?? []).filter((_, i) => i !== index);
       const removedUrl = normalizeRelayUrl((prev.pushRelays ?? [])[index]?.url);
@@ -162,33 +163,28 @@ export function PolicyPage() {
       return { ...prev, pushRelays: remaining, pushRelayUrl };
     });
     setDirty(true);
-    setMessage(null);
   }
 
   function togglePushRelayLocked() {
     setPolicy(prev => ({ ...prev, pushRelayUrlLocked: !prev.pushRelayUrlLocked }));
     setDirty(true);
-    setMessage(null);
   }
 
   function toggleDirectorySameDomain() {
     setPolicy(prev => ({ ...prev, directorySameDomainOnly: !prev.directorySameDomainOnly }));
     setDirty(true);
-    setMessage(null);
   }
 
   function setDirectoryHiddenLocalparts(value: string) {
     // Kept as typed; saving trims, lowercases and drops the empty entries.
     setPolicy(prev => ({ ...prev, directoryHiddenLocalparts: value.split(',') }));
     setDirty(true);
-    setMessage(null);
   }
 
   /** The default apps of Everyone or the picked scope; a scope's own list replaces Everyone's (#1806). */
   function changeDefaultApps(change: (apps: AdminSidebarApp[]) => AdminSidebarApp[] | undefined) {
     setPolicy(prev => withSidebarAppsAt(prev, scopeId, change(sidebarAppsAt(prev, scopeId).value)));
     setDirty(true);
-    setMessage(null);
   }
 
   function updateDefaultApp(index: number, patch: Partial<AdminSidebarApp>) {
@@ -228,18 +224,16 @@ export function PolicyPage() {
   function changePolicy(change: (prev: SettingsPolicy) => SettingsPolicy) {
     setPolicy(change);
     setDirty(true);
-    setMessage(null);
   }
 
   function discard() {
+    emptiedDefaultRelay.current = null;
     setPolicy(savedPolicy);
     setDirty(false);
-    setMessage(null);
   }
 
   async function handleSave() {
     setSaving(true);
-    setMessage(null);
 
     const error = await savePolicy(tOrg('save_failed'));
     if (error) {
@@ -260,13 +254,15 @@ export function PolicyPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('policy')} description={nav.description('policy')} />
+      <AdminPageHeader title={nav.page('policy')} />
 
 
       {loading ? (
         <AdminBodySkeleton status={tOrg('loading')} />
+      ) : loadFailed ? (
+        <PolicyLoadFailed onRetry={() => void loadPolicy()} />
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-8">
           <SectionNav />
 
           <SettingsSection
@@ -491,7 +487,7 @@ export function PolicyPage() {
 
             {defaultSidebarApps.map((app, index) => {
               const AppIcon = iconForName(app.icon);
-              const urlInvalid = app.url.trim().length > 0 && !isValidDefaultAppUrl(app.url);
+              const urlInvalid = app.url.trim().length > 0 && parseHttpUrl(app.url.trim()) === null;
               return (
                 <div key={app.id} className={cn(cardClass, 'space-y-2')}>
                   <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-12">
@@ -524,7 +520,7 @@ export function PolicyPage() {
                         className={cn(inputClass, 'w-full', urlInvalid && 'border-destructive')}
                       />
                       {urlInvalid && (
-                        <p className="mt-1 text-[0.6875rem] text-destructive">{tApps('url_invalid')}</p>
+                        <p className="mt-1 text-2xs text-destructive">{tApps('url_invalid')}</p>
                       )}
                     </div>
                     <div className="sm:col-span-3">
@@ -552,7 +548,7 @@ export function PolicyPage() {
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground"
                           title={AppIcon ? app.icon : t('apps_icon_unknown', { icon: 'Globe' })}
                         >
-                          {AppIcon ? <AppIcon className="h-4 w-4" /> : <span className="text-[0.625rem]">?</span>}
+                          {AppIcon ? <AppIcon className="h-4 w-4" /> : <span className="text-3xs">?</span>}
                         </span>
                       </div>
                     </div>

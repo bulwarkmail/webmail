@@ -2,22 +2,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// globals.css already mirrors chevron and arrow icons under [dir=rtl]. An
+// globals.css already mirrors chevron, arrow and panel icons under [dir=rtl]. An
 // extra rtl:rotate-180 or rtl:-scale-x-100 on top cancels that out, and the
-// icon points the left-to-right way again (R11). Checked in the shell's own
-// folders.
+// icon points the left-to-right way again (R11).
 
-const ROOTS = [
-  'components/layout',
-  'components/plugins',
-  'components/tour',
-  'components/notifications',
-  'components/command-palette',
-  'components/global-search',
-  'components/auth',
-  'components/error',
-  'app/(main)/[locale]/login',
-];
+const ROOTS = ['components', 'app'];
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -34,7 +23,7 @@ describe('directional icons in right-to-left languages', () => {
       readFileSync(file, 'utf8')
         .split('\n')
         .map((line, i) => ({ line, at: `${file}:${i + 1}` }))
-        .filter(({ line }) => /<(Chevron|Arrow)\w*[^>]*\brtl:(rotate-180|-scale-x-100)/.test(line))
+        .filter(({ line }) => /<(Chevron|Arrow|Panel|Icon)\w*[^>]*\brtl:(rotate-180|-scale-x-100)/.test(line))
         .map(({ at }) => at),
     );
     expect(offenders).toEqual([]);

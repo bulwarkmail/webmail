@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // The organisation's maximum session length (policy.json
 // organisation.session.maxHours) also holds on the routes that take the
@@ -36,14 +37,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 
 let jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
 const USER = 'user@example.org';

@@ -39,8 +39,3 @@ export function quickReplyBoxFor(key: string): QuickReplyBox | null {
   }
   return found;
 }
-
-/** For tests. */
-export function resetQuickReplyBoxes(): void {
-  boxes.clear();
-}

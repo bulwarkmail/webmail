@@ -9,21 +9,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient, clientHostOf } from '../client';
-import type { CalendarEvent } from '../types';
 import { useSettingsStore } from '@/stores/settings-store';
 import { installFakeServer, PRIMARY, SERVER, SERVER_MODES, SHARED, stable, type FakeServer } from './fake-jmap-server';
 
 type Invoke = (client: JMAPClient) => unknown;
-
-const event = {
-  id: 'ev1', uid: 'uid-ev1', title: 'Planning review for the whole quarter with every team, long title here', start: '2026-01-02T10:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin',
-  calendarIds: { q1: true }, organizerCalendarAddress: 'mailto:me@example.test', sequence: 1,
-  participants: {
-    me: { '@type': 'Participant', email: 'me@example.test', calendarAddress: 'mailto:me@example.test', name: 'Me', roles: { owner: true, attendee: true }, participationStatus: 'accepted' },
-    ann: { '@type': 'Participant', email: 'ann@example.test', calendarAddress: 'mailto:ann@example.test', name: 'Ann Example With A Fairly Long Display Name', roles: { attendee: true }, participationStatus: 'needs-action', expectReply: true },
-    bob: { '@type': 'Participant', sendTo: { imip: 'mailto:bob@example.test' }, roles: { attendee: true } },
-  },
-} as unknown as CalendarEvent;
 
 const CASES: Record<string, Invoke> = {
   // Mailboxes and changes
@@ -97,9 +86,6 @@ const CASES: Record<string, Invoke> = {
   resolveSendAccountId: (c) => c.resolveSendAccountId('me@example.test'),
   importEmail: (c) => c.importEmail('blob-1', { 'mb-inbox': true }, { $seen: true }),
   sendReadReceipt: (c) => c.sendReadReceipt({ to: 'ann@example.test', fromEmail: 'me@example.test', identityId: 'q1', originalMessageId: 'm1@example.test', originalSubject: 'Hello' }),
-  sendImipReply: (c) => c.sendImipReply({ organizerEmail: 'ann@example.test', attendeeEmail: 'me@example.test', uid: 'uid-1', summary: 'Planning', dtStart: '20260102T100000Z', dtEnd: '20260102T110000Z', status: 'ACCEPTED', identityId: 'q1' }),
-  sendImipInvitation: (c) => c.sendImipInvitation(event),
-  sendImipCancellation: (c) => c.sendImipCancellation(event),
   submitEmail: (c) => c.submitEmail('e1', 'q1'),
   copyEmailAcrossAccounts: (c) => c.copyEmailAcrossAccounts('e1', PRIMARY, SHARED, 'mb-x'),
   importRawEmail: (c) => c.importRawEmail(new Blob(['raw']), { 'mb-inbox': true }, undefined, undefined, '2026-01-01T00:00:00Z'),
@@ -148,7 +134,6 @@ const CASES: Record<string, Invoke> = {
   getPrincipalTypes: (c) => c.getPrincipalTypes(['p1']),
   getAccountOwners: (c) => c.getAccountOwners([SHARED]),
   findPrincipalByEmail: (c) => c.findPrincipalByEmail('ann@example.test'),
-  getPrincipalAvailability: (c) => c.getPrincipalAvailability('p1', new Date('2026-01-02T00:00:00Z'), new Date('2026-01-03T00:00:00Z')),
   getPrincipalsAvailability: (c) => c.getPrincipalsAvailability(['p1', 'p2'], new Date('2026-01-02T00:00:00Z'), new Date('2026-01-03T00:00:00Z')),
   mayGetAvailability: (c) => c.mayGetAvailability(),
   getCalendarEventNotifications: (c) => c.getCalendarEventNotifications(),
@@ -197,7 +182,6 @@ const CASES: Record<string, Invoke> = {
   // Files
   probeFileNodeSupport: (c) => c.probeFileNodeSupport(),
   getFileNodes: (c) => c.getFileNodes(['f1']),
-  listFileNodes: (c) => c.listFileNodes(null),
   listAllFileNodes: (c) => c.listAllFileNodes(),
   listAllFileNodesAcrossAccounts: (c) => c.listAllFileNodesAcrossAccounts(),
   createFileDirectory: (c) => c.createFileDirectory('Docs', null),

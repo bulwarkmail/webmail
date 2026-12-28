@@ -1,5 +1,5 @@
-// lib/app-lock/vault.ts as it was before X-Wing (f801941e84), unchanged but for its import paths:
-// what an older build does with this build's vault and rows. Kept until no build from before X-Wing
+// lib/app-lock/vault.ts as it was before X-Wing (f801941e84), with its import paths changed and only the parts
+// the tests call: what an older build does with this build's vault and rows. Kept until no build from before X-Wing
 // is in use, together with the P-256 key in every vault (see `sealing` in lib/app-lock/vault.ts).
 /**
  * What app lock keeps on disk, in its own IndexedDB database: the lock key wrapped
@@ -24,7 +24,7 @@ import { VAULT_DB } from '../../state';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { shellControls, shellHasWrap, shellUnwrapCall, shellWrapCall } from '../../shell';
 import { sealFor, createSessionOpener, type SealedAnswer } from '@/scripts/perf-guard/fixtures/sealed-before-xwing';
-import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from '../../crypto';
+import { bitsFromPin, keyFromPin, keyFromPinStep, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from '../../crypto';
 
 export { VAULT_DB };
 const DB_VERSION = 1;
@@ -315,66 +315,6 @@ export async function clearVaultPrevious(): Promise<void> {
   await writeRecord(rest);
 }
 
-/** The passkey's way in. `prfOutput` is what the authenticator gave for `salt`. */
-export async function addVaultPrf(raw: Uint8Array, credentialId: Uint8Array, salt: Uint8Array, prfOutput: ArrayBuffer | Uint8Array): Promise<void> {
-  const vault = await readVault();
-  if (!vault) throw new Error('The app lock is not set up');
-  await writeRecord({ ...vault, prf: { credentialId, salt, ...(await seal(await keyFromPrf(prfOutput), raw)) } });
-}
-
-export async function removeVaultPrf(): Promise<void> {
-  const vault = await readVault();
-  if (!vault?.prf) return;
-  const { prf: _gone, ...rest } = vault;
-  await writeRecord(rest);
-}
-
-export async function openVaultWithPrf(prfOutput: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
-  const vault = await readVault();
-  if (!vault?.prf) throw new WrongPinError();
-  return open(await keyFromPrf(prfOutput), vault.prf);
-}
-
-/**
- * Windows Hello's way in. `signature` is what the key credential gave for main's challenge with
- * this salt. The lock key goes under a key from it, and through main's safeStorage as the PIN's does.
- */
-export async function addVaultHello(raw: Uint8Array, salt: Uint8Array, signature: Uint8Array): Promise<void> {
-  const vault = await readVault();
-  if (!vault) throw new Error('The app lock is not set up');
-  const sealed = await seal(await keyFromHello(signature, salt), raw);
-  await writeRecord({ ...vault, hello: { salt, iv: sealed.iv, ...(await throughShell(sealed.data)) } });
-}
-
-export async function removeVaultHello(): Promise<void> {
-  const vault = await readVault();
-  if (!vault?.hello) return;
-  const { hello: _gone, ...rest } = vault;
-  await writeRecord(rest);
-}
-
-/** Throws when the signature isn't the one the wrap was made with. Costs no PIN try. */
-export async function openVaultWithHello(signature: Uint8Array): Promise<Uint8Array> {
-  const vault = await readVault();
-  if (!vault?.hello) throw new WrongPinError();
-  const data = await outOfShell(vault.hello);
-  return open(await keyFromHello(signature, vault.hello.salt), { iv: vault.hello.iv, data });
-}
-
-/** Deleted at sign-out and when the lock goes off. The store's keys can't depend on it then. */
-export async function deleteVault(): Promise<void> {
-  await new Promise<void>((resolve) => {
-    try {
-      const request = indexedDB.deleteDatabase(VAULT_DB);
-      request.onsuccess = () => resolve();
-      request.onerror = () => resolve();
-      request.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
-}
-
 // ---- Drafts a locking window couldn't save ----
 
 interface SealedRow {
@@ -468,19 +408,4 @@ export async function openSealedLocal(lockKey: CryptoKey): Promise<Array<[string
   }
   await deleteSealedRows(rows);
   return out;
-}
-
-export async function countSealed(): Promise<number> {
-  if (!(await vaultExists())) return 0;
-  return (await sealedRows()).length;
-}
-
-/** A wipe: sealed text can't be told apart by account, and a device told to remove it keeps none. */
-export async function clearSealed(): Promise<void> {
-  if (!(await vaultExists())) return;
-  await withDb(async (db) => {
-    const tx = db.transaction(SEALED, 'readwrite');
-    tx.objectStore(SEALED).clear();
-    await done(tx);
-  });
 }

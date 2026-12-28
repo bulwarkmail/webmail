@@ -27,7 +27,7 @@ const MAX_DATE = 40;
 /** JMAP ids are at most 255 octets (RFC 8620 §1.2). */
 const MAX_ID = 255;
 
-function text(value: unknown, max: number): string {
+export function text(value: unknown, max: number): string {
   if (typeof value !== 'string') return '';
   const flat = value.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;

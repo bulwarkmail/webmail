@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Calendar, CalendarTask } from '@/lib/jmap/types';
+import type { CalendarTask } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -10,13 +10,7 @@ import { useTaskStore } from '@/stores/task-store';
 // #1698: Tasks as an app of their own (/tasks), and the calendar without its
 // Tasks view while that option is on.
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => false,
-  useIsDesktop: () => true,
-  useIsFullDesktop: () => true,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => router,
@@ -34,18 +28,10 @@ vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmai
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';
+import { calendars } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
 
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
-const calendars = [{
-  id: 'cal', name: 'Personal', color: '#123456', isDefault: true, sortOrder: 0, description: null,
-  isSubscribed: true, isVisible: true, includeInAvailability: 'all', defaultAlertsWithTime: null,
-  defaultAlertsWithoutTime: null, timeZone: null, shareWith: null, myRights: RIGHTS,
-}] as unknown as Calendar[];
 const task = (id: string, title: string, extra: Partial<CalendarTask> = {}) => ({
   id, '@type': 'Task', title, progress: 'needs-action', calendarIds: { cal: true }, ...extra,
 }) as unknown as CalendarTask;
@@ -108,6 +94,18 @@ describe('the Tasks app', () => {
     expect(screen.getByText('File the expenses')).toBeInTheDocument();
   });
 
+  it('the space below the tasks and the sidebar offer a new task and the filters', () => {
+    render(<CalendarApp surface="tasks" />);
+    fireEvent.contextMenu(screen.getByText('Water the plants').closest('[data-menu-row]')!.parentElement!, { clientX: 5, clientY: 500 });
+    expect(screen.getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual(['tasks.filter_all', 'tasks.filter_pending', 'tasks.filter_overdue', 'tasks.filter_completed']);
+    expect(screen.getByRole('menuitemradio', { name: 'tasks.filter_all' })).toBeChecked();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'tasks.filter_completed' }));
+    expect(useTaskStore.getState().filter).toBe('completed');
+    fireEvent.contextMenu(screen.getByTestId('tasks-sidebar-filters'), { clientX: 5, clientY: 5 });
+    fireEvent.click(screen.getByTestId('place-create'));
+    expect(screen.getByRole('textbox', { name: 'tasks.title_placeholder' })).toBeInTheDocument();
+  });
+
   it('makes a task with N', () => {
     render(<CalendarApp surface="tasks" />);
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
@@ -118,6 +116,23 @@ describe('the Tasks app', () => {
     useSettingsStore.setState({ enableCalendarTasks: false });
     render(<CalendarApp surface="tasks" />);
     expect(router.replace).toHaveBeenCalledWith('/calendar');
+  });
+});
+
+describe('the calendar\'s right-click menus', () => {
+  it('a day of the small month has the menu of its cell, on that day', () => {
+    render(<CalendarApp />);
+    fireEvent.contextMenu(document.querySelector('[data-mini-day]')!, { clientX: 5, clientY: 5 });
+    expect(screen.getAllByRole('menuitem').map((item) => item.querySelector('[data-menu-label]')?.textContent)).toEqual(['events.new_event', 'events.new_all_day_event', 'events.new_task', 'events.go_to_today']);
+  });
+
+  it('a task on its day has the task menu', () => {
+    const toggleTaskComplete = vi.fn().mockResolvedValue(undefined);
+    useTaskStore.setState({ tasks: [task('t9', 'Renew the passport', { due: '2026-10-13T00:00:00', showWithoutTime: true })], toggleTaskComplete } as never);
+    render(<CalendarApp />);
+    fireEvent.contextMenu(screen.getAllByText('Renew the passport')[0], { clientX: 5, clientY: 5 });
+    fireEvent.click(screen.getByTestId('task-menu-toggle'));
+    expect(toggleTaskComplete.mock.calls[0][1]).toMatchObject({ id: 't9' });
   });
 });
 

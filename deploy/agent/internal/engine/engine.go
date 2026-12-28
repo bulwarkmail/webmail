@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -81,6 +82,8 @@ func (p HTTPProber) BuildID(ctx context.Context, port int) (string, error) {
 type ImageVerifier interface {
 	ResolveDigest(ctx context.Context, ref string) (string, error)
 	ImageProvenance(ctx context.Context, repo, digest string, id verify.Identity) (verify.Provenance, error)
+	// ImageVersion is the version an image says it is, unverified.
+	ImageVersion(ctx context.Context, repo, digest string) (string, error)
 }
 
 // Disk reports free space.
@@ -140,6 +143,8 @@ type Engine struct {
 	Disk     Disk
 	State    *state.Store
 	Backups  *backup.Store
+	// ProxyProbe replaces the mail proxy's health check in tests.
+	ProxyProbe func(ctx context.Context) bool
 	// Changed is called after every state change, to refresh status.json.
 	Changed func()
 	// Progress is called with the agent state while a run is busy.
@@ -225,7 +230,7 @@ func (e *Engine) Spec(slot string, img state.Image) docker.RunSpec {
 	if img.Commit != "" {
 		labels[docker.LabelCommit] = img.Commit
 	}
-	return docker.RunSpec{
+	spec := docker.RunSpec{
 		Name:     Container(slot),
 		Image:    img.Ref(),
 		HostPort: Port(slot),
@@ -239,6 +244,8 @@ func (e *Engine) Spec(slot string, img state.Image) docker.RunSpec {
 		Labels:      labels,
 		StopTimeout: e.Cfg.StopTimeout,
 	}
+	e.webmailProxyParts(&spec)
+	return spec
 }
 
 func version(d *state.Deployment) string {
@@ -275,11 +282,11 @@ func (e *Engine) finish(rl *runlog.Log, run control.Run, result string, reason e
 		r := run
 		s.Last = &r
 	})
-	e.AppendHistory(run)
+	AppendHistoryTo(e.Paths, run)
 	return run
 }
 
-// History is the last 50 runs, newest first.
+// historyKeep is how many runs history.json holds.
 const historyKeep = 50
 
 // ReadHistory returns the stored history.
@@ -293,10 +300,7 @@ func ReadHistory(p layout.Paths) []control.Run {
 	return h
 }
 
-// AppendHistory adds run to history.json, newest first.
-func (e *Engine) AppendHistory(run control.Run) { AppendHistoryTo(e.Paths, run) }
-
-// AppendHistoryTo adds run to the history below p.
+// AppendHistoryTo adds run to the history below p, newest first.
 func AppendHistoryTo(p layout.Paths, run control.Run) {
 	h := ReadHistory(p)
 	h = append([]control.Run{run}, h...)
@@ -406,8 +410,9 @@ func (e *Engine) checkNotOlder(ctx context.Context, cur *state.Deployment, to ve
 		if err == nil {
 			from = p
 		} else if from.SignedAt.IsZero() {
-			rl.Printf("note: could not read when the running %s was signed, so its age is not compared: %v", cur.Version, err)
-			return nil
+			// Not known to be newer: it waits, and Plan tries again.
+			return codes.Wrap(codes.AttestationUnavailable, fmt.Errorf("could not read when the running %s was signed, so this beta build could be an older one; "+
+				"`sudo bulwark update --version %s --force` installs it anyway: %w", cur.Version, SkipKey(state.Image{Channel: "beta", Commit: to.Commit}), err))
 		}
 	}
 	if !to.SignedAt.Before(from.SignedAt) || to.Commit != "" && to.Commit == from.Commit {
@@ -591,6 +596,10 @@ func (e *Engine) watch(ctx context.Context, name string, port int, switchedAt ti
 	return nil
 }
 
+// setupToken is the token of the first-run setup page as the webmail prints
+// it at the start, in plain and in JSON log lines.
+var setupToken = regexp.MustCompile(`(?i)(token[\\"']*\s*[:=]\s*[\\"']*)[0-9a-f]{16,}`)
+
 func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 	out, err := e.Docker.Logs(ctx, name, 60)
 	if err != nil && out == "" {
@@ -598,7 +607,7 @@ func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 	}
 	rl.Printf("last lines of %s:", name)
 	for _, l := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
-		rl.Printf("  | %s", l)
+		rl.Printf("  | %s", setupToken.ReplaceAllString(plain.Line(l), "${1}(left out)"))
 	}
 }
 
@@ -699,7 +708,7 @@ func (e *Engine) ensureRunning(ctx context.Context, d *state.Deployment, rl Prin
 		rl.Printf("%s runs another image, creating it again", name)
 		e.Docker.Remove(ctx, name)
 		fallthrough
-	case !c.Exists || c.Labels[docker.LabelDigest] != d.Digest:
+	case !c.Exists:
 		if err := e.Docker.Run(ctx, e.Spec(d.Slot, d.Image)); err != nil {
 			rl.Printf("warning: start %s again: %v", name, err)
 		} else {

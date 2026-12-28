@@ -8,15 +8,14 @@
 import { useSyncExternalStore } from 'react';
 import { getDesktopBridge } from './bridge';
 import { getDesktopPolicy, onDesktopPolicyChange } from './policy';
-import type { PolicySnapshot } from './policy-schema';
 import type { DesktopRecentFile } from './types';
 
 /** The shell's limit for one file, the same as for a file from "Open with" (HANDOFF_MAX_BYTES). */
 export const RECENT_FILE_MAX_BYTES = 100 * 1024 * 1024;
 
 /** The shell has the list and the RecentFilesInAttach policy doesn't hide it. */
-export function recentFilesOffered(policy: PolicySnapshot = getDesktopPolicy()): boolean {
-  return !!getDesktopBridge()?.recentFiles && policy.RecentFilesInAttach?.value !== false;
+export function recentFilesOffered(): boolean {
+  return !!getDesktopBridge()?.recentFiles && getDesktopPolicy().RecentFilesInAttach?.value !== false;
 }
 
 /** recentFilesOffered, live. False in the server's render, so the first render in the page matches it. */
@@ -34,6 +33,35 @@ export async function listRecentFiles(): Promise<DesktopRecentFile[]> {
   } catch {
     return [];
   }
+}
+
+/** The user's yes to the list is stored in the shell and can be taken back. False in a browser and an older shell. */
+export async function recentFilesAccessStored(): Promise<boolean> {
+  const bridge = getDesktopBridge()?.recentFiles;
+  if (!bridge?.accessState || !bridge.revokeAccess) return false;
+  try {
+    return (await bridge.accessState()) === 'stored';
+  } catch {
+    return false;
+  }
+}
+
+const revokedListeners = new Set<() => void>();
+
+/** The permission was taken back: a list still on the screen goes. */
+export function onRecentFilesRevoked(listener: () => void): () => void {
+  revokedListeners.add(listener);
+  return () => {
+    revokedListeners.delete(listener);
+  };
+}
+
+/** Rejects when the shell couldn't take the permission back. */
+export async function revokeRecentFilesAccess(): Promise<void> {
+  const bridge = getDesktopBridge()?.recentFiles;
+  if (!bridge?.revokeAccess) throw new Error('This desktop app has no permission to take back');
+  await bridge.revokeAccess();
+  for (const listener of [...revokedListeners]) listener();
 }
 
 export type RecentFileAttach =

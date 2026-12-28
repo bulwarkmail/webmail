@@ -31,7 +31,7 @@ vi.mock('@/stores/toast-store', async (importOriginal) => ({
   toast: { ...toasts, info: vi.fn(), dismiss: vi.fn(), update: vi.fn() },
 }));
 
-const { useTeamActions, TeamAssignDialogHost, TeamAssigneeLine, resetAssignRequest } = await import('../team-actions');
+const { useTeamActions, TeamAssignDialogHost, TeamAssigneeLine } = await import('../team-actions');
 const { EmailHoverActions } = await import('@/components/email/email-hover-actions');
 const { useEmailStore } = await import('@/stores/email-store');
 
@@ -43,7 +43,6 @@ const keys = (entries: Array<{ kind: string; key?: string }>) => entries.map((e)
 afterEach(() => {
   inTeam = true;
   teamClient = client;
-  resetAssignRequest();
   resetTeamNames();
   Object.values(store).forEach((f) => f.mockReset());
   toasts.success.mockClear();

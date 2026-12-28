@@ -1,0 +1,175 @@
+/**
+ * Which blocks under the metadata are the page's own. A block is one only when
+ * its statement is exactly what the generator writes for the values in the
+ * metadata, or what one earlier version wrote for them, apart from blanks and
+ * line ends. Its comments and names have no say. The generator writes those
+ * again; every other block is shown as a row and kept as it is.
+ */
+import type { FilterMetadata, FilterRule } from '@/lib/jmap/sieve-types';
+import { isServerVacationScript, vacationCommandLine, vacationForwardLines, vacationIncludeLines } from '@/lib/sieve/generator';
+import { EARLIER, PRESENT, holdLineBreaks, withLineBreaks, type Version } from '@/lib/sieve/old-forms';
+import { periodTests } from '@/lib/sieve/period';
+import { skipToken, stringValues } from '@/lib/sieve/scan';
+import { normalizeVacationForward } from '@/lib/sieve/vacation-forward';
+
+/** The source as its words, strings, comments and signs, each as written. */
+export function sieveTokens(source: string): string[] {
+  const tokens: string[] = [];
+  let i = 0;
+  while (i < source.length) {
+    let end = skipToken(source, i);
+    if (end === i) {
+      if (' \t\r\n'.includes(source[i])) { i++; continue; }
+      const word = /:?[A-Za-z0-9_]+/y;
+      word.lastIndex = i;
+      end = word.test(source) ? word.lastIndex : i + 1;
+    }
+    tokens.push(source.slice(i, end).replace(/\r\n/g, '\n').replace(/\r$/, ''));
+    i = end;
+  }
+  return tokens;
+}
+
+/** `source` without the comments and blank lines ahead of its first statement. */
+export function statementOf(source: string): string {
+  let i = 0;
+  while (i < source.length) {
+    if (' \t\r\n'.includes(source[i])) { i++; continue; }
+    if (source[i] !== '#' && source[i] !== '/') break;
+    const end = skipToken(source, i);
+    if (end === i) break;
+    i = end;
+  }
+  return source.slice(i);
+}
+
+/** Whether `statement` is what `lines`, as the generator returns them, say. */
+export function isWritten(statement: string, lines: string[] | null): boolean {
+  if (!lines) return false;
+  const own = sieveTokens(statement);
+  const written = sieveTokens(statementOf(lines.join('\n')));
+  return own.length === written.length && own.every((token, i) => token === written[i]);
+}
+
+/** Two statements have the same one when they differ in blanks and line ends only. */
+const statementKey = (source: string): string => sieveTokens(statementOf(source)).join('\0');
+
+/** The blocks that are what `version` wrote for one of `rules` each. */
+function rulesWritten(blocks: Map<FilterRule, string>, rules: FilterRule[], version: Version): Set<FilterRule> {
+  const waiting = rules.map((rule) => new Set(version(rule).map((lines) => statementKey(lines.join('\n')))));
+  const own = new Set<FilterRule>();
+  for (const [block, key] of blocks) {
+    const at = waiting.findIndex((keys) => keys.has(key));
+    if (at === -1) continue;
+    waiting.splice(at, 1);
+    own.add(block);
+  }
+  return own;
+}
+
+/** A block letter for letter, but for line ends and the blanks in its name, which older versions wrote as they were. */
+function blockText(source: string): string {
+  const [name, ...lines] = source.replace(/\r\n?/g, '\n').trim().split('\n');
+  return [name.replace(/\s+/g, ' ').trimEnd(), ...lines].join('\n');
+}
+
+/**
+ * 1.26.1 took a rule block in an earlier form for someone else's: it wrote the
+ * rule again and moved the old block below the header of the external rules.
+ * Such a block goes: its name line and its layout are Bulwark's, letter for
+ * letter, for a rule that is still in the metadata, and it is not what the
+ * generator writes today. Anything else below that header stays.
+ */
+function leftBehind(blocks: FilterRule[], rules: FilterRule[], belowExternalHeader: string): FilterRule[] {
+  const candidates = blocks.filter((block) => {
+    const text = block.rawBlock?.trim();
+    return !!text && belowExternalHeader.includes(text);
+  });
+  if (candidates.length === 0) return [];
+  const waiting = rules.map((rule) => {
+    const present = new Set(PRESENT(rule).map((lines) => statementKey(lines.join('\n'))));
+    return new Set(EARLIER.flatMap((version) => version(rule))
+      .map((lines) => lines.join('\n'))
+      .filter((text) => !present.has(statementKey(text)))
+      .map(blockText));
+  });
+  return candidates.filter((block) => {
+    const at = waiting.findIndex((texts) => texts.has(blockText(block.rawBlock!)));
+    if (at !== -1) waiting.splice(at, 1);
+    return at !== -1;
+  });
+}
+
+export interface OwnBlocks {
+  own: Set<FilterRule>;
+  /** The include of the server's vacation script, when it is the page's own. */
+  include?: { scriptName: string; narrowed: boolean };
+}
+
+/**
+ * The blocks of `blocks` the generator writes again from `metadata`: one for
+ * each rule that is on, one include, one auto-reply and one forwarding. A
+ * second one is a row like any other block, unless 1.26.1 left it behind.
+ */
+export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata, belowExternalHeader = ''): OwnBlocks {
+  const own = new Set<FilterRule>();
+  const found: OwnBlocks = { own };
+  const { vacation, vacationAudience: audience, vacationForward: forward } = metadata;
+  const ruleBlocks = new Map<FilterRule, string>();
+  let reply = vacation?.isEnabled ? vacation : null;
+  let forwarding = forward?.enabled ? forward : null;
+
+  for (const block of blocks) {
+    const statement = statementOf(block.rawBlock ?? '');
+
+    const name = stringValues(statement).at(-1) ?? '';
+    if (
+      !found.include && metadata.includeVacation === true && isServerVacationScript(name) &&
+      [
+        vacationIncludeLines(name, undefined, null),
+        ...(audience ? [vacationIncludeLines(name, audience, null), vacationIncludeLines(name, audience, periodTests(audience))] : []),
+      ].some((lines) => isWritten(statement, lines))
+    ) {
+      found.include = { scriptName: name, narrowed: /^if\b/i.test(statement) };
+      own.add(block);
+      continue;
+    }
+
+    // Before 1.24.0 a line break in the subject was written as it is.
+    if (reply && [reply, { ...reply, subject: holdLineBreaks(reply.subject) }].some((r) =>
+      isWritten(statement, [withLineBreaks(vacationCommandLine(r))]))) {
+      reply = null;
+      own.add(block);
+      continue;
+    }
+
+    if (forwarding) {
+      const period = periodTests(forwarding);
+      const to = normalizeVacationForward(forwarding);
+      if (period && [true, false].some((guard) => isWritten(statement, vacationForwardLines(to, period, guard)))) {
+        forwarding = null;
+        own.add(block);
+        continue;
+      }
+    }
+
+    ruleBlocks.set(block, statementKey(statement));
+  }
+
+  // A rule the generator leaves out has no block of its own.
+  const written = metadata.rules.filter((r) => PRESENT(r).length > 0);
+  const waiting = written.filter((r) => r.enabled);
+  // One version writes the whole script, so the blocks are taken as one
+  // version's: the one that wrote most of them, the newest of several. A block
+  // that only another version would have written was changed since.
+  let rules = rulesWritten(ruleBlocks, waiting, PRESENT);
+  const most = Math.min(waiting.length, ruleBlocks.size);
+  for (const version of EARLIER) {
+    if (rules.size === most) break;
+    const then = rulesWritten(ruleBlocks, waiting, version);
+    if (then.size > rules.size) rules = then;
+  }
+  for (const block of rules) own.add(block);
+  for (const block of leftBehind(blocks.filter((b) => !own.has(b)), written, belowExternalHeader)) own.add(block);
+  return found;
+}

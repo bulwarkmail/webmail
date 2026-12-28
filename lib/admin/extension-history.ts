@@ -39,9 +39,8 @@ import { readdir, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { logger } from '@/lib/logger';
-import { isSharedMode, type DocCollection } from '@/lib/shared-store';
-import { isStoreUnavailable } from './admin-store';
-import { pluginDocs, pluginsOptions, themeDocs, themesOptions } from './extension-store';
+import { isStoreUnavailableError, isSharedMode, type DocCollection } from '@/lib/shared-store';
+import { pluginDocs, pluginsOptions, themeDocs, themesOptions, readDocText } from './extension-store';
 import type { ServerPlugin, ServerTheme } from './plugin-registry';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { checkSignatures, ed25519SignatureId, hybridSignatureId, parseEd25519Signature, parseHybridSignature } from './plugin-bundle-signatures';
@@ -96,15 +95,7 @@ function historyRoot(id: string): string {
 const docsOf = (kind: ExtensionKind): DocCollection => (kind === 'plugin' ? pluginDocs() : themeDocs());
 const localDir = (kind: ExtensionKind): string => (kind === 'plugin' ? pluginsOptions : themesOptions).local.dir();
 
-async function readText(kind: ExtensionKind, id: string): Promise<string | null> {
-  try {
-    const doc = await docsOf(kind).get(id);
-    return doc ? doc.data.toString('utf-8') : null;
-  } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
-    return null;
-  }
-}
+const readText = (kind: ExtensionKind, id: string): Promise<string | null> => readDocText(docsOf(kind), id);
 
 /**
  * Remove a history folder. Local mode: `rm -r` of the folder, as before.
@@ -181,7 +172,7 @@ async function readAll(kind: ExtensionKind, id: string): Promise<Array<StoredEnt
   try {
     names = await versionFolders(kind, root);
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     return [];
   }
   const out: Array<StoredEntry & { dir: string }> = [];

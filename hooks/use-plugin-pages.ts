@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from 'react';
+import { decodeSegment } from '@/lib/decode-segment';
 import { allPages, subscribePages, type RegisteredPage } from '@/lib/plugin-sandbox/pages';
 
 /** Pages plugins registered with api.ui.setPages, in install order. */
@@ -11,6 +12,12 @@ export function usePluginPages(): RegisteredPage[] {
 /** The in-app route of a plugin page: /apps/<pluginId>/<pageId>. */
 export function pluginPageHref(page: Pick<RegisteredPage, 'pluginId' | 'id'>): string {
   return `/apps/${encodeURIComponent(page.pluginId)}/${encodeURIComponent(page.id)}`;
+}
+
+/** The page an address of that route names, and the path below it. Null for any other address. */
+export function pluginPageOf(pathname: string): { pluginId: string; pageId: string; path: string } | null {
+  const [head, pluginId, pageId, ...rest] = pathname.split(/[?#]/)[0].split('/').filter(Boolean).map(decodeSegment);
+  return head === 'apps' && pluginId && pageId ? { pluginId, pageId, path: rest.join('/') } : null;
 }
 
 /** Whether `pathname` (locale already stripped) shows this page. */

@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
     logger.error('version admin GET error', {
       error: err instanceof Error ? err.message : 'unknown',
     });
-    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     logger.error('version admin POST error', {
       error: err instanceof Error ? err.message : 'unknown',
     });
-    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }

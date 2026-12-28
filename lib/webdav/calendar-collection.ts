@@ -12,6 +12,7 @@
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
+import { escapeHtml } from '@/lib/html-escape';
 import { generateUUID } from '@/lib/uuid';
 import { IS_LITE } from '@/lib/lite';
 import { parseXmlData } from '@/lib/xml-scan';
@@ -19,14 +20,6 @@ import type { CalendarComponentType } from '@/lib/jmap/types';
 
 /** What a plain "calendar" holds unless the user asks for tasks. */
 export const DEFAULT_CALENDAR_COMPONENTS: readonly CalendarComponentType[] = ['VEVENT'];
-
-export function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 /**
  * Random path segment for a new collection. Stalwart's own JMAP create uses a
@@ -42,7 +35,7 @@ export function buildMkCalendarBody(displayName: string, components: readonly Ca
   return '<?xml version="1.0" encoding="utf-8"?>' +
     '<C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">' +
     '<D:set><D:prop>' +
-    '<D:displayname>' + escapeXml(displayName) + '</D:displayname>' +
+    '<D:displayname>' + escapeHtml(displayName) + '</D:displayname>' +
     '<C:supported-calendar-component-set>' + comps + '</C:supported-calendar-component-set>' +
     '</D:prop></D:set>' +
     '</C:mkcalendar>';

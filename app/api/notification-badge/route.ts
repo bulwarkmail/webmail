@@ -3,11 +3,7 @@ import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
 import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-} from '@/lib/admin/domain-branding';
+import { hostBranding } from '@/lib/admin/host-branding';
 
 /**
  * GET /api/notification-badge - the small mark Android shows in the status
@@ -28,10 +24,7 @@ const FALLBACK_CACHE = 'public, max-age=300';
 
 export async function GET(req: NextRequest) {
   await configManager.ensureLoaded();
-  const domainOverrides = matchDomainBranding(
-    pickRequestHost(req),
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
+  const domainOverrides = hostBranding(req);
   const source = configManager.getAllWithSources().notificationBadgeUrl;
   const configured =
     domainOverrides.notificationBadgeUrl ||

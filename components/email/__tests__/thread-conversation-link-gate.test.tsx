@@ -145,7 +145,7 @@ describe('conversation view, a link to a sidebar app', () => {
   function renderApp(apps: (typeof chat | { openMode: 'tab' })[]) {
     usePolicyStore.setState({ policy: { ...usePolicyStore.getState().policy, defaultSidebarApps: apps as never } });
     shownApp = null;
-    useSidebarAppFramesStore.setState({ frames: [], shown: null, hosts: [{ id: 7, show: (app) => { shownApp = app; } }] });
+    useSidebarAppFramesStore.setState({ frames: [], shown: [], hosts: [{ id: 7, show: (app) => { shownApp = app; } }] });
     const doc = renderBody();
     doc.body.innerHTML = appBody;
     return doc;
@@ -158,7 +158,7 @@ describe('conversation view, a link to a sidebar app', () => {
 
   afterEach(() => {
     usePolicyStore.setState({ policy: { ...usePolicyStore.getState().policy, defaultSidebarApps: [] } });
-    useSidebarAppFramesStore.setState({ frames: [], shown: null, hosts: [] });
+    useSidebarAppFramesStore.setState({ frames: [], shown: [], hosts: [] });
     useSettingsStore.setState({ sidebarApps: [] });
   });
 

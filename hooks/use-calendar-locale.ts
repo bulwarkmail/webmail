@@ -5,7 +5,6 @@ import { useLocale } from "next-intl";
 import { useSettingsStore } from "@/stores/settings-store";
 import {
   toJalali,
-  jalaliMonthLength,
   startOfJalaliMonth,
   endOfJalaliMonth,
   eachDayOfJalaliMonth,
@@ -39,11 +38,7 @@ export function useCalendarLocale() {
   const isJalali = shouldUseJalaliCalendar(locale);
 
   // Normalize weekStart for date-fns (0 | 1 | 2 | 3 | 4 | 5 | 6)
-  const weekStartsOn = useMemo(() => {
-    if (firstDayOfWeek === 0) return 0 as const;
-    if (firstDayOfWeek === 6) return 6 as const;
-    return 1 as const;
-  }, [firstDayOfWeek]);
+  const weekStartsOn = firstDayOfWeek === 0 || firstDayOfWeek === 6 ? firstDayOfWeek : 1;
 
   // Ordered day-header translation keys
   const dayHeaderKeys = useMemo(
@@ -180,12 +175,8 @@ export function useCalendarLocale() {
   const formatFullDate = (date: Date): string => {
     if (isJalali) {
       const { jy, jm, jd } = toJalali(date);
-      const dayOfWeek = date.getDay();
-      const dayNames = getDayHeaderKeys(weekStartsOn);
-      // Map from Gregorian day index to the correct label from the reordered list
-      const dayIdx = (dayOfWeek - weekStartsOn + 7) % 7;
-      const dayKey = dayNames[dayIdx];
-      return `${dayKey} ${jd} ${JALALI_MONTHS[jm - 1]} ${jy}`;
+      const weekday = date.toLocaleString(intlLocaleOf(locale), { weekday: "long" });
+      return `${weekday} ${jd} ${JALALI_MONTHS[jm - 1]} ${jy}`;
     }
     return date.toLocaleString(locale === "en" ? "en-US" : locale, {
       weekday: "long",

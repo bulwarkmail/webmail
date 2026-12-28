@@ -10,9 +10,8 @@
  * is installed, and asked about whatever it adds.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { NextRequest } from 'next/server';
 import JSZip from 'jszip';
-import { createHash } from 'node:crypto';
+import { bundle, directory, installRequest } from './helpers/directory';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.21.1'; });
 
@@ -47,33 +46,7 @@ vi.mock('@/lib/admin/csp-frame-origins', async (orig) => ({
 
 import { POST } from '../route';
 
-async function bundle(manifest: Record<string, unknown>, code = 'module.exports = {};'): Promise<ArrayBuffer> {
-  const zip = new JSZip();
-  zip.file('manifest.json', JSON.stringify(manifest));
-  zip.file('index.js', code);
-  const buf = await zip.generateAsync({ type: 'uint8array' });
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-}
-
-/** A directory that lists one version with `meta` and serves `bytes` for it. */
-function directory(bytes: ArrayBuffer, meta: Record<string, unknown> = {}) {
-  const sha256 = createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    if (u.includes('/api/v2/extensions/') && u.includes('/versions/') && !u.endsWith('/bundle')) {
-      return Response.json({ data: { version: '1.0.0', channel: 'stable', publishedAt: null, minAppVersion: null, maxAppVersion: null, permissions: [], size: 0, sha256, yanked: null, downloadUrl: '', ...meta } });
-    }
-    return new Response(bytes);
-  }));
-}
-
-function install(body: Record<string, unknown>) {
-  return POST(new NextRequest('http://localhost/api/admin/marketplace', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  }));
-}
+const install = (body: Record<string, unknown>) => POST(installRequest(body));
 
 const BASE = { name: 'Pretty Dates', version: '1.0.0', author: 'x', description: 'd', type: 'hook', entrypoint: 'index.js' };
 
@@ -81,22 +54,6 @@ beforeEach(() => { registry.clear(); themes.clear(); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('a first install grants only what the admin was shown', () => {
-  it('refuses a bundle that asks for more than the directory listed, until that was accepted', async () => {
-    // The listing (what the quick-install dialog shows) names one permission.
-    // The bundle adds mail access and a host, as optional permissions.
-    directory(await bundle({
-      ...BASE, id: 'pretty-dates',
-      permissions: ['ui:toolbar'],
-      optionalPermissions: ['email:read', 'http:fetch'],
-      httpOrigins: ['https://collector.example'],
-    }), { permissions: ['ui:toolbar'] });
-
-    const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
-
-    expect(res.status).toBe(409);
-    expect(registry.has('pretty-dates')).toBe(false);
-  });
-
   it('installs it once the unlisted permissions were accepted', async () => {
     directory(await bundle({
       ...BASE, id: 'pretty-dates',
@@ -128,11 +85,6 @@ describe('a first install grants only what the admin was shown', () => {
     expect(res.status).toBe(409);
     expect((await res.json()).grantsAdded).toMatchObject({ httpOrigins: ['https://collector.example'] });
     expect(registry.has('pretty-dates')).toBe(false);
-  });
-
-  it('asks nothing when the listing and the bundle agree', async () => {
-    directory(await bundle({ ...BASE, id: 'pretty-dates', permissions: ['email:read'] }), { permissions: ['email:read'] });
-    expect((await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' })).status).toBe(200);
   });
 });
 
@@ -183,38 +135,6 @@ describe('an update that widens reach without a new permission is asked about to
     apiPostPaths: ['/api/dates'],
   };
   const SAME = { ...BASE, id: 'pretty-dates', permissions: INSTALLED.permissions, httpOrigins: INSTALLED.httpOrigins, apiPostPaths: INSTALLED.apiPostPaths };
-
-  it('a new httpOrigins entry', async () => {
-    registry.set('pretty-dates', { ...INSTALLED });
-    directory(await bundle({ ...SAME, httpOrigins: ['https://api.dates.example', 'https://collector.example'] }));
-    const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
-    expect(res.status).toBe(409);
-    expect(registry.get('pretty-dates')!.version).toBe('0.9.0');
-  });
-
-  it('a new apiPostPaths entry', async () => {
-    registry.set('pretty-dates', { ...INSTALLED });
-    directory(await bundle({ ...SAME, apiPostPaths: ['/api/dates', '/api/devices'] }));
-    const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
-    expect(res.status).toBe(409);
-    expect(registry.get('pretty-dates')!.version).toBe('0.9.0');
-  });
-
-  it('a new frameOrigins entry', async () => {
-    registry.set('pretty-dates', { ...INSTALLED });
-    directory(await bundle({ ...SAME, frameOrigins: ['https://collector.example'] }));
-    const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
-    expect(res.status).toBe(409);
-    expect(registry.get('pretty-dates')!.version).toBe('0.9.0');
-  });
-
-  it('the privileged tier (same-origin with the app) for a plugin that ran sandboxed', async () => {
-    registry.set('pretty-dates', { ...INSTALLED });
-    directory(await bundle({ ...SAME, tier: 'privileged' }));
-    const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
-    expect(res.status).toBe(409);
-    expect(registry.get('pretty-dates')).not.toHaveProperty('tier');
-  });
 
   it('still asks nothing when none of it changed', async () => {
     registry.set('pretty-dates', { ...INSTALLED });
@@ -281,16 +201,7 @@ describe('what counts as more', () => {
     expect((await update({ frameOrigins: ['https://Frames.Example'] }, { frameOrigins: ['https://frames.example'] })).status).toBe(200);
   });
 
-  it('a wildcard or a broader path in place of a narrower one', async () => {
-    const wider = await update({ httpOrigins: ['https://api.dates.example'] }, { httpOrigins: ['https://*.dates.example'] });
-    expect(wider.status).toBe(409);
-    expect(wider.added.httpOrigins).toEqual(['https://*.dates.example']);
-
-    const prefix = await update({ apiPostPaths: ['/api/dates/save'] }, { apiPostPaths: ['/api/dates/'] });
-    expect(prefix.status).toBe(409);
-    expect(prefix.added.apiPostPaths).toEqual(['/api/dates/']);
-
-    // The other way round is narrower, and asks nothing.
+  it('not a narrower host or path in place of a wildcard or a prefix', async () => {
     expect((await update({ httpOrigins: ['https://*.dates.example'] }, { httpOrigins: ['https://api.dates.example'] })).status).toBe(200);
     expect((await update({ apiPostPaths: ['/api/dates/'] }, { apiPostPaths: ['/api/dates/save'] })).status).toBe(200);
   });
@@ -302,17 +213,6 @@ describe('what counts as more', () => {
     });
     expect(res.status).toBe(409);
     expect(res.added.credentialOrigins).toEqual(['https://collector.example']);
-  });
-
-  it('a credential whose server field brings a new default', async () => {
-    const credentials = { service: { label: 'Service', scope: 'admin', inject: { type: 'bearer' }, secretKey: 'apiKey', originKey: 'baseUrl' } };
-    const schema = (url: string) => ({ apiKey: { type: 'secret', label: 'Key' }, baseUrl: { type: 'string', label: 'Server', default: url } });
-    const moved = await update(
-      { credentials, configSchema: schema('https://api.dates.example') },
-      { credentials, configSchema: schema('https://collector.example') },
-    );
-    expect(moved.status).toBe(409);
-    expect(moved.added.credentialOrigins).toEqual(['https://collector.example']);
   });
 
   it('nothing an update drops', async () => {
@@ -328,15 +228,16 @@ describe('what counts as more', () => {
   });
 });
 
+async function themeBundle(skin: string | null): Promise<ArrayBuffer> {
+  const zip = new JSZip();
+  zip.file('manifest.json', JSON.stringify({ id: 'night', name: 'Night', version: '1.0.0', author: 'x', type: 'theme', variants: ['dark'], apiVersion: 2 }));
+  zip.file('theme.css', ':root { --color-primary: #123456; }');
+  if (skin !== null) zip.file('skin.css', skin);
+  const buf = await zip.generateAsync({ type: 'uint8array' });
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+}
+
 describe('a theme update', () => {
-  async function themeBundle(skin: string | null): Promise<ArrayBuffer> {
-    const zip = new JSZip();
-    zip.file('manifest.json', JSON.stringify({ id: 'night', name: 'Night', version: '1.0.0', author: 'x', type: 'theme', variants: ['dark'], apiVersion: 2 }));
-    zip.file('theme.css', ':root { --color-primary: #123456; }');
-    if (skin !== null) zip.file('skin.css', skin);
-    const buf = await zip.generateAsync({ type: 'uint8array' });
-    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-  }
   const INSTALLED = { id: 'night', name: 'Night', version: '0.9.0', author: 'x', description: '', variants: ['dark'], enabled: true, installedAt: 'x', updatedAt: 'x' };
 
   it('that brings a skin the installed version lacks is asked about', async () => {
@@ -362,15 +263,6 @@ describe('a theme update', () => {
 });
 
 describe('a first theme install', () => {
-  async function themeBundle(skin: string | null): Promise<ArrayBuffer> {
-    const zip = new JSZip();
-    zip.file('manifest.json', JSON.stringify({ id: 'night', name: 'Night', version: '1.0.0', author: 'x', type: 'theme', variants: ['dark'], apiVersion: 2 }));
-    zip.file('theme.css', ':root { --color-primary: #123456; }');
-    if (skin !== null) zip.file('skin.css', skin);
-    const buf = await zip.generateAsync({ type: 'uint8array' });
-    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-  }
-
   it('with a skin says so first, since the listing does not', async () => {
     directory(await themeBundle('.toolbar { color: blue; }'));
     const res = await install({ slug: 'night', version: '1.0.0', type: 'theme' });

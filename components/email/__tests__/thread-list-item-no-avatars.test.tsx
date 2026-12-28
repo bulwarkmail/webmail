@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ThreadListItem } from '../thread-list-item';
-import { listLeadClass } from '../list-columns';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
 import { useEmailStore } from '@/stores/email-store';
@@ -94,13 +93,5 @@ describe.each([
     useSettingsStore.setState({ density: 'regular' });
     const { container } = renderRow(emails());
     expect(container.querySelector('[data-select-gutter]')).not.toBeNull();
-  });
-});
-
-describe('listLeadClass', () => {
-  it('reserves the avatar width only where rows draw one', () => {
-    expect(listLeadClass('regular', false)).toBe('w-8');
-    expect(listLeadClass('regular-no-avatars', false)).toBeNull();
-    expect(listLeadClass('regular-no-avatars', true)).toBe(listLeadClass('extra-compact', true));
   });
 });

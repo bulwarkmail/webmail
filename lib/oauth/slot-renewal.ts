@@ -1,6 +1,6 @@
 import type { cookies } from 'next/headers';
 import { configManager } from '@/lib/admin/config-manager';
-import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
+import { findServerById, normalizeUrl, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { readSignInStamp, refreshTokenHash, writeSignInStamp, type SignInStamp } from '@/lib/auth/session-age';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
@@ -134,6 +134,21 @@ export async function refreshTokenServer(
   }
   if (server.serverId !== null && !findServerById(servers, server.serverId)) return null;
   return server;
+}
+
+/** The mail server a slot's token (refreshTokenServer) belongs to, or null when none is configured (any more). */
+export function tokenServerUrl(server: TokenServer): string | null {
+  try {
+    return server.upstream?.serverUrl ?? getRequiredConfig(server.serverId, { fallbackClientId: DEFAULT_CLIENT_ID }).serverUrl;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a slot's token (refreshTokenServer) belongs to the mail server at `serverUrl`: it goes to no other one. */
+export function isTokenServer(server: TokenServer, serverUrl: string): boolean {
+  const issuedFor = tokenServerUrl(server);
+  return issuedFor !== null && normalizeUrl(issuedFor) === normalizeUrl(serverUrl);
 }
 
 async function redeem(refreshToken: string, serverId: string | null, upstream: CustomUpstream | null): Promise<Redemption> {

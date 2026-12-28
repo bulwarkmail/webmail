@@ -1,9 +1,13 @@
+import { setBounded } from '@/lib/bounded-map';
+
 /**
  * Company calendar feeds as the server last fetched them, by address: the
  * body, its validators and when it was fetched. In memory, once per process
  * (not per bundle copy), and at most MAX_ENTRIES feeds; a replica that
  * starts fetches again.
  */
+
+import { processState } from '@/lib/process-state';
 
 export interface CachedFeed {
   body: ArrayBuffer;
@@ -26,11 +30,7 @@ interface CacheState {
   inFlight: Map<string, Promise<FeedResult>>;
 }
 
-function cacheState(): CacheState {
-  const g = globalThis as typeof globalThis & { [KEY]?: CacheState };
-  g[KEY] ??= { feeds: new Map(), failures: new Map(), inFlight: new Map() };
-  return g[KEY];
-}
+const cacheState = () => processState<CacheState>(KEY, () => ({ feeds: new Map(), failures: new Map(), inFlight: new Map() }));
 
 function store(): Map<string, CachedFeed> {
   return cacheState().feeds;
@@ -41,11 +41,7 @@ export const companyFeedCache = {
     return store().get(url);
   },
   set(url: string, entry: CachedFeed): void {
-    const map = store();
-    map.delete(url);
-    map.set(url, entry);
-    // The oldest entry goes first.
-    while (map.size > MAX_ENTRIES) map.delete(map.keys().next().value as string);
+    setBounded(store(), url, entry, MAX_ENTRIES);
   },
   /** The error a feed failed with less than a minute ago, if it did. */
   failure(url: string): { status: number; error: string } | null {

@@ -21,13 +21,14 @@
 // --skip-prepare (tree already pruned), --dry-run (print the plan only).
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { makeBuildId, normalizeBasePath, parseLiteTarget, resolveRepoRoot, STALWART_ZIP_NAME } from "./lib.mjs";
+import { makeBuildId, normalizeBasePath, parseLiteTarget, readBuildVersion, resolveRepoRoot, STALWART_ZIP_NAME } from "./lib.mjs";
 import { runPrepare } from "./prepare.mjs";
 import { runPostbuild } from "./postbuild.mjs";
 import { verifyExport } from "./verify.mjs";
 import { buildPstWorker } from "../build-pst-worker.mjs";
+import { copyPdfjsData } from "../copy-pdfjs-data.mjs";
 import { check as checkSourceMaps, collect as collectSourceMaps } from "../sourcemaps.mjs";
 
 const repoRoot = resolveRepoRoot(import.meta.url);
@@ -40,13 +41,7 @@ if (target === "stalwart" && normalizeBasePath(process.env.NEXT_PUBLIC_BASE_PATH
   process.exit(1);
 }
 
-let version = "0.0.0";
-try {
-  version = readFileSync(join(repoRoot, "VERSION"), "utf8").trim();
-} catch {
-  // no VERSION file
-}
-const commit = (process.env.GIT_COMMIT ?? "").trim().slice(0, 7) || "local";
+const { version, commit } = readBuildVersion(repoRoot, process.env);
 
 const env = {
   ...process.env,
@@ -82,6 +77,7 @@ if (!argv.includes("--skip-prepare")) {
 // The Outlook PST import worker is a file in public/, which the export copies.
 const pstWorker = await buildPstWorker();
 console.log(`[lite] PST import worker ${pstWorker.bytes} bytes`);
+console.log(`[lite] pdf.js data ${copyPdfjsData()}`);
 
 const require = createRequire(import.meta.url);
 const nextBin = require.resolve("next/dist/bin/next", { paths: [repoRoot] });

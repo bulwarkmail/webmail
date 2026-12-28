@@ -11,11 +11,6 @@ import { parseHtmlSafely } from "@/lib/email-text";
 import { userTextEnd } from "./reply-quote-collapse";
 import { SIGNATURE_BLOCK_MARKER } from "./signature-markers";
 
-// The markers and the helpers that only read or write the HTML live in
-// signature-markers.ts, so the send path and the reader can use them without
-// loading the editor (Tiptap and ProseMirror).
-export { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, buildSignatureBlock, containsEmbeddedSignature } from "./signature-markers";
-
 /** Whether an address on the webmail's host is a page or a file rather than the app's API, however its path is written. */
 function isOutsideApi(url: URL): boolean {
   try {

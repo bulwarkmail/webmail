@@ -24,7 +24,7 @@ const issue = (over: Partial<PlacedIssue> = {}, ann: Partial<PlacedIssue['annota
 
 const status = (over: Partial<ProofreaderStatus> = {}): ProofreaderStatus => ({
   available: true, on: true, userOn: true, forced: false, lockedOff: false, paused: null, checking: false, trouble: null,
-  count: 1, activeLabels: ['LanguageTool'], activePlugins: [{ pluginId: 'lt', label: 'LanguageTool' }],
+  count: 1, activePlugins: [{ pluginId: 'lt', label: 'LanguageTool' }],
   availablePlugins: [{ pluginId: 'lt', label: 'LanguageTool' }], ...over,
 });
 
@@ -113,6 +113,16 @@ describe('ProofreadingStatus', () => {
     render(<ProofreadingStatus proofreading={p} plainTextMode />);
     fireEvent.click(screen.getByTestId('proofreading-replacement'));
     expect(p.apply).toHaveBeenCalledWith(expect.objectContaining({ key: issue().key }), 'den');
+  });
+
+  it('in plain text, says so when the text changed meanwhile, also once the issue is gone', () => {
+    const p = proofreading({ panel: { focusKey: null }, apply: vi.fn(() => false) });
+    const { rerender } = render(<ProofreadingStatus proofreading={p} plainTextMode />);
+    fireEvent.click(screen.getByTestId('proofreading-replacement'));
+    expect(screen.getByRole('alert')).toHaveTextContent('popup.changed');
+    rerender(<ProofreadingStatus proofreading={{ ...p, issues: [], status: status({ count: 0 }) }} plainTextMode />);
+    expect(screen.getByRole('alert')).toHaveTextContent('popup.changed');
+    expect(p.setPanel).not.toHaveBeenCalled();
   });
 });
 

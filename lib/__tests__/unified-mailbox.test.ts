@@ -25,6 +25,21 @@ import {
 } from '@/lib/unified-mailbox';
 import { makeClientDouble, type ClientOverrides } from '@/lib/__tests__/helpers/client-double';
 
+const mb = (id: string, role: string | undefined, unread = 0, originalId?: string): Mailbox =>
+  ({ id, name: id, role, unreadEmails: unread, totalEmails: 0, originalId } as unknown as Mailbox);
+
+const makeAccount = (
+  over: Partial<UnifiedAccountClient> & { accountId: string },
+  clientImpl: Partial<IJMAPClient> = {},
+): UnifiedAccountClient => ({
+  accountLabel: over.accountId,
+  mailboxes: [],
+  client: makeClientDouble(clientImpl as ClientOverrides),
+  clientAccountId: over.accountId,
+  jmapAccountId: over.accountId,
+  ...over,
+});
+
 describe('one folder role across accounts', () => {
   // ── factories ────────────────────────────────────────────────────────────────
   const makeEmail = (id: string, receivedAt: string): Email =>
@@ -198,21 +213,6 @@ describe('one folder role across accounts', () => {
 });
 
 describe('the cross-account views', () => {
-  const mb = (id: string, role: string | undefined, unread = 0, originalId?: string): Mailbox =>
-    ({ id, name: id, role, unreadEmails: unread, totalEmails: 0, originalId } as unknown as Mailbox);
-
-  const makeAccount = (
-    over: Partial<UnifiedAccountClient> & { accountId: string },
-    clientImpl: Partial<IJMAPClient> = {},
-  ): UnifiedAccountClient => ({
-    accountLabel: over.accountId,
-    mailboxes: [],
-    client: makeClientDouble(clientImpl as ClientOverrides),
-    clientAccountId: over.accountId,
-    jmapAccountId: over.accountId,
-    ...over,
-  });
-
   describe('getCrossIncludedMailboxes', () => {
     it('excludes junk/sent/archive/trash/drafts, keeps inbox + custom folders', () => {
       const account = makeAccount({
@@ -714,7 +714,7 @@ describe('searching across accounts', () => {
       expect(ownSearch).toHaveBeenCalledWith(notNotes, undefined, 50, 0, { deferSnippets: true });
       expect(groupSearch).toHaveBeenCalledWith(notNotes, 'group', 50, 0, { deferSnippets: true });
       // A failed or empty snippet request of one account drops out.
-      expect(await result.snippets).toEqual([{ accountId: 'login', list: [{ emailId: 'a', subject: '<mark>own</mark>' }] }]);
+      expect(await result.snippets).toEqual([{ accountId: 'login', clientAccountId: 'login', list: [{ emailId: 'a', subject: '<mark>own</mark>' }] }]);
     });
 
     it('carries no snippets when no account deferred any', async () => {
@@ -884,24 +884,12 @@ describe('tags across accounts', () => {
 
       const result = await fetchTagEmails([own, group], keyword, 50, 0);
       expect(result.emails.map((e) => e.id)).toEqual(['own-1']);
-      expect(result.errors.get('group')).toBe('forbidden');
+      expect(result.errors.get('login/group')).toBe('forbidden');
     });
   });
 });
 
 describe('shared folders reached twice', () => {
-  const mb = (id: string, role: string | undefined, unread = 0, originalId?: string): Mailbox =>
-    ({ id, name: id, role, unreadEmails: unread, totalEmails: 0, originalId } as unknown as Mailbox);
-
-  const makeAccount = (over: Partial<UnifiedAccountClient> & { accountId: string }): UnifiedAccountClient => ({
-    accountLabel: over.accountId,
-    mailboxes: [],
-    client: makeClientDouble({}) as unknown as IJMAPClient,
-    clientAccountId: over.accountId,
-    jmapAccountId: over.accountId,
-    ...over,
-  });
-
   // A folder of JMAP account `owner`, as seen through the login `via`.
   const sharedEntry = (owner: string, via: string, mailboxes: Mailbox[]) =>
     makeAccount({ accountId: owner, jmapAccountId: owner, clientAccountId: via, isShared: true, mailboxes });
@@ -1006,6 +994,14 @@ describe('paging a merged list', () => {
 
     it('shows every message of every account in the unified inbox', async () => {
       const list = await scrollToEnd((position) => fetchUnifiedEmails(accounts, 'inbox', 50, position));
+      expect(list).toHaveLength(240);
+    });
+
+    it('shows every message of two shared accounts with the same id on two servers', async () => {
+      const shared = [['A', 'login-a'], ['B', 'login-b']].map(([name, login]) => ({
+        ...fakeAccount(name, 120), accountId: 'c', clientAccountId: login, jmapAccountId: 'c', isShared: true,
+      }));
+      const list = await scrollToEnd((position) => fetchUnifiedEmails(shared, 'inbox', 50, position));
       expect(list).toHaveLength(240);
     });
 

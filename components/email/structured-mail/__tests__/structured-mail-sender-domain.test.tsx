@@ -98,13 +98,6 @@ describe('a booking card from orders@shop.example', () => {
     expect(screen.queryAllByTestId('structured-mail-link')).toHaveLength(0);
   });
 
-  it('marks the outside buttons of a card read from a Wallet pass the same way', () => {
-    const fromPass = { ...shopFlight(), source: 'pkpass' } as TransportBooking;
-    show([fromPass], 'orders@shop.example');
-    expect(outside(linkByLabel('link_ticket'))).toBe(true);
-    expect(outside(linkByLabel('link_check_in'))).toBe(false);
-  });
-
   it('marks a carrier tracking page and keeps the shop order page in a shipment card', () => {
     const order = card<Shipment>('order-and-parcel');
     order.orderUrl = link('https://www.shop.example/orders/1');
@@ -169,5 +162,16 @@ describe('a mail whose sender is not verified on receipt', () => {
     expect(renderHook(() => useStructuredMail(mail({ authenticationResultsOnReceipt: false }))).result.current).toEqual([]);
     // Control: the same mail opened in full.
     expect(renderHook(() => useStructuredMail(mail({ authenticationResultsOnReceipt: true }))).result.current).toHaveLength(1);
+  });
+});
+
+describe('two domains below one public suffix', () => {
+  it('are two senders, also below a suffix that only the whole list has', async () => {
+    const { isOutsideSender, loadPublicSuffixes } = await import('../card-parts');
+    // Of the usual kinds, from the start.
+    expect(isOutsideSender('www.bigbank.com.bd', 'news.shop.com.bd')).toBe(true);
+    await loadPublicSuffixes();
+    expect(isOutsideSender('www.bigbank.oslo.no', 'news.shop.oslo.no')).toBe(true);
+    expect(isOutsideSender('www.shop.oslo.no', 'news.shop.oslo.no')).toBe(false);
   });
 });

@@ -130,7 +130,7 @@ export class TeamNoteSteps {
     if (inbox === undefined) return;
     const given = new Map(Object.entries(inbox ?? {}));
 
-    const update: Record<string, Record<string, unknown>> = {};
+    const update: Record<string, Record<string, unknown>> = Object.create(null);
     for (const folder of list ?? []) {
       if (!folderIds.includes(folder.id)) continue;
       for (const [principalId, rights] of Object.entries(folder.shareWith ?? {})) {

@@ -24,6 +24,17 @@ describe('usePromiseDialog', () => {
     await expect(pending).resolves.toBeNull();
   });
 
+  it('resolves with the dismissed value when another request takes its place', async () => {
+    const { result } = renderHook(() => usePromiseDialog<string, boolean>(false));
+    let first!: Promise<boolean>;
+    let second!: Promise<boolean>;
+    act(() => { first = result.current.open('this one?'); });
+    act(() => { second = result.current.open('or this?'); });
+    await expect(first).resolves.toBe(false);
+    act(() => { result.current.answer(true); });
+    await expect(second).resolves.toBe(true);
+  });
+
   it('resolves with the dismissed value when unmounted while open', async () => {
     const { result, unmount } = renderHook(() => usePromiseDialog<string, boolean>(false));
     let pending!: Promise<boolean>;

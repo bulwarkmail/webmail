@@ -267,11 +267,11 @@ export async function scanAuditLog(filters: AuditFilters, visit: (entry: AuditEn
   }
 }
 
-export async function readAuditLog(page = 1, limit = 50, filters: AuditFilters | string = {}, words?: Translate): Promise<{ entries: AuditEntry[]; total: number }> {
+export async function readAuditLog(page = 1, limit = 50, filters: AuditFilters = {}, words?: Translate): Promise<{ entries: AuditEntry[]; total: number }> {
   const entries: AuditEntry[] = [];
   const start = (page - 1) * limit;
   let total = 0;
-  await scanAuditLog(typeof filters === 'string' ? { action: filters } : filters, entry => {
+  await scanAuditLog(filters, entry => {
     if (total >= start && entries.length < limit) entries.push(entry);
     total++;
   }, words);

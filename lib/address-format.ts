@@ -117,7 +117,8 @@ export function joinStreet(name: string, number: string, order: StreetOrder): st
 
 const HOUSE_NUMBER = String.raw`\d+\s?[a-zA-Z]?(?:\s?[-–/]\s?\d+\s?[a-zA-Z]?)?`;
 const NUMBER_LAST = new RegExp(String.raw`^(.*\S)\s+(${HOUSE_NUMBER})$`);
-const NUMBER_FIRST = new RegExp(String.raw`^(${HOUSE_NUMBER})\s+(\S.*)$`);
+// In front of the street a letter after a space is a direction: "123 N Main St".
+const NUMBER_FIRST = /^(\d+[a-zA-Z]?(?:\s?[-–/]\s?\d+[a-zA-Z]?)?)\s+(\S.*)$/;
 
 /**
  * Splits a typed street line into street name and house number where the

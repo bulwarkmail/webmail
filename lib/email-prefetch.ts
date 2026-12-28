@@ -1,5 +1,6 @@
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Email } from "@/lib/jmap/types";
+import { setBounded } from "@/lib/bounded-map";
 
 /**
  * Message bodies requested ahead of the click that opens them.
@@ -20,29 +21,23 @@ const resolved = new Map<string, { state: string; email: Email }>();
 const keyFor = (client: IJMAPClient, emailId: string, accountId: string | undefined) =>
   `${client.getServerUrl?.() ?? ""}|${client.getAccountId()}|${accountId ?? ""}|${emailId}`;
 
-function resolvedAccountId(client: IJMAPClient, accountId: string | undefined): string {
-  return accountId || client.getAccountId();
-}
-
 function liveEmailState(client: IJMAPClient, accountId: string | undefined): string | undefined {
   if (!client.isPushStreamLive?.()) return undefined;
-  return client.getKnownState?.('Email', resolvedAccountId(client, accountId));
+  return client.getKnownState?.('Email', accountId || client.getAccountId());
 }
 
 function dropStale(now: number): void {
   for (const [key, entry] of pending) if (now - entry.at > PREFETCH_TTL_MS) pending.delete(key);
 }
 
-function storeResolved(client: IJMAPClient, accountId: string | undefined, key: string, promise: Promise<Email | null>): Promise<Email | null> {
-  return promise.then((email) => {
-    const state = liveEmailState(client, accountId);
-    if (email && state) {
-      if (resolved.has(key)) resolved.delete(key);
-      resolved.set(key, { state, email });
-      if (resolved.size > RESOLVED_CACHE_LIMIT) {
-        const oldest = resolved.keys().next().value;
-        if (oldest !== undefined) resolved.delete(oldest);
-      }
+/** Asks for the message, and keeps it when the Email state didn't change meanwhile: a change makes the copy an old one. */
+function fetchAndStore(client: IJMAPClient, emailId: string, accountId: string | undefined, key: string): Promise<Email | null> {
+  const state = liveEmailState(client, accountId);
+  // Throws on a failed request (getEmail's throwOnError): null then means the
+  // message isn't there, which the open tells apart from "could not ask".
+  return client.getEmail(emailId, accountId, { throwOnError: true }).then((email) => {
+    if (email && state && liveEmailState(client, accountId) === state) {
+      setBounded(resolved, key, { state, email }, RESOLVED_CACHE_LIMIT);
       return { ...email };
     }
     return email;
@@ -69,9 +64,7 @@ export function prefetchEmailContent(client: IJMAPClient, emailId: string, accou
   const key = keyFor(client, emailId, accountId);
   if (pending.has(key)) return;
   if (cachedResolved(client, accountId, key)) return;
-  // Throws on a failed request (getEmail's throwOnError): null then means the
-  // message isn't there, which the open tells apart from "could not ask".
-  const email = storeResolved(client, accountId, key, client.getEmail(emailId, accountId, { throwOnError: true }));
+  const email = fetchAndStore(client, emailId, accountId, key);
   // A prefetch nobody claims must not surface as an unhandled rejection; the
   // open that claims it still sees the failure.
   email.catch(() => {});
@@ -86,7 +79,7 @@ export function requestEmailContent(client: IJMAPClient, emailId: string, accoun
   if (entry && Date.now() - entry.at <= PREFETCH_TTL_MS) return entry.email;
   const cached = cachedResolved(client, accountId, key);
   if (cached) return Promise.resolve(cached);
-  return storeResolved(client, accountId, key, client.getEmail(emailId, accountId, { throwOnError: true }));
+  return fetchAndStore(client, emailId, accountId, key);
 }
 
 /** Clears cached message bodies and in-flight prefetches. */

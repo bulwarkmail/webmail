@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
@@ -37,8 +38,8 @@ var firstbootSteps = []string{stepSystem, stepAnswers, stepUpdates, stepSetup}
 // Prompter is the console the first boot asks on.
 type Prompter interface {
 	io.Writer
-	AskTimeout(ctx context.Context, question, def string, d time.Duration) (string, bool, error)
-	AskSecret(question string) (string, error)
+	AskTimeout(ctx context.Context, question, def string, d time.Duration) (string, error)
+	AskSecret(ctx context.Context, question string) (string, error)
 	// Private shows text on the console; the journal gets instead.
 	Private(text, instead string)
 }
@@ -55,6 +56,8 @@ type firstboot struct {
 	answers    FirstbootAnswers
 	baked      *layout.Baked
 	sleep      func(context.Context, time.Duration) error
+	// changed is configChanged's; readAnswers makes it when it is nil.
+	changed func() bool
 
 	// The steps, replaceable in tests.
 	run map[string]func(context.Context) error
@@ -78,7 +81,8 @@ func FirstbootMain(env Env, args []string) int {
 	p := layout.Default
 	con := OpenConsoles(ActiveConsoles(), env.Stdout)
 	defer con.Close()
-	con.Interrupt = configChanged(p)
+	changed := configChanged(p)
+	con.Interrupt = changed
 	st, err := p.LoadFirstbootState()
 	if err != nil {
 		fmt.Fprintf(con, "bulwark firstboot: %v; starting over\n", err)
@@ -91,7 +95,7 @@ func FirstbootMain(env Env, args []string) int {
 	// running" spinner over the questions. SIGRTMIN+21 turns its status
 	// output off.
 	exec.Command("kill", "-s", "RTMIN+21", "1").Run()
-	fb := &firstboot{env: env, p: p, con: con, hasConsole: con.Usable(), st: st, baked: baked, sleep: sleepCtx}
+	fb := &firstboot{env: env, p: p, con: con, hasConsole: con.Usable(), st: st, baked: baked, sleep: engine.RealClock{}.Sleep, changed: changed}
 	if len(st.Answers) > 0 {
 		json.Unmarshal(st.Answers, &fb.answers)
 	}
@@ -105,19 +109,8 @@ func FirstbootMain(env Env, args []string) int {
 	return 0
 }
 
-func sleepCtx(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
-}
-
 // configChanged reports, each time it is called, whether firstboot.json
-// appeared or changed since the first call: an admin who logged in over
+// appeared or changed since the call before: an admin who logged in over
 // SSH can answer that way while the console waits.
 func configChanged(p layout.Paths) func() bool {
 	stamp := func() string {
@@ -127,8 +120,12 @@ func configChanged(p layout.Paths) func() bool {
 		}
 		return fmt.Sprint(fi.ModTime().UnixNano(), fi.Size())
 	}
-	first := stamp()
-	return func() bool { return stamp() != first }
+	last := stamp()
+	return func() bool {
+		before := last
+		last = stamp()
+		return last != before
+	}
 }
 
 func (fb *firstboot) printf(format string, a ...any) { fmt.Fprintf(fb.con, format, a...) }
@@ -194,7 +191,7 @@ func (fb *firstboot) failed(ctx context.Context, step string, err error) error {
 		return fb.sleep(ctx, time.Minute)
 	}
 	if se == nil || se.Step != "preflight" {
-		_, _, err := fb.con.AskTimeout(ctx, "Press Enter to try again (or wait a minute)", "", time.Minute)
+		_, err := fb.con.AskTimeout(ctx, "Press Enter to try again (or wait a minute)", "", time.Minute)
 		return ignoreInterrupt(err)
 	}
 	dns := strings.Contains(se.Err.Error(), "--skip-dns-check")
@@ -202,7 +199,7 @@ func (fb *firstboot) failed(ctx context.Context, step string, err error) error {
 	if dns {
 		q += ", s to skip the DNS check"
 	}
-	v, _, err := fb.con.AskTimeout(ctx, q, "r", time.Minute)
+	v, err := fb.con.AskTimeout(ctx, q, "r", time.Minute)
 	if err != nil {
 		return ignoreInterrupt(err)
 	}
@@ -303,6 +300,19 @@ func enableSSH(ctx context.Context, s sys) error {
 // getAnswers takes firstboot.json and cloud-init's answers and asks the
 // console for the rest.
 func (fb *firstboot) getAnswers(ctx context.Context) error {
+	err := fb.readAnswers(ctx)
+	if errors.Is(err, ErrInterrupted) {
+		fb.printf("\n%s changed; reading it.\n", fb.p.FirstbootFile())
+		return errAgain
+	}
+	return err
+}
+
+func (fb *firstboot) readAnswers(ctx context.Context) error {
+	if fb.changed == nil {
+		fb.changed = configChanged(fb.p)
+	}
+	fb.changed() // only what changes after this read is news
 	var cfg *FirstbootConfig
 	if b, err := layout.ReadRootFile(fb.p.FirstbootFile(), 64<<10); err == nil {
 		c, err := ParseFirstbootConfig(b)
@@ -324,7 +334,7 @@ func (fb *firstboot) getAnswers(ctx context.Context) error {
 	}
 	if !fb.hasConsole {
 		fb.printf("Waiting for %s (no console to ask on).\n", fb.p.FirstbootFile())
-		for !configChanged(fb.p)() {
+		for !fb.changed() {
 			if err := fb.sleep(ctx, 5*time.Second); err != nil {
 				return err
 			}
@@ -334,10 +344,6 @@ func (fb *firstboot) getAnswers(ctx context.Context) error {
 	fb.printf("This machine needs a few answers before it serves the webmail.\n")
 	fb.printf("cloud-init can give them instead: https://bulwarkmail.org/docs\n\n")
 	if err := fb.askAnswers(ctx, m); err != nil {
-		if errors.Is(err, ErrInterrupted) {
-			fb.printf("\n%s changed; reading it.\n", fb.p.FirstbootFile())
-			return errAgain
-		}
 		return err
 	}
 	if !ci.Active && fb.answers.Hostname != "" {
@@ -351,10 +357,8 @@ func (fb *firstboot) getAnswers(ctx context.Context) error {
 
 func (fb *firstboot) askAnswers(ctx context.Context, m Missing) error {
 	d := dialog{
-		con: fb.con,
-		ifaces: func() []string {
-			return etherInterfaces()
-		},
+		con:      fb.con,
+		ifaces:   etherInterfaces,
 		applyNet: func(n *StaticNet) error { return applyStaticNet(ctx, fb.sys, n) },
 		checkJMAP: func(u string) error {
 			return CheckJMAP(ctx, &http.Client{Timeout: 20 * time.Second}, u)
@@ -390,7 +394,7 @@ func (d *dialog) say(format string, a ...any) { fmt.Fprintf(d.con, format, a...)
 func (d *dialog) ask(ctx context.Context, a *FirstbootAnswers, m Missing) error {
 	if m.Hostname {
 		err := d.loop(func() (bool, error) {
-			v, _, err := d.con.AskTimeout(ctx, "Hostname for the webmail (like mail.example.com)", a.Hostname, 0)
+			v, err := d.con.AskTimeout(ctx, "Hostname for the webmail (like webmail.example.com)", a.Hostname, 0)
 			if err != nil {
 				return false, err
 			}
@@ -412,16 +416,22 @@ func (d *dialog) ask(ctx context.Context, a *FirstbootAnswers, m Missing) error 
 		}
 	}
 	if m.JMAPURL {
+		d.say("With another mail server than Stalwart (Dovecot, mailcow, a hosting provider), answer imap.\n")
 		err := d.loop(func() (bool, error) {
-			v, _, err := d.con.AskTimeout(ctx, "Your mail server's JMAP URL (like https://mail.example.com)", a.JMAPURL, 0)
+			v, err := d.con.AskTimeout(ctx, "Your mail server's JMAP URL (like https://mail.example.com)", a.JMAPURL, 0)
 			if err != nil {
 				return false, err
+			}
+			if strings.EqualFold(strings.TrimSpace(v), "imap") {
+				a.MailServer, a.JMAPURL = MailServerOther, ""
+				return true, nil
 			}
 			u, err := NormalizeJMAPURL(v)
 			if err != nil {
 				d.say("%v\n", err)
 				return false, nil
 			}
+			a.MailServer = ""
 			if err := d.checkJMAP(u); err != nil {
 				d.say("%v\n", err)
 				a.JMAPURL = u
@@ -439,7 +449,7 @@ func (d *dialog) ask(ctx context.Context, a *FirstbootAnswers, m Missing) error 
 
 func (d *dialog) askNetwork(ctx context.Context, a *FirstbootAnswers) error {
 	return d.loop(func() (bool, error) {
-		v, _, err := d.con.AskTimeout(ctx, "Network: dhcp or static", "dhcp", 0)
+		v, err := d.con.AskTimeout(ctx, "Network: dhcp or static", "dhcp", 0)
 		if err != nil {
 			return false, err
 		}
@@ -459,20 +469,20 @@ func (d *dialog) askNetwork(ctx context.Context, a *FirstbootAnswers) error {
 		}
 		iface := ifs[0]
 		if len(ifs) > 1 {
-			iface, _, err = d.con.AskTimeout(ctx, "Interface ("+strings.Join(ifs, ", ")+")", ifs[0], 0)
+			iface, err = d.con.AskTimeout(ctx, "Interface ("+strings.Join(ifs, ", ")+")", ifs[0], 0)
 			if err != nil {
 				return false, err
 			}
 		}
-		addr, _, err := d.con.AskTimeout(ctx, "Address with prefix length (like 192.0.2.10/24)", "", 0)
+		addr, err := d.con.AskTimeout(ctx, "Address with prefix length (like 192.0.2.10/24)", "", 0)
 		if err != nil {
 			return false, err
 		}
-		gw, _, err := d.con.AskTimeout(ctx, "Gateway (like 192.0.2.1)", "", 0)
+		gw, err := d.con.AskTimeout(ctx, "Gateway (like 192.0.2.1)", "", 0)
 		if err != nil {
 			return false, err
 		}
-		dns, _, err := d.con.AskTimeout(ctx, "DNS servers, separated by spaces (like 192.0.2.53)", "", 0)
+		dns, err := d.con.AskTimeout(ctx, "DNS servers, separated by spaces (like 192.0.2.53)", "", 0)
 		if err != nil {
 			return false, err
 		}
@@ -496,7 +506,7 @@ func (d *dialog) askNetwork(ctx context.Context, a *FirstbootAnswers) error {
 func (fb *firstboot) askSSH(ctx context.Context) error {
 	fb.printf("\nSSH is off. It stays off unless you set a password or a key for the user admin.\n")
 	for {
-		v, _, err := fb.con.AskTimeout(ctx, "Type p for a password, k to paste an SSH key, Enter to skip", "", 0)
+		v, err := fb.con.AskTimeout(ctx, "Type p for a password, k to paste an SSH key, Enter to skip", "", 0)
 		if err != nil {
 			return err
 		}
@@ -505,7 +515,7 @@ func (fb *firstboot) askSSH(ctx context.Context) error {
 			fb.printf("ok    SSH stays off\n")
 			return nil
 		case "p":
-			pw, err := fb.con.AskSecret("Password for admin (at least 10 characters)")
+			pw, err := fb.con.AskSecret(ctx, "Password for admin (at least 10 characters)")
 			if err != nil {
 				return err
 			}
@@ -513,7 +523,7 @@ func (fb *firstboot) askSSH(ctx context.Context) error {
 				fb.printf("That password is too short.\n")
 				continue
 			}
-			again, err := fb.con.AskSecret("The same password again")
+			again, err := fb.con.AskSecret(ctx, "The same password again")
 			if err != nil {
 				return err
 			}
@@ -525,7 +535,7 @@ func (fb *firstboot) askSSH(ctx context.Context) error {
 				return err
 			}
 		case "k":
-			key, _, err := fb.con.AskTimeout(ctx, "Public key (one line, like ssh-ed25519 AAAA... you@laptop)", "", 0)
+			key, err := fb.con.AskTimeout(ctx, "Public key (one line, like ssh-ed25519 AAAA... you@laptop)", "", 0)
 			if err != nil {
 				return err
 			}
@@ -733,7 +743,7 @@ func (fb *firstboot) chooseVersion(ctx context.Context, online bool, notes *[]st
 		return base
 	}
 	fb.st.WebmailChecked = true
-	if pick := versionsrv.Now(resp, versionsrv.Installed{Channel: settings.ChannelStable, Version: base, Skipped: map[string]bool{}}); pick != nil {
+	if pick := versionsrv.Now(resp, versionsrv.Installed{Version: base, Skipped: map[string]bool{}}); pick != nil {
 		fb.printf("ok    webmail %s is newer than the image's %s and installs instead\n", pick.Version, base)
 		return pick.Version
 	}
@@ -750,8 +760,13 @@ func (fb *firstboot) setupOptions(ctx context.Context) Options {
 		o.Hostname = a.Hostname
 		set("--hostname")
 	}
-	o.JMAPURL = a.JMAPURL
-	set("--jmap-url")
+	if a.MailServer == MailServerOther {
+		o.MailServer = MailServerOther
+		set("--mail-server")
+	} else {
+		o.JMAPURL = a.JMAPURL
+		set("--jmap-url")
+	}
 	if a.Proxy == layout.ProxyLocal {
 		o.NoCaddy = true
 		set("--no-caddy")

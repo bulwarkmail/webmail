@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { iconForName, loadAllIconNames, POPULAR_ICON_NAMES, toStoredIconName, toTablerName } from '@/components/icons/named';
 import { Search, X } from '@/components/icons';
@@ -15,9 +15,9 @@ interface IconPickerProps {
 
 export function IconPicker({ value, onChange, className }: IconPickerProps) {
   const t = useTranslations('sidebar_apps');
+  const tSidebar = useTranslations('sidebar');
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
-  const gridRef = useRef<HTMLDivElement>(null);
 
   const query = search.trim().toLowerCase().replace(/\s+/g, '-');
 
@@ -31,7 +31,7 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
   useEffect(() => {
     if (!needAll || allIconNames) return;
     let live = true;
-    loadAllIconNames().then((names) => { if (live) setAllIconNames(names); });
+    loadAllIconNames().then((names) => { if (live) setAllIconNames(names); }, () => { /* The popular ones stay. */ });
     return () => { live = false; };
   }, [needAll, allIconNames]);
 
@@ -64,6 +64,8 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
           />
           {search && (
             <button
+              type="button"
+              aria-label={tSidebar('clear_search')}
               onClick={() => setSearch('')}
               className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
@@ -84,7 +86,6 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
         </button>
       </div>
       <div
-        ref={gridRef}
         className="grid grid-cols-8 gap-1 max-h-[200px] overflow-y-auto p-1 border rounded-md bg-muted/30"
       >
         {filteredIcons.map(name => (

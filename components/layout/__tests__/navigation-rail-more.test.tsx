@@ -79,7 +79,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   useSettingsStore.setState({ sidebarApps: [], showAccessibilityButton: false } as never);
-  useSidebarAppFramesStore.setState({ frames: [], shown: null, badges: {} });
+  useSidebarAppFramesStore.setState({ frames: [], shown: [], badges: {} });
   document.documentElement.dir = '';
 });
 
@@ -241,7 +241,7 @@ describe('sidebar apps in More', () => {
   beforeEach(() => {
     act(() => pages.resetPages());
     useSettingsStore.setState({ sidebarApps: [chat, wiki] });
-    useSidebarAppFramesStore.setState({ frames: [{ id: chat.id, url: chat.url, name: chat.name }], shown: null, badges: {} });
+    useSidebarAppFramesStore.setState({ frames: [{ id: chat.id, url: chat.url, name: chat.name }], shown: [], badges: {} });
     room = 160; // Mail and the separator, then More: the separator is not left last
   });
 
@@ -333,5 +333,26 @@ describe("the navigation rail's markup", () => {
     if (more()) fireEvent.click(more()!);
     expect(container.innerHTML).toMatchSnapshot();
     expect(Array.from(document.querySelectorAll('[role="menu"]')).map((menu) => menu.outerHTML)).toMatchSnapshot();
+  });
+});
+
+describe('the right-click menu of an entry', () => {
+  const labels = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
+
+  it('Mail: open it, another browser tab, a new message', () => {
+    pathname = '/calendar';
+    render(<NavigationRail collapsed />);
+    fireEvent.contextMenu(document.querySelector('[data-rail-entry="app:mail"]')!, { clientX: 5, clientY: 5 });
+    expect(labels()).toEqual(['files.open', 'pro_tabs.open_in_tab', 'email_composer.new_message']);
+    fireEvent.click(screen.getByTestId('rail-open'));
+    expect(push).toHaveBeenCalledWith('/');
+  });
+
+  it('a plugin\'s page opens in another browser tab', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    render(<NavigationRail collapsed />);
+    fireEvent.contextMenu(document.querySelector('[data-plugin-page-link="crm/calls"]')!, { clientX: 5, clientY: 5 });
+    fireEvent.click(screen.getByTestId('rail-open-tab'));
+    expect(open.mock.calls[0][0]).toContain('calls');
   });
 });

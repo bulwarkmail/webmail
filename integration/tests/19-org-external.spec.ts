@@ -34,32 +34,7 @@ let original: Record<string, unknown>;
 /** Sends a plain message from one org account to another, the way a mail app would. */
 async function deliver(from: string, to: string, subject: string): Promise<void> {
   const client = await JmapClient.connect(from, ORG_PASSWORD);
-  const [drafts, sent] = await Promise.all([client.mailboxByRole('drafts'), client.mailboxByRole('sent')]);
-  const identity = (await client.identities()).find((i) => i.email === from);
-  if (!drafts || !sent || !identity) throw new Error(`${from}: no drafts, sent or identity`);
-  const r = await client.request([
-    ['Email/set', {
-      accountId: client.accountId,
-      create: {
-        m: {
-          mailboxIds: { [drafts.id]: true },
-          keywords: { $draft: true, $seen: true },
-          from: [{ email: from }],
-          to: [{ email: to }],
-          subject,
-          bodyValues: { b: { value: `Test message for the external mail spec (${RUN}).` } },
-          textBody: [{ partId: 'b', type: 'text/plain' }],
-        },
-      },
-    }, '0'],
-    ['EmailSubmission/set', {
-      accountId: client.accountId,
-      create: { s: { identityId: identity.id, emailId: '#m' } },
-      onSuccessUpdateEmail: { '#s': { [`mailboxIds/${drafts.id}`]: null, [`mailboxIds/${sent.id}`]: true, 'keywords/$draft': null } },
-    }, '1'],
-  ]);
-  const submission = r.methodResponses[1][1];
-  if (!submission.created?.s) throw new Error(`${from}: submission failed ${JSON.stringify(r.methodResponses)}`);
+  await client.submitMail({ to: [to], subject, text: `Test message for the external mail spec (${RUN}).` });
   const receiver = await JmapClient.connect(to, ORG_PASSWORD);
   await receiver.waitForEmail(subject, { timeoutMs: 30000 });
 }

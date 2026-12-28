@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Tag, Id } from '@/components/icons';
+import { Tag } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import type { Email, Identity } from '@/lib/jmap/types';
 import { parseSubAddress } from '@/lib/sub-addressing';
@@ -11,14 +11,12 @@ import { useSettingsStore } from '@/stores/settings-store';
 interface EmailIdentityBadgeProps {
   email: Email;
   identities: Identity[];
-  compact?: boolean;
   className?: string;
 }
 
 export function EmailIdentityBadge({
   email,
   identities,
-  compact = false,
   className,
 }: EmailIdentityBadgeProps) {
   const t = useTranslations('identities.badge');
@@ -64,76 +62,28 @@ export function EmailIdentityBadge({
   // Determine which tag to display (sent or received)
   const displayTag = matchingIdentity ? parsedFrom.tag : receivedToTag;
 
-  // "via <identity>" only tells the user something when the identity's name
-  // differs from the name already shown as the sender ("User A via User A").
-  const showIdentityName = !!matchingIdentity?.name
-    && matchingIdentity.name !== matchingIdentity.email
-    && matchingIdentity.name !== fromAddress
-    && matchingIdentity.name !== email.from?.[0]?.name;
-
   // Don't show badge if not from user's identity and not to user's sub-address
   if (!matchingIdentity && !receivedToTag) return null;
 
-  if (compact) {
-    // Compact view for email list
-    if (displayTag) {
-      return (
-        <div
-          className={cn(
-            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs',
-            'bg-primary/10 text-primary',
-            className
-          )}
-          title={t('sub_address_tag', { tag: displayTag })}
-        >
-          <Tag className="w-3 h-3" />
-          <span className="font-mono">{subAddressDelimiter}{displayTag}</span>
-        </div>
-      );
-    }
-
-    if (matchingIdentity && showIdentityName) {
-      return (
-        <div
-          className={cn(
-            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs',
-            'bg-secondary text-muted-foreground',
-            className
-          )}
-          title={t('identity_name', { name: matchingIdentity.name })}
-        >
-          <Id className="w-3 h-3" />
-          <span className="truncate max-w-[100px]">{matchingIdentity.name}</span>
-        </div>
-      );
-    }
-
-    return null;
-  }
-
-  // Full view for email viewer - the sub-address tag only. A message of your
-  // own named its identity ("via <identity>"), which read like a delegation
-  // warning; the sender's address, shown right under the name, already says
-  // which of your addresses sent it.
+  // The sub-address tag only. A message of your own named its identity
+  // ("via <identity>"), which read like a delegation warning; the sender's
+  // address, shown right under the name, already says which of your addresses
+  // sent it.
   if (!displayTag) return null;
   return (
     <div className={cn('inline-flex items-center gap-2', className)}>
-      {/* Sub-address tag badge */}
-      {displayTag && (
-        <div
-          className={cn(
-            'inline-flex items-center gap-1 px-2 py-0.5 rounded-md',
-            'bg-primary/10 text-primary border border-primary/20',
-            'text-xs font-semibold'
-          )}
-          title={t('sub_address_tag', { tag: displayTag })}
-          aria-label={t('sub_address_tag', { tag: displayTag })}
-        >
-          <Tag className="w-3 h-3" />
-          <span className="font-mono">{subAddressDelimiter}{displayTag}</span>
-        </div>
-      )}
-
+      <div
+        className={cn(
+          'inline-flex items-center gap-1 px-2 py-0.5 rounded-md',
+          'bg-primary/10 text-primary border border-primary/20',
+          'text-xs font-semibold'
+        )}
+        title={t('sub_address_tag', { tag: displayTag })}
+        aria-label={t('sub_address_tag', { tag: displayTag })}
+      >
+        <Tag className="w-3 h-3" />
+        <span className="font-mono">{subAddressDelimiter}{displayTag}</span>
+      </div>
     </div>
   );
 }

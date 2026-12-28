@@ -3,7 +3,7 @@
  * Contacts (current and older format) export them.
  *
  * Three steps, so the import dialog can show the middle one: read the file
- * into a table (`readCsvFile`), match each column to a contact field
+ * into a table (`readCsv`), match each column to a contact field
  * (`matchColumns`, which the user may change), then build the cards
  * (`csvToContacts`).
  *
@@ -17,45 +17,6 @@ import { generateUUID } from '@/lib/uuid';
 import { nextValueKey } from './value-list';
 
 // ─── Reading the file ───────────────────────────────────────────────────────
-
-/** Windows-1252 bytes 0x80–0x9F; the rest of the code page is Latin-1. */
-const CP1252_HIGH = [
-  0x20ac, 0x81, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8d, 0x017d, 0x8f,
-  0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x9d, 0x017e, 0x0178,
-];
-
-function decodeWindows1252(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i];
-    out += String.fromCharCode(b >= 0x80 && b < 0xa0 ? CP1252_HIGH[b - 0x80] : b);
-  }
-  return out;
-}
-
-/**
- * The text of a CSV file. A byte order mark says UTF-8 or UTF-16; without one
- * the bytes are UTF-8 if they are valid UTF-8, else Windows-1252 (what
- * Outlook writes on a Western Windows).
- */
-export function decodeCsvBytes(bytes: Uint8Array): string {
-  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder('utf-8').decode(bytes.subarray(3));
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-    // Swap to little-endian: not every TextDecoder knows utf-16be.
-    const swapped = new Uint8Array(bytes.length - 2);
-    for (let i = 2; i + 1 < bytes.length; i += 2) {
-      swapped[i - 2] = bytes[i + 1];
-      swapped[i - 1] = bytes[i];
-    }
-    return new TextDecoder('utf-16le').decode(swapped);
-  }
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return decodeWindows1252(bytes);
-  }
-}
 
 /** `,`, `;` or tab: whichever the header line has most of, outside quotes. */
 export function detectDelimiter(text: string): string {
@@ -129,7 +90,7 @@ export function readCsv(text: string): CsvTable {
   return { headers: headers.map((h) => h.trim()), rows };
 }
 
-/** A .csv by name or type, or text that isn't a vCard and has a delimited header line. */
+/** A .csv by name or type. */
 export function isCsvFile(file: { name: string; type?: string }): boolean {
   const name = file.name.toLowerCase();
   const type = (file.type ?? '').toLowerCase();

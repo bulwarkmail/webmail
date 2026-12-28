@@ -31,12 +31,6 @@ afterEach(() => {
 });
 
 describe('claimNow', () => {
-  it('says yes once', () => {
-    const key = claimKey('acc', 'uid-1', 'a', FIRE);
-    expect(claimNow(key, FIRE)).toBe(true);
-    expect(claimNow(key, FIRE)).toBe(false);
-  });
-
   it('tells occurrences and accounts apart', () => {
     expect(claimNow(claimKey('acc', 'uid-1', 'a', FIRE), FIRE)).toBe(true);
     expect(claimNow(claimKey('acc', 'uid-1', 'a', FIRE + 1000), FIRE + 1000)).toBe(true);

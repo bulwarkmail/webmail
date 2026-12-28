@@ -5,14 +5,15 @@ import type { ReplyThreadingHeaders } from '@/lib/email-threading';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
+import { inlineSignatureImages } from '@/lib/data-images';
 import { debug } from '@/lib/debug';
 import { toast } from '@/stores/toast-store';
 import { finalizeOutgoing, type OutgoingContext, type OutgoingBodies } from '@/lib/outgoing/send-pipeline';
 import { classifyOutgoing, labelsPolicyFor, resolveLabel, type OriginalMessage } from '@/lib/outgoing/classification';
 import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from '@/lib/outgoing/classification-raw';
-import { beginComposeTakeover, endComposeTakeover } from '@/lib/outgoing/compose-takeover';
+import { endComposeTakeover, newTakeoverImageId, openComposeTakeover } from '@/lib/outgoing/compose-takeover';
 import { cleanOutgoingKeywords } from '@/lib/outgoing/outgoing-keywords';
-import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
+import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, sendHeldNow, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '@/lib/outgoing/send-check-payload';
 import { checkProtection } from '@/lib/outgoing/data-protection';
 import { rememberConfirms, type ConfirmMemory } from '@/lib/plugin-sandbox/confirm-memory';
@@ -134,12 +135,24 @@ async function tryTakeover(
   } = input;
   const sentAttachments = input.attachments();
 
+  // The client's sendEmail makes parts of signature images; a plugin that
+  // submits the message does without it. It may also leave the send to the
+  // host, so nothing is uploaded: it reads them from memory.
+  const images = new Map<string, Blob>();
+  const handed = sealed.html && emailHooks.onComposeSend.size
+    ? await inlineSignatureImages(sealed.html, async (file) => {
+      const blobId = newTakeoverImageId();
+      images.set(blobId, file);
+      return { blobId };
+    })
+    : { html: sealed.html, parts: [] };
+
   const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
   const composeSendRequest = {
     labelToken: labelToken ?? undefined,
     ...copyRecipients(input.recipients),
     subject: takeoverLabelled.subject,
-    htmlBody: sealed.html || '',
+    htmlBody: handed.html || '',
     textBody: sealed.text,
     identityId: currentIdentity?.id || '',
     fromEmail,
@@ -152,25 +165,30 @@ async function tryTakeover(
     attachments: [
       ...sentAttachments
         .map(a => ({ name: a.name, type: a.type || 'application/octet-stream', size: a.size, blobId: a.blobId, cid: a.cid })),
-      ...inlineAttachments.map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
+      ...[...inlineAttachments, ...handed.parts].map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
     ],
   };
   let pluginOutcome: Awaited<ReturnType<typeof emailHooks.onComposeSend.takeOver>>;
+  const locks = emailHooks.onComposeSend.size !== 0;
+  if (locks) input.onTakeover?.(true);
   // What this send would write into the header or ask of the server
   // itself; the plugin builds the MIME and isn't told
   // (lib/outgoing/takeover-headers.ts).
-  const composeTakeover = beginComposeTakeover(currentIdentity?.id ?? '', {
+  const composeTakeover = await openComposeTakeover(currentIdentity?.id ?? '', {
     replyTo: currentIdentity?.replyTo,
     readReceiptTo: requestReadReceipt ? fromEmail || currentIdentity?.email : undefined,
     priority: priority !== 'normal' ? priority : undefined,
     requestDsn: sendDsn || undefined,
     requireTls: requireTls || undefined,
-  });
+  }, images);
   let encryptedSubmission = false;
   let rejected = false;
-  const locks = emailHooks.onComposeSend.size !== 0;
-  if (locks) input.onTakeover?.(true);
   try {
+    // Opening waits for another send from this address: closed or edited by now, nothing goes.
+    if (!await input.unchanged()) return 'changed' as const;
+    // A crypto plugin turned off since the check has no handler left to stop this.
+    const held = sendHeldNow();
+    if (held !== 'allowed') return void reportGuard(held, input);
     pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
     if (sendLabel?.requireEncryption) {
       encryptedSubmission = encryptedSubmissionCompleted(labelToken);
@@ -195,10 +213,13 @@ async function tryTakeover(
     return;
   }
   if (pluginOutcome === 'failed') {
+    // Turned off by this failure: the question what to do about it says more.
+    const held = sendHeldNow();
+    if (held !== 'allowed') return void reportGuard(held, input);
     toast.error(t('send_plugin_failed'));
     return;
   }
-  return pluginOutcome === 'handled' ? 'handled' : 'default';
+  return pluginOutcome === 'handled' ? 'handled' as const : 'default' as const;
 }
 
 /** Run the checks and finalisers in send order. A stopped send leaves the
@@ -254,7 +275,7 @@ async function checkAndPrepare(input: Delivery, memory: ConfirmMemory) {
   // Only after the last confirmation does the Undo window start.
   const delayedUntil = input.sendDelayTime();
   const outcome = await tryTakeover(input, labelPolicy, sendLabel, takeoverLabelled, sealed, delayedUntil);
-  if (!outcome) return;
+  if (!outcome || outcome === 'changed') return outcome;
   if (outcome === 'handled') return { handled: true as const, delayedUntil };
 
   const uploadedAttachments = outgoingParts(input.attachments(), inlineAttachments);

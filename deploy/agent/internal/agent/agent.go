@@ -73,11 +73,13 @@ type Agent struct {
 	respErr      error
 	nextCheck    time.Time
 	lastCheckReq time.Time
+	channelCheck time.Time // the last check that a change of channel asked for
 	lastReboot   time.Time
 	busy         bool
 	queued       int
 	jobs         chan *job
 	checkMu      sync.Mutex
+	proxyNewest  state.Image // the newest mail proxy, from the last check
 }
 
 type result struct {
@@ -93,7 +95,8 @@ type job struct {
 	pick        func(ctx context.Context) (*engine.Target, error)
 	restoreData bool
 	backupID    string
-	version     string // self-update
+	version     string       // self-update
+	proxy       *state.Image // mail-proxy-update
 	started     chan string
 	done        chan result
 }
@@ -146,6 +149,18 @@ func (a *Agent) Prepare(ctx context.Context) error {
 			a.logf("run %s: %s", run.ID, run.Result)
 		}
 	}
+	if p := a.State.Get().MailProxy; p != nil && p.Journal != nil {
+		rl, err := a.openLog(p.Journal.RunID)
+		if err != nil {
+			return err
+		}
+		if run := a.Engine.RecoverProxy(ctx, rl); run != nil {
+			a.logf("run %s: %s", run.ID, run.Result)
+		}
+		rl.Close()
+	}
+	// First, so the webmail finds it.
+	a.Engine.ReconcileProxy(ctx, a.logf)
 	a.Engine.Reconcile(ctx, a.logf)
 	a.selfUpdateArrived()
 	a.writeHeartbeat()
@@ -163,7 +178,8 @@ func EnsureDirs(p layout.Paths) error {
 	dirs := []dir{
 		{p.EtcDir(), 0o755, 0, 0},
 		{p.LibDir(), 0o755, 0, 0},
-		{p.ControlDir(), 0o755, 0, 0},
+		// Root only: Docker mounts in and out into the container by themselves.
+		{p.ControlDir(), 0o700, 0, 0},
 		{p.InDir(), 0o700, layout.ContainerUID, layout.ContainerGID},
 		{p.OutDir(), 0o755, 0, 0},
 		{p.OutLogsDir(), 0o755, 0, 0},
@@ -255,11 +271,23 @@ func (a *Agent) Tick(ctx context.Context) {
 	a.PollControl(ctx)
 	a.mu.Lock()
 	due := !a.nextCheck.IsZero() && !a.now().Before(a.nextCheck)
+	if due {
+		// While a check runs the next one stays due, so at most one follows
+		// it however often it is asked for.
+		due = a.checkMu.TryLock()
+	}
+	if due {
+		a.nextCheck = time.Time{}
+	}
 	a.mu.Unlock()
 	if due {
-		go a.Check(ctx)
+		go func() {
+			defer a.checkMu.Unlock()
+			a.check(ctx)
+		}()
 	}
 	a.Plan(ctx)
+	a.planMailProxy()
 }
 
 func (a *Agent) idle() bool {
@@ -287,9 +315,9 @@ func (a *Agent) queryChannel() string {
 	return settings.ChannelStable
 }
 
-func (a *Agent) installed(channel string) versionsrv.Installed {
+func (a *Agent) installed() versionsrv.Installed {
 	st := a.State.Get()
-	in := versionsrv.Installed{Channel: channel, Skipped: map[string]bool{}}
+	in := versionsrv.Installed{Skipped: map[string]bool{}}
 	if st.Current != nil {
 		in.Version = st.Current.Version
 	}
@@ -303,6 +331,11 @@ func (a *Agent) installed(channel string) versionsrv.Installed {
 func (a *Agent) Check(ctx context.Context) (*versionsrv.Response, error) {
 	a.checkMu.Lock()
 	defer a.checkMu.Unlock()
+	return a.check(ctx)
+}
+
+// check is Check for a caller that holds checkMu.
+func (a *Agent) check(ctx context.Context) (*versionsrv.Response, error) {
 	a.mu.Lock()
 	wasIdle := a.phase == control.StateIdle
 	if wasIdle {
@@ -322,14 +355,18 @@ func (a *Agent) Check(ctx context.Context) (*versionsrv.Response, error) {
 	resp, err := a.VS.Fetch(cctx, channel, v, commit)
 	cancel()
 	now := a.now()
+	next := now.Add(checkEvery - checkJitter + time.Duration(rand.Int64N(int64(2*checkJitter))))
 	a.mu.Lock()
 	if err != nil {
 		a.respErr = err
 		// Try again sooner after a failure.
-		a.nextCheck = now.Add(10*time.Minute + time.Duration(rand.Int64N(int64(5*time.Minute))))
+		next = now.Add(10*time.Minute + time.Duration(rand.Int64N(int64(5*time.Minute))))
 	} else {
 		a.resp, a.respErr = resp, nil
-		a.nextCheck = now.Add(checkEvery - checkJitter + time.Duration(rand.Int64N(int64(2*checkJitter))))
+	}
+	// One that was asked for meanwhile stays as it is.
+	if a.nextCheck.IsZero() {
+		a.nextCheck = next
 	}
 	if wasIdle && a.phase == control.StateChecking {
 		a.phase = control.StateIdle
@@ -341,6 +378,7 @@ func (a *Agent) Check(ctx context.Context) (*versionsrv.Response, error) {
 		a.State.Update(func(s *state.State) { s.LastCheck = now.UTC() })
 		a.maybeSelfUpdate(resp)
 	}
+	a.checkMailProxy(ctx)
 	a.writeStatus()
 	return resp, err
 }
@@ -390,7 +428,7 @@ func (a *Agent) Plan(ctx context.Context) {
 	s := a.Settings()
 	now := a.now()
 	channel := a.queryChannel()
-	in := a.installed(channel)
+	in := a.installed()
 	st := a.State.Get()
 	if st.Current == nil {
 		// Nothing installed yet (fresh setup): install the newest release,
@@ -521,6 +559,15 @@ func (a *Agent) execute(ctx context.Context, j *job) result {
 		return a.manualBackup(ctx, id, rl)
 	case "os-reboot", "reboot":
 		run = a.reboot(ctx, id, rl)
+	case engine.RunProxyUpdate:
+		a.setPhase(control.StateUpdating)
+		run = a.Engine.UpdateProxy(ctx, *j.proxy, rl)
+	case engine.RunProxyRollback:
+		a.setPhase(control.StateRollingBack)
+		run = a.Engine.RollbackProxy(ctx, j.restoreData, rl)
+	case engine.RunProxyRestart:
+		a.setPhase(control.StateRestarting)
+		run = a.Engine.RestartProxy(ctx, rl)
 	case "self-update":
 		a.setPhase(control.StateUpdating)
 		run = a.selfUpdate(ctx, id, j.version, rl)
@@ -603,7 +650,7 @@ func (a *Agent) UpdateNowPick(version string, force bool) func(ctx context.Conte
 			return nil, err
 		}
 		channel := resp.Channel
-		in := a.installed(channel)
+		in := a.installed()
 		var p *versionsrv.Pick
 		if version != "" {
 			p, err = versionsrv.Find(resp, in, version, force)
@@ -628,7 +675,7 @@ func (a *Agent) available(st state.State, s settings.Settings, now time.Time) *c
 	if resp == nil {
 		return nil
 	}
-	in := a.installed(resp.Channel)
+	in := a.installed()
 	p := versionsrv.Now(resp, in)
 	if p == nil {
 		// Show a held version so the console can say why nothing installs.
@@ -720,6 +767,7 @@ func (a *Agent) Status() control.Status {
 	}
 	out.Backups = backup.Summaries(a.Engine.Backups.List())
 	out.FirstBoot = firstBootNote(a.Paths, st.LastCheck)
+	out.MailProxy = a.mailProxyStatus()
 	return out
 }
 

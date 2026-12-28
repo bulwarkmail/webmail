@@ -4,7 +4,7 @@ import { FileText, Folder, Repeat, CalendarEvent } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
-import { useBrandDomain } from "@/hooks/use-brand-domain";
+import { useBrandLogo } from "@/hooks/use-brand-domain";
 import { shownSender } from "@/lib/sender-name";
 import { parseSearchSnippet, type SnippetSegment } from "@/lib/search-snippet";
 import type { GlobalSearchHit } from "@/lib/global-search/types";
@@ -15,8 +15,8 @@ import { useHitSubtitle } from "./hit-subtitle";
 function MailSenderAvatar({ email }: { email: Extract<GlobalSearchHit, { kind: 'mail' }>['email'] }) {
   const from = email.from?.[0];
   const senderWarning = useSenderWarning(email);
-  const brandDomain = useBrandDomain(email);
-  return <Avatar name={shownSender(from)?.name || undefined} email={from?.email || undefined} size="sm" className="mt-0.5 shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} />;
+  const { brandDomain, brandExact } = useBrandLogo(email);
+  return <Avatar name={shownSender(from)?.name || undefined} email={from?.email || undefined} size="sm" className="mt-0.5 shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} brandExact={brandExact} />;
 }
 
 /**

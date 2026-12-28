@@ -1,10 +1,13 @@
+import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { FileBrowser } from '../file-browser';
-import { useFileStore, type FileResource } from '@/stores/file-store';
+import { INTERNAL_DRAG_TYPE } from '../file-item-parts';
+import { draggedData, foreignDrag } from '@/lib/__tests__/helpers/drag-transfer';
+import type { FileResource } from '@/stores/file-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_FILES_SETTINGS } from '@/lib/files-settings';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 // Usability pass 2, Files (pim-5): the ⋮ of a row near the bottom opened its
 // menu over itself, so a second click on the button hit "Delete".
@@ -22,10 +25,7 @@ const budget = res('x', 'budget.xlsx', { contentType: 'application/vnd.openxmlfo
 const docs = res('d', 'Documents', { isDirectory: true, contentType: '', blobId: null });
 
 export function renderBrowser(props: Partial<React.ComponentProps<typeof FileBrowser>> = {}, resources: FileResource[] = [docs, notes, budget]) {
-  const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-  act(() => {
-    useFileStore.setState({ client, sharedRoots: [], allFolders: [docs], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true });
-  });
+  const client = showRoot([docs]);
   const h = {
     onPreviewFile: vi.fn(),
     onPreviewImage: vi.fn(),
@@ -34,49 +34,7 @@ export function renderBrowser(props: Partial<React.ComponentProps<typeof FileBro
     onSetSelection: vi.fn(),
     onUploadFiles: vi.fn(async () => {}),
   };
-  const noop = vi.fn(async () => {});
-  render(
-    <FileBrowser
-      currentPath="/"
-      resources={resources}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set()}
-      uploadProgress={null}
-      clipboard={null}
-      onNavigate={vi.fn()}
-      onToggleSelect={vi.fn()}
-      onCreateFolder={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()}
-      onRenameNode={noop}
-      onDeleteNode={noop}
-      onDownloadNode={noop}
-      onRevealNode={noop}
-      onRemoveRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
-      {...h}
-      {...props}
-    />,
-  );
+  render(<FileBrowser {...browserProps(client)} resources={resources} {...h} {...props} />);
   return h;
 }
 
@@ -106,9 +64,10 @@ describe('the ⋮ of a row opens its menu beside the button, never over it (pim-
     expect(kebab).toBeTruthy();
     fireEvent.click(kebab, { detail: 1, clientX: 1216, clientY: 552 });
     const menu = screen.getByRole('menu');
-    const top = parseFloat(menu.style.top);
     // Above the button: the menu ends before the button starts.
-    expect(top + 357).toBeLessThanOrEqual(button.top);
+    const box = menuBox(menu, { width: 220, height: 357 });
+    expect(box.bottom).toBeLessThanOrEqual(button.top);
+    expect(box.top).toBeGreaterThanOrEqual(0);
     // The row stays marked while its menu is open.
     expect(document.querySelector('[data-resource="budget.xlsx"]')?.closest('[data-menu-opener]') ?? document.querySelector('[data-menu-opener]')).toBeTruthy();
   });
@@ -163,5 +122,24 @@ describe('files the app knows (pim-p2-7)', () => {
     expect(onRun).toHaveBeenCalledTimes(1);
     fireEvent.contextMenu(screen.getByTitle('notes.txt'));
     expect(screen.queryByRole('menuitem', { name: 'import_contacts' })).toBeNull();
+  });
+});
+
+describe('files dragged onto a folder', () => {
+  const drop = (transfer: DataTransfer) => fireEvent.drop(document.querySelector('[data-resource="Documents"]')!, { dataTransfer: transfer });
+  const row = () => document.querySelector('[data-resource="notes.txt"]')!;
+
+  it('move from the folder on screen, not from another one or another page, where the name is another file', () => {
+    const onMoveTo = vi.fn(async () => {});
+    renderBrowser({ onMoveTo });
+    const names = { [INTERNAL_DRAG_TYPE]: '["notes.txt"]' };
+    drop(foreignDrag(names));
+    drop(draggedData(names, 'alice'));
+    expect(onMoveTo).not.toHaveBeenCalled();
+
+    const own = foreignDrag({});
+    fireEvent.dragStart(row(), { dataTransfer: own });
+    drop(own);
+    expect(onMoveTo).toHaveBeenCalledWith(['notes.txt'], 'd');
   });
 });

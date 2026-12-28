@@ -25,7 +25,6 @@ import {
   amount,
   currency,
   hasType,
-  isObj,
   isSchemaContext,
   link,
   moment,
@@ -40,6 +39,7 @@ import {
   typesOf,
   type Obj,
 } from './values';
+import { isRecord } from '@/lib/is-record';
 
 const RESERVATION_KINDS: Record<string, BookingKind> = {
   FlightReservation: 'flight',
@@ -72,7 +72,7 @@ function flatten(extracted: ExtractedItem[]): Found[] {
       for (const v of value) visit(v, source, inherited, depth + 1);
       return;
     }
-    if (!isObj(value)) return;
+    if (!isRecord(value)) return;
     const inContext = inherited || isSchemaContext(value['@context']);
     if (Array.isArray(value['@graph'])) {
       visit(value['@graph'], source, inContext, depth + 1);
@@ -128,7 +128,7 @@ function reference(res: Obj): string | undefined {
 }
 
 function tickets(res: Obj): Obj[] {
-  return all(res.reservedTicket).filter(isObj);
+  return all(res.reservedTicket).filter(isRecord);
 }
 
 function seatOf(res: Obj): string | undefined {
@@ -304,8 +304,8 @@ function items(products: unknown, quantityOf?: (o: Obj) => number | undefined): 
   for (const p of all(products)) {
     const name = nameOf(p);
     if (!name) continue;
-    const product = isObj(p) ? p : undefined;
-    const image = product ? link(isObj(product.image) ? product.image.url ?? product.image.contentUrl : product.image) : undefined;
+    const product = isRecord(p) ? p : undefined;
+    const image = product ? link(isRecord(product.image) ? product.image.url ?? product.image.contentUrl : product.image) : undefined;
     const quantity = product && quantityOf ? quantityOf(product) : undefined;
     result.push({ name, ...(quantity ? { quantity } : {}), ...(image ? { image } : {}) });
   }
@@ -314,11 +314,11 @@ function items(products: unknown, quantityOf?: (o: Obj) => number | undefined): 
 
 function orderItems(order: Obj): Item[] {
   const result: Item[] = [];
-  for (const offer of all(order.acceptedOffer).filter(isObj)) {
+  for (const offer of all(order.acceptedOffer).filter(isRecord)) {
     const quantity = positiveInt(offer.eligibleQuantity);
     for (const item of items(offer.itemOffered)) result.push(quantity ? { ...item, quantity } : item);
   }
-  for (const entry of all(order.orderedItem).filter(isObj)) {
+  for (const entry of all(order.orderedItem).filter(isRecord)) {
     if (hasType(entry, ['OrderItem'])) {
       const quantity = positiveInt(entry.orderQuantity);
       for (const item of items(entry.orderedItem)) result.push(quantity ? { ...item, quantity } : item);
@@ -335,7 +335,7 @@ function order(o: Obj, source: CardSource): Shipment {
   const status = orderStatus(o.orderStatus);
   const total = amount(o.price) ?? amount(o.totalPrice);
   const cur = currency(o.priceCurrency);
-  const action = all(o.potentialAction).filter(isObj).find((a) => hasType(a, ['ViewAction']));
+  const action = all(o.potentialAction).filter(isRecord).find((a) => hasType(a, ['ViewAction']));
   const orderUrl = link(o.url) ?? link(o.Url) ?? link(action?.target) ?? link(action?.url);
   return {
     kind: 'shipment',

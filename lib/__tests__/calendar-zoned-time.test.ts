@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endInstant, zonedWallTimeToUtc } from '../calendar-zoned-time';
+import { fromWallClock } from '../timezone-core';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -33,5 +34,16 @@ describe('time zone formatters for calendar arithmetic', () => {
     expect(construct).not.toHaveBeenCalled();
     zonedWallTimeToUtc(noon, 'Bogus/First');
     expect(construct).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a time the clocks skip', () => {
+  // RFC 5545 3.3.5: read with the offset from before the change.
+  it.each([
+    ['America/New_York', 8, '2026-03-08T07:30:00.000Z'],
+    ['Europe/Berlin', 29, '2026-03-29T01:30:00.000Z'],
+  ])('moves past the gap in %s', (zone, day, instant) => {
+    expect(zonedWallTimeToUtc(new Date(2026, 2, day, 2, 30), zone)?.toISOString()).toBe(instant);
+    expect(fromWallClock({ year: 2026, month: 3, day, hour: 2, minute: 30, second: 0 }, zone).toISOString()).toBe(instant);
   });
 });

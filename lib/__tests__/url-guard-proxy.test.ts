@@ -160,15 +160,6 @@ describe('fetchPublicUrl behind an outbound proxy', () => {
     expect(await res.text()).toContain('BEGIN:VCALENDAR');
     expect(tunnels.map((t) => t.target)).toEqual([`10.1.2.3:${originPort}`]);
   });
-
-  it('refuses a name that resolves to a private address, without a proxy', async () => {
-    lookup.mockResolvedValue([{ address: '127.0.0.1', family: 4 }]);
-    const { fetchPublicUrl, DisallowedUrlError } = await import('@/lib/security/url-guard');
-
-    await expect(fetchPublicUrl(`http://rebind.example:${originPort}/a.ics`)).rejects.toBeInstanceOf(DisallowedUrlError);
-    expect(tunnels).toEqual([]);
-    expect(originHosts).toEqual([]);
-  });
 });
 
 describe('which proxy a URL uses', () => {

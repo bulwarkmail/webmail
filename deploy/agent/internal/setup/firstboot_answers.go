@@ -24,6 +24,7 @@ import (
 //
 //	{
 //	  "jmapUrl": "https://mail.example.com",  your mail server's JMAP URL
+//	  "mailServer": "stalwart",              or "other": a server with IMAP, no jmapUrl then
 //	  "hostname": "webmail.example.com",      only when cloud-init's fqdn is another name
 //	  "proxy": "caddy",                       or "local": behind your own proxy (setup --no-caddy)
 //	  "email": "admin@example.com",           Let's Encrypt contact (optional)
@@ -35,6 +36,7 @@ import (
 //	}
 type FirstbootConfig struct {
 	JMAPURL      string `json:"jmapUrl,omitempty"`
+	MailServer   string `json:"mailServer,omitempty"`
 	Hostname     string `json:"hostname,omitempty"`
 	Proxy        string `json:"proxy,omitempty"`
 	Email        string `json:"email,omitempty"`
@@ -62,6 +64,13 @@ func ParseFirstbootConfig(b []byte) (FirstbootConfig, error) {
 			problems = append(problems, fmt.Errorf("jmapUrl: %w", err))
 		}
 		c.JMAPURL = u
+	}
+	if c.MailServer != "" {
+		if err := CheckMailServer(c.MailServer); err != nil {
+			problems = append(problems, fmt.Errorf("mailServer %w", err))
+		} else if c.MailServer == MailServerOther && c.JMAPURL != "" {
+			problems = append(problems, errors.New("jmapUrl is for Stalwart; leave it out with mailServer other"))
+		}
 	}
 	if c.Hostname != "" {
 		c.Hostname = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(c.Hostname)), ".")
@@ -156,6 +165,7 @@ func ReadCloudInit(root string) CloudInitInfo {
 type FirstbootAnswers struct {
 	Hostname   string     `json:"hostname,omitempty"`
 	JMAPURL    string     `json:"jmapUrl"`
+	MailServer string     `json:"mailServer,omitempty"`
 	Proxy      string     `json:"proxy"`
 	Email      string     `json:"email,omitempty"`
 	Channel    string     `json:"channel,omitempty"`
@@ -188,6 +198,7 @@ func MergeAnswers(cfg *FirstbootConfig, ci CloudInitInfo) (FirstbootAnswers, Mis
 	if cfg != nil {
 		src = append(src, "file")
 		a.JMAPURL, a.Hostname, a.Email, a.Channel, a.Version, a.SkipDNS = cfg.JMAPURL, cfg.Hostname, cfg.Email, cfg.Channel, cfg.Version, cfg.SkipDNSCheck
+		a.MailServer = cfg.MailServer
 		if cfg.Proxy != "" {
 			a.Proxy = cfg.Proxy
 		}
@@ -201,7 +212,7 @@ func MergeAnswers(cfg *FirstbootConfig, ci CloudInitInfo) (FirstbootAnswers, Mis
 	}
 	var m Missing
 	m.Hostname = a.Hostname == "" && a.Proxy == layout.ProxyCaddy
-	m.JMAPURL = a.JMAPURL == ""
+	m.JMAPURL = a.JMAPURL == "" && a.MailServer != MailServerOther
 	m.Network = !ci.Active && m.Any()
 	if m.Any() {
 		src = append(src, "console")

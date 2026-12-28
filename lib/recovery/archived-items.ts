@@ -49,6 +49,7 @@
  *   and does no harm.
  */
 
+import type { Call } from '@/lib/jmap/core/batch';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { errorMessage } from '@/lib/error-message';
 
@@ -206,17 +207,15 @@ function wholePageOlder(raw: unknown[], cutoff: number): boolean {
 export async function listArchivedEmailsPaged(
   io: ArchiveIo,
   accountId: string,
-  options: { days: number; now?: number; startPosition?: number; cap?: number; pageSize?: number },
+  options: { days: number; now?: number; startPosition?: number },
 ): Promise<ArchiveListResult> {
   const now = options.now ?? Date.now();
   const cutoff = daysCutoff(options.days, now);
-  const pageSize = options.pageSize ?? ARCHIVE_PAGE_SIZE;
-  const cap = options.cap ?? ARCHIVE_LIST_CAP;
   let position = options.startPosition ?? 0;
   let looked = 0;
   const items: ArchivedEmail[] = [];
   for (;;) {
-    const page = await io.query(position, pageSize);
+    const page = await io.query(position, ARCHIVE_PAGE_SIZE);
     if (page.ids.length === 0) return { items, nextPosition: null };
     const raw = await io.get(page.ids);
     items.push(...parseArchivedItems(raw, accountId).filter((item) => inWindow(item, cutoff, now)));
@@ -224,8 +223,8 @@ export async function listArchivedEmailsPaged(
     looked += page.ids.length;
     if (wholePageOlder(raw, cutoff)) return { items, nextPosition: null };
     if (page.total !== null && position >= page.total) return { items, nextPosition: null };
-    if (page.ids.length < pageSize && page.total === null) return { items, nextPosition: null };
-    if (looked >= cap) return { items, nextPosition: position };
+    if (page.ids.length < ARCHIVE_PAGE_SIZE && page.total === null) return { items, nextPosition: null };
+    if (looked >= ARCHIVE_LIST_CAP) return { items, nextPosition: position };
   }
 }
 
@@ -258,9 +257,9 @@ export async function hasArchivedEmail(
  * The calls that restore `ids`, split at maxObjectsInSet. The narrowest
  * change a user may make: only `status` (and `archivedUntil`) are writable.
  */
-export function buildRestoreCalls(ids: string[], accountId: string, maxObjectsInSet: number): Array<[string, Record<string, unknown>, string]> {
+export function buildRestoreCalls(ids: string[], accountId: string, maxObjectsInSet: number): Call<'x:ArchivedItem/set'>[] {
   const step = Math.max(1, Math.floor(maxObjectsInSet));
-  const calls: Array<[string, Record<string, unknown>, string]> = [];
+  const calls: Call<'x:ArchivedItem/set'>[] = [];
   for (let i = 0; i < ids.length; i += step) {
     const update = Object.fromEntries(ids.slice(i, i + step).map((id) => [id, { status: 'requestRestore' }]));
     calls.push(['x:ArchivedItem/set', { accountId, update }, `r${calls.length}`]);

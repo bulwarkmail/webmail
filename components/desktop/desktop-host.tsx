@@ -57,6 +57,7 @@ export function DesktopHost() {
 
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const singleKeys = useSettingsStore((s) => s.singleKeyShortcuts);
+  const thunderbirdKeys = useSettingsStore((s) => s.keySet === "thunderbird");
   const writingLanguage = useSettingsStore((s) => s.writingLanguage);
   const uiLocale = useLocaleStore((s) => s.locale);
   const activeLocale = useLocale();
@@ -178,6 +179,8 @@ export function DesktopHost() {
       "link.check": true,
       "mail.searchText": signedIn && !popout,
       "shortcuts.singleKeys": singleKeys,
+      // Which keys the shell's menus show and take. A shell that doesn't know this keeps Bulwark's.
+      "shortcuts.thunderbird": thunderbirdKeys,
       "policy.download": canDownloadAnywhere(),
       // The shell's backstop for Save as… (os-save-open.ts): no exporting mail on any account.
       "policy.export": canExportAnywhere(),
@@ -203,7 +206,7 @@ export function DesktopHost() {
       "go.files": signedIn,
       "help.shortcuts": true,
     });
-  }, [isAuthenticated, singleKeys, strictest, pathname]);
+  }, [isAuthenticated, singleKeys, thunderbirdKeys, strictest, pathname]);
 
   // Menus, the tray and spellcheck follow the interface: the language its text is in now,
   // with that text. The stored choice isn't it: on the first render the catalog can still

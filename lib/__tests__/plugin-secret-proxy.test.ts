@@ -56,6 +56,11 @@ beforeAll(async () => {
         res.writeHead(302, { location: 'https://elsewhere.example/steal' });
         return res.end();
       }
+      const status = /^\/redirect-(30\d)$/.exec(req.url!)?.[1];
+      if (status) {
+        res.writeHead(Number(status), { location: '/moved' });
+        return res.end();
+      }
       if (req.url === '/.well-known/caldav') {
         res.writeHead(307, { location: '/remote.php/dav/' });
         return res.end();
@@ -244,9 +249,10 @@ describe('proxy', () => {
   it('keeps the webmail login\'s cookie slot to itself', async () => {
     await connect('app-pw');
 
-    await call({ headers: new Headers({ depth: '1', 'x-jmap-cookie-slot': '1' }) });
+    await call({ headers: new Headers({ depth: '1', 'x-jmap-cookie-slot': '1', 'x-jmap-cookie-account': 'alice' }) });
 
     expect(seen[0].headers['x-jmap-cookie-slot']).toBeUndefined();
+    expect(seen[0].headers['x-jmap-cookie-account']).toBeUndefined();
     expect(seen[0].headers.depth).toBe('1');
   });
 
@@ -320,6 +326,19 @@ describe('proxy', () => {
       ['PROPFIND', '/remote.php/dav/', '<propfind/>'],
     ]);
     expect(res.headers.get('x-bulwark-url')).toBe(`${origin}/remote.php/dav/`);
+  });
+
+  it.each([
+    [301, 'PROPFIND', 'x', 'PROPFIND', 'x'],
+    [302, 'PUT', 'x', 'PUT', 'x'],
+    [302, 'POST', 'x', 'GET', ''],
+    [303, 'PUT', 'x', 'GET', ''],
+    [303, 'DELETE', null, 'GET', ''],
+  ])('after a %i, %s with body %s goes on as %s with "%s"', async (status, method, body, nextMethod, nextBody) => {
+    await connect('app-pw');
+    const res = await call({ method, url: `${origin}/redirect-${status}`, body: body ? new Blob([body]).stream() : null });
+    await res.text();
+    expect(seen.at(-1)).toMatchObject({ url: '/moved', method: nextMethod, body: nextBody });
   });
 
   it('refuses a WebDAV move to another server', async () => {

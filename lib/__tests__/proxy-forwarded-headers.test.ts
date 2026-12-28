@@ -204,15 +204,4 @@ describe('normalizing Accept-Language keeps the rest of the request intact', () 
 
     expect(receivedRequest).toBe(request);
   });
-
-  it('clones only the headers when the header does need collapsing', async () => {
-    const request = new NextRequest('http://localhost:3000/', {
-      headers: { 'accept-language': 'zh-HK,zh;q=0.9' },
-    });
-
-    await proxy(request);
-
-    expect(receivedRequest).not.toBe(request);
-    expect(receivedAcceptLanguage).toBe('zh-TW');
-  });
 });

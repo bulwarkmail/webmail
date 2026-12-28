@@ -20,13 +20,6 @@ describe('admin login rate limit', () => {
     vi.useRealTimers();
   });
 
-  it('allows five attempts per address', async () => {
-    const { checkRateLimit } = await load();
-    for (let i = 0; i < 5; i++) expect((await checkRateLimit('203.0.113.1')).allowed).toBe(true);
-    expect((await checkRateLimit('203.0.113.1')).allowed).toBe(false);
-    expect((await checkRateLimit('203.0.113.2')).allowed).toBe(true);
-  });
-
   it('stops rotating forged addresses at the global ceiling', async () => {
     const { checkRateLimit } = await load();
     let allowed = 0;
@@ -42,5 +35,12 @@ describe('admin login rate limit', () => {
     for (let i = 0; i < 60; i++) await checkRateLimit(`198.51.100.${i}`);
     vi.advanceTimersByTime(15 * 60 * 1000 + 1);
     expect((await checkRateLimit('192.0.2.77')).allowed).toBe(true);
+  });
+
+  it('counts an IPv6 /64 as one client', async () => {
+    const { checkRateLimit } = await load();
+    for (let i = 1; i <= 5; i++) expect((await checkRateLimit(`2001:db8:1:2::${i}`)).allowed).toBe(true);
+    expect((await checkRateLimit('2001:db8:1:2::99')).allowed).toBe(false);
+    expect((await checkRateLimit('2001:db8:1:3::1')).allowed).toBe(true);
   });
 });

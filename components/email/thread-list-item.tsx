@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback } from "react";
+import { samePropsExcept } from "@/lib/props-equal";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { displayText } from "@/lib/bidi";
 import { formatDate } from "@/lib/date-format";
@@ -26,8 +27,9 @@ import { rowMessages } from "@/lib/conversation-row";
 import { listRowWhere } from "@/stores/email/row-where";
 import { KEYWORD_PALETTE } from "@/stores/settings-keywords";
 import { useShallow } from "zustand/react/shallow";
-import { useListRowShape, LIST_COLUMN_CLASS } from "@/hooks/use-list-row-shape";
-import { SizeCell } from "./list-columns";
+import { useListRowShape } from "@/hooks/use-list-row-shape";
+import { CardLines, TableCells } from "./list-rows/row-parts";
+import type { RowFacts } from "./list-rows/row-facts";
 import { accountTintKey } from "@/lib/account-utils";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { CVD_CLASSES, cvdHue } from "@/lib/cvd-palette";
@@ -51,9 +53,11 @@ import { SearchSnippetText } from "./search-snippet-text";
 import { PluginRowBadges } from "./plugin-row-badges";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
-import { isModifiedClick, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
+import { isModifiedClick, pickFromOpen, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
+import { AskRow, rowPlace } from "@/components/email/mail-ask";
 import { RowTranslatorsProvider, useRowTranslators } from "@/components/email/row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * Unread bullet in the row gutter.
@@ -441,7 +445,7 @@ function SourceFolderTag({ name: serverName, role, tight }: { name: string; role
   const name = localizeMailboxName(role, serverName, (key) => tSidebar(`mailboxes.${key}`));
   return (
     <span
-      className={cn("inline-flex shrink-0 items-center gap-1 truncate rounded-full border border-border bg-muted/40 px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground", tight ? "max-w-[4.5rem]" : "max-w-[8rem]")}
+      className={cn("inline-flex shrink-0 items-center gap-1 truncate rounded-full border border-border bg-muted/40 px-1.5 py-0.5 text-2xs text-muted-foreground", tight ? "max-w-[4.5rem]" : "max-w-[8rem]")}
       title={name}
     >
       <Folder className="h-3 w-3 shrink-0" />
@@ -534,9 +538,6 @@ interface SingleEmailItemProps {
   onDoubleClick?: () => void;
   onPrefetch?: () => void;
   onContextMenu?: (e: React.MouseEvent, email: Email) => void;
-  /** Given by a conversation row; a row of its own reads the setting. */
-  showPreview?: boolean;
-  rowTint: string | null;
   onToggleStar?: () => void;
   onMarkAsRead?: (read: boolean) => void;
   onDelete?: () => void;
@@ -552,19 +553,19 @@ interface SingleEmailItemProps {
 
 /** The red "Draft" of a row whose conversation has a reply saved as a draft (#1798). */
 function DraftMarker({ label }: { label: string }) {
-  return <span className="shrink-0 text-sm font-medium text-destructive" data-testid="row-reply-draft">{label}</span>;
+  return <span className="shrink-0 text-sm font-medium text-[color-mix(in_oklab,var(--color-destructive)_80%,var(--color-foreground))]" data-testid="row-reply-draft">{label}</span>;
 }
 
 const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
-  function SingleEmailItem({ email, selected, onClick, onTick, onDoubleClick, onPrefetch, onContextMenu, showPreview: showPreviewProp, rowTint, onToggleStar, onMarkAsRead, onDelete, onArchive, onSetTag, onMarkAsSpam, onUndoSpam, onOpenAttachment, loadAttachments, listFolder, hasReplyDraft = false }, ref) {
+  function SingleEmailItem({ email, selected, onClick, onTick, onDoubleClick, onPrefetch, onContextMenu, onToggleStar, onMarkAsRead, onDelete, onArchive, onSetTag, onMarkAsSpam, onUndoSpam, onOpenAttachment, loadAttachments, listFolder, hasReplyDraft = false }, ref) {
     const { viewer: t, batch: tBatch, hover: tHover, list: tStatus } = useRowTranslators()!;
     const tUnknown = t('unknown_sender');
     const tNoSubject = t('no_subject');
     // One subscription for the row's settings instead of one per setting: a
     // list draws fourteen or so of these rows at a time.
     const {
-      showPreview: showPreviewSetting, showTagChips, tintListRowsByTag, tintListRowsByAccount, density, timeFormat, showAvatarsInJunk,
-      interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction,
+      showPreview, showTagChips, tintListRowsByTag, tintListRowsByAccount, density, timeFormat, showAvatarsInJunk,
+      interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction, tableColumns, desktopClicks, hoverActionsInline,
     } = useSettingsStore(useShallow((state) => ({
       showPreview: state.showPreview,
       showTagChips: state.showTagChips,
@@ -578,8 +579,11 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       showRowActionButton: state.showRowActionButton,
       swipeRightAction: state.swipeRightAction,
       swipeLeftAction: state.swipeLeftAction,
+      tableColumns: state.tableColumns,
+      desktopClicks: state.desktopClicks,
+      hoverActionsInline: state.hoverActionsMode !== 'floating',
     })));
-    const showPreview = showPreviewProp ?? showPreviewSetting;
+    const emailStore = useEmailStoreApi();
     const isUnread = !email.keywords?.$seen;
     const isStarred = email.keywords?.$flagged;
     const flagColor = flagColorOf(email.keywords);
@@ -601,7 +605,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       selectRangeEmails: state.selectRangeEmails,
       isUnifiedView: state.isUnifiedView,
     })));
-    const { showRecipient, pluginSender, senderWarning, brandDomain, hideJunkAvatarImages } = useRowPeople(email, currentMailboxRole, showAvatarsInJunk);
+    const { showRecipient, pluginSender, senderWarning, brandDomain, brandExact, hideJunkAvatarImages } = useRowPeople(email, currentMailboxRole, showAvatarsInJunk);
     const sender = shownSender(showRecipient ? (email.to?.[0] ?? email.from?.[0]) : (pluginSender ?? email.from?.[0]));
     // Every row's checkbox says which message it picks (not "Select emails").
     const selectRowLabel = tBatch('select_row', {
@@ -631,14 +635,15 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     const isMobile = useUIStore((state) => state.isMobile);
     const swipeRows = useSwipeRows();
     // One line per row where the list has the full width; stacked on phones.
-    const { oneLine: oneLineRow, columns } = useListRowShape();
+    const { oneLine: oneLineRow, table, cardLines } = useListRowShape();
     // Mountain View leads its rows with a checkbox and a clickable star
     // instead of an avatar, and marks unread with weight alone. Only the
     // one-line layout is shaped that way, so the two conditions travel
     // together.
     const mvRow = interfaceLayout === 'mountain-view' && oneLineRow;
-    const rowLayout = mvRow ? "mv" : oneLineRow ? "line" : "stacked";
+    const rowLayout = mvRow ? "mv" : table ? "table" : cardLines ? "card" : oneLineRow ? "line" : "stacked";
     const mvMobileRow = interfaceLayout === 'mountain-view' && isMobile;
+    const actionsOnTextLine = hoverActionsInline && rowLayout === 'stacked';
     const trimmedPreview = cleanMailListPreview(email.preview);
     const inlinePreview = showPreview && trimmedPreview ? ` ${trimmedPreview}` : '';
     // Search hits carry server snippets with the matched terms marked; they
@@ -657,7 +662,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       ? accountRowTintFor(accountTintSource, colorBlindPalette)
       : null;
     const resolvedRowTint = accountRowTint
-      ?? (!tintListRowsByTag ? null : (rowTint ?? (tagIds[0] ? tagColor(tagIds[0]).rowTint : null)));
+      ?? (tintListRowsByTag && tagIds[0] ? tagColor(tagIds[0]).rowTint : null);
 
     const { dragHandlers, isDragging } = useEmailDrag({
       email,
@@ -724,13 +729,13 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     // Once something is ticked, the whole row is the checkbox, as in phone
     // mail apps (#1014). Mountain View on the desktop opens the message and
     // keeps the ticks instead, as Gmail does (#1231).
-    const togglesOnClick = selecting && !mvRow;
+    const togglesOnClick = selecting && !mvRow && !desktopClicks;
 
     const handleClick = (e: React.MouseEvent) => {
       if (swipeEnabled && consumeTap()) { return; }
       if (pickRowsOnClick(e, {
-        toggle: () => { toggleEmailSelection(email); onTick?.(); },
-        range: () => { selectRangeEmails(email); onTick?.(); },
+        toggle: () => { pickFromOpen(emailStore.getState); toggleEmailSelection(email); onTick?.(); },
+        range: () => { pickFromOpen(emailStore.getState); selectRangeEmails(email); onTick?.(); },
       })) {
         return;
       } else if (togglesOnClick) {
@@ -739,9 +744,62 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       } else {
         // Mountain View keeps the ticked rows while a message is read, as
         // Gmail does, so selecting can carry on afterwards. (#1231)
+        if (selecting && desktopClicks) emailStore.getState().clearSelection();
         onClick();
       }
     };
+
+    const facts: RowFacts | null = table || cardLines ? {
+      email,
+      level: 1,
+      names: sender?.name || (sender?.email && formatAddress(sender.email)) || tUnknown,
+      subject: subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (displayText(email.subject) || tNoSubject),
+      unread: isUnread,
+      starred: !!isStarred,
+      flagColor,
+      pinned: !!isPinned,
+      answered: !!isAnswered,
+      forwarded: !!isForwarded,
+      attachment: showPaperclip,
+      priority,
+      date: scheduledSendLabel ?? formatDate(emailListDate(email)),
+      size: email.size,
+      total: 1,
+      unreadCount: isUnread ? 1 : 0,
+      tagIds: showTagChips ? tagIds : [],
+      tagScope,
+      account: isUnifiedView && accountDescription ? { label: accountDescription, color: showAccountDot ? accountDotColor : undefined } : undefined,
+      draft: hasReplyDraft,
+      checked: isChecked,
+      selectLabel: selectRowLabel,
+      onCheck: handleCheckboxClick,
+      onToggleStar,
+      onMarkAsRead,
+      onDelete,
+      onMenu: onContextMenu ? handleContextMenu : undefined,
+      onToggleJunk: currentMailboxRole === 'junk' ? onUndoSpam : onMarkAsSpam,
+      inJunk: currentMailboxRole === 'junk',
+    } : null;
+
+    const hoverActions = hoverActionsArmed && !email.isScheduled ? (
+      <EmailHoverActions
+        key={rowLayout + emailKeyFor(email)}
+        email={email}
+        backgroundClassName={resolvedRowTint ? resolvedRowTint : mvRow ? mvHoverBackground(isChecked, isUnread, selected) : ((selected || isChecked) ? "bg-accent" : "bg-muted")}
+        onToggleStar={onToggleStar}
+        onMarkAsRead={onMarkAsRead}
+        onDelete={onDelete}
+        onArchive={onArchive}
+        onSetTag={onSetTag}
+        onMarkAsSpam={onMarkAsSpam}
+        onUndoSpam={onUndoSpam}
+        isInJunk={currentMailboxRole === 'junk'}
+        spamApplicable={spamApplicableIn(currentMailboxRole)}
+        mailboxRole={currentMailboxRole ?? null}
+        pinToFirstLine={mvRow}
+        onTextLine={actionsOnTextLine}
+      />
+    ) : null;
 
     return (
       <div
@@ -787,7 +845,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         }}
         onContextMenu={handleContextMenu}
         data-menu-row=""
-        style={{ minHeight: oneLineRow ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y' : undefined }}
+        style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y' : undefined }}
       >
         {showRowActionButton && onContextMenu && (
           <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />
@@ -795,6 +853,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         {swipeEnabled && swipeMeta && (
           <SwipeReveal meta={swipeMeta} side={swipeSide} willCommit={willCommit} />
         )}
+        {facts ? (table ? <TableCells facts={facts} columns={tableColumns} /> : <CardLines facts={facts} lines={cardLines as 2 | 3} />) : (
         <div
           role="gridcell"
           data-row-text={rowLayout}
@@ -830,6 +889,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                   disableImages={hideJunkAvatarImages}
                   senderWarning={senderWarning}
                   brandDomain={brandDomain}
+                  brandExact={brandExact}
                   checked={isChecked}
                   onToggle={handleCheckboxClick}
                   selectLabel={selectRowLabel}
@@ -843,14 +903,12 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
             <UnreadDot besideAvatar={false} />
           )}
 
-          <div className="flex-1 min-w-0">
+          <div data-row-actions-line={actionsOnTextLine ? "" : undefined} className={cn("flex-1 min-w-0", actionsOnTextLine && "relative")}>
             {oneLineRow ? (
               <>
               <div className={cn("flex items-center justify-between gap-3", mvRow && "min-h-[var(--list-item-height)]")}>
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  {/* In columns the dot sits inside the From cell, so a row
-                      with it starts its columns where the header does. */}
-                  {!columns && isUnifiedView && email.accountId && accountColor && showAccountDot && (
+                  {isUnifiedView && email.accountId && accountColor && showAccountDot && (
                     <span
                       className="w-2 h-2 rounded-full flex-shrink-0"
                       style={{ backgroundColor: accountDotColor }}
@@ -859,29 +917,11 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                       <span className="sr-only">{accountDescription}</span>
                     </span>
                   )}
-                  <span dir={columns ? undefined : "auto"} className={cn(
-                    columns ? cn(LIST_COLUMN_CLASS.from, 'flex items-center gap-2') : 'w-32 min-w-0 shrink truncate lg:w-40',
-                    'text-sm',
+                  <span dir="auto" className={cn(
+                    'w-32 min-w-0 shrink truncate text-sm lg:w-40',
                     isUnread ? (mvRow ? 'font-bold text-foreground' : 'font-semibold text-foreground') : 'font-medium text-foreground/80'
                   )}>
-                    {columns ? (
-                      <>
-                        {/* Where a conversation row has its chevron. */}
-                        <span aria-hidden="true" className="w-3.5 shrink-0" />
-                        {isUnifiedView && email.accountId && accountColor && showAccountDot && (
-                          <span
-                            className="w-2 h-2 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: accountDotColor }}
-                            title={accountDescription}
-                          >
-                            <span className="sr-only">{accountDescription}</span>
-                          </span>
-                        )}
-                        <span dir="auto" className="min-w-0 truncate">
-                          {sender?.name || (sender?.email && formatAddress(sender.email)) || tUnknown}
-                        </span>
-                      </>
-                    ) : (sender?.name || (sender?.email && formatAddress(sender.email)) || tUnknown)}
+                    {sender?.name || (sender?.email && formatAddress(sender.email)) || tUnknown}
                   </span>
                   <div className={cn("flex min-w-0 flex-1 items-center overflow-hidden text-sm", mvRow ? "gap-0" : "gap-2")}>
                     {mvRow && !densityShowsAttachmentChips(density) && <InlineRowCode email={email} />}
@@ -914,19 +954,13 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                   <PriorityMark priority={priority} label={priorityLabel(priority, tStatus) || ''} />
                   {isPinned && <StatusIcon icon={Pin} label={tStatus('pinned')} className="w-3.5 h-3.5 text-primary" />}
                   {isStarred && !mvRow && <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />}
-                  {isAnswered && !isForwarded && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
-                  {isForwarded && !isAnswered && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
-                  {isAnswered && isForwarded && !mvRow && (
-                    <>
-                      <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
-                      <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                    </>
-                  )}
+                  {isAnswered && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
+                  {isForwarded && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
                   {showPaperclip && <StatusIcon icon={Paperclip} label={tStatus('has_attachment')} className="w-3.5 h-3.5 text-muted-foreground" />}
                   {showSourceFolder && <SourceFolderTag name={email.sourceFolder!} role={email.sourceFolderRole} tight={senderLineTight} />}
                   {scheduledSendLabel ? (
                     <span
-                      className={cn("inline-flex max-w-[11rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-xs font-medium tabular-nums text-sky-700 dark:text-sky-300", columns && "max-w-28")}
+                      className={cn("inline-flex max-w-[11rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-xs font-medium tabular-nums text-sky-700 dark:text-sky-300")}
                       title={scheduledSendLabel}
                     >
                       <CalendarClock className="h-3 w-3 shrink-0" />
@@ -935,13 +969,11 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                   ) : (
                     <span className={cn(
                       'text-xs tabular-nums',
-                      columns && LIST_COLUMN_CLASS.date,
                       isUnread ? (mvRow ? 'text-foreground font-bold' : 'text-foreground font-semibold') : 'text-muted-foreground'
                     )}>
                       {formatDate(emailListDate(email), mvRow ? { listStyle: 'mountain-view' } : undefined)}
                     </span>
                   )}
-                  {columns && <SizeCell bytes={email.size} />}
                 </div>
               </div>
               {mvRow && (
@@ -984,17 +1016,11 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                       {isStarred && !mvMobileRow && (
                         <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />
                       )}
-                      {isAnswered && !isForwarded && (
+                      {isAnswered && (
                         <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
                       )}
-                      {isForwarded && !isAnswered && (
+                      {isForwarded && (
                         <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                      )}
-                      {isAnswered && isForwarded && (
-                        <>
-                          <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
-                          <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                        </>
                       )}
                       {showPaperclip && (
                         <StatusIcon icon={Paperclip} label={tStatus('has_attachment')} className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1005,7 +1031,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     {showSourceFolder && <SourceFolderTag name={email.sourceFolder!} role={email.sourceFolderRole} tight={senderLineTight} />}
                     {scheduledSendLabel ? (
                       <span
-                        className="inline-flex max-w-[11rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[0.6875rem] font-medium tabular-nums text-sky-700 dark:text-sky-300"
+                        className="inline-flex max-w-[11rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-2xs font-medium tabular-nums text-sky-700 dark:text-sky-300"
                         title={scheduledSendLabel}
                       >
                         <CalendarClock className="h-3 w-3 shrink-0" />
@@ -1031,7 +1057,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                   </div>
                 </div>
 
-                <div className="mb-1 flex min-w-0 items-center gap-1.5">
+                <div data-row-line="" className="mb-1 flex min-w-0 items-center gap-1.5">
                   {showTagChips && tagsBesideSubject && tagIds.length > 0 && (
                       <span className={ROW_TAG_GROUP_CLASS}>
                         {tagIds.map((id) => (
@@ -1054,12 +1080,9 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
 
                 {showPreview && density !== 'extra-compact' && density !== 'compact' && (
                   <div className={cn("flex min-w-0 items-center gap-1", !mvMobileRow && "contents")}>
-                    <p dir="auto" className={cn(
-                      "text-sm leading-relaxed",
+                    <p data-row-line="" dir="auto" className={cn(
+                      "text-sm leading-relaxed text-muted-foreground",
                       mvMobileRow ? "line-clamp-1 min-w-0 flex-1" : density === 'comfortable' ? "line-clamp-2" : "line-clamp-1",
-                      isUnread
-                        ? "text-muted-foreground"
-                        : "text-muted-foreground"
                     )}>
                       {previewSnippet ? <SearchSnippetText snippet={previewSnippet} /> : (trimmedPreview || t('no_preview_available'))}
                     </p>
@@ -1072,33 +1095,19 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     )}
                   </div>
                 )}
-                <RowChips key={emailKeyFor(email)} email={email} loadAttachments={loadAttachments} onOpenAttachment={onOpenAttachment} mountainView={mvMobileRow} />
+                <div data-row-line="chips"><RowChips key={emailKeyFor(email)} email={email} loadAttachments={loadAttachments} onOpenAttachment={onOpenAttachment} mountainView={mvMobileRow} /></div>
               </>
             )}
+            {actionsOnTextLine && hoverActions}
           </div>
         </div>
 
+        )}
+
         {/* Hover Quick Actions */}
-        {hoverActionsArmed && !email.isScheduled && (
+        {!actionsOnTextLine && hoverActions && (
           // A cell of its own: a row holds cells, not buttons (SR-01).
-          <div role="gridcell">
-          <EmailHoverActions
-            key={rowLayout + emailKeyFor(email)}
-            email={email}
-            backgroundClassName={resolvedRowTint ? resolvedRowTint : mvRow ? mvHoverBackground(isChecked, isUnread, selected) : ((selected || isChecked) ? "bg-accent" : "bg-muted")}
-            onToggleStar={onToggleStar}
-            onMarkAsRead={onMarkAsRead}
-            onDelete={onDelete}
-            onArchive={onArchive}
-            onSetTag={onSetTag}
-            onMarkAsSpam={onMarkAsSpam}
-            onUndoSpam={onUndoSpam}
-            isInJunk={currentMailboxRole === 'junk'}
-            spamApplicable={spamApplicableIn(currentMailboxRole)}
-            mailboxRole={currentMailboxRole ?? null}
-            pinToFirstLine={mvRow}
-          />
-          </div>
+          <div role="gridcell">{hoverActions}</div>
         )}
       </div>
     );
@@ -1129,8 +1138,6 @@ const ThreadListItemRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
         onDoubleClick={onEmailDoubleClick ? () => onEmailDoubleClick(latestEmail) : undefined}
         onPrefetch={onPrefetch ? () => onPrefetch(latestEmail) : undefined}
         onContextMenu={props.onContextMenu}
-        // SingleEmailItem tints the row the same way (account, then tag).
-        rowTint={null}
         onToggleStar={onToggleStar ? () => onToggleStar(latestEmail) : undefined}
         onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read) : undefined}
         onDelete={onDelete ? () => onDelete(latestEmail) : undefined}
@@ -1175,6 +1182,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     listFolder,
     hasReplyDraft = false,
   }, ref) {
+  const emailStore = useEmailStoreApi();
     const { threads: t, viewer: tEmailViewer, batch: tBatch, hover: tHover, list: tStatus } = useRowTranslators()!;
     const tNoSubject = tEmailViewer('no_subject');
     const showPreview = useSettingsStore((state) => state.showPreview);
@@ -1183,6 +1191,8 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const timeFormat = useSettingsStore((state) => state.timeFormat);
     const showAvatarsInJunk = useSettingsStore((state) => state.showAvatarsInJunk);
     const interfaceLayout = useSettingsStore((state) => state.interfaceLayout);
+    const tableColumns = useSettingsStore((state) => state.tableColumns);
+    const desktopClicks = useSettingsStore((state) => state.desktopClicks);
     const isMobile = useUIStore((state) => state.isMobile);
     const swipeRows = useSwipeRows();
     const { latestEmail, participantNames, hasUnread, hasStarred, hasPinned, hasAnswered, hasForwarded, emailCount } = thread;
@@ -1192,14 +1202,16 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const hasAttachment = latestHasAttachment || thread.emails.some((e) => e !== latestEmail && e.hasAttachment);
     const priority = threadPriority(thread.emails, latestEmail);
     // One line per row where the list has the full width; stacked on phones.
-    const { oneLine: oneLineRow, columns } = useListRowShape();
+    const { oneLine: oneLineRow, table, cardLines } = useListRowShape();
     // Mountain View leads its rows with a checkbox and a clickable star
     // instead of an avatar, and marks unread with weight alone. Only the
     // one-line layout is shaped that way, so the two conditions travel
     // together.
     const mvRow = interfaceLayout === 'mountain-view' && oneLineRow;
-    const rowLayout = mvRow ? "mv" : oneLineRow ? "line" : "stacked";
+    const rowLayout = mvRow ? "mv" : table ? "table" : cardLines ? "card" : oneLineRow ? "line" : "stacked";
     const mvMobileRow = interfaceLayout === 'mountain-view' && isMobile;
+    const hoverActionsInline = useSettingsStore((state) => state.hoverActionsMode !== 'floating');
+    const actionsOnTextLine = hoverActionsInline && rowLayout === 'stacked';
     // Mountain View's reader shows the conversation around the open message,
     // unless "Show the whole conversation" is off.
     const mvReadsConversation = useSettingsStore((state) => state.showConversationInReader);
@@ -1218,10 +1230,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     // count update, and subscribing to it re-rendered every row for each.
     const { mailboxId: selectedMailbox, role: currentMailboxRole } = useRowFolder(listFolder);
     // See SingleEmailItem: what the selection means for this row, not the selection.
-    const { isChecked, selecting, toggleEmailSelection, selectRangeEmails, isUnifiedView } = useEmailStore(useShallow((state) => ({
+    const { isChecked, selecting, selectRangeEmails, isUnifiedView } = useEmailStore(useShallow((state) => ({
       isChecked: thread.emails.some((e) => state.selectedEmailKeys.has(emailKeyFor(e))),
       selecting: state.selectedEmailKeys.size > 0,
-      toggleEmailSelection: state.toggleEmailSelection,
       selectRangeEmails: state.selectRangeEmails,
       isUnifiedView: state.isUnifiedView,
     })));
@@ -1235,7 +1246,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const threadAccountDotColor = threadAccountColor ? cvd(threadAccountColor) : undefined;
     const threadAccountDescription = describeAccount(latestEmail.accountLabel, threadAccount);
     const {
-      showRecipient, pluginSender: threadPluginSender, senderWarning, brandDomain, hideJunkAvatarImages,
+      showRecipient, pluginSender: threadPluginSender, senderWarning, brandDomain, brandExact, hideJunkAvatarImages,
     } = useRowPeople(latestEmail, currentMailboxRole, showAvatarsInJunk);
     const displayNames = showRecipient
       ? Array.from(new Set(
@@ -1253,7 +1264,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       sourceMailboxId: selectedMailbox,
       threadEmails: thread.emails,
       // What each of the row's actions takes (lib/conversation-row.ts).
-      rowFor: (action) => rowMessages(thread.emails, action, listRowWhere(useAuthStore.getState().client)),
+      rowFor: (action) => rowMessages(thread.emails, action, listRowWhere(emailStore.getState, useAuthStore.getState().client)),
     });
 
     const [hoverActionsArmed, armHoverActions] = useArmOnPointerOver();
@@ -1316,11 +1327,13 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const announceRowPreview = useSettingsStore((state) => state.announceRowPreview);
     const showRowActionButton = useSettingsStore((state) => state.showRowActionButton);
 
-    const emailsToShow = expandedEmails || thread.emails;
+    // A table's or a card's row is the newest message itself; the others hang below it.
+    const newestKey = emailKeyFor(latestEmail);
+    const emailsToShow = (expandedEmails || thread.emails).filter((e) => !(table || cardLines) || emailKeyFor(e) !== newestKey);
 
     // Toggle selection for all emails in this thread.
     const toggleThreadSelection = () => {
-      const { selectedEmailKeys } = useEmailStore.getState();
+      const { selectedEmailKeys } = emailStore.getState();
       const allSelected = thread.emails.every(em => selectedEmailKeys.has(emailKeyFor(em)));
       const newSelection = new Set(selectedEmailKeys);
       thread.emails.forEach(em => {
@@ -1330,7 +1343,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           newSelection.add(emailKeyFor(em));
         }
       });
-      useEmailStore.setState({ selectedEmailKeys: newSelection, lastSelectedEmailKey: emailKeyFor(latestEmail) });
+      emailStore.setState({ selectedEmailKeys: newSelection, lastSelectedEmailKey: emailKeyFor(latestEmail) });
       onTick?.(latestEmail);
     };
 
@@ -1345,14 +1358,14 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     };
 
     // See SingleEmailItem: with rows ticked, a click ticks instead of opening.
-    const threadTogglesOnClick = selecting && !mvRow;
+    const threadTogglesOnClick = selecting && !mvRow && !desktopClicks;
 
     const handleHeaderClick = (e: React.MouseEvent) => {
       if (threadSwipeEnabled && threadConsumeTap()) { return; }
       if (pickRowsOnClick(e, {
         // Every message of the conversation.
-        toggle: () => { thread.emails.forEach(em => toggleEmailSelection(em)); onTick?.(latestEmail); },
-        range: () => { selectRangeEmails(latestEmail); onTick?.(latestEmail); },
+        toggle: () => { pickFromOpen(emailStore.getState); toggleThreadSelection(); },
+        range: () => { pickFromOpen(emailStore.getState); selectRangeEmails(latestEmail); onTick?.(latestEmail); },
       })) return;
 
       // In selection mode the row ticks the whole thread (#1014); the
@@ -1362,6 +1375,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
         toggleThreadSelection();
         return;
       }
+      if (selecting && desktopClicks) emailStore.getState().clearSelection();
 
       // Mountain View opens the conversation in the reading pane, as Gmail
       // does, rather than unfolding it inside the list. On the phone too: the
@@ -1382,7 +1396,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       if (target.closest('[data-expand-toggle]')) {
         onToggleExpand();
       } else {
-        if (!isExpanded) {
+        if (!isExpanded && !desktopClicks) {
           onCollapseAllThreads?.();
           onToggleExpand();
         }
@@ -1410,6 +1424,70 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       hasAttachment && tStatus('has_attachment'),
       announceRowPreview && trimmedPreview,
     ]);
+
+    const facts: RowFacts | null = table || cardLines ? {
+      email: latestEmail,
+      level: 1,
+      names: displayNames.join(', '),
+      subject: subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : threadSubject,
+      unread: hasUnread,
+      starred: hasStarred,
+      flagColor,
+      pinned: hasPinned,
+      answered: hasAnswered,
+      forwarded: hasForwarded,
+      attachment: hasAttachment,
+      priority,
+      date: scheduledSendLabel ?? formatDate(emailListDate(latestEmail)),
+      size: thread.emails.reduce((sum, e) => sum + (e.size ?? 0), 0),
+      total: emailCount,
+      unreadCount: thread.emails.filter((e) => !e.keywords?.$seen).length,
+      tagIds: showTagChips ? tagIds : [],
+      tagScope,
+      account: isUnifiedView && threadAccountDescription ? { label: threadAccountDescription, color: showAccountDot ? threadAccountDotColor : undefined } : undefined,
+      draft: hasReplyDraft,
+      thread: conversationInReader ? undefined : {
+        expanded: isExpanded,
+        loading: isLoading,
+        label: isExpanded ? t('collapse_named', { subject: threadSubject }) : t('expand_named', { subject: threadSubject }),
+        onToggle: onToggleExpand,
+      },
+      checked: isChecked,
+      selectLabel: selectRowLabel,
+      onCheck: handleThreadCheckboxClick,
+      onToggleStar: onToggleStar && (() => onToggleStar(latestEmail, thread.emails)),
+      onMarkAsRead: onMarkAsRead && ((read) => onMarkAsRead(latestEmail, read, thread.emails)),
+      onDelete: onDelete && (() => onDelete(latestEmail, thread.emails)),
+      onMenu: onContextMenu ? handleContextMenu : undefined,
+      onToggleJunk: currentMailboxRole === 'junk'
+        ? onUndoSpam && (() => onUndoSpam(latestEmail, thread.emails))
+        : onMarkAsSpam && (() => onMarkAsSpam(latestEmail, thread.emails)),
+      inJunk: currentMailboxRole === 'junk',
+    } : null;
+
+    const hoverActions = hoverActionsArmed && !latestEmail.isScheduled ? (
+      <EmailHoverActions
+        key={rowLayout}
+        email={latestEmail}
+        unread={hasUnread}
+        starred={hasStarred}
+        flagColor={flagColor}
+        backgroundClassName={rowTint ? rowTint : mvRow ? mvHoverBackground(isChecked, hasUnread, isSelected) : ((isSelected || isChecked) ? "bg-accent" : "bg-muted")}
+        onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
+        onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read, thread.emails) : undefined}
+        onDelete={onDelete ? () => onDelete(latestEmail, thread.emails) : undefined}
+        onArchive={onArchive ? () => onArchive(latestEmail, thread.emails) : undefined}
+        tagIds={tagIds}
+        onSetTag={onSetTag ? (color) => onSetTag(latestEmail.id, color, emailKeyFor(latestEmail), thread.emails) : undefined}
+        onMarkAsSpam={onMarkAsSpam ? () => onMarkAsSpam(latestEmail, thread.emails) : undefined}
+        onUndoSpam={onUndoSpam ? () => onUndoSpam(latestEmail, thread.emails) : undefined}
+        isInJunk={currentMailboxRole === 'junk'}
+        spamApplicable={spamApplicableIn(currentMailboxRole)}
+        mailboxRole={currentMailboxRole ?? null}
+        pinToFirstLine={mvRow}
+        onTextLine={actionsOnTextLine}
+      />
+    ) : null;
 
     return (
       <div ref={ref} role="presentation" className={cn(
@@ -1457,7 +1535,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           }}
           onContextMenu={handleContextMenu}
           data-menu-row=""
-          style={{ minHeight: oneLineRow ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y' : undefined }}
+          style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y' : undefined }}
         >
           {showRowActionButton && onContextMenu && (
             <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />
@@ -1465,6 +1543,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           {threadSwipeEnabled && threadSwipeMeta && (
             <SwipeReveal meta={threadSwipeMeta} side={threadSwipeSide} willCommit={threadWillCommit} />
           )}
+          {facts ? (table ? <TableCells facts={facts} columns={tableColumns} /> : <CardLines facts={facts} lines={cardLines as 2 | 3} />) : (
           <div
             role="gridcell"
             data-row-text={rowLayout}
@@ -1498,12 +1577,13 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     disableImages={hideJunkAvatarImages}
                     senderWarning={senderWarning}
                     brandDomain={brandDomain}
+                    brandExact={brandExact}
                     checked={isChecked}
                     onToggle={handleThreadCheckboxClick}
                     selectLabel={selectRowLabel}
                   />
                   {hasUnread && <UnreadDot besideAvatar />}
-                  {!isMobile && !columns && !conversationInReader && (
+                  {!isMobile && !conversationInReader && (
                     <button
                       data-expand-toggle
                       onClick={(e) => {
@@ -1538,12 +1618,12 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
               <UnreadDot besideAvatar={false} />
             )}
 
-            <div className="flex-1 min-w-0">
+            <div data-row-actions-line={actionsOnTextLine ? "" : undefined} className={cn("flex-1 min-w-0", actionsOnTextLine && "relative")}>
               {oneLineRow ? (
                 <>
                 <div className={cn("flex flex-wrap items-center justify-between gap-3", mvRow && "min-h-[var(--list-item-height)]")}>
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    {!columns && isUnifiedView && latestEmail.accountId && threadAccountColor && showAccountDot && (
+                    {isUnifiedView && latestEmail.accountId && threadAccountColor && showAccountDot && (
                       <span
                         className="w-2 h-2 rounded-full flex-shrink-0"
                         style={{ backgroundColor: threadAccountDotColor }}
@@ -1552,51 +1632,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         <span className="sr-only">{threadAccountDescription}</span>
                       </span>
                     )}
-                    {columns ? (
-                      // Zimbra-style: the chevron leads the From cell and the
-                      // count follows the names, so a folded conversation is
-                      // one line like any message. (#262)
-                      <span data-list-from="" className={cn(LIST_COLUMN_CLASS.from, 'flex items-center gap-2 text-sm')}>
-                        {conversationInReader ? (
-                          // The reading pane shows the conversation: the chevron's room, as on a single message's row.
-                          <span aria-hidden="true" className="w-3.5 shrink-0" />
-                        ) : (
-                        <button
-                          data-expand-toggle
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleExpand();
-                          }}
-                          className="-m-[5px] shrink-0 rounded p-[5px] text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                          aria-expanded={isExpanded}
-                          aria-label={isExpanded ? t('collapse_named', { subject: threadSubject }) : t('expand_named', { subject: threadSubject })}
-                        >
-                          {isLoading ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : isExpanded ? (
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          ) : (
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        )}
-                        {isUnifiedView && latestEmail.accountId && threadAccountColor && showAccountDot && (
-                          <span
-                            className="w-2 h-2 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: threadAccountDotColor }}
-                            title={threadAccountDescription}
-                          >
-                            <span className="sr-only">{threadAccountDescription}</span>
-                          </span>
-                        )}
-                        <span dir="auto" className={cn('flex-1 min-w-0 truncate', hasUnread ? 'font-semibold text-foreground' : 'font-medium text-foreground/80')}>
-                          {displayNames.join(', ')}
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground" title={t('messages_tooltip', { count: emailCount })}>
-                          ({emailCount})
-                        </span>
-                      </span>
-                    ) : mvRow ? (
+                    {mvRow ? (
                       // Gmail puts the message count after the names, in grey.
                       <span data-mv-names="" className="flex w-32 min-w-0 shrink items-baseline gap-1 text-sm lg:w-40">
                         <span dir="auto" className={cn('flex-1 min-w-0 truncate', hasUnread ? 'font-bold text-foreground' : 'font-medium text-foreground/80')}>
@@ -1645,7 +1681,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                   </div>
                   {/* Fixed controls wrap together instead of overflowing the text lane. */}
                   <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2.5 text-sm">
-                    {!mvRow && !columns && (
+                    {!mvRow && (
                       <ThreadCountPill
                         count={emailCount}
                         hasUnread={hasUnread}
@@ -1655,19 +1691,13 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     <PriorityMark priority={priority} label={priorityLabel(priority, tStatus) || ''} />
                     {hasPinned && <StatusIcon icon={Pin} label={tStatus('pinned')} className="w-3.5 h-3.5 text-primary" />}
                     {hasStarred && !mvRow && <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />}
-                    {hasAnswered && !hasForwarded && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
-                    {hasForwarded && !hasAnswered && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
-                    {hasAnswered && hasForwarded && !mvRow && (
-                      <>
-                        <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
-                        <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                      </>
-                    )}
+                    {hasAnswered && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
+                    {hasForwarded && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
                     {hasAttachment && <StatusIcon icon={Paperclip} label={tStatus('has_attachment')} className="w-3.5 h-3.5 text-muted-foreground" />}
                     {showSourceFolder && <SourceFolderTag name={latestEmail.sourceFolder!} role={latestEmail.sourceFolderRole} tight={senderLineTight} />}
                     {scheduledSendLabel ? (
                       <span
-                        className={cn("inline-flex max-w-[11rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-xs font-medium tabular-nums text-sky-700 dark:text-sky-300", columns && "max-w-28")}
+                        className={cn("inline-flex max-w-[11rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-xs font-medium tabular-nums text-sky-700 dark:text-sky-300")}
                         title={scheduledSendLabel}
                       >
                         <CalendarClock className="h-3 w-3 shrink-0" />
@@ -1676,13 +1706,11 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     ) : (
                       <span className={cn(
                         'text-xs tabular-nums',
-                        columns && LIST_COLUMN_CLASS.date,
                         hasUnread ? (mvRow ? 'text-foreground font-bold' : 'text-foreground font-semibold') : 'text-muted-foreground'
                       )}>
                         {formatDate(emailListDate(latestEmail), mvRow ? { listStyle: 'mountain-view' } : undefined)}
                       </span>
                     )}
-                    {columns && <SizeCell bytes={thread.emails.reduce((sum, e) => sum + (e.size ?? 0), 0)} />}
                   </div>
                 </div>
                 {mvRow && (
@@ -1738,17 +1766,11 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         {hasStarred && !mvMobileRow && (
                           <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />
                         )}
-                        {hasAnswered && !hasForwarded && (
+                        {hasAnswered && (
                           <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
                         )}
-                        {hasForwarded && !hasAnswered && (
+                        {hasForwarded && (
                           <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                        )}
-                        {hasAnswered && hasForwarded && (
-                          <>
-                            <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
-                            <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                          </>
                         )}
                         {hasAttachment && (
                           <StatusIcon icon={Paperclip} label={tStatus('has_attachment')} className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1757,7 +1779,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       {showSourceFolder && <SourceFolderTag name={latestEmail.sourceFolder!} role={latestEmail.sourceFolderRole} tight={senderLineTight} />}
                       {scheduledSendLabel ? (
                         <span
-                          className="inline-flex max-w-[11rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[0.6875rem] font-medium tabular-nums text-sky-700 dark:text-sky-300"
+                          className="inline-flex max-w-[11rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-2xs font-medium tabular-nums text-sky-700 dark:text-sky-300"
                           title={scheduledSendLabel}
                         >
                           <CalendarClock className="h-3 w-3 shrink-0" />
@@ -1783,7 +1805,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     </div>
                   </div>
 
-                  <div className="mb-1 flex min-w-0 items-center gap-1.5">
+                  <div data-row-line="" className="mb-1 flex min-w-0 items-center gap-1.5">
                     {showTagChips && tagsBesideSubject && tagIds.length > 0 && (
                         <span className={ROW_TAG_GROUP_CLASS}>
                           {tagIds.map((id) => (
@@ -1806,12 +1828,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
 
                   {showPreview && density !== 'extra-compact' && density !== 'compact' && (
                     <div className={cn("flex min-w-0 items-center gap-1", !mvMobileRow && "contents")}>
-                      <p dir="auto" className={cn(
-                        "text-sm leading-relaxed",
+                      <p data-row-line="" dir="auto" className={cn(
+                        "text-sm leading-relaxed text-muted-foreground",
                         mvMobileRow ? "line-clamp-1 min-w-0 flex-1" : density === 'comfortable' ? "line-clamp-2" : "line-clamp-1",
-                        hasUnread
-                          ? "text-muted-foreground"
-                          : "text-muted-foreground"
                       )}>
                         {previewSnippet ? <SearchSnippetText snippet={previewSnippet} /> : (trimmedPreview || tEmailViewer('no_preview_available'))}
                       </p>
@@ -1824,42 +1843,24 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       )}
                     </div>
                   )}
-                  <RowChips
-                    email={latestEmail}
-                    loadAttachments={loadAttachments}
-                    onOpenAttachment={onOpenAttachment ? (a) => onOpenAttachment(latestEmail, a) : undefined}
-                    mountainView={mvMobileRow}
-                  />
+                  <div data-row-line="chips">
+                    <RowChips
+                      email={latestEmail}
+                      loadAttachments={loadAttachments}
+                      onOpenAttachment={onOpenAttachment ? (a) => onOpenAttachment(latestEmail, a) : undefined}
+                      mountainView={mvMobileRow}
+                    />
+                  </div>
                 </>
               )}
+              {actionsOnTextLine && hoverActions}
             </div>
           </div>
 
-          {/* Hover Quick Actions for thread header */}
-          {hoverActionsArmed && !latestEmail.isScheduled && (
-            <div role="gridcell">
-            <EmailHoverActions
-              key={rowLayout}
-              email={latestEmail}
-              unread={hasUnread}
-              starred={hasStarred}
-              flagColor={flagColor}
-              backgroundClassName={rowTint ? rowTint : mvRow ? mvHoverBackground(isChecked, hasUnread, isSelected) : ((isSelected || isChecked) ? "bg-accent" : "bg-muted")}
-              onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
-              onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read, thread.emails) : undefined}
-              onDelete={onDelete ? () => onDelete(latestEmail, thread.emails) : undefined}
-              onArchive={onArchive ? () => onArchive(latestEmail, thread.emails) : undefined}
-              tagIds={tagIds}
-              onSetTag={onSetTag ? (color) => onSetTag(latestEmail.id, color, emailKeyFor(latestEmail), thread.emails) : undefined}
-              onMarkAsSpam={onMarkAsSpam ? () => onMarkAsSpam(latestEmail, thread.emails) : undefined}
-              onUndoSpam={onUndoSpam ? () => onUndoSpam(latestEmail, thread.emails) : undefined}
-              isInJunk={currentMailboxRole === 'junk'}
-              spamApplicable={spamApplicableIn(currentMailboxRole)}
-              mailboxRole={currentMailboxRole ?? null}
-              pinToFirstLine={mvRow}
-            />
-            </div>
           )}
+
+          {/* Hover Quick Actions for thread header */}
+          {!actionsOnTextLine && hoverActions && <div role="gridcell">{hoverActions}</div>}
         </div>
 
         {isExpanded && !isMobile && (
@@ -1873,15 +1874,22 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
               </div>
             ) : (
               emailsToShow.map((email, index) => (
+                // About the newest message the conversation's own row asks (EmailList).
+                <AskRow key={email.id} at={email === latestEmail || emailKeyFor(email) === emailKeyFor(latestEmail) ? "" : rowPlace(email)} className="border-b border-border">
                 <ThreadEmailItem
-                  key={email.id}
                   email={email}
                   selected={emailKeyFor(email) === selectedEmailKey}
                   isLast={index === emailsToShow.length - 1}
                   onClick={() => onEmailSelect(email)}
                   onDoubleClick={onEmailDoubleClick ? () => onEmailDoubleClick(email) : undefined}
                   onContextMenu={onContextMenu}
+                  onToggleStar={onToggleStar}
+                  onMarkAsRead={onMarkAsRead}
+                  onDelete={onDelete}
+                  onToggleJunk={currentMailboxRole === 'junk' ? onUndoSpam : onMarkAsSpam}
+                  inJunk={currentMailboxRole === 'junk'}
                 />
+                </AskRow>
               ))
             )}
           </div>
@@ -1941,17 +1949,10 @@ function openMessageWithin(props: ThreadListItemProps): string | undefined {
 
 /** Props equality for MemoizedThreadListItem. */
 export function areThreadRowPropsEqual(prev: ThreadListItemProps, next: ThreadListItemProps): boolean {
-  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof ThreadListItemProps>;
-  for (const key of keys) {
-    if (key === 'thread') {
-      if (!isSameThread(prev.thread, next.thread)) return false;
-    } else if (key === 'selectedEmailKey') {
-      if (openMessageWithin(prev) !== openMessageWithin(next)) return false;
-    } else if (!Object.is(prev[key], next[key])) {
-      return false;
-    }
-  }
-  return true;
+  return samePropsExcept(prev, next, {
+    thread: (a, b) => isSameThread(a.thread, b.thread),
+    selectedEmailKey: (a, b) => openMessageWithin(a) === openMessageWithin(b),
+  });
 }
 
 /**

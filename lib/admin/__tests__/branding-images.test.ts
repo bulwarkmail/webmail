@@ -262,9 +262,10 @@ describe('render caches', () => {
     for (let i = 0; i < MAX_ENTRIES; i++) cache.set(`k${i}`, new Blob([String(i)]));
     expect(cache.get('k0')).toBeDefined(); // k0 used again
     for (let i = MAX_ENTRIES; i < MAX_ENTRIES + 8; i++) cache.set(`k${i}`, new Blob([String(i)]));
-    expect(cache.size).toBe(MAX_ENTRIES);
     expect(cache.has('k0')).toBe(true);
     expect(cache.has('k1')).toBe(false);
+    expect(cache.has('k8')).toBe(false);
+    expect(cache.has('k9')).toBe(true);
   });
 
   it('are dropped when another instance changes the branding', async () => {

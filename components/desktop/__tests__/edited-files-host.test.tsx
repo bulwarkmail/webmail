@@ -12,7 +12,6 @@ const accounts = vi.hoisted(() => ({ list: [{ id: 'acct', cookieSlot: 2 }] as { 
 const contentHidden = vi.hoisted(() => ({ value: false }));
 const switchAccount = vi.hoisted(() => vi.fn(async () => {}));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/stores/toast-store', () => ({ toast }));
 vi.mock('@/lib/device-policy', () => ({ canDownload: () => policy.allowed, canExport: () => true }));

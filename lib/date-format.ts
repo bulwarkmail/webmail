@@ -253,12 +253,24 @@ export function formatDateTime(
     if (options?.timeZoneName) localeOptions.timeZoneName = options.timeZoneName;
   }
 
-  // A field is always named here but for a bare dateOnly call, which keeps
-  // toLocaleString's own defaults (a formatter would drop the time).
-  const namesAField = !!(localeOptions.weekday || localeOptions.year || localeOptions.month || localeOptions.day || localeOptions.hour);
-  return namesAField
-    ? cachedDateFormat(effectiveLocale, localeOptions).format(d)
-    : d.toLocaleString(effectiveLocale, localeOptions);
+  return cachedDateFormat(effectiveLocale, localeOptions).format(d);
+}
+
+/**
+ * A date and time in `timeZone`, which need not be the user's own: in the
+ * app's `locale`, with the user's date order and 12h/24h clock.
+ */
+export function formatDateTimeInZone(date: Date | number, timeZone: string, locale: string): string {
+  const { dateLocale, timeFormat } = useSettingsStore.getState();
+  return cachedDateFormat(resolveDateLocale(dateLocale, locale), {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: timeFormat === '12h',
+  }).format(date);
 }
 
 /**

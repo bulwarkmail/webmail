@@ -116,6 +116,7 @@ it("shows the poll list in the user's language (#2126)", async () => {
   expect(screen.getByRole("dialog", {name:"Terminumfragen"})).toBeVisible();
   fireEvent.click(screen.getByText("Budget discussion (geschlossen)"));
   expect(screen.getByText(/Abgestimmt: 1 von 1/)).toBeVisible();
+  expect(screen.getByText(/^25\.03\.2035, (16:00|04:00 PM)/)).toBeVisible();
   expect(screen.getByText("Umfrage löschen")).toBeVisible();
   expect(screen.queryByText(/voted|Delete poll|New poll/)).toBeNull();
 });

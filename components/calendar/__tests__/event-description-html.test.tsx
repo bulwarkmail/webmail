@@ -32,7 +32,7 @@ describe('HTML event descriptions', () => {
   it('shows the text in the detail popover', () => {
     render(
       <EventDetailPopover event={htmlEvent()} calendar={calendar} anchorRect={new DOMRect(100, 100, 50, 20)}
-        onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
+        onEdit={vi.fn()} onDelete={vi.fn()} onMore={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
     );
     // The popover renders in a portal.
     const text = document.body.textContent;

@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 // "not available" note.
 vi.mock('next-intl', () => {
   const t = Object.assign((key: string) => key, { raw: (key: string) => key });
-  return { useTranslations: () => t, useLocale: () => 'en' };
+  return { useTranslations: () => t, useLocale: () => 'en', useFormatter: () => ({ dateTime: String }) };
 });
 
 vi.mock('@/lib/lite', async (importOriginal) => {
@@ -231,6 +231,8 @@ describe('LinkDeviceSection step-up', () => {
     expect(screen.getByText('link_device.password_prompt')).toBeInTheDocument();
     expect(screen.queryByLabelText('totp.verification_code')).toBeNull();
     expect(createBodies()).toEqual([expectedBase()]);
+    // So that the server can tell whether the slot is still this account's.
+    expect(new Headers(callsTo('/api/auth/pair/create')[0][1].headers).get('X-JMAP-Cookie-Slot')).toBe('2');
     expect(ssoBodies()).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'link_device.show_password' }));

@@ -5,7 +5,6 @@ import { useRouter } from "@/i18n/navigation";
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAccountStore } from "@/stores/account-store";
-import { leaveWhenAllowed } from "@/lib/leave-guard";
 import { parkAppCommand, requestAppCommand, type AppCommand } from "@/lib/app-commands";
 import { isCrossViewId, isUnifiedMailboxId } from "@/lib/jmap/types";
 
@@ -36,9 +35,7 @@ export function useMailCommand(): (command: AppCommand) => void {
   const router = useRouter();
   return useCallback((command: AppCommand) => {
     if (requestAppCommand(command)) return;
-    leaveWhenAllowed(() => {
-      parkAppCommand(command);
-      router.push("/");
-    });
+    parkAppCommand(command);
+    router.push("/");
   }, [router]);
 }

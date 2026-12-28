@@ -4,7 +4,10 @@ import { useTranslations } from "next-intl";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useState, useCallback } from "react";
-import { type FileResource, deletesToTrash } from "@/stores/file-store";
+import { type FileResource, deletesToTrash, useFileStore } from "@/stores/file-store";
+import { documentsOpenIn } from "@/lib/documents/open-document";
+import { splitScopedId } from "@/lib/jmap/scoped-ids";
+import { isProShellUp } from "@/lib/pro-shell";
 import { type FileAppAction, fileAppAction } from "@/lib/files-app-actions";
 import { toast } from "@/stores/toast-store";
 import { handOffFiles } from "@/lib/launch-handoff";
@@ -19,7 +22,7 @@ import type { FilesActions } from "./use-files-actions";
 
 /** What a file opens in the other apps, and the actions on a node by id (sidebar, recent files). */
 export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, uploads: FilesUploads, actions: FilesActions) {
-  const { addRecentFile, confirmDialog, deleteNode, downloadNode, getFileContent, isOfficeEditable, renameNode, revealNode, setEditFile, setInfoFile, setPreviewFile, setPreviewImage, t, tDeepLink, trashNode } = shell;
+  const { addRecentFile, ask, deleteNode, downloadNode, getFileContent, isOfficeEditable, renameNode, revealNode, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tDeepLink, trashNode } = shell;
   const { storeClient } = links;
   const { failureReason } = uploads;
   const { undoButton } = actions;
@@ -64,17 +67,23 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     return { kind: action, label, onRun: () => void runAppAction(r) };
   }, [appActionOf, runAppAction, tFiles2]);
 
-  const handleRenameNode = useCallback(async (id: string, newName: string) => {
+  /** Resolves with why it couldn't be renamed, for the field the name was typed in. */
+  const handleRenameNode = useCallback(async (id: string, newName: string): Promise<string | null> => {
+    const before = useFileStore.getState().lastAction;
     try {
-      if (!await renameNode(id, newName)) return;
-      toast.success(t("rename_success"), { action: undoButton() });
+      if (!await renameNode(id, newName)) return null;
+      // A file whose folder was left meanwhile: Undo would take back what was done before.
+      const undoable = useFileStore.getState().lastAction !== before;
+      toast.success(t("rename_success"), { action: undoable ? undoButton() : undefined });
+      return null;
     } catch (err) {
       console.error("Failed to rename:", err);
-      toast.error(t("rename_error"), failureReason(err));
+      return failureReason(err) ?? t("rename_error");
     }
   }, [renameNode, t, undoButton, failureReason]);
 
-  const handleDeleteNode = useCallback(async (id: string, name: string) => {
+  const { confirm } = ask;
+  const handleDeleteNode = useCallback(async (id: string, name: string, at = "") => {
     // A folder of the own drive goes to the trash; one of a shared drive is gone for good.
     if (deletesToTrash(id)) {
       try {
@@ -86,9 +95,11 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
       }
       return;
     }
-    const confirmed = await confirmDialog({
+    const confirmed = await confirm({
+      at,
       title: t("delete_forever_title", { count: 1 }),
       message: t("delete_forever_message", { name }),
+      messageOnly: true,
       confirmText: t("delete_forever"),
       variant: "destructive",
     });
@@ -100,7 +111,7 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
       console.error("Failed to delete:", err);
       toast.error(t("delete_error"), failureReason(err));
     }
-  }, [deleteNode, trashNode, confirmDialog, undoButton, t, failureReason]);
+  }, [deleteNode, trashNode, confirm, undoButton, t, failureReason]);
 
   // Files may hold what an attachment-only block would keep in: the device
   // policy covers them too, the strictest of the accounts signed in here
@@ -116,26 +127,32 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     }
   }, [downloadNode, t]);
 
+  const reveal = useCallback((id: string) => revealNode(id, (name) => t("shared_files_from", { name })), [revealNode, t]);
   const handleRevealNode = useCallback(async (id: string) => {
-    if (!await revealNode(id)) toast.error(tDeepLink("file_not_found"));
-  }, [revealNode, tDeepLink]);
+    if (!await reveal(id)) toast.error(tDeepLink("file_not_found"));
+  }, [reveal, tDeepLink]);
 
   // Recent files can live in any folder: open that folder, then the file.
   const handleOpenRecent = useCallback(async (id: string) => {
-    const name = await revealNode(id);
+    // A document in a tab or window of its own needs no folder on screen, and a browser
+    // opens a window only in the click.
+    const recent = useFileStore.getState().recentFiles.find((file) => file.id === id);
+    if (recent && isOfficeEditable(recent.name) && (isProShellUp() || documentsOpenIn() !== "here")) {
+      addRecentFile(recent.name, id);
+      documents.openFile({ id, name: recent.name, ownerAccountId: splitScopedId(id)?.accountId });
+      return;
+    }
+    const name = await reveal(id);
     if (!name) {
       toast.error(tDeepLink("file_not_found"));
       return;
     }
     addRecentFile(name, id);
-    if (isOfficeEditable(name)) setEditFile(name);
+    if (isOfficeEditable(name)) documents.openNamed(name);
     else if (isImageFile(name)) setPreviewImage(name);
     else if (isFilePreviewable(name)) setPreviewFile(name);
     else setInfoFile(name);
-  }, [revealNode, addRecentFile, isOfficeEditable, tDeepLink, setEditFile, setInfoFile, setPreviewFile, setPreviewImage]);
+  }, [reveal, addRecentFile, isOfficeEditable, tDeepLink, documents, setInfoFile, setPreviewFile, setPreviewImage]);
 
-  // The permalink for the folder on screen. In the Pro shell only the focused
-  // tab writes the address bar; the standard instance that renders while Pro
-  // takes over a route stays silent.
-  return { tFiles2, calendarSupported, calendarAllowed, contactsAllowed, calendarOn, contactsOn, importEml, setImportEml, appActionOf, runAppAction, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent };
+  return { importEml, setImportEml, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent };
 }

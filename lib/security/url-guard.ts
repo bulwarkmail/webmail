@@ -16,8 +16,11 @@ import { isPrivateAddress, parseV6Groups } from './ip-ranges';
 const BLOCKED_HOSTNAMES = new Set(['localhost']);
 const BLOCKED_HOSTNAME_SUFFIXES = ['.localhost', '.local', '.internal', '.arpa', '.localdomain'];
 
+/** Lower case, without the brackets of an IPv6 address and the closing dot of a full DNS name (`localhost.`). */
 function normalizeHostname(hostname: string): string {
-  return hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase();
+  let host = hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase();
+  while (host.endsWith('.')) host = host.slice(0, -1);
+  return host;
 }
 
 function isBlockedIpAddress(hostname: string): boolean {

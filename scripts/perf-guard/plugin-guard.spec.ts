@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { instrument } from "./instrument";
+import { LIST, instrument, openRow } from "./instrument";
 
 /**
  * What installed plugins cost the mail view, counted so runner speed doesn't
@@ -32,8 +32,6 @@ import { instrument } from "./instrument";
 
 const UPDATE = process.env.PERF_GUARD_UPDATE === "1";
 const RENDER_SLACK = 1.1;
-const LIST = '[data-tour="email-list"]';
-const VIEWER = '[data-tour="email-viewer"]';
 const BANNER = '[data-plugin-iframe-slot="pg-banner:email-banner"]';
 const BASE = process.env.PERF_GUARD_PLUGIN_BASE_URL?.replace(/\/+$/, "")
   || (process.env.PERF_GUARD_BASE_URL ? "" : `http://localhost:${Number(process.env.PERF_GUARD_PORT || 3150) + 1}`);
@@ -125,17 +123,6 @@ test("installed plugins stay within their frame, size and render budget", async 
   await page.getByRole("button", { name: /^sign in$/i }).first().click();
   await pluginsUp();
 
-  const open = async (index: number) => {
-    const row = page.locator(`${LIST} [data-index="${index}"]`).first();
-    const id = (await row.innerText()).match(/#\d+/)?.[0];
-    await row.click();
-    await page.waitForFunction(({ sel, id }) => {
-      const v = document.querySelector(sel);
-      const frame = v?.querySelector("iframe:not([data-plugin-frame])") as HTMLIFrameElement | null;
-      const text = (v?.textContent ?? "") + (frame?.contentDocument?.body?.textContent ?? "");
-      return !!id && text.includes(id) && /Synthetic seed message|Lorem/.test(text);
-    }, { sel: VIEWER, id }, { timeout: 20_000 });
-  };
   // What the plugin frames received since the last call, per frame's plugin.
   const frameMessages = async () => {
     const out: Array<{ plugin: string; t: number; type: string; hook?: string; bytes: number }> = [];
@@ -168,41 +155,6 @@ test("installed plugins stay within their frame, size and render budget", async 
     };
   };
 
-  // A user who used the reader and the composer before: their frames start
-  // ahead of need on the next page load (prewarm.ts, slots used lately).
-  await open(6);
-  await expect(page.locator(`${BANNER} iframe`).first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(1500);
-  await page.getByRole("button", { name: /^(new message|compose)$/i }).first().click();
-  await expect(page.locator('[data-plugin-iframe-slot="pg-banner:composer-below-body"] iframe').first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(1500);
-  await page.keyboard.press("Escape");
-  const discardFirst = page.getByRole("button", { name: /^(discard|close)$/i });
-  if (await discardFirst.count()) await discardFirst.first().click().catch(() => {});
-  await page.waitForFunction(() => !document.querySelector('[data-plugin-iframe-slot="pg-banner:composer-below-body"]'), null, { timeout: 10_000 });
-  await page.reload();
-  await pluginsUp();
-  // The banner's and the composer line's frames started ahead of need and wait in the lot.
-  await page.waitForFunction(() => document.querySelectorAll('[data-plugin-frame-lot] iframe[data-plugin-frame="pg-banner"]').length >= 2, null, { timeout: 60_000 });
-  await page.waitForTimeout(1000);
-
-  // First open, from an empty reader: the banner's frames start here.
-  await page.evaluate(() => { const g = (window as unknown as { __pluginGuard: { bannerAtBody: number; bodyAt: number } }).__pluginGuard; g.bannerAtBody = -1; g.bodyAt = 0; });
-  const first = await measure(() => open(1));
-  // Wait for the frames to be drawn before the switches.
-  await expect(page.locator(BANNER).first()).toBeVisible();
-  await expect(page.locator(`${BANNER} iframe`).first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Guard notice").first()).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('[data-plugin-slot-failure="pg-throw:email-banner"]').first()).toBeVisible({ timeout: 40_000 });
-
-  // Switches: the frames are kept and get the next message.
-  const switches = [];
-  for (const i of [2, 3, 4, 5]) {
-    await page.evaluate(() => { const g = (window as unknown as { __pluginGuard: { bannerAtBody: number; bodyAt: number } }).__pluginGuard; g.bannerAtBody = -1; g.bodyAt = 0; });
-    switches.push({ ...(await measure(() => open(i))), bannerAtBody: (await state()).bannerAtBody });
-  }
-
-  // The composer: its frame starts on the first open and is kept for the next.
   const compose = async () => {
     await page.getByRole("button", { name: /^(new message|compose)$/i }).first().click();
     await expect(page.getByRole("button", { name: "Guard check" }).first()).toBeVisible({ timeout: 10_000 });
@@ -214,6 +166,38 @@ test("installed plugins stay within their frame, size and render budget", async 
     if (await discard.count()) await discard.first().click().catch(() => {});
     await page.waitForFunction(() => !document.querySelector('[data-plugin-iframe-slot="pg-banner:composer-below-body"]'), null, { timeout: 10_000 });
   };
+
+  // A user who used the reader and the composer before: their frames start
+  // ahead of need on the next page load (prewarm.ts, slots used lately).
+  await openRow(page, 6);
+  await expect(page.locator(`${BANNER} iframe`).first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await compose();
+  await page.waitForTimeout(1500);
+  await closeComposer();
+  await page.reload();
+  await pluginsUp();
+  // The banner's and the composer line's frames started ahead of need and wait in the lot.
+  await page.waitForFunction(() => document.querySelectorAll('[data-plugin-frame-lot] iframe[data-plugin-frame="pg-banner"]').length >= 2, null, { timeout: 60_000 });
+  await page.waitForTimeout(1000);
+
+  // First open, from an empty reader: the banner's frames start here.
+  await page.evaluate(() => { const g = (window as unknown as { __pluginGuard: { bannerAtBody: number; bodyAt: number } }).__pluginGuard; g.bannerAtBody = -1; g.bodyAt = 0; });
+  const first = await measure(() => openRow(page, 1));
+  // Wait for the frames to be drawn before the switches.
+  await expect(page.locator(BANNER).first()).toBeVisible();
+  await expect(page.locator(`${BANNER} iframe`).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Guard notice").first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-plugin-slot-failure="pg-throw:email-banner"]').first()).toBeVisible({ timeout: 40_000 });
+
+  // Switches: the frames are kept and get the next message.
+  const switches = [];
+  for (const i of [2, 3, 4, 5]) {
+    await page.evaluate(() => { const g = (window as unknown as { __pluginGuard: { bannerAtBody: number; bodyAt: number } }).__pluginGuard; g.bannerAtBody = -1; g.bodyAt = 0; });
+    switches.push({ ...(await measure(() => openRow(page, i))), bannerAtBody: (await state()).bannerAtBody });
+  }
+
+  // The composer: its frame starts on the first open and is kept for the next.
   const composeFirst = await measure(compose);
   await closeComposer();
   const composeAgain = await measure(compose);
@@ -258,7 +242,7 @@ test("installed plugins stay within their frame, size and render budget", async 
   // The hook bus gives up after 5 s: a list that waits for the hook shows after that.
   expect(listHeldMs, "a 20 s onEmailsFetched held the list").toBeLessThan(3_000);
   await expect(page.locator('[data-plugin-slot-failure="pg-throw:email-banner"]')).toHaveCount(0);
-  await open(1);
+  await openRow(page, 1);
   await expect(page.locator('[data-plugin-slot-failure="pg-throw:email-banner"]').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[data-plugin-slot-failure]')).toHaveCount(1);
 

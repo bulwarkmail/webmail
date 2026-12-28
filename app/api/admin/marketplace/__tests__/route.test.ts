@@ -2,9 +2,8 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { NextRequest } from 'next/server';
 import JSZip from 'jszip';
-import { createHash } from 'node:crypto';
+import { bundle, directory as serveDirectory, installRequest } from './helpers/directory';
 
 // Read when the route module loads, so it has to be set before the import.
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.15.0'; });
@@ -38,42 +37,10 @@ vi.mock('@/lib/admin/csp-frame-origins', async (orig) => ({
 
 import { POST } from '../route';
 
-async function bundle(manifest: Record<string, unknown>, code = 'module.exports = {};'): Promise<ArrayBuffer> {
-  const zip = new JSZip();
-  zip.file('manifest.json', JSON.stringify(manifest));
-  zip.file('index.js', code);
-  const buf = await zip.generateAsync({ type: 'uint8array' });
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-}
-
-/**
- * A directory that lists one version (1.0.0 unless `meta` says otherwise) and
- * serves `bytes` for it. The route asks about the version first, then
- * downloads the bundle; both answers come from here, routed by URL. The
- * listing names MANIFEST's permissions unless `meta` says otherwise.
- */
-function directory(bytes: ArrayBuffer | Uint8Array, meta: Record<string, unknown> = {}, opts: { missing?: boolean } = {}) {
-  const sha256 = createHash('sha256').update(new Uint8Array(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))).digest('hex');
-  const calls: string[] = [];
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    calls.push(u);
-    if (u.includes('/api/v2/extensions/') && u.includes('/versions/') && !u.endsWith('/bundle')) {
-      if (opts.missing) return Response.json({ error: { message: 'Version not found', code: 'not_found' } }, { status: 404 });
-      return Response.json({ data: { version: '1.0.0', channel: 'stable', publishedAt: null, minAppVersion: null, maxAppVersion: null, permissions: ['email:read'], size: 0, sha256, yanked: null, downloadUrl: '', ...meta } });
-    }
-    return new Response(bytes instanceof Uint8Array ? (bytes.slice().buffer as ArrayBuffer) : bytes);
-  }));
-  return calls;
-}
-
-function install(body: Record<string, unknown>) {
-  return POST(new NextRequest('http://localhost/api/admin/marketplace', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  }));
-}
+/** Lists MANIFEST's permissions unless `meta` says otherwise. */
+const directory = (bytes: ArrayBuffer | Uint8Array, meta: Record<string, unknown> = {}, opts: { missing?: boolean } = {}) =>
+  serveDirectory(bytes, { permissions: ['email:read'], ...meta }, opts);
+const install = (body: Record<string, unknown>) => POST(installRequest(body));
 
 const MANIFEST = {
   name: 'Pretty Dates', version: '1.0.0', author: 'x', description: 'd',
@@ -137,8 +104,7 @@ describe('POST /api/admin/marketplace', () => {
     directory(bytes, { yanked: { at: '2026-10-01T00:00:00.000Z', reason: 'breaks replies' } });
     const forced = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin', force: true });
     expect(forced.status).toBe(200);
-    expect((await forced.json()).yanked).toMatchObject({ reason: 'breaks replies' });
-    expect(registry.has('pretty-dates')).toBe(true);
+    expect(registry.get('pretty-dates')).toMatchObject({ yanked: { reason: 'breaks replies' } });
   });
 
   it('says that an older version was withdrawn too, after the admin agreed to an older one', async () => {
@@ -211,6 +177,24 @@ describe('POST /api/admin/marketplace', () => {
 
     expect(res.status).toBe(400);
     expect(registry.size).toBe(0);
+  });
+
+  it.each([['the version', false], ['the bundle', true]])('does not follow the directory to an internal address: %s', async (_what, listed) => {
+    const meta = { version: '1.0.0', channel: 'stable', minAppVersion: null, maxAppVersion: null, permissions: [], sha256: '', yanked: null };
+    const asked: string[] = [];
+    directory(new ArrayBuffer(0));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      asked.push(new URL(String(url)).hostname);
+      return listed && !String(url).endsWith('/bundle')
+        ? Response.json({ data: meta })
+        : new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest' } });
+    }));
+
+    const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
+
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toMatch(/private address.*EXTENSION_DIRECTORY_ALLOW_PRIVATE=true/);
+    expect(new Set(asked)).toEqual(new Set(['extensions.test']));
   });
 
   it('stops downloading a bundle once it is larger than a package may be', async () => {

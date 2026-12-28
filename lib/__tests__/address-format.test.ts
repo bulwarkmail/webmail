@@ -59,6 +59,7 @@ describe('address-format', () => {
     expect(splitStreet('Am Markt 3-5', 'number-after')).toEqual({ name: 'Am Markt', number: '3-5' });
     expect(splitStreet('Am Markt', 'number-after')).toEqual({ name: 'Am Markt', number: '' });
     expect(splitStreet('221B Baker Street', 'number-before')).toEqual({ name: 'Baker Street', number: '221B' });
+    expect(splitStreet('123 N Main St', 'number-before')).toEqual({ name: 'N Main St', number: '123' });
     expect(splitStreet('Baker Street 221', 'number-before')).toEqual({ name: 'Baker Street 221', number: '' });
   });
 

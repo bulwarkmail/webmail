@@ -115,10 +115,6 @@ export function contentHiddenFor(accountEntryId: string | null | undefined): boo
   }
 }
 
-function withoutContent(sender: Sender): boolean {
-  return contentHiddenFor(sender.entryId);
-}
-
 function senderName(mail: NewMail): string {
   const first = mail.email.from?.[0];
   return shownSenderName(first?.name, first?.email) || first?.email || '';
@@ -127,7 +123,7 @@ function senderName(mail: NewMail): string {
 export async function buildMailNotification(batch: readonly NewMail[], labels: MailNotificationLabels): Promise<DesktopOsNotification> {
   const newest = batch.reduce((a, b) => (new Date(b.email.receivedAt ?? 0).getTime() > new Date(a.email.receivedAt ?? 0).getTime() ? b : a));
   const sender = await senderInfo(newest.client);
-  const hidden = withoutContent(sender);
+  const hidden = contentHiddenFor(sender.entryId);
   const context: MailNotificationContext = { accountId: newest.accountId, slot: sender.slot, login: sender.login };
   const base = {
     id: `mail:${newest.accountId}/${newest.email.id}`,

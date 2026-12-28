@@ -261,6 +261,7 @@ describe('settings store notifications', () => {
             "proofreadingPlugins",
             "sendDelaySeconds",
             "showSharedMailAccounts",
+            "tableColumns",
           ],
           [
             "showSharedMailAccounts",

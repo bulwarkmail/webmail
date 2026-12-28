@@ -1,18 +1,11 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
-
-// Show as, status, visibility, colour, invitations and files sit under More options.
-function openMoreOptions() {
-  const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
-  if (more) fireEvent.click(more);
-}
-
+import { openMoreOptions, savedData } from './helpers/event-editor';
 
 // A colour for one event (#1668): the editor writes event.color, and
 // "Use calendar color" clears it.
-
 
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
@@ -25,12 +18,6 @@ const event = {
   duration: 'PT1H', timeZone: 'Europe/Berlin', showWithoutTime: false, calendarIds: { own: true },
   participants: null, alerts: null, recurrenceRules: null, freeBusyStatus: 'busy', privacy: 'public',
 } as unknown as CalendarEvent;
-
-async function savedData(onSave: ReturnType<typeof vi.fn>): Promise<Partial<CalendarEvent>> {
-  fireEvent.click(screen.getByText('form.save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  return onSave.mock.calls[0][0];
-}
 
 describe('EventModal colour', () => {
   it('saves a new event in the picked colour', async () => {

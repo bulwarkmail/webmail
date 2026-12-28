@@ -62,6 +62,14 @@ describe('/api/bimi for the mobile app, without a session', () => {
     expect(resolveTxt).toHaveBeenCalled();
   });
 
+  it('asks the organisational domain in place of the From domain below it, which the app names', async () => {
+    resolveTxt.mockImplementation(async (name: string) => (name.startsWith('_dmarc.') ? [['v=DMARC1; p=reject']] : []));
+    const res = await bimi(get('/api/bimi?domain=r7f3.news.app-brand.example', android('192.0.2.15')));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('private, max-age=3600');
+    expect(resolveTxt.mock.calls.map(([name]) => name)).toEqual(['_dmarc.app-brand.example', 'default._bimi.app-brand.example']);
+  });
+
   it.each([
     ['another site\'s page', { referer: 'https://elsewhere.example/page' }],
     ['a sandboxed frame', { origin: 'null' }],
@@ -120,8 +128,7 @@ describe('/api/bimi for the mobile app, without a session', () => {
 
 // The mail view is always signed in. A browser page without any session is refused before the
 // first lookup, and the refusal is nothing a shared cache may keep as the answer for signed-in
-// users. (bimi-favicon-from-plugin-frame.test.ts in app/api/bimi/__tests__ asks the same for a
-// cross-site request from a plugin frame.)
+// users.
 describe('sender icon routes for a browser page without a session', () => {
   const page = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' };
 

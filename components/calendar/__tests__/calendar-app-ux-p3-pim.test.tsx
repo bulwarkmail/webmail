@@ -1,25 +1,13 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { useSettingsStore } from '@/stores/settings-store';
-import { useToastStore } from '@/stores/toast-store';
-import { useTaskStore } from '@/stores/task-store';
 
 // Pass 3 of the PIM usability audit, on the whole calendar page (harness as
 // in calendar-app.test.tsx). The Day view is a stub that reports a sideways
 // scroll, which jsdom can't lay out.
 
-const media = vi.hoisted(() => ({ mobile: false, desktop: true }));
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => media.mobile,
-  useIsDesktop: () => !media.mobile,
-  // `desktop` is the full desktop: below it the sidebar opens over the page.
-  useIsFullDesktop: () => media.desktop,
-  useIsTablet: () => !media.mobile && !media.desktop,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -35,89 +23,20 @@ vi.mock('@/components/calendar/calendar-day-view', () => ({
 }));
 const config = vi.hoisted(() => ({ demoMode: false }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => config }));
-const lite = vi.hoisted(() => ({ on: false }));
-vi.mock('@/lib/lite', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/lite')>()),
-  get IS_LITE() { return lite.on; },
-}));
 
 import { CalendarApp } from '../calendar-app';
+import { makeEvent, client, store, setUp } from './helpers/calendar-page';
 
 // The first render loads the whole page and is slow under load.
 vi.setConfig({ testTimeout: 30000 });
 
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
-
-const calendars = [{
-  id: 'cal', name: 'Personal', color: '#123456', isDefault: true, sortOrder: 0, description: null,
-  isSubscribed: true, isVisible: true, includeInAvailability: 'all', defaultAlertsWithTime: null,
-  defaultAlertsWithoutTime: null, timeZone: null, shareWith: null, myRights: RIGHTS,
-}] as unknown as Calendar[];
-
-function makeEvent(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
-  return {
-    id: 'e1', uid: 'u1', '@type': 'Event', title: 'Standup', description: '', start: '2026-10-12T10:00:00',
-    duration: 'PT1H', timeZone: null, showWithoutTime: false, calendarIds: { cal: true },
-    participants: null, alerts: null, recurrenceRules: null, isOrigin: true, status: 'confirmed',
-    ...overrides,
-  } as unknown as CalendarEvent;
-}
-
-const client = {
-  getAccountId: () => 'acc',
-  getMaxParticipantsPerEvent: () => null,
-  supportsCalendars: () => true,
-  queryCalendarEvents: vi.fn().mockResolvedValue([]),
-  getCalendarEvent: vi.fn().mockResolvedValue(null),
-  getCalendarTasks: vi.fn().mockResolvedValue([]),
-};
-
-const store = {
-  fetchCalendars: vi.fn(),
-  fetchEvents: vi.fn(),
-  refreshAllSubscriptions: vi.fn(),
-  createEvent: vi.fn(),
-  updateEvent: vi.fn(),
-  deleteEvent: vi.fn(),
-  rsvpEvent: vi.fn(),
-};
-
-function setUp(events: CalendarEvent[] = [makeEvent()], viewMode: 'month' | 'week' | 'day' | 'agenda' | 'tasks' = 'week') {
-  for (const fn of Object.values(store)) fn.mockReset();
-  store.createEvent.mockImplementation(async (_c: unknown, data: Partial<CalendarEvent>) => ({ ...makeEvent(), ...data, id: 'new' }));
-  store.updateEvent.mockResolvedValue(true);
-  store.deleteEvent.mockResolvedValue(true);
-  useAuthStore.setState({ isAuthenticated: true, client: client as never, isLoading: false, activeAccountId: 'acc' });
-  useCalendarStore.setState({
-    calendars, events, supportsCalendar: true, selectedCalendarIds: ['cal'], viewMode,
-    selectedDate: new Date(2026, 9, 12), isLoading: false, isLoadingEvents: false, error: null,
-    ...store,
-  } as never);
-  useSettingsStore.setState({ calendarHoverPreview: 'instant', enableCalendarTasks: true, proInterface: false } as never);
-  useToastStore.setState({ toasts: [] } as never);
-  useTaskStore.setState({ tasks: [] } as never);
-  client.getCalendarTasks.mockResolvedValue([]);
-}
-
-function renderApp() {
-  return render(<CalendarApp />);
-}
-
-beforeEach(() => {
-  media.mobile = false;
-  media.desktop = true;
-  setUp();
-});
-
+beforeEach(() => setUp());
 
 const sameDay = (a: Date, y: number, m: number, d: number) => a.getFullYear() === y && a.getMonth() === m && a.getDate() === d;
 
 describe('the mini calendar (pim-p3-4)', () => {
   it('pages only itself with its arrows; a picked day moves the view', async () => {
-    renderApp();
+    render(<CalendarApp />);
     const before = useCalendarStore.getState().selectedDate;
     const shown = () => Array.from(document.querySelectorAll<HTMLElement>('[data-mini-day]')).map((b) => b.dataset.miniDay!);
     const firstMonth = shown()[10].slice(0, 7);
@@ -134,7 +53,7 @@ describe('the mini calendar (pim-p3-4)', () => {
 
 describe('leaving the event editor (pim-p3-8)', () => {
   it.each(['cancel', 'escape'] as const)('returns to the grid from an editor opened on the card (%s), with the event focused', async (how) => {
-    renderApp();
+    render(<CalendarApp />);
     fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
     fireEvent.click(await screen.findByRole('button', { name: 'events.edit' }));
     await screen.findByRole('dialog', { name: 'events.edit' });
@@ -150,7 +69,7 @@ describe('leaving the event editor (pim-p3-8)', () => {
 describe('a sideways scroll in Day view (pim-p3-9)', () => {
   it('moves the selection, the address and the mini calendar to the day it rests on', async () => {
     setUp([makeEvent()], 'day');
-    renderApp();
+    render(<CalendarApp />);
     fireEvent.click(screen.getByRole('button', { name: 'swipe-stub' }));
     await waitFor(() => expect(sameDay(useCalendarStore.getState().selectedDate, 2026, 9, 15)).toBe(true));
     await waitFor(() => expect(window.location.pathname).toContain('/calendar/day/2026-10-15'));
@@ -210,7 +129,7 @@ describe('an address with a view, signed in without a client yet', () => {
 
 describe('an event without a title (pim-p3-12)', () => {
   it('saves from the full editor too, with an empty title', async () => {
-    renderApp();
+    render(<CalendarApp />);
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     const save = await screen.findByRole('button', { name: 'form.save' });
     expect(save).toBeEnabled();

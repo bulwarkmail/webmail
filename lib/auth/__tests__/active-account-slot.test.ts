@@ -8,6 +8,7 @@ const accounts = [
 vi.mock('@/stores/account-store', () => ({
   useAccountStore: {
     getState: () => ({
+      accounts,
       activeAccountId: 'a@mail.example',
       getAccountById: (id: string) => accounts.find((acc) => acc.id === id),
       getActiveAccount: () => accounts[0],

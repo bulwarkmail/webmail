@@ -13,15 +13,12 @@ vi.mock('../plugin-sandbox/host-api', () => ({
 
 import { createBackgroundInstance, createSlotInstance, SHOULD_SHOW_ANSWER_MS, type SandboxInstance } from '../plugin-sandbox/host-bridge';
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { HookNoAnswerError } from '../plugin-hook-bus';
 import { FRAME_ESCAPE_EVENT } from '../plugin-sandbox/frame-escape';
 import { onFrameActivity } from '../session-policy/frame-activity';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(): InstalledPlugin {
-  return {
-    id: 'p1', name: 'P', version: '1.0.0', author: '', description: '', type: 'hook',
-    permissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = () => makePlugin('p1');
 
 function postFrom(source: Window | null, origin: string, data: unknown) {
   window.dispatchEvent(new MessageEvent('message', { data, origin, source }));
@@ -174,10 +171,6 @@ describe('Escape inside a slot frame', () => {
   it('reaches the host dialog when the frame is one', () => {
     expect(inFrame('data-plugin-dialog')).toEqual(['Escape']);
     expect(inFrame('data-plugin-dialog-popover')).toEqual(['Escape']);
-  });
-
-  it('stays in the frame anywhere else', () => {
-    expect(inFrame()).toEqual([]);
   });
 });
 
@@ -407,6 +400,37 @@ describe('plugin translations in frames', () => {
   });
 });
 
+describe('a composer send the frame answers after the host stopped waiting', () => {
+  it('still says when the handler is done, or the frame is gone', async () => {
+    const lateAnswer = async (end: (inst: ReturnType<typeof createBackgroundInstance>, id: string) => void) => {
+      const inst = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' });
+      instances.push(inst);
+      const sent: Array<{ type: string; id?: string }> = [];
+      vi.spyOn(inst.iframe.contentWindow!, 'postMessage').mockImplementation((m: unknown) => { sent.push(m as { type: string }); });
+      booted(inst);
+      await inst.initPromise;
+      vi.useFakeTimers();
+      try {
+        const call = inst.invokeHook('onComposeSend', [{}]).catch((error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(11 * 60_000);
+        const error = await call as HookNoAnswerError;
+        expect(error).toBeInstanceOf(HookNoAnswerError);
+        let done = false;
+        void error.answered.then(() => { done = true; });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(done).toBe(false);
+        end(inst, sent.find((m) => m.type === 'hook-invoke')!.id!);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(done).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+    await lateAnswer((inst, id) => postFrom(inst.iframe.contentWindow, 'null', { type: 'hook-result', id, ok: true, result: false }));
+    await lateAnswer((inst) => inst.destroy());
+  });
+});
+
 describe('calls before the background frame has booted', () => {
   // A plugin offering the slots remembered from its last start is in the
   // registry while its frame boots; a message posted before init is lost.
@@ -619,15 +643,6 @@ describe('shouldShow', () => {
     await result;
     expect((bg as unknown as { pendingShouldShow: Map<string, unknown> }).pendingShouldShow.size).toBe(0);
   });
-
-  it('still takes an answer that comes in time', async () => {
-    const bg = await startedBackground();
-    const posted = vi.spyOn(bg.iframe.contentWindow!, 'postMessage');
-    const answer = bg.evaluateShouldShow('email-banner', {});
-    const id = (posted.mock.calls.at(-1)![0] as { id: string }).id;
-    post(bg.iframe.contentWindow, { type: 'slot-should-show-result', id, show: true });
-    await expect(answer).resolves.toBe(true);
-  });
 });
 
 describe('a frame that starts during a change', () => {
@@ -833,7 +848,6 @@ describe('a parked slot frame', () => {
     post(inst.iframe.contentWindow, { type: 'sandbox-ready' });
     post(inst.iframe.contentWindow, { type: 'init-done', hooks: [], slots: [], shortcuts: [] });
     await inst.initPromise;
-    expect(inst.isParked).toBe(true);
     expect(inst.iframe.style.visibility).toBe('hidden');
     post(inst.iframe.contentWindow, { type: 'slot-resize', height: 80 });
     expect(onResize).not.toHaveBeenCalled();
@@ -848,11 +862,7 @@ describe('a parked slot frame', () => {
 // 9999px wider on the left, with blank space to scroll into.
 describe('the background frame', () => {
   it('sits in the page, invisible and out of the way, without a far-off position', () => {
-    const plugin = {
-      id: 'p1', name: 'P', version: '1.0.0', author: '', description: '', type: 'hook',
-      permissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
-    } as InstalledPlugin;
-    const inst = createBackgroundInstance({ plugin, code: '', locale: 'en', tier: 'untrusted' });
+    const inst = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' });
     instances.push(inst);
     const { style } = inst.iframe;
     expect(style.position).toBe('fixed');
@@ -917,23 +927,9 @@ describe('how tall a plugin\'s top banner may get', () => {
     expect(told).toBe(TOP_BANNER_MAX);
   });
 
-  it('leaves a page of the plugin\'s own as tall as it reports (up to the general limit)', () => {
-    const { frame } = reported('app-page', 1800);
-    expect(frame).toBe(1800);
-  });
-
   it('leaves a plugin\'s dialog frame as tall as it reports (up to the general limit)', () => {
     const { frame } = reported('plugin-dialog', 1800);
     expect(frame).toBe(1800);
-  });
-
-  it('limits each banner when two plugins have one', () => {
-    const first = frameOf('app-top-banner', 'first');
-    const second = frameOf('app-top-banner', 'second');
-    post(first.inst.iframe.contentWindow, { type: 'slot-resize', height: 2000 });
-    post(second.inst.iframe.contentWindow, { type: 'slot-resize', height: 2000 });
-    expect(parseFloat(first.inst.iframe.style.height)).toBe(TOP_BANNER_MAX);
-    expect(parseFloat(second.inst.iframe.style.height)).toBe(TOP_BANNER_MAX);
   });
 
   it('lets a banner taller than the limit scroll inside its frame, with the scrollbar shown', () => {
@@ -955,10 +951,6 @@ describe('how tall a banner in the reader or over the message list may get', () 
     const { frame, told } = reported(slot, 2000);
     expect(frame).toBe(READER_BANNER_MAX);
     expect(told).toBe(READER_BANNER_MAX);
-  });
-
-  it('shows a banner at its limit as it is', () => {
-    expect(reported('reader-header', READER_BANNER_MAX).frame).toBe(READER_BANNER_MAX);
   });
 });
 

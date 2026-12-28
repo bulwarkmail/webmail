@@ -37,17 +37,6 @@ const offered = (select: HTMLElement) => within(select).getAllByRole('option')
 
 describe('sharingRights in the share dialogs', () => {
   it.each([
-    ['mailbox', ['read', 'readWrite', 'manager']],
-    ['calendar', ['freeBusy', 'read', 'readWrite', 'manager']],
-    ['addressBook', ['read', 'readWrite', 'manager']],
-    ['file', ['read', 'readWrite', 'manager']],
-  ] as const)('offers every preset for a %s without a restriction', (kind, all) => {
-    renderKind(kind, { anna: presetRights(kind, 'read')! });
-    expect(offered(screen.getByRole('combobox'))).toEqual(all);
-    expect(screen.queryByText('org_locked')).toBeNull();
-  });
-
-  it.each([
     ['mailbox', ['read']],
     ['calendar', ['freeBusy', 'read']],
     ['addressBook', ['read']],
@@ -70,6 +59,7 @@ describe('sharingRights in the share dialogs', () => {
     expect(within(select).getAllByRole('option').map((option) => option.getAttribute('label'))).toEqual(roles.map((role) => `preset.${role}: ${kind}.${role}`));
     expect(select).not.toHaveAttribute('aria-describedby');
     expect(document.body.textContent).not.toContain(`${kind}.read`);
+    expect(screen.queryByText('org_locked')).toBeNull();
   });
 
   it('shows the role someone has while the list is closed, and explains one that is no longer given out', () => {

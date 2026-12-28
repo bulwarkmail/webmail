@@ -38,6 +38,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "default", size = "md", ...props }, ref) => {
     return (
       <button
+        data-button={variant}
+        data-button-size={size}
         className={cn(
           "inline-flex items-center justify-center rounded-md font-medium transition-all duration-200",
           TOUCH_HIT_AREA,

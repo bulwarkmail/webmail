@@ -22,6 +22,10 @@ describe('plugin translations', () => {
     expect(lookup(tables, 'de', 'missing')).toBeUndefined();
   });
 
+  it('fills placeholders once, also when a value has braces', () => {
+    expect(interpolate('{name}: {count} {other}', { name: '{count}', count: 3 })).toBe('{count}: 3 {other}');
+  });
+
   it('builds the chain most specific first', () => {
     expect(localeChain('pt-BR')).toEqual(['pt-BR', 'pt', 'en']);
   });

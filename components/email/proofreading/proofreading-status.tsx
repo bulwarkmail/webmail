@@ -10,8 +10,8 @@
 //   place (a textarea can't underline).
 // The count is read out politely when it settles, never each underline.
 
-import { useEffect, useId, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useEffect, useId, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle, ArrowRight, Loader2, Lock, SpellCheck } from "@/components/icons";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { ToggleSwitch } from "@/components/settings/settings-section";
@@ -139,28 +139,31 @@ export function ProofreadingStatus({ proofreading, plainTextMode }: Props) {
             if (dir) { e.preventDefault(); proofreading.navigate(dir); }
           }}
         >
-          <PanelBody proofreading={proofreading} plainTextMode={plainTextMode} issues={issues} onDone={() => close(false)} onTurnedOn={focusFirst} />
+          <PanelBody proofreading={proofreading} plainTextMode={plainTextMode} issues={issues} onDone={() => close(false)} focusFirst={focusFirst} />
         </div>
       )}
     </div>
   );
 }
 
-function PanelBody({ proofreading, plainTextMode, issues, onDone, onTurnedOn }: Props & { issues: Proofreading["issues"]; onDone: () => void; onTurnedOn: () => void }) {
+function PanelBody({ proofreading, plainTextMode, issues, onDone, focusFirst }: Props & { issues: Proofreading["issues"]; onDone: () => void; focusFirst: () => void }) {
   const t = useTranslations("proofreading");
+  const locale = useLocale();
   const { status, composerOn, setComposerOn } = proofreading;
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const noticeSeen = useSettingsStore((s) => s.proofreadingNoticeSeen);
   const adminNotice = useAdminProofreadingNotice();
+  // A suggestion that could not go in. Said here, as its issue may be gone from the list.
+  const [textChanged, setTextChanged] = useState(false);
   const checkers =(status.on ? status.activePlugins : status.availablePlugins);
-  const names = new Intl.ListFormat(undefined, { type: "conjunction" }).format(checkers.map((c) => c.label));
+  const names = new Intl.ListFormat(locale, { type: "conjunction" }).format(checkers.map((c) => c.label));
 
   const turnOn = () => {
     updateSetting("proofreading", true);
     updateSetting("proofreadingNoticeSeen", { ...noticeSeen, ...Object.fromEntries(checkers.map((c) => [c.pluginId, true])) });
     if (!composerOn) setComposerOn(true);
     // The button goes away: the focus goes to the panel's first control.
-    onTurnedOn();
+    focusFirst();
   };
 
   return (
@@ -209,6 +212,8 @@ function PanelBody({ proofreading, plainTextMode, issues, onDone, onTurnedOn }: 
         </p>
       )}
 
+      {textChanged && <p className="text-xs text-destructive" role="alert">{t("popup.changed")}</p>}
+
       {status.on && !status.paused && (
         issues.length === 0 ? (
           !status.trouble && <p className="text-sm text-muted-foreground">{status.checking ? t("status.checking") : t("panel.no_issues")}</p>
@@ -217,7 +222,7 @@ function PanelBody({ proofreading, plainTextMode, issues, onDone, onTurnedOn }: 
             {issues.map((issue) => (
               <li key={issue.key}>
                 {plainTextMode ? (
-                  <PlainIssue issue={issue} proofreading={proofreading} />
+                  <PlainIssue issue={issue} proofreading={proofreading} onTextChanged={setTextChanged} focusFirst={focusFirst} />
                 ) : (
                   <button
                     type="button"
@@ -253,17 +258,26 @@ function PanelBody({ proofreading, plainTextMode, issues, onDone, onTurnedOn }: 
   );
 }
 
-function PlainIssue({ issue, proofreading }: { issue: Proofreading["issues"][number]; proofreading: Proofreading }) {
+function PlainIssue({ issue, proofreading, onTextChanged, focusFirst }: {
+  issue: Proofreading["issues"][number];
+  proofreading: Proofreading;
+  /** Whether a suggestion could not go in because the text is another one now. */
+  onTextChanged: (changed: boolean) => void;
+  focusFirst: () => void;
+}) {
   const t = useTranslations("proofreading");
   const ref = useRef<HTMLDivElement>(null);
   // The card goes away with its issue: the focus moves to the next card, or
   // back to the text when it was the last.
-  const thenFocusNext = (act: () => void) => {
+  const thenFocusNext = (act: () => boolean | void) => {
     const card = ref.current?.closest("li");
     const next = (card?.nextElementSibling ?? card?.previousElementSibling)?.querySelector<HTMLElement>("[data-issue-key]");
-    act();
+    const failed = act() === false;
+    onTextChanged(failed);
     requestAnimationFrame(() => {
+      if (failed && ref.current?.isConnected) return;
       if (next?.isConnected) next.focus();
+      else if (failed) focusFirst();
       else { proofreading.setPanel(null); proofreading.closePopup(true); }
     });
   };
@@ -279,7 +293,7 @@ function PlainIssue({ issue, proofreading }: { issue: Proofreading["issues"][num
       <IssueActions
         issue={issue}
         showWord
-        onApply={(i, r) => thenFocusNext(() => { proofreading.apply(i, r); })}
+        onApply={(i, r) => thenFocusNext(() => proofreading.apply(i, r))}
         onDismiss={(i, action) => thenFocusNext(() => proofreading.dismiss(i, action))}
       />
     </div>

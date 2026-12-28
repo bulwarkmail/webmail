@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { addDays, format } from 'date-fns';
 import { contextOptions } from './helpers/ent';
+import { defaultCalendar, calendarObjects, destroyCalendarObjects } from './helpers/calendar-objects';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login } from './helpers/app';
 
 /**
  * Usability pass 2, calendar fixes pim-p2-5 (the event's time zone picker),
@@ -34,34 +35,13 @@ type Obj = Record<string, unknown> & {
   participants?: Record<string, Participant> | null;
 };
 
-async function defaultCalendar(c: JmapClient): Promise<string> {
-  const r = await c.request([['Calendar/get', { accountId: c.accountId, properties: ['id', 'name', 'isDefault'] }, '0']], [CORE, CAL]);
-  const list = r.methodResponses[0][1].list as Array<{ id: string; isDefault?: boolean }>;
-  return (list.find((cal) => cal.isDefault) ?? list[0]).id;
-}
-
 /** Events whose title starts with `prefix`, as the server keeps them (base events, not expanded). */
-async function objects(c: JmapClient, prefix: string): Promise<Obj[]> {
-  const r = await c.request([
-    ['CalendarEvent/query', { accountId: c.accountId, limit: 1000 }, 'q'],
-    ['CalendarEvent/get', {
-      accountId: c.accountId,
-      '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' },
-      properties: ['id', 'uid', 'title', 'start', 'timeZone', 'duration', 'participants'],
-    }, 'g'],
-  ], [CORE, CAL]);
-  return (r.methodResponses[1][1].list as Obj[]).filter((o) => typeof o.title === 'string' && o.title.startsWith(prefix));
-}
+const objects = (c: JmapClient, prefix: string) => calendarObjects<Obj>(c, prefix, ['uid', 'start', 'timeZone', 'duration', 'participants']);
 
 /** Stalwart 1.0 refuses recurrenceOverrides in a get with other properties: on their own. */
 async function overrides(c: JmapClient, id: string): Promise<Record<string, Record<string, unknown>>> {
   const r = await c.request([['CalendarEvent/get', { accountId: c.accountId, ids: [id], properties: ['id', 'recurrenceOverrides'] }, '0']], [CORE, CAL]);
   return (r.methodResponses[0][1].list?.[0]?.recurrenceOverrides ?? {}) as Record<string, Record<string, unknown>>;
-}
-
-async function destroyAll(c: JmapClient, prefix: string): Promise<void> {
-  const ids = (await objects(c, prefix)).map((o) => o.id);
-  if (ids.length) await c.request([['CalendarEvent/set', { accountId: c.accountId, destroy: ids }, '0']], [CORE, CAL]);
 }
 
 async function mails(c: JmapClient, word: string): Promise<string[]> {
@@ -84,16 +64,6 @@ async function createEvent(c: JmapClient, event: Record<string, unknown>): Promi
   return id!;
 }
 
-async function login(page: Page, email: string): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', email);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type="submit"]');
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
-}
-
 // Event chips are buttons named "<title>, <time>, <calendar>".
 const card = (page: Page, title: string) => page.locator(`button[aria-label^="${title},"]`).first();
 const day = (offset: number) => format(addDays(new Date(), offset), 'yyyy-MM-dd');
@@ -102,7 +72,7 @@ test.afterAll(async () => {
   if (!PASSWORD) return;
   for (const who of [A, B]) {
     const c = await JmapClient.connect(who, PASSWORD);
-    await destroyAll(c, PREFIX);
+    await destroyCalendarObjects(c, PREFIX);
     await destroyMails(c, PREFIX);
   }
 });
@@ -116,7 +86,7 @@ test.describe('The event editor (pim-p2-5, pim-p2-17)', () => {
     const when = day(10);
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto(`/calendar/week/${when}`);
     await expect(page.locator('[data-testid="calendar-item"]').first()).toBeVisible({ timeout: 60000 });
     const title = page.getByLabel('Title', { exact: true });
@@ -158,7 +128,7 @@ test.describe('The event editor (pim-p2-5, pim-p2-17)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto(`/calendar/week/${when}`);
     await expect(card(page, name)).toBeVisible({ timeout: 60000 });
 
@@ -241,7 +211,7 @@ test.describe('An invitation to a series (pim-p2-8)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto(`/mail/message/${mailId}`);
 
     // It repeats, the series is unanswered, and the declined week is named by its date.

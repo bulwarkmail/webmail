@@ -19,7 +19,6 @@ export interface TourStep {
   view?: "reader";
   /** false: the target only exists in the rail or the folder drawer, so a phone never shows it. */
   phone?: false;
-  demoOnly?: boolean;
   beforeAction?: () => void;
 }
 
@@ -171,6 +170,16 @@ export const BASE_TOUR_STEPS: TourStep[] = [
   },
 ];
 
+/** Shown by itself the first time tabs are on, and as part of the tour while they are. */
+export const TABS_TOUR_STEP: TourStep = {
+  id: "tabs",
+  target: "[data-pane-strip]",
+  titleKey: "tour.tabs_title",
+  descriptionKey: "tour.tabs_desc",
+  placement: "bottom",
+  phone: false,
+};
+
 export const DEMO_TOUR_STEPS: TourStep[] = [
   {
     id: "compose-open",
@@ -179,7 +188,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.compose_open_desc",
     placement: "left",
     view: "reader",
-    demoOnly: true,
     beforeAction: () => clickTourTarget('[data-tour="compose-button"]'),
   },
   {
@@ -189,7 +197,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.calendar_view_desc",
     placement: "bottom",
     page: "/calendar",
-    demoOnly: true,
   },
   {
     id: "create-event",
@@ -199,7 +206,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     placement: "bottom",
     page: "/calendar",
     interactive: true,
-    demoOnly: true,
   },
   {
     id: "event-modal",
@@ -209,7 +215,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     placement: "left",
     page: "/calendar",
     interactive: true,
-    demoOnly: true,
     beforeAction: () => clickTourTarget('[data-tour="create-event-button"]'),
   },
   {
@@ -220,7 +225,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     phoneDescriptionKey: "tour.contacts_list_desc_phone",
     placement: "right",
     page: "/contacts",
-    demoOnly: true,
   },
   {
     id: "settings-tabs",
@@ -229,7 +233,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.settings_tabs_desc",
     placement: "right",
     page: "/settings",
-    demoOnly: true,
   },
   {
     id: "nav-files",
@@ -239,7 +242,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     placement: "right",
     // Shown over the Files app, pointing at its place in the rail or tab bar.
     page: "/files",
-    demoOnly: true,
   },
   {
     id: "demo-banner",
@@ -248,7 +250,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.demo_banner_desc",
     placement: "bottom",
     phone: false,
-    demoOnly: true,
   },
   {
     id: "quota",
@@ -257,7 +258,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.quota_desc",
     placement: "right",
     phone: false,
-    demoOnly: true,
   },
 ];
 
@@ -272,8 +272,11 @@ export function getTourSteps(options: {
   touch?: boolean;
   /** The phone layout: no rail, the folders in a drawer. */
   phone?: boolean;
+  /** Apps and messages open in tabs. */
+  tabs?: boolean;
 }): TourStep[] {
   let steps = [...BASE_TOUR_STEPS];
+  if (options.tabs) steps.splice(steps.findIndex((s) => s.id === "nav-calendar"), 0, TABS_TOUR_STEP);
 
   if (!options.supportsCalendar) {
     steps = steps.filter((s) => s.id !== "nav-calendar");

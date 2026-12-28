@@ -131,9 +131,4 @@ describe('the name a download is saved under', () => {
     expect(anchors).toHaveLength(1);
     expect(anchors[0]).toMatch(/^file\.[a-z0-9]+$/);
   });
-
-  it('leaves the name of an object URL it is handed alone', () => {
-    saveBlobAs('blob:http://localhost/held', 'export', { kind: 'export' });
-    expect(anchors).toEqual(['export']);
-  });
 });

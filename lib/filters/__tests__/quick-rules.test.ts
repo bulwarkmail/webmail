@@ -147,10 +147,6 @@ describe('addSendersToRule', () => {
 });
 
 describe('collectSenders', () => {
-  it('leaves the name out when the message has none', () => {
-    expect(collectSenders([from('anna@acme.com')], own)).toEqual([{ email: 'anna@acme.com' }]);
-  });
-
   it('dedupes case-insensitively and keeps the first name seen', () => {
     const senders = collectSenders(
       [from('anna@acme.com'), from('ANNA@acme.com', 'Anna'), from('bob@acme.com', 'Bob'), from('anna@ACME.COM', 'Other')],

@@ -8,6 +8,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks, uiHooks } from '@/lib/plugin-hooks';
 import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
 import type { ExternalLinkContext } from '@/lib/plugin-types';
+import './helpers/noop-resize-observer';
 
 vi.mock('@/hooks/use-media-query', () => ({
   useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
@@ -18,13 +19,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 
@@ -93,7 +87,7 @@ describe('plain-text mail, a link to a sidebar app', () => {
       { id: 'chat', name: 'Chat', url: 'https://chat.example.com/', icon: 'Globe', openMode: 'inline', showOnMobile: false },
     ] } });
     let shownApp: { src?: string } | null = null;
-    useSidebarAppFramesStore.setState({ frames: [], shown: null, hosts: [{ id: 3, show: (app) => { shownApp = app; } }] });
+    useSidebarAppFramesStore.setState({ frames: [], shown: [], hosts: [{ id: 3, show: (app) => { shownApp = app; } }] });
     try {
       const { container } = await open(message('text/plain', 'See https://chat.example.com/team/pl/abc'));
       const link = container.querySelector('[data-plugin-source="email-body"] a') as HTMLAnchorElement;
@@ -104,7 +98,7 @@ describe('plain-text mail, a link to a sidebar app', () => {
       expect(open$).not.toHaveBeenCalled();
     } finally {
       usePolicyStore.setState({ policy });
-      useSidebarAppFramesStore.setState({ frames: [], shown: null, hosts: [] });
+      useSidebarAppFramesStore.setState({ frames: [], shown: [], hosts: [] });
     }
   });
 });

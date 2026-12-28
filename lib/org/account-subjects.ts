@@ -9,6 +9,7 @@
  */
 
 import { create } from 'zustand';
+import type { SettingsPolicy } from '@/lib/admin/types';
 import type { PolicySubject } from '@/lib/admin/policy-scopes';
 import { policyAddressOfClient, policySubjectForClient } from '@/lib/admin/policy-subject';
 import { useAuthStore } from '@/stores/auth-store';
@@ -25,10 +26,8 @@ export const useAccountSubjects = create<AccountSubjectsState>()(() => ({ subjec
 
 const pending = new Map<string, unknown>();
 
-type SubjectSource = Parameters<typeof policySubjectForClient>[0];
-
 /** Starts working out an account's subject, once per client. */
-function resolveSubject(accountId: string, client: NonNullable<SubjectSource>): void {
+function resolveSubject(accountId: string, client: NonNullable<Parameters<typeof policySubjectForClient>[0]>): void {
   if (pending.get(accountId) === client) return;
   pending.set(accountId, client);
   const settle = (subject: PolicySubject | null) => {
@@ -52,7 +51,7 @@ export function accountSubjectPending(accountId: string | null | undefined): boo
   const client = auth.getClientForAccount?.(accountId);
   if (!client) return false;
   if (useAccountSubjects.getState().settled[accountId]) return false;
-  resolveSubject(accountId, client as unknown as NonNullable<SubjectSource>);
+  resolveSubject(accountId, client);
   return !useAccountSubjects.getState().settled[accountId];
 }
 
@@ -69,10 +68,20 @@ export function subjectForAccount(accountId: string | null | undefined): PolicyS
   const client = auth.getClientForAccount?.(accountId);
   if (!client) return policySubject;
   const known = useAccountSubjects.getState().subjects[accountId];
-  resolveSubject(accountId, client as unknown as NonNullable<SubjectSource>);
+  resolveSubject(accountId, client);
   if (known) return known;
   const email = policyAddressOfClient(client);
   return email ? { email, groups: [] } : policySubject;
+}
+
+/**
+ * The effective policy of a signed-in account: the active one's from the
+ * policy store, another one's (a message of it in the unified inbox or a Pro
+ * tab) resolved for its own domain and group scopes.
+ */
+export function policyForAccount(accountId: string | null | undefined, view = usePolicyStore.getState()): SettingsPolicy {
+  const subject = subjectForAccount(accountId);
+  return subject === view.subject ? view.policy : view.resolveFor(subject);
 }
 
 /** For tests: forget every subject worked out. */

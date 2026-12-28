@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { DelegationReview } from '@/lib/admin/delegation';
 import { AccessHours, useScheduleText } from './access-hours';
@@ -13,6 +13,7 @@ import { generateUUID } from '@/lib/uuid';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { inputClass } from '@/components/admin/config-items';
 import { DateTimeField } from '@/components/ui/date-time-field';
 import { builtinRoles, delegatedRoleNames, type AccessPolicy, type Permission } from '@/lib/admin/permissions';
@@ -39,6 +40,10 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
   const [error, setError] = useState('');
   const [pending, setPending] = useState<{ policy: AccessPolicy; message: string }>();
   const [saving, setSaving] = useState(false);
+  const ask = useAskInPlace();
+  // A question in the page leaves the rest usable: its answer applies to the policy as it is then.
+  const latest = useRef(access);
+  useEffect(() => { latest.current = access; }, [access]);
   const [expiry, setExpiry] = useState('');
   const [hours, setHours] = useState<AccessWindow>();
   const [roleId, setRoleId] = useState('auditor');
@@ -57,14 +62,21 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
     return () => { stale = true; };
   }, [revision, loadFailed]);
 
-  async function save() {
-    if (!pending || !access || saving) return;
+  /** Asks at `at` and saves what `change` makes of the policy. */
+  async function removeAt(at: string, message: string, confirmText: string, change: (policy: AccessPolicy) => AccessPolicy) {
+    const ok = await ask.confirm({ at, title: t('confirm_title'), message, messageOnly: true, confirmText, variant: 'destructive' });
+    if (ok && latest.current) await save(change(latest.current.policy));
+  }
+
+  async function save(policy: AccessPolicy) {
+    const access = latest.current;
+    if (!access || saving) return;
     setSaving(true);
     setPending(undefined);
     try {
       const response = await apiFetch(endpoint, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ policy: pending.policy, version: access.version }),
+        body: JSON.stringify({ policy, version: access.version }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || t('save_failed'));
@@ -106,25 +118,25 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
       <fieldset disabled={access.readOnly || saving} className="min-w-0 space-y-3">
         {stale.length > 0 && <div role="alert" className="space-y-2">
           <p>{t('stale_notice')}</p>
-          <Button type="button" variant="outline" onClick={() => setPending({
-            policy: { ...policy, assignments: policy.assignments.filter(a => !staleIds.has(a.id)) },
-            message: t('stale_remove_question', { count: stale.length }),
-          })}>{t('stale_remove', { count: stale.length })}</Button>
+          {ask.place('stale', <Button type="button" variant="outline" onClick={() => void removeAt(
+            'stale', t('stale_remove_question', { count: stale.length }), t('remove'),
+            p => ({ ...p, assignments: p.assignments.filter(a => !staleIds.has(a.id)) }),
+          )}>{t('stale_remove', { count: stale.length })}</Button>)}
         </div>}
-        {policy.assignments.map(item => (
-          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+        {policy.assignments.map(item => <div key={item.id}>{ask.place(item.id, (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
             <div className="min-w-0 break-all">
               {staleIds.has(item.id) && <span className="text-destructive">{t('stale_server')} · </span>}
               <strong>{item.principal}</strong> ({t('kind', { kind: item.kind })}) / {item.issuer}
               {item.window && <p>{schedule(item.window)}</p>}
               <div>{roles.find(r => r.id === item.role)?.name} {item.expires && new Date(item.expires * 1000).toLocaleString()}</div>
             </div>
-            <Button type="button" size="sm" variant="outline" onClick={() => setPending({
-              policy: { ...policy, assignments: policy.assignments.filter(a => a.id !== item.id) },
-              message: t('remove_question', { principal: item.principal, issuer: item.issuer }),
-            })}>{t('remove')}</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => void removeAt(
+              item.id, t('remove_question', { principal: item.principal, issuer: item.issuer }), t('remove'),
+              p => ({ ...p, assignments: p.assignments.filter(a => a.id !== item.id) }),
+            )}>{t('remove')}</Button>
           </div>
-        ))}
+        ))}</div>)}
         {!access.servers.length && <p>{t('needs_server')}</p>}
         {access.servers.length > 0 && automatic && (
           <form key={access.version} className="grid gap-3 sm:grid-cols-2" onSubmit={event => {
@@ -199,16 +211,18 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
               </label>
             ))}
             <Button type="submit" size="sm" disabled={!permissions.length}>{customRole ? t('update_role') : t('create_role')}</Button>
-            {customRole && <Button type="button" size="sm" variant="outline" disabled={uses > 0}
-              onClick={() => setPending({
-                policy: { ...policy, roles: policy.roles.filter(r => r.id !== editing) },
-                message: t('delete_question', { role: customRole.name }),
-              })}>{t('delete_role')}</Button>}
+            {customRole && ask.place('role:' + customRole.id, <Button type="button" size="sm" variant="outline" disabled={uses > 0}
+              onClick={() => void removeAt(
+                'role:' + customRole.id, t('delete_question', { role: customRole.name }), t('delete_role'),
+                p => ({ ...p, roles: p.roles.filter(r => r.id !== customRole.id) }),
+              )}>{t('delete_role')}</Button>)}
           </form>
         </details>
       </fieldset>
+      {ask.fallback}
+      {/* Lists the permissions given: read in a dialog before saving. */}
       <ConfirmDialog isOpen={!!pending} title={t('confirm_title')} message={pending?.message ?? ''}
-        confirmText={t('confirm_save')} onClose={() => setPending(undefined)} onConfirm={save} />
+        confirmText={t('confirm_save')} onClose={() => setPending(undefined)} onConfirm={() => { if (pending) void save(pending.policy); }} />
     </section>
   );
 }

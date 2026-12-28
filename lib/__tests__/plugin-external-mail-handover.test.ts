@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import type { InstalledPlugin } from '../plugin-types';
 
 // Copies of the external-mail-warning plugin older than the release that
 // steps back on its own keep their send check. While the organisation's
@@ -35,7 +34,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
   },
   snapshotRegionalSettings: vi.fn((locale: string) => ({ locale, dateLocale: locale, hour12: false, timeZone: 'UTC', firstDayOfWeek: 1 })),
   forEachInstance: vi.fn(),
-  SandboxInstance: class {},
 }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({ registerShortcuts: () => () => {} }));
 
@@ -44,14 +42,11 @@ import { emailHooks } from '../plugin-hooks';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { usePolicyStore } from '@/stores/policy-store';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string): InstalledPlugin {
-  return {
-    id, name: id, version: '1.5.1', author: 'someone', description: '', type: 'hook',
-    permissions: ['email:send', 'email:read'], entrypoint: 'index.js', enabled: true, status: 'enabled',
-    settings: {}, managed: true, adminApproved: true, bundleHash: HASH,
-  };
-}
+const plugin = (id: string) => makePlugin(id, ['email:send', 'email:read'], {
+  grantedPermissions: [], status: 'enabled', managed: true, adminApproved: true, bundleHash: HASH,
+});
 
 function setExternalMail(patch: Partial<typeof DEFAULT_ORGANISATION_POLICY.externalMail>) {
   usePolicyStore.setState({

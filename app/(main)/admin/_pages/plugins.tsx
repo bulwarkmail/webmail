@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Upload, Loader2, Puzzle, Lock, Store, Power, AlertTriangle } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
 import { useInstalledExtensions } from './use-installed-extensions';
@@ -14,11 +14,13 @@ import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminButtonLink } from '@/components/admin/button-link';
 import { AdminList, AdminListRow } from '@/components/admin/list';
 import { AdminSaveBar } from '@/components/admin/save-bar';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { Badge } from '@/components/admin/badge';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { PluginApprovalsPanel } from './plugin-approvals-panel';
 import { offerToTurnOnPlugins, turnOnNote } from './turn-on-plugins';
@@ -80,21 +82,19 @@ export function PluginsPage() {
     switchAll,
     discardSwitches,
   } = useInstalledExtensions('plugins', { loadError: t('load_failed'), changeError: tExtension('change_failed', { kind: 'plugin' }) });
-  const { policy, setPolicy, savedPolicy, setSavedPolicy, loadPolicy, savePolicy } = usePolicyDraft();
+  const { policy, setPolicy, savedPolicy, setSavedPolicy, loadPolicy, loadFailed: policyLoadFailed, savePolicy } = usePolicyDraft();
   const [uploading, setUploading] = useState(false);
   const setMessage = useAdminFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const iconFor = useExtensionIcons();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskInPlace();
   const reviewDialog = usePromiseDialog<UploadReview, boolean>(false);
   const review = reviewDialog.request;
   const { status: signingStatus, reload: reloadSigning } = usePluginSigningStatus();
 
-  // A policy that can't be loaded leaves the defaults.
-  const fetchPolicy = useCallback(() => loadPolicy().catch(() => {}), [loadPolicy]);
-
-  useEffect(() => { fetchPlugins(); fetchPolicy(); }, [fetchPlugins, fetchPolicy]);
+  useEffect(() => { fetchPlugins(); void loadPolicy(); }, [fetchPlugins, loadPolicy]);
 
   const features = policy.features;
   const pluginsEnabled = features.pluginsEnabled ?? false;
@@ -106,12 +106,10 @@ export function PluginsPage() {
 
   function setFeature(key: 'pluginsEnabled' | 'pluginsUploadEnabled' | 'requirePluginApproval', value: boolean) {
     setPolicy((prev) => ({ ...prev, features: { ...prev.features, [key]: value } }));
-    setMessage(null);
   }
 
   async function save() {
     setSavingPolicy(true);
-    setMessage(null);
     const errors = await saveSwitches();
     if (policyDirty) {
       const error = await savePolicy(t('policy_save_failed'));
@@ -127,7 +125,6 @@ export function PluginsPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    setMessage(null);
     const send = (review: boolean) => {
       const formData = new FormData();
       formData.append('file', file);
@@ -156,11 +153,11 @@ export function PluginsPage() {
       if (res.ok) {
         const warnings: number = data.warnings?.length ?? 0;
         // Only asks when plugins are off as saved, not about an unsaved switch below.
-        const outcome = savedPolicy.features.pluginsEnabled ? 'already-on' : await offerToTurnOnPlugins(confirm, tExtension);
+        const outcome = savedPolicy.features.pluginsEnabled ? 'already-on' : await offerToTurnOnPlugins((question) => ask.confirm({ ...question, at: 'upload' }), tExtension);
         if (outcome === 'turned-on') {
           setPolicy((prev) => ({ ...prev, features: { ...prev.features, pluginsEnabled: true } }));
           setSavedPolicy((prev) => ({ ...prev, features: { ...prev.features, pluginsEnabled: true } }));
-          void fetchPolicy();
+          void loadPolicy();
         }
         setMessage({
           type: 'success',
@@ -184,7 +181,6 @@ export function PluginsPage() {
     <div>
       <AdminPageHeader
         title={nav.page('plugins')}
-        description={t('page_description')}
         actions={(
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
@@ -207,7 +203,9 @@ export function PluginsPage() {
         )}
       />
 
-
+      {ask.place('upload', null, 'mb-6')}
+      {ask.fallback}
+      {/* Signing and an upload list what a plugin may do: read in a dialog first. */}
       <ConfirmDialog {...confirmProps} />
       <ConfirmDialog
         isOpen={review !== null}
@@ -223,16 +221,17 @@ export function PluginsPage() {
         confirmText={review?.installedVersion ? tExtension('update') : tExtension('install')}
       />
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection id="policy" title={nav.section('plugins', 'policy')} description={t('policy_description')}>
           {/* A line, not a box with a second Turn on button: the switch right under it does that. */}
-          {!pluginsEnabled && (
+          {!pluginsEnabled && !policyLoadFailed && (
             <p role="status" data-testid="plugins-off-banner" className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               {t('off_banner')}
             </p>
           )}
           <PluginSigningNotices status={signingStatus} reload={reloadSigning} ask={confirm} setMessage={setMessage} />
+          {policyLoadFailed ? <PolicyLoadFailed onRetry={() => void loadPolicy()} /> : (<>
           <SettingItem label={t('switch_plugins')} description={t('switch_plugins_description')}>
             <ToggleSwitch checked={pluginsEnabled} onChange={(v) => setFeature('pluginsEnabled', v)} />
           </SettingItem>
@@ -246,6 +245,7 @@ export function PluginsPage() {
           >
             <ToggleSwitch checked={pluginsEnabled && pluginsUploadEnabled && requirePluginApproval} disabled={!pluginsEnabled || !pluginsUploadEnabled} onChange={(v) => setFeature('requirePluginApproval', v)} />
           </SettingItem>
+          </>)}
         </SettingsSection>
 
         <PluginApprovalsPanel />

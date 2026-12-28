@@ -13,6 +13,7 @@ import {
   type InvitationMethod,
 } from '@/lib/calendar-invitation';
 import { isOrganizer } from '@/lib/calendar-participants';
+import { dayToAnswer } from '@/lib/invitation-update';
 
 export type RsvpStatus = 'accepted' | 'tentative' | 'declined';
 export type ParticipantMatch = { id: string; participant: CalendarParticipant };
@@ -120,8 +121,8 @@ function buildParticipantsForRsvp(
 }
 
 /**
- * Answer the invitation: on the stored copy when the user is among its
- * participants; by repairing a stored copy that lost its participants; or by
+ * Answer the invitation: on the stored copy (for an invitation to one day of
+ * a series, on that day) when the user is among its participants; by repairing a stored copy that lost its participants; or by
  * adding the invitation to the calendar first and answering on the new copy.
  * Throws what the server refused (said to the user as it is).
  */
@@ -129,13 +130,16 @@ export async function answerInvitation(req: RsvpRequest, status: RsvpStatus): Pr
   const { client, store, parsedEvent, existingEvent, myParticipant, actingEmails, calendarId, sharedMailAccount, answerOptions } = req;
   const replyTo = parsedEvent.replyTo
     || (parsedEvent.organizerCalendarAddress ? { imip: parsedEvent.organizerCalendarAddress } : null);
-  const rsvp = (eventId: string, participantId: string) => (answerOptions
-    ? store.rsvpEvent(client, eventId, participantId, status, replyTo, undefined, answerOptions)
+  const rsvp = (eventId: string, participantId: string, scope?: 'occurrence') => (answerOptions || scope
+    ? store.rsvpEvent(client, eventId, participantId, status, replyTo, scope, answerOptions)
     : store.rsvpEvent(client, eventId, participantId, status, replyTo));
 
   // A copy in a shared or group account may not be loaded yet: look it up
   // there before adding the invitation again.
-  const eventForRsvp = existingEvent || sharedMailAccount ? await req.resolveExisting() : null;
+  const storedEvent = existingEvent || sharedMailAccount ? await req.resolveExisting() : null;
+  // One day of a series is answered for that day, never for the series.
+  const eventForRsvp = storedEvent && parsedEvent.recurrenceId ? await dayToAnswer(client, storedEvent, parsedEvent) : storedEvent;
+  if (storedEvent && !eventForRsvp) return 'failed';
   const existingParticipant = eventForRsvp ? findParticipantByEmails(eventForRsvp, actingEmails) : null;
   const canFallbackToParsedParticipant = Boolean(
     existingEvent && myParticipant
@@ -144,7 +148,7 @@ export async function answerInvitation(req: RsvpRequest, status: RsvpStatus): Pr
 
   if (eventForRsvp && existingParticipant) {
     // false: a plugin stopped it and said why; keep the old answer.
-    return (await rsvp(eventForRsvp.id, existingParticipant.id)) ? 'answered' : 'stopped';
+    return (await rsvp(eventForRsvp.id, existingParticipant.id, parsedEvent.recurrenceId ? 'occurrence' : undefined)) ? 'answered' : 'stopped';
   }
   if (eventForRsvp && canFallbackToParsedParticipant && myParticipant) {
     const repaired = buildParticipantsForRsvp(parsedEvent, myParticipant.id, status);

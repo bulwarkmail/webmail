@@ -4,6 +4,7 @@ import { useContext, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Minus, Plus, Search } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from "@/lib/composing-key";
 import { useSettingsStore } from "@/stores/settings-store";
 import { KEYWORD_PALETTE_ROWS } from "@/stores/settings-keywords";
 import { SharedTagsSaveDeferredError, saveSharedTags, sharedTagsKey } from "@/stores/shared-tags-store";
@@ -243,6 +244,7 @@ export function TagPicker({
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
             onKeyDown={(event) => {
+              if (isComposingKey(event)) return;
               if (event.key === "Enter") { event.preventDefault(); void createTag(); }
             }}
             placeholder={t("new_tag_placeholder")}

@@ -151,6 +151,11 @@ export const ACCESSIBILITY_DEFAULTS: AccessibilitySettings = {
   showAccessibilityButton: false,
 };
 
+/** Whether the message list comes in pages (simple mode), one row after the other without section headings. */
+export function usesPagedList(s: Pick<AccessibilitySettings, 'simpleMode' | 'simpleModePagedList'>): boolean {
+  return s.simpleMode && s.simpleModePagedList;
+}
+
 export const ACCESSIBILITY_KEYS = Object.keys(ACCESSIBILITY_DEFAULTS) as (keyof AccessibilitySettings)[];
 
 const SYSTEM_TOGGLE = ['system', 'on', 'off'] as const;
@@ -212,11 +217,16 @@ export function toastDurationAtLeast(value: number, min: number): boolean {
   return value === 0 || value >= min;
 }
 
+/** Whether a preset may set `key` to `value` under the admin's toast minimum, if there is one. */
+export function withinToastMinimum(key: string, value: unknown, min: number | undefined): boolean {
+  return key !== 'toastDuration' || typeof min !== 'number' || toastDurationAtLeast(value as number, min);
+}
+
 /** What applyAccessibilityTo() reads. */
 export type AccessibilityDomState = Pick<AccessibilitySettings,
   'contrast' | 'reduceTransparency' | 'underlineLinks' | 'appFont' | 'lineSpacing' | 'letterSpacing' | 'wordSpacing'
   | 'paragraphSpacing' | 'readingWidth' | 'reduceMotion' | 'focusRing' | 'focusAlwaysVisible' | 'largeTargets'
-  | 'largeCursor' | 'nativeScrollbars' | 'simpleMode' | 'unreadCountStyle' | 'colorBlindPalette' | 'showColorNames'
+  | 'largeCursor' | 'nativeScrollbars' | 'simpleMode' | 'colorBlindPalette'
 > & {
   fontSize: FontSize;
   /** The settings the user chose (the settings store's), to tell a chosen focus outline from the default. */
@@ -247,8 +257,6 @@ export function applyAccessibilityTo(root: HTMLElement, s: Partial<Accessibility
   set('contrast', s.contrast === 'more' || s.contrast === 'normal' ? s.contrast : null);
   set('transparency', s.reduceTransparency === 'on' ? 'reduce' : s.reduceTransparency === 'off' ? 'full' : null);
   set('motion', s.reduceMotion === 'on' ? 'reduce' : s.reduceMotion === 'off' ? 'full' : null);
-  // The older attribute other code and plugins may still look for.
-  set('animations', s.reduceMotion === 'on' ? 'off' : null);
   set('underline-links', s.underlineLinks ? 'on' : null);
   set('app-font', s.appFont && s.appFont !== 'default' ? s.appFont : null);
   set('line-spacing', s.lineSpacing && s.lineSpacing !== 'normal' ? s.lineSpacing : null);
@@ -265,9 +273,7 @@ export function applyAccessibilityTo(root: HTMLElement, s: Partial<Accessibility
   set('large-cursor', s.largeCursor ? 'on' : null);
   set('native-scrollbars', s.nativeScrollbars ? 'on' : null);
   set('simple-mode', s.simpleMode ? 'on' : null);
-  set('unread-counts', s.unreadCountStyle && s.unreadCountStyle !== 'count' ? s.unreadCountStyle : null);
   set('cvd-palette', s.colorBlindPalette ? 'on' : null);
-  set('color-names', s.showColorNames ? 'on' : null);
 }
 
 /**

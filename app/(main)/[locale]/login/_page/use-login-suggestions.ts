@@ -38,5 +38,4 @@ export function useLoginSuggestions(page: LoginServerState & LoginFormState) {
     // Only while the list is drawn: a press with it gone changes nothing.
     if (suggestionsRef.current && inputRef.current) setShowSuggestions(false);
   });
-  return {  };
 }

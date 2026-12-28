@@ -9,6 +9,7 @@ import { getStore } from '@/lib/shared-store';
 import { configManager } from '@/lib/admin/config-manager';
 import { feedForSubject, intranetFeedHost } from '@/lib/admin/company-feeds';
 import { companyFeedCache, type FeedResult } from '@/lib/admin/company-feed-cache';
+import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import type { CompanyFeed } from '@/lib/admin/organisation-policy';
 import { serverPolicySubject } from '@/lib/admin/server-policy-subject';
 import { mailServerUnavailable, notAuthenticated } from '@/lib/api/responses';
@@ -75,6 +76,15 @@ async function feedMinuteSpent(owner: string): Promise<number | null> {
   }
 }
 
+/** Percent-decoded, or the text as it is when a `%` in it is no escape (a password "50%off"). */
+function decodeOrAsTyped(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 function extractBasicAuth(rawUrl: string): { cleanUrl: string; authHeader: string | null } | null {
   let parsed: URL;
   try {
@@ -85,8 +95,8 @@ function extractBasicAuth(rawUrl: string): { cleanUrl: string; authHeader: strin
 
   let authHeader: string | null = null;
   if (parsed.username || parsed.password) {
-    const username = decodeURIComponent(parsed.username);
-    const password = decodeURIComponent(parsed.password);
+    const username = decodeOrAsTyped(parsed.username);
+    const password = decodeOrAsTyped(parsed.password);
     authHeader = `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
     parsed.username = '';
     parsed.password = '';
@@ -243,11 +253,15 @@ function icalResponse(buffer: ArrayBuffer, held?: HeldBody): NextResponse {
  * feed of a scope it isn't in. A feed is kept per address for its refresh
  * interval, so many users cost one fetch, and asked again with
  * If-None-Match / If-Modified-Since. A feed that can't be fetched keeps
- * answering with what it last had. Only for a login the mail server takes now.
+ * answering with what it last had. Only for a login the mail server takes now,
+ * and none at typed servers alone (mayUseOrganisation).
  */
-async function fetchCompanyFeed(creds: LiveStalwartCredentials, feedId: string): Promise<NextResponse> {
+async function fetchCompanyFeed(request: NextRequest, creds: LiveStalwartCredentials, feedId: string): Promise<NextResponse> {
   if (!creds.confirmed) return mailServerUnavailable();
   await configManager.ensureLoaded();
+  if (!(await mayUseOrganisation(request, creds))) {
+    return NextResponse.json({ error: 'Unknown calendar' }, { status: 404 });
+  }
   const subject = await serverPolicySubject(creds);
   const feed = feedForSubject(configManager.getPolicy(), subject, feedId);
   if (!feed) {
@@ -312,7 +326,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (typeof body.feedId !== 'string' || !body.feedId) {
       return NextResponse.json({ error: 'Unknown calendar' }, { status: 404 });
     }
-    return fetchCompanyFeed(creds, body.feedId);
+    return fetchCompanyFeed(request, creds, body.feedId);
   }
 
   const { url } = body ?? {};
@@ -322,10 +336,11 @@ export const POST = noStore(async function POST(request: NextRequest) {
   }
 
   // The admin configures these exact origins for the deployment; every
-  // signed-in mailbox user may use them. Without the setting, only public URLs
-  // are fetched.
-  const allowedPrivateUrls = (process.env.ICAL_ALLOWED_LOCAL_ORIGINS ?? '')
-    .split(',').map((entry) => entry.trim()).filter(Boolean);
+  // signed-in mailbox user of the instance may use them. Without the setting,
+  // only public URLs are fetched.
+  const allowedPrivateUrls = (await mayUseOrganisation(request, creds))
+    ? (process.env.ICAL_ALLOWED_LOCAL_ORIGINS ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)
+    : [];
 
   const owner = mailboxOwner(creds);
   const held = feedBudget.take(owner);

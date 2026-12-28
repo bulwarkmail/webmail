@@ -41,6 +41,25 @@ describe("AnchoredPopover", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("closes on a second click on its button, which doesn't open it again", () => {
+    const onClose = vi.fn();
+    const onOpen = vi.fn();
+    const anchorRef = createRef<HTMLButtonElement>();
+    render(
+      <div>
+        <button ref={anchorRef} type="button" onClick={onOpen}>Trigger</button>
+        <AnchoredPopover anchorRect={ANCHOR} anchorRef={anchorRef} onClose={onClose} label="Test popover">
+          <span>Popover body</span>
+        </AnchoredPopover>
+      </div>,
+    );
+
+    fireEvent.mouseDown(screen.getByText("Trigger"));
+    fireEvent.click(screen.getByText("Trigger"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it("closes on Escape, refocuses anchorRef, and stops Escape from bubbling to parent listeners", () => {
     const onClose = vi.fn();
     const parentKeyDown = vi.fn();

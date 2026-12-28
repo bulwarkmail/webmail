@@ -12,9 +12,14 @@
  * off opens the outside hosts.
  */
 
+import { createListeners } from './listeners';
+import { parseFlag } from '@/lib/flag-words.mjs';
+
 export type ThirdPartyModeState = 'unknown' | 'on' | 'off';
 
 let state: ThirdPartyModeState = 'unknown';
+/** Whether the admin configured a favicon upstream of their own (/api/config). */
+let customFaviconUpstream = false;
 
 /**
  * The mode the config said on the last visit, so sender icons can be drawn
@@ -46,11 +51,12 @@ function writeLastMode(mode: 'on' | 'off'): void {
     // Full or blocked: the next visit waits for the config.
   }
 }
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
-/** NO_THIRD_PARTY_TRAFFIC: true, 1, yes or on (any case) turn it on; anything else is off. */
+/** NO_THIRD_PARTY_TRAFFIC: on unless unset or one of the words for off (lib/flag-words.mjs). */
 export function parseNoThirdPartyEnv(value: string | undefined | null): boolean {
-  return /^(true|1|yes|on)$/i.test((value ?? '').trim());
+  const flag = parseFlag(value);
+  return flag === undefined || flag === true;
 }
 
 /** A config value (boolean, or a string as in env) as on or off. */
@@ -62,10 +68,19 @@ export function parseNoThirdPartyValue(value: unknown): boolean {
 /** Called once the runtime config is known; 'unknown' goes back to the start state. */
 export function setNoThirdPartyTraffic(on: boolean | 'unknown'): void {
   const next: ThirdPartyModeState = on === 'unknown' ? 'unknown' : on ? 'on' : 'off';
+  const customChanged = next === 'unknown' && customFaviconUpstream;
   if (next !== 'unknown') writeLastMode(next);
-  if (next === state) return;
+  if (next === state && !customChanged) return;
   state = next;
-  for (const listener of listeners) listener();
+  if (customChanged) customFaviconUpstream = false;
+  listeners.notify();
+}
+
+/** Whether FAVICON_UPSTREAM_URL points at a host the admin configured. */
+export function setCustomFaviconUpstream(on: boolean): void {
+  if (on === customFaviconUpstream) return;
+  customFaviconUpstream = on;
+  listeners.notify();
 }
 
 export function thirdPartyModeState(): ThirdPartyModeState {
@@ -88,8 +103,16 @@ export function senderIconsMayLoad(): boolean {
   return readLastMode() === 'off';
 }
 
-/** For useSyncExternalStore (hooks/use-third-party-mode.ts). */
-export function subscribeThirdPartyMode(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+/**
+ * Whether sender favicons (/api/favicon) may be asked for. In the mode they
+ * stay available when an admin configured a favicon upstream of their own:
+ * the request then goes to this server, which contacts the host the admin
+ * set, like the LibreTranslate host. BIMI logos still use senderIconsMayLoad.
+ */
+export function senderFaviconMayLoad(): boolean {
+  if (state === 'on' && customFaviconUpstream) return true;
+  return senderIconsMayLoad();
 }
+
+/** For useSyncExternalStore (hooks/use-third-party-mode.ts). */
+export const subscribeThirdPartyMode = listeners.subscribe;

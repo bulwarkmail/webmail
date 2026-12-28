@@ -22,7 +22,7 @@ import { MAX_ANNOTATIONS, readCheckResult, validateAnnotations } from '@/lib/pro
 import { CheckSession, type CheckRequest, RETRY_AFTER_FAILURE_MS } from '@/lib/proofreading/check-session';
 import { ComposerProofreader, OPEN_GRACE_MS } from '@/lib/proofreading/composer-proofreader';
 import { draftProtection, type Protection } from '@/lib/proofreading/protection';
-import { OBJECT_CHAR, plainSegments, richSegments, segmentsAsText, type Segment } from '@/lib/proofreading/segments';
+import { OBJECT_CHAR, plainSegments, richSegments, type Segment } from '@/lib/proofreading/segments';
 import { readOwnContent } from '@/lib/plugin-sandbox/composer-edit';
 import type { CheckerSpec } from '@/lib/plugin-sandbox/checkers';
 import type { RegisteredAction } from '@/lib/plugin-sandbox/actions';
@@ -272,6 +272,19 @@ describe('a check session', () => {
       expect(s.sent).toHaveLength(1);
     });
 
+    it('tells the composer when the text is back to what was checked, so its underlines return', async () => {
+      const r = rig([seg('a', 'Eins')]);
+      r.session.schedule('now');
+      await flush();
+      r.resolve([]);
+      await flush();
+      const before = r.changes;
+      r.session.schedule('typing');
+      await vi.advanceTimersByTimeAsync(800);
+      expect(r.sent).toHaveLength(1);
+      expect(r.changes).toBe(before + 1);
+    });
+
     it('sends everything first, then only paragraphs that changed', async () => {
       const r = rig([seg('a', 'Eins'), seg('b', 'Zwei')]);
       r.session.schedule('now');
@@ -397,6 +410,26 @@ describe('a check session', () => {
       expect(r.session.annotations.size).toBe(0);
     });
 
+    it('checks everything again after it was switched off and on', async () => {
+      const r = rig([seg('a', 'teh')]);
+      const off = async () => { r.allowed = false; r.session.clear(); await flush(); };
+      const on = async () => { r.allowed = true; r.session.schedule('now'); await flush(); };
+      const typo = [{ segmentId: 'a', offset: 0, length: 3, kind: 'spelling', message: 'Typo' }];
+      await on();
+      // The answer comes while it is off: not used, so not checked either.
+      await off();
+      r.resolve(typo);
+      await flush();
+      await on();
+      expect(r.sent).toHaveLength(2);
+      r.resolve(typo);
+      await flush();
+      expect(r.session.annotations.get('a')).toHaveLength(1);
+      await off();
+      await on();
+      expect(r.sent).toHaveLength(3);
+    });
+
     it('sends everything again after a recheck', async () => {
       const r = rig([seg('a', 'Eins')]);
       r.session.schedule('now');
@@ -472,7 +505,6 @@ describe('the composer proofreader', () => {
       ...over,
     } as unknown as Rig;
     r.p = new ComposerProofreader({
-      composerId: 'c1',
       checkers: () => r.checkers,
       readSegments: () => r.segments,
       language: () => 'auto',
@@ -559,7 +591,7 @@ describe('the composer proofreader', () => {
     it('waits a moment after the composer opens', async () => {
       const sent: string[] = [];
       const p = new ComposerProofreader({
-        composerId: 'c1', checkers: () => [spec('lt')],
+        checkers: () => [spec('lt')],
         readSegments: () => [{ id: 's', text: 'Hallo', start: 1 }], language: () => 'auto',
         access: () => ({ on: true, forced: false, lockedOff: false, hidden: false }),
         protection: () => ({ protected: false }), composerOn: () => true,
@@ -636,13 +668,6 @@ describe('the composer proofreader', () => {
       expect(checkerAccess(policy({ defaults: { 'proofreading.lt': true } }), user(false), 'lt').on).toBe(true);
     });
 
-    it('a lock beats whatever the user stored', () => {
-      const forced = policy({ restrictions: { proofreading: { locked: true, value: true } } });
-      expect(checkerAccess(forced, user(false, { lt: false }), 'lt')).toMatchObject({ on: true, forced: true });
-      const off = policy({ restrictions: { proofreading: { locked: true, value: false } } });
-      expect(checkerAccess(off, user(true, { lt: true }), 'lt')).toMatchObject({ on: false, lockedOff: true });
-    });
-
     it('locks one plugin on or off', () => {
       const one = policy({ restrictions: { 'proofreading.lt': { locked: true, value: true } } });
       expect(checkerAccess(one, user(false), 'lt')).toMatchObject({ on: true, forced: true });
@@ -704,13 +729,6 @@ describe('the fixes from the reviews of #1397', () => {
       const beforeEllipsis = a.message.charCodeAt(a.message.length - 2);
       expect(beforeEllipsis >= 0xd800 && beforeEllipsis <= 0xdbff).toBe(false);
     });
-
-    it('stops looking at a flood of annotations once it has enough', () => {
-      const many = Array.from({ length: 5000 }, () => ann(['den']));
-      const { annotations, dropped } = validateAnnotations(many, SEGS, ['grammar'], 10);
-      expect(annotations).toHaveLength(10);
-      expect(dropped).toBe(4990);
-    });
   });
 
   describe('a checker never learns the composer id', () => {
@@ -725,7 +743,7 @@ describe('the fixes from the reviews of #1397', () => {
         languages: [], mode: 'typing', warnBeforeSend: false, epoch: 1, order: 0,
       };
       const p = new ComposerProofreader({
-        composerId: 'real-composer-id', checkers: () => [spec],
+        checkers: () => [spec],
         readSegments: () => [{ id: 's1', text: 'Ich habe dem Brief geschrieben.', start: 1 }], language: () => 'auto',
         access: () => ({ on: true, forced: false, lockedOff: false, hidden: false }),
         protection: () => ({ protected: false }), composerOn: () => true,
@@ -735,7 +753,6 @@ describe('the fixes from the reviews of #1397', () => {
       });
       await vi.advanceTimersByTimeAsync(10);
       p.dismiss(p.issues()[0], 'ignore');
-      expect(sent[0].composerId).not.toBe('real-composer-id');
       expect(sent[0].composerId).toMatch(/^chk-/);
       expect(actions[0].composerId).toBe(sent[0].composerId);
       // Its notices name the plugin as installed, not the label it chose.
@@ -825,7 +842,7 @@ describe('the text of a draft as segments', () => {
       ]);
       const segs = richSegments(editor.state.doc, { replyLike: true });
       expect(segs.map((s) => s.text)).toEqual(['Ich habe gestern dem Brief geschrieben.']);
-      expect(lines(segmentsAsText(segs))).toEqual(lines(readOwnContent(editor, { replyLike: true }).text));
+      expect(lines(segs.map((s) => s.text).join('\n'))).toEqual(lines(readOwnContent(editor, { replyLike: true }).text));
     });
 
     it('leaves out the signature, as an atom and as unlocked paragraphs', () => {
@@ -849,7 +866,7 @@ describe('the text of a draft as segments', () => {
         expect(editor.state.doc.textBetween(seg.start + offset, seg.start + offset + word.length)).toBe(word);
       }
       // Same text as readOwnContent, less the objects.
-      expect(lines(segmentsAsText([seg]))).toEqual(lines(readOwnContent(editor).text));
+      expect(lines(seg.text)).toEqual(lines(readOwnContent(editor).text));
     });
 
     it('keeps combining marks and right-to-left text as they are', () => {

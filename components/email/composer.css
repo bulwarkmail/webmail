@@ -205,7 +205,8 @@
 }
 
 .tiptap a.mention.ProseMirror-selectednode,
-.tiptap .signature-block-island.ProseMirror-selectednode {
+.tiptap .signature-block-island.ProseMirror-selectednode,
+.tiptap .linked-files.ProseMirror-selectednode {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
 }

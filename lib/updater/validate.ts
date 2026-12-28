@@ -10,6 +10,7 @@ import {
   type UpdaterAction, type UpdaterAvailable, type UpdaterChannel, type UpdaterHeartbeat, type UpdaterRun,
   type UpdaterSettings, type UpdaterStatus,
 } from './types';
+import { isRecord } from '@/lib/is-record';
 
 export const LOG_ID_PATTERN = /^[0-9]{8}T[0-9]{6}Z-[a-z-]+$/;
 export const TIMEZONE_PATTERN = /^[A-Za-z0-9_+/-]{1,64}$/;
@@ -25,12 +26,6 @@ export const WINDOW_MAX_MINUTES = 23 * 60;
 export const MAX_HISTORY = 50;
 /** The longest advisory text the agent passes on, in bytes; in UTF-16 units it is never longer. */
 export const MAX_ADVISORY = 2048;
-
-type Raw = Record<string, unknown>;
-
-function isObject(v: unknown): v is Raw {
-  return !!v && typeof v === 'object' && !Array.isArray(v);
-}
 
 function isSeq(v: unknown): v is number {
   return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -105,7 +100,7 @@ const SETTINGS_KEYS = ['channel', 'window', 'timezone', 'securityImmediately', '
  * other field, a window of 30 min to 23 h. The error says which field.
  */
 export function validateSettingsInput(raw: unknown): { ok: true; settings: UpdaterSettings } | { ok: false; error: string } {
-  if (!isObject(raw)) return { ok: false, error: 'settings must be an object' };
+  if (!isRecord(raw)) return { ok: false, error: 'settings must be an object' };
   for (const key of Object.keys(raw)) {
     if (!(SETTINGS_KEYS as readonly string[]).includes(key)) return { ok: false, error: `unknown field: ${key}` };
   }
@@ -113,7 +108,7 @@ export function validateSettingsInput(raw: unknown): { ok: true; settings: Updat
     return { ok: false, error: 'channel must be stable, beta or off' };
   }
   const window = raw.window;
-  if (!isObject(window) || Object.keys(window).some((k) => k !== 'start' && k !== 'end')) {
+  if (!isRecord(window) || Object.keys(window).some((k) => k !== 'start' && k !== 'end')) {
     return { ok: false, error: 'window must be { start, end }' };
   }
   if (typeof window.start !== 'string' || typeof window.end !== 'string') {
@@ -147,7 +142,7 @@ export function isUpdaterAction(v: unknown): v is UpdaterAction {
 
 /** Settings as the agent reports them; a zone this runtime doesn't know still reads. */
 function parseSettings(raw: unknown): UpdaterSettings | null {
-  if (!isObject(raw) || !isObject(raw.window)) return null;
+  if (!isRecord(raw) || !isRecord(raw.window)) return null;
   if (!(UPDATER_CHANNELS as readonly unknown[]).includes(raw.channel)) return null;
   const { start, end } = raw.window;
   if (typeof start !== 'string' || typeof end !== 'string' || windowMinutes(start, end) === null) return null;
@@ -164,7 +159,7 @@ function parseSettings(raw: unknown): UpdaterSettings | null {
 }
 
 export function parseRun(raw: unknown): UpdaterRun | null {
-  if (!isObject(raw)) return null;
+  if (!isRecord(raw)) return null;
   if (typeof raw.id !== 'string' || !LOG_ID_PATTERN.test(raw.id)) return null;
   if (typeof raw.action !== 'string' || !STATE_PATTERN.test(raw.action)) return null;
   if (typeof raw.result !== 'string' || !STATE_PATTERN.test(raw.result)) return null;
@@ -181,14 +176,14 @@ export function parseRun(raw: unknown): UpdaterRun | null {
 
 function parseDataRestored(raw: unknown): UpdaterRun['dataRestored'] | undefined {
   if (raw === null || raw === undefined) return null;
-  if (!isObject(raw) || typeof raw.backup !== 'string' || !LOG_ID_PATTERN.test(raw.backup)) return undefined;
+  if (!isRecord(raw) || typeof raw.backup !== 'string' || !LOG_ID_PATTERN.test(raw.backup)) return undefined;
   if (!isTime(raw.from) || !isTime(raw.until)) return undefined;
   return { backup: raw.backup, from: raw.from, until: raw.until };
 }
 
 function parseAvailable(raw: unknown): UpdaterAvailable | null | undefined {
   if (raw === null || raw === undefined) return null;
-  if (!isObject(raw) || !isVersion(raw.version)) return undefined;
+  if (!isRecord(raw) || !isVersion(raw.version)) return undefined;
   if (raw.severity !== 'normal' && raw.severity !== 'security') return undefined;
   const text = raw.advisory ?? null;
   if (text !== null && typeof text !== 'string') return undefined;
@@ -203,7 +198,7 @@ function parseAvailable(raw: unknown): UpdaterAvailable | null | undefined {
 
 /** out/status.json, or null when anything in it is malformed. */
 export function parseStatus(raw: unknown): UpdaterStatus | null {
-  if (!isObject(raw) || raw.schema !== 1) return null;
+  if (!isRecord(raw) || raw.schema !== 1) return null;
   if (!isVersion(raw.agentVersion)) return null;
   if (typeof raw.state !== 'string' || !STATE_PATTERN.test(raw.state)) return null;
   const settings = parseSettings(raw.settings);
@@ -215,14 +210,14 @@ export function parseStatus(raw: unknown): UpdaterStatus | null {
   const requestError = nullableCode(raw.requestError);
   if (settingsError === undefined || requestError === undefined) return null;
 
-  if (!isObject(raw.current) || !isVersion(raw.current.version)) return null;
+  if (!isRecord(raw.current) || !isVersion(raw.current.version)) return null;
   const currentDigest = nullableDigest(raw.current.digest);
   const since = nullableTime(raw.current.since);
   if (currentDigest === undefined || since === undefined) return null;
 
   let previous: UpdaterStatus['previous'] = null;
   if (raw.previous !== null && raw.previous !== undefined) {
-    if (!isObject(raw.previous) || !isVersion(raw.previous.version)) return null;
+    if (!isRecord(raw.previous) || !isVersion(raw.previous.version)) return null;
     const digest = nullableDigest(raw.previous.digest);
     if (digest === undefined) return null;
     previous = { version: raw.previous.version, digest };
@@ -243,7 +238,7 @@ export function parseStatus(raw: unknown): UpdaterStatus | null {
   const skipped = Array.isArray(raw.skipped) ? raw.skipped.filter(isVersion).slice(0, 100) : [];
   const backups = Array.isArray(raw.backups)
     ? raw.backups.flatMap((b) => {
-      if (!isObject(b) || typeof b.id !== 'string' || b.id.length > 128 || !isTime(b.at) || !isVersion(b.version) || !isSeq(b.bytes)) return [];
+      if (!isRecord(b) || typeof b.id !== 'string' || b.id.length > 128 || !isTime(b.at) || !isVersion(b.version) || !isSeq(b.bytes)) return [];
       return [{ id: b.id, at: b.at, version: b.version, bytes: b.bytes }];
     }).slice(0, 100)
     : [];
@@ -279,7 +274,7 @@ export function parseHistory(raw: unknown): UpdaterRun[] {
 }
 
 export function parseHeartbeat(raw: unknown): UpdaterHeartbeat | null {
-  if (!isObject(raw) || raw.schema !== 1) return null;
+  if (!isRecord(raw) || raw.schema !== 1) return null;
   if (!isTime(raw.at) || !isVersion(raw.agentVersion)) return null;
   return { at: raw.at, agentVersion: raw.agentVersion };
 }

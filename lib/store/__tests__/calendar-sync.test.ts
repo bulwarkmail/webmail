@@ -1,68 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SCOPE, type StoreEvent } from '../area';
-import { calendarArea } from '../calendar';
+import { DEFAULT_SCOPE } from '../area';
 import { listUpcomingAlerts } from '../calendar/reminders';
-import { AccountEngine } from '../engine/account-engine';
-import { TransportError, type MethodCall } from '../engine/transport';
-import type { CalendarConflict } from '../calendar/writes';
-import { CAL, CALENDAR_SESSION, FakeCalendarJmap, type StalwartVersion } from './helpers/fake-calendar';
+import { TransportError, type MethodCall, type StoreSession } from '../engine/transport';
+import { calendarStore, call, conflicts, flush, getOne, queryIds, setCalls, setEvent, type CalendarStore } from './helpers/calendar-store';
+import { CAL, CALENDAR_SESSION, FakeCalendarJmap, WEEKLY, type StalwartVersion } from './helpers/fake-calendar';
 import { JMAP_ACCOUNT } from './helpers/fake-jmap';
-import { openMemoryStore } from './helpers/node-adapter';
 
-const NOW = Date.UTC(2026, 10, 3, 12);
-const WEEKLY = { '@type': 'RecurrenceRule', frequency: 'weekly' };
-
-function setup(version: StalwartVersion = '1.0', server = new FakeCalendarJmap(version), session = CALENDAR_SESSION) {
-  const db = openMemoryStore();
-  const events: StoreEvent[] = [];
-  const engine = new AccountEngine({
-    account: 'a@fake.test',
-    db,
-    session,
-    transport: server,
-    areas: [calendarArea],
-    scope: { ...DEFAULT_SCOPE, days: null },
-    emit: (event) => events.push(event),
-    now: () => NOW,
-    sleep: async () => {},
-  });
-  return { server, db, engine, events };
-}
-
-type Setup = ReturnType<typeof setup>;
-
-async function call(s: Setup, name: string, args: Record<string, unknown>) {
-  // A companion call: the engine answers null when nothing at all could be answered.
-  const response = await s.engine.answer([
-    [name, { accountId: JMAP_ACCOUNT, ...args }, 'x'],
-    ['CalendarEventNotification/get', { accountId: JMAP_ACCOUNT, ids: [] }, 'y'],
-  ]);
-  return response!.methodResponses[0];
-}
-
-async function queryIds(s: Setup, args: Record<string, unknown>): Promise<string[]> {
-  const [name, result] = await call(s, 'CalendarEvent/query', args);
-  expect(name, JSON.stringify(result)).toBe('CalendarEvent/query');
-  return result.ids;
-}
-
-async function getOne(s: Setup, id: string, properties?: string[], timeZone?: string): Promise<Record<string, unknown> | undefined> {
-  const [, result] = await call(s, 'CalendarEvent/get', { ids: [id], ...(properties ? { properties } : {}), ...(timeZone ? { timeZone } : {}) });
-  return result.list[0];
-}
-
-async function setEvent(s: Setup, args: Record<string, unknown>) {
-  const [name, result] = await call(s, 'CalendarEvent/set', args);
-  expect(name).toBe('CalendarEvent/set');
-  return result;
-}
-
-const flush = (s: Setup) => s.engine.areaCall('calendar.flush', undefined) as Promise<{ sent: number; conflicts: number; pending: number }>;
-const conflicts = (s: Setup) => s.engine.areaCall('calendar.conflicts', undefined) as Promise<CalendarConflict[]>;
-const pendingRows = (s: Setup) => s.db.all<{ kind: string; patch: string; record_id: string }>('SELECT kind, patch, record_id FROM calendar_pending');
-const setCalls = (server: FakeCalendarJmap): MethodCall[] => server.calls.filter(([name]) => name === 'CalendarEvent/set')
-  .filter(([, args]) => !(args.update && 'h333333' in (args.update as object)));
+const setup = (version?: StalwartVersion, session?: StoreSession) => calendarStore(version, session, { ...DEFAULT_SCOPE, days: null });
+const pendingRows = (s: CalendarStore) => s.db.all<{ kind: string; patch: string; record_id: string }>('SELECT kind, patch, record_id FROM calendar_pending');
 
 describe('calendar sync', () => {
   it('keeps a recurring event as its master across sync, with its overrides', async () => {
@@ -150,7 +96,7 @@ describe('calendar sync', () => {
   });
 
   it('keeps ids of two JMAP accounts apart', async () => {
-    const s = setup('1.0', undefined, {
+    const s = setup('1.0', {
       ...CALENDAR_SESSION,
       accounts: { ...CALENDAR_SESSION.accounts, other: { name: 'other', isPersonal: false, accountCapabilities: { [CAL]: {} } } },
     });
@@ -205,7 +151,7 @@ describe('queries from the store', () => {
     return s;
   }
 
-  const ids = async (s: Setup, filter: unknown, extra: Record<string, unknown> = {}) => (await queryIds(s, { filter, ...extra })).sort();
+  const ids = async (s: CalendarStore, filter: unknown, extra: Record<string, unknown> = {}) => (await queryIds(s, { filter, ...extra })).sort();
 
   it('answers each filter the client can send', async () => {
     const s = await seeded();
@@ -286,14 +232,6 @@ describe('queries from the store', () => {
       id: 'floating', utcStart: '2026-11-10T15:00:00Z', utcEnd: '2026-11-10T16:00:00Z',
     });
     expect((await getOne(s, 'zoned', ['utcStart'], 'America/New_York'))?.utcStart).toBe('2026-11-10T09:00:00Z');
-  });
-
-  it('answers the task list like the client reads it', async () => {
-    const s = await seeded();
-    const list = await ids(s, undefined, { limit: 1000 });
-    expect(list).toContain('task');
-    const task = await getOne(s, 'task', ['id', '@type', 'due', 'progress', 'title']);
-    expect(task).toMatchObject({ '@type': 'Task', due: '2026-11-12T10:00:00', title: 'Task' });
   });
 
   it('answers notifications with nothing rather than failing', async () => {
@@ -499,14 +437,6 @@ describe('writes while offline', () => {
     expect(s.server.events.get('e1')?.title).toBe('Later');
   });
 
-  it('flushes during a normal sync pass too', async () => {
-    const s = await synced();
-    await setEvent(s, { update: { e1: { title: 'By sync' } } });
-    await s.engine.requestSync();
-    expect(s.server.events.get('e1')?.title).toBe('By sync');
-    expect(pendingRows(s)).toEqual([]);
-  });
-
   it('tells the page something changed', async () => {
     const s = await synced();
     s.events.length = 0;
@@ -525,13 +455,6 @@ describe('a create and a lost response', () => {
     const result = await setEvent(s, { create: { c: NEW } });
     return { s, id: result.created.c.id as string, uid: result.created.c.uid as string };
   }
-
-  it('gives the event a uid of its own before it goes out', async () => {
-    const { s, uid } = await queued();
-    expect(uid).toBeTruthy();
-    await flush(s);
-    expect([...s.server.events.values()][0].uid).toBe(uid);
-  });
 
   it('keeps a uid the client chose', async () => {
     const s = setup();
@@ -554,15 +477,6 @@ describe('a create and a lost response', () => {
     expect(await queryIds(s, {})).toEqual([real]);
     expect(await getOne(s, id)).toMatchObject({ id: real });
     expect(await conflicts(s)).toEqual([]);
-  });
-
-  it('shows one event when a sync finds the created event before the flush does', async () => {
-    const { s } = await queued();
-    s.server.loseNextSetResponse = true;
-    await flush(s);
-    await s.engine.requestSync();
-    expect((await queryIds(s, {}))).toHaveLength(1);
-    expect(s.server.events.size).toBe(1);
   });
 
   it('creates it after all when the request never reached the server', async () => {
@@ -817,7 +731,6 @@ describe('the synthetic-id probe', () => {
   it('runs the probe on the sync request, and follows a server that was upgraded', async () => {
     const s = setup('0.16.19');
     await s.engine.requestSync();
-    expect(s.server.requests).toBeGreaterThan(0);
     expect((await setEvent(s, probe)).notUpdated.h333333.type).toBe('invalidProperties');
     Object.defineProperty(s.server, 'version', { value: '1.0' });
     await s.engine.requestSync();

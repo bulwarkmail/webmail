@@ -333,16 +333,6 @@ describe('raw messages for an export', () => {
     expect(await engine.areaCall('mail.rawStatus', { jmap: JMAP_ACCOUNT })).toEqual({ total: 1, kept: 1 });
   });
 
-  it('come after the files of the same message', async () => {
-    const server = new Files();
-    const order: string[] = [];
-    server.onDownload = (blobId) => order.push(blobId);
-    withFile(server, 'm', 'b-1', 3, 1, { blobId: 'raw-m', size: 3 });
-    const { engine } = engineFor(server);
-    await engine.requestSync();
-    expect(order).toEqual(['b-1', 'raw-m']);
-  });
-
   it('are refused plainly with attachments off, and counted as not there', async () => {
     const server = new Files();
     server.addEmail({ id: 'm', blobId: 'raw-m', mailboxIds: { inbox: true } });
@@ -516,6 +506,17 @@ describe('what a server error means', () => {
       expect(db.get<{ refused: number }>("SELECT refused FROM email_part WHERE blob_id = 'b-new'")?.refused).toBe(1);
       expect(await kept(engine, 'b-old')).not.toBeNull();
     }
+  });
+});
+
+describe('more files than one page', () => {
+  it('come in the same pass, also after one the server refused', async () => {
+    const server = new Files();
+    for (let i = 0; i < 25; i += 1) withFile(server, `m${i}`, `b-${i}`, 3, 25 - i);
+    server.gone.add('b-3');
+    const { engine } = engineFor(server);
+    await engine.requestSync();
+    expect(new Set(server.downloads).size).toBe(25);
   });
 });
 

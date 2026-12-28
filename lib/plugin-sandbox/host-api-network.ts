@@ -68,8 +68,8 @@ export const PLUGIN_TRANSLATE_ROUTE_OPEN: boolean = true;
 export const WEBMAIL_API_ROUTES: ReadonlySet<string> = new Set([
   'account', 'account-archive', 'admin', 'auth', 'bimi', 'booking-pages', 'caldav', 'config', 'connector', 'dev-jmap',
   'devices', 'errors', 'favicon', 'fetch-ical', 'health', 'meeting-polls', 'metrics', 'notification-badge', 'offline',
-  'og-image', 'plugin-approval-status', 'plugin-proxy', 'plugin-secrets', 'plugin-signing-pubkey', 'plugins', 'push',
-  'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system', 'translate', 'version',
+  'og-image', 'plugin-approval-status', 'plugin-proxy', 'plugin-secrets', 'plugin-signing-pubkey', 'plugins', 'policy',
+  'push', 'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system', 'translate', 'version',
   'webdav', 'wkd-lookup', 'wopi',
 ]);
 
@@ -310,18 +310,16 @@ async function doHttpFetch(plugin: InstalledPlugin, rawUrl: string, init?: Plugi
     mode: 'cors',
   });
   // Sandboxed plugin can't hold a Response object across the boundary, so
-  // we read the body once and return it as text + arrayBuffer (base64).
+  // we read the body once and return it as text and bytes.
   const headers: Record<string, string> = {};
   res.headers.forEach((val, key) => { headers[key.toLowerCase()] = val; });
   const buf = await readCapped(res, MAX_PLUGIN_FETCH_BYTES);
-  let text: string | null = null;
-  try { text = new TextDecoder('utf-8', { fatal: false }).decode(buf); } catch { text = null; }
   return {
     ok: res.ok,
     status: res.status,
     statusText: res.statusText,
     headers,
-    bodyText: text,
+    bodyText: new TextDecoder().decode(buf),
     bodyBytes: new Uint8Array(buf),
   };
 }

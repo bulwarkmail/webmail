@@ -96,6 +96,21 @@ describe('POST /api/setup/finish signs the admin in', () => {
     expect(lines.map(({ action, ip }) => [action, ip])).toEqual([['setup.finish', '203.0.113.7'], ['admin.login', '203.0.113.7']]);
   });
 
+  it('turns off what the mail proxy does not have, and only with it', async () => {
+    vi.stubEnv('LEGACY_PROXY_URL', 'http://legacy-proxy:8080');
+    const { configManager } = await import('@/lib/admin/config-manager');
+    const saved = () => [configManager.get('stalwartFeaturesEnabled', true), configManager.get('oauthEnabled', true)];
+    await configManager.setAdminConfig({ jmapInternalServerUrl: 'http://stalwart:8080', stalwartFeaturesEnabled: true, oauthEnabled: true });
+    expect((await finish({ adminPassword: 'correct horse battery' })).status).toBe(200);
+    expect(saved()).toEqual([true, true]);
+    await configManager.setAdminConfig({ jmapInternalServerUrl: 'http://legacy-proxy:8080', setupComplete: false });
+    const { ensureSetupToken } = await import('@/lib/setup/token');
+    const { SETUP_COOKIE } = await import('@/lib/setup/session');
+    jar.set(SETUP_COOKIE, await ensureSetupToken());
+    expect((await finish({ adminPassword: 'correct horse battery' })).status).toBe(200);
+    expect(saved()).toEqual([false, false]);
+  });
+
   it('opens no session when the password is refused', async () => {
     const res = await finish({ adminPassword: 'short' });
     expect(res.status).toBe(400);

@@ -22,6 +22,7 @@
 
 import { TransportError } from '../engine/transport';
 import { MethodError, type StoreContext, type StoreUsagePart, type SyncContext } from '../area';
+import { withChunks } from '../chunked-blob';
 import type { StorageAdapter } from '../storage';
 import { nodeMediaType, type WireNode } from './records';
 
@@ -74,13 +75,7 @@ function openedLimit(ctx: Pick<StoreContext, 'scope'>): number {
 }
 
 function assemble(db: StorageAdapter, jmap: string, blobId: string, type: string): Blob {
-  let blob = new Blob([], { type });
-  for (let seq = 0; ; seq += 1) {
-    const chunk = db.get<{ data: Uint8Array }>('SELECT data FROM file_blob_chunk WHERE jmap = ? AND blob_id = ? AND seq = ?', [jmap, blobId, seq]);
-    if (!chunk) return blob;
-    // Each step only refers to the last Blob, so one chunk at a time is in memory here.
-    blob = new Blob([blob, chunk.data as Uint8Array<ArrayBuffer>], { type });
-  }
+  return withChunks(new Blob([], { type }), (seq) => db.get<{ data: Uint8Array }>('SELECT data FROM file_blob_chunk WHERE jmap = ? AND blob_id = ? AND seq = ?', [jmap, blobId, seq]));
 }
 
 /**
@@ -210,6 +205,14 @@ export function applyFilesScope(ctx: StoreContext): void {
 export function filesUsage(ctx: Pick<StoreContext, 'db'>): StoreUsagePart[] {
   const row = ctx.db.get<{ bytes: number | null; items: number }>('SELECT SUM(size) AS bytes, COUNT(*) AS items FROM file_blob WHERE complete = 1');
   return [{ part: 'files', bytes: Number(row?.bytes ?? 0), items: Number(row?.items ?? 0) }];
+}
+
+/** The session no longer lists this account. */
+export function forgetFiles(ctx: StoreContext, jmap: string): void {
+  ctx.db.transaction(() => {
+    for (const table of ['file_blob_chunk', 'file_blob', 'file_node']) ctx.db.run(`DELETE FROM ${table} WHERE jmap = ?`, [jmap]);
+  });
+  ctx.emit({ type: 'changed', account: ctx.account, collections: ['FileNode', 'FileContent'] });
 }
 
 /** Contents no node points at any more: the file was removed or has a new version in place. */
@@ -439,14 +442,24 @@ export function pinFile(ctx: StoreContext, ref: NodeRef): { kept: boolean } {
   return { kept };
 }
 
+/** Whether a file that is kept needs this content, as its own or as the one before its new version arrives. */
+function isNeeded(db: StorageAdapter, jmap: string, blobId: string): boolean {
+  return Boolean(db.get(
+    'SELECT 1 AS x FROM file_node WHERE jmap = ? AND (blob_id = ? OR stale_blob_id = ?) AND (pinned = 1 OR opened_at IS NOT NULL)',
+    [jmap, blobId, blobId],
+  ));
+}
+
 /** Back to being a recently opened file, or let go of it if it never was one. */
 export function unpinFile(ctx: StoreContext, ref: NodeRef): void {
   const row = fileRow(ctx.db, ref);
   ctx.db.transaction(() => {
     ctx.db.run('UPDATE file_node SET pinned = 0, pinned_at = NULL WHERE jmap = ? AND id = ?', [ref.jmap, ref.id]);
     if (!wantedRow(ctx.db, ref.jmap, row.blob_id as string)) {
-      dropBlob(ctx.db, ref.jmap, row.blob_id as string);
-      if (row.stale_blob_id) dropBlob(ctx.db, ref.jmap, row.stale_blob_id);
+      ctx.db.run('UPDATE file_node SET stale_blob_id = NULL WHERE jmap = ? AND id = ?', [ref.jmap, ref.id]);
+      for (const blobId of [row.blob_id, row.stale_blob_id]) {
+        if (blobId && !isNeeded(ctx.db, ref.jmap, blobId)) dropBlob(ctx.db, ref.jmap, blobId);
+      }
     }
   });
 }
@@ -457,12 +470,6 @@ export function noteOpened(ctx: StoreContext, ref: NodeRef): { kept: boolean } {
   const kept = hasBlob(ctx.db, ref.jmap, row.blob_id as string);
   if (!kept) void ctx.requestSync();
   return { kept };
-}
-
-export function readFile(ctx: StoreContext, ref: NodeRef): (KeptFile & { name: string }) | null {
-  const row = fileRow(ctx.db, ref);
-  const kept = fileBlob(ctx, ref.jmap, row.blob_id as string);
-  return kept ? { ...kept, name: row.name } : null;
 }
 
 export interface KeptFileStatus {
@@ -480,8 +487,8 @@ export interface KeptFileStatus {
   error: string | null;
 }
 
-/** Pinned and recently opened files, and how much room their contents take. */
-export function keptStatus(ctx: StoreContext): { files: KeptFileStatus[]; bytes: number; capBytes: number } {
+/** Pinned and recently opened files. */
+export function keptStatus(ctx: StoreContext): { files: KeptFileStatus[] } {
   const rows = ctx.db.all<NodeRow>(
     `SELECT ${ROW_COLUMNS} FROM file_node
      WHERE pinned = 1 OR opened_at IS NOT NULL ORDER BY pinned DESC, opened_at DESC, name`,
@@ -498,7 +505,5 @@ export function keptStatus(ctx: StoreContext): { files: KeptFileStatus[]; bytes:
       stale: row.stale_blob_id !== null,
       error: row.keep_error,
     })),
-    bytes: keptBlobs(ctx.db).reduce((sum, blob) => sum + Number(blob.size), 0),
-    capBytes: capBytes(ctx),
   };
 }

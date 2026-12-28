@@ -5,15 +5,14 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { Density } from '@/lib/density';
 import { SettingsSection, SettingItem, RadioGroup } from './settings-section';
-import { Button } from '@/components/ui/button';
-import { ChevronRight } from '@/components/icons';
 import { ThemesSettings } from './themes-settings';
-import { LayoutSection, SidebarSection, ExperimentalSection } from './layout-settings';
+import { LayoutSection, SidebarSection } from './layout-settings';
 import { PrintingSection } from './printing-settings';
 import { cn } from '@/lib/cn';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { productName } from '@/lib/product-name';
+import { goToSettings, SettingsLinkRow } from './settings-link-row';
 
 const DENSITY_PREVIEW: Record<Density, { py: string; gap: string; showAvatar: boolean; showPreview: boolean }> = {
   'extra-compact': { py: 'py-0.5', gap: 'gap-1.5', showAvatar: false, showPreview: false },
@@ -56,7 +55,7 @@ function DensityPreview({ density }: { density: Density }) {
               <span className={cn("truncate", row.unread ? "font-semibold text-foreground" : "text-muted-foreground")}>
                 {row.sender}
               </span>
-              <span className="text-[0.625rem] text-muted-foreground flex-shrink-0 tabular-nums">12:00</span>
+              <span className="text-3xs text-muted-foreground flex-shrink-0 tabular-nums">12:00</span>
             </div>
             <div className={cn("truncate", row.unread ? "font-medium text-foreground" : "text-foreground")}>
               {row.subject}
@@ -73,9 +72,8 @@ function DensityPreview({ density }: { density: Density }) {
 
 /**
  * The Appearance page: theme, text and motion, layout, sidebar, how several
- * accounts show together, and the experimental Pro interface. The former
- * Layout and Themes tabs live here as sections, and Printing (the print
- * style add-ons can offer).
+ * accounts show together. The former Layout and Themes tabs live here as
+ * sections, and Printing (the print style add-ons can offer).
  */
 export function AppearanceSettings() {
   const t = useTranslations('settings.appearance');
@@ -100,7 +98,7 @@ export function AppearanceSettings() {
             ]}
           />
         </SettingItem>
-        {isFeatureEnabled('themesEnabled') && <ThemesSettings embedded />}
+        {isFeatureEnabled('themesEnabled') && <ThemesSettings />}
       </SettingsSection>
 
       <SettingsSection id="text" title={t('sections.text')}>
@@ -124,24 +122,18 @@ export function AppearanceSettings() {
         )}
 
         {/* Text size and motion moved to Settings > Accessibility. */}
-        <SettingItem label={t('accessibility_link.label')} description={t('accessibility_link.description')}>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: { tab: 'accessibility', section: 'text' } }))}
-          >
-            {t('accessibility_link.button')}
-            <ChevronRight className="w-4 h-4 ms-1" />
-          </Button>
-        </SettingItem>
+        <SettingsLinkRow
+          label={t('accessibility_link.label')}
+          description={t('accessibility_link.description')}
+          button={t('accessibility_link.button')}
+          onClick={() => goToSettings('accessibility', 'text')}
+        />
       </SettingsSection>
 
       <LayoutSection />
       <SidebarSection />
 
       <PrintingSection />
-
-      <ExperimentalSection />
     </div>
   );
 }

@@ -13,14 +13,8 @@ const RAIL_HINTS: ReadonlySet<string> = new Set<RailHint>([
 ]);
 
 export function readRailHints(): RailHint[] | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const parsed = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) || 'null');
-    if (!parsed || typeof parsed !== 'object' || parsed.v !== 1 || !Array.isArray(parsed.rail)) return null;
-    return (parsed.rail as unknown[]).filter((item): item is RailHint => typeof item === 'string' && RAIL_HINTS.has(item));
-  } catch {
-    return null;
-  }
+  const rail = readHints()?.rail;
+  return Array.isArray(rail) ? rail.filter((item): item is RailHint => typeof item === 'string' && RAIL_HINTS.has(item)) : null;
 }
 
 let lastWritten: string | null = null;
@@ -33,15 +27,9 @@ function writeHints(patch: {
   logo?: string;
   sidebar?: SidebarShape;
   mail?: MailViewShape;
+  side?: SideStripShape;
 }): void {
-  let stored: Record<string, unknown> = {};
-  try {
-    const parsed = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) || 'null');
-    if (parsed && typeof parsed === 'object' && parsed.v === 1) stored = parsed;
-  } catch {
-    /* corrupt or blocked: start over */
-  }
-  const value = JSON.stringify({ ...stored, ...patch, v: 1 });
+  const value = JSON.stringify({ ...readHints(), ...patch, v: 1 });
   if (value === lastWritten) return;
   lastWritten = value;
   try {
@@ -71,6 +59,17 @@ export function writePluginPageHints(count: number): void {
  */
 export function writeSettingsHints(tabs: string[]): void {
   writeHints({ settings: tabs });
+}
+
+/** The strip of icons at the window's end in the Pro shell: how many it has (0: no strip), and whether a panel stands beside it. */
+export interface SideStripShape {
+  buttons: number;
+  panel: boolean;
+}
+
+/** The boot script turns it into `data-boot-side-strip` and `data-boot-side-panel`. */
+export function writeSideStripHint(side: SideStripShape): void {
+  writeHints({ side });
 }
 
 /** The stored hints, or null when there are none or they cannot be read. */
@@ -154,6 +153,11 @@ export function writeMailViewShape(patch: { list?: number; reader?: [number, num
   const stored = readHints()?.mail as Partial<MailViewShape> | undefined;
   const kept = stored && typeof stored === 'object' && stored.u === u ? stored : {};
   writeHints({ mail: { ...kept, ...patch, u } });
+}
+
+/** At a sign-out: the address names the account, a folder or a message. The rest is only shapes. */
+export function forgetMailViewShape(): void {
+  if (readHints()?.mail !== undefined) writeHints({ mail: undefined });
 }
 
 /** The size variables the boot script sets from a MailViewShape. */

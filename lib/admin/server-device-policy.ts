@@ -11,6 +11,7 @@
  * scopes matched means more held back, the safe direction.
  */
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { configManager } from './config-manager';
 import { DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
@@ -33,11 +34,7 @@ const TTL_MS = 5 * 60 * 1000;
 const CACHE_KEY = Symbol.for('bulwark.serverDeviceSubjects');
 
 // One cache per process, not per bundle copy.
-function cache(): Map<string, { at: number; subject: Promise<PolicySubject | null> }> {
-  const g = globalThis as typeof globalThis & { [CACHE_KEY]?: Map<string, { at: number; subject: Promise<PolicySubject | null> }> };
-  g[CACHE_KEY] ??= new Map();
-  return g[CACHE_KEY];
-}
+const cache = () => processState<Map<string, { at: number; subject: Promise<PolicySubject | null> }>>(CACHE_KEY, () => new Map());
 
 /** The subject from the login's session; null when the session couldn't be read. */
 async function readSubject(creds: DeviceCreds): Promise<PolicySubject | null> {
@@ -86,17 +83,6 @@ export function strictestOfAllScopes(policy: SettingsPolicy): ServerDevicePolicy
 }
 
 /**
- * Everything on, and each cap as low as it goes: when not even the policy can be
- * read. Except deleting a device's mail, which is no limit on anything the server does.
- */
-export const ALL_DEVICE_LIMITS: ServerDevicePolicy = {
-  ...Object.fromEntries(
-    Object.entries(DEFAULT_ORGANISATION_POLICY.devices).map(([key, off]) => [key, typeof off === 'number' ? 1 : true]),
-  ),
-  wipeOnForcedSignOut: false,
-} as ServerDevicePolicy;
-
-/**
  * The device policy that applies to this login. When its session can't be
  * read (a server error, an expired token in an old office editor link),
  * the strictest of every scope applies: a group scope's switch must not
@@ -130,9 +116,4 @@ export function wopiDeviceInfo(devices: ServerDevicePolicy, username: string, no
   }
   if (devices.watermark) out.WatermarkText = `${username} · ${now.toISOString().slice(0, 10)}`;
   return out;
-}
-
-/** For tests. */
-export function clearServerDeviceSubjects(): void {
-  cache().clear();
 }

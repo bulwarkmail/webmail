@@ -4,6 +4,7 @@ import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-pa
 import { rejectNavigation } from '@/lib/security/form-posts';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
+import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { CREDENTIAL_ID_RE, type CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { credentialAllowedInMode } from '@/lib/outgoing-hosts';
 import { getPlugin } from '@/lib/admin/plugin-registry';
@@ -11,6 +12,8 @@ import { ProxyError, adminEnteredOrigin, proxyRequest, type CaptureSpec } from '
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { bootGateResponse } from '@/lib/shared-store/boot-gate';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
 
 const FIELD_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
@@ -63,6 +66,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Nor does a login at a server the user typed, on its own.
+  if (!(await mayUseOrganisation(request, creds))) {
+    return NextResponse.json(
+      { error: 'Plugins are turned off', code: 'disabled' },
+      { status: 403, headers: { 'x-bulwark-proxy-error': 'disabled' } },
+    );
+  }
+
   const params = request.nextUrl.searchParams;
   const pluginId = params.get('plugin') ?? '';
   const credentialId = params.get('credential') ?? '';
@@ -111,6 +122,7 @@ export async function POST(request: NextRequest) {
       if (retryAfter) headers['retry-after'] = String(retryAfter);
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status, headers });
     }
+    logger.error('Plugin proxy error', { error: loggableError(error) });
     return NextResponse.json({ error: 'Internal server error', code: 'internal' }, { status: 500 });
   }
 }

@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -233,7 +236,11 @@ function allLoggerCalls(): string {
   return JSON.stringify([logger.warn, logger.error, logger.info, logger.debug].map((fn) => fn.mock.calls));
 }
 
+let stateDir: string;
+
 beforeEach(() => {
+  stateDir = mkdtempSync(path.join(tmpdir(), 'bw-pair-create-'));
+  vi.stubEnv('ADMIN_STATE_DIR', stateDir);
   sessionSecret = 's'.repeat(64);
   jar.clear();
   for (const key of Object.keys(config)) delete config[key];
@@ -257,6 +264,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  rmSync(stateDir, { recursive: true, force: true });
 });
 
 // --- tests -----------------------------------------------------------------------

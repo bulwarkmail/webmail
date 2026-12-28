@@ -21,7 +21,7 @@ import { GeneralSettings } from '../general-settings';
 import { EmailAddressesSection } from '../identity-settings';
 import { KeywordSettings } from '../keyword-settings';
 import { LanguageSettings } from '../language-settings';
-import { ExperimentalSection, LayoutSection, MultipleAccountsSection, SidebarSection } from '../layout-settings';
+import { LayoutSection, MultipleAccountsSection, SidebarSection } from '../layout-settings';
 import { MessageListOrderSettings } from '../message-list-order-settings';
 import { MessageListSettings } from '../message-list-settings';
 import { NotificationSettings } from '../notification-settings';
@@ -189,11 +189,6 @@ const PAGES: Page[] = [
     name: 'Multiple accounts',
     view: () => <MultipleAccountsSection />,
     rows: { 'account_marker.label': ['tintListRowsByAccount', 'showAccountDot'] },
-  },
-  {
-    name: 'Experimental',
-    view: () => <ExperimentalSection />,
-    rows: { 'pro_interface.label': 'proInterface' },
   },
   {
     name: 'Notifications',

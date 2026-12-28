@@ -12,6 +12,7 @@ import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { configManager } from '@/lib/admin/config-manager';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
+import { toastDurationAtLeast } from '@/lib/accessibility-settings';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { mergeStoredTemplates } from '@/lib/template-merge';
@@ -25,6 +26,7 @@ import { withoutTrailingSlashes } from '@/lib/http-url';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
 import { noStore } from '@/lib/api/no-store';
+import { envFlag } from '@/lib/env-flag';
 
 /** The most a save may send, for an account whose stored settings are over the limit already. */
 const OVERSIZE_SAVE_MAX_BYTES = 32 * 1024 * 1024;
@@ -76,7 +78,7 @@ function classifyError(error: unknown): { message: string; status: number } {
 
 function isEnabled(): boolean {
   const flagOn =
-    process.env.SETTINGS_SYNC_ENABLED === 'true' ||
+    envFlag('SETTINGS_SYNC_ENABLED') === true ||
     configManager.get<boolean>('settingsSyncEnabled', false);
   return flagOn && hasSessionSecret();
 }
@@ -268,7 +270,10 @@ export const POST = noStore(async function POST(request: NextRequest) {
         }
       }
       if (typeof value === 'number') {
-        if (restriction.min !== undefined && value < restriction.min) {
+        // For notifications 0 is "until closed", longer than any minimum.
+        const longEnough = restriction.min === undefined
+          || (key === 'toastDuration' ? toastDurationAtLeast(value, restriction.min) : value >= restriction.min);
+        if (!longEnough) {
           delete filteredSettings[key];
         }
         if (restriction.max !== undefined && value > restriction.max) {

@@ -10,20 +10,16 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { BUILTIN_THEMES } from '../builtin-themes';
-import { parseColor, getLuminance } from '../color-transform';
+import { parseColor } from '../color-transform';
+import { contrastRatio, cssTokens } from './helpers/theme-colors';
 
 type Tokens = Record<string, string>;
 
-function block(css: string, selector: string): Tokens {
-  const m = new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css);
-  const out: Tokens = {};
-  if (!m) return out;
+/** The colours `css` sets for `selector`, by their name without `--color-`. */
+const block = (css: string, selector: string): Tokens => Object.fromEntries(Object.entries(cssTokens(css, selector))
+  .filter(([name]) => name.startsWith('--color-'))
   // A host palette's `var(--brand-*, <default>)`: check the default.
-  for (const [, k, v] of m[1].matchAll(/--color-([\w-]+):\s*([^;]+);/g)) {
-    out[k] = v.trim().replace(/^var\(--brand-[\w-]+,\s*(.+)\)$/, '$1');
-  }
-  return out;
-}
+  .map(([name, value]) => [name.slice('--color-'.length), value.replace(/^var\(--brand-[\w-]+,\s*(.+)\)$/, '$1')]));
 
 const globals = readFileSync(path.join(process.cwd(), 'app', 'globals.css'), 'utf8');
 const defaults = { light: block(globals, ':root'), dark: block(globals, '.dark') };
@@ -39,10 +35,7 @@ function solid(color: string, under = '#ffffff'): [number, number, number] {
 function ratio(fg: string, bg: string, page: string, fgAlpha = 1): number {
   const b = solid(bg, page);
   const f0 = solid(fg, page);
-  const f = f0.map((v, i) => v * fgAlpha + b[i] * (1 - fgAlpha)) as [number, number, number];
-  const l1 = getLuminance(...f);
-  const l2 = getLuminance(...b);
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  return contrastRatio(f0.map((v, i) => v * fgAlpha + b[i] * (1 - fgAlpha)) as [number, number, number], b);
 }
 
 const themes: [string, 'light' | 'dark', Tokens][] = [

@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { FileBrowser } from '../file-browser';
-import { FILE_SEARCH_PAUSE_MS } from '../plugin-file-search-results';
+import { APP_SEARCH_PAUSE_MS } from '@/components/plugins/plugin-app-search-results';
 import { PENDING_GRACE_MS } from '@/lib/plugin-app-search-results';
 import { useFileStore, type FileResource } from '@/stores/file-store';
 import { setActionDispatcher } from '@/lib/plugin-sandbox/actions';
 import { clearAllHooks, fileHooks } from '@/lib/plugin-hooks';
 import { usePluginStore } from '@/stores/plugin-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { browserProps } from './helpers/file-browser';
 
 // onProvideFileSearchResults: what is typed in the Files search bar also goes
 // to plugins, and their entries show above the folder's list; a click goes
@@ -51,51 +52,8 @@ function renderBrowser() {
       pathStack: [{ id: null, name: '' }, { id: 'f-leases', name: 'Leases' }], hasListed: true,
     });
   });
-  const noop = vi.fn(async () => {});
   const browser = (currentPath: string, resources: FileResource[]) => (
-    <FileBrowser
-      currentPath={currentPath}
-      resources={resources}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set()}
-      uploadProgress={null}
-      clipboard={null}
-      onNavigate={vi.fn()}
-      onSetSelection={vi.fn()}
-      onToggleSelect={vi.fn()}
-      onPreviewFile={vi.fn()}
-      onDownload={noop}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onPreviewImage={vi.fn()}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={onOpenRecent}
-      onRenameNode={noop}
-      onDeleteNode={noop}
-      onDownloadNode={noop}
-      onRevealNode={noop}
-      onRemoveRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
-    />
+    <FileBrowser {...browserProps(client)} currentPath={currentPath} resources={resources} onOpenRecent={onOpenRecent} />
   );
   const { rerender } = render(browser('/Leases', [notes]));
   return () => {
@@ -110,7 +68,7 @@ function renderBrowser() {
 
 async function type(text: string) {
   fireEvent.change(screen.getAllByRole('searchbox')[0], { target: { value: text } });
-  await act(async () => { await vi.advanceTimersByTimeAsync(FILE_SEARCH_PAUSE_MS); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(APP_SEARCH_PAUSE_MS); });
 }
 
 const lease = { key: 'n1', title: 'lease.pdf', snippet: 'The <mark>rent</mark> is due', location: 'My files › Leases' };
@@ -142,7 +100,7 @@ describe('the Files search bar with onProvideFileSearchResults', () => {
     fireEvent.change(screen.getAllByRole('searchbox')[0], { target: { value: 're' } });
     fireEvent.change(screen.getAllByRole('searchbox')[0], { target: { value: 'rent' } });
     expect(handler).not.toHaveBeenCalled();
-    await act(async () => { await vi.advanceTimersByTimeAsync(FILE_SEARCH_PAUSE_MS); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(APP_SEARCH_PAUSE_MS); });
 
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith([], { query: 'rent', folder: { id: 'f-leases', path: '/Leases' } });
@@ -243,7 +201,6 @@ describe('the Files search bar with onProvideFileSearchResults', () => {
     expect(screen.queryByRole('region', { name: 'Docs Index' })).toBeNull();
   });
 
-
   it('says it is still searching once the bar has waited PENDING_GRACE_MS for a plugin, and nothing before', async () => {
     fileHooks.onProvideFileSearchResults.register('docs', () => new Promise(() => {}));
     renderBrowser();
@@ -251,7 +208,7 @@ describe('the Files search bar with onProvideFileSearchResults', () => {
 
     await act(async () => { await vi.advanceTimersByTimeAsync(PENDING_GRACE_MS - 50); });
     expect(screen.queryByText('more_results_searching')).toBeNull();
-    await act(async () => { await vi.advanceTimersByTimeAsync(FILE_SEARCH_PAUSE_MS + 50); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(APP_SEARCH_PAUSE_MS + 50); });
     expect(screen.getByText('more_results_searching')).toBeInTheDocument();
   });
 
@@ -263,7 +220,7 @@ describe('the Files search bar with onProvideFileSearchResults', () => {
     // Not while the bar rests, nor while the plugin searches.
     fireEvent.change(screen.getAllByRole('searchbox')[0], { target: { value: 'rent' } });
     expect(screen.queryByText('no_results_for')).toBeNull();
-    await act(async () => { await vi.advanceTimersByTimeAsync(FILE_SEARCH_PAUSE_MS + PENDING_GRACE_MS); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(APP_SEARCH_PAUSE_MS + PENDING_GRACE_MS); });
     expect(screen.queryByText('no_results_for')).toBeNull();
 
     await act(async () => { answer([]); });
@@ -307,7 +264,7 @@ describe('the Files search bar with onProvideFileSearchResults', () => {
     expect(screen.queryByRole('button', { name: /lease\.pdf/ })).toBeNull();
 
     await act(async () => { answerLeases([{ ...lease, key: 'late', title: 'late.pdf' }]); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(FILE_SEARCH_PAUSE_MS); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(APP_SEARCH_PAUSE_MS); });
     expect(screen.queryByRole('button', { name: /late\.pdf/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /lease\.pdf/ })).toBeNull();
   });

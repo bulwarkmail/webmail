@@ -92,7 +92,7 @@ describe('TaskModal recurrence handling', () => {
     // Change only due date
     const dueDateInput = screen.getByDisplayValue('09/21/2026');
     fireEvent.change(dueDateInput, { target: { value: '2026-10-01' } });
-    fireEvent.click(screen.getByText('tasks.save'));
+    fireEvent.click(screen.getByText('save_this_task'));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const patch = onSave.mock.calls[0][0] as Partial<CalendarTask>;
@@ -130,7 +130,7 @@ describe('TaskModal recurrence handling', () => {
     render(<TaskModal task={task} calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText(/recurrence\.title/i), { target: { value: 'none' } });
-    fireEvent.click(screen.getByText('tasks.save'));
+    fireEvent.click(screen.getByText('save_this_task'));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const patch = onSave.mock.calls[0][0] as Partial<CalendarTask>;
@@ -168,7 +168,7 @@ describe('TaskModal recurrence handling', () => {
     render(<TaskModal task={task} calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByDisplayValue('09/21/2026'), { target: { value: '2026-09-23' } });
-    fireEvent.click(screen.getByText('tasks.save'));
+    fireEvent.click(screen.getByText('save_this_task'));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const patch = onSave.mock.calls[0][0] as Partial<CalendarTask>;
@@ -187,7 +187,7 @@ describe('TaskModal recurrence handling', () => {
     render(<TaskModal task={task} calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText(/recurrence\.title/i), { target: { value: 'none' } });
-    fireEvent.click(screen.getByText('tasks.save'));
+    fireEvent.click(screen.getByText('save_this_task'));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const patch = onSave.mock.calls[0][0] as Partial<CalendarTask>;

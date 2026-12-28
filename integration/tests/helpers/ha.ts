@@ -16,11 +16,12 @@
  *   IT_HA_IMAGE                image the lifecycle specs start (default bulwark-local:ha)
  */
 import { request as pwRequest, expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import JSZip from 'jszip';
 import { JMAP_URL } from './config';
 
@@ -72,6 +73,11 @@ export function uniq(prefix = 'ha'): string {
 /** Run a command on the rig's VM. Never echo secrets through this. */
 export function vm(command: string, timeoutMs = 180_000): string {
   return execFileSync('ssh', [HA.ssh, command], { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+/** The same without blocking, for work that goes on while the command runs. */
+export async function vmAsync(command: string, timeoutMs = 180_000): Promise<string> {
+  return (await promisify(execFile)('ssh', [HA.ssh, command], { encoding: 'utf8', timeout: timeoutMs })).stdout;
 }
 
 /** docker compose in the rig's folder, with the image under test. */
@@ -170,7 +176,7 @@ export async function adminClient(origin = A): Promise<APIRequestContext> {
 /** Forget the stored admin session (after the store was wiped, its revocation list is gone too). */
 export function forgetAdminSession(): void {
   const statePath = path.join(stateDir, `admin-${HA.server}.json`);
-  if (existsSync(statePath)) execFileSync(process.platform === 'win32' ? 'cmd' : 'rm', process.platform === 'win32' ? ['/c', 'del', statePath] : ['-f', statePath]);
+  rmSync(statePath, { force: true });
 }
 
 export async function json<T = Record<string, unknown>>(res: APIResponse): Promise<T> {

@@ -12,6 +12,7 @@ vi.mock('@/lib/browser-navigation', () => ({
 }));
 vi.mock('@/lib/app-update', () => ({
   currentBuildId: () => 'build-1',
+  appServiceWorker: () => navigator.serviceWorker.getRegistration('/'),
   SW_SCOPE: '/',
   serviceWorkerUrl: () => '/sw.js?v=build-1',
   adoptWaitingWorker: vi.fn(),

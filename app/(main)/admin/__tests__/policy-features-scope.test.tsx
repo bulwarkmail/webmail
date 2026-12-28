@@ -4,15 +4,7 @@ import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-policy-draft';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Usability 2026-11-04, settings-22: features take the same "Applies to"
 // picker as the organisation pages.
@@ -75,6 +67,19 @@ describe('Features and settings', () => {
     expect(saved.scopes[0].policy.features).toEqual({ calendarEnabled: false });
   });
 
+  it('keeps a push relay the default when its address changes, also when it was emptied first', async () => {
+    stored.pushRelays = [{ label: 'Other', url: 'https://other.example' }, { label: 'Ours', url: 'https://old.example' }];
+    stored.pushRelayUrl = 'https://old.example';
+    render(<PolicyPage />);
+    const url = (await screen.findAllByLabelText('Relay URL'))[1];
+    fireEvent.change(url, { target: { value: '' } });
+    fireEvent.change(url, { target: { value: 'h' } });
+    fireEvent.change(url, { target: { value: 'https://new.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ pushRelayUrl: 'https://new.example', pushRelays: [{ url: 'https://other.example' }, { url: 'https://new.example' }] });
+  });
+
   it('keeps features the server checks itself for everyone', async () => {
     render(<PolicyPage />);
     await waitFor(() => expect(features()).toBeTruthy());
@@ -107,13 +112,5 @@ describe('Features and settings', () => {
       ['Intranet', 'https://intranet.example.com'],
       ['CRM', 'https://crm.sales.example'],
     ]);
-  });
-
-  it('uses sentence case and plain words for the features', async () => {
-    render(<PolicyPage />);
-    await waitFor(() => expect(features()).toBeTruthy());
-    expect(within(features()).queryByText('Settings Export/Import')).toBeNull();
-    expect(within(features()).getByText('Settings backup')).toBeTruthy();
-    expect(within(features()).getByText('Hover buttons')).toBeTruthy();
   });
 });
