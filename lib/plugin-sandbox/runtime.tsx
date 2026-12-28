@@ -2060,7 +2060,9 @@ async function bootSlot(payload: SlotInit): Promise<void> {
       const ro = new ResizeObserver(() => report(el));
       ro.observe(el);
       return () => ro.disconnect();
-    }, []);
+      // A new one each time the frame is taken back: browsers skip parked
+      // frames, so the old one would keep quiet about content as tall as before.
+    }, [view.seq]);
     // An inline slot is measured at its natural width (max-content), not the
     // iframe's: in a toolbar row the iframe starts out narrow, and content
     // that wraps to fit it reports a narrow width back, so it never grew.
