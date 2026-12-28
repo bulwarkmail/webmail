@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -20,6 +20,12 @@ vi.mock('@/components/email/email-composer', () => ({
     <button onClick={() => void onSend?.({ to: ['bob@example.com'], cc: [], bcc: [], subject: 'Hi', body: 'Hello' })}>
       stub send
     </button>
+  ),
+}));
+// The reader's "Send now" reschedules to a second from now (reader-toolbar.tsx).
+vi.mock('@/components/email/email-viewer', () => ({
+  EmailViewer: ({ onRescheduleScheduled }: { onRescheduleScheduled?: (delayedUntil: string) => void }) => (
+    <button onClick={() => onRescheduleScheduled?.(new Date(Date.now() + 1000).toISOString())}>stub send now</button>
   ),
 }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
@@ -257,5 +263,39 @@ describe('undo send toast', () => {
       await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.type === 'error' && t.title === 'email_viewer.undo_send_signed_out')).toBe(true));
       expect((useAuthStore.getState().client as unknown as { rescheduleEmailSubmission: ReturnType<typeof vi.fn> }).rescheduleEmailSubmission).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('Send now in an open scheduled message', () => {
+  it('says that the message was sent, not when it was rescheduled to', async () => {
+    // As the store does for a message scheduled in this session.
+    const rescheduleScheduledEmail = vi.fn(async (...args: unknown[]) => {
+      const sendAt = args[4] as string;
+      useEmailStore.setState({ pendingUndoSend: {
+        submissionId: 'sub-2', emailId: 'email-1', identityId: 'id-1', sendAt, isSmime: false, scheduledByUser: true,
+      } } as never);
+      return { emailSubmissionId: 'sub-2', sendAt };
+    });
+    render(<MailApp />);
+    act(() => {
+      useEmailStore.setState({
+        isScheduledView: true,
+        rescheduleScheduledEmail,
+        selectedEmail: {
+          id: 'email-1', threadId: 'thread-1', mailboxIds: { sent: true }, keywords: { $seen: true }, size: 1,
+          receivedAt: new Date().toISOString(), subject: 'Later', hasAttachment: false,
+          from: [{ email: 'me@example.com' }], to: [{ email: 'bob@example.com' }],
+          textBody: [], htmlBody: [], bodyValues: {},
+          scheduledSendAt: new Date(Date.now() + 86_400_000).toISOString(),
+          isScheduled: true, emailSubmissionId: 'sub-1', scheduledIdentityId: 'id-1', scheduledUndoStatus: 'pending',
+        },
+      } as never);
+    });
+
+    fireEvent.click(await screen.findByText('stub send now'));
+
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toContain('compose_send.sent'));
+    expect(rescheduleScheduledEmail).toHaveBeenCalledTimes(1);
+    expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['compose_send.sent']);
   });
 });
