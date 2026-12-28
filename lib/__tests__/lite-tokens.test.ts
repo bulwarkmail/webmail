@@ -261,6 +261,9 @@ describe('liteTokenLogin', () => {
   });
 
   it('ends a sign-in whose server takes the connection and never answers', async () => {
+    // Drain earlier IndexedDB sealing work so advancing fake timers past
+    // KEY_DB_TIMEOUT_MS does not mark the key database unavailable.
+    await settleLiteTokenStorage();
     vi.useFakeTimers();
     try {
       fetchMock.mockImplementation((_input: FetchInput, init?: FetchInit) => new Promise((_resolve, reject) => {
@@ -363,7 +366,6 @@ describe('liteRefreshTokens', () => {
   });
 
   it('renews with grant_type=refresh_token and stores a rotated token where the old one lived', async () => {
-
     saveLiteRefreshToken(2, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT1' }, true);
     fetchMock.mockImplementation(async (input: FetchInput, init?: FetchInit) => {
       expect(String(input)).toBe(`${SERVER}/auth/token`);
