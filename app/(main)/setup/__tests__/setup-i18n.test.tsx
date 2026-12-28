@@ -34,8 +34,9 @@ function renderIn(locale: string, messages: Record<string, unknown>) {
 describe('setup wizard language', () => {
   it('shows the welcome step in German', async () => {
     renderIn('de', de);
-    expect(await screen.findByText('Einrichtungstoken')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Einrichtung von Bulwark Webmail');
+    // The loading frame has the same words, hidden from roles.
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Einrichtung von Bulwark Webmail');
+    expect(screen.getByText('Einrichtungstoken')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Fortfahren' })).toBeTruthy();
     expect(screen.queryByText('Setup token')).toBeNull();
   });
