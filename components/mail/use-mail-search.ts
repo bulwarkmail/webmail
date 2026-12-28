@@ -78,21 +78,25 @@ export function useMailSearch({
   };
 
   const advancedSearchDebounceRef = useRef<NodeJS.Timeout | null>(null);
-  // Text the search bar committed on blur without pressing Enter: still needs
-  // to run if the user opens Filters and submits without editing it again.
-  const unrunQueryRef = useRef<{ query: string; viewToken: number } | null>(null);
+  // Trimmed text of the last search run in this view, so submitting the filter
+  // panel knows whether the shown text has already been searched.
+  const lastRunQueryRef = useRef<{ query: string; viewToken: number } | null>(null);
 
-  const clearPendingSearch = () => {
+  const clearPendingDebounce = () => {
     if (advancedSearchDebounceRef.current) {
       clearTimeout(advancedSearchDebounceRef.current);
       advancedSearchDebounceRef.current = null;
     }
-    unrunQueryRef.current = null;
   };
+
+  const recordLastRun = useCallback((query: string) => {
+    lastRunQueryRef.current = { query: query.trim(), viewToken: emailStore.getState().viewToken };
+  }, [emailStore]);
 
   const handleSearch = async (query: string) => {
     if (!client) return;
-    clearPendingSearch();
+    clearPendingDebounce();
+    recordLastRun(query);
     showSearchResults();
     // Nothing the mail view renders from is written before the request has
     // left (see afterRequestDispatch): searchEmails records the query itself,
@@ -112,15 +116,17 @@ export function useMailSearch({
   // dropped rather than ANDed into the query as a full-text term.
   const handleSelectContactSuggestion = async (contact: ContactSuggestion, field: ContactSearchField) => {
     if (!client) return;
-    clearPendingSearch();
+    clearPendingDebounce();
     showSearchResults();
     setSearchQuery("");
     setSearchFilters({ [field]: contact.email });
+    recordLastRun("");
     await advancedSearch(client);
   };
 
   const handleClearSearch = async () => {
-    clearPendingSearch();
+    clearPendingDebounce();
+    lastRunQueryRef.current = null;
     setOpenedSavedSearch(null);
     setSearchQuery("");
     clearSearchFilters();
@@ -155,9 +161,6 @@ export function useMailSearch({
   const handleSearchQueryChange = (query: string) => {
     const state = emailStore.getState();
     if (!query.trim() && state.searchQuery.trim() && isFilterEmpty(state.searchFilters)) return;
-    if (query.trim() !== state.searchQuery.trim()) {
-      unrunQueryRef.current = { query, viewToken: state.viewToken };
-    }
     setSearchQuery(query);
   };
 
@@ -175,7 +178,8 @@ export function useMailSearch({
 
   const handleAdvancedSearch = async () => {
     if (!client) return;
-    clearPendingSearch();
+    clearPendingDebounce();
+    recordLastRun(emailStore.getState().searchQuery);
     showSearchResults();
     await advancedSearch(client);
   };
@@ -186,26 +190,28 @@ export function useMailSearch({
     }
     advancedSearchDebounceRef.current = setTimeout(() => {
       advancedSearchDebounceRef.current = null;
-      unrunQueryRef.current = null;
-      if (client) advancedSearch(client);
+      if (!client) return;
+      recordLastRun(emailStore.getState().searchQuery);
+      advancedSearch(client);
     }, 300);
-  }, [client, advancedSearch]);
+  }, [client, advancedSearch, emailStore, recordLastRun]);
 
   // Runs the search at once, dropping a run still waiting on the debounce.
   const runAdvancedSearchNow = async () => {
-    clearPendingSearch();
+    clearPendingDebounce();
     await handleAdvancedSearch();
   };
 
   // Runs any search still waiting to go out: a panel edit in its debounce
-  // window, or text the search bar handed over on blur without pressing Enter.
+  // window, or text shown in the bar that differs from the last search run
+  // in this view (or has never run yet).
   const flushAdvancedSearch = async () => {
-    const pending = unrunQueryRef.current;
     const state = emailStore.getState();
-    const hasUnrunQuery = pending !== null
-      && state.viewToken === pending.viewToken
-      && state.searchQuery === pending.query;
-    if (advancedSearchDebounceRef.current || hasUnrunQuery) {
+    const shownQuery = state.searchQuery.trim();
+    const lastRun = lastRunQueryRef.current;
+    const sameView = lastRun !== null && lastRun.viewToken === state.viewToken;
+    const queryNeedsRun = sameView ? shownQuery !== lastRun.query : shownQuery !== "";
+    if (advancedSearchDebounceRef.current || queryNeedsRun) {
       await runAdvancedSearchNow();
     }
   };
@@ -267,7 +273,8 @@ export function useMailSearch({
     setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: emailStore.getState().viewToken });
     showListOnPhone();
     if (isFilterEmpty(search.filters)) {
-      clearPendingSearch();
+      clearPendingDebounce();
+      recordLastRun(search.query);
       await searchEmails(client, search.query);
     } else {
       await runAdvancedSearchNow();

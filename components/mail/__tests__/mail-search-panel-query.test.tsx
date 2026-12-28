@@ -187,6 +187,9 @@ describe('submitting the filter panel with text typed in the search bar', () => 
           toggleAdvancedSearch,
         })}
         <span data-testid="mobile-open">{String(mobileSearchOpen)}</span>
+        {isMobile && !mobileSearchOpen && (
+          <button type="button" onClick={() => setMobileSearchOpen(true)}>reopen-mobile</button>
+        )}
       </>
     );
   }
@@ -209,18 +212,131 @@ describe('submitting the filter panel with text typed in the search bar', () => 
     expect(screen.getByTestId('mobile-open').textContent).toBe('false');
   });
 
-  it('does not re-run when the bar term was already searched with Enter', async () => {
-    render(<LiveSearchBar />);
+  it.each([false, true])('runs the search after removing a trailing space from an unsubmitted bar term (isMobile=%s)', (isMobile) => {
+    render(<LiveSearchBar isMobile={isMobile} />);
     const bar = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(bar, { target: { value: 'invoice ' } });
+    fireEvent.blur(bar);
     fireEvent.change(bar, { target: { value: 'invoice' } });
-    fireEvent.submit(bar.closest('form')!);
-    expect(searchEmails).toHaveBeenCalledTimes(1);
+    fireEvent.blur(bar);
+    fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
 
-    act(() => { useEmailStore.setState({ searchQuery: 'invoice' }); });
+    expect(wordsField().value).toBe('invoice');
+    expect(advancedSearch).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+
+    expect(advancedSearch).toHaveBeenCalledTimes(1);
+    expect(useEmailStore.getState().searchQuery).toBe('invoice');
+    expect(useEmailStore.getState().isAdvancedSearchOpen).toBe(false);
+    expect(screen.getByTestId('mobile-open').textContent).toBe('false');
+  });
+
+  it.each([false, true])('does not run when only spaces were typed in the bar before submitting Filters (isMobile=%s)', (isMobile) => {
+    render(<LiveSearchBar isMobile={isMobile} />);
+    const bar = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(bar, { target: { value: '   ' } });
+    fireEvent.blur(bar);
     fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
 
     expect(advancedSearch).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('runs when the bar text is emptied or replaced with spaces after a filtered search and does not repeat once run (isMobile=%s)', (isMobile) => {
+    useEmailStore.setState({ searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob' } });
+    render(<LiveSearchBar isMobile={isMobile} />);
+    const bar = () => screen.getByRole('combobox') as HTMLInputElement;
+    const ensureOpen = () => {
+      if (isMobile && screen.getByTestId('mobile-open').textContent === 'false') {
+        fireEvent.click(screen.getByRole('button', { name: 'reopen-mobile' }));
+      }
+    };
+
+    fireEvent.change(bar(), { target: { value: 'invoice' } });
+    fireEvent.blur(bar());
+    fireEvent.submit(bar().closest('form')!);
+    expect(advancedSearch).toHaveBeenCalledTimes(1);
+
+    ensureOpen();
+    fireEvent.change(bar(), { target: { value: '' } });
+    fireEvent.blur(bar());
+    fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+
+    expect(advancedSearch).toHaveBeenCalledTimes(2);
+    expect(useEmailStore.getState().searchQuery).toBe('');
+
+    ensureOpen();
+    fireEvent.change(bar(), { target: { value: '   ' } });
+    fireEvent.blur(bar());
+    fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    expect(advancedSearch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([false, true])('flushes a pending filter edit when the text did not change, and skips a duplicate run after debounce (isMobile=%s)', (isMobile) => {
+    vi.useFakeTimers();
+    try {
+      render(<LiveSearchBar isMobile={isMobile} />);
+      const bar = () => screen.getByRole('combobox') as HTMLInputElement;
+      const ensureOpen = () => {
+        if (isMobile && screen.getByTestId('mobile-open').textContent === 'false') {
+          fireEvent.click(screen.getByRole('button', { name: 'reopen-mobile' }));
+        }
+      };
+
+      fireEvent.change(bar(), { target: { value: 'invoice' } });
+      fireEvent.blur(bar());
+      fireEvent.submit(bar().closest('form')!);
+      expect(searchEmails).toHaveBeenCalledTimes(1);
+
+      ensureOpen();
+      fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+      fireEvent.change(screen.getByLabelText('from'), { target: { value: 'bob' } });
+      fireEvent.click(screen.getByRole('button', { name: 'search' }));
+      expect(advancedSearch).toHaveBeenCalledTimes(1);
+
+      ensureOpen();
+      fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+      fireEvent.change(screen.getByLabelText('from'), { target: { value: 'alice' } });
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(advancedSearch).toHaveBeenCalledTimes(2);
+
+      fireEvent.click(screen.getByRole('button', { name: 'search' }));
+      expect(advancedSearch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not re-run when the bar term was blurred and then searched with Enter', () => {
+    render(<LiveSearchBar />);
+    const bar = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(bar, { target: { value: 'invoice' } });
+    fireEvent.blur(bar);
+    fireEvent.submit(bar.closest('form')!);
+    expect(searchEmails).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+
+    expect(advancedSearch).not.toHaveBeenCalled();
+  });
+
+  it('runs again when the view token changed even if the text matches an earlier search', () => {
+    render(<LiveSearchBar />);
+    const bar = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(bar, { target: { value: 'invoice' } });
+    fireEvent.blur(bar);
+    fireEvent.submit(bar.closest('form')!);
+    expect(searchEmails).toHaveBeenCalledTimes(1);
+
+    act(() => { useEmailStore.setState({ searchQuery: 'invoice', viewToken: 2 }); });
+    fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+
+    expect(advancedSearch).toHaveBeenCalledTimes(1);
   });
 
   it('does not run a stale bar term after switching folders', () => {
