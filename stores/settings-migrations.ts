@@ -20,7 +20,14 @@ import {
 import { legacyExplicitSettings, sameSettingValue } from './settings-policy';
 import { isRecord } from '@/lib/is-record';
 
-// How settings stored or written by older builds become this build's.
+// An old export can contain only keys that a migration renames or drops.
+// Recognise them before migration without adding them to the current defaults.
+export const LEGACY_SETTING_KEYS: ReadonlySet<string> = new Set([
+  'animationsEnabled',
+  'plainLanguage',
+  'autoSaveDraftInterval',
+  'attachmentPosition',
+]);
 
 /**
  * Versioned migration for persisted settings. Exported for tests. Mutates and

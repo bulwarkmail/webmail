@@ -67,7 +67,31 @@ describe('settings export', () => {
     expect(useThemeStore.getState().theme).toBe('dark');
   });
 
+  it.each([
+    ['plainLanguage', true],
+    ['autoSaveDraftInterval', 60000],
+    ['attachmentPosition', 'below-message'],
+  ] as const)('recognises an old file containing only %s without restoring the retired setting', (key, value) => {
+    expect(imports({ [key]: value })).toBe(true);
+    expect(settings()).not.toHaveProperty(key);
+  });
+
+  it('resets the theme pick from a file containing only the choice flag', () => {
+    useThemeStore.setState({ themeChoiceMade: true });
+    expect(imports({ themeChoiceMade: false })).toBe(true);
+    expect(useThemeStore.getState().themeChoiceMade).toBe(false);
+  });
+
+  it.each([
+    ['themeChosen', false],
+    ['deletedTemplateIds', {}],
+    ['deletedSubscriptionIds', {}],
+  ] as const)('recognises a file containing only %s from another store', (key, value) => {
+    expect(imports({ [key]: value })).toBe(true);
+  });
+
   it('refuses a file without any settings, but not an account\'s empty copy', () => {
+    expect(imports({})).toBe(false);
     expect(imports({ hello: 'world' })).toBe(false);
     expect(imports([])).toBe(false);
     expect(imports({ hello: 'world' }, { serverAccountId: 'a' })).toBe(true);

@@ -35,7 +35,7 @@ import {
   type SettingsState,
 } from './settings-state';
 import { ownSettings } from './settings-layer';
-import { migrateImportedSettings } from './settings-migrations';
+import { LEGACY_SETTING_KEYS, migrateImportedSettings } from './settings-migrations';
 import { legacyExplicitSettings, syncedSidebarApps } from './settings-policy';
 import { FALLBACK_KEYWORD_COLOR } from './settings-keywords';
 import { getLocalStamps, readThemePick, saveLocalStamps, syncBridges, syncedAccountId, withUnstampedWrites } from './settings-sync';
@@ -50,7 +50,16 @@ type SettingsBlobActions = Pick<SettingsState, 'exportSettings' | 'importSetting
 const SKIP = Symbol('skip');
 
 /** What a settings file carries from the other stores (buildExport). */
-const CROSS_STORE_KEYS = new Set(['theme', 'activeThemeId', 'locale', 'calendarView', 'templates', 'icalSubscriptions']);
+const CROSS_STORE_KEYS = new Set([
+  'theme', 'themeChosen', 'activeThemeId', 'themeChoiceMade',
+  'locale', 'calendarView',
+  'templates', 'deletedTemplateIds',
+  'icalSubscriptions', 'deletedSubscriptionIds',
+]);
+
+function isSettingsFileKey(key: string): boolean {
+  return Object.hasOwn(DEFAULT_SETTINGS, key) || CROSS_STORE_KEYS.has(key) || LEGACY_SETTING_KEYS.has(key);
+}
 
 /** The values a setting takes; null for any of its default's type. */
 const CHECKED_VALUES = new Map<string, readonly unknown[] | null>([
@@ -397,9 +406,8 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
         return false;
       }
 
-      // A file that names nothing this app keeps is no settings file. An
-      // account's stored copy may well be empty.
-      if (!fromServer && !Object.keys(settings).some((key) => Object.hasOwn(DEFAULT_SETTINGS, key) || CROSS_STORE_KEYS.has(key))) {
+      // A file must name a current or former setting. A server copy may be empty.
+      if (!fromServer && !Object.keys(settings).some(isSettingsFileKey)) {
         return false;
       }
 
