@@ -100,7 +100,8 @@ async function open() {
   return { client, onClose };
 }
 
-const deleteNow = () => (viewerProps.current!.onDelete as () => Promise<void>)();
+// The toolbar's button hands over its click event.
+const deleteNow = () => (viewerProps.current!.onDelete as (event: unknown) => Promise<void>)(new MouseEvent('click'));
 
 beforeEach(() => {
   viewerProps.current = null;
