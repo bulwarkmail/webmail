@@ -2544,9 +2544,56 @@ exports[`JMAPClient requests, server mode errnodesc > getCalendarEventNotificati
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "Failed to load calendar event notifications",
       "name": "Error",
     },
@@ -10380,9 +10427,56 @@ exports[`JMAPClient requests, server mode error > getCalendarEventNotifications 
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "CalendarEventNotification/query refused",
       "name": "Error",
     },
@@ -19034,9 +19128,56 @@ exports[`JMAPClient requests, server mode firstok > getCalendarEventNotification
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "CalendarEventNotification/get refused",
       "name": "Error",
     },
@@ -28436,6 +28577,52 @@ exports[`JMAPClient requests, server mode http500 > getCalendarEventNotification
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "error": {
@@ -36022,6 +36209,52 @@ exports[`JMAPClient requests, server mode missing > getCalendarEventNotification
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
             "properties": [
               "id",
               "created",
@@ -44528,11 +44761,63 @@ exports[`JMAPClient requests, server mode notset > getCalendarEventNotifications
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "value": [
       {
         "id": "r1",
+      },
+      {
+        "accountId": "B",
+        "accountName": "team@example.test",
+        "id": "B:r1",
+        "isShared": true,
       },
     ],
   },
@@ -55343,11 +55628,63 @@ exports[`JMAPClient requests, server mode notsetnodesc > getCalendarEventNotific
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "value": [
       {
         "id": "r1",
+      },
+      {
+        "accountId": "B",
+        "accountName": "team@example.test",
+        "id": "B:r1",
+        "isShared": true,
       },
     ],
   },
@@ -66457,11 +66794,63 @@ exports[`JMAPClient requests, server mode ok > getCalendarEventNotifications 1`]
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "value": [
       {
         "id": "r1",
+      },
+      {
+        "accountId": "B",
+        "accountName": "team@example.test",
+        "id": "B:r1",
+        "isShared": true,
       },
     ],
   },
@@ -77459,11 +77848,63 @@ exports[`JMAPClient requests, server mode seterror > getCalendarEventNotificatio
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "value": [
       {
         "id": "r1",
+      },
+      {
+        "accountId": "B",
+        "accountName": "team@example.test",
+        "id": "B:r1",
+        "isShared": true,
       },
     ],
   },
@@ -88144,6 +88585,52 @@ exports[`JMAPClient requests, server mode throw > getCalendarEventNotifications 
         [
           "CalendarEventNotification/query",
           {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
             "accountId": "A",
             "limit": 500,
             "position": 0,
@@ -88165,6 +88652,52 @@ exports[`JMAPClient requests, server mode throw > getCalendarEventNotifications 
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "created",
+              "changedBy",
+              "comment",
+              "type",
+              "calendarEventId",
+              "isDraft",
+              "event",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEventNotification/query",
+          {
+            "accountId": "B",
+            "limit": 500,
+            "position": 0,
+            "sort": [
+              {
+                "isAscending": true,
+                "property": "created",
+              },
+            ],
+          },
+          "0",
+        ],
+        [
+          "CalendarEventNotification/get",
+          {
+            "#ids": {
+              "name": "CalendarEventNotification/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "B",
             "properties": [
               "id",
               "created",
