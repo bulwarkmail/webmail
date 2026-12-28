@@ -7,7 +7,7 @@ import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, memberKeyAddress } from "@/stores/contact-store";
 import { inlineContactMediaForExport } from "@/lib/contact-media";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
-import { bareUid, membersOfGroup, sameContactAccount } from "@/lib/contacts/merge";
+import { bareUid, membersOfGroup } from "@/lib/contacts/merge";
 import { exportFileStem } from "@/lib/export-filename";
 import { createListeners } from "@/lib/listeners";
 import { generateUUID } from "@/lib/uuid";
@@ -118,6 +118,17 @@ function exportGroupCard(
 }
 
 /**
+ * Strict account and login match for vCard export: a group only links to cards
+ * known to belong to the same login and account.
+ */
+function sameExportAccount(group: ContactCard, card: ContactCard): boolean {
+  if (Boolean(group.isShared) !== Boolean(card.isShared)) return false;
+  if (group.isShared && (!group.accountId || group.accountId !== card.accountId)) return false;
+  const same = (a?: string, b?: string) => !a || !b || a === b;
+  return same(group.accountId, card.accountId) && (group.localAccountId ?? "") === (card.localAccountId ?? "");
+}
+
+/**
  * When an export includes groups, give every card an unambiguous UID and write
  * each group's members using the exported UIDs of its same-account cards.
  */
@@ -126,7 +137,7 @@ function prepareForExport(contacts: ContactCard[]): ContactCard[] {
   const exportUids = allocateExportUids(contacts);
   return contacts.map((card) => (
     card.kind === "group"
-      ? exportGroupCard(card, membersOfGroup(card, contacts), exportUids)
+      ? exportGroupCard(card, membersOfGroup(card, contacts).filter((member) => sameExportAccount(card, member)), exportUids)
       : { ...card, uid: exportUids.get(card)! }
   ));
 }
@@ -140,7 +151,7 @@ export function exportContacts(contacts: ContactCard[]): Promise<boolean> {
  * uid their cards carry in it, so an import puts the group together again.
  */
 export function exportGroup(group: ContactCard, members: ContactCard[]): Promise<boolean> {
-  const sameAccountMembers = members.filter((member) => member.id !== group.id && sameContactAccount(group, member));
+  const sameAccountMembers = members.filter((member) => member.id !== group.id && sameExportAccount(group, member));
   const exportUids = allocateExportUids([group, ...sameAccountMembers]);
   return runExport(
     [

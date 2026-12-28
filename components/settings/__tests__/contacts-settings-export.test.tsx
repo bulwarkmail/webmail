@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import { contactFromWire, contactToWire } from '@/lib/jmap/contact-wire';
 import { completeCardName } from '@/lib/contacts/card-name';
+import { groupsOfContact, planGroupMoves } from '@/lib/contacts/merge';
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { toast } from '@/stores/toast-store';
@@ -283,5 +284,68 @@ describe('Settings > Contacts > Export with groups', () => {
     expect(team).toBeDefined();
     expect(store.getGroupMembers(team!.id)).toEqual([]);
     expect(store.getGroupAddressMembers(team!.id)).toEqual(['ext@example.org']);
+  });
+
+  it('restores a deleted group through Settings import when existing cards carry a Pro login prefix', async () => {
+    const alice: ContactCard = {
+      id: 'L1::c1', originalId: 'c1', localAccountId: 'L1', accountId: 'own',
+      uid: 'urn:uuid:alice', addressBookIds: { 'L1::b1': true },
+      name: { full: 'Alice Weber' }, emails: { e0: { address: 'alice@example.org' } },
+    };
+    const friends: ContactCard = {
+      id: 'L1::g1', originalId: 'g1', localAccountId: 'L1', accountId: 'own',
+      uid: 'urn:uuid:friends', addressBookIds: { 'L1::b1': true },
+      kind: 'group', name: { full: 'Friends' }, members: { 'urn:uuid:alice': true },
+    };
+    const books = [book('L1::b1', 'Personal', { isDefault: true, originalId: 'b1', localAccountId: 'L1', accountId: 'own' })];
+
+    const vcf = await exportFromSettings([alice, friends], books);
+
+    // Delete only the group while Alice stays in the store with her Pro login prefix.
+    const server = makeServerClient('b1');
+    server.createContact.mockImplementation(async (contact: Partial<ContactCard>) => {
+      const wire = contactToWire({ ...contact, name: completeCardName(contact) }, 'create');
+      return contactFromWire({
+        ...(wire as unknown as Partial<ContactCard>),
+        id: 'srv-restored',
+        originalId: 'srv-restored',
+        uid: (wire.uid as string | undefined) || 'urn:uuid:restored',
+        addressBookIds: { b1: true },
+      } as ContactCard);
+    });
+    useAuthStore.setState({ client: server as never });
+    useContactStore.setState({
+      contacts: [alice],
+      addressBooks: books,
+      contactsLoaded: true,
+      supportsSync: true,
+      contactsBeforeImport: vi.fn(async () => ({
+        contacts: useContactStore.getState().contacts,
+        complete: true,
+        answered: () => true,
+        isOffline: () => false,
+      })),
+    });
+
+    const view = render(<ContactsSettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'import.title' }));
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [new File([vcf], 'contacts.vcf', { type: 'text/vcard' })] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'import.import_button' }));
+    await screen.findByText('import.success');
+    view.unmount();
+
+    const store = useContactStore.getState();
+    const restored = store.contacts.find((c) => c.kind === 'group' && c.name?.full === 'Friends');
+    expect(restored).toBeDefined();
+    expect(store.getGroupMembers(restored!.id).map((m) => m.id)).toEqual(['L1::c1']);
+    expect(groupsOfContact([restored!], alice).map((g) => g.id)).toEqual([restored!.id]);
+
+    const duplicateAlice: ContactCard = {
+      ...alice, id: 'L1::c2', originalId: 'c2', uid: 'urn:uuid:alice-new',
+    };
+    const moves = planGroupMoves([restored!], duplicateAlice, [alice]);
+    expect(moves).toHaveLength(1);
+    expect(moves[0].members).toEqual({ 'urn:uuid:alice-new': true });
   });
 });
