@@ -54,7 +54,7 @@ function renderPopover(overrides: Partial<CalendarEvent>) {
       anchorRect={new DOMRect(100, 100, 50, 20)}
       onEdit={vi.fn()}
       onDelete={vi.fn()}
-      onDuplicate={vi.fn()}
+      onMore={vi.fn()}
       onClose={vi.fn()}
       onSaveNote={vi.fn()}
     />,

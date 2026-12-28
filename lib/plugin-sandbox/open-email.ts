@@ -17,7 +17,8 @@ import { goInApp } from './page-navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useProTabStore } from '@/stores/pro-tab-store';
 import { severalLogins } from '@/lib/sole-login';
-import { readId, readObject, withinRate } from './host-api-input';
+import { readId, readObject, assertWithinRate } from './host-api-input';
+import { latestHandler } from './latest-handler';
 
 /** A message as the reader opens one that is not a row of the list: the login reaching it and its account. */
 export type OpenableEmail = Required<Pick<Email, 'id' | 'sourceClientAccountId' | 'sourceAccountId'>>;
@@ -55,15 +56,9 @@ export type OpenEmailHandler = (email: OpenableEmail) => Promise<OpenEmailOutcom
 
 // The mail page or Pro shell on screen, the latest mounted last; it takes the
 // request.
-const handlers: OpenEmailHandler[] = [];
+const handlers = latestHandler<OpenEmailHandler>();
 
-export function onOpenEmail(handler: OpenEmailHandler): () => void {
-  handlers.push(handler);
-  return () => {
-    const at = handlers.lastIndexOf(handler);
-    if (at >= 0) handlers.splice(at, 1);
-  };
-}
+export const onOpenEmail = handlers.add;
 
 /**
  * The permalink of a message. It names the account when that is not the
@@ -132,24 +127,18 @@ export async function requestOpenEmail(plugin: InstalledPlugin, input: unknown):
       ? `${method}: the user cannot read the account "${accountId}"`
       : `${method}: no account is signed in`);
   }
-  const handler = handlers.at(-1);
+  const handler = handlers.current();
   if (handler) {
-    if (!withinRate('open-email-in-place', plugin.id, IN_PLACE_OPENS_PER_MINUTE)) {
-      throw new Error(`${method}: at most ${IN_PLACE_OPENS_PER_MINUTE} times a minute`);
-    }
+    assertWithinRate(method, 'open-email-in-place', plugin.id, IN_PLACE_OPENS_PER_MINUTE, 'times a minute');
     const outcome = await handler(email);
     if (outcome === 'missing') throw new Error(`${method}: no message "${id}" in the account`);
     if (outcome instanceof Error) throw new Error(`${method}: ${outcome.message}`);
     return;
   }
   if (!(await exists(email))) throw new Error(`${method}: no message "${id}" in the account`);
-  if (!withinRate('open-email', plugin.id, LINK_LOADS_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${LINK_LOADS_PER_MINUTE} times a minute from outside the mail page`);
-  }
+  assertWithinRate(method, 'open-email', plugin.id, LINK_LOADS_PER_MINUTE, 'times a minute from outside the mail page');
   goInApp(messagePath(email), appPath(messagePath(email)));
 }
 
 /** Test helper. */
-export function resetOpenEmail(): void {
-  handlers.length = 0;
-}
+export const resetOpenEmail = handlers.clear;

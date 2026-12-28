@@ -7,11 +7,12 @@ import { MoveButtons } from '@/components/ui/move-buttons';
 import { hoverActionIcon, ROW_HOVER_PLUGIN_MAX } from '@/components/email/email-hover-actions';
 import { actionIcon, primaryFirst, useSurfaceActions } from '@/components/plugins/plugin-actions';
 import { useAnyLoginHasTeam } from '@/components/team-mailboxes/use-team';
-import { moveItem, useListReorder } from '@/hooks/use-list-reorder';
+import { useListReorder } from '@/hooks/use-list-reorder';
 import { TEAM_HOVER_ENTRY, hoverBarOrder, isHoverAction, pluginHoverEntry, withPlacesKept } from '@/lib/hover-actions';
 import { cn } from '@/lib/cn';
 import { useSettingsStore } from '@/stores/settings-store';
 import { ALL_HOVER_ACTIONS, type HoverEntry } from '@/stores/settings-state';
+import { moveItem } from '@/lib/move-item';
 
 interface HoverButton {
   icon: ComponentType<{ className?: string }>;

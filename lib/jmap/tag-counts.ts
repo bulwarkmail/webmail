@@ -1,6 +1,7 @@
 /**
  * The tag counts a failed getTagCounts did get: the server can refuse some
- * of the count queries of one request and answer the rest.
+ * of the count queries of one request and answer the rest, and one of several
+ * requests can fail.
  */
 
 export type TagCounts = Record<string, { total: number; unread: number }>;

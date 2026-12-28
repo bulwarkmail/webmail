@@ -113,7 +113,7 @@ function BrandingAsset({
           {value ? (
             <img src={withBasePath(value)} alt="" className="max-w-full max-h-full object-contain" />
           ) : (
-            <span className="text-[0.625rem] text-muted-foreground text-center px-1">{t('branding.drop')}</span>
+            <span className="text-3xs text-muted-foreground text-center px-1">{t('branding.drop')}</span>
           )}
         </label>
         <div className="flex-1 min-w-0">
@@ -191,14 +191,12 @@ export function BrandingSettings({ config, setConfig }: Pick<StepProps, 'config'
         />
         <BrandingAsset
           label={t('branding.login_light')}
-          hint={t('branding.login_light_hint')}
           slot="loginLogoLightUrl"
           value={config.loginLogoLightUrl}
           onChange={(v) => setConfig((prev) => ({ ...prev, loginLogoLightUrl: v }))}
         />
         <BrandingAsset
           label={t('branding.login_dark')}
-          hint={t('branding.login_dark_hint')}
           slot="loginLogoDarkUrl"
           value={config.loginLogoDarkUrl}
           onChange={(v) => setConfig((prev) => ({ ...prev, loginLogoDarkUrl: v }))}
@@ -213,7 +211,6 @@ export function BrandingSettings({ config, setConfig }: Pick<StepProps, 'config'
         />
         <BrandingAsset
           label={t('branding.sidebar_dark')}
-          hint={t('branding.sidebar_dark_hint')}
           slot="appLogoDarkUrl"
           value={config.appLogoDarkUrl}
           onChange={(v) => setConfig((prev) => ({ ...prev, appLogoDarkUrl: v }))}

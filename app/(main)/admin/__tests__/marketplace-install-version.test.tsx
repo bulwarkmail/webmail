@@ -40,8 +40,7 @@ describe('installVersion', () => {
     expect(result.ok).toBe(true);
   });
 
-  // The question is the page's ConfirmDialog, not window.confirm.
-  it('waits for the answer of the page dialog', async () => {
+  it('waits for the answer of the page', async () => {
     responses = [json({ error: 'withdrawn', yanked: { reason: null } }, 409), json({ warnings: [] })];
     const result = await installVersion(BODY, async (q) => q.title === 'Install it anyway?', t);
     expect(calls.map((c) => c.body.force)).toEqual([undefined, true]);

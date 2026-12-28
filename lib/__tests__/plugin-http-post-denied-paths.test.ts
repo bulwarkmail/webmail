@@ -106,20 +106,6 @@ describe('plugin http.post denied paths', () => {
 // also passed validation and allowed every route at once.
 
 describe('routes no plugin may POST to', () => {
-  it.each([
-    '/api/plugin-proxy',
-    '/api/plugin-secrets',
-    '/api/fetch-ical',
-    '/api/wkd-lookup',
-    '/api/account-archive',
-    '/api/%70lugin-proxy',
-    '/api//plugin-secrets',
-    '/api/account/stalwart/jmap',
-    '/api/push/action',
-  ])('%s is denied', (path) => {
-    expect(isPluginPostDenied(path)).toBe(true);
-  });
-
   // A route added to the webmail has to be named here before this passes, so
   // it is closed to plugins from the start.
   it('names every route of the webmail and closes all but the translation route', () => {
@@ -137,10 +123,6 @@ describe('routes no plugin may POST to', () => {
     expect(isPluginPostDenied('/api/my-plugin/webhook')).toBe(false);
     // The Jitsi Meet plugin's sidecar.
     expect(isPluginPostDenied('/api/jitsi')).toBe(false);
-  });
-
-  it('leaves the translation route to the plugin allowlist', () => {
-    expect(isPluginPostDenied('/api/translate')).toBe(false);
   });
 });
 

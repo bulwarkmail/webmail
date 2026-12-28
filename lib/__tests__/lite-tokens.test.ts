@@ -417,6 +417,11 @@ describe('probeLiteTokenLogin', () => {
     await expect(probeLiteTokenLogin(SERVER)).resolves.toBe(false);
   });
 
+  it('answers false for a Stalwart that takes sign-ins from its own origin only', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ type: 'about:blank', status: 400, detail: 'Cross-origin or non-JSON sign-in requests are not accepted.' }, 400));
+    await expect(probeLiteTokenLogin(SERVER)).resolves.toBe(false);
+  });
+
   it('answers null when the server cannot be reached', async () => {
     fetchMock.mockRejectedValue(new TypeError('blocked'));
     await expect(probeLiteTokenLogin(SERVER)).resolves.toBeNull();

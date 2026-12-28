@@ -3,10 +3,13 @@
 import { useEffect, useCallback, useRef, useState } from "react";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import { asStoreEvent } from "@/stores/calendar/routing";
 import { toast } from "@/stores/toast-store";
 import { useIsFocusedProTab, useIsPaneScoped } from "@/hooks/use-pane-context";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
 import { getEventStartDate } from "@/lib/calendar-utils";
+import { occurrenceOf } from "@/lib/recurrence-expansion";
 import { debug } from "@/lib/debug";
 import { consumePendingWebcal, subscribeToPendingWebcal } from "@/lib/protocol-handlers/session";
 import type { ParsedWebcal } from "@/lib/protocol-handlers/webcal";
@@ -57,11 +60,18 @@ export function useCalendarLinks(
     }
     void (async () => {
       try {
-        const event = await reachingClient.getCalendarEvent(link.id, link.accountId);
-        if (!event) {
+        const found = await reachingClient.getCalendarEvent(link.id, link.accountId);
+        if (!found) {
           toast.error(tDeepLink('event_not_found'));
           return;
         }
+        const otherLogin = link.login && link.login !== activeLocalAccountId ? link.login : null;
+        const linked = asStoreEvent(found, {
+          accountId: link.accountId,
+          ownAccountId: reachingClient.getCalendarsAccountId(),
+          localAccountId: otherLogin ?? (useCalendarStore.getState().accountClients ? activeLocalAccountId : null),
+        });
+        const event = (link.recurrenceId && occurrenceOf(linked, link.recurrenceId)) || linked;
         const start = getEventStartDate(event);
         if (start) jumpTo(start);
         openEditModal(event);

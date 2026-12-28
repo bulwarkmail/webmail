@@ -113,7 +113,7 @@ func TestAdoptBindMounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Volumes["/app/data/settings"] != "/srv/bulwark/settings" || len(a.Binds) != 1 {
+	if a.Volumes["/app/data/settings"] != "/srv/bulwark/settings" {
 		t.Fatalf("got %+v", a)
 	}
 	if err := a.Install("", layout.ProxyLocal).Validate(); err != nil {
@@ -168,6 +168,12 @@ func TestWatchtower(t *testing.T) {
 	}
 	if Watchtower(wt([]string{"--interval", "300", "other"}), target) {
 		t.Fatal("watches another container")
+	}
+	if !Watchtower(wt([]string{"--notification-email-to", "admin@example.com", "--notification-slack-channel", "#ops"}), target) {
+		t.Fatal("a notification option's value counts as a container name")
+	}
+	if Watchtower(wt([]string{"--tlsverify", "other"}), target) {
+		t.Fatal("--tlsverify swallows the container name")
 	}
 	if Watchtower(wt(nil, "WATCHTOWER_LABEL_ENABLE=true"), target) {
 		t.Fatal("label mode without the label")

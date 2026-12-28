@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive, File as FileIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { shownFileName } from "@/lib/attachment-name";
-import { isReportPart } from "@/lib/attachment-visibility";
+import { isLikelyEmbedded, isReportPart } from "@/lib/attachment-visibility";
 import type { Attachment, Email } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
 
@@ -12,14 +12,15 @@ import type { LoadListAttachments } from "@/lib/list-attachments";
  * A message can carry a dozen inline images — signature logos, tracking
  * pixels, spacers a couple of hundred bytes each — none of which anyone
  * wants to download. Only parts the sender actually attached belong in
- * the list, so anything marked inline or referenced by a Content-ID is
- * dropped, and so are the report parts of a bounce or read receipt, which
- * the reader does not list either.
+ * the list, so inline images and what the body likely embeds are dropped
+ * (isLikelyEmbedded), and so are the report parts of a bounce or read
+ * receipt, which the reader does not list either.
  */
 export function realAttachments(attachments?: Attachment[]): Attachment[] {
   if (!attachments?.length) return [];
   return attachments.filter(
-    (a) => a.disposition !== "inline" && !a.cid && !!a.name && !isReportPart(a.type),
+    (a) => !!a.name && !isReportPart(a.type) && !isLikelyEmbedded(a, attachments)
+      && !(a.disposition === "inline" && (a.type || "").toLowerCase().startsWith("image/")),
   );
 }
 
@@ -32,8 +33,8 @@ const ICON_BY_TYPE: { mime: RegExp; ext: string[]; icon: typeof FileIcon; classN
   { mime: /^video\//, ext: ["mp4", "avi", "mov", "wmv", "mkv", "webm"], icon: FileVideo, className: "text-pink-600 dark:text-pink-400", badge: "bg-red-600" },
   { mime: /^audio\//, ext: ["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus"], icon: FileAudio, className: "text-purple-600 dark:text-purple-400", badge: "bg-red-600" },
   { mime: /pdf/, ext: ["pdf"], icon: FileText, className: "text-red-600 dark:text-red-400", badge: "bg-red-600" },
-  { mime: /sheet|excel|csv/, ext: ["xls", "xlsx", "ods", "csv", "tsv", "numbers"], icon: FileSpreadsheet, className: "text-emerald-600 dark:text-emerald-400", badge: "bg-emerald-600" },
-  { mime: /zip|compress|x-tar|rar|7z|bzip|xz|zstd/, ext: ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"], icon: FileArchive, className: "text-amber-600 dark:text-amber-400", badge: "bg-zinc-500" },
+  { mime: /sheet|excel|csv/, ext: ["xls", "xlsx", "ods", "csv", "tsv", "numbers"], icon: FileSpreadsheet, className: "text-emerald-700 dark:text-emerald-400", badge: "bg-emerald-600" },
+  { mime: /zip|compress|x-tar|rar|7z|bzip|xz|zstd/, ext: ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"], icon: FileArchive, className: "text-amber-700 dark:text-amber-400", badge: "bg-zinc-500" },
   { mime: /word|presentation|powerpoint|opendocument|rtf|^text\//, ext: ["doc", "docx", "odt", "rtf", "ppt", "pptx", "odp", "txt", "md"], icon: FileText, className: "text-sky-600 dark:text-sky-400", badge: "bg-blue-600" },
 ];
 

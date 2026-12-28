@@ -11,13 +11,11 @@
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
-import { subjectForAccount } from '@/lib/org/account-subjects';
+import { policyForAccount } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { debug } from '@/lib/debug';
 import { useAuthStore } from '@/stores/auth-store';
-import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailActionContext } from '@/stores/email/routing';
-import { usePolicyStore } from '@/stores/policy-store';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { emailHooks } from '@/lib/plugin-hooks';
 import {
@@ -27,13 +25,11 @@ import {
   type ArfInput,
   type PhishingReportSetup,
 } from './phishing-report';
+import type { StoreGet } from '@/stores/email/types';
 
 /** The report setup for a message, from the policy of the account it is in. */
 export function phishingSetupForEmail(email: Pick<Email, 'sourceClientAccountId'> | null | undefined): PhishingReportSetup | null {
-  const view = usePolicyStore.getState();
-  const subject = subjectForAccount(email?.sourceClientAccountId ?? null);
-  const policy = subject === view.subject ? view.policy : view.resolveFor(subject);
-  return phishingReportSetup(policy);
+  return phishingReportSetup(policyForAccount(email?.sourceClientAccountId));
 }
 
 interface MovedReport {
@@ -72,7 +68,7 @@ function firstMailboxId(email: Email): string | null {
  * Reports each message on its own, then moves it to Junk. Messages that
  * can't be reported (reporting off for their account) count as failed.
  */
-export async function reportEmailsAsPhishing(emails: Email[]): Promise<PhishingReportOutcome> {
+export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[]): Promise<PhishingReportOutcome> {
   const active = useAuthStore.getState().client;
   if (!active) throw new Error('Not signed in');
   const outcome: PhishingReportOutcome = { addresses: [], reported: [], unconfirmed: [], failed: [], notMoved: [], moved: [] };
@@ -90,7 +86,7 @@ export async function reportEmailsAsPhishing(emails: Email[]): Promise<PhishingR
     // client fails here: its ids name other messages through any other one.
     let route: ReturnType<typeof resolveEmailActionContext>;
     try {
-      route = resolveEmailActionContext(email, active);
+      route = resolveEmailActionContext(get, email, active);
     } catch (error) {
       debug.error('Phishing report failed:', error);
       outcome.failed.push(email);
@@ -114,7 +110,7 @@ export async function reportEmailsAsPhishing(emails: Email[]): Promise<PhishingR
 
     // Like "Mark as spam" (plugins' onBeforeEmailSpamToggle still runs),
     // with $phishing, and read: it shouldn't count as new mail in Junk.
-    const store = useEmailStore.getState();
+    const store = get();
     const known = store.emails.some((e) => emailKeyFor(e) === emailKeyFor(email))
       || (!!store.selectedEmail && emailKeyFor(store.selectedEmail) === emailKeyFor(email));
     try {
@@ -145,7 +141,7 @@ export async function reportEmailsAsPhishing(emails: Email[]): Promise<PhishingR
 }
 
 /** Moves the reported messages back and clears $junk and $phishing. Resolves to how many came back. */
-export async function undoPhishingReports(outcome: PhishingReportOutcome): Promise<number> {
+export async function undoPhishingReports(get: StoreGet, outcome: PhishingReportOutcome): Promise<number> {
   const active = useAuthStore.getState().client;
   if (!active) return 0;
   let back = 0;
@@ -153,7 +149,7 @@ export async function undoPhishingReports(outcome: PhishingReportOutcome): Promi
     try {
       let done = false;
       if (via === 'store') {
-        done = await useEmailStore.getState().undoSpam(active, email.id, emailKeyFor(email), { clearKeywords: [PHISHING_KEYWORD] });
+        done = await get().undoSpam(active, email.id, emailKeyFor(email), { clearKeywords: [PHISHING_KEYWORD] });
       } else {
         const toggle = { emailIds: [email.id], spam: false };
         if (emailHooks.onBeforeEmailSpamToggle.size > 0 && !(await emailHooks.onBeforeEmailSpamToggle.intercept(toggle))) continue;

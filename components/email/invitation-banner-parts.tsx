@@ -1,13 +1,18 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import type { RefObject } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import type { useTranslations } from 'next-intl';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { Button } from '@/components/ui/button';
+import type { useInvitationUpdate } from './use-invitation-update';
+import type { useGuestAnswer } from './use-guest-answer';
+import { GuestAnswerList, GuestComment, type ShownAnswer } from './guest-answer-list';
 import type { getInvitationActorSummary, InvitationTrustAssessment } from '@/lib/calendar-invitation';
 import type { EventSummary } from '@/lib/calendar-invitation-schedule';
 import type { uninvitedReplier } from '@/lib/calendar-forward';
 import type { useCollectionNames } from '@/hooks/use-collection-names';
+import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { isDocumentRTL } from '@/i18n/direction';
 import { sanitizeColor } from '@/lib/calendar-event-color';
 import { cn } from '@/lib/cn';
@@ -42,18 +47,18 @@ type Rsvp = 'accepted' | 'tentative' | 'declined';
 const RSVP_CHOICES: { status: Rsvp; icon: typeof Check; label: string; chosen: string; offered: string }[] = [
   {
     status: 'accepted', icon: Check, label: 'accept',
-    chosen: "bg-success/15 text-success border-success/30",
-    offered: "text-muted-foreground hover:text-success border-border hover:border-success/30 hover:bg-success/10",
+    chosen: "bg-success/15 text-foreground border-success/30",
+    offered: "text-muted-foreground hover:text-foreground border-border hover:border-success/30 hover:bg-success/10",
   },
   {
     status: 'tentative', icon: HelpCircle, label: 'maybe',
-    chosen: "bg-warning/15 text-warning border-warning/30",
-    offered: "text-muted-foreground hover:text-warning border-border hover:border-warning/30 hover:bg-warning/10",
+    chosen: "bg-warning/15 text-foreground border-warning/30",
+    offered: "text-muted-foreground hover:text-foreground border-border hover:border-warning/30 hover:bg-warning/10",
   },
   {
     status: 'declined', icon: X, label: 'decline',
-    chosen: "bg-destructive/15 text-destructive border-destructive/30",
-    offered: "text-muted-foreground hover:text-destructive border-border hover:border-destructive/30 hover:bg-destructive/10",
+    chosen: "bg-destructive/15 text-foreground border-destructive/30",
+    offered: "text-muted-foreground hover:text-foreground border-border hover:border-destructive/30 hover:bg-destructive/10",
   },
 ];
 
@@ -87,12 +92,23 @@ export function renderInvitationError(t: Translate, parseError: string | null) {
  * warnings about the sender, a proposal's changes and an action's error.
  */
 export function renderInvitationDetails({
-   actionError, actionNotice, actorMessage, actorSummary, bannerInfo, cancelNotice, cancellationOutdated, currentRsvp,
-   declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent, participationLabel,
-   proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, trustAssessment, trustMessage,
-   userIsOptional, userIsOrganizer,
+   actionError, actionNotice, actorMessage, actorSummary, bannerInfo, cancelNotice, cancellationOutdated, currentRsvp,
+
+   declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent, participationLabel,
+
+   proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, tUpdate, trustAssessment, trustMessage,
+
+   updateState, userIsOptional, userIsOrganizer, guestAnswer, guestAnswers, saysMoreOnAnswer,
 }: {
+  /** What a guest's answer is to the user's event (useGuestAnswer), said in `guestAnswers`, one per day. */
+  guestAnswer: ReturnType<typeof useGuestAnswer>['answer'];
+  guestAnswers: ShownAnswer[];
+  /** These say what the calendar has. */
+  saysMoreOnAnswer: boolean;
   t: Translate;
+  /** What the invitation is to the copy in the calendar (useInvitationUpdate). */
+  updateState: ReturnType<typeof useInvitationUpdate>['update'];
+  tUpdate: Translate;
   tForward: Translate;
   tSeries: Translate;
   showDetails: boolean;
@@ -173,39 +189,39 @@ export function renderInvitationDetails({
       <div className="flex flex-wrap items-center gap-1.5">
         {parsedEvent?.status && parsedEvent.status !== 'confirmed' && (
           <span className={cn(
-            "rounded-full px-2 py-0.5 text-[0.6875rem] font-medium",
+            "rounded-full px-2 py-0.5 text-2xs font-medium",
             parsedEvent.status === 'cancelled'
-              ? "bg-destructive/15 text-destructive"
-              : "bg-warning/15 text-warning",
+              ? "bg-destructive/15 text-foreground"
+              : "bg-warning/15 text-foreground",
           )}>
             {t(`event_status_${parsedEvent.status}`)}
           </span>
         )}
-        {existingEvent && (
-          <span className="rounded-full bg-success/15 px-2 py-0.5 text-[0.6875rem] font-medium text-success">
+        {existingEvent && !saysMoreOnAnswer && updateState !== 'newer' && updateState !== 'otherDays' && updateState !== 'checking' && (
+          <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-medium text-foreground">
             {t('already_in_calendar')}
           </span>
         )}
         {userIsOrganizer && (
-          <span className="rounded-full bg-info/15 px-2 py-0.5 text-[0.6875rem] font-medium text-info">
+          <span className="rounded-full bg-info/15 px-2 py-0.5 text-2xs font-medium text-foreground">
             {t('organizer_role')}
           </span>
         )}
-        {participationLabel && myParticipant && (
+        {participationLabel && myParticipant && !saysMoreOnAnswer && updateState !== 'newer' && updateState !== 'otherDays' && (
           <span className={cn(
-            'rounded-full px-2 py-0.5 text-[0.6875rem] font-medium',
+            'rounded-full px-2 py-0.5 text-2xs font-medium',
             getParticipationTone(currentRsvp),
           )}>
             {t('your_response', { status: participationLabel })}
           </span>
         )}
         {userIsOptional && (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground" data-testid="invitation-optional">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground" data-testid="invitation-optional">
             {t('optional_role')}
           </span>
         )}
         {actionNotice && (
-          <span className="rounded-full bg-success/15 px-2 py-0.5 text-[0.6875rem] font-medium text-success">
+          <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-medium text-foreground">
             {actionNotice}
           </span>
         )}
@@ -218,29 +234,27 @@ export function renderInvitationDetails({
         {bannerInfo && <p className="leading-relaxed">{bannerInfo}</p>}
         {declinedInfo && <p className="leading-relaxed" data-testid="invitation-declined-occurrences">{declinedInfo}</p>}
         {cancellationOutdated && <p className="leading-relaxed">{t('cancel_outdated')}</p>}
-        {actorMessage && <p>{actorMessage}</p>}
+        {/* Someone the invitation was forwarded to: said below, with the offer to add them. */}
+        {guestAnswers.length > 0 && <GuestAnswerList answers={replier ? guestAnswers.map((answer) => ({ ...answer, text: null })) : guestAnswers} />}
+        {(guestAnswer === 'failed' || guestAnswer === 'gone') && <p className="leading-relaxed" data-testid="invitation-answer">{tUpdate(guestAnswer === 'gone' ? 'mail_gone' : 'answer_failed')}</p>}
+        {actorMessage && guestAnswers.length === 0 && <p>{actorMessage}</p>}
         {replier && <p data-testid="invitation-replier-not-invited">{tForward('not_invited', { name: replier.name || replier.email })}</p>}
-        {actorSummary?.participationComment && (
-          <p className="italic">{t('actor_note', { comment: actorSummary.participationComment })}</p>
-        )}
+        {actorSummary?.participationComment && guestAnswers.length === 0 && <GuestComment comment={actorSummary.participationComment} />}
       </div>
     )}
 
     {/* Trust warning: a line of its own, its icon plain, no box. */}
     {showDetails && trustMessage && trustAssessment && (
-      <div className={cn(
-        'flex items-start gap-2 text-sm',
-        trustAssessment.level === 'warning' ? 'text-destructive' : 'text-warning',
-      )}>
-        <AlertCircle aria-hidden className={NOTICE_ICON_CLASS} />
+      <div className="flex items-start gap-2 text-sm text-foreground">
+        <AlertCircle aria-hidden className={cn(NOTICE_ICON_CLASS, trustAssessment.level === 'warning' ? 'text-destructive' : 'text-warning')} />
         <span className="flex-1">{trustMessage}</span>
       </div>
     )}
 
     {/* A cancellation that may not remove the meeting */}
     {showDetails && cancelNotice && (
-      <div className="flex items-start gap-2 text-sm text-warning">
-        <AlertCircle aria-hidden className={NOTICE_ICON_CLASS} />
+      <div className="flex items-start gap-2 text-sm text-foreground">
+        <AlertCircle aria-hidden className={cn(NOTICE_ICON_CLASS, 'text-warning')} />
         <span className="flex-1">{cancelNotice}</span>
       </div>
     )}
@@ -248,12 +262,16 @@ export function renderInvitationDetails({
     {/* Proposed changes */}
     {showDetails && proposedChanges.length > 0 && (
       <div className="text-xs">
-        <div className="font-medium text-foreground mb-1.5">{t('proposed_changes')}</div>
+        <div className="font-medium text-foreground mb-1.5">{updateState === 'newer' ? tUpdate('newer_changes') : t('proposed_changes')}</div>
         <div className="space-y-1.5">
           {proposedChanges.map((change) => (
             <div key={change.label}>
               <span className="font-medium text-foreground">{change.label}: </span>
-              <span className="text-muted-foreground">{t('change_from_to', { before: change.before, after: change.after })}</span>
+              <span className="text-muted-foreground">
+                <bdi>{change.before}</bdi>{' '}
+                <ArrowRight aria-hidden className="inline w-3.5 h-3.5 align-text-bottom" /><span className="sr-only">→</span>{' '}
+                <bdi>{change.after}</bdi>
+              </span>
             </div>
           ))}
         </div>
@@ -262,13 +280,34 @@ export function renderInvitationDetails({
 
     {/* Action error */}
     {showDetails && actionError && (
-      <div className="flex items-start gap-2 text-sm rounded-md px-3 py-2 bg-destructive/10 text-destructive border border-destructive/30">
-        <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+      <div className="flex items-start gap-2 text-sm rounded-md px-3 py-2 bg-destructive/10 text-foreground border border-destructive/30">
+        <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-destructive" />
         <span className="flex-1">{actionError}</span>
       </div>
     )}
 
     </>
+  );
+}
+
+/** The calendars under "Add to calendar". A press elsewhere or Escape closes them. */
+function CalendarPickerPanel({ place, triggerRef, onClose, children }: {
+  place: { top: number; left?: number; right?: number };
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useOutsidePress(true, [ref, triggerRef], onClose);
+  useEscapeKey(true, onClose);
+  return (
+    <div
+      ref={ref}
+      className="fixed w-52 bg-background rounded-lg shadow-lg border border-border z-50 py-1"
+      style={{ top: place.top, left: place.left, right: place.right }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -279,12 +318,24 @@ export function renderInvitationDetails({
  * and open it in the calendar.
  */
 export function renderInvitationActions({
-   allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp, existingEvent,
-   handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp, handleViewInCalendar,
-   isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin, parsedEvent, pickerPosition,
-   pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker, showActionsRow, showCalendarPicker, shownName,
-   supportsCalendar, t, tForward, tRouting, tSeries, viewActionLabel,
+   allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp, existingEvent,
+
+   handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp, handleViewInCalendar,
+
+   isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin, parsedEvent, pickerPosition,
+
+   pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker, showActionsRow, showCalendarPicker, shownName,
+
+   supportsCalendar, t, tForward, tRouting, tSeries, tUpdate, viewActionLabel, canUpdate, handleUpdate, isChecking, checkAnswerAgain,
 }: {
+  /** The check of a guest's answer failed: makes it again. */
+  checkAnswerAgain: (() => void) | null;
+  /** The message brings a newer version of the event in the calendar, and it may be taken over. */
+  canUpdate: boolean;
+  handleUpdate: () => void;
+  /** It isn't known yet what the message is to the calendar: nothing to press before that. */
+  isChecking: boolean;
+  tUpdate: Translate;
   t: Translate;
   tForward: Translate;
   tRouting: Translate;
@@ -325,15 +376,31 @@ export function renderInvitationActions({
     <>
     {/* Actions */}
     {showActionsRow && (
-      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 pt-0.5">
+      {(canUpdate || canRespond || isChecking) && (
+      // Hidden while checking, and the plain ones after them: an update that comes first would push them away under the pointer.
+      <div className={cn("flex flex-wrap items-center gap-1.5", isChecking && "relative invisible")}>
+      {isChecking && (
+        <span role="status" className="absolute inset-y-0 start-0 inline-flex items-center gap-2 whitespace-nowrap text-xs text-muted-foreground appears-late">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          {tUpdate('checking')}
+        </span>
+      )}
+      {canUpdate && (
+        <Button size="sm" onClick={handleUpdate} disabled={isProcessing || isChecking} data-testid="invitation-update">
+          {tUpdate('update_event')}
+        </Button>
+      )}
       {canRespond && (
         <>
           {RSVP_CHOICES.map(({ status, icon: Icon, label, chosen, offered }) => (
             <button
               key={status}
               onClick={() => handleRsvp(status)}
-              disabled={isProcessing}
+              disabled={isProcessing || isChecking}
               aria-pressed={currentRsvp === status}
+              data-button="outline"
+              data-button-size="sm"
               className={cn(
                 "inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors min-h-[36px] disabled:opacity-50 border",
                 currentRsvp === status ? chosen : offered,
@@ -346,10 +413,13 @@ export function renderInvitationActions({
           {isSeries && (
             <span className="text-xs text-muted-foreground" data-testid="invitation-answers-series">{tSeries('answers_series')}</span>
           )}
-          <div className="w-px h-5 bg-border mx-1" />
         </>
       )}
+      </div>
+      )}
 
+      {/* The plain ones go to the next line together, their words in line with the first button. */}
+      <div className={cn("flex flex-wrap items-center gap-1.5 -ms-3", isChecking && "invisible")}>
       {supportsCalendar && !existingEvent && allowsImport && !isResponseOnly && !isCancellation && (
         <>
           <ReaderNoticeAction
@@ -374,16 +444,15 @@ export function renderInvitationActions({
               setShowCalendarPicker(true);
             }}
             disabled={isProcessing}
+            aria-haspopup={calendars.length > 1 ? 'dialog' : undefined}
+            aria-expanded={calendars.length > 1 ? showCalendarPicker : undefined}
           >
             {t('add_to_calendar')}
             {calendars.length > 1 && <ChevronDown className="w-3 h-3" />}
           </ReaderNoticeAction>
 
           {showCalendarPicker && calendars.length > 1 && pickerPosition && typeof document !== 'undefined' && createPortal(
-            <div
-              className="fixed w-52 bg-background rounded-lg shadow-lg border border-border z-50 py-1"
-              style={{ top: pickerPosition.top, left: pickerPosition.left, right: pickerPosition.right }}
-            >
+            <CalendarPickerPanel place={pickerPosition} triggerRef={pickerTriggerRef} onClose={() => setShowCalendarPicker(false)}>
               <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
                 {t('select_calendar')}
               </div>
@@ -403,7 +472,7 @@ export function renderInvitationActions({
                   <span className="truncate text-foreground">{shownName.calendar(cal)}</span>
                 </button>
               ))}
-            </div>,
+            </CalendarPickerPanel>,
             document.body,
           )}
         </>
@@ -431,6 +500,10 @@ export function renderInvitationActions({
         </ReaderNoticeAction>
       )}
 
+      {checkAnswerAgain && (
+        <ReaderNoticeAction onClick={checkAnswerAgain}>{tUpdate('check_again')}</ReaderNoticeAction>
+      )}
+
       {canForward && (
         <ReaderNoticeAction onClick={() => onForward?.()} data-testid="invitation-forward">
           {tForward('menu')}
@@ -445,7 +518,7 @@ export function renderInvitationActions({
       )}
 
       {!supportsCalendar && (
-        <span className="text-xs text-muted-foreground italic" data-invitation-other-account={otherLogin ? '' : undefined}>
+        <span className="ps-3 text-xs text-muted-foreground italic" data-invitation-other-account={otherLogin ? '' : undefined}>
           {otherLogin ? tRouting('invitation_other_account') : t('no_calendar')}
         </span>
       )}
@@ -453,6 +526,7 @@ export function renderInvitationActions({
       {isProcessing && (
         <Loader2 className="w-4 h-4 animate-spin text-muted-foreground ms-auto" />
       )}
+      </div>
     </div>
     )}
     </>

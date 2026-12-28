@@ -64,5 +64,4 @@ export function useLoginFeedback(page: LoginConfig & LoginServerState & LoginFor
       }
     }
   }, [serverUrl, setSavedUsernames]);
-  return {  };
 }

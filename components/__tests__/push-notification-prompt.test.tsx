@@ -4,6 +4,8 @@ import { PUSH_NOTIFICATION_PROMPT_DELAY_MS, PushNotificationPrompt } from "../pu
 import { PWA_INSTALL_PROMPT_VISIBILITY_EVENT } from "../pwa-install-prompt";
 import { jmapSetError } from "@/lib/jmap/core/errors";
 import { setNoThirdPartyTraffic } from "@/lib/third-party-mode";
+import { EdgeDrawer } from "@/components/layout/edge-drawer";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useUIStore } from "@/stores/ui-store";
 
 const mocks = vi.hoisted(() => ({
@@ -91,7 +93,6 @@ vi.mock("@/hooks/use-device-policy", () => ({
 }));
 
 vi.mock("@/lib/web-push", () => ({
-  DEFAULT_RELAY_BASE_URL: "https://notifications.relay.bulwarkmail.org",
   enableWebPush: mocks.enableWebPush,
   isWebPushSupported: () => mocks.supported,
   isWebPushEnabled: mocks.isWebPushEnabled,
@@ -333,21 +334,6 @@ describe("PushNotificationPrompt", () => {
     ]);
   });
 
-  it("re-syncs an existing registration in the background on mount", async () => {
-    mocks.enabled = true;
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
-
-    expect(mocks.resyncWebPush).toHaveBeenCalledTimes(1);
-    expect(mocks.resyncWebPush).toHaveBeenCalledWith(
-      expect.objectContaining({
-        relayBaseUrl: "https://notifications.relay.bulwarkmail.org",
-      }),
-    );
-    // Only the explicit Enable button may start the interactive flow.
-    expect(mocks.enableWebPush).not.toHaveBeenCalled();
-  });
-
   it("renews push for every connected login, not only the active one", async () => {
     // Push for bob was enabled from the all-accounts panel; he never becomes
     // the active account, so only this background pass keeps his
@@ -369,6 +355,8 @@ describe("PushNotificationPrompt", () => {
       accountLabel: "bob@example.com",
       relayBaseUrl: "https://notifications.relay.bulwarkmail.org",
     });
+    // Only the explicit Enable button may start the interactive flow.
+    expect(mocks.enableWebPush).not.toHaveBeenCalled();
   });
 
   it("renews the other logins again when the tab returns to the foreground", async () => {
@@ -535,6 +523,26 @@ describe("PushNotificationPrompt", () => {
     expect(screen.queryByText("title")).not.toBeInTheDocument();
 
     act(() => useUIStore.getState().endComposing());
+    expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it("waits while a form or a preview has its buttons there", async () => {
+    const Form = () => { useCornerInUse(); return null; };
+    const { rerender } = render(<PushNotificationPrompt />);
+    await advancePromptDelay();
+    expect(screen.getByText("title")).toBeInTheDocument();
+
+    rerender(<><PushNotificationPrompt /><Form /></>);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("waits while a drawer is open", async () => {
+    const page = (open: boolean) => <><PushNotificationPrompt /><EdgeDrawer open={open} onClose={() => {}}><button type="button">Inbox</button></EdgeDrawer></>;
+    const { rerender } = render(page(true));
+    await advancePromptDelay();
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+
+    rerender(page(false));
     expect(screen.getByText("title")).toBeInTheDocument();
   });
 

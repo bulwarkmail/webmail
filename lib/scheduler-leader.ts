@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, replicaId } from '@/lib/shared-store';
 import { onSharedChange, storeLostItsData } from '@/lib/shared-store/changes';
@@ -41,14 +42,7 @@ interface LeaderGlobals {
 
 const KEY = Symbol.for('bulwark.schedulerLeader');
 
-function globals(): LeaderGlobals {
-  const g = globalThis as typeof globalThis & { [KEY]?: LeaderGlobals };
-  return (g[KEY] ??= { jobs: [], started: new Set(), leading: false });
-}
-
-function message(error: unknown): string {
-  return errorMessage(error);
-}
+const globals = () => processState<LeaderGlobals>(KEY, () => ({ jobs: [], started: new Set(), leading: false }));
 
 /** True while this process runs the background jobs. */
 export function isSchedulerLeader(): boolean {
@@ -64,7 +58,7 @@ async function startJobs(g: LeaderGlobals): Promise<void> {
       if (g.leading) g.started.add(job.name);
       else await job.stop();
     } catch (error) {
-      logger.warn('scheduler: could not start a job; retrying', { job: job.name, error: message(error) });
+      logger.warn('scheduler: could not start a job; retrying', { job: job.name, error: errorMessage(error) });
     }
   }
 }
@@ -75,7 +69,7 @@ async function stopJobs(g: LeaderGlobals): Promise<void> {
     try {
       await job.stop();
     } catch (error) {
-      logger.warn('scheduler: could not stop a job', { job: job.name, error: message(error) });
+      logger.warn('scheduler: could not stop a job', { job: job.name, error: errorMessage(error) });
     }
   }
 }
@@ -113,7 +107,7 @@ export async function tryLead(): Promise<boolean> {
         holds = await getStore().leases.acquire(LEADER_LEASE, replicaId(), LEADER_TTL_MS);
       } catch (error) {
         holds = false;
-        reason = `could not reach the shared store: ${message(error)}`;
+        reason = `could not reach the shared store: ${errorMessage(error)}`;
       }
     }
     if (holds && !g.leading) await becomeLeader(g);

@@ -1,9 +1,9 @@
 import { isArchiveActionEnabled } from '@/lib/archive-gate';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
-import { useEmailStore } from '@/stores/email-store';
 import { type EmailRestoreBatch } from '@/stores/email/types';
 import { useSettingsStore } from '@/stores/settings-store';
+import type { StoreGet } from '@/stores/email/types';
 
 /**
  * "Archive after replying": the message a reply or forward answered, bound
@@ -49,7 +49,7 @@ export function planArchiveAfterReply(opts: {
  * null when nothing was archived.
  */
 export async function runArchiveAfterReply(
-  plan: ArchiveAfterReply,
+  get: StoreGet, plan: ArchiveAfterReply,
   activeClient: IJMAPClient | null | undefined,
 ): Promise<EmailRestoreBatch[] | null> {
   if (!isArchiveActionEnabled()) return null;
@@ -68,7 +68,7 @@ export async function runArchiveAfterReply(
     keywords: { ...(m.keywords as Record<string, boolean> | undefined) },
     receivedAt: m.receivedAt as string,
   })) as unknown as Email[];
-  const archived = await useEmailStore.getState().batchArchive(activeClient ?? client, {
+  const archived = await get().batchArchive(activeClient ?? client, {
     emailIds: emails.map(e => e.id),
     client,
     emails,

@@ -19,6 +19,7 @@ import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
+import { blockInputClass, labelClass } from '@/components/admin/config-items';
 
 type Announcement = OrganisationPolicy['announcement'];
 const KEYS = ['id', 'severity', 'text', 'fallbackLocale', 'startsAt', 'endsAt', 'dismissible'] as const;
@@ -47,11 +48,6 @@ const SEVERITY: Record<AnnouncementSeverity, { labelKey: string; hintKey: string
   warning: { labelKey: 'severity_warning', hintKey: 'severity_warning_hint', icon: AlertTriangle, className: 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200' },
   critical: { labelKey: 'severity_critical', hintKey: 'severity_critical_hint', icon: AlertCircle, className: 'bg-destructive/10 border-destructive/30 text-destructive' },
 };
-
-const inputClass =
-  'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
-  'placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring';
-const labelClass = 'mb-1 block text-xs font-medium text-foreground';
 
 /** ISO time to the value of a datetime-local input, in this browser's zone. */
 export function toLocalInput(iso: string): string {
@@ -126,7 +122,7 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
   /** A new announcement (or a copy of Everyone's for a scope) gets a new id: dismissals don't carry over. */
   const create = (copyFrom?: Announcement) => {
     const base: Announcement = copyFrom
-      ? JSON.parse(JSON.stringify(copyFrom)) as Announcement
+      ? structuredClone(copyFrom)
       : { ...DEFAULT_ORGANISATION_POLICY.announcement, text: { en: '' } };
     setAll({ ...base, id: generateUUID().replace(/-/g, '').slice(0, 12) });
     setShown(Object.keys(base.text)[0] ?? 'en');
@@ -225,7 +221,7 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
                 rows={3}
                 dir="auto"
                 maxLength={MAX_TEXT}
-                className={inputClass}
+                className={blockInputClass}
                 value={announcement.text[current] ?? ''}
                 onChange={(e) => setText(current, e.target.value)}
               />

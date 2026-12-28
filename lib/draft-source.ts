@@ -80,7 +80,8 @@ export function listRowSource(
  * The identity to reopen a draft with (findDraftIdentityId), taken from the
  * identities of the login the draft lives in first: two logins can share an
  * address - the same user on two servers - and the other one's identity
- * would move the draft to its server on the first save.
+ * would move the draft to its server on the first save. So while the login's
+ * own identities aren't there yet, there is none.
  */
 export function findDraftIdentityIdForLogin(
   identities: Identity[],
@@ -91,6 +92,7 @@ export function findDraftIdentityIdForLogin(
     const ofLogin = identities.filter((identity) => stripCrossAccountIdentityPrefix(identity.id).localAccountId === localAccountId);
     const match = findDraftIdentityId(ofLogin, from);
     if (match) return match;
+    if (ofLogin.length === 0 && identities.some((identity) => stripCrossAccountIdentityPrefix(identity.id).localAccountId)) return null;
   }
   return findDraftIdentityId(identities, from);
 }

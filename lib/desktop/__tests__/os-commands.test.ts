@@ -134,13 +134,6 @@ describe('launches', () => {
     expect(notifyFailed).not.toHaveBeenCalled();
   });
 
-  it('a file dropped on the icon becomes an attachment on a new draft', async () => {
-    const { takeHandoff } = await import('@/lib/launch-handoff');
-    await run({ type: 'files', reason: 'attach', failed: [], files: [{ name: 'report.pdf', data: text('pdf') }] });
-    const draft = takeHandoff('compose');
-    expect(draft?.files.map((file) => file.name)).toEqual(['report.pdf']);
-  });
-
   it('several files sent to the app go on one draft, without a question', async () => {
     const { takeHandoff } = await import('@/lib/launch-handoff');
     await run({ type: 'files', reason: 'attach', failed: [], files: [{ name: 'a.pdf', data: text('a') }, { name: 'b.png', data: text('b') }] });
@@ -184,7 +177,7 @@ describe('launches', () => {
       expect(uploadBlob).toHaveBeenCalledWith(expect.objectContaining({ name: 'letter.eml' }), { noHold: true });
       const [url, options] = open.mock.calls[0];
       expect(url).toBe('/popout/message/_?blob=blob-1&name=letter.eml&account=alice%40one');
-      expect(options).toMatchObject({ name: 'bulwark-message-file-blob_1' });
+      expect(options).toMatchObject({ name: 'bulwark-message-file-blob_1-alice_one' });
       expect(focus).not.toHaveBeenCalled();
       expect(takeHandoff('eml')).toBeNull();
     });

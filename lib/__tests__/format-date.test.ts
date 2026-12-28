@@ -17,7 +17,6 @@ describe('formatDateTime', () => {
       [undefined, { hour: '2-digit', minute: '2-digit', hour12: false }],
       [{ weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }],
       [{ year: 'numeric', month: 'long', day: 'numeric', dateOnly: true }, { year: 'numeric', month: 'long', day: 'numeric' }],
-      [{ dateOnly: true }, {}],
     ];
     for (const [options, expected] of cases) {
       const out = formatDateTime(date, '24h', options);

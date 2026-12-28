@@ -9,6 +9,8 @@
 // The optional third part (original message/headers) is omitted; RFC 8098 §3.1
 // permits a two-part report.
 
+import { bytesToBase64 } from "@/lib/base64url";
+
 export interface MdnOptions {
   /** Address that requested the receipt (Disposition-Notification-To) — the MDN recipient. */
   to: string;
@@ -46,17 +48,9 @@ export function rfc5322Date(d: Date = new Date()): string {
     `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} +0000`;
 }
 
-/** UTF-8 string -> base64, without the deprecated unescape(). */
-function utf8ToBase64(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary);
-}
-
 /** UTF-8 base64 body, wrapped at 76 chars per RFC 2045. */
 export function base64Body(text: string): string {
-  return (utf8ToBase64(text).match(/.{1,76}/g) || []).join("\r\n");
+  return (bytesToBase64(new TextEncoder().encode(text)).match(/.{1,76}/g) || []).join("\r\n");
 }
 
 /**
@@ -83,13 +77,37 @@ export function headerAtom(value: string): string {
 }
 
 /**
+ * RFC 2047 encoded words for `text`, one per folded line. Each holds at most
+ * 45 bytes (60 base64 characters), split between characters, so none is
+ * longer than the 75 characters the standard allows.
+ */
+export function encodedWords(text: string): string {
+  const encoder = new TextEncoder();
+  const words: string[] = [];
+  let chunk = "";
+  let bytes = 0;
+  for (const ch of text) {
+    const size = encoder.encode(ch).length;
+    if (bytes + size > 45) {
+      words.push(chunk);
+      chunk = "";
+      bytes = 0;
+    }
+    chunk += ch;
+    bytes += size;
+  }
+  if (chunk) words.push(chunk);
+  return words.map((word) => `=?UTF-8?B?${bytesToBase64(new TextEncoder().encode(word))}?=`).join("\r\n ");
+}
+
+/**
  * Header value safe to place after "Name: ". Control characters are stripped
  * first; the result is RFC 2047-encoded when it contains non-ASCII.
  */
 export function encodeHeaderWord(value: string): string {
   const clean = stripHeaderControls(value);
   if (!/[^\x20-\x7E]/.test(clean)) return clean;
-  return `=?UTF-8?B?${utf8ToBase64(clean)}?=`;
+  return encodedWords(clean);
 }
 
 /** Display-name for a mailbox: encoded-word if non-ASCII, quoted if it uses specials. */

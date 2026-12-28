@@ -13,7 +13,7 @@ import { JmapClient } from './helpers/jmap';
 import {
   A, B, C, HA, HA_USERS, SPREAD_MS,
   adminClient, client, compose, eventually, forgetAdminSession, json, pluginZip,
-  requireHaEnv, signIn, template, testIp, uniq, valkey, vm, waitReady,
+  requireHaEnv, signIn, template, testIp, uniq, valkey, vm, vmAsync, waitReady,
 } from './helpers/ha';
 
 // One worker runs them in file order (playwright.integration.config.ts); not
@@ -138,9 +138,7 @@ test('a rolling restart of all three keeps a user reading and sending mail', asy
   };
   try {
     for (const name of ['ha-1', 'ha-2', 'ha-3']) {
-      const restart = Promise.resolve().then(() => vm(`docker restart -t 15 ${name}`));
-      await work(`during ${name}`);
-      await restart;
+      await Promise.all([vmAsync(`docker restart -t 15 ${name}`), work(`during ${name}`)]);
       await waitReady(HA.replicas);
       await work(`after ${name}`);
     }
@@ -227,7 +225,6 @@ test('an existing single instance moves onto the store with everything, and impo
   await eventually(async () => valkey('PING') === 'PONG', 60_000, 1000);
   compose('--profile import up -d ha-migrate');
   await waitReady([HA.migrate]);
-  const keys1 = valkey('DBSIZE');
   // 3. The other replicas join and serve all of it; their own dirs are empty.
   compose(`up -d ${REPLICAS}`);
   await waitReady(HA.replicas);
@@ -254,7 +251,6 @@ test('an existing single instance moves onto the store with everything, and impo
   compose('--profile import restart ha-migrate');
   await waitReady([HA.migrate]);
   expect(dump()).toBe(before);
-  console.log(`[ha] store keys after import: ${keys1}`);
 
   // Leave the rig as three replicas.
   compose('--profile import stop ha-migrate');

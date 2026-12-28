@@ -26,6 +26,28 @@ describe('contactToWire', () => {
     });
   });
 
+  it('changes only the link the flat field shows and keeps the others with their details', () => {
+    const stored = contactFromWire({
+      id: 'c1', addressBookIds: {},
+      calendars: {
+        k1: { kind: 'calendar', uri: 'https://x.test/work', contexts: { work: true }, mediaType: 'text/calendar' },
+        k2: { kind: 'calendar', uri: 'https://x.test/home', contexts: { private: true } },
+        k3: { kind: 'freeBusy', uri: 'https://x.test/fb' },
+      },
+      schedulingAddresses: { s1: { uri: 'mailto:a@x.test', contexts: { work: true } }, s2: { uri: 'mailto:b@x.test' } },
+      directories: { d1: { kind: 'entry', uri: 'https://x.test/card.vcf' } },
+    } as ContactCard);
+    const moved = contactToWire(stored, 'create');
+    expect(moved.calendars).toEqual(stored.calendars);
+    expect(moved.schedulingAddresses).toEqual(stored.schedulingAddresses);
+    expect(moved.directories).toEqual(stored.directories);
+
+    const { k2, k3, k1 } = stored.calendars!;
+    expect(contactToWire({ calendars: stored.calendars, calendarUri: 'https://x.test/new', freeBusyUri: undefined }, 'update').calendars)
+      .toEqual({ k1: { ...k1, uri: 'https://x.test/new' }, k2 });
+    expect(contactToWire({ calendars: { k3 }, calendarUri: undefined, freeBusyUri: undefined }, 'update').calendars).toBeNull();
+  });
+
   it('sends null for cleared fields on update, but omits them on create', () => {
     const cleared: Partial<ContactCard> = { nicknames: undefined, calendarUri: undefined, schedulingUri: undefined };
     expect(contactToWire(cleared, 'update')).toEqual({ nicknames: null, calendars: null, schedulingAddresses: null });

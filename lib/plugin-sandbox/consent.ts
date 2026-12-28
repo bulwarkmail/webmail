@@ -6,6 +6,8 @@
 // `plugin.grantedPermissions` so future enables don't re-prompt.
 
 import type { Permission } from '../plugin-types';
+import { generateUUID } from '../uuid';
+import { createListeners } from '../listeners';
 
 export interface ConsentRequest {
   id: string;
@@ -17,32 +19,23 @@ export interface ConsentRequest {
   apiPostPaths?: string[];
   /** An update to this version asks for these on top of what the user allowed before. */
   updatedTo?: string;
-  resolve: (granted: boolean) => void;
+  resolve: (granted: boolean | null) => void;
 }
 
 const queue: ConsentRequest[] = [];
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
-function notify(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
-
-function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
+/** Resolves to the user's answer, or null when the question was closed without one (cancelConsents): a no, but not one to remember. */
 export function requestConsent(
   pluginId: string,
   pluginName: string,
   permissions: Permission[],
   targets: { httpOrigins?: string[]; apiPostPaths?: string[] } = {},
   opts: { updatedTo?: string } = {},
-): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    queue.push({ id: uid(), pluginId, pluginName, permissions, ...targets, ...(opts.updatedTo ? { updatedTo: opts.updatedTo } : {}), resolve });
-    notify();
+): Promise<boolean | null> {
+  return new Promise<boolean | null>((resolve) => {
+    queue.push({ id: generateUUID(), pluginId, pluginName, permissions, ...targets, ...(opts.updatedTo ? { updatedTo: opts.updatedTo } : {}), resolve });
+    listeners.notify();
   });
 }
 
@@ -54,10 +47,17 @@ export function resolveHead(granted: boolean): void {
   const entry = queue.shift();
   if (!entry) return;
   try { entry.resolve(granted); } catch { /* ignore */ }
-  notify();
+  listeners.notify();
 }
 
-export function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+/** Close every question unanswered: the account it was asked in is no longer the active one. */
+export function cancelConsents(): void {
+  const open = queue.splice(0);
+  if (open.length === 0) return;
+  for (const entry of open) {
+    try { entry.resolve(null); } catch { /* ignore */ }
+  }
+  listeners.notify();
 }
+
+export const subscribe = listeners.subscribe;

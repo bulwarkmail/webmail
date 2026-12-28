@@ -53,12 +53,11 @@ export interface LoginSkeletonProps {
    * a signed-in page drawing the card for a signed-out visitor doesn't.
    */
   accessibilityButton?: boolean;
-  className?: string;
 }
 
-export function LoginSkeleton({ label, accessibilityButton = false, className }: LoginSkeletonProps) {
+export function LoginSkeleton({ label, accessibilityButton = false }: LoginSkeletonProps) {
   return (
-    <SkeletonRegion surface="login" label={label} className={className}>
+    <SkeletonRegion surface="login" label={label}>
       <LoginFrame
         before={
           <>
@@ -129,12 +128,12 @@ export function LoginSkeleton({ label, accessibilityButton = false, className }:
  * button. The page itself renders in full on the server; this is for
  * the places that draw a page by its surface.
  */
-export function AdminLoginSkeleton({ label, className }: LoginSkeletonProps) {
+export function AdminLoginSkeleton({ label }: LoginSkeletonProps) {
   return (
     <SkeletonRegion
       surface="admin-login"
       label={label}
-      className={cn("min-h-screen flex items-center justify-center bg-background px-4", className)}
+      className="min-h-screen flex items-center justify-center bg-background px-4"
     >
       <div aria-hidden="true" className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">

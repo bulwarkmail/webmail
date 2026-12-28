@@ -10,13 +10,8 @@ import type { EventForm } from "./event-modal";
 
 /** "1 hr 30 min", "1 Std. 30 Min.": the language's own short units (pim-p2-19). */
 function formatDurationDisplay(minutes: number, locale: string): string {
-  const unit = (value: number, name: "hour" | "minute") => {
-    try {
-      return new Intl.NumberFormat(locale, { style: "unit", unit: name, unitDisplay: "short" }).format(value);
-    } catch {
-      return `${value}${name === "hour" ? "h" : "min"}`;
-    }
-  };
+  const unit = (value: number, name: "hour" | "minute") =>
+    new Intl.NumberFormat(locale, { style: "unit", unit: name, unitDisplay: "short" }).format(value);
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   if (h === 0) return unit(m, "minute");

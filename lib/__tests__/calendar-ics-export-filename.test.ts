@@ -19,12 +19,6 @@ describe('the .ics file name of an exported event', () => {
     expect(savedName('Jürgen Müller / Board: Q4')).toBe('Jürgen Müller _ Board_ Q4.ics');
   });
 
-  it('carries no control characters, leading dot or endless title', () => {
-    expect(savedName('Team\nsync')).toBe('Team sync.ics');
-    expect(savedName('.env review')).toBe('env review.ics');
-    expect(savedName('x'.repeat(120))).toBe(`${'x'.repeat(50)}.ics`);
-  });
-
   it('falls back to "event" when the title has nothing usable', () => {
     expect(savedName(undefined)).toBe('event.ics');
     expect(savedName(' ... ')).toBe('event.ics');

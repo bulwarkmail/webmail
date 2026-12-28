@@ -21,10 +21,7 @@ vi.mock('@/components/identity/sub-address-helper', () => ({ SubAddressHelper: (
 vi.mock('@/components/templates/template-picker', () => ({ TemplatePicker: () => null }));
 vi.mock('@/components/templates/template-form', () => ({ TemplateForm: () => null }));
 vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () => null }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
-  useProMultiAccountIdentities: () => ({ enabled: false, groups: [], allIdentities: [] }),
-  stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }),
-}));
+vi.mock('@/hooks/use-pro-multi-account-identities', async () => (await import('./helpers/composer-mocks')).oneLogin());
 
 const resources = vi.hoisted(() => ({ files: new Map<string, File>(), progress: new Set<string>() }));
 vi.mock('@/lib/plugin-storage', async original => ({
@@ -107,7 +104,6 @@ afterEach(async () => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.clearAllTimers(); vi.useRealTimers();
 });
 
-type Control = 'toolbar';
 async function openComposer(strict = false) {
   const closed = vi.fn();
   let reopen!: () => void;
@@ -135,8 +131,8 @@ async function openComposer(strict = false) {
       fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files } }); await advance();
     },
     // The bin asks nothing (compose-p2-10).
-    discard: (control: Control) => {
-      fireEvent.click(screen.getByTestId(control === 'toolbar' ? 'composer-discard' : 'composer-close'));
+    discard: () => {
+      fireEvent.click(screen.getByTestId('composer-discard'));
       expect(screen.queryByRole('alertdialog')).toBeNull();
     },
     reopen: async () => { act(() => reopen()); await advance(); },
@@ -149,12 +145,56 @@ function expectNewComposer() {
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.queryByText('A.txt')).toBeNull(); expect(screen.queryByText('C.txt')).toBeNull();
 }
+describe('a browser that keeps no copy of the file for plugins', () => {
+  it('uploads the file itself', async () => {
+    // WebKit in a private window.
+    vi.spyOn(fileStorage, 'saveFile').mockRejectedValue(new DOMException('Error preparing Blob/File data', 'UnknownError'));
+    const c = await openComposer();
+    const picked = file('A.txt');
+    await c.add(picked);
+    expect(UploadXHR.instances.map(xhr => xhr.body)).toEqual([picked]);
+    await complete(0);
+    expect(screen.getByText('A.txt')).toBeVisible();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(useToastStore.getState().toasts.filter(t => t.type === 'error')).toEqual([]);
+  });
+
+  it('refuses the file when a plugin has a say in it', async () => {
+    vi.spyOn(fileStorage, 'saveFile').mockRejectedValue(new DOMException('Error preparing Blob/File data', 'UnknownError'));
+    const plugin = emailHooks.onBeforeBlobUpload.register('scanner', async (id: unknown) => id);
+    try {
+      const c = await openComposer();
+      await c.add(file('A.txt'));
+      expect(UploadXHR.instances).toHaveLength(0);
+      expect(useToastStore.getState().toasts.some(t => t.type === 'error' && t.title.includes('A.txt'))).toBe(true);
+    } finally {
+      plugin.dispose();
+    }
+  });
+});
+
+describe('leaving mail with a file still on its way up', () => {
+  it('names the file the draft is saved without, also when the text was saved already', async () => {
+    const saved: ComposerDraftData = { to: 'recipient@example.test', cc: '', bcc: '', subject: 'Subject', body: 'Text',
+      showCc: false, showBcc: false, selectedIdentityId: 'me', subAddressTag: '', mode: 'compose', draftId: 'saved', plainTextMode: true };
+    const view = render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+      <EmailComposer initialData={saved} onSaveState={() => {}} hostGone={() => true} />
+    </NextIntlClientProvider>);
+    await advance();
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file('A.txt'), file('B.txt')] } });
+    await advance();
+    view.unmount(); await advance();
+    const errors = useToastStore.getState().toasts.filter(t => t.type === 'error').map(t => t.title);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('A.txt, B.txt');
+  });
+});
+
 // The X no longer asks Save or Discard: it saves (composer-save-pending-attachments).
 // Discard is the toolbar's.
-const modes = (['toolbar'] as const).flatMap(control => [false, true].map(strict => ({ control, strict })));
 
 describe('explicit Discard with pending attachment uploads', () => {
-  describe.each(modes)('$control control, Strict Mode=$strict', ({ control, strict }) => {
+  describe.each([false, true])('Strict Mode=%s', strict => {
     it.each(['success', 'network', 'HTTP rejection', 'timeout'] as const)('ignores late %s, cancels A/C and preserves B', async terminal => {
       const uploaded = vi.spyOn(emailHooks.onAfterAttachmentUpload, 'emit');
       const upload = vi.spyOn(client, 'uploadBlob');
@@ -168,7 +208,7 @@ describe('explicit Discard with pending attachment uploads', () => {
       void upload.mock.results[0].value.then(settled, settled);
       expect([...resources.files.values()].map(f => f.name)).toEqual(['A.txt']);
       expect(resources.progress.size).toBe(1);
-      c.discard(control); await advance();
+      c.discard(); await advance();
       await c.reopen(); await c.add(file('B.txt')); await complete(1);
       expectNewComposer();
 
@@ -224,7 +264,7 @@ describe('explicit Discard with pending attachment uploads', () => {
     await c.add(file('A.txt'), file('C.txt'));
     if (method === 'deleteFile') await complete(0);
     expect(entered).toHaveBeenCalledOnce();
-    c.discard('toolbar'); await advance();
+    c.discard(); await advance();
     await c.reopen();
     await act(async () => { gate.resolve(); }); await advance();
     await c.add(file('B.txt')); await complete(UploadXHR.instances.findIndex(xhr => xhr.body?.name === 'B.txt'));

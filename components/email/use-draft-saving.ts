@@ -1,12 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { emailStoreIfCreated } from '@/stores/email/store-handle';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import { registerComposeFlush, registerComposeSnapshot } from '@/lib/compose-flush-registry';
-import { noteOpenDraft } from '@/lib/desktop/window-restore';
+import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { noteOpenDraft, type OpenDraft } from '@/lib/desktop/window-restore';
+import { loginIsHere } from '@/lib/login-client';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { noteDraftReplacedElsewhere } from '@/lib/offline/queue';
 import { draftSaved } from '@/lib/plugin-composer-hooks';
@@ -14,8 +17,11 @@ import { emailHooks } from '@/lib/plugin-hooks';
 import { debug } from '@/lib/debug';
 import { announce as announceStatus } from '@/lib/announce';
 import { unnamedAttachmentName } from '@/lib/attachment-name';
+import { keepRescuedDraft } from '@/lib/popout/rescued-drafts';
+import { holdDraft } from '@/lib/tab-claim';
 import { generateUUID } from '@/lib/uuid';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
+import { toast } from '@/stores/toast-store';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 import { appendPlainTextSignature } from '@/lib/signature-utils';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -79,6 +85,8 @@ interface Session {
   effectiveSessionKey: string;
   ownWindow: EmailComposerProps['ownWindow'];
   onSaveState: EmailComposerProps['onSaveState'];
+  hostGone: EmailComposerProps['hostGone'];
+  onOpenDraft: EmailComposerProps['onOpenDraft'];
   initialData: EmailComposerProps['initialData'];
   explicitCloseRef: RefObject<boolean>;
   hasEditsRef: RefObject<boolean>;
@@ -89,6 +97,10 @@ interface Session {
   snapshotStateRef: RefObject<() => ComposerDraftData>;
   changeVersionRef: RefObject<number>;
   savedVersionRef: RefObject<number>;
+  attachmentsRef: RefObject<ComposerAttachment[]>;
+  onClose: EmailComposerProps['onClose'];
+  /** The login the composer was opened in. */
+  login: string | null;
 }
 
 export function useDraftSession(version: Version, session: Session) {
@@ -97,26 +109,121 @@ export function useDraftSession(version: Version, session: Session) {
     saveFailedRef, saveDraftRef, rescueRequestRef, isSendingRef,
   } = version;
   const {
-    effectiveSessionKey, ownWindow, onSaveState, initialData, explicitCloseRef, hasEditsRef,
+    effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
+    attachmentsRef, onClose, login,
   } = session;
+  const t = useTranslations('email_composer');
+  // Saves what the server doesn't have yet, with the same save the close and
+  // send paths use, and says whether there was anything to save. A send in
+  // flight goes first: a message that went out needs no draft. Throws when the
+  // server refused.
+  const saveUnsaved = useCallback(async (): Promise<boolean> => {
+    while (isSendingRef.current) await new Promise((resolve) => setTimeout(resolve, SEND_WAIT_POLL_MS));
+    if (sentRef.current || uneditedRef.current) return false;
+    const unsaved = changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current;
+    if (!unsaved) return false;
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+    // Typing goes on while a save runs: until the server has the newest text. The caller
+    // limits how long that may take.
+    for (;;) {
+      const before = savedVersionRef.current;
+      await saveDraftRef.current();
+      if (saveFailedRef.current) throw new Error('The draft was not saved');
+      // Nothing newer, or nothing worth a draft.
+      if (changeVersionRef.current === savedVersionRef.current) return true;
+      if (savedVersionRef.current === before) return false;
+    }
+  }, [
+    changeVersionRef, isSendingRef, saveDraftRef, saveFailedRef, savedVersionRef, saveTimeoutRef, sentRef, uneditedRef,
+  ]);
+
+  // The page that holds this composer goes with it (another app, another
+  // page): the draft is saved on the way out, as closing it does. One that
+  // can't be saved waits for the mail page, and for its login should that be gone.
+  const saveOnLeaving = async () => {
+    if (!useAuthStore.getState().isAuthenticated || isAppLockedNow()) return;
+    // The draft goes without the files still on their way up, so it says which.
+    const missing = uneditedRef.current ? [] : attachmentsRef.current.filter((att) => att.uploading);
+    for (const att of missing) att.abortController?.abort();
+    if (missing.length > 0) toast.error(t('upload_failed', { filename: missing.map((att) => att.name).join(', ') }));
+    try {
+      if (await saveUnsaved()) toast.success(t('draft_saved'));
+    } catch {
+      const state = snapshotStateRef.current();
+      const auth = useAuthStore.getState();
+      if (!auth.isAuthenticated || isAppLockedNow()) return;
+      keepRescuedDraft(state);
+      toast.error(t('save_failed'));
+    }
+  };
+  // The composer's own login was signed out, removed or refused: the message is
+  // no other login's. It closes, and what the server doesn't have waits under
+  // "Continue draft" until that login is back. A window of its own is closed by
+  // its shell. An empty account list says nothing (demo mode has none).
+  const ownLoginGone = () => !!login && !ownWindow && useAuthStore.getState().isAuthenticated
+    && useAccountStore.getState().accounts.length > 0 && !loginIsHere(login);
+  const giveBackRef = useRef<() => boolean>(() => false);
+  giveBackRef.current = () => {
+    if (explicitCloseRef.current || sentRef.current || !ownLoginGone()) return false;
+    explicitCloseRef.current = true;
+    const waiting = rescueRequestRef.current()?.state;
+    if (waiting?.unsaved) keepRescuedDraft(waiting);
+    onClose?.();
+    return true;
+  };
+  // The composer draws again with every change of the account list.
+  const loginGone = ownLoginGone();
+  useEffect(() => { if (loginGone) giveBackRef.current(); }, [loginGone]);
+  const goneRef = useRef(false);
+  const leavingRef = useRef<Promise<void> | null>(null);
   // Keep the latest edits or a newly assigned draft id in the host's
-  // memory across a remount. The unmount itself makes no server request.
+  // memory across a remount. Without a host left to keep them, save them.
   const handOffOnUnmount = () => {
-    if (explicitCloseRef.current) return;
+    goneRef.current = true;
+    // Its login went with it, such as with its tab.
+    if (explicitCloseRef.current || giveBackRef.current()) return;
     if (onSaveState && (hasEditsRef.current || uneditedRef.current || draftIdRef.current !== (initialData?.draftId ?? null))) {
       onSaveState(snapshotStateRef.current());
     }
+    if (hostGone?.()) leavingRef.current = saveOnLeaving();
   };
   // The host and the opening draft belong to this mount. Read edits at teardown.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => handOffOnUnmount, []);
+  useEffect(() => {
+    goneRef.current = false;
+    return handOffOnUnmount;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A composer that comes back with the app: a draft it opened on counts from the start.
   // Gone with the composer: sent, discarded or closed.
+  const onOpenDraftRef = useRef(onOpenDraft);
+  onOpenDraftRef.current = onOpenDraft;
+  // Each draft comes back in one place: with the host that asked for it, else with the app.
+  // And no other window opens it meanwhile (lib/tab-claim.ts).
+  const heldRef = useRef<{ key: string; release: () => void } | null>(null);
+  const noteDraftRef = useRef((draft: OpenDraft) => {
+    // Saved after the composer went: it is open nowhere any more.
+    if (goneRef.current) return;
+    const key = `${draft.localAccountId ?? ''} ${draft.draftId}`;
+    if (heldRef.current?.key !== key) {
+      const before = heldRef.current;
+      heldRef.current = { key, release: holdDraft(draft) };
+      before?.release();
+    }
+    if (onOpenDraftRef.current) onOpenDraftRef.current(draft);
+    else noteOpenDraft(effectiveSessionKey, draft);
+  });
   useEffect(() => {
-    if (draftIdRef.current) noteOpenDraft(effectiveSessionKey, { draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
-    return () => noteOpenDraft(effectiveSessionKey, null);
+    if (draftIdRef.current) noteDraftRef.current({ draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
+    return () => {
+      noteOpenDraft(effectiveSessionKey, null);
+      heldRef.current?.release();
+      heldRef.current = null;
+    };
   }, [effectiveSessionKey, draftIdRef, draftLocalAccountIdRef, draftAccountIdRef]);
 
   // Auto-save draft to server on page close (best-effort)
@@ -128,9 +235,13 @@ export function useDraftSession(version: Version, session: Session) {
       if (isAppLockedNow()) return;
       const own = ownWindowRef.current;
       if (!own) {
-        if (isDirtyRef.current) {
-          saveDraftRef.current();
-        }
+        if (!isDirtyRef.current || explicitCloseRef.current || sentRef.current) return;
+        const unsaved = changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current;
+        if (!unsaved) return;
+        // A request started now is dropped with the page. The browser's question keeps
+        // the page there while the save runs; the desktop app waits for it by itself.
+        void saveDraftRef.current();
+        if (!getDesktopBridge()?.lifecycle) event.preventDefault();
         return;
       }
       // This composer closed itself: nothing left to keep.
@@ -170,29 +281,21 @@ export function useDraftSession(version: Version, session: Session) {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [
-    closedRef, explicitCloseRef, inflightSaveRef, isDirtyRef, isSendingRef, rescueRequestRef,
-    saveDraftRef, saveFailedRef, sentRef, snapshotStateRef,
+    changeVersionRef, closedRef, explicitCloseRef, inflightSaveRef, isDirtyRef, isSendingRef, rescueRequestRef,
+    saveDraftRef, saveFailedRef, savedVersionRef, sentRef, snapshotStateRef,
   ]);
 
-  // An automatic sign-out saves what the server doesn't have yet, with the
-  // same save the close and send paths use. A send in flight goes first:
-  // the sign-out waits for it (within its own time limit), and a message
-  // that went out needs no draft. A save the server refused throws, so the
-  // login page can say a draft wasn't saved.
-  useEffect(() => registerComposeFlush(async () => {
-    while (isSendingRef.current) await new Promise((resolve) => setTimeout(resolve, SEND_WAIT_POLL_MS));
-    if (sentRef.current || uneditedRef.current) return;
-    const unsaved = changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current;
-    if (!unsaved) return;
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-    }
-    await saveDraftRef.current();
-    if (saveFailedRef.current) throw new Error('The draft was not saved');
-  }), [
-    changeVersionRef, isSendingRef, saveDraftRef, saveFailedRef, savedVersionRef, saveTimeoutRef, sentRef, uneditedRef,
-  ]);
+  // An automatic sign-out saves what the server doesn't have yet (saveUnsaved).
+  // It waits for a send in flight within its own time limit. A save the server
+  // refused throws, so the login page can say a draft wasn't saved. A save on
+  // the way out stays registered until it is done.
+  useEffect(() => {
+    const stop = registerComposeFlush(async () => { await saveUnsaved(); });
+    return () => {
+      if (leavingRef.current) void leavingRef.current.finally(stop);
+      else stop();
+    };
+  }, [saveUnsaved]);
 
   // Where this composer's text is, for the app lock.
   useEffect(() => registerComposeSnapshot({
@@ -203,7 +306,7 @@ export function useDraftSession(version: Version, session: Session) {
       : null),
   }), [draftAccountIdRef, draftIdRef, draftLocalAccountIdRef, sentRef, snapshotStateRef, uneditedRef]);
 
-  return { ...session, ownWindowRef };
+  return { ...session, ownWindowRef, noteDraftRef };
 }
 
 interface DraftFields {
@@ -250,7 +353,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     setSavedOnDevice,
   } = version;
   const {
-    effectiveSessionKey, changeVersionRef, savedVersionRef, snapshotStateRef, ownWindowRef, isDirtyRef,
+    changeVersionRef, savedVersionRef, snapshotStateRef, ownWindowRef, isDirtyRef, noteDraftRef,
   } = session;
   const {
     client: composerClient, sender, draftRecipients, draftHasContent, currentIdentityRawId, selectedIdentityId,
@@ -526,13 +629,17 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
   // by a plugin; saves on close and before send always run, or the text
   // would be lost.
   const saveDraftOnce = async (auto = false): Promise<string | null> => {
-    if (!composerClient) return null;
     const versionAtStart = changeVersionRef.current;
 
     const recipients = draftRecipients();
     const { toAddresses, ccAddresses, bccAddresses } = recipients;
 
     if (!draftHasContent(toAddresses)) {
+      return null;
+    }
+    if (!composerClient) {
+      // Its login has no connection: whoever is about to close this has to know.
+      saveFailedRef.current = true;
       return null;
     }
 
@@ -557,7 +664,14 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
 
     // Only save if data has changed
     if (currentData === lastSavedDataRef.current) {
-      if (draftIdRef.current) savedVersionRef.current = versionAtStart;
+      if (draftIdRef.current) {
+        savedVersionRef.current = versionAtStart;
+        // A save that failed in between was undone: the server has this text.
+        if (saveFailedRef.current) {
+          saveFailedRef.current = false;
+          setSaveStatus('idle');
+        }
+      }
       return draftIdRef.current;
     }
 
@@ -602,7 +716,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       draftAccountIdRef.current = draftAccountId;
       draftLocalAccountIdRef.current = savingLogin;
       // Before a save's promise settles: quitting waits for it, then keeps this list.
-      noteOpenDraft(effectiveSessionKey, { draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });
+      noteDraftRef.current({ draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });
       setDraftId(savedDraftId);
       setDraftAccountId(draftAccountId);
       lastSavedDataRef.current = currentData;

@@ -2,9 +2,6 @@
 // api.host.features and the shapes its calls return (see README.md). Pure:
 // no imports from the app.
 
-/** Permissions this area adds to ALL_PERMISSIONS: none, its calls use tasks:write. */
-export const PERMISSIONS = [] as const;
-
 /** Flags this area adds to api.host.features (missing on older hosts). */
 export interface AreaHostFeaturesG {
   /**

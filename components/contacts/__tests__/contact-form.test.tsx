@@ -158,12 +158,12 @@ describe('ContactForm', () => {
     expect(onSave.mock.calls[0][0].keywords).toEqual({ '': true, Friends: true, Gym: true });
   });
 
-  it('counts a typed category as a change, so leaving asks first', () => {
-    const onDirtyChange = vi.fn();
-    render(<ContactForm contact={existingContact} onSave={vi.fn()} onCancel={vi.fn()} onDirtyChange={onDirtyChange} />);
+  it('counts a typed category as a change, so leaving keeps it for Undo', () => {
+    const onDraftChange = vi.fn();
+    render(<ContactForm contact={existingContact} onSave={vi.fn()} onCancel={vi.fn()} onDraftChange={onDraftChange} />);
     fireEvent.click(screen.getByText('more_fields'));
     fireEvent.change(screen.getByPlaceholderText('categories_placeholder'), { target: { value: 'Gym' } });
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ fields: expect.stringContaining('"categoryDraft":"Gym"') }));
   });
 
   it.each([
@@ -184,9 +184,6 @@ describe('ContactForm', () => {
   });
 
   describe('photos (P0-3)', () => {
-    // The same PHOTO as ContactCard/get returns it on each version.
-    const photo0_16_23: ContactMedia = { kind: 'photo', uri: 'data:image/jpeg;base64,/9j/', mediaType: 'image/jpeg' };
-    const photo0_16_0: ContactMedia = { kind: 'photo', uri: 'data:base64,/9j/' };
     const photo1_0: ContactMedia = { kind: 'photo', blobId: 'dbcX', mediaType: 'image/jpeg' };
     const logo1_0: ContactMedia = { kind: 'logo', blobId: 'dbcLogo', mediaType: 'image/png' };
     const fetchBlob = vi.fn(async () => new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }));
@@ -223,14 +220,6 @@ describe('ContactForm', () => {
       expect(onSave.mock.calls[0]).toHaveLength(1);
     });
 
-    it.each([
-      ['0.16.23', photo0_16_23],
-      ['0.16.0', photo0_16_0],
-    ])('leaves media out when only the phone changes on Stalwart %s', async (_version, photo) => {
-      const onSave = await submitPhoneChange(withMedia({ m0: photo }));
-      expect('media' in onSave.mock.calls[0][0]).toBe(false);
-    });
-
     it('shows a Stalwart 1.0 photo in the preview by downloading it', async () => {
       render(<ContactForm contact={withMedia({ photo: photo1_0 })} onSave={vi.fn()} onCancel={vi.fn()} />);
 
@@ -263,15 +252,7 @@ describe('ContactForm', () => {
     });
 
     it('puts a new photo under the old key as a data: URI, keeps the logo and names it for the upload', async () => {
-      // processImageFile draws the picked file onto a canvas.
-      vi.stubGlobal('Image', class {
-        width = 1024;
-        height = 768;
-        onload: (() => void) | null = null;
-        set src(_value: string) { setTimeout(() => this.onload?.(), 0); }
-      });
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never);
-      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,/9j/NEW');
+      stubImagePipeline();
       const onSave = vi.fn().mockResolvedValue(undefined);
       const { container } = render(
         <ContactForm contact={withMedia({ photo: photo1_0, logo: logo1_0 })} onSave={onSave} onCancel={vi.fn()} />,
@@ -295,14 +276,7 @@ describe('ContactForm', () => {
     });
 
     it('gives a first photo a key no other entry uses', async () => {
-      vi.stubGlobal('Image', class {
-        width = 10;
-        height = 10;
-        onload: (() => void) | null = null;
-        set src(_value: string) { setTimeout(() => this.onload?.(), 0); }
-      });
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never);
-      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,/9j/NEW');
+      stubImagePipeline();
       const onSave = vi.fn().mockResolvedValue(undefined);
       const { container } = render(
         <ContactForm contact={withMedia({ photo: logo1_0 })} onSave={onSave} onCancel={vi.fn()} />,
@@ -660,6 +634,48 @@ describe('ContactForm keeps what was not edited', () => {
     expect(Object.keys(data)).toEqual(['nicknames']);
     // The nickname keeps its key and its contexts.
     expect(data.nicknames).toEqual({ nick: { name: 'Lissy', contexts: { private: true } } });
+  });
+
+  it('keeps further job titles, departments and pronouns when the first is changed', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ContactForm contact={{
+      ...card,
+      titles: { a: { name: 'Nurse', kind: 'title', organizationId: 'o0' }, b: { name: 'Tutor' }, c: { name: 'Lead', kind: 'role' } },
+      organizations: { o0: { name: 'Acme Corp', units: [{ name: 'Sales' }, { name: 'North' }] } },
+      speakToAs: { pronouns: { x: { pronouns: 'she/her', pref: 1 }, y: { pronouns: 'they/them' } } },
+    }} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('more_fields'));
+    fireEvent.change(screen.getByDisplayValue('Nurse'), { target: { value: 'Doctor' } });
+    fireEvent.change(screen.getByDisplayValue('Sales'), { target: { value: 'Support' } });
+    fireEvent.change(screen.getByDisplayValue('she/her'), { target: { value: 'she/they' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0]).toEqual({
+      titles: { a: { name: 'Doctor', kind: 'title', organizationId: 'o0' }, b: { name: 'Tutor' }, c: { name: 'Lead', kind: 'role' } },
+      organizations: { o0: { name: 'Acme Corp', units: [{ name: 'Support' }, { name: 'North' }] } },
+      speakToAs: { pronouns: { x: { pronouns: 'she/they', pref: 1 }, y: { pronouns: 'they/them' } } },
+    });
+  });
+
+  it('drops an organization without a department when its name is cleared', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const contact = { id: 'c1', addressBookIds: {}, name: { components: [{ kind: 'given', value: 'Nora' }], isOrdered: true }, organizations: { o0: { name: 'Acme', units: [] } } };
+    render(<ContactForm contact={contact as never} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByDisplayValue('Acme'), { target: { value: '' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(Object.keys(onSave.mock.calls[0][0].organizations ?? {})).toEqual([]);
+  });
+
+  it('saves a department without an organization', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('more_fields'));
+    fireEvent.change(screen.getByLabelText('given_name'), { target: { value: 'Nora' } });
+    fireEvent.change(screen.getByPlaceholderText('department_placeholder'), { target: { value: 'Sales' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0].organizations).toEqual({ o0: { units: [{ name: 'Sales' }] } });
   });
 
   it("shows street and number in the address's own order, German fields as Street, Postcode + City", () => {

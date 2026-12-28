@@ -46,19 +46,6 @@ describe('ResizeHandle', () => {
       expect(onResizeEnd).toHaveBeenCalled();
     });
 
-    it('should call onResize with positive delta on ArrowRight', async () => {
-      const onResize = vi.fn();
-      const onResizeEnd = vi.fn();
-      const { getByRole } = render(
-        <ResizeHandle onResize={onResize} onResizeEnd={onResizeEnd} />
-      );
-      const handle = getByRole('separator');
-      fireEvent.keyDown(handle, { key: 'ArrowRight' });
-      expect(onResize).toHaveBeenCalledWith(10);
-      await act(async () => {});
-      expect(onResizeEnd).toHaveBeenCalled();
-    });
-
     it('should not respond to other keys', () => {
       const onResize = vi.fn();
       const { getByRole } = render(
@@ -150,6 +137,17 @@ describe('ResizeHandle', () => {
       down(getByRole('separator'), 100);
       move(115);
       expect(onResize).toHaveBeenCalledWith(15);
+    });
+
+    it('follows the pointer and the arrows in a right-to-left layout', () => {
+      const onResize = vi.fn();
+      const { getByRole } = render(<div dir="rtl"><ResizeHandle onResize={onResize} /></div>);
+      down(getByRole('separator'), 100);
+      move(115);
+      expect(onResize).toHaveBeenLastCalledWith(-15);
+      up();
+      fireEvent.keyDown(getByRole('separator'), { key: 'ArrowLeft' });
+      expect(onResize).toHaveBeenLastCalledWith(10);
     });
 
     it('should measure vertically for a horizontal handle', () => {

@@ -38,10 +38,7 @@ export function ImageAltDialog({ isOpen, currentAlt, src, onSave, onClose, ancho
     if (!isOpen) return;
     setText(currentAlt ?? "");
     setDecorative(currentAlt === "");
-    if (anchorRect && !isMobile) {
-      requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
-    }
-  }, [isOpen, currentAlt, anchorRect, isMobile]);
+  }, [isOpen, currentAlt]);
 
   const trimmed = text.trim();
   const canSave = decorative || trimmed.length > 0;
@@ -52,6 +49,7 @@ export function ImageAltDialog({ isOpen, currentAlt, src, onSave, onClose, ancho
         anchorRect={anchorRect}
         anchorRef={anchorRef}
         onClose={onClose}
+        initialFocus={inputRef}
         label={t("title")}
         testId="image-alt-dialog"
         width={304}
@@ -66,7 +64,7 @@ export function ImageAltDialog({ isOpen, currentAlt, src, onSave, onClose, ancho
           }}
           className="p-3 space-y-2.5"
         >
-          <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t("title")}
           </div>
           <div className="space-y-1">

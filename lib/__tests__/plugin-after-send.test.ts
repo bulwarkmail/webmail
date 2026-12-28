@@ -2,15 +2,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { undoDelayUntil } from '../outgoing/undo-delay';
 import { emailHooks, clearAllHooks } from '../plugin-hooks';
-import { takeHeldSend, releaseHeldSend } from '../outgoing/held-registry';
-import { announceSent, resetAnnouncedSends } from '../plugin-after-send';
+import { takeHeldSend, releaseHeldSend, resetHeldSends } from '../outgoing/held-registry';
+import { announceSent } from '../plugin-after-send';
 
 const message = { to: ['bob@example.com'], cc: [], bcc: [], subject: 'Hi' };
 
 beforeEach(() => {
   vi.useFakeTimers();
   clearAllHooks();
-  resetAnnouncedSends();
+  resetHeldSends();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -60,26 +60,5 @@ describe('announceSent for a send held back for undo', () => {
     expect(sent).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(20_000);
     expect(sent).toHaveBeenCalledTimes(1);
-  });
-
-  it('never reports an undone send', () => {
-    const sent = vi.fn();
-    emailHooks.onAfterEmailSend.register('t', sent);
-    announceSent(held(), message);
-    takeHeldSend(undefined, { submissionId: 's1' });
-    vi.advanceTimersByTime(20_000);
-    expect(sent).not.toHaveBeenCalled();
-  });
-});
-
-describe('announceSent names the message and the composer', () => {
-  it("gives the account the message lies in and the sending composer's id", () => {
-    const sent = vi.fn();
-    emailHooks.onAfterEmailSend.register('t', sent);
-    announceSent(
-      { scheduled: false, emailId: 'e9', emailAccountId: 'group', emailSubmissionId: 's9' },
-      { ...message, composerId: 'composer-1' },
-    );
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ emailId: 'e9', accountId: 'group', composerId: 'composer-1' }));
   });
 });

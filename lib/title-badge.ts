@@ -1,5 +1,7 @@
+import { createListeners } from './listeners';
+
 let current: number | null = null;
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 function valid(count: number): number {
   return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
@@ -19,15 +21,10 @@ export function setTitleBadge(count: number | null): void {
     const rest = old && document.title.startsWith(old) ? document.title.slice(old.length) : document.title;
     document.title = withTitleBadge(rest, next);
   }
-  listeners.forEach((listener) => listener());
+  listeners.notify();
 }
 
-export function subscribeTitleBadge(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeTitleBadge = listeners.subscribe;
 
 export function withTitleBadge(title: string, count: number | null = current): string {
   return count === null ? title : `(${valid(count)}) ${title}`;

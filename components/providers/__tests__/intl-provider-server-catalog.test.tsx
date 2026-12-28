@@ -63,11 +63,6 @@ describe('IntlProvider with a server catalog', () => {
     expect(await screen.findByText(dePlain.login.error.invalid_credentials, {}, { timeout: 8000 })).toBeTruthy();
     expect(english.loads).toBeGreaterThan(0);
   });
-
-  it('draws nothing without a catalog, rather than keys', () => {
-    const { container } = render(<IntlProvider locale="de"><Strings /></IntlProvider>);
-    expect(container.textContent).toBe('');
-  });
 });
 
 describe('IntlProvider with the first screen catalog', () => {
@@ -88,6 +83,23 @@ describe('IntlProvider with the first screen catalog', () => {
     expect((window as { __bulwarkCatalogMisses?: string[] }).__bulwarkCatalogMisses).toContain('settings.email_behavior.hover_actions.archive');
     await waitFor(() => expect(screen.getByTestId('rest').textContent).toBe(full.settings.email_behavior.hover_actions.archive), { timeout: 8000 });
     vi.unstubAllGlobals();
+  });
+
+  it('has the whole catalog when the language is switched away and back before the rest came', async () => {
+    const { loadFirstScreenCatalog } = await import('@/i18n/catalog');
+    const first = await loadFirstScreenCatalog('en');
+    const [en, de] = await Promise.all(['en', 'de'].map((l) => loadCatalog(l))) as { settings: { email_behavior: { hover_actions: { archive: string } } } }[];
+    // The sign-in page holds the rest back.
+    window.history.replaceState(null, '', '/en/login');
+    try {
+      useLocaleStore.setState({ locale: 'de' });
+      render(<IntlProvider locale="en" messages={first} partial><Both /></IntlProvider>);
+      await waitFor(() => expect(screen.getByTestId('rest').textContent).toBe(de.settings.email_behavior.hover_actions.archive), { timeout: 8000 });
+      act(() => useLocaleStore.setState({ locale: 'en' }));
+      await waitFor(() => expect(screen.getByTestId('rest').textContent).toBe(en.settings.email_behavior.hover_actions.archive), { timeout: 8000 });
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
   });
 
   it('fetches the rest on the sign-in page only once it is left', async () => {

@@ -83,6 +83,11 @@ describe('what a cold start imports', () => {
     expect(modules.has('components/admin/admin-page-icons.ts')).toBe(false);
   });
 
+  it('leaves the admin console to its page and its tab', () => {
+    expect(reached('app/(main)/admin/')).toEqual([]);
+    expect(modules.has('components/admin/admin-shell.tsx')).toBe(false);
+  });
+
   it('loads the desktop app hosts only in the desktop app', () => {
     for (const host of [
       'components/desktop/desktop-host.tsx',
@@ -131,7 +136,7 @@ describe('what a cold start imports', () => {
     for (const part of [
       'components/email/thread-conversation-view.tsx',
       'components/files/file-preview-modal.tsx',
-      'components/files/wopi-editor.tsx',
+      'components/documents/document-host.tsx',
       'components/keyboard-shortcuts-modal.tsx',
       'components/global-search/global-search-palette.tsx',
       'components/filters/quick-rule-dialogs.tsx',

@@ -22,7 +22,7 @@ function isEditable(el: Element | null): boolean {
 }
 
 /** Re-lay out the page from scratch, keeping every scroll offset. */
-export function relayoutBody(doc: Document = document): void {
+function relayoutBody(doc: Document): void {
   const scrolled: Array<[Element, number, number]> = [];
   doc.body.querySelectorAll("*").forEach((el) => {
     if (el.scrollTop || el.scrollLeft) scrolled.push([el, el.scrollTop, el.scrollLeft]);
@@ -42,17 +42,17 @@ export function relayoutBody(doc: Document = document): void {
  * Starts watching for a shrunken viewport. No-op outside an iOS home-screen
  * app (`navigator.standalone` only exists on iOS). Returns a cleanup function.
  */
-export function startIosViewportHeal(win: Window = window): () => void {
-  if ((win.navigator as StandaloneNavigator).standalone !== true) return () => {};
+export function startIosViewportHeal(): () => void {
+  if ((window.navigator as StandaloneNavigator).standalone !== true) return () => {};
 
-  const doc = win.document;
+  const doc = document;
   // Keyed by width so rotating the device does not count as shrinking.
   const tallest = new Map<number, number>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const record = () => {
-    const w = win.innerWidth;
-    tallest.set(w, Math.max(tallest.get(w) ?? 0, win.innerHeight));
+    const w = window.innerWidth;
+    tallest.set(w, Math.max(tallest.get(w) ?? 0, window.innerHeight));
   };
 
   const check = () => {
@@ -61,8 +61,8 @@ export function startIosViewportHeal(win: Window = window): () => void {
       if (doc.visibilityState !== "visible") return;
       // Hiding the body would close the keyboard of a focused field.
       if (isEditable(doc.activeElement)) return;
-      const max = tallest.get(win.innerWidth) ?? 0;
-      if (win.innerHeight < max - TOLERANCE_PX) relayoutBody(doc);
+      const max = tallest.get(window.innerWidth) ?? 0;
+      if (window.innerHeight < max - TOLERANCE_PX) relayoutBody(doc);
       record();
     }, SETTLE_MS);
   };
@@ -72,15 +72,15 @@ export function startIosViewportHeal(win: Window = window): () => void {
   };
 
   record();
-  win.addEventListener("resize", record);
-  win.addEventListener("pageshow", check);
+  window.addEventListener("resize", record);
+  window.addEventListener("pageshow", check);
   doc.addEventListener("visibilitychange", onVisibility);
   doc.addEventListener("focusout", check);
 
   return () => {
     clearTimeout(timer);
-    win.removeEventListener("resize", record);
-    win.removeEventListener("pageshow", check);
+    window.removeEventListener("resize", record);
+    window.removeEventListener("pageshow", check);
     doc.removeEventListener("visibilitychange", onVisibility);
     doc.removeEventListener("focusout", check);
   };

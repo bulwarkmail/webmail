@@ -38,6 +38,7 @@ import {
 import { isOwnNote } from '@/lib/team-mailboxes/note-format';
 import { NoteCard, PendingNoteCard, TeamOnlyLine, TimelineLine, displayName } from './note-cards';
 import { NoteField, type NoteFieldHandle } from './note-field';
+import { useBrowserOnline } from '@/hooks/use-browser-online';
 import { useDirectoryPeople, useTeamPeople } from '@/hooks/use-team-people';
 import { mentionsIn } from '@/lib/team-mailboxes/mentions';
 import { useMentionPicker } from './mention-picker';
@@ -46,11 +47,11 @@ import {
   conversationKeys,
   useConversationNotes,
   useNoteFieldRequest,
-  useOnline,
   useTeamOf,
   useTeamState,
   type TeamContext,
 } from './use-team';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
 
 type Message = Pick<Email, 'id' | 'messageId' | 'threadId' | 'subject' | 'receivedAt' | 'keywords'>;
 
@@ -181,7 +182,7 @@ function useTeamNotesValue(context: TeamContext | null, team: TeamState | undefi
   useEffect(() => { setFieldOpen(false); setTargetId(null); }, [anchor]);
 
   // Back online: notes that couldn't load because of it load now.
-  const online = useOnline();
+  const online = useBrowserOnline();
   const teamStatus = team?.status;
   useEffect(() => {
     if (!online || !key) return;
@@ -282,7 +283,7 @@ export function NotesAfter({ emailId, className }: { emailId: string; className?
 }
 
 /** "3 notes · Mabel: waiting for feedback from the client"; scrolls to the notes. */
-export function NotesSummaryLine({ className }: { className?: string }) {
+export function NotesSummaryLine() {
   const value = useContext(TeamNotesContext);
   const t = useTranslations('team_mailboxes');
   if (!value) return null;
@@ -298,7 +299,7 @@ export function NotesSummaryLine({ className }: { className?: string }) {
     <button
       type="button"
       onClick={onClick}
-      className={className ?? 'flex w-full min-w-0 items-center gap-1.5 px-4 py-1.5 text-start text-xs text-muted-foreground hover:text-foreground desk:px-6'}
+      className="flex w-full min-w-0 items-center gap-1.5 px-4 py-1.5 text-start text-xs text-muted-foreground hover:text-foreground desk:px-6"
       data-team-notes-summary=""
     >
       <StickyNote className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -315,9 +316,10 @@ export function NotesSummaryLine({ className }: { className?: string }) {
  * reply box's bar, which brings its own padding.
  */
 export function TeamNoteArea({ className, messages, docked = false }: { className?: string; messages: readonly Message[]; docked?: boolean }) {
+  const emailStore = useEmailStoreApi();
   const value = useContext(TeamNotesContext);
   const t = useTranslations('team_mailboxes');
-  const online = useOnline();
+  const online = useBrowserOnline();
   const field = useRef<NoteFieldHandle>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const key = value?.context.ref.key ?? '';
@@ -379,7 +381,7 @@ export function TeamNoteArea({ className, messages, docked = false }: { classNam
     if (mentions.length > 0) {
       const named: Record<string, { name: string; email: string }> = {};
       for (const p of [...more, ...candidates]) if (mentions.includes(p.id.toLowerCase())) named[p.id.toLowerCase()] = { name: p.name, email: p.email };
-      void assignMentioned(value.context, target as unknown as Parameters<typeof assignMentioned>[1], mentions, named, {
+      void assignMentioned(emailStore.getState, value.context, target as unknown as Parameters<typeof assignMentioned>[2], mentions, named, {
         done: assignTexts.doneText, failed: assignTexts.failed, undo: assignTexts.undo,
       });
     }

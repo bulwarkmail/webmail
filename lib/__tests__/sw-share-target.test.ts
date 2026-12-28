@@ -25,6 +25,17 @@ function sharedForm(): FormData {
   return form;
 }
 
+/** Caches with no room left for a share, and the store it would go to. */
+async function fullCaches() {
+  const caches = new FakeCaches();
+  const original = caches.open.bind(caches);
+  const store = await original(CACHE);
+  vi.spyOn(caches, 'open').mockImplementation(async (name: string) => (name === CACHE
+    ? { ...store, put: async () => { throw new Error('QuotaExceededError'); } }
+    : original(name)));
+  return { caches, store };
+}
+
 const landingOf = (answer: Response | null) => {
   const url = new URL(answer!.headers.get('location')!);
   return { url, fragment: new URLSearchParams(url.hash.slice(1)) };
@@ -111,12 +122,7 @@ describe('share target', () => {
   });
 
   it('keeps the text and says the files are lost when there is no room', async () => {
-    const caches = new FakeCaches();
-    const original = caches.open.bind(caches);
-    const store = await original(CACHE);
-    vi.spyOn(caches, 'open').mockImplementation(async (name: string) => (name === CACHE
-      ? { ...store, put: async () => { throw new Error('QuotaExceededError'); } }
-      : original(name)));
+    const { caches, store } = await fullCaches();
     const worker = loadWorker({ buildId: 'a', caches, clients: [] });
 
     const { fragment } = landingOf(await worker.request(shareRequest(sharedForm())));
@@ -129,12 +135,7 @@ describe('share target', () => {
   });
 
   it('keeps that address short too, and says it cut', async () => {
-    const caches = new FakeCaches();
-    const original = caches.open.bind(caches);
-    const store = await original(CACHE);
-    vi.spyOn(caches, 'open').mockImplementation(async (name: string) => (name === CACHE
-      ? { ...store, put: async () => { throw new Error('QuotaExceededError'); } }
-      : original(name)));
+    const { caches } = await fullCaches();
     const worker = loadWorker({ buildId: 'a', caches, clients: [] });
     const form = new FormData();
     form.set('text', 'あ'.repeat(3000));

@@ -18,11 +18,11 @@ import { openFileStore, openMemoryStore } from './helpers/node-adapter';
 const EVERYTHING = { ...DEFAULT_SCOPE, days: null, attachments: false };
 const INBOX = { inMailbox: 'inbox' };
 
-function engineFor(server: FakeJmap, db = openMemoryStore(), emit?: (e: StoreEvent) => void) {
+function engineFor(server: FakeJmap, db = openMemoryStore(), emit?: (e: StoreEvent) => void, session = FAKE_SESSION) {
   return new AccountEngine({
     account: 'a@fake.test',
     db,
-    session: FAKE_SESSION,
+    session,
     transport: server,
     areas: [mailArea],
     scope: EVERYTHING,
@@ -50,6 +50,15 @@ describe('full sync', () => {
     expect(count(db, 'email_body')).toBe(600);
     expect(count(db, 'thread')).toBe(600);
     expect(count(db, 'email_mailbox')).toBe(600);
+  });
+
+  it('stores every message of a server that gives fewer ids per query than asked for', async () => {
+    const server = new FakeJmap();
+    server.maxQueryLimit = 100;
+    for (let i = 0; i < 950; i += 1) server.addEmail();
+    const db = openMemoryStore();
+    await engineFor(server, db).requestSync();
+    expect(count(db, 'email')).toBe(950);
   });
 
   it('leaves out a body whose message was deleted while it was on the way', async () => {
@@ -114,6 +123,26 @@ describe('full sync', () => {
     server.addEmail({ id: 'mail-2' });
     await engineFor(server, db).requestSync();
     expect(db.all('SELECT id FROM email ORDER BY id').map((r) => r.id)).toEqual(['mail', 'mail-2']);
+  });
+});
+
+describe('a server that takes fewer objects per get', () => {
+  const session = { ...FAKE_SESSION, capabilities: { ...FAKE_SESSION.capabilities, 'urn:ietf:params:jmap:core': { maxObjectsInGet: 20 } } };
+
+  it('is asked in parts it accepts, for everything and for the changes since', async () => {
+    const server = new FakeJmap();
+    server.maxObjectsInGet = 20;
+    for (let i = 0; i < 130; i += 1) server.addEmail();
+    const db = openMemoryStore();
+    await engineFor(server, db, undefined, session).requestSync();
+    expect(count(db, 'email_body')).toBe(130);
+
+    for (const id of [...server.emails.keys()].slice(0, 50)) server.updateEmail(id, { keywords: { $seen: true } });
+    for (let i = 0; i < 50; i += 1) server.addEmail();
+    await engineFor(server, db, undefined, session).requestSync();
+    expect(count(db, 'email_body')).toBe(180);
+    expect(count(db, 'thread')).toBe(180);
+    expect(db.all<{ json: string }>('SELECT json FROM email').filter((row) => row.json.includes('$seen'))).toHaveLength(50);
   });
 });
 
@@ -577,17 +606,6 @@ describe('answers from the store', () => {
     expect(await search('zahl*')).toEqual(['one']);
     expect(await search('tuesday')).toEqual(['two']);
     expect(await search('nichtda')).toEqual([]);
-  });
-
-  it('reads keyword sort the way the client sends it for that server', async () => {
-    const { engine } = await seeded();
-    const sorted = async () => (await engine.answer([['Email/query', {
-      filter: INBOX,
-      sort: [{ property: 'hasKeyword', keyword: '$seen', isAscending: false }],
-    }, 'q']]))?.methodResponses[0][1].ids;
-    expect(await sorted()).toEqual(['one', 'two']);
-    engine.setInvertedKeywordSort(true);
-    expect(await sorted()).toEqual(['two', 'one']);
   });
 
   it('does not make up a message with empty text when the body is not kept', async () => {

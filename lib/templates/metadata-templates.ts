@@ -65,14 +65,9 @@ export function withStorableId(template: EmailTemplate): EmailTemplate {
   return id === template.id ? template : { ...template, id };
 }
 
-/** The value stored for a template: the template itself, which carries its id and `updatedAt`. */
-export function templateValue(template: EmailTemplate): EmailTemplate {
-  return { ...template };
-}
-
 /** Whether a template is larger than one metadata entry may be. */
 export function isTooLargeForMetadata(template: EmailTemplate): boolean {
-  return metadataValueBytes(templateValue(template)) > MAX_METADATA_ENTRY_BYTES;
+  return metadataValueBytes(template) > MAX_METADATA_ENTRY_BYTES;
 }
 
 /**

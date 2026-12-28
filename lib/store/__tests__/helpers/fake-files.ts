@@ -7,8 +7,7 @@
  */
 
 import { TransportError, type StoreSession } from '../../engine/transport';
-import { changesFor } from './fake-contacts';
-import { Collection, FAKE_SESSION, FakeJmap, JMAP_ACCOUNT } from './fake-jmap';
+import { Collection, FAKE_SESSION, FakeJmap, JMAP_ACCOUNT, changesFor } from './fake-jmap';
 
 export const FILES = 'urn:ietf:params:jmap:filenode';
 export const SHARED_FILES_ACCOUNT = 'shared1';
@@ -152,19 +151,11 @@ export class FakeFiles extends FakeJmap {
         let list = [...account.nodes.values()];
 
         if (filter.parentId) list = list.filter((n) => n.parentId === filter.parentId);
-        let position = Number(args.position ?? 0);
-        if (args.anchor !== undefined) {
-          const at = list.findIndex((n) => n.id === args.anchor);
-          if (at < 0) throw Object.assign(new Error('anchorNotFound'), { jmapError: 'anchorNotFound' });
-          position = at + Number(args.anchorOffset ?? 0);
-        }
-        const limit = Math.min(Number(args.limit ?? 5000) || 5000, 5000);
         return {
           accountId: args.accountId,
           queryState: account.coll.state(),
           canCalculateChanges: true,
-          position,
-          ids: list.slice(position, position + limit).map((n) => n.id),
+          ...this.pageOf(list.map((n) => n.id), args),
           ...(args.calculateTotal ? { total: list.length } : {}),
         };
       }

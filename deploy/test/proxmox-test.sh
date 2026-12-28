@@ -79,12 +79,17 @@ case "$*" in
 	echo '[{"active":1,"iface":"vmbr1","type":"bridge"},{"active":1,"iface":"vmbr0","type":"bridge"}]' ;;
 esac
 EOF
-# FAKE_GH: unset, a gh that can't check signatures; ok or bad, its verdict.
+# FAKE_GH: unset, a gh that can't check signatures; ok or bad, its verdict;
+# offline, one that gets no keys; login, one that wants a login first.
 cat >"$bin/gh" <<'EOF'
 #!/bin/sh
 echo "gh $*" >>"$FAKE_LOG"
 case "$FAKE_GH:$2" in
 ok:* | bad:trusted-root) exit 0 ;;
+offline:--help) echo "  trusted-root: Output trusted_root.jsonl contents" && exit 0 ;;
+offline:*) echo "Failed to verify the TUF repository: network is unreachable" >&2 ;;
+login:--help) echo "  trusted-root: Output trusted_root.jsonl contents" && exit 0 ;;
+login:*) exit 4 ;;
 esac
 exit 1
 EOF
@@ -139,6 +144,16 @@ ok() {
 	printf 'ok    %s\n' "$*"
 }
 
+# same_commands <run> <name>: the run changed the host with the commands in $want.
+same_commands() {
+	local got
+	got=$(changes "$1" | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
+	[ "$got" = "$want" ] || {
+		diff <(echo "$want") <(echo "$got") >&2 || true
+		die "$2: other commands"
+	}
+}
+
 flags=(--yes --vmid 123 --storage local-lvm --bridge vmbr0 --hostname mail.example.com
 	--jmap-url https://jmap.example.com --ssh-key "$t/key.pub")
 
@@ -154,11 +169,7 @@ qm set 123 --ide2 local-lvm:cloudinit --ipconfig0 ip=dhcp,ip6=auto --ciuser admi
 qm set 123 --sshkeys \$T/bulwark-proxmox-XXXXXX/key.pub
 qm set 123 --cicustom vendor=local:snippets/bulwark-123.yaml
 qm start 123"
-	got=$(changes "pve$pve" | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
-	[ "$got" = "$want" ] || {
-		diff <(echo "$want") <(echo "$got") >&2 || true
-		die "Proxmox VE $pve: other commands"
-	}
+	same_commands "pve$pve" "Proxmox VE $pve"
 	grep -q '"jmapUrl": "https://jmap.example.com"' "$t/snippets/bulwark-123.yaml" || die "the snippet lacks the JMAP URL"
 	expect_err "pve$pve" "The VM's address: 192.0.2.50"
 	left "Proxmox VE $pve"
@@ -174,11 +185,7 @@ qm importdisk 124 \$T/bulwark-proxmox-XXXXXX/bulwark-webmail-9.9.9-amd64.qcow2 l
 qm set 124 --scsi0 local-lvm:vm-124-disk-0,discard=on,ssd=1,iothread=1
 qm set 124 --boot order=scsi0
 qm resize 124 scsi0 20G"
-got=$(changes pve71 | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
-[ "$got" = "$want" ] || {
-	diff <(echo "$want") <(echo "$got") >&2 || true
-	die "Proxmox VE 7.1: other commands"
-}
+same_commands pve71 "Proxmox VE 7.1"
 ok "Proxmox VE 7.1: importdisk and attach, no cloud-init drive without answers, not started"
 
 # --- a failing step removes the VM it created and the download ----------------
@@ -197,7 +204,7 @@ ok "a failed qm create removes nothing (the id may belong to someone else)"
 
 # --- refusals -----------------------------------------------------------------
 cp -r "$rel" "$t/bad"
-sed -i '/qcow2/s/^./0/' "$t/bad/SHA256SUMS"
+sed -i '/qcow2/{s/^0/1/;t;s/^./0/}' "$t/bad/SHA256SUMS"
 run checksum 8 BULWARK_DOWNLOAD_BASE="file://$t/bad" -- "${flags[@]}"
 expect_status checksum 1
 expect_err checksum "does not match SHA256SUMS"
@@ -228,6 +235,18 @@ expect_err forged "is not from Bulwark's release workflow"
 grep -q "^qm create" "$t/forged.log" && die "created a VM from an image with a wrong signature"
 left "the forged image"
 ok "a wrong signature creates nothing"
+
+run offline 8 FAKE_GH=offline BULWARK_DOWNLOAD_BASE="file://$t/signed" -- "${flags[@]}"
+expect_status offline 1
+expect_err offline "This node is offline"
+grep -q "^qm create" "$t/offline.log" && die "created a VM from an image whose signature could not be checked"
+left "the unchecked image"
+ok "a gh that gets no keys creates nothing and says why"
+
+run version 8 -- "${flags[@]}" --version '9.9.9/../x'
+expect_status version 1
+expect_err version "version is a release like"
+ok "a version that is none is refused"
 
 run taken 8 FAKE_TAKEN=123 -- "${flags[@]}"
 expect_status taken 1

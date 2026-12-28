@@ -1,5 +1,5 @@
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { SIGNATURE_CONTEXTS, type SignatureContext } from '@/lib/pqc/ids';
+import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { generateCompositeKeyPair, signComposite } from '@/lib/pqc/signature';
 import type { TrustedKey } from '../key';
 import type { License } from '../types';
@@ -55,21 +55,10 @@ export function signLicense(signer: TestSigner, overrides: Partial<License> = {}
   return signPayload(signer, licensePayload(overrides));
 }
 
-/**
- * A BWL2 licence the way the licence server signs one. `prefix` and `context` are for the tests
- * that check a licence signed for another format or use is refused.
- */
-export async function signPayloadV2(
-  signer: HybridTestSigner,
-  payload: unknown,
-  { prefix = 'BWL2', context = SIGNATURE_CONTEXTS.licence }: { prefix?: string; context?: SignatureContext } = {},
-): Promise<string> {
-  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const signed = `${prefix}.${signer.key.kid}.${body}`;
-  const signature = await signComposite(signer.secretKey, new Uint8Array(Buffer.from(signed, 'ascii')), context);
+/** A BWL2 licence the way the licence server signs one. */
+export async function signLicenseV2(signer: HybridTestSigner, overrides: Partial<License> = {}): Promise<string> {
+  const body = Buffer.from(JSON.stringify(licensePayload(overrides)), 'utf8').toString('base64url');
+  const signed = `BWL2.${signer.key.kid}.${body}`;
+  const signature = await signComposite(signer.secretKey, new Uint8Array(Buffer.from(signed, 'ascii')), SIGNATURE_CONTEXTS.licence);
   return `${signed}.${Buffer.from(signature).toString('base64url')}`;
-}
-
-export function signLicenseV2(signer: HybridTestSigner, overrides: Partial<License> = {}): Promise<string> {
-  return signPayloadV2(signer, licensePayload(overrides));
 }

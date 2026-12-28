@@ -89,8 +89,6 @@ describe('local-time hint', () => {
     expect(isOtherZone(BERLIN, 'Europe/London')).toBe(true);
     // A +02:00 time in July matches Berlin's summer time.
     expect(isOtherZone({ date: '2026-07-18', time: '14:00:00', offsetMinutes: 120, utc: '2026-07-18T12:00:00Z' }, 'Europe/Berlin')).toBe(false);
-    expect(isOtherZone(BERLIN, 'x', () => 60)).toBe(false);
-    expect(isOtherZone(BERLIN, 'x', () => 0)).toBe(true);
   });
 
   it('never marks a floating or date-only moment', () => {

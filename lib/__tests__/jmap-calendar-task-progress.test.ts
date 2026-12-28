@@ -1,35 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import type { CalendarTask } from '../jmap/types';
-
-const SESSION = {
-  capabilities: {
-    'urn:ietf:params:jmap:core': {},
-    'urn:ietf:params:jmap:calendars': {},
-  },
-  accounts: {
-    'acct-1': {
-      name: 'user@test.com',
-      isPersonal: true,
-      accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} },
-    },
-  },
-  primaryAccounts: {
-    'urn:ietf:params:jmap:mail': 'acct-1',
-    'urn:ietf:params:jmap:calendars': 'acct-1',
-  },
-  apiUrl: 'https://mail.example.com/jmap/api',
-  downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-  uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-  eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-};
-
-function json(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
+import { jsonResponse } from './helpers/jmap-server';
+import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 
 function task(id: string, progress: unknown): Record<string, unknown> {
   return {
@@ -48,7 +21,7 @@ describe('JMAP calendar task progress compatibility', () => {
 
   beforeEach(async () => {
     fetchSpy = vi.spyOn(globalThis, 'fetch');
-    fetchSpy.mockResolvedValueOnce(json(SESSION));
+    fetchSpy.mockResolvedValueOnce(jsonResponse(stalwartCalendarSession('1.0')));
     client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
     await client.connect();
     fetchSpy.mockReset();
@@ -68,10 +41,10 @@ describe('JMAP calendar task progress compatibility', () => {
     ];
 
     fetchSpy
-      .mockResolvedValueOnce(json({
+      .mockResolvedValueOnce(jsonResponse({
         methodResponses: [['CalendarEvent/query', { ids: returnedTasks.map(({ id }) => id) }, '0']],
       }))
-      .mockResolvedValueOnce(json({
+      .mockResolvedValueOnce(jsonResponse({
         methodResponses: [['CalendarEvent/get', { list: returnedTasks, notFound: [] }, '0']],
       }));
 
@@ -95,10 +68,10 @@ describe('JMAP calendar task progress compatibility', () => {
     ];
 
     fetchSpy
-      .mockResolvedValueOnce(json({
+      .mockResolvedValueOnce(jsonResponse({
         methodResponses: [['CalendarEvent/query', { ids: returnedTasks.map(({ id }) => id) }, '0']],
       }))
-      .mockResolvedValueOnce(json({
+      .mockResolvedValueOnce(jsonResponse({
         methodResponses: [['CalendarEvent/get', { list: returnedTasks, notFound: [] }, '0']],
       }));
 
@@ -115,10 +88,10 @@ describe('JMAP calendar task progress compatibility', () => {
 
   it('normalizes progress on task create refetch', async () => {
     fetchSpy
-      .mockResolvedValueOnce(json({
+      .mockResolvedValueOnce(jsonResponse({
         methodResponses: [['CalendarEvent/set', { created: { 'new-task': { id: 'created-id' } } }, '0']],
       }))
-      .mockResolvedValueOnce(json({
+      .mockResolvedValueOnce(jsonResponse({
         methodResponses: [['CalendarEvent/get', {
           list: [task('created-id', 'IN_PROCESS')],
           notFound: [],
@@ -138,8 +111,8 @@ describe('JMAP calendar task progress compatibility', () => {
   it("reads a recurring task's recurrenceRule as recurrenceRules", async () => {
     const recurring = { ...task('daily', 'needs-action'), due: '2026-11-16T09:00:00', recurrenceRule: { frequency: 'daily', count: 5 } };
     fetchSpy
-      .mockResolvedValueOnce(json({ methodResponses: [['CalendarEvent/query', { ids: ['daily'] }, '0']] }))
-      .mockResolvedValueOnce(json({ methodResponses: [['CalendarEvent/get', { list: [recurring], notFound: [] }, '0']] }));
+      .mockResolvedValueOnce(jsonResponse({ methodResponses: [['CalendarEvent/query', { ids: ['daily'] }, '0']] }))
+      .mockResolvedValueOnce(jsonResponse({ methodResponses: [['CalendarEvent/get', { list: [recurring], notFound: [] }, '0']] }));
 
     const [read] = await client.getCalendarTasks();
 
@@ -149,8 +122,8 @@ describe('JMAP calendar task progress compatibility', () => {
 
   it("creates a task with recurrenceRules under Stalwart's recurrenceRule", async () => {
     fetchSpy
-      .mockResolvedValueOnce(json({ methodResponses: [['CalendarEvent/set', { created: { 'new-task': { id: 'created-id' } } }, '0']] }))
-      .mockResolvedValueOnce(json({ methodResponses: [['CalendarEvent/get', { list: [task('created-id', 'needs-action')], notFound: [] }, '0']] }));
+      .mockResolvedValueOnce(jsonResponse({ methodResponses: [['CalendarEvent/set', { created: { 'new-task': { id: 'created-id' } } }, '0']] }))
+      .mockResolvedValueOnce(jsonResponse({ methodResponses: [['CalendarEvent/get', { list: [task('created-id', 'needs-action')], notFound: [] }, '0']] }));
 
     await client.createCalendarTask({
       title: 'moved task',

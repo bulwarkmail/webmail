@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS } from './helpers/config';
-import { sendMail } from './helpers/smtp';
+import { sendToSelf } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
@@ -13,6 +13,7 @@ import {
   emailContextAction,
   emailItem,
   openFolder,
+  subj,
 } from './helpers/app';
 
 /**
@@ -21,10 +22,6 @@ import {
  * row state) and the server (which mailbox the message ended up in).
  */
 const alice = ACCOUNTS.alice;
-let seq = 0;
-const subj = (l: string) => `IT ${l} ${Date.now()}-${seq++}`;
-const send = (subject: string) =>
-  sendMail({ from: alice.email, authPass: alice.password, to: alice.email, subject, body: 'x' });
 
 test.describe('Inbox message actions', () => {
   let jmap: JmapClient;
@@ -41,7 +38,7 @@ test.describe('Inbox message actions', () => {
 
   test('mark read then unread toggles the row state and Inbox unread counter', async ({ page }) => {
     const s = subj('act-read');
-    await send(s);
+    await sendToSelf(alice, s);
     await jmap.waitForEmail(s);
 
     await login(page, alice);
@@ -59,7 +56,7 @@ test.describe('Inbox message actions', () => {
 
   test('delete moves the message to Trash and updates both counters', async ({ page }) => {
     const s = subj('act-del');
-    await send(s);
+    await sendToSelf(alice, s);
     await jmap.waitForEmail(s);
 
     await login(page, alice);
@@ -80,7 +77,7 @@ test.describe('Inbox message actions', () => {
 
   test('mark as spam moves the message to Junk', async ({ page }) => {
     const s = subj('act-spam');
-    await send(s);
+    await sendToSelf(alice, s);
     await jmap.waitForEmail(s);
 
     await login(page, alice);
@@ -105,7 +102,7 @@ test.describe('Inbox message actions', () => {
 
   test('spam then not-spam round-trips the message back out of Junk', async ({ page }) => {
     const s = subj('act-notspam');
-    await send(s);
+    await sendToSelf(alice, s);
     await jmap.waitForEmail(s);
 
     await login(page, alice);

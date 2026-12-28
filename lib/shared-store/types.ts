@@ -29,7 +29,7 @@ export class StoreUnavailableError extends Error {
  * store on globalThis throws the class of whichever copy created it, so
  * `instanceof` in another copy is false.
  */
-export function isStoreUnavailableError(error: unknown): boolean {
+export function isStoreUnavailableError(error: unknown): error is StoreUnavailableError {
   return (error as Error | null)?.name === 'StoreUnavailableError';
 }
 

@@ -12,6 +12,7 @@ import {
   expectFolderCountsSynced,
   emailItem,
   expectEmailVisible,
+  subj,
 } from './helpers/app';
 
 /**
@@ -24,10 +25,6 @@ import {
  * the rendered UI.
  */
 const alice = ACCOUNTS.alice;
-
-// Unique subject per test run avoids cross-test contamination if a reset lags.
-let seq = 0;
-const subj = (label: string) => `IT ${label} ${Date.now()}-${seq++}`;
 
 test.describe('Single-account sync', () => {
   let jmap: JmapClient;
@@ -84,7 +81,6 @@ test.describe('Single-account sync', () => {
 
     // Create destination + move the message there (server-side).
     const destId = await jmap.createMailbox('Archive2');
-    const inbox = await jmap.mailboxByRole('inbox');
     await jmap.request([
       ['Email/set', { accountId: jmap.accountId, update: { [email.id]: { mailboxIds: { [destId]: true } } } }, '0'],
     ]);
@@ -94,7 +90,6 @@ test.describe('Single-account sync', () => {
     // against a single missed reconcile under load.
     await expectFolderCountsSynced(page, { role: 'inbox' }, { unread: 0 });
     await expectFolderCountsSynced(page, { name: 'Archive2' }, { total: 1 });
-    expect(inbox).toBeTruthy();
   });
 
   test('a server-side delete drains the Inbox total', async ({ page }) => {

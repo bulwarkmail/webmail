@@ -5,10 +5,9 @@ import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { usePluginStore } from '@/stores/plugin-store';
-import { useThemeStore } from '@/stores/theme-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { resetActions, setPluginActions } from '@/lib/plugin-sandbox/actions';
+import { stubAppStart } from './helpers/app-start';
 
 // The standard layout has no global top bar: its search row sits on top of
 // the message list. Plugin top-bar buttons go there, after refresh.
@@ -46,10 +45,7 @@ const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox;
 
 beforeEach(() => {
   resetActions();
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
-  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  stubAppStart();
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'me@example.com',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,

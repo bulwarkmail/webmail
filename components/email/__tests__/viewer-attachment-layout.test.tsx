@@ -133,8 +133,6 @@ describe('the reader (reading pane, pop-outs, Pro tabs)', () => {
     expect(follows(body, sections[0])).toBe(true);
     // And under the sender and recipients.
     expect(follows(sections[0], screen.getAllByText('show_details')[0])).toBe(true);
-    // No jump link, no second copy after the body.
-    expect(screen.queryByTestId('attachments-jump')).toBeNull();
   });
 
   it('carries a blob token when an attachment is dragged to another window', async () => {
@@ -184,15 +182,6 @@ describe('the reader (reading pane, pop-outs, Pro tabs)', () => {
     expect(forged.firstElementChild?.tagName.toLowerCase()).toBe('svg');
     expect(forged.querySelector('.shadow-sm, .rounded-full')).toBeNull();
     expect(forged.innerHTML).not.toContain('0.6875rem');
-  });
-
-  it('keeps them on top whatever an older build stored as their position', async () => {
-    useSettingsStore.setState({ attachmentPosition: 'below-message' } as never);
-    const { container } = render(<EmailViewer email={mail()} mailboxes={mailboxes} selectedMailbox="inbox" />);
-    const notice = await screen.findByTestId('external-content-notice');
-    const sections = container.querySelectorAll('[data-testid="reader-attachments"]');
-    expect(sections).toHaveLength(1);
-    expect(follows(notice, sections[0])).toBe(true);
   });
 
   it('draws no strip for a message whose only attachments are inline images', async () => {

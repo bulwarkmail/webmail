@@ -3,6 +3,7 @@
 import { useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ExternalLink } from "@/components/icons";
+import { loadOnce } from "@/lib/load-once";
 import { toAsciiDomain } from "@/lib/idn";
 import { openExternalLink } from "@/lib/plugin-hook-result";
 import { getRootDomain } from "@/lib/root-domain";
@@ -12,12 +13,13 @@ import { resolveTimeZone } from "@/lib/timezone";
 import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 import { ReaderNotice } from "@/components/email/reader-banners";
+import { createListeners } from "@/lib/listeners";
 
 type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
 
 export const ACTION_CLASS =
   "inline-flex max-w-full min-w-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]";
-export const PILL_CLASS = "rounded-full px-2 py-0.5 text-[0.6875rem] font-medium whitespace-nowrap";
+export const PILL_CLASS = "rounded-full px-2 py-0.5 text-2xs font-medium whitespace-nowrap";
 /** The copy chip in an action row, as tall as the buttons beside it. */
 export const ACTION_CHIP_CLASS = "min-h-[36px] px-3 text-sm";
 
@@ -65,9 +67,9 @@ export function MetaRow({ icon: Icon, children, className }: { icon: IconType; c
 }
 
 const STATUS_TONE: Record<Exclude<ReservationStatus, "confirmed">, string> = {
-  cancelled: "bg-destructive/15 text-destructive",
-  pending: "bg-warning/15 text-warning",
-  hold: "bg-warning/15 text-warning",
+  cancelled: "bg-destructive/15 text-foreground",
+  pending: "bg-warning/15 text-foreground",
+  hold: "bg-warning/15 text-foreground",
 };
 
 /** Cancelled, Pending or On hold; nothing for a confirmed booking. */
@@ -375,59 +377,32 @@ function scriptCount(labels: readonly string[]): number {
 }
 
 let topLevelDomains: ReadonlySet<string> | undefined;
-let topLevelDomainsLoad: Promise<void> | undefined;
 let registrable: ((host: string) => string) | undefined;
-let publicSuffixesLoad: Promise<void> | undefined;
-const listListeners = new Set<() => void>();
-const listLoaded = () => { for (const listener of listListeners) listener(); };
+const listListeners = createListeners();
 
 /** Loads the whole list of public suffixes (lib/public-suffixes.ts), once, when a card first compares two domains. */
-export function loadPublicSuffixes(): Promise<void> {
-  publicSuffixesLoad ??= import("@/lib/public-suffixes").then(
-    (mod) => {
-      registrable = mod.registrableDomain;
-      listLoaded();
-    },
-    (error: unknown) => {
-      publicSuffixesLoad = undefined;
-      throw error;
-    },
-  );
-  return publicSuffixesLoad;
-}
+export const loadPublicSuffixes = loadOnce(async () => {
+  registrable = (await import("@/lib/public-suffixes")).registrableDomain;
+  listListeners.notify();
+});
 
 /**
  * Loads the list of top-level domains (lib/top-level-domains.ts), once. It is
  * only needed where cards are drawn, so it stays out of the first script of
  * every page. Until it is there, every label counts as a top-level domain.
  */
-export function loadTopLevelDomains(): Promise<void> {
-  topLevelDomainsLoad ??= import("@/lib/top-level-domains").then(
-    (mod) => {
-      topLevelDomains = mod.TOP_LEVEL_DOMAINS;
-      listLoaded();
-    },
-    (error: unknown) => {
-      topLevelDomainsLoad = undefined;
-      throw error;
-    },
-  );
-  return topLevelDomainsLoad;
-}
+export const loadTopLevelDomains = loadOnce(async () => {
+  topLevelDomains = (await import("@/lib/top-level-domains")).TOP_LEVEL_DOMAINS;
+  listListeners.notify();
+});
 // Started with the card code, so the list is there by the time a card is drawn.
 loadTopLevelDomains().catch(() => {});
 
-function subscribeLists(onLoad: () => void): () => void {
-  listListeners.add(onLoad);
-  return () => {
-    listListeners.delete(onLoad);
-  };
-}
 const listsLoaded = () => (topLevelDomains ? 1 : 0) + (registrable ? 1 : 0);
 
 /** How many of the lists of top-level domains and public suffixes have loaded; the component draws again with each. */
 export function useDomainListsLoaded(): number {
-  return useSyncExternalStore(subscribeLists, listsLoaded, listsLoaded);
+  return useSyncExternalStore(listListeners.subscribe, listsLoaded, listsLoaded);
 }
 
 /**
@@ -748,6 +723,8 @@ export function CardLink({ link, label, icon: Icon = ExternalLink, emailId, send
       target="_blank"
       rel="noopener noreferrer"
       title={outside ? tTrust("outside_link_title", { host: link.host, domain: senderDomain }) : undefined}
+      data-button="outline"
+      data-button-size="sm"
       className={cn(ACTION_CLASS, "flex-wrap gap-y-0")}
       data-testid="structured-mail-link"
       data-outside={outside || undefined}
@@ -768,7 +745,7 @@ export function CardLink({ link, label, icon: Icon = ExternalLink, emailId, send
       {/* The host is how a reader judges the link: wrapped, never cut off. */}
       <span className="max-w-full [overflow-wrap:anywhere] text-muted-foreground/80">· <bdi dir="ltr">{link.host}</bdi></span>
       {outside && (
-        <span className={cn(PILL_CLASS, "bg-warning/15 text-warning")} data-testid="structured-mail-outside-link">
+        <span className={cn(PILL_CLASS, "bg-warning/15 text-foreground")} data-testid="structured-mail-outside-link">
           {tTrust("outside_link")}
         </span>
       )}

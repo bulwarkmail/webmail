@@ -8,8 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/hooks/use-calendar-alerts', () => ({ useCalendarAlerts: () => {} }));
 vi.mock('@/hooks/use-store-reminders', () => ({ useStoreReminders: () => {} }));
 vi.mock('@/components/calendar/missed-reminders-dialog', () => ({ MissedRemindersDialog: () => null }));
-vi.mock('@/components/ui/toast', () => ({ ToastContainer: () => null }));
-vi.mock('@/components/ui/live-regions', () => ({ LiveRegions: () => null }));
 
 const { CalendarAlertsRunner } = await import('../calendar-alerts-runner');
 const { useAuthStore } = await import('@/stores/auth-store');

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { HookBus } from '@/lib/plugin-hook-bus';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { JMAPClient } from '@/lib/jmap/client';
 import { setOutboxHooks, type OutboxHooks } from '@/lib/offline/outbox-hooks';
@@ -151,6 +152,32 @@ describe('signature images and a plugin that may send the message', () => {
       expect.stringContaining('requires the privileged plugin tier'),
       expect.stringContaining('only readable while its message is being sent'),
     ]);
+  });
+
+  it('refuses the image of a message still being sent to a plugin working on another one', async () => {
+    const done = Promise.withResolvers<boolean>();
+    const second = plugin('second', ['email:send', 'email:blob-read']);
+    let blobId = '';
+    let handedOn = () => {};
+    const waiting = new Promise<void>((resolve) => { handedOn = resolve; });
+    // S/MIME leaves the message to the second plugin, which is still at it.
+    emailHooks.onComposeSend.register('smime', ((request: Request) => { blobId = request.attachments[0].blobId; }) as never);
+    emailHooks.onComposeSend.register('second', (() => { handedOn(); return done.promise; }) as never);
+    const sending = deliver();
+    await waiting;
+    expect([...await read(blobId, second)]).toEqual(BYTES);
+
+    const answers: string[] = [];
+    const other = new HookBus<(request: Request) => unknown>();
+    other.register('smime', async () => {
+      answers.push(await read(blobId).then(() => 'read', (error: Error) => error.message));
+      return false;
+    });
+    await other.takeOver({ htmlBody: '', attachments: [] });
+
+    expect(answers).toEqual([expect.stringContaining('only readable while its message is being sent')]);
+    done.resolve(false);
+    await sending;
   });
 
   it('does not take the stand-in id as an attachment', async () => {

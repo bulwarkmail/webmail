@@ -55,29 +55,23 @@ function resolvePointer(value: unknown, path: string): unknown {
   return steps.includes('*') ? current : current[0];
 }
 
-function resolveBackReferences(
-  methodCalls: Array<[string, MethodArgs, string]>,
-  responses: MethodResult[],
-): Array<[string, MethodArgs, string]> {
-  return methodCalls.map((call) => {
-    const [method, args, callId] = call;
-    const resolved = { ...args };
+function resolveBackReferences(args: MethodArgs, responses: MethodResult[]): MethodArgs {
+  const resolved = { ...args };
 
-    // Every "#name" argument is a back-reference (RFC 8620 §3.7): the value at
-    // `path` in an earlier response replaces it under the plain name, where a
-    // "*" step collects across an array (e.g. /list/*/threadId).
-    for (const key of Object.keys(resolved)) {
-      if (!key.startsWith('#')) continue;
-      const ref = resolved[key] as { resultOf: string; name: string; path: string };
-      const refResponse = responses.find((r) => r[2] === ref.resultOf && r[0] === ref.name);
-      if (refResponse) {
-        resolved[key.slice(1)] = resolvePointer(refResponse[1], ref.path);
-      }
-      delete resolved[key];
+  // Every "#name" argument is a back-reference (RFC 8620 §3.7): the value at
+  // `path` in an earlier response replaces it under the plain name, where a
+  // "*" step collects across an array (e.g. /list/*/threadId).
+  for (const key of Object.keys(resolved)) {
+    if (!key.startsWith('#')) continue;
+    const ref = resolved[key] as { resultOf: string; name: string; path: string };
+    const refResponse = responses.find((r) => r[2] === ref.resultOf && r[0] === ref.name);
+    if (refResponse) {
+      resolved[key.slice(1)] = resolvePointer(refResponse[1], ref.path);
     }
+    delete resolved[key];
+  }
 
-    return [method, resolved, callId] as [string, MethodArgs, string];
-  });
+  return resolved;
 }
 
 // ---------------------------------------------------------------------------
@@ -106,13 +100,8 @@ function tooLargeFor(method: string, args: MethodArgs, callId: string): MethodRe
 export async function answerMethodCalls(methodCalls: Array<[string, MethodArgs, string]>): Promise<MethodResult[]> {
   const responses: MethodResult[] = [];
 
-  // Process method calls sequentially (to support back-references)
-  const resolved = resolveBackReferences(methodCalls, responses);
-  for (let i = 0; i < methodCalls.length; i++) {
-    const [method, , callId] = methodCalls[i];
-    // Use resolved args if available, otherwise original
-    const args = i < resolved.length ? resolved[i][1] : methodCalls[i][1];
-
+  for (const [method, rawArgs, callId] of methodCalls) {
+    const args = resolveBackReferences(rawArgs, responses);
     const tooLarge = tooLargeFor(method, args, callId);
     const handler = Object.hasOwn(METHOD_HANDLERS, method) ? METHOD_HANDLERS[method] : undefined;
     if (tooLarge) {
@@ -122,15 +111,6 @@ export async function answerMethodCalls(methodCalls: Array<[string, MethodArgs, 
       responses.push(result);
     } else {
       responses.push(handleUnknown(method, args, callId));
-    }
-
-    // Re-resolve remaining calls with new responses
-    if (i < methodCalls.length - 1) {
-      const remaining = methodCalls.slice(i + 1);
-      const reResolved = resolveBackReferences(remaining, responses);
-      for (let j = 0; j < reResolved.length; j++) {
-        resolved[i + 1 + j] = reResolved[j];
-      }
     }
   }
 

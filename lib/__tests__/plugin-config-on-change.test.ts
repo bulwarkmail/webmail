@@ -4,10 +4,9 @@
  * without a connection of its own; and at once for its own admin.setConfig.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import React from 'react';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import { usePolicyStore } from '@/stores/policy-store';
-import { markTestHostMessage } from './helpers/host-message';
+import { framedByHost, hostWindow, mountRuntime, post } from './helpers/plugin-frame';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -74,6 +73,25 @@ describe('host side', { timeout: 30_000 }, () => {
     await waitFor(() => expect(configChanges()).toEqual([{ type: 'config-change', config: { threshold: 10 } }]));
   });
 
+  it('keeps the settings when the server fails, and brings the new ones at the next check', async () => {
+    const { dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
+    const { checkConfigRevisions } = await import('@/lib/plugin-sandbox/config-events');
+    await dispatchApiCall(plugin, 'plugin.watchConfig', []);
+    await checkConfigRevisions();
+
+    revision = 'r2';
+    config = { threshold: 10 };
+    const answer = fetchSpy.getMockImplementation()!;
+    fetchSpy.mockImplementation(async (url: string, init?: RequestInit) => (
+      String(url).includes('/config?public=1') ? new Response('{}', { status: 502 }) : answer(url, init)));
+    await checkConfigRevisions();
+    expect(configChanges()).toEqual([]);
+
+    fetchSpy.mockImplementation(answer);
+    await checkConfigRevisions();
+    expect(configChanges()).toEqual([{ type: 'config-change', config: { threshold: 10 } }]);
+  });
+
   it('asks the server nothing while no plugin listens', async () => {
     policyRefreshLands();
     const { checkConfigRevisions } = await import('@/lib/plugin-sandbox/config-events');
@@ -92,36 +110,15 @@ describe('host side', { timeout: 30_000 }, () => {
 
 // ─── Runtime ─────────────────────────────────────────────────
 
-const HOST_ORIGIN = window.location.origin;
-
-function post(source: unknown, data: unknown): void {
-  const ev = new MessageEvent('message', { data, origin: HOST_ORIGIN });
-  Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(markTestHostMessage(ev));
-}
-
 describe('api.config.onChange in the runtime', () => {
-  let hostWindow: { postMessage: ReturnType<typeof vi.fn> };
-  const realParent = Object.getOwnPropertyDescriptor(window, 'parent');
   const g = globalThis as { __api?: { config: { onChange: (fn: (c: unknown) => void) => () => void }; admin: { onConfigChange: (fn: (c: unknown) => void) => () => void } } };
 
-  beforeEach(() => {
-    vi.resetModules();
-    hostWindow = { postMessage: vi.fn() };
-    Object.defineProperty(window, 'parent', { configurable: true, get: () => hostWindow as unknown as Window });
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  });
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-    delete g.__api;
-    if (realParent) Object.defineProperty(window, 'parent', realParent);
-  });
+  framedByHost();
+  afterEach(() => { delete g.__api; });
 
   it('tells the host once that it listens and calls listeners with the new settings', async () => {
-    const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
-    render(React.createElement(SandboxRuntime));
-    post(hostWindow, {
+    await mountRuntime();
+    post({
       type: 'init',
       payload: {
         mode: 'background', pluginId: 'guard', tier: 'privileged', locale: 'en',
@@ -136,9 +133,9 @@ describe('api.config.onChange in the runtime', () => {
     const watchCalls = hostWindow.postMessage.mock.calls.filter((c) => (c[0] as { method?: string }).method === 'plugin.watchConfig');
     expect(watchCalls).toHaveLength(1);
 
-    post(hostWindow, { type: 'config-change', config: { threshold: 3 } });
+    post({ type: 'config-change', config: { threshold: 3 } });
     stop();
-    post(hostWindow, { type: 'config-change', config: { threshold: 4 } });
+    post({ type: 'config-change', config: { threshold: 4 } });
     expect(seen).toEqual([{ threshold: 3 }, ['admin', { threshold: 3 }], ['admin', { threshold: 4 }]]);
   }, 30_000);
 });

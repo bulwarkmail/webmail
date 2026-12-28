@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { strToU8, zipSync, type Zippable } from 'fflate';
 import { clipText, extractText } from '@/lib/attachment-text';
 import { officeText } from '@/lib/attachment-text/office';
+import { zip } from './helpers/zip';
 
 // The limits of the text extraction: whatever the file says, a read stays
 // within its character budget, a sheet within its caps, an XML part within
 // its size, and nothing a file names (a DTD) is followed.
-
-const zip = (files: Record<string, string>): Uint8Array => {
-  const entries: Zippable = {};
-  for (const [name, value] of Object.entries(files)) entries[name] = strToU8(value);
-  return zipSync(entries, { level: 9 });
-};
 
 const O = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"';
 const ods = (tables: string) => zip({

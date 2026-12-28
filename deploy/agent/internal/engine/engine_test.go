@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,9 +30,7 @@ func (r *rig) log(action string) *runlog.Log {
 }
 
 func (r *rig) update(version string) control.Run {
-	l := r.log("update")
-	defer l.Close()
-	return r.e.Update(context.Background(), target(version), l)
+	return r.run(target(version))
 }
 
 // installed brings the rig to 1.23.0 live in slot a.
@@ -68,12 +67,7 @@ func (r *rig) assertLive(version string) {
 }
 
 func skipped(r *rig, v string) bool {
-	for _, s := range r.e.State.Get().Skipped {
-		if s == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(r.e.State.Get().Skipped, v)
 }
 
 func TestUpdateSwapsWithoutRestore(t *testing.T) {
@@ -612,10 +606,40 @@ func TestBetaAgeOfARunningBuildWithoutSigningTime(t *testing.T) {
 	if id := r.ver.asked[dNew]; id.Commit != commitB || id.Workflow != layout.BranchWorkflow {
 		t.Fatalf("the running image was checked against %+v", id)
 	}
-	// Without an answer the update goes on, as nothing says it is older.
+	// Without an answer a beta build waits: it is not skipped, --force
+	// installs it, and a release goes through.
 	r.ver.bad[dNew] = true
+	r.e.State.Update(func(s *state.State) { s.Skipped = nil })
+	if run := r.run(older); run.Reason == nil || *run.Reason != codes.AttestationUnavailable || skipped(r, older.Skip) {
+		t.Fatalf("no signing time to compare with: %+v, skipped %v", run, r.e.State.Get().Skipped)
+	}
+	r.ver.digests["ghcr.io/bulwarkmail/webmail:1.23.0"] = dDying
+	r.docker.images[dDying] = behaviour{readyAfter: 5 * time.Second}
+	if run := r.run(target("1.23.0")); run.Result != control.ResultOK {
+		t.Fatalf("a release: %+v", run)
+	}
+	r.run(newer)
+	r.ver.bad[dNew] = false
+	r.run(newer)
+	forget()
+	r.ver.bad[dNew] = true
+	older.AllowOlder = true
 	if run := r.run(older); run.Result != control.ResultOK {
-		t.Fatalf("no signing time to compare with: %+v", run)
+		t.Fatalf("with --force: %+v", run)
+	}
+}
+
+// The webmail of a machine image keeps the signing time it was verified with.
+func TestLocalTargetKeepsTheSigningTime(t *testing.T) {
+	r := newRig(t)
+	local := target("1.23.0")
+	local.Local, local.Image.Digest, local.Image.SignedAt, local.Image.Commit = true, dOld, tuesday, commitB
+	if run := r.run(local); run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	r.ver.bad[dOld] = true // offline
+	if run := r.run(r.beta(commitA, dNew, monday)); run.Reason == nil || *run.Reason != codes.OlderBuild {
+		t.Fatalf("an older beta build: %+v", run)
 	}
 }
 
@@ -630,5 +654,37 @@ func TestSwitchFromStableToBeta(t *testing.T) {
 	}
 	if run := r.run(r.beta(commitB, dNew, monday)); run.Result != control.ResultOK {
 		t.Fatalf("the release's own commit: %+v", run)
+	}
+}
+
+// A first install that fails copies the container's last lines into the run
+// log and its echo, without the token of the setup page.
+func TestSetupTokenStaysOutOfTheRunLog(t *testing.T) {
+	r := newRig(t)
+	token := strings.Repeat("ab", 32)
+	r.docker.logs = "[INFO]   Token: " + token + "\n" +
+		"[INFO]   \x1b[1mToken:\x1b[0m " + token + "\n" +
+		"[INFO]   Open:  http://<host>:3000/setup#token=" + token + "\n" +
+		`{"level":"info","message":"Setup required","token":"` + token + `","open":"http://<host>:3000/setup#token=` + token + `"}` + "\n" +
+		"[ERROR] could not listen\n"
+	l := r.log("setup")
+	var echo strings.Builder
+	l.Echo = func(s string) { echo.WriteString(s + "\n") }
+	run := r.e.Update(context.Background(), target("1.24.1"), l)
+	l.Close()
+	if run.Result == control.ResultOK {
+		t.Fatalf("the install did not fail: %+v", run)
+	}
+	b, err := os.ReadFile(filepath.Join(r.paths.LogDir(), l.ID+".log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"log": string(b), "echo": echo.String()} {
+		if strings.Contains(text, token[:16]) {
+			t.Errorf("the %s has the token:\n%s", name, text)
+		}
+		if !strings.Contains(text, "could not listen") || !strings.Contains(text, "Setup required") {
+			t.Errorf("the %s lost other lines:\n%s", name, text)
+		}
 	}
 }

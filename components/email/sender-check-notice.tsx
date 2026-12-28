@@ -21,7 +21,7 @@ export function renderSenderCheckNotice(
 ): ReactNode {
   if (!verification) return null;
   return (
-    <div className="border-b border-border bg-muted/30 isolate" data-reader-security-warnings="" data-plugin-list-avoid="">
+    <div className="border-b border-border bg-muted/30 isolate" data-notice-bar="" data-reader-security-warnings="" data-plugin-list-avoid="">
       <div className={cn(padding, "py-1.5")}>
         <ReaderNotice
           icon={AlertTriangle}

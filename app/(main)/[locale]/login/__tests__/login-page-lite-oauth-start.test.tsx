@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordNavigation, recordSessionWrites, restoreLocation } from './helpers/leaving-the-page';
+import { OWN, PROVIDER } from './helpers/lite-discovery';
 
 // Lite on Stalwart has no API routes: a provider sign-in is the browser's
 // own PKCE flow. What it parks, in which order, and the request it leaves with.
@@ -13,11 +15,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/login',
-}));
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/login',
-  Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('@/hooks/use-config', () => ({
   useConfig: () => ({
@@ -34,53 +31,15 @@ vi.mock('@/hooks/use-config', () => ({
 
 const { default: LoginPage } = await import('../page');
 
-const PROVIDER = {
-  issuer: 'https://id.example.org',
-  authorization_endpoint: 'https://id.example.org/authorize',
-  token_endpoint: 'https://id.example.org/token',
-  scopes_supported: ['openid', 'offline_access'],
-};
-
-const OWN = {
-  issuer: 'https://mail.example.com',
-  authorization_endpoint: 'https://mail.example.com/login',
-  token_endpoint: 'https://mail.example.com/auth/token',
-};
-
 let fetched: string[];
 let sessionWrites: string[];
 let navigatedTo: string[];
-const setItem = Storage.prototype.setItem;
-const removeItem = Storage.prototype.removeItem;
-const realLocation = window.location;
 
 beforeEach(() => {
   fetched = [];
-  sessionWrites = [];
-  navigatedTo = [];
   sessionStorage.clear();
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-    if (this === sessionStorage) sessionWrites.push(`set ${key}`);
-    return setItem.call(this, key, value);
-  });
-  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
-    if (this === sessionStorage) sessionWrites.push(`remove ${key}`);
-    return removeItem.call(this, key);
-  });
-  Object.defineProperty(window, 'location', {
-    configurable: true,
-    value: {
-      origin: realLocation.origin,
-      protocol: realLocation.protocol,
-      host: realLocation.host,
-      hostname: realLocation.hostname,
-      pathname: '/login',
-      search: '',
-      hash: '',
-      get href() { return `${realLocation.origin}/login`; },
-      set href(url: string) { navigatedTo.push(url); },
-    },
-  });
+  sessionWrites = recordSessionWrites();
+  navigatedTo = recordNavigation('/login');
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     fetched.push(url);
@@ -93,7 +52,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+  restoreLocation();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -111,7 +70,7 @@ describe('Lite: an account at an outside provider', () => {
     await act(() => vi.advanceTimersByTimeAsync(600));
     const submit = screen.getByTestId('login-submit');
     await vi.waitFor(() => expect(submit).toHaveTextContent('sign_in_sso'));
-    sessionWrites = [];
+    sessionWrites.length = 0;
     fireEvent.click(submit);
     await vi.waitFor(() => expect(navigatedTo).toHaveLength(1));
     const url = new URL(navigatedTo[0]);

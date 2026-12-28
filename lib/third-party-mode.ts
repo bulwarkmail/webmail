@@ -12,6 +12,9 @@
  * off opens the outside hosts.
  */
 
+import { createListeners } from './listeners';
+import { parseFlag } from '@/lib/flag-words.mjs';
+
 export type ThirdPartyModeState = 'unknown' | 'on' | 'off';
 
 let state: ThirdPartyModeState = 'unknown';
@@ -46,11 +49,12 @@ function writeLastMode(mode: 'on' | 'off'): void {
     // Full or blocked: the next visit waits for the config.
   }
 }
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
-/** NO_THIRD_PARTY_TRAFFIC: true, 1, yes or on (any case) turn it on; anything else is off. */
+/** NO_THIRD_PARTY_TRAFFIC: on unless unset or one of the words for off (lib/flag-words.mjs). */
 export function parseNoThirdPartyEnv(value: string | undefined | null): boolean {
-  return /^(true|1|yes|on)$/i.test((value ?? '').trim());
+  const flag = parseFlag(value);
+  return flag === undefined || flag === true;
 }
 
 /** A config value (boolean, or a string as in env) as on or off. */
@@ -65,7 +69,7 @@ export function setNoThirdPartyTraffic(on: boolean | 'unknown'): void {
   if (next !== 'unknown') writeLastMode(next);
   if (next === state) return;
   state = next;
-  for (const listener of listeners) listener();
+  listeners.notify();
 }
 
 export function thirdPartyModeState(): ThirdPartyModeState {
@@ -89,7 +93,4 @@ export function senderIconsMayLoad(): boolean {
 }
 
 /** For useSyncExternalStore (hooks/use-third-party-mode.ts). */
-export function subscribeThirdPartyMode(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeThirdPartyMode = listeners.subscribe;

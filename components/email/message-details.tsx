@@ -19,7 +19,7 @@ import { RecipientPopover } from "./recipient-popover";
 import { parseSubAddress } from "@/lib/sub-addressing";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { DetailCategory } from "@/lib/plugin-sandbox/detail-rows";
-import { PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
+import { DETAIL_GRID_CLASS, PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type ViewContact = (contact: ContactCard | null, email: string) => void;
@@ -284,7 +284,7 @@ export function DetailsCategorySlot({ email, category }: { email: EmailReadView 
 /** The small heading over each block of the details panel. */
 function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
+    <div className="text-2xs font-semibold text-muted-foreground mb-1.5">
       {children}
     </div>
   );
@@ -401,8 +401,9 @@ export function MessageDetailsPanel({
     const hourUnit = (hours % 24) > 1 ? t('time.hours') : t('time.hour');
     const minuteUnit = (minutes % 60) > 1 ? t('time.minutes') : t('time.minute');
     const minuteUnitSingle = minutes > 1 ? t('time.minutes') : t('time.minute');
-    if (days > 0) return `${days} ${dayUnit} ${hours % 24} ${hourUnit}`;
-    if (hours > 0) return `${hours} ${hourUnit} ${minutes % 60} ${minuteUnit}`;
+    // A second part that is 0 is left out: "2 days".
+    if (days > 0) return `${days} ${dayUnit}${hours % 24 ? ` ${hours % 24} ${hourUnit}` : ''}`;
+    if (hours > 0) return `${hours} ${hourUnit}${minutes % 60 ? ` ${minutes % 60} ${minuteUnit}` : ''}`;
     return `${minutes} ${minuteUnitSingle}`;
   };
   const fullDate = (iso?: string) => iso
@@ -443,7 +444,7 @@ export function MessageDetailsPanel({
       <div className="grid grid-cols-1 @3xl:grid-cols-2 gap-x-10 gap-y-5">
         <section className="min-w-0">
           <SectionHeader>{t('details.recipients_routing')}</SectionHeader>
-          <dl data-plugin-list-avoid="" className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+          <dl data-plugin-list-avoid="" className={DETAIL_GRID_CLASS}>
             <Row label={t('from')}>
               {/* The name and the address are lines of their own, so
                   the check mark and chips follow the name, not the
@@ -621,7 +622,7 @@ export function MessageDetailsPanel({
         {hasIdentifiers && (
           <section className="min-w-0">
             <SectionHeader>{t('details.identifiers_threading')}</SectionHeader>
-            <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+            <dl className={DETAIL_GRID_CLASS}>
               {email.messageId && (
                 <Row label={t('headers.message_id')} mono><BreakableAddress text={email.messageId} /></Row>
               )}
@@ -655,7 +656,7 @@ export function MessageDetailsPanel({
 
         <section className="min-w-0">
           <SectionHeader>{t('details.message_properties')}</SectionHeader>
-          <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+          <dl className={DETAIL_GRID_CLASS}>
             <Row label={t('details.size')}>
               <bdi>{formatFileSize(email.size)}</bdi>
               {topMimeType && (
@@ -672,7 +673,7 @@ export function MessageDetailsPanel({
         {hasListInfo && (
           <section className="@3xl:col-span-2 min-w-0">
             <SectionHeader>{t('details.mailing_list')}</SectionHeader>
-            <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+            <dl className={DETAIL_GRID_CLASS}>
               {listHeaders?.listId && (
                 <Row label={t('details.list_id')} mono>{listHeaders.listId}</Row>
               )}

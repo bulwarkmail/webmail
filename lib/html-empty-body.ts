@@ -32,12 +32,28 @@ function withoutTags(html: string): string {
   return out + html.slice(from);
 }
 
+/** Not shown, or no more than a pixel, by the tag's own style. */
+const HIDDEN_BY_STYLE = /\sstyle=[^>]{0,2000}?(?:["';\s](?:max-)?(?:width|height)\s*:\s*[01](?:px)?\s*(?:[;"'!]|$)|display\s*:\s*none|visibility\s*:\s*hidden)/i;
+
+/** Whether one of the tags is a picture to look at, which a tracking pixel isn't. */
+function hasPicture(html: string): boolean {
+  for (let start = html.indexOf('<'); start !== -1; ) {
+    const end = html.indexOf('>', start + 1);
+    if (end === -1) return false;
+    const tag = html.slice(start, end);
+    if (/^<img\s/i.test(tag) && !/\s(?:width|height)=["']?[01](?:px)?(?:["'\s/]|$)/i.test(tag) && !HIDDEN_BY_STYLE.test(tag)) return true;
+    start = html.indexOf('<', end + 1);
+  }
+  return false;
+}
+
 /**
- * Whether an HTML body holds nothing to read (only boilerplate and blanks).
+ * Whether an HTML body holds nothing to read or look at (only boilerplate and blanks).
  * Outlook often writes HTML bodies with Word CSS + &nbsp; but no text.
  */
 export function isHtmlBodyEffectivelyEmpty(html: string): boolean {
-  return withoutTags(withoutStyleBlocks(html))
+  const body = withoutStyleBlocks(html);
+  return withoutTags(body)
     .replace(/&nbsp;|&#160;|\s+/gi, '')
-    .length === 0;
+    .length === 0 && !hasPicture(body);
 }

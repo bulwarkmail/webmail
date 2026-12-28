@@ -1,4 +1,5 @@
 import { parseHtmlSafely } from '@/lib/email-text';
+import { trimEndOf } from '@/lib/trim-end';
 
 // Block-level tags whose boundaries become line breaks in the plain-text
 // rendering. Without this, the DOM's textContent would run every block
@@ -29,6 +30,13 @@ const BLOCK_TAGS = new Set([
   'table',
   'tr',
   'ul',
+]);
+
+// Neither a line of their own here nor part of the text around them: a space
+// keeps what they hold apart from it.
+const APART_TAGS = new Set([
+  'button', 'caption', 'center', 'details', 'fieldset', 'figcaption', 'figure', 'form', 'hr', 'legend', 'main', 'option',
+  'select', 'summary', 'td', 'textarea', 'th',
 ]);
 
 // Paragraph-level blocks that, with `paragraphSpacing` enabled, are separated by
@@ -71,12 +79,6 @@ export interface HtmlToPlainTextOptions {
   includeLinkTargets?: boolean;
 }
 
-function withoutTrailingBlanks(line: string): string {
-  let end = line.length;
-  while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end--;
-  return line.slice(0, end);
-}
-
 function normalizeLineBreaks(value: string): string {
   return value
     .replace(/\r\n?/g, '\n')
@@ -84,7 +86,7 @@ function normalizeLineBreaks(value: string): string {
     // Trims trailing spaces, but keeps the one that makes "-- " the RFC 3676
     // signature delimiter, so the text part still marks the signature.
     .split('\n')
-    .map((line) => (/^--[ \t]*$/.test(line) ? '-- ' : withoutTrailingBlanks(line)))
+    .map((line) => (/^--[ \t]*$/.test(line) ? '-- ' : trimEndOf(line, ' \t')))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -103,15 +105,22 @@ function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainText
   const { paragraphSpacing = false, mailMarkup = false, includeLinkTargets = true } = options;
   const chunks: string[] = [];
 
+  // Whether what comes next stands apart from the text before it.
+  let apart = false;
   const appendText = (value: string) => {
     if (!value) return;
-    const normalized = value.replace(/\s+/g, ' ');
-    if (!normalized.trim()) return;
-    const previous = chunks[chunks.length - 1];
-    if (previous && !previous.endsWith('\n') && !previous.endsWith(' ') && !normalized.startsWith(' ')) {
-      chunks.push(' ');
-    }
+    let normalized = value.replace(/\s+/g, ' ');
+    if (apart) normalized = ` ${normalized}`;
+    // One space between words at most, and none at the start of a line.
+    if (/^$|[\n ]$/.test(chunks[chunks.length - 1] ?? '')) normalized = normalized.trimStart();
+    else normalized = normalized.replace(/^ +/, ' ');
+    if (!normalized) return;
+    apart = false;
     chunks.push(normalized);
+  };
+  // A link's text, with the spaces `source` has around it.
+  const appendWhole = (source: string, text: string) => {
+    appendText(`${/^\s/.test(source) ? ' ' : ''}${text}${/\s$/.test(source) ? ' ' : ''}`);
   };
 
   // Number of newline characters already trailing the accumulated output,
@@ -170,7 +179,11 @@ function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainText
 
     if (tagName === 'img') {
       const alt = element.getAttribute('alt')?.replace(/\s+/g, ' ').trim();
-      if (alt && options.imageAlt) appendText(options.imageAlt(alt));
+      if (alt && options.imageAlt) {
+        apart = true;
+        appendText(options.imageAlt(alt));
+        apart = true;
+      }
       return;
     }
 
@@ -181,20 +194,21 @@ function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainText
     }
 
     if (tagName === 'a' && includeLinkTargets) {
-      const text = element.textContent?.replace(/\s+/g, ' ').trim() || '';
+      const source = element.textContent ?? '';
+      const text = source.replace(/\s+/g, ' ').trim();
       const href = element.getAttribute('href')?.trim() || '';
       const normalizedHref = href.replace(/^mailto:/i, '');
       if (text && normalizedHref && text === normalizedHref) {
-        appendText(text);
+        appendWhole(source, text);
         return;
       }
       // An @mention reads as just "@Name"; the address is in the To or Cc.
       if (/^mailto:/i.test(href) && text.startsWith('@') && element.children.length === 0) {
-        appendText(text);
+        appendWhole(source, text);
         return;
       }
       if (text && href && text !== href) {
-        appendText(`${text} <${href}>`);
+        appendWhole(source, `${text} <${href}>`);
         return;
       }
     }
@@ -232,7 +246,10 @@ function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainText
       ensureNewlines(separator);
     }
 
+    const isApart = APART_TAGS.has(tagName);
+    if (isApart) apart = true;
     Array.from(element.childNodes).forEach(walk);
+    if (isApart) apart = true;
 
     if (isBlock) {
       ensureNewlines(separator);

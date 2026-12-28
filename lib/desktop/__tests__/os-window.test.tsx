@@ -62,8 +62,6 @@ describe('the policy keeps refreshing', () => {
     fetchPolicy.mockClear();
     const { usePolicyStore } = await import('@/stores/policy-store');
     usePolicyStore.setState({ loaded: true, fetching: false, fetchPolicy });
-    const { resetPolicyRefresh } = await import('@/hooks/use-policy-refresh');
-    resetPolicyRefresh();
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
   });
 

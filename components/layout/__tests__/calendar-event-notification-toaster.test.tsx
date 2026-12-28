@@ -71,3 +71,18 @@ describe('CalendarEventNotificationToaster', () => {
     expect(info).not.toHaveBeenCalledWith(expect.stringContaining('summary'));
   });
 });
+
+it('shows a notice of the next login whose id the last one used too', async () => {
+  const login = (title: string) => ({
+    ...client,
+    getCalendarEventNotifications: async () => [note('1', { event: { title } } as Partial<CalendarEventNotification>)],
+    destroyCalendarEventNotifications: vi.fn(async () => {}),
+  } as unknown as IJMAPClient);
+  const [a, b] = [login('Of A'), login('Of B')];
+  const view = render(<CalendarEventNotificationToaster client={a} />);
+  await vi.waitFor(() => expect(info).toHaveBeenCalledWith(expect.stringContaining('Of A'), expect.anything()));
+  view.rerender(<CalendarEventNotificationToaster client={b} />);
+  await vi.waitFor(() => expect(info).toHaveBeenCalledWith(expect.stringContaining('Of B'), expect.anything()));
+  expect(b.destroyCalendarEventNotifications).toHaveBeenCalledWith(['1']);
+  expect(info).toHaveBeenCalledTimes(2);
+});

@@ -1,5 +1,6 @@
 // Admin dashboard types
 
+import type { ThemeLayout } from '@/lib/theme-layout';
 import type { OrganisationPolicy } from './organisation-policy';
 import type { PolicyScope } from './policy-scopes';
 
@@ -200,6 +201,8 @@ export interface SignInTheme {
   variants: string[];
   forceEnabled: boolean;
   hasSkin: boolean;
+  /** What the theme sets of the layout (lib/theme-layout.ts). */
+  layout?: ThemeLayout;
   contentHash?: string;
 }
 

@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
-import { useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
+import { historyEntryTab } from "@/hooks/use-browser-navigation";
+import { pluginPageOf } from "@/hooks/use-plugin-pages";
+import { takeTabLeft, TITLE_UNTIL_LOADED, useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import { matchSurface, type AppSurface } from "@/lib/deep-links";
 import { setPendingDeepLink } from "@/lib/deep-link-handoff";
 import { ProSkeleton } from "@/components/boot-skeleton/pro-skeleton";
@@ -19,6 +22,8 @@ const SURFACE_TO_TAB: Record<AppSurface, ProAppTabKind> = {
   files: 'files',
   settings: 'settings',
 };
+
+const KIND_TO_SURFACE = Object.fromEntries(Object.entries(SURFACE_TO_TAB).map(([surface, kind]) => [kind, surface]));
 
 /**
  * Whether the Pro shell is currently taking over the standard routes. Surfaces
@@ -58,12 +63,46 @@ export function ProInterfaceRedirect() {
   // Browser Back onto a URL the shell wrote by hand: the path says Calendar
   // but the route is still /pro, with the shell mounted. Nothing to cover.
   const shellIsUp = useSelectedLayoutSegment() === 'pro';
-  const takingOver = proInterface && isDesktop && !shellIsUp && matchSurface(pathname) !== null;
+  const takingOver = proInterface && isDesktop && !shellIsUp && (matchSurface(pathname) !== null || pluginPageOf(pathname) !== null);
+
+  // The boot script found nobody signed in: since the sign-in the skeletons are the pages' again.
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  useLayoutEffect(() => {
+    if (isAuthenticated) document.documentElement.removeAttribute("data-boot-auth");
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!proInterface || !isDesktop) return;
+    const page = pluginPageOf(pathname);
+    if (page) {
+      if (shellIsUp && historyEntryTab()) return;
+      useProTabStore.getState().openPluginPageTab(page, TITLE_UNTIL_LOADED);
+      router.replace('/pro');
+      return;
+    }
     const match = matchSurface(pathname);
     if (!match) return;
+    // An entry the shell wrote (hooks/use-pro-history.ts) names its tab. With the shell up,
+    // Back landed on it and the shell goes there itself. After a reload the shell opens on
+    // that tab: a folder's or a message's own one, which the address alone sent to Mail.
+    const entry = historyEntryTab();
+    if (entry) {
+      if (shellIsUp) return;
+      const { tabs, setActiveTab } = useProTabStore.getState();
+      const tab = tabs.find((candidate) => candidate.id === entry.id);
+      if (tab && !(tab.kind in KIND_TO_SURFACE)) {
+        setActiveTab(tab.id);
+        router.replace('/pro');
+        return;
+      }
+    }
+    // Wide again after a moment too narrow for tabs: on the tab that was in front.
+    const left = match.surface === 'mail' ? takeTabLeft() : null;
+    if (left) {
+      useProTabStore.getState().setActiveTab(left);
+      router.replace('/pro');
+      return;
+    }
     // Focus the tab before handing over the link: when the surface is already
     // mounted the handoff delivers live, and its handler may itself open a
     // tab (a message permalink opens an email tab) that must keep focus.
@@ -73,11 +112,15 @@ export function ProInterfaceRedirect() {
     // reads the link, and a link that is only a query - a shared folder is
     // named by id - would be lost on reload.
     const search = window.location.search;
-    if (match.segments.length > 0 || search) {
-      setPendingDeepLink(match.surface, match.segments, search || undefined);
+    // Settings writes its address itself while you go from page to page (hooks/use-deep-link-url.ts).
+    // The router's path is still the page it was opened on, and turning tabs on would lead back there.
+    const address = match.surface === 'settings' && !shellIsUp ? matchSurface(window.location.pathname) : null;
+    const segments = address?.surface === 'settings' ? address.segments : match.segments;
+    if (segments.length > 0 || search) {
+      setPendingDeepLink(match.surface, segments, search || undefined);
     }
     router.replace('/pro');
-  }, [proInterface, isDesktop, pathname, router]);
+  }, [proInterface, isDesktop, pathname, router, shellIsUp]);
 
   if (!takingOver) return null;
   return (

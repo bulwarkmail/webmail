@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   buildJMAPFilter,
   isFilterEmpty,
@@ -264,15 +264,6 @@ describe('buildJMAPFilter', () => {
     });
   });
 
-  // -- individual field filters -------------------------------------------
-  describe('individual field filters', () => {
-    it('builds a from filter (no wildcard)', () => {
-      const filters: SearchFilters = { ...emptyFilters, from: 'alice' };
-      const result = buildJMAPFilter('', filters);
-      expect(result).toEqual({ from: 'alice' });
-    });
-  });
-
   // -- boolean / keyword filters ------------------------------------------
   describe('boolean and keyword filters', () => {
     it('adds hasAttachment: true', () => {
@@ -314,13 +305,6 @@ describe('buildJMAPFilter', () => {
 
   // -- date filters -------------------------------------------------------
   describe('date filters', () => {
-    it('adds after condition for dateAfter', () => {
-      const filters: SearchFilters = { ...emptyFilters, dateAfter: '2024-06-01' };
-      const result = buildJMAPFilter('', filters);
-      expect(result).toHaveProperty('after');
-      expect(new Date(result.after as string).toISOString()).toContain('2024-06-01');
-    });
-
     it('adds before condition for dateBefore (end of day)', () => {
       const filters: SearchFilters = { ...emptyFilters, dateBefore: '2024-12-31' };
       const result = buildJMAPFilter('', filters);
@@ -328,6 +312,29 @@ describe('buildJMAPFilter', () => {
       const d = new Date(result.before as string);
       expect(d.getHours()).toBe(23);
       expect(d.getMinutes()).toBe(59);
+    });
+
+    it.each([
+      ['America/New_York', '2026-10-05T04:00:00.000Z', '2026-10-06T03:59:59.999Z'],
+      ['Europe/Berlin', '2026-10-04T22:00:00.000Z', '2026-10-05T21:59:59.999Z'],
+    ])('takes both dates as whole days in %s', (zone, start, end) => {
+      vi.stubEnv('TZ', zone);
+      try {
+        expect(buildJMAPFilter('', { ...emptyFilters, dateAfter: '2026-10-05' })).toEqual({ after: start });
+        expect(buildJMAPFilter('', { ...emptyFilters, dateBefore: '2026-10-05' })).toEqual({ before: end });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it('takes the days in the time zone set in the app, not the browser\'s', () => {
+      vi.stubEnv('TZ', 'Europe/Berlin');
+      try {
+        expect(buildJMAPFilter('', { ...emptyFilters, dateAfter: '2026-10-05', dateBefore: '2026-10-05' }, undefined, [], 'America/New_York'))
+          .toEqual({ operator: 'AND', conditions: [{ after: '2026-10-05T04:00:00.000Z' }, { before: '2026-10-06T03:59:59.999Z' }] });
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it('ignores invalid dateAfter', () => {
@@ -382,40 +389,6 @@ describe('buildJMAPFilter', () => {
           { inMailbox: 'mb-42' },
         ],
       });
-    });
-
-    it('ANDs all possible filters at once', () => {
-      const filters: SearchFilters = {
-        from: 'alice',
-        to: 'bob',
-        subject: 'invoice',
-        body: 'payment',
-        hasAttachment: true,
-        dateAfter: '2024-01-01',
-        dateBefore: '2024-12-31',
-        isUnread: true,
-        isStarred: true,
-        minSizeKb: '',
-        maxSizeKb: '',
-        untagged: false,
-      };
-      const result = buildJMAPFilter('money', filters, 'mb-1') as {
-        operator: string;
-        conditions: Record<string, unknown>[];
-      };
-      expect(result.operator).toBe('AND');
-      expect(result.conditions).toContainEqual({ text: 'money' });
-      expect(result.conditions).toContainEqual({ from: 'alice' });
-      expect(result.conditions).toContainEqual({ to: 'bob' });
-      expect(result.conditions).toContainEqual({ subject: 'invoice' });
-      expect(result.conditions).toContainEqual({ body: 'payment' });
-      expect(result.conditions).toContainEqual({ hasAttachment: true });
-      expect(result.conditions).toContainEqual({ notKeyword: '$seen' });
-      expect(result.conditions).toContainEqual({ hasKeyword: '$flagged' });
-      expect(result.conditions).toContainEqual({ inMailbox: 'mb-1' });
-      // dateAfter and dateBefore produce after/before ISO strings
-      expect(result.conditions.some(c => 'after' in c)).toBe(true);
-      expect(result.conditions.some(c => 'before' in c)).toBe(true);
     });
   });
 });

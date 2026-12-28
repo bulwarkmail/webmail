@@ -6,7 +6,6 @@
  * adds no header of its own, and Bulwark only believes an
  * Authentication-Results header that a Received header sits above.
  */
-import { JMAP_URL } from './config';
 
 export const SUBJECT_PREFIX = 'sm-e2e';
 export const AIRLINE_DOMAIN = 'air.example.com';
@@ -127,24 +126,4 @@ export function fixtureMails(to: string, tag: string): Record<FixtureName, { sub
     const text = /<p>(.*?)<\/p>/.exec(spec.html)?.[1] ?? spec.subject;
     return [name, { subject, raw: raw({ ...spec, subject, text }) }];
   })) as Record<FixtureName, { subject: string; raw: string }>;
-}
-
-/** Upload a raw message and Email/import it into the Inbox. Returns the email id. */
-export async function importMail(
-  client: { request: (calls: [string, Record<string, unknown>, string][], using?: string[]) => Promise<any>; accountId: string },
-  auth: string,
-  rawMessage: string,
-  inboxId: string,
-): Promise<string> {
-  const upload = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, {
-    method: 'POST', headers: { Authorization: auth, 'Content-Type': 'message/rfc822' }, body: rawMessage,
-  });
-  if (!upload.ok) throw new Error(`upload failed: ${upload.status} ${await upload.text()}`);
-  const { blobId } = await upload.json();
-  const r = await client.request([['Email/import', {
-    accountId: client.accountId, emails: { m: { blobId, mailboxIds: { [inboxId]: true }, keywords: {} } },
-  }, '0']]);
-  const id = r.methodResponses[0][1].created?.m?.id;
-  if (!id) throw new Error(`Email/import failed: ${JSON.stringify(r.methodResponses[0][1])}`);
-  return id;
 }

@@ -20,7 +20,7 @@ import type { EmailTemplate } from '@/lib/template-types';
 import { debug } from '@/lib/debug';
 import { useAccountTemplatesStore, type TeamTemplates } from '@/stores/account-templates-store';
 import { clientFor, hasMetadata, type TemplateClient } from './account-clients';
-import { isTooLargeForMetadata, templateKey, templateValue, templatesFromMetadata } from './metadata-templates';
+import { isTooLargeForMetadata, templateKey, templatesFromMetadata } from './metadata-templates';
 import { parseTemplateSender } from '@/lib/template-utils';
 import type { TemplateSaveResult } from './template-sources';
 
@@ -46,9 +46,8 @@ async function inboxMayWrite(client: TemplateClient, accountId: string): Promise
   if (typeof client.getMailboxes !== 'function') return true;
   try {
     const inbox = (await client.getMailboxes(accountId)).find((mailbox) => mailbox.role === 'inbox');
-    const rights = inbox?.myRights as unknown as Record<string, boolean> | undefined;
     // A server that doesn't name the right refuses the write itself.
-    return rights?.maySetMetadata !== false;
+    return inbox?.myRights?.maySetMetadata !== false;
   } catch {
     return false;
   }
@@ -163,7 +162,7 @@ export async function saveTeamTemplate(
   const current = await checkUnchanged(localAccountId, client, groupAccountId, shared.id, base);
   if (typeof current === 'string') return current;
   try {
-    await client.setBulwarkMetadata(groupAccountId, templateKey(shared.id), templateValue(shared));
+    await client.setBulwarkMetadata(groupAccountId, templateKey(shared.id), shared);
   } catch (error) {
     return refusal(error, shared);
   }

@@ -10,13 +10,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useAccountStore } from '@/stores/account-store';
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => false,
-  useIsDesktop: () => true,
-  useIsFullDesktop: () => true,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -29,13 +23,9 @@ vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => n
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';
+import { RIGHTS } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
-
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
 
 const calendars = [{
   id: 'tasks-cal', name: 'Tasks', color: '#123456', isDefault: true, isTasksOnly: true, sortOrder: 0,
@@ -120,9 +110,8 @@ afterEach(() => {
 });
 
 async function confirmDeleteThisTask() {
-  fireEvent.click(await screen.findByText('this_task'));
-  const confirm = (await screen.findAllByText('delete')).find((el) => el.closest('button'));
-  await act(async () => { fireEvent.click(confirm!.closest('button')!); });
+  const choice = await screen.findByRole('button', { name: 'recurrence_scope.delete_this_task' });
+  await act(async () => { fireEvent.click(choice); });
 }
 
 async function confirmEditScope(scopeLabel: 'this_task' | 'this_and_future_tasks' | 'all_tasks') {

@@ -1,24 +1,42 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { JmapServersSection } from '../_pages/_jmap-servers-section';
+import { withEdit } from '@/lib/admin/edits';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Each entry of the admin's server list has a switch for whether its
 // superusers may open the admin dashboard without the admin password. It is
 // off unless the admin turns it on, and its text is in every language.
+
+describe('a new server row', () => {
+  it('keeps what was typed when its URL is cleared to retype it', () => {
+    const saved: JmapServerEntry[] = [{ id: 'own', label: 'Own', url: 'https://mail.example.org' }];
+    function Page() {
+      const [edits, setEdits] = useState<Record<string, unknown>>({});
+      return (
+        <JmapServersSection
+          value={(edits.jmapServers as JmapServerEntry[] | undefined) ?? saved}
+          onChange={(next) => setEdits((prev) => withEdit(prev, 'jmapServers', next, saved))}
+          onRevert={vi.fn()}
+        />
+      );
+    }
+    render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: /add server/i }));
+    const url = () => screen.getAllByPlaceholderText('https://mail.example.com')[1];
+    fireEvent.change(screen.getAllByPlaceholderText('main')[1], { target: { value: 'new' } });
+    fireEvent.change(url(), { target: { value: 'https://new.example' } });
+    fireEvent.change(url(), { target: { value: '' } });
+    expect(url()).toHaveValue('');
+    expect(screen.getAllByPlaceholderText('main')[1]).toHaveValue('new');
+  });
+});
 
 describe('the admin access switch in the server list', () => {
   const servers: JmapServerEntry[] = [

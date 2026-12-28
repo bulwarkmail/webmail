@@ -24,7 +24,6 @@ function start(view?: () => void, maxSeconds = 5) {
     secondaryAction: { label: 'Send now', onClick: () => {} },
   });
   const stop = runUndoSendCountdown(id, {
-    sendAt: T0 + 5600,
     undoEndsAt: T0 + 5000,
     maxSeconds,
     sendingIn: (s) => `Sending in ${s} seconds`,

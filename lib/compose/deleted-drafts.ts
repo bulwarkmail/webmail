@@ -1,3 +1,5 @@
+import { createListeners } from '@/lib/listeners';
+
 /**
  * Drafts deleted in this window, whichever way: the composer's bin once its Undo
  * is over, a pop-out composer's bin, the list's Delete. The "Continue draft" bar
@@ -12,20 +14,15 @@ export interface DeletedDrafts {
   localAccountId?: string;
 }
 
-const listeners = new Set<(deleted: DeletedDrafts) => void>();
+const listeners = createListeners<[deleted: DeletedDrafts]>();
 
 export function noteDraftsDeleted(deleted: DeletedDrafts): void {
   if (deleted.ids.length === 0) return;
-  for (const listener of [...listeners]) listener(deleted);
+  listeners.notify(deleted);
 }
 
 /** Calls `listener` after each delete. Returns the unsubscribe. */
-export function onDraftsDeleted(listener: (deleted: DeletedDrafts) => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const onDraftsDeleted = listeners.subscribe;
 
 /**
  * Whether `deleted` took the draft `draftId` in that account and login. A side

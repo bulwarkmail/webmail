@@ -12,6 +12,8 @@ export interface StepProps {
   setConfig: React.Dispatch<React.SetStateAction<WizardConfig>>;
   /** Saves a step and goes on to the next one; errors go to the banner. */
   onNext: (step: string, values: Record<string, unknown>) => Promise<void>;
+  /** Goes on after a step that saved by itself (the mail proxy). */
+  onSaved: () => void;
   /** Saves a step and throws on failure, for the last step's own error line. */
   saveStep: (step: string, values: Record<string, unknown>) => Promise<void>;
   /** Back to the token when the wizard session ran out. */
@@ -20,10 +22,10 @@ export interface StepProps {
   onFinish: (adminSignedIn: boolean) => void;
 }
 
-export function StepContent({ stepIndex, config, setConfig, onNext, saveStep, onSessionExpired, onBack, onFinish }: StepProps) {
+export function StepContent({ stepIndex, config, setConfig, onNext, onSaved, saveStep, onSessionExpired, onBack, onFinish }: StepProps) {
   switch (stepIndex) {
     case 0:
-      return <ServerStep config={config} setConfig={setConfig} onNext={onNext} />;
+      return <ServerStep config={config} setConfig={setConfig} onNext={onNext} onSaved={onSaved} onSessionExpired={onSessionExpired} />;
     case 1:
       return <AuthStep config={config} setConfig={setConfig} onNext={onNext} onBack={onBack} />;
     default:

@@ -2,18 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const validator = vi.hoisted(() => ({ result: null as unknown }));
 vi.mock('@/lib/plugin-validator', () => ({ extractTheme: vi.fn(async () => validator.result) }));
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveThemeCSS: vi.fn(async () => {}),
-    getThemeCSS: vi.fn(async () => null),
-    deleteThemeCSS: vi.fn(async () => {}),
-    deleteThemeSkin: vi.fn(async () => {}),
-    deletePreview: vi.fn(async () => {}),
-    getThemeSkin: vi.fn(async () => null),
-    saveThemeSkin: vi.fn(async () => {}),
-    savePreview: vi.fn(async () => {}),
-  },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('@/lib/__tests__/helpers/plugin-storage')).emptyPluginStorage());
 
 import { useThemeStore } from '@/stores/theme-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -84,6 +73,39 @@ describe('installing a theme package', () => {
     const result = await useThemeStore.getState().installTheme(new File(['x'], 'x.zip'));
     expect(result).toEqual({ success: false, error: 'no manifest', warnings: [] });
     expect(customThemes().map((t) => t.id)).toEqual(['other']);
+  });
+});
+
+describe('a theme whose stylesheet is read from storage after a reload', () => {
+  const stored = (over: Partial<InstalledTheme> = {}): InstalledTheme => ({ ...OTHER, css: '', apiVersion: 2, variants: ['light', 'dark'], ...over });
+  const pageCSS = () => document.getElementById('active-theme')?.textContent ?? '';
+  const start = (theme: InstalledTheme, mode: 'light' | 'dark') => {
+    vi.mocked(pluginStorage.getThemeCSS).mockResolvedValueOnce(':root{--stored:1}');
+    useThemeStore.setState((s) => ({ installedThemes: [...s.installedThemes.filter((t) => t.builtIn), theme], activeThemeId: theme.id, themeChoiceMade: true, theme: mode }));
+  };
+
+  it('is left out in a mode it has nothing for', async () => {
+    start(stored({ variants: ['light'] }), 'dark');
+    useThemeStore.getState().initializeTheme();
+    await vi.waitFor(() => expect(customThemes()[0].css).not.toBe(''));
+    expect(pageCSS()).not.toContain('--stored');
+  });
+
+  it('stays off when Default was picked right after it', async () => {
+    start(stored(), 'light');
+    useThemeStore.getState().activateTheme('other');
+    useThemeStore.getState().activateTheme(null);
+    await vi.waitFor(() => expect(customThemes()[0].css).not.toBe(''));
+    expect(useThemeStore.getState().activeThemeId).toBeNull();
+    expect(pageCSS()).not.toContain('--stored');
+  });
+
+  it('comes with its skin', async () => {
+    vi.mocked(pluginStorage.getThemeSkin).mockResolvedValueOnce('.x{color:red}');
+    start(stored(), 'light');
+    useThemeStore.getState().initializeTheme();
+    await vi.waitFor(() => expect(customThemes()[0].skin).toBe('.x{color:red}'));
+    expect(pageCSS()).toContain('--stored');
   });
 });
 

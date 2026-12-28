@@ -11,7 +11,7 @@ import {
   replacePlainTextSignatureAboveQuote,
   stripEmbeddedSignature,
 } from '../compose-format';
-import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, containsEmbeddedSignature } from '../signature-block';
+import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, containsEmbeddedSignature } from '../signature-markers';
 import { plainTextBodyHasSignature } from '@/lib/signature-utils';
 import { extractUserAuthoredText } from '@/lib/email-composer-utils';
 import { buildQuotedHtmlBlock } from '../quoted-html';
@@ -158,11 +158,6 @@ describe('switching identity swaps the signature', () => {
       expect(replaceEmbeddedSignature(html, embed(none))).toBe('<p>Hi</p><blockquote>original</blockquote>');
     });
 
-    it('adds a signature above the quote when the body had none', () => {
-      expect(replaceEmbeddedSignature('<p>Hi</p><blockquote>original</blockquote>', embed(other)))
-        .toBe(dom(`<p>Hi</p>${embed(other)}<blockquote>original</blockquote>`));
-    });
-
     it('keeps text typed on the line under the signature', () => {
       const typedBelow = embed(identity).replace(
         `<p ${SIGNATURE_RANGE_MARKER}="end"></p>`,
@@ -172,10 +167,6 @@ describe('switching identity swaps the signature', () => {
         .toBe('<p>Hi</p><p>P.S. see you</p>');
       expect(replaceEmbeddedSignature(`<p>Hi</p>${typedBelow}`, embed(other)))
         .toBe(dom(`<p>Hi</p>${embed(other)}<p>P.S. see you</p>`));
-    });
-
-    it('adds a signature at the end when there is no quote', () => {
-      expect(replaceEmbeddedSignature('<p>Hi</p>', embed(other))).toBe(dom(`<p>Hi</p>${embed(other)}`));
     });
 
     it('adds a signature above the quote header when the body had none (#842)', () => {

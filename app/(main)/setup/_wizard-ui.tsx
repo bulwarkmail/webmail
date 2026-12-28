@@ -3,11 +3,6 @@
 import { createContext, useContext, useId, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { CheckCircle2, AlertTriangle, AlertCircle } from '@/components/icons';
-import { SETUP_STEPS } from '@/lib/setup/steps';
-
-// The wizard follows the browser's language, like the login page; the
-// labels are setup.steps.<id>. The token comes before them and is no step.
-export const STEPS = SETUP_STEPS;
 
 export type SetupT = ReturnType<typeof useTranslations<'setup'>>;
 
@@ -119,6 +114,7 @@ export function Input({
   placeholder,
   required,
   autoFocus,
+  autoComplete,
   id,
   'aria-label': ariaLabel,
 }: {
@@ -128,6 +124,7 @@ export function Input({
   placeholder?: string;
   required?: boolean;
   autoFocus?: boolean;
+  autoComplete?: string;
   id?: string;
   'aria-label'?: string;
 }) {
@@ -143,6 +140,7 @@ export function Input({
       placeholder={placeholder}
       required={required}
       autoFocus={autoFocus}
+      autoComplete={autoComplete}
       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-hidden"
     />
   );
@@ -187,7 +185,7 @@ export function Toggle({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 h-4 w-4 shrink-0"
+        className="mt-0.5 h-4 w-4 shrink-0"
       />
       <div>
         <div className="text-sm font-medium">{label}</div>

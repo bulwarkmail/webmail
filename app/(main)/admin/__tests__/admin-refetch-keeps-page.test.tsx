@@ -3,15 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Saving, uploading or checking reloads the page's data. The pages used to
 // put the loading skeleton back for that reload, which unmounted the whole
@@ -30,6 +22,7 @@ vi.mock('@/stores/toast-store', () => ({ toast, useToastStore: () => [] }));
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
 
 import { BrandingPage } from '../_pages/branding';
+import { MonitoringPage } from '../_pages/monitoring';
 import { SettingsPage } from '../_pages/settings';
 import { VersionPage } from '../_pages/version';
 
@@ -106,6 +99,38 @@ describe('admin pages keep their content while reloading', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save'));
     expect(screen.getByRole('button', { name: /Save changes/ })).not.toBeDisabled();
+  });
+
+  it.each([
+    ['branding', BrandingPage, 'Company name'],
+    ['monitoring', MonitoringPage, 'Environment'],
+  ])('%s: a save without a connection says so, keeps the text and can be tried again', async (_page, Page, field) => {
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') throw new TypeError('Failed to fetch');
+      return json(config());
+    });
+    toast.error.mockClear();
+    render(<Page />);
+    const input = await screen.findByRole('textbox', { name: field });
+    fireEvent.change(input, { target: { value: 'Acme' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save'));
+    expect(screen.getByRole('button', { name: /Save changes/ })).not.toBeDisabled();
+    expect(input).toHaveValue('Acme');
+  });
+
+  it.each([
+    ['branding', BrandingPage, 'loginCompanyName'],
+    ['monitoring', MonitoringPage, 'errorReportingEnvironment'],
+  ])('%s: a refused revert says why', async (_page, Page, key) => {
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') return new Response('{"error":"The configuration is read-only"}', { status: 409 });
+      return json({ ...config(), [key]: { source: 'admin', value: 'Acme' } });
+    });
+    toast.error.mockClear();
+    render(<Page />);
+    fireEvent.click(await screen.findByRole('button', { name: /Revert/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The configuration is read-only'));
   });
 
   it('branding: the field stays mounted through the reload after a save', async () => {

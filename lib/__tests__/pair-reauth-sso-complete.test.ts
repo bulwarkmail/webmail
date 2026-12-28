@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // POST /api/auth/reauth/sso/complete: the IdP step-up for "Link mobile app".
 // The fresh login becomes the phone's grant, kept server-side, and the
@@ -17,12 +18,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 const jar = new Map<string, string>();
-const cookieStore = {
-  get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-  set: (name: string, value: string) => { jar.set(name, value); },
-  delete: (arg: string | { name: string }) => { jar.delete(typeof arg === 'string' ? arg : arg.name); },
-  getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-};
+const cookieStore = cookieJar(jar);
 vi.mock('next/headers', () => ({ cookies: async () => cookieStore }));
 
 const config: Record<string, unknown> = {};

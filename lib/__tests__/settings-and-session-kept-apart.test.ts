@@ -7,7 +7,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decryptSession, encryptSession } from '@/lib/auth/crypto';
 import { openEnvelope, sealEnvelope, sessionKey } from '@/lib/auth/envelope';
-import { loadUserSettings, saveUserSettings, settingsId, updateUserSettings } from '@/lib/settings-sync';
+import { loadUserSettings, settingsId, updateUserSettings } from '@/lib/settings-sync';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 
 // Remembered sign-ins (a cookie) and synced settings (a stored file) are
@@ -37,8 +37,6 @@ describe('stored settings as a session cookie', () => {
     ['shaped like a session', SESSION_SHAPED],
     ['naming themselves a session', { ...SESSION_SHAPED, p: 'mail-session' }],
   ])('do not open, %s', async (_label, settings) => {
-    await saveUserSettings('user@example.org', SERVER, settings);
-    expect(decryptSession(readFileSync(file()).toString('base64'))).toBeNull();
     await updateUserSettings('user@example.org', SERVER, () => settings);
     expect(decryptSession(readFileSync(file()).toString('base64'))).toBeNull();
   });
@@ -67,7 +65,7 @@ describe('what is in use', () => {
 
   it('comes back as it was saved', async () => {
     const settings = { theme: 'dark', templates: [{ id: 'a' }] };
-    await saveUserSettings('user@example.org', SERVER, settings);
+    await updateUserSettings('user@example.org', SERVER, () => settings);
     expect(await loadUserSettings('user@example.org', SERVER)).toEqual(settings);
     const seen: unknown[] = [];
     await updateUserSettings('user@example.org', SERVER, (stored) => { seen.push(stored); return { ...stored, theme: 'light' }; });
@@ -79,7 +77,7 @@ describe('what is in use', () => {
   });
 
   it('can be read by an instance of an earlier version on the same store', async () => {
-    await saveUserSettings('user@example.org', SERVER, { theme: 'dark' });
+    await updateUserSettings('user@example.org', SERVER, () => ({ theme: 'dark' }));
     expect(JSON.parse(openEnvelope(sessionKey(), readFileSync(file())))).toMatchObject({ theme: 'dark' });
     const cookie = Buffer.from(encryptSession(SERVER, 'user@example.org', 'pw'), 'base64');
     expect(JSON.parse(openEnvelope(sessionKey(), cookie))).toMatchObject({ v: 1, serverUrl: SERVER, username: 'user@example.org', password: 'pw' });

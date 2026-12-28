@@ -52,6 +52,35 @@ function addressToWire(address: ContactAddress): Record<string, unknown> {
   return out;
 }
 
+type Entry = { kind?: string; uri?: string };
+type Entries = Record<string, Entry>;
+
+// Which entry of a property a flat field shows: the first of these.
+const isCalendar = (entry: Entry) => entry?.kind === 'calendar';
+const isFreeBusy = (entry: Entry) => entry?.kind === 'freeBusy';
+const isScheduling = () => true;
+const isSource = (entry: Entry) => entry?.kind === 'entry';
+
+const shownUri = (entries: Entries | undefined, isShown: (entry: Entry) => boolean): string | undefined =>
+  Object.values(entries ?? {}).find(isShown)?.uri;
+
+/** `entries` with the shown one's address set to `uri`, added when there is none, or removed without a `uri`. */
+function withShownUri(
+  entries: Entries,
+  isShown: (entry: Entry) => boolean,
+  uri: string | undefined,
+  newKey: string,
+  newEntry: Entry & { '@type': string },
+): Entries {
+  const shown = Object.keys(entries).find((key) => isShown(entries[key]));
+  if (uri) {
+    let key = shown ?? newKey;
+    while (shown === undefined && key in entries) key += '1';
+    return { ...entries, [key]: { ...(shown === undefined ? newEntry : entries[shown]), uri } };
+  }
+  return Object.fromEntries(Object.entries(entries).filter(([key]) => key !== shown));
+}
+
 type Mode = 'create' | 'update';
 
 /**
@@ -79,35 +108,37 @@ export function contactToWire(card: Partial<ContactCard>, mode: Mode): Record<st
     );
   }
 
-  // Rebuild the calendar links only when the caller manages them, so an
-  // update that does not mention them leaves the server's entries alone.
+  // Only the entry the flat field shows changes, and only when the caller
+  // names that field; the card's other entries stay as they are.
+  const setShown = (property: string, entries: Entries) => {
+    if (Object.keys(entries).length) out[property] = entries;
+    else if (mode === 'update') out[property] = null;
+    else delete out[property];
+  };
   if ('calendarUri' in card || 'freeBusyUri' in card) {
-    const calendars: Record<string, unknown> = {};
-    if (card.calendarUri) calendars.cal = { '@type': 'Calendar', kind: 'calendar', uri: card.calendarUri };
-    if (card.freeBusyUri) calendars.fb = { '@type': 'Calendar', kind: 'freeBusy', uri: card.freeBusyUri };
-    if (Object.keys(calendars).length) out.calendars = calendars;
-    else if (mode === 'update') out.calendars = null;
+    let calendars = (card.calendars ?? {}) as Entries;
+    if ('calendarUri' in card) calendars = withShownUri(calendars, isCalendar, card.calendarUri, 'cal', { '@type': 'Calendar', kind: 'calendar' });
+    if ('freeBusyUri' in card) calendars = withShownUri(calendars, isFreeBusy, card.freeBusyUri, 'fb', { '@type': 'Calendar', kind: 'freeBusy' });
+    setShown('calendars', calendars);
   }
   if ('schedulingUri' in card) {
-    if (card.schedulingUri) out.schedulingAddresses = { sched: { '@type': 'SchedulingAddress', uri: card.schedulingUri } };
-    else if (mode === 'update') out.schedulingAddresses = null;
+    setShown('schedulingAddresses', withShownUri(
+      (card.schedulingAddresses ?? {}) as Entries, isScheduling, card.schedulingUri, 'sched', { '@type': 'SchedulingAddress' }));
   }
   if (card.source) {
     // vCard SOURCE is a JSContact directory entry (RFC 9553 §2.6.2).
-    const directories = { ...(card.directories ?? {}) } as Record<string, unknown>;
-    directories.source = { '@type': 'Directory', kind: 'entry', uri: card.source };
-    out.directories = directories;
+    out.directories = withShownUri(
+      (card.directories ?? {}) as Entries, isSource, card.source, 'source', { '@type': 'Directory', kind: 'entry' });
   }
   return out;
 }
 
 /** Fill the UI's flat URI fields from the RFC 9553 properties. */
 export function contactFromWire<T extends ContactCard>(card: T): T {
-  const calendars = Object.values(card.calendars ?? {});
-  const calendarUri = card.calendarUri ?? calendars.find(c => c?.kind === 'calendar')?.uri;
-  const freeBusyUri = card.freeBusyUri ?? calendars.find(c => c?.kind === 'freeBusy')?.uri;
-  const schedulingUri = card.schedulingUri ?? Object.values(card.schedulingAddresses ?? {})[0]?.uri;
-  const source = card.source ?? Object.values(card.directories ?? {}).find(d => d?.kind === 'entry')?.uri;
+  const calendarUri = card.calendarUri ?? shownUri(card.calendars, isCalendar);
+  const freeBusyUri = card.freeBusyUri ?? shownUri(card.calendars, isFreeBusy);
+  const schedulingUri = card.schedulingUri ?? shownUri(card.schedulingAddresses, isScheduling);
+  const source = card.source ?? shownUri(card.directories, isSource);
   if (!calendarUri && !freeBusyUri && !schedulingUri && !source) return card;
   return {
     ...card,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -216,6 +217,56 @@ func TestConsoleSettings(t *testing.T) {
 
 func cand(v, sev string, after time.Time) versionsrv.Candidate {
 	return versionsrv.Candidate{Version: v, Severity: sev, AutoInstallAfter: after, ReleasedAt: after}
+}
+
+// hangingVS is a version server that answers only once it is let go.
+type hangingVS struct{ asked, release chan struct{} }
+
+func (v hangingVS) Fetch(ctx context.Context, channel, current, commit string) (*versionsrv.Response, error) {
+	v.asked <- struct{}{}
+	<-v.release
+	return &versionsrv.Response{Channel: channel}, nil
+}
+
+func TestOneCheckWaitsForAHangingOne(t *testing.T) {
+	a, c := newAgent(t)
+	vs := hangingVS{asked: make(chan struct{}), release: make(chan struct{})}
+	a.VS = vs
+	a.nextCheck = c.t
+	ctx := context.Background()
+	a.Tick(ctx)
+	<-vs.asked
+
+	s := a.Settings()
+	s.Channel = settings.ChannelBeta
+	if err := a.ApplySettings(s, nil); err != nil {
+		t.Fatal(err)
+	}
+	before := runtime.NumGoroutine()
+	for range 5 {
+		a.Tick(ctx)
+	}
+	if n := runtime.NumGoroutine(); n > before {
+		t.Fatalf("%d more checks wait for the hanging one", n-before)
+	}
+	// The check is over once it lets go of the lock.
+	over := func() {
+		vs.release <- struct{}{}
+		a.checkMu.Lock()
+		a.checkMu.Unlock()
+	}
+	over()
+	a.Tick(ctx)
+	<-vs.asked
+	over()
+	if r := a.response(); r == nil || r.Channel != settings.ChannelBeta {
+		t.Fatalf("the check after it did not ask about the new channel: %+v", r)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.nextCheck.After(c.t) {
+		t.Fatal("a third check is due")
+	}
 }
 
 func TestPlanWindowAndSecurity(t *testing.T) {
@@ -505,4 +556,109 @@ type fakeVS struct{ r *versionsrv.Response }
 
 func (f fakeVS) Fetch(ctx context.Context, channel, current, commit string) (*versionsrv.Response, error) {
 	return f.r, nil
+}
+
+func TestMailProxyUpdatesInTheWindow(t *testing.T) {
+	a, c := newAgent(t)
+	a.Install = &layout.Install{MailProxy: true}
+	a.Engine.ProxyProbe = func(context.Context) bool { return true }
+	a.State.Update(func(s *state.State) {
+		s.MailProxy = &state.MailProxy{Current: &state.Image{Version: "1.2.0", Digest: "sha256:aa"}}
+	})
+	a.proxyNewest = state.Image{Version: "1.2.1", Digest: "sha256:bb"}
+	a.planMailProxy()
+	if j := a.drain(); j != nil {
+		t.Fatalf("%s started at noon, outside the window", j.action)
+	}
+	c.t = time.Date(2026, 12, 22, 3, 30, 0, 0, time.UTC)
+	a.settings.Channel = settings.ChannelOff
+	a.planMailProxy()
+	if j := a.drain(); j != nil {
+		t.Fatalf("%s started with updates off", j.action)
+	}
+	a.settings.Channel = settings.ChannelStable
+	a.planMailProxy()
+	if j := a.drain(); j == nil || j.action != engine.RunProxyUpdate || j.proxy.Version != "1.2.1" {
+		t.Fatalf("no update in the window: %+v", j)
+	}
+	if s := a.Status().MailProxy; s == nil || s.Version != "1.2.0" || s.Available != "1.2.1" || !s.Healthy {
+		t.Fatalf("status %+v", s)
+	}
+	a.Install.MailProxy = false
+	if s := a.Status().MailProxy; s != nil {
+		t.Fatalf("status names a mail proxy that isn't there: %+v", s)
+	}
+}
+
+// An agent that starts on an existing install closes the folder it shares
+// with the container to the host's other accounts, and leaves what the
+// container's user reads and writes in it as it is.
+func TestControlFolderIsClosedOnTheHost(t *testing.T) {
+	p := layout.Paths{Root: t.TempDir()}
+	if err := os.MkdirAll(p.OutLogsDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureDirs(p); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]os.FileMode{p.ControlDir(): 0o700, p.InDir(): 0o700, p.OutDir(): 0o755, p.OutLogsDir(): 0o755} {
+		fi, err := os.Stat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fi.Mode().Perm(); got != want {
+			t.Errorf("%s has mode %o, want %o", dir, got, want)
+		}
+	}
+}
+
+type countingVS chan string
+
+func (v countingVS) Fetch(ctx context.Context, channel, current, commit string) (*versionsrv.Response, error) {
+	v <- channel
+	return &versionsrv.Response{Channel: channel}, nil
+}
+
+// The first change of channel asks the version server right away. Changing
+// back and forth asks once a minute, and in the end about the channel in use.
+func TestChannelChangesAskOnceAMinute(t *testing.T) {
+	a, c := newAgent(t)
+	vs := make(countingVS, 100)
+	a.VS = vs
+	tick := func() {
+		a.Tick(context.Background())
+		// The check that the tick started, if any, is over with its lock.
+		a.checkMu.Lock()
+		a.checkMu.Unlock()
+	}
+	seq := uint64(0)
+	flip := func(channel string) {
+		seq++
+		consoleSettings(t, a, seq, channel)
+		tick()
+	}
+	request(t, a, 1, c.t, "check")
+	tick()
+	if len(vs) != 1 || <-vs != "stable" {
+		t.Fatal("the console's request did not ask")
+	}
+	flip("beta")
+	if len(vs) != 1 || <-vs != "beta" {
+		t.Fatal("the first change did not ask about the new channel")
+	}
+	for i := range 59 {
+		c.t = c.t.Add(2 * time.Second)
+		flip([]string{"stable", "beta"}[i%2])
+	}
+	if n := len(vs); n < 1 || n > 2 {
+		t.Fatalf("%d checks in two minutes of changes", n)
+	}
+	for len(vs) > 0 {
+		<-vs
+	}
+	c.t = c.t.Add(checkMinGap)
+	tick()
+	if a.response() == nil || a.response().Channel != a.Settings().Channel {
+		t.Fatalf("no answer for %s", a.Settings().Channel)
+	}
 }

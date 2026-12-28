@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { Editor } from '@tiptap/core';
 import { EmailComposer } from '../email-composer';
+import { stubEditorLayout } from './helpers/editor-layout';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useTemplateStore } from '@/stores/template-store';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -233,18 +234,7 @@ const blocks = (editor: Editor) => {
 };
 
 describe('applying a template to a reply (#911)', () => {
-  const range = Range.prototype as unknown as Record<string, unknown>;
-  const doc = document as unknown as Record<string, unknown>;
-  beforeAll(() => {
-    range.getClientRects = () => [];
-    range.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 });
-    doc.elementFromPoint = () => null;
-  });
-  afterAll(() => {
-    delete range.getClientRects;
-    delete range.getBoundingClientRect;
-    delete doc.elementFromPoint;
-  });
+  stubEditorLayout();
   afterEach(() => {
     useSettingsStore.setState({ signaturePosition: 'above_quote', plainTextMode: false });
   });

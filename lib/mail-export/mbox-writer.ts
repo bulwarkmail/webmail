@@ -5,16 +5,18 @@
  *
  * State goes into `Status:` (R read, O old), `X-Status:` (A answered,
  * F flagged, T draft) and `X-Keywords:` (other keywords), the headers the
- * import reads back. Those headers, and Thunderbird's X-Mozilla-* ones, are
+ * import reads back; a comma in a keyword is written as %2C, since commas
+ * separate keywords and a keyword can't hold a percent sign. Those headers, and Thunderbird's X-Mozilla-* ones, are
  * dropped from the message first so an old value can't contradict the new.
  */
+
+import { startsWithFrom } from "@/lib/mail-import/mbox";
+import { STATE_HEADER } from "@/lib/mail-import/mbox-status";
 
 const LF = 0x0a;
 const CR = 0x0d;
 const GT = 0x3e;
-const FROM = [0x46, 0x72, 0x6f, 0x6d, 0x20];
 
-const STATE_HEADERS = /^(status|x-status|x-keywords|x-mozilla-status|x-mozilla-status2|x-mozilla-keys)$/i;
 /** Keywords the server works out itself, or that have their own header. */
 const NOT_IN_X_KEYWORDS = new Set(["$seen", "$flagged", "$answered", "$draft", "$recent", "$hasattachment", "$hasnoattachment"]);
 
@@ -43,14 +45,8 @@ export function stateHeaders(keywords: Record<string, boolean> | undefined, eol:
   const others = Object.keys(k).filter((key) => k[key] && !NOT_IN_X_KEYWORDS.has(key.toLowerCase()));
   let out = `Status: ${k.$seen ? "RO" : "O"}${eol}`;
   if (xStatus) out += `X-Status: ${xStatus}${eol}`;
-  if (others.length > 0) out += `X-Keywords: ${others.join(" ")}${eol}`;
+  if (others.length > 0) out += `X-Keywords: ${others.map((key) => key.replace(/,/g, "%2C")).join(" ")}${eol}`;
   return out;
-}
-
-function startsWithFrom(data: Uint8Array, at: number, end: number): boolean {
-  if (end - at < FROM.length) return false;
-  for (let i = 0; i < FROM.length; i++) if (data[at + i] !== FROM[i]) return false;
-  return true;
 }
 
 const encoder = new TextEncoder();
@@ -90,7 +86,7 @@ export function mboxEntry(raw: Uint8Array, keywords: Record<string, boolean> | u
         const line = raw.subarray(lineStart, lineEnd);
         const colon = line.indexOf(0x3a);
         const name = colon > 0 ? latin1.decode(line.subarray(0, colon)).trim() : "";
-        skipping = STATE_HEADERS.test(name);
+        skipping = STATE_HEADER.test(name);
         if (skipping) { flush(lineStart); runStart = lineEnd; }
       }
     }

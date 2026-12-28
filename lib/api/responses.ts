@@ -14,6 +14,11 @@ export function internalServerError(message: string, error: unknown, init?: { he
   return withoutCaching(NextResponse.json({ error: 'Internal server error' }, { status: 500, ...init }));
 }
 
+/** An error code or text with its status, and what else the page needs to know about it. */
+export function jsonError(error: string, status: number, extra?: Record<string, unknown>): NextResponse {
+  return withoutCaching(NextResponse.json({ error, ...extra }, { status }));
+}
+
 /** The 401 for a request without the signed-in user's credentials. */
 export function notAuthenticated(init?: { headers?: HeadersInit }): NextResponse {
   return withoutCaching(NextResponse.json({ error: 'Not authenticated' }, { status: 401, ...init }));

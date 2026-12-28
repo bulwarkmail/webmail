@@ -13,13 +13,7 @@ const VCARD_SEX_TO_GENDER: Record<string, string> = {
   U: "unknown",
 };
 
-const GENDER_TO_VCARD_SEX: Record<string, string> = {
-  masculine: "M",
-  feminine: "F",
-  other: "O",
-  none: "N",
-  unknown: "U",
-};
+const GENDER_TO_VCARD_SEX = Object.fromEntries(Object.entries(VCARD_SEX_TO_GENDER).map(([sex, gender]) => [gender, sex]));
 
 export function vcardSexToGrammaticalGender(sex: string): string {
   return known(VCARD_SEX_TO_GENDER, sex.toUpperCase()) || sex.toLowerCase();
@@ -179,6 +173,11 @@ export function typeToContext(typeStr: string | undefined): Record<string, boole
   if (types.includes("HOME")) ctx.private = true;
   if (!ctx.work && !ctx.private) return undefined;
   return ctx;
+}
+
+/** The TYPE words that name the value itself, without work, home and pref: a service, a format, a label. */
+export function ownTypes(typeStr: string | undefined): string | undefined {
+  return typeStr?.split(",").filter((t) => !/^\s*(work|home|pref)?\s*$/i.test(t)).join(",") || undefined;
 }
 
 export function contextToType(contexts: Record<string, boolean> | undefined): string {

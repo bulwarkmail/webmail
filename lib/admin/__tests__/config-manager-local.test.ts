@@ -50,7 +50,7 @@ describe('a config key without an environment variable', () => {
 describe('policy.json organisation settings', () => {
   async function load(policy: Record<string, unknown>) {
     await writeFile(path.join(dir, 'policy.json'), JSON.stringify(policy), 'utf-8');
-    await configManager.reload();
+    await configManager.load();
     return configManager.getPolicy();
   }
 
@@ -149,5 +149,14 @@ describe('config manager picks up changes on disk', () => {
 
     const onDisk = JSON.parse(await readFile(path.join(dir, 'config.json'), 'utf-8'));
     expect(onDisk).toEqual({ appName: 'Second name', loginShowTotp: false });
+  });
+});
+
+describe('a secret whose file cannot be read', () => {
+  it('shows as coming from the environment, where it is read from', async () => {
+    vi.stubEnv('SESSION_SECRET', 'from-the-environment');
+    await configManager.setAdminConfig({ sessionSecretFile: path.join(dir, 'missing') });
+    expect(configManager.get('sessionSecret')).toBe('from-the-environment');
+    expect(configManager.getAllWithSources().sessionSecret).toEqual({ value: 'from-the-environment', source: 'env' });
   });
 });

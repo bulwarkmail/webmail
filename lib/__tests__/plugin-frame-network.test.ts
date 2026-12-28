@@ -4,15 +4,11 @@
  * and takes WebRTC, which no such policy covers, out of the window.
  * What browsers make of it was checked in Chromium, Firefox and WebKit.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import React from 'react';
-import { render, cleanup, waitFor } from '@testing-library/react';
-import { markTestHostMessage } from './helpers/host-message';
+import { describe, it, expect, afterEach } from 'vitest';
+import { waitFor } from '@testing-library/react';
+import { HOST_ORIGIN, framedByHost, hostWindow, mountRuntime, post } from './helpers/plugin-frame';
 import { pluginFramePolicy } from '@/lib/plugin-sandbox/frame-network';
 
-const HOST_ORIGIN = window.location.origin;
-let hostWindow: { postMessage: ReturnType<typeof vi.fn> };
-const realParent = Object.getOwnPropertyDescriptor(window, 'parent');
 const g = globalThis as { __seen?: { rtc: string; policy: string | null } };
 
 // What the bundle finds when its first line runs.
@@ -20,32 +16,18 @@ const LOOK = `globalThis.__seen = { rtc: typeof RTCPeerConnection, policy: docum
   module.exports = { slots: { 'email-banner': { component: () => null } } };`;
 
 async function start(payload: Record<string, unknown>): Promise<void> {
-  const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
-  render(React.createElement(SandboxRuntime));
-  const ev = new MessageEvent('message', {
-    data: { type: 'init', payload: { pluginId: 'x', locale: 'en', code: LOOK, manifest: { id: 'x', version: '1.0.0', permissions: [], settings: {}, frameOrigins: ['https://meet.example.com'] }, ...payload } },
-    origin: HOST_ORIGIN,
-  });
-  Object.defineProperty(ev, 'source', { value: hostWindow });
-  window.dispatchEvent(markTestHostMessage(ev));
+  await mountRuntime();
+  post({ type: 'init', payload: { pluginId: 'x', locale: 'en', code: LOOK, manifest: { id: 'x', version: '1.0.0', permissions: [], settings: {}, frameOrigins: ['https://meet.example.com'] }, ...payload } });
   await waitFor(() => expect(hostWindow.postMessage.mock.calls.map(([m]) => (m as { type: string }).type)).toContain('init-done'));
 }
 
 const directives = (policy: string | null) => Object.fromEntries((policy ?? '').split('; ').map((d) => d.split(' ')).map(([name, ...rest]) => [name, rest]));
 
-beforeEach(() => {
-  vi.resetModules();
-  hostWindow = { postMessage: vi.fn() };
-  Object.defineProperty(window, 'parent', { configurable: true, get: () => hostWindow as unknown as Window });
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-});
+framedByHost();
 
 afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
   document.querySelectorAll('meta[http-equiv], script[type="module"]').forEach((el) => el.remove());
   delete g.__seen;
-  if (realParent) Object.defineProperty(window, 'parent', realParent);
 });
 
 describe('the network of a plugin frame', () => {

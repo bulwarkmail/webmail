@@ -6,7 +6,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { Email } from '../jmap/types';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import {
   KEYWORD_PALETTE,
@@ -21,14 +21,14 @@ import { isServerSetKeyword } from '../jmap/server-keywords';
 import { suggestKeywordColor } from '../keyword-discovery';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '../keyword-nesting';
 import { emailKeyFor } from '../thread-utils';
-import { isPlainRecord, requireClient } from './host-api-input';
+import { requireClient } from './host-api-input';
+import { PLUGIN_KEYWORD_RE } from './actions';
+import { isRecord } from '@/lib/is-record';
 
 // ─── Email keyword mutations ──────────────────────────────────
 
-// Syntactic JMAP keyword check (RFC 5788 charset, conservative). Semantics
-// (reserved keywords for category tabs) are enforced by the tabs store.
-const PLUGIN_KEYWORD_RE = /^[a-z0-9$][a-z0-9$_.:-]{0,127}$/i;
-
+// The syntax only: semantics (reserved keywords for category tabs) are
+// enforced by the tabs store.
 function assertPluginKeyword(keyword: unknown): string {
   if (typeof keyword !== 'string' || !PLUGIN_KEYWORD_RE.test(keyword)) {
     throw new Error(`Invalid JMAP keyword "${String(keyword)}"`);
@@ -58,7 +58,7 @@ function assertMailKeyword(keyword: unknown): string {
 }
 
 function assertPluginKeywords(value: unknown): Record<string, true> {
-  if (!isPlainRecord(value)) {
+  if (!isRecord(value)) {
     throw new Error('jmap.setKeywords: keywords must be an object');
   }
   const entries = Object.entries(value);
@@ -79,13 +79,14 @@ function assertPluginKeywords(value: unknown): Record<string, true> {
 /**
  * A message's whole keyword map as a plugin may leave it. The protected
  * marks stay as they are on the message, whether the plugin's map names them
- * or not; one the message doesn't have can't be added this way either.
+ * or not; one the message doesn't have can't be added this way either. The
+ * server's own attachment marks stay too: `hasAttachment` comes from them.
  */
 async function withProtectedKeywords(client: IJMAPClient, emailId: string, keywords: Record<string, true>, accountId: string | undefined): Promise<Record<string, true>> {
   const [email] = await client.getEmailFields([emailId], ['keywords'], accountId);
   if (!email) throw new Error('jmap.setKeywords: message not found');
   const current = (email.keywords ?? {}) as Record<string, boolean>;
-  const kept = Object.keys(current).filter((keyword) => current[keyword] && PROTECTED_KEYWORDS.has(keyword.toLowerCase()));
+  const kept = Object.keys(current).filter((keyword) => current[keyword] && (PROTECTED_KEYWORDS.has(keyword.toLowerCase()) || isServerSetKeyword(keyword)));
   const present = new Set(kept.map((keyword) => keyword.toLowerCase()));
   const own = Object.keys(keywords).filter((keyword) => !present.has(keyword.toLowerCase()));
   return Object.fromEntries([...kept, ...own.map(assertMailKeyword)].map((keyword) => [keyword, true as const]));
@@ -122,7 +123,7 @@ export const MAX_PLUGIN_KEYWORD_CHANGES = 20;
 export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unknown, accountArg: unknown): Promise<boolean> {
   const method = 'email.updateKeywords';
   const emailId = assertEmailId(emailIdArg, method);
-  if (!isPlainRecord(changesArg)) throw new Error(`${method}: changes must be an object of keyword: true | false`);
+  if (!isRecord(changesArg)) throw new Error(`${method}: changes must be an object of keyword: true | false`);
   const entries = Object.entries(changesArg);
   if (entries.length > MAX_PLUGIN_KEYWORD_CHANGES) throw new Error(`${method}: at most ${MAX_PLUGIN_KEYWORD_CHANGES} keywords at once`);
   const changes: Record<string, boolean> = {};
@@ -136,10 +137,10 @@ export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unk
   const client = requireClient();
   const own = client.getAccountId();
   const wanted = accountId && accountId !== own ? accountId : undefined;
-  const state = useEmailStore.getState();
+  const state = frontMailView().getState();
   const isTarget = (email: Email) => {
     if (email.id !== emailId) return false;
-    const owner = resolveEmailBlobContext(email, client);
+    const owner = resolveEmailBlobContext(frontMailView().getState, email, client);
     if (owner.client !== client) return false;
     return (owner.accountId && owner.accountId !== own ? owner.accountId : undefined) === wanted;
   };
@@ -160,7 +161,7 @@ export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unk
  * (threadEmailsCache), whose inner rows patchEmailKeywords doesn't touch.
  */
 function patchThreadCache(isTarget: (email: Email) => boolean, changes: Record<string, boolean>): void {
-  useEmailStore.setState((state) => {
+  frontMailView().setState((state) => {
     let cache: Map<string, Email[]> | null = null;
     for (const [key, members] of state.threadEmailsCache) {
       if (!members.some(isTarget)) continue;
@@ -196,7 +197,7 @@ function assertKeywordFields(
   index: number,
   method: 'keywords.add' | 'keywords.update',
 ): PluginKeywordPatch {
-  if (!isPlainRecord(value)) {
+  if (!isRecord(value)) {
     throw new Error(`${method}: definitions[${index}] must be an object`);
   }
 
@@ -373,7 +374,7 @@ function doKeywordsReorder(value: unknown, rawOptions?: unknown): KeywordDefinit
   if (value.some((id) => typeof id !== 'string')) {
     throw new Error('keywords.reorder: ids must contain only strings');
   }
-  if (rawOptions !== undefined && !isPlainRecord(rawOptions)) {
+  if (rawOptions !== undefined && !isRecord(rawOptions)) {
     throw new Error('keywords.reorder: options must be an object');
   }
   const options = rawOptions as Record<string, unknown> | undefined;
@@ -437,7 +438,7 @@ function assertKeywordIds(value: unknown): string[] | undefined {
 
 function doKeywordsGetCounts(value?: unknown): Record<string, { total: number; unread: number }> {
   const ids = assertKeywordIds(value);
-  const counts = useEmailStore.getState().tagCounts;
+  const counts = frontMailView().getState().tagCounts;
   if (!ids) {
     return Object.fromEntries(
       Object.entries(counts).map(([id, count]) => [id, { ...count }]),
@@ -453,7 +454,7 @@ function doKeywordsGetCounts(value?: unknown): Record<string, { total: number; u
 }
 
 function keywordDiscoveryOptions(value: unknown, method: string): { limit: number } | undefined {
-  if (value !== undefined && !isPlainRecord(value)) {
+  if (value !== undefined && !isRecord(value)) {
     throw new Error(`${method}: options must be an object`);
   }
   const rawLimit = value?.limit;
@@ -481,7 +482,7 @@ async function doKeywordsDiscover(value?: unknown) {
 }
 
 async function doKeywordsRefreshCounts(): Promise<Record<string, { total: number; unread: number }>> {
-  await useEmailStore.getState().fetchTagCounts(requireClient());
+  await frontMailView().getState().fetchTagCounts(requireClient());
   return doKeywordsGetCounts();
 }
 
@@ -544,8 +545,9 @@ export const KEYWORD_METHODS: ApiMethods = {
   },
   'email.updateKeywords': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (_plugin, args) => doEmailUpdateKeywords(args[0], args[1], args[2]) },
   // Native keyword definitions are a deliberately narrow settings API: a
-  // plugin can read definitions, append missing ones, or reorder the complete
-  // existing set, but cannot overwrite or remove user-managed tags.
+  // plugin can read definitions, append missing ones, reorder the complete
+  // existing set, and change or remove the tags it added itself, but not the
+  // user's own.
   // Discovery/counts reveal mail metadata and therefore use email:read rather
   // than a settings permission.
   'keywords.list': { permission: 'settings:read', run: () => doKeywordsList() },

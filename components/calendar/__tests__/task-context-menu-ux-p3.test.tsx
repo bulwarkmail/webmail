@@ -5,14 +5,6 @@ import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 
 // pim-p3-10: a right-click on a task did nothing, and Del did nothing either.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-  useFormatter: () => ({
-    dateTime: (d: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', options).format(d),
-  }),
-}));
-
 import { TaskListView } from '../task-list-view';
 import { dueFor } from '../task-context-menu';
 import { createRecurrenceRule } from '@/lib/recurrence-rule';

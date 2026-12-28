@@ -1,13 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { TeamRef } from '@/lib/team-mailboxes/team';
-import type { NoteEntry } from '@/lib/team-mailboxes/note-format';
-import { resetTeamNames, useTeamNamesStore } from '@/lib/team-mailboxes/names';
-import { resetTeamMailboxStore, useTeamMailboxStore, type TeamState } from '@/stores/team-mailbox-store';
+import { resetTeamNames } from '@/lib/team-mailboxes/names';
+import { resetTeamMailboxStore, useTeamMailboxStore } from '@/stores/team-mailbox-store';
 import { isKeyboardLayerOpen } from '@/lib/keyboard';
 import { AssignDialog, DIRECTORY_SEARCH_DELAY_MS } from '../assign-dialog';
+import { assignedNote, client, ref, seed } from './helpers/assign-team';
 
 vi.mock('@/components/ui/avatar', () => ({ Avatar: () => <span data-testid="avatar" /> }));
 vi.mock('@/lib/directory-scope', async (importOriginal) => {
@@ -15,38 +13,6 @@ vi.mock('@/lib/directory-scope', async (importOriginal) => {
   return { ...real, loadScopedPrincipalDirectory: vi.fn(async () => ({ principals: [], status: 'ok' })) };
 });
 const scope = await import('@/lib/directory-scope');
-
-const ref: TeamRef = { key: 'login|g', loginId: 'login', accountId: 'g', groupAddress: 'tm-team@example.org' };
-const client = {
-  getUsername: () => 'tm-alice@example.org',
-  getAccountId: () => 'ca',
-  supportsPrincipals: () => true,
-  supportsBulwarkMetadata: () => false,
-} as unknown as IJMAPClient;
-
-const assigned = (id: string, mention: string, at: number): NoteEntry => ({
-  id, messageId: null, key: 'k', threadId: null, kind: 'assigned', author: { name: 'Mabel Moss', email: 'mabel@example.org' }, at, mentions: [mention],
-});
-
-function seed() {
-  useTeamMailboxStore.setState({
-    teams: {
-      [ref.key]: {
-        ref, status: 'ready', folderIds: ['notes'], canWrite: true, author: { name: 'Alice Archer', email: 'tm-alice@example.org' },
-        windowStart: 0, notes: { n1: assigned('n1', 'cm', 1), n2: assigned('n2', 'cm', 2) }, pending: {}, conversations: {}, version: 1,
-      } as TeamState,
-    },
-  });
-  useTeamNamesStore.setState({
-    lists: {
-      [ref.key]: {
-        cj: { name: 'Josh Jones', email: 'josh@example.org' },
-        cm: { name: 'Mabel Moss', email: 'mabel@example.org' },
-      },
-    },
-    directory: {},
-  });
-}
 
 function Harness({ onSave, assigned = [] }: { onSave: (ids: string[], people: Record<string, unknown>) => void; assigned?: string[] }) {
   const [open, setOpen] = useState(false);
@@ -212,7 +178,7 @@ describe('Assign to…', () => {
 
   it('leaves out people it has no name or address for', () => {
     useTeamMailboxStore.setState((s) => ({
-      teams: { [ref.key]: { ...s.teams[ref.key], notes: { n3: { ...assigned('n3', 'zz', 3), author: { name: '', email: 'tm-alice@example.org' } } } } },
+      teams: { [ref.key]: { ...s.teams[ref.key], notes: { n3: { ...assignedNote('n3', 'zz', 3), author: { name: '', email: 'tm-alice@example.org' } } } } },
     }));
     openDialog();
     expect(options()).toEqual(['Alice Archer(you)tm-alice@example.org', 'Josh Jonesjosh@example.org', 'Mabel Mossmabel@example.org']);

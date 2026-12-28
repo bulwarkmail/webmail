@@ -200,3 +200,24 @@ describe('tour under the Pro shell', () => {
     expect(proTabOfTourStep({ target: 'x', page: '/settings' })).toBe('settings');
   });
 });
+
+describe('the step about tabs', () => {
+  it('is part of the tour while tabs are on', () => {
+    const steps = (tabs: boolean) => getTourSteps({ isDemoMode: false, supportsCalendar: true, supportsFiles: true, tabs }).map((s) => s.id);
+    expect(steps(false)).not.toContain('tabs');
+    expect(steps(true).indexOf('tabs')).toBe(steps(true).indexOf('nav-calendar') - 1);
+  });
+
+  it('shows by itself without starting or finishing the tour', () => {
+    env.phone = false;
+    env.proActive = true;
+    updateSetting.mockClear();
+    render(<TourProvider><Probe /></TourProvider>);
+    act(() => api.showTabsStep());
+    expect(probe()).toBe('1/1/tabs');
+    act(() => api.nextStep());
+    expect(probe()).toBe('off');
+    expect(env.command).not.toHaveBeenCalled();
+    expect(updateSetting).not.toHaveBeenCalled();
+  });
+});

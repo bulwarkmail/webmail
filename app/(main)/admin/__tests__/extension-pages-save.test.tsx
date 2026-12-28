@@ -2,15 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // What the plugins, themes and policy pages send when Save is pressed, and
 // what they report: the policy goes back with the version the page loaded,
@@ -53,6 +45,8 @@ vi.mock('../_pages/use-extension-icons', () => ({ useExtensionIcons: () => () =>
 
 import { PluginsPage } from '../_pages/plugins';
 import { ThemesPage } from '../_pages/themes';
+import { PolicyPage } from '../_pages/policy';
+import { OrgLabelsPage } from '../_pages/org-labels';
 
 const writes = () => calls.filter((c) => c.method !== 'GET');
 
@@ -100,6 +94,25 @@ describe('plugins page save', () => {
 
     await waitFor(() => expect(toasts.error).toHaveBeenCalled());
     expect(toasts.error).toHaveBeenCalledWith("Couldn't save everything. Jitsi: disk full; Notes: disk full; Could not save the plugin policy");
+  });
+});
+
+describe('a policy that could not be loaded', () => {
+  it.each([
+    ['Plugins', PluginsPage, 'Users may upload plugins'],
+    ['Themes', ThemesPage, 'Themes'],
+    ['Features', PolicyPage, 'Calendar'],
+    ['Labels', OrgLabelsPage, null],
+  ])('is said on the %s page, which can\'t save the defaults over it and can try again', async (_page, Page, control) => {
+    refuse['GET /api/admin/policy'] = { status: 503, body: {} };
+    render(<Page />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the policy');
+    if (control) expect(screen.queryByRole('switch', { name: control })).toBeNull();
+    delete refuse['GET /api/admin/policy'];
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    if (control) expect(screen.getByRole('switch', { name: control })).toBeInTheDocument();
+    expect(writes()).toEqual([]);
   });
 });
 

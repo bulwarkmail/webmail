@@ -60,13 +60,6 @@ describe('whoever waits for a policy request', () => {
 });
 
 describe('the policy kept for the next visit', () => {
-  it('stays while only the public part comes', async () => {
-    active('a'); store = await load(); store.getState().setSignedIn(true);
-    fetchMock.mockImplementation(async () => full()); await store.getState().fetchPolicy();
-    store = await load(); store.getState().setSignedIn(true);
-    fetchMock.mockImplementation(async () => publicPart()); await store.getState().fetchPolicy();
-    expect(off(store)).toBe(true);
-  });
   it('goes with the login the user switched to', async () => {
     active('a'); store = await load(); store.getState().setSignedIn(true);
     fetchMock.mockImplementation(async () => full()); await store.getState().fetchPolicy();

@@ -6,7 +6,7 @@
  */
 
 import { TransportError, type JmapResponse, type MethodCall, type StoreSession } from '../../engine/transport';
-import { Collection, FAKE_SESSION, FakeJmap, JMAP_ACCOUNT } from './fake-jmap';
+import { Collection, FAKE_SESSION, FakeJmap, JMAP_ACCOUNT, changesFor } from './fake-jmap';
 
 export const CONTACTS = 'urn:ietf:params:jmap:contacts';
 export const SHARED_ACCOUNT = 'shared1';
@@ -24,18 +24,6 @@ export const CONTACTS_SESSION: StoreSession = {
 };
 
 type Obj = Record<string, unknown> & { id: string };
-
-/** The /changes rules of the base fake, for another collection. */
-export function changesFor(coll: Collection, args: Record<string, unknown>): Record<string, unknown> {
-  const since = String(args.sinceState);
-  if (!/^s\d+$/.test(since)) throw Object.assign(new Error('bad state'), { jmapError: 'invalidArguments' });
-  const from = Number(since.slice(1));
-  if (from < coll.truncatedBelow || from > coll.log.length) {
-    throw Object.assign(new Error('log truncated'), { jmapError: 'cannotCalculateChanges' });
-  }
-  const maxChanges = Math.min(Number(args.maxChanges ?? 5000) || 5000, 5000);
-  return { accountId: args.accountId, oldState: since, ...coll.changes(since, maxChanges) };
-}
 
 function storedMedia(card: Obj): void {
   const media = card.media as Record<string, Record<string, unknown>> | undefined;
@@ -209,19 +197,11 @@ export class FakeContacts extends FakeJmap {
         let list = [...account.cards.values()];
         if (filter.uid) list = list.filter((c) => c.uid === filter.uid);
         if (filter.inAddressBook) list = list.filter((c) => (c.addressBookIds as Record<string, boolean>)[filter.inAddressBook as string]);
-        let position = Number(args.position ?? 0);
-        if (args.anchor !== undefined) {
-          const at = list.findIndex((c) => c.id === args.anchor);
-          if (at < 0) throw Object.assign(new Error('anchorNotFound'), { jmapError: 'anchorNotFound' });
-          position = at + Number(args.anchorOffset ?? 0);
-        }
-        const limit = Number(args.limit ?? 5000) || 5000;
         return {
           accountId: args.accountId,
           queryState: account.coll.ContactCard.state(),
           canCalculateChanges: true,
-          position,
-          ids: list.slice(position, position + Math.min(limit, 5000)).map((c) => c.id),
+          ...this.pageOf(list.map((c) => c.id), args),
           ...(args.calculateTotal ? { total: list.length } : {}),
         };
       }
@@ -248,13 +228,11 @@ export class FakeContacts extends FakeJmap {
   }
 
   override async request(calls: MethodCall[], using?: string[]): Promise<JmapResponse> {
-    // The real server fails the whole request for a capability it doesn't list.
-    void using;
     if (this.offlineBeforeSet && calls.some(([name]) => name === 'ContactCard/set')) {
       this.offlineBeforeSet = false;
       throw new TransportError('network', 'Failed to fetch');
     }
-    const response = await super.request(calls);
+    const response = await super.request(calls, using);
     if (this.offlineAfterSet && calls.some(([name]) => name === 'ContactCard/set')) {
       this.offlineAfterSet = false;
       this.offline = true;

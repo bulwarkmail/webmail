@@ -28,20 +28,10 @@ vi.mock('@/lib/pqc/signature', async (importOriginal) => {
   };
 });
 
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: (...args: unknown[]) => mocks.saveCode(...args),
-    getCode: vi.fn().mockResolvedValue('code'),
-    codeIds: (...args: unknown[]) => mocks.codeIds(...args),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    saveThemeCSS: vi.fn().mockResolvedValue(undefined),
-    getThemeCSS: vi.fn().mockResolvedValue(null),
-    deleteThemeCSS: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    getPreview: vi.fn().mockResolvedValue(null),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage({
+  getCode: async () => 'code',
+  saveCode: (...args: unknown[]) => mocks.saveCode(...args),
+  codeIds: (...args: unknown[]) => mocks.codeIds(...args),
 }));
 vi.mock('@/lib/plugin-validator', () => ({ extractPlugin: vi.fn() }));
 vi.mock('@/lib/plugin-loader', () => ({

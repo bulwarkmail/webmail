@@ -4,9 +4,10 @@
  * settings kept on the Inbox.
  */
 import { invoke, sendBatch, call } from "./core/batch";
-import { advertisesMailboxMetadata, advertisesPrivateMailboxMetadata, type BulwarkMetadataChange, bulwarkEntries, metadataChangePath,escapeMetadataPathSegment, MAX_METADATA_ENTRY_BYTES, METADATA_CAPABILITY, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, metadataValueBytes, namespaceFor } from "./bulwark-metadata";
+import { advertisesMailboxMetadata, advertisesPrivateMailboxMetadata, type BulwarkMetadataChange, bulwarkEntries, metadataChangePath, MAX_METADATA_ENTRY_BYTES, METADATA_CAPABILITY, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, metadataValueBytes, namespaceFor } from "./bulwark-metadata";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
+import { pointerToken } from "./patch-pointer";
 
 export class MetadataSteps {
   constructor(private readonly c: ClientHost) {}
@@ -92,7 +93,7 @@ export class MetadataSteps {
     if (!this.supportsBulwarkMetadata(id)) throw new MetadataUnsupportedError();
     const update: Record<string, unknown> = {};
     for (const { path, value } of patches) {
-      update[[`metadata/${namespaceFor(key)}`, ...path.map(escapeMetadataPathSegment)].join("/")] = value;
+      update[[`metadata/${namespaceFor(key)}`, ...path.map(pointerToken)].join("/")] = value;
     }
     return { newState: await this.#updateInboxMetadata(id, update) };
   }

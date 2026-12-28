@@ -8,12 +8,6 @@ import type { Calendar, CalendarEvent, CalendarTask } from '@/lib/jmap/types';
 // #1616: the editors' time fields were native time inputs, which follow the
 // browser's language and showed AM/PM with the 24-hour setting.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key),
-  useLocale: () => 'en',
-  useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-}));
-
 const RIGHTS = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
   mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,

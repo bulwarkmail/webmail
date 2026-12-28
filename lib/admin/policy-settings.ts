@@ -12,6 +12,7 @@
 
 import { DEFAULT_FEATURE_GATES, type AdminSidebarApp, type FeatureGates, type SettingRestriction, type SettingsPolicy } from './types';
 import { RESTRICTION_KEYS } from './restriction-keys';
+import { COMPOSE_FONTS } from '@/lib/compose-fonts';
 import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS } from '@/lib/event-links';
 import {
   ACCESSIBILITY_DEFAULTS,
@@ -222,6 +223,7 @@ export const ACCESSIBILITY_POLICY_SETTINGS: readonly PresettableSetting[] = [
         { value: 'sans-serif', label: 'Sans serif', labelKey: `${A}.compose_font.sans` },
         { value: 'serif', label: 'Serif', labelKey: `${A}.compose_font.serif` },
         { value: 'monospace', label: 'Monospace', labelKey: `${A}.compose_font.mono` },
+        ...COMPOSE_FONTS.map(({ name, stack }) => ({ value: stack, label: name })),
       ],
     },
     {
@@ -290,7 +292,7 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
   ],
   interfaceLayout: [
     { value: 'default', label: 'Default', labelKey: `${AP}.interface_layout.default` },
-    { value: 'mountain-view', label: 'Search bar on top', labelKey: `${AP}.interface_layout.mountain_view` },
+    { value: 'mountain-view', label: 'Full width', labelKey: `${AP}.interface_layout.mountain_view` },
   ],
   messageDoubleClick: [
     { value: 'reading-pane', label: 'Open in reading pane', labelKey: `${EB}.message_double_click.reading_pane` },
@@ -305,6 +307,7 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
     { value: 'split', label: 'Split pane', labelKey: `${EB}.mail_layout.split` },
     { value: 'focus', label: 'Focused list', labelKey: `${EB}.mail_layout.focus` },
     { value: 'horizontal', label: 'Reading pane at bottom', labelKey: `${EB}.mail_layout.horizontal` },
+    { value: 'wide', label: 'Reading pane at bottom, full width', labelKey: `${EB}.mail_layout.wide` },
   ],
   externalContentPolicy: [
     { value: 'allow', label: 'Always allow', labelKey: `${EB}.external_content.allow` },
@@ -337,8 +340,7 @@ export const PRESETTABLE_SETTINGS: readonly PresettableSetting[] = [
   ...RESTRICTION_KEYS
     .filter((def) => def.page === 'policy' && !accessibilityKeys.has(def.key) && def.defaultValue !== undefined)
     .map((def): PresettableSetting => {
-      const options = RESTRICTION_KEY_OPTIONS[def.key]
-        ?? def.allowedValues?.map((value) => ({ value, label: value }));
+      const options = RESTRICTION_KEY_OPTIONS[def.key];
       return {
         key: def.key,
         label: def.label,
@@ -407,7 +409,7 @@ function scopeOf(policy: SettingsPolicy, scopeId: string) {
   return scopeId === EVERYONE_SCOPE ? null : (policy.scopes ?? []).find((s) => s.id === scopeId) ?? null;
 }
 
-const hasOwn = (obj: object | undefined, key: string) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
+export const hasOwn = (obj: unknown, key: string) => !!obj && Object.hasOwn(obj, key);
 
 export function restrictionAt(policy: SettingsPolicy, scopeId: string, key: string): ScopedValue<SettingRestriction | undefined> {
   const everyone = policy.restrictions?.[key];

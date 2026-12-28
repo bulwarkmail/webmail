@@ -154,13 +154,6 @@ describe('what an account keeps', () => {
     expect(screen.queryByText('attachments_description_unlimited')).toBeNull();
   });
 
-  it('hides the total with attachments off', () => {
-    useOfflineStore.setState({ choices: { acc: { on: true, attachments: false } } });
-    render(<OfflineSettings />);
-    expect(screen.queryByText('total_cap_label')).toBeNull();
-    expect(screen.queryByTestId('offline-total-cap')).toBeNull();
-  });
-
   it('locks the switch when the desktop policy forces it', () => {
     (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1, policy: { get: () => ({ OfflineEnabled: { value: true, locked: true, source: 'machine' } }) } };
     render(<OfflineSettings />);
@@ -258,7 +251,7 @@ describe('clearing an account', () => {
     expect(screen.getByText(/clear_confirm_unsent/)).toBeInTheDocument();
     expect(offline.unsentCount).toHaveBeenCalledWith('acc');
     fireEvent.click(screen.getByRole('button', { name: 'clear_confirm' }));
-    expect(offline.clearAccount).toHaveBeenCalledWith('acc');
+    await waitFor(() => expect(offline.clearAccount).toHaveBeenCalledWith('acc'));
   });
 
   it('says nothing is lost when nothing is', async () => {
@@ -323,13 +316,13 @@ describe('what the browser may do', () => {
     expect(useOfflineStore.getState().health.acc.reset).toBeUndefined();
   });
 
-  it('says the device is full, with what to do', () => {
+  it('says the device is full, with what to do', async () => {
     useOfflineStore.setState({ storageFull: { acc: 1 } });
     render(<OfflineSettings />);
     const alert = screen.getByTestId('offline-storage-full');
     expect(alert.textContent).toContain('storage_full_title');
     fireEvent.click(within(alert).getByRole('button', { name: 'clear_button' }));
-    expect(screen.getByRole('button', { name: 'clear_confirm' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'clear_confirm' })).toBeInTheDocument();
   });
 
   it('gives the Safari hint only in Safari', () => {

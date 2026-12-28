@@ -1,3 +1,6 @@
+import { firstHeaderValue, type HeaderRecord } from '@/lib/header-value';
+
+
 /**
  * Whether a plain-text draft ends with the composer's own signature, kept in
  * `X-Bulwark-Signature` (`end` or `none`). Plain text has no markup to tell
@@ -14,14 +17,9 @@ export function draftSignatureProperty(atEnd: boolean | undefined): Record<strin
 }
 
 /** What a re-opened draft says: true for `end`, false for `none`, undefined when it says nothing. */
-export function draftSignatureAtEnd(headers: Record<string, string | string[]> | null | undefined): boolean | undefined {
-  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) return undefined;
-  const name = DRAFT_SIGNATURE_HEADER.toLowerCase();
-  for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() !== name) continue;
-    const first = (Array.isArray(value) ? value[0] : value)?.trim().toLowerCase();
-    if (first === 'end') return true;
-    if (first === 'none') return false;
-  }
+export function draftSignatureAtEnd(headers: HeaderRecord): boolean | undefined {
+  const value = firstHeaderValue(headers, DRAFT_SIGNATURE_HEADER)?.trim().toLowerCase();
+  if (value === 'end') return true;
+  if (value === 'none') return false;
   return undefined;
 }

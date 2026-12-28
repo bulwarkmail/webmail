@@ -1,20 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastContainer } from '../toast';
 import { toast, useToastStore } from '@/stores/toast-store';
 import { TOAST_EASE, TOAST_MOVE_MS } from '@/lib/toast-motion';
+import { Toasts } from '@/lib/__tests__/helpers/toasts';
 
 // Toasts were left in the middle of the content: their place was worked out
 // from a box (the quick reply box's height, a bar's top, the focused element)
 // at one moment and kept after the box moved, closed or went with a page
 // change. The stack is measured against what is on screen now, again in the
 // frame after anything changes.
-
-function Toasts() {
-  const toasts = useToastStore((s) => s.toasts);
-  const removeToast = useToastStore((s) => s.removeToast);
-  return <ToastContainer toasts={toasts} onClose={removeToast} />;
-}
 
 const W = window.innerWidth; // 1024 in jsdom
 const H = window.innerHeight; // 768 in jsdom

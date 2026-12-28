@@ -73,11 +73,6 @@ export function consumePendingDeepLinkEntry(surface: AppSurface): PendingDeepLin
   return entry;
 }
 
-/** Segments-only variant for surfaces whose links never carry a search string. */
-export function consumePendingDeepLink(surface: AppSurface): string[] | null {
-  return consumePendingDeepLinkEntry(surface)?.segments ?? null;
-}
-
 /**
  * Live delivery for an already-mounted surface (the Pro shell keeps surfaces
  * mounted for the whole session). Returns the unsubscribe function. While the

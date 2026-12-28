@@ -4,6 +4,8 @@
 // hours, and a note that outlives its round trip turns auto-SSO off in that
 // tab for good (#1819).
 
+import { readText, writeText } from '@/lib/browser-storage';
+
 const SIGNED_OUT_KEY = 'signed_out';
 const SSO_ATTEMPT_KEY = 'sso_attempted';
 
@@ -32,11 +34,7 @@ function isRecent(stored: string | null, windowMs: number, now: number): boolean
 
 /** Note that the user signed out on purpose (#905). */
 export function markSignedOut(now = Date.now()): void {
-  try {
-    sessionStorage.setItem(SIGNED_OUT_KEY, String(now));
-  } catch {
-    // Only the login page's automatic redirect goes by it.
-  }
+  writeText(SIGNED_OUT_KEY, String(now), 'session');
 }
 
 /**
@@ -46,13 +44,9 @@ export function markSignedOut(now = Date.now()): void {
  * the sign-out (#905).
  */
 export function consumeSignedOut(now = Date.now()): boolean {
-  try {
-    const stored = sessionStorage.getItem(SIGNED_OUT_KEY);
-    sessionStorage.removeItem(SIGNED_OUT_KEY);
-    return isRecent(stored, SIGNED_OUT_WINDOW_MS, now);
-  } catch {
-    return false;
-  }
+  const stored = readText(SIGNED_OUT_KEY, 'session');
+  writeText(SIGNED_OUT_KEY, null, 'session');
+  return isRecent(stored, SIGNED_OUT_WINDOW_MS, now);
 }
 
 /**
@@ -61,11 +55,7 @@ export function consumeSignedOut(now = Date.now()): boolean {
  * younger than SSO_ATTEMPT_WINDOW_MS.
  */
 export function claimAutoSsoAttempt(now = Date.now()): boolean {
-  try {
-    if (isRecent(sessionStorage.getItem(SSO_ATTEMPT_KEY), SSO_ATTEMPT_WINDOW_MS, now)) return false;
-    sessionStorage.setItem(SSO_ATTEMPT_KEY, String(now));
-  } catch {
-    // sessionStorage unavailable
-  }
+  if (isRecent(readText(SSO_ATTEMPT_KEY, 'session'), SSO_ATTEMPT_WINDOW_MS, now)) return false;
+  writeText(SSO_ATTEMPT_KEY, String(now), 'session');
   return true;
 }

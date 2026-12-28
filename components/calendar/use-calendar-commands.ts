@@ -47,7 +47,8 @@ export function useCalendarCommands(
 ) {
   // `/` and the palette's "Search events" go to the search box.
   const openSearch = useCallback(() => {
-    if (isMobile) { setMobileSearchOpen(true); return; }
+    // A phone, or a row too narrow for the field: it opens in place of the row.
+    if (isMobile || !searchInputRef.current) { setMobileSearchOpen(true); return; }
     searchInputRef.current?.focus();
     searchInputRef.current?.select();
   }, [isMobile, searchInputRef, setMobileSearchOpen]);

@@ -34,7 +34,7 @@ const getCategoryUnreadCounts = vi.fn(async (_mailbox: string, tabs: Array<{ id:
 beforeEach(() => {
   resetPluginRateLimits();
   getCategoryUnreadCounts.mockClear();
-  useMessageListTabsStore.setState({ registrations: {}, tabs: [], mailboxRoles: [], activeTabId: null, tabCounts: {}, isCountsLoading: false });
+  useMessageListTabsStore.setState({ registrations: {}, tabs: [], mailboxRoles: [], activeTabId: null, tabCounts: {} });
   useAuthStore.setState({ client: { getCategoryUnreadCounts } as unknown as IJMAPClient });
   useEmailStore.setState({ selectedMailbox: 'inbox', mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox' }] as never });
 });
@@ -77,6 +77,28 @@ describe('inbox tabs without the permission to read mail', () => {
     // A plugin that may read mail sees all of it, as before.
     expect(hookArgsFor(reader, 'onTabCountsRefresh', [tabCounts])[0]).toEqual(tabCounts);
     expect(JSON.stringify(await call('tabs.getState', reader))).toContain('reddit.com');
+  });
+});
+
+describe('two plugins with a tab of the same id', () => {
+  it('filter and count their own, and each knows its tab by the id it gave', async () => {
+    const tabs = (keyword: string) => ({ tabs: [{ id: 'social', label: 'Social', keyword }, { id: `more-${keyword.slice(1)}`, label: 'More', keyword: `${keyword}-more` }] });
+    await call('tabs.set', tabsOnly, tabs('$one'));
+    await call('tabs.set', reader, tabs('$two'));
+    const store = () => useMessageListTabsStore.getState();
+    const second = store().tabs.find((t) => t.keyword === '$two')!;
+    store().setActiveTab(second.id, 'inbox');
+    expect(store().getCategoryFilter('inbox')).toEqual({ hasKeyword: '$two' });
+
+    expect(await call('tabs.refreshCounts', reader)).toEqual({ 'tabs-only/social': 1, 'more-one': 2, social: 3, 'more-two': 4 });
+    expect(await call('tabs.getState', reader)).toMatchObject({ activeTabId: 'social' });
+    expect(await call('tabs.getState', tabsOnly)).toMatchObject({ activeTabId: 'category-tabs/social', tabCounts: { social: 1, 'category-tabs/social': 3 } });
+    const activated = { tabId: second.id, previousTabId: 'social', mailboxId: 'inbox' };
+    expect(hookArgsFor(reader, 'onTabActivate', [activated])[0]).toEqual({ tabId: 'social', previousTabId: 'tabs-only/social', mailboxId: 'inbox' });
+
+    // The first plugin goes: the chosen tab stays chosen.
+    await call('tabs.clear', tabsOnly);
+    expect(store().getCategoryFilter('inbox')).toEqual({ hasKeyword: '$two' });
   });
 });
 

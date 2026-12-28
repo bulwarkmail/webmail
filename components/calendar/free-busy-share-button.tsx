@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Loader2, Share } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { toast } from "@/stores/toast-store";
 import { ensureFreeBusyShare, freeBusyShareGroups, freeBusyShareState } from "@/lib/free-busy-share";
 import { cn } from "@/lib/cn";
+
+const NOTHING_ASKED: Record<string, boolean | null> = {};
 
 /**
  * "Share my free/busy with <group>": shares the user's default calendar's
@@ -22,7 +24,13 @@ export function FreeBusyShareButton({ className }: { className?: string }) {
   const adminGroup = usePolicyStore((s) => s.policy.organisation?.calendars?.freeBusyGroup ?? "");
   const groups = useMemo(() => freeBusyShareGroups(client, adminGroup), [client, adminGroup]);
   const [group, setGroup] = useState(groups[0] ?? "");
-  const [shared, setShared] = useState<Record<string, boolean | null>>({});
+  // The answers belong to the account they were asked for.
+  const [answers, setAnswers] = useState<{ client: typeof client; shared: Record<string, boolean | null> }>({ client, shared: {} });
+  const shared = answers.client === client ? answers.shared : NOTHING_ASKED;
+  const setShared = useCallback((asked: typeof client, name: string, state: boolean | null) => setAnswers((current) => ({
+    client: asked,
+    shared: { ...(current.client === asked ? current.shared : {}), [name]: state },
+  })), []);
   const [saving, setSaving] = useState(false);
   const selectId = useId();
 
@@ -34,10 +42,10 @@ export function FreeBusyShareButton({ className }: { className?: string }) {
     if (!client || !group || group in shared) return;
     let cancelled = false;
     void freeBusyShareState(client, group).catch(() => null).then((state) => {
-      if (!cancelled) setShared((current) => ({ ...current, [group]: state }));
+      if (!cancelled) setShared(client, group, state);
     });
     return () => { cancelled = true; };
-  }, [client, group, shared]);
+  }, [client, group, shared, setShared]);
 
   if (!client || groups.length === 0) return null;
   const state = shared[group];
@@ -47,7 +55,7 @@ export function FreeBusyShareButton({ className }: { className?: string }) {
     try {
       const result = await ensureFreeBusyShare(client, group);
       if (result === "shared" || result === "already") {
-        setShared((current) => ({ ...current, [group]: true }));
+        setShared(client, group, true);
         toast.success(t("done", { group }));
       } else {
         toast.error(t("error"));

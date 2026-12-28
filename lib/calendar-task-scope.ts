@@ -3,7 +3,7 @@ import type { CalendarTask } from "@/lib/jmap/types";
 import { applyLocalShift, findTaskOverride, localShift, occurrenceRecurrenceId, overridePatch, taskRecurrenceId, taskSeriesId, type LocalShift } from "@/lib/calendar-tasks";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
-import { generateDates } from "@/lib/recurrence-expansion";
+import { countDates } from "@/lib/recurrence-dates";
 import { readFreshTask } from "@/stores/task-store";
 
 export type PendingTaskScopeAction =
@@ -92,7 +92,7 @@ function truncateSeries(master: CalendarTask, occurrenceDate: string) {
   const anchor = anchorValue ? parseISO(anchorValue) : null;
   const count = rules[0]?.count;
   const remainingCount = count != null && anchor
-    ? count - generateDates(anchor, rules[0], anchor, untilDate).length
+    ? count - countDates(anchor, rules[0], untilDate)
     : null;
 
   const patch: Record<string, unknown> = {
@@ -194,7 +194,10 @@ export async function executeTaskScopeAction(
         const split = occurrenceDate ? truncateSeries(master, occurrenceDate) : null;
         const remainingCount = split?.remainingCount ?? null;
         const changes = changedFields(updates, task);
-        const newDue = changes.due || task.due || occurrenceDate;
+        // A cleared due date stays cleared: the new series then repeats from
+        // the occurrence's own start.
+        const dueCleared = "due" in changes && !changes.due;
+        const newDue = dueCleared ? null : changes.due || task.due || occurrenceDate;
         const newShowWithoutTime = changes.showWithoutTime ?? master.showWithoutTime;
 
         if (remainingCount == null || remainingCount > 0) {
@@ -211,7 +214,7 @@ export async function executeTaskScopeAction(
           ) as Partial<CalendarTask>;
           const newTaskData: Partial<CalendarTask> = {
             ...kept,
-            ...startKeepingOffset(master, newDue),
+            ...(dueCleared ? { start: occurrenceDate } : startKeepingOffset(master, newDue)),
             calendarIds: { ...master.calendarIds },
             progress: "needs-action",
             recurrenceRules: remainingCount != null

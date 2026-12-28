@@ -25,15 +25,40 @@ function secondsLeft(until: number): number {
   return Math.max(0, Math.ceil((until - Date.now()) / 1000));
 }
 
+/** While the wait counts down, screen readers hear it when it starts and then at these marks. */
+const ANNOUNCE_AT = [60, 30, 10];
+
+/** The seconds left as last announced; null while nothing is blocked. */
+function useAnnouncedSeconds(blocked: boolean, left: number): number | null {
+  const [announced, setAnnounced] = useState<number | null>(null);
+  useEffect(() => {
+    setAnnounced((last) => {
+      if (!blocked) return null;
+      if (last === null || ANNOUNCE_AT.some((at) => left <= at && last > at)) return left;
+      return last;
+    });
+  }, [blocked, left]);
+  return blocked ? announced ?? left : null;
+}
+
 function useBlockedUntil(): [number, (until: number) => void] {
   const [until, setUntil] = useState(0);
   const [, tick] = useState(0);
   useEffect(() => {
-    void pinBlockedUntil().then(setUntil).catch(() => {});
+    // A wrong PIN entered before this answers may have set a later time.
+    void pinBlockedUntil().then((stored) => setUntil((now) => Math.max(now, stored))).catch(() => {});
   }, []);
   useEffect(() => {
-    if (until <= Date.now()) return;
-    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    let before = Date.now();
+    if (until <= before) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      // The clock was set back: the stored wait is cut to what it may be from now on. With none
+      // stored, the wait on screen is the desktop app's own, which only the app can end sooner.
+      if (now < before) void pinBlockedUntil().then((stored) => { if (stored) setUntil(stored); }).catch(() => {});
+      before = now;
+      tick((n) => n + 1);
+    }, 1000);
     return () => clearInterval(timer);
   }, [until]);
   return [until > Date.now() ? until : 0, setUntil];
@@ -139,6 +164,7 @@ function UnlockForm() {
   const tHello = useTranslations("appLockHello");
   const appName = productName(useConfig().appName);
   const [forgetting, setForgetting] = useState(false);
+  const [forgetFailed, setForgetFailed] = useState(false);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -167,6 +193,9 @@ function UnlockForm() {
 
   const blocked = blockedUntil > 0;
   const left = secondsLeft(blockedUntil);
+  const announced = useAnnouncedSeconds(blocked, left);
+  const wait = (seconds: number) =>
+    seconds >= 60 ? t("blocked_minutes", { count: Math.ceil(seconds / 60) }) : t("blocked_seconds", { count: seconds });
 
   const submit = useCallback(async (event: FormEvent) => {
     event.preventDefault();
@@ -270,6 +299,7 @@ function UnlockForm() {
     return (
       <Frame title={t("forgot_title")} body={t("forgot_body")}>
         <p className="text-center text-sm text-muted-foreground">{t("forgot_provider")}</p>
+        {forgetFailed && <p role="alert" className="text-center text-sm text-destructive">{t("save_failed")}</p>}
         <div className="flex flex-col gap-2" data-testid="app-lock-forget">
           <Button
             variant="destructive"
@@ -277,10 +307,12 @@ function UnlockForm() {
             disabled={busy}
             onClick={() => {
               setBusy(true);
-              void forgetEverything().catch(() => false).then((gone) => {
-                if (gone) return;
+              setForgetFailed(false);
+              void forgetEverything().catch(() => 'failed' as const).then((outcome) => {
+                if (outcome === 'done') return;
                 setBusy(false);
-                setForgetting(false);
+                if (outcome === 'cancelled') setForgetting(false);
+                else setForgetFailed(true);
               });
             }}
           >
@@ -341,10 +373,11 @@ function UnlockForm() {
           placeholder={t("pin_label")}
           disabled={blocked}
         />
-        <div role="status" aria-live="polite" className="min-h-5 text-sm text-destructive" data-testid="app-lock-message">
-          {blocked
-            ? (left >= 60 ? t("blocked_minutes", { count: Math.ceil(left / 60) }) : t("blocked_seconds", { count: left }))
-            : message}
+        <div className="min-h-5 text-sm text-destructive">
+          {blocked && <span data-testid="app-lock-wait">{wait(left)}</span>}
+          <div role="status" aria-live="polite" className={blocked ? "sr-only" : undefined} data-testid="app-lock-message">
+            {blocked ? announced !== null && wait(announced) : message}
+          </div>
         </div>
         <Button type="submit" className="w-full" disabled={!pin || busy || blocked} data-testid="app-lock-unlock">
           {busy ? t("unlocking") : t("unlock")}
@@ -364,7 +397,7 @@ function UnlockForm() {
             {t("use_passkey")}
           </Button>
         )}
-        <Button type="button" variant="ghost" className="w-full" onClick={() => setForgetting(true)} data-testid="app-lock-forgot">
+        <Button type="button" variant="ghost" className="w-full" onClick={() => { setForgetFailed(false); setForgetting(true); }} data-testid="app-lock-forgot">
           {t("forgot")}
         </Button>
       </form>

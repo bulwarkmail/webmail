@@ -11,8 +11,10 @@ import type {
 } from '@/lib/jmap/sieve-types';
 import { debug } from '@/lib/debug';
 import { isPeriodBoundary } from '@/lib/sieve/period';
-import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from '@/lib/sieve/vacation-forward';
+import { isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
+import { findOwnBlocks, isWritten } from '@/lib/sieve/own-blocks';
+import { vacationCommandLine } from '@/lib/sieve/generator';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
 import { skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
@@ -23,9 +25,7 @@ import {
   FLAGGED_FLAG,
   METADATA_BEGIN,
   METADATA_END,
-  RULE_COMMENT_RE,
   SEEN_FLAG,
-  VACATION_COMMENT_RE,
   fieldForHeader,
   isConditionField,
   unescapeSieveString,
@@ -106,8 +106,9 @@ function isValidRule(rule: unknown): rule is FilterRule {
 /**
  * A script that is nothing but an auto-reply (Stalwart writes one): its
  * requires, one `vacation` command and at most a `keep`, which says what
- * happens anyway. Any other statement, or the host's server rules region,
- * would be lost if it were read as that.
+ * happens anyway. Any other statement, the host's server rules region, or an
+ * argument the auto-reply's settings don't hold (:days, :addresses, :from,
+ * :handle) would be lost if it were read as that.
  */
 function detectVacationOnlyScript(content: string): ParseResult | null {
   if (!/\bvacation\b/i.test(content)) return null;
@@ -117,6 +118,7 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
 
   // Without its comments, so that nothing in one is taken for an argument.
   const statement = withoutComments(statements[0].statement);
+  if (tagsOf(statement).some((tag) => tag !== ':subject' && tag !== ':mime')) return null;
   const subjectMatch = statement.match(/:subject\s+"((?:[^"\\]|\\[\s\S])*)"/i);
   const subject = subjectMatch ? unescapeSieveString(subjectMatch[1]) : '';
 
@@ -124,12 +126,20 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
   const reason = stringValues(statement).at(-1) ?? '';
   const mimeBody = reason.match(/Content-Transfer-Encoding:[^\r\n]*\r?\n\r?\n([\s\S]*)$/);
 
-  return {
-    rules: [],
-    isOpaque: false,
-    vacation: { isEnabled: true, subject, textBody: mimeBody ? mimeBody[1].trim() : reason },
-    externalRequires: [],
-  };
+  const vacation = { isEnabled: true, subject, textBody: mimeBody ? mimeBody[1].trim() : reason };
+  if (!isWritten(statements[0].statement, [vacationCommandLine(vacation)])) return null;
+  return { rules: [], isOpaque: false, vacation, externalRequires: [] };
+}
+
+/** The `:tag` arguments of a statement without comments, lower-cased. Strings are skipped. */
+function tagsOf(statement: string): string[] {
+  let code = '';
+  for (let i = 0; i < statement.length;) {
+    const end = skipToken(statement, i);
+    code += end === i ? statement[i] : ' ';
+    i = end === i ? i + 1 : end;
+  }
+  return (code.match(/:[a-z_]\w*/gi) ?? []).map((tag) => tag.toLowerCase());
 }
 
 /** `s` without its comments, strings kept as written. */
@@ -209,8 +219,6 @@ interface TopBlock {
   kind: 'require' | 'if' | 'vacation' | 'other';
   raw: string;          // from start-of-leading-text to end of statement
   statement: string;    // the statement itself (no leading comments/whitespace)
-  startIdx: number;
-  endIdx: number;
 }
 
 function scanTopLevel(content: string): TopBlock[] {
@@ -223,8 +231,6 @@ function scanTopLevel(content: string): TopBlock[] {
       kind,
       raw: content.slice(segmentStart, stmtEnd),
       statement: content.slice(stmtStart, stmtEnd),
-      startIdx: segmentStart,
-      endIdx: stmtEnd,
     });
     segmentStart = stmtEnd;
   };
@@ -385,6 +391,15 @@ function parseValueTail(raw: string): string | string[] | null {
 }
 
 /**
+ * The text of a :matches pattern whose only wildcard is one `*` at its end or
+ * its start, unescaped. Null for any other pattern.
+ */
+function literalAround(pattern: string, side: 'start' | 'end'): string | null {
+  const body = side === 'end' ? /^((?:[^*?\\]|\\[\s\S])*)\*$/.exec(pattern) : /^\*((?:[^*?\\]|\\[\s\S])*)$/.exec(pattern);
+  return body ? body[1].replace(/\\([\s\S])/g, '$1') : null;
+}
+
+/**
  * Classify a :matches value (or values) into starts_with / ends_with /
  * matches by inspecting wildcard positions. For multi-value, all items
  * must share the same shape; otherwise we fall back to 'matches' and
@@ -394,21 +409,9 @@ function classifyMatches(
   values: string | string[],
 ): { comparator: 'starts_with' | 'ends_with' | 'matches'; stripped: string | string[] } {
   const arr = Array.isArray(values) ? values : [values];
-  const isTrailing = (v: string) => {
-    const stars = [...v].filter((c) => c === '*').length;
-    return stars === 1 && v.endsWith('*');
-  };
-  const isLeading = (v: string) => {
-    const stars = [...v].filter((c) => c === '*').length;
-    return stars === 1 && v.startsWith('*');
-  };
-  if (arr.every(isTrailing)) {
-    const stripped = arr.map((v) => v.slice(0, -1));
-    return { comparator: 'starts_with', stripped: Array.isArray(values) ? stripped : stripped[0] };
-  }
-  if (arr.every(isLeading)) {
-    const stripped = arr.map((v) => v.slice(1));
-    return { comparator: 'ends_with', stripped: Array.isArray(values) ? stripped : stripped[0] };
+  for (const [side, comparator] of [['end', 'starts_with'], ['start', 'ends_with']] as const) {
+    const literals = arr.map((v) => literalAround(v, side)).filter((v): v is string => v !== null);
+    if (literals.length === arr.length) return { comparator, stripped: Array.isArray(values) ? literals : literals[0] };
   }
   return { comparator: 'matches', stripped: values };
 }
@@ -473,20 +476,22 @@ function parseAttachmentTypeTest(rawHeaders: string, rawValue: string): FilterCo
 }
 
 /**
- * `address [:all|:domain] :is` on From/To/Cc, as the generator writes the
- * address_is / domain_is comparators. Sieve takes tagged arguments in any
- * order, so the address part may also follow `:is`. Anything else about an
- * address test (another part, another match type, a negation) has no
- * builder equivalent and is left for the opaque fallback.
+ * `address [:all|:domain] :is` and `address [:all] :contains` on From/To/Cc,
+ * as the generator writes the address_is / domain_is / address_contains
+ * comparators. Sieve takes tagged arguments in any order, so the address
+ * part may also follow the match type. Anything else about an address test
+ * (another part, another match type, a negation) has no builder equivalent
+ * and is left for the opaque fallback.
  */
 function parseAddressTest(m: RegExpExecArray, negated: boolean): FilterCondition | null {
-  const [, partBefore, partAfter, headerName, rawTail] = m;
+  const [, partBefore, tag, partAfter, headerName, rawTail] = m;
   if (negated || (partBefore && partAfter)) return null;
   const field = fieldForHeader(unescapeSieveString(headerName));
   const value = parseValueTail(rawTail);
   if (!field || field === 'subject' || value === null) return null;
-  const part = partBefore ?? partAfter;
-  return { field, comparator: part === ':domain' ? 'domain_is' : 'address_is', value };
+  const domain = (partBefore ?? partAfter) === ':domain';
+  if (tag === 'contains') return domain ? null : { field, comparator: 'address_contains', value };
+  return { field, comparator: domain ? 'domain_is' : 'address_is', value };
 }
 
 /**
@@ -541,12 +546,14 @@ function parseAtom(raw: string): FilterCondition | null {
   // Match attachment-aware :mime :anychild tests before the generic header
   // pattern - emitted by our own generator for field === 'attachment'.
   // has_any: ":contains Content-Disposition attachment"
+  // The builder has no "not" for attachment and size tests.
   let m = ATTACHMENT_ANY_TEST_RE.exec(s);
   if (m) {
+    if (negated) return null;
     return { field: 'attachment', comparator: 'has_any', value: '' };
   }
   m = /^header\s+:mime\s+:anychild\s+:matches\s+(\[[\s\S]+?\]|"[^"]+")\s+([\s\S]+)$/.exec(s);
-  if (m) {
+  if (m && !negated) {
     const result = parseAttachmentTypeTest(m[1], m[2]);
     if (result) return result;
   }
@@ -556,7 +563,7 @@ function parseAtom(raw: string): FilterCondition | null {
     return null;
   }
 
-  m = /^address\s+(?:(:all|:domain)\s+)?:is\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);
+  m = /^address\s+(?:(:all|:domain)\s+)?:(is|contains)\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);
   if (m) return parseAddressTest(m, negated);
 
   m = /^envelope\s+(?:(:all|:domain)\s+)?:(is|contains)\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);
@@ -569,7 +576,7 @@ function parseAtom(raw: string): FilterCondition | null {
   if (m) return parseBodyTest(m, negated);
 
   m = /^size\s+:(over|under)\s+(\d+)$/.exec(s);
-  if (m) {
+  if (m && !negated) {
     return { field: 'size', comparator: m[1] === 'over' ? 'greater_than' : 'less_than', value: m[2] };
   }
 
@@ -796,10 +803,6 @@ function extractNextcloudRegions(content: string): {
   return { cleaned, rules, requires };
 }
 
-function stripBulwarkExternalHeader(content: string): string {
-  return content.replace(EXTERNAL_RULES_HEADER_RE, '');
-}
-
 function parseExternalRules(
   content: string,
   idPrefix: string,
@@ -808,11 +811,9 @@ function parseExternalRules(
   const rules: FilterRule[] = [];
   const externalRequires: string[] = [];
   let index = 0;
-  let sawAnyStatement = false;
 
   for (const block of blocks) {
     if (block.kind === 'require') {
-      sawAnyStatement = true;
       for (const tok of stringValues(block.statement)) {
         if (!externalRequires.includes(tok)) externalRequires.push(tok);
       }
@@ -820,7 +821,6 @@ function parseExternalRules(
     }
 
     if (block.kind === 'if') {
-      sawAnyStatement = true;
       const rule = parseIfBlockToRule(block, idPrefix, index);
       rules.push(rule ?? makeOpaqueRule(block, idPrefix, index));
       index++;
@@ -828,18 +828,20 @@ function parseExternalRules(
     }
 
     // vacation/other: treat as opaque preserved block
-    sawAnyStatement = true;
     rules.push(makeOpaqueRule(block, idPrefix, index));
     index++;
   }
 
-  return { rules, externalRequires, hasContent: sawAnyStatement };
+  return { rules, externalRequires, hasContent: blocks.length > 0 };
 }
 
 /** The metadata block, if it is complete and valid, and the script after it. */
 function readMetadata(content: string, beginIdx: number): { metadata: FilterMetadata; afterMetadata: string } | null {
   const endIdx = content.indexOf(METADATA_END, beginIdx);
   if (endIdx === -1) return null;
+  // The comment ends at its first "*/". Anything between that and the end
+  // marker would be live script that nothing here reads.
+  if (content.indexOf('*/', beginIdx + 2) !== endIdx + METADATA_END.indexOf('*/')) return null;
 
   const jsonStart = beginIdx + METADATA_BEGIN.length;
   const jsonStr = content.slice(jsonStart, endIdx).trim();
@@ -872,64 +874,8 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
   // Bulwark save may have emitted its "External rules" header here; strip
   // it so it does not get re-attached to the first external rule's rawBlock
   // and written out twice on the next save.
-  const afterMetadata = stripBulwarkExternalHeader(
-    content.slice(endIdx + METADATA_END.length),
-  );
+  const afterMetadata = content.slice(endIdx + METADATA_END.length).replace(EXTERNAL_RULES_HEADER_RE, '');
   return { metadata, afterMetadata };
-}
-
-/**
- * A block after the metadata that is really one of Bulwark's if-blocks or
- * its vacation block, recognizable by the leading comment "# Rule: <name>" or
- * "# Vacation auto-reply". This applies regardless of whether the block
- * parsed as a structured rule or fell back to opaque - a Bulwark-emitted
- * block may fail to round-trip cleanly (e.g. a value with literal braces) but
- * the `# Rule: <name>` marker still identifies it as ours.
- */
-function isBulwarkBlock(raw: string, metadata: FilterMetadata, bulwarkRules: FilterRule[]): boolean {
-  // The name ends with its line, and may be empty.
-  const match = raw.match(RULE_COMMENT_RE);
-  if (match) {
-    // The generator writes the name on one line, its whitespace runs
-    // collapsed; compared as written, "Foo  Bar" would come back as
-    // someone else's rule, and as one more copy on every save.
-    const oneLine = (name: string) => name.replace(/\s+/g, ' ').trim();
-    const name = oneLine(match[1]);
-    if (bulwarkRules.some(b => oneLine(b.name) === name)) return true;
-  }
-  if (VACATION_COMMENT_RE.test(raw)) return true;
-  // The generator writes the forwarding block from the metadata again.
-  // Only written while switched on, so only then is such a block Bulwark's.
-  if (metadata.vacationForward?.enabled && VACATION_FORWARD_MARKER_RE.test(raw)) return true;
-  return false;
-}
-
-/**
- * The script the vacation block includes, so that a save keeps it:
- * "vacation", or "managed" on Stalwart 1.2. And whether that include stands
- * outside the audience test, as it is written while the auto-reply is off,
- * so that a save keeps that as well.
- */
-function findVacationInclude(
-  blocks: FilterRule[],
-  metadata: FilterMetadata,
-): { vacationScriptName?: string; vacationAudienceIdle: boolean } {
-  if (metadata.includeVacation !== true) return { vacationAudienceIdle: false };
-  for (const r of blocks) {
-    const raw = r.rawBlock || '';
-    if (!VACATION_COMMENT_RE.test(raw)) continue;
-    // The statement on its own line: an audience domain like
-    // "include.example" on the test above it is not one.
-    const statement = raw.match(/^[ \t]*include\b[^;"]*"((?:[^"\\]|\\.)*)"[ \t]*;/m);
-    if (statement?.[1]) {
-      return {
-        vacationScriptName: unescapeSieveString(statement[1]),
-        // The audience test opens its block right before the statement.
-        vacationAudienceIdle: !!metadata.vacationAudience && !/\{\s*$/.test(raw.slice(0, statement.index)),
-      };
-    }
-  }
-  return { vacationAudienceIdle: false };
 }
 
 /** A script with Bulwark's metadata block. */
@@ -937,33 +883,46 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   const read = readMetadata(content, beginIdx);
   if (!read) return OPAQUE;
   const { metadata, afterMetadata } = read;
+  const above = readPreamble(content.slice(0, beginIdx));
   // The server rules region is the host's, kept as it is (server-rules.ts).
   // Plugin sections are kept aside as they are; the save decides on each.
   const plugin = extractPluginSections(afterMetadata);
   const server = extractServerRules(plugin.cleaned);
+  // Statements above the block run before Bulwark's rules, and a save has no
+  // place for them there. A second server rules region has none either.
+  if (above.hasStatements || (above.serverRules && server.serverRules)) return OPAQUE;
+  const serverRules = above.serverRules || server.serverRules;
   const nextcloud = extractNextcloudRegions(server.cleaned);
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
 
   // Parsed bulwark rules intentionally omit an explicit `origin` field so
   // round-trip equality with metadata-only callers holds. Absence of origin
   // is treated as 'bulwark' everywhere downstream.
-  const bulwarkRules: FilterRule[] = metadata.rules;
+  // Values only: a row that is kept as it is comes from the script itself.
+  const bulwarkRules: FilterRule[] = metadata.rules.map((rule) => {
+    const { origin: _origin, originLabel: _originLabel, rawBlock: _rawBlock, ...values } = rule;
+    return values;
+  });
 
-  let externalRequires = [
-    ...external.externalRequires,
-    ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
-  ];
+  const own = findOwnBlocks(external.rules, metadata);
+  const filteredExternal = external.rules.filter(r => !own.own.has(r));
 
-  const filteredExternal = external.rules.filter(r => !isBulwarkBlock(r.rawBlock || '', metadata, bulwarkRules));
+  // The include a save keeps, by the name it was written with: "vacation", or
+  // "managed" on Stalwart 1.2. Written outside the audience test, as while the
+  // auto-reply is off, it stays outside.
+  const vacationScriptName = own.include?.scriptName;
+  const vacationAudienceIdle = !!own.include && !!metadata.vacationAudience && !own.include.narrowed;
 
-  const { vacationScriptName, vacationAudienceIdle } = findVacationInclude(external.rules, metadata);
+  const otherRules = [...nextcloud.rules, ...filteredExternal];
+  // Someone who adds a rule may put its `require` at the top of the script.
+  const aboveRequires = serverRules || otherRules.length > 0 ? above.requires : [];
+  let externalRequires = [...new Set([...external.externalRequires, ...nextcloud.requires, ...aboveRequires])];
 
   // "include" belongs to the vacation include and the server rules, which
   // the generator adds back on its own; keep it only if an external rule
   // uses it too, so that turning the auto-reply off drops it from the
   // script.
-  const otherRules = [...nextcloud.rules, ...filteredExternal];
-  if (!otherRules.some(r => /\binclude\b/.test(r.rawBlock || ''))) {
+  if (!otherRules.some(r => /\binclude\b/i.test(r.rawBlock || ''))) {
     externalRequires = externalRequires.filter(r => r !== 'include');
   }
 
@@ -976,20 +935,38 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     ...(metadata.vacationForward ? { vacationForward: metadata.vacationForward } : {}),
     ...(metadata.vacationAudience ? { vacationAudience: metadata.vacationAudience } : {}),
     ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
-    ...(server.serverRules ? { serverRules: server.serverRules } : {}),
-    ...sectionsPart(plugin.sections, content.slice(0, beginIdx)),
+    ...(serverRules ? { serverRules } : {}),
+    ...sectionsPart([...above.sections, ...plugin.sections], above.requires),
+  };
+}
+
+/**
+ * What stands above Bulwark's metadata block: the server rules region and
+ * plugin sections, which have a place of their own on a save, the
+ * capabilities required there, and whether there is any other statement.
+ * Comments and `require` lines are none.
+ */
+function readPreamble(preamble: string): {
+  sections: PluginSection[]; serverRules: string; requires: string[]; hasStatements: boolean;
+} {
+  const plugin = extractPluginSections(preamble);
+  const server = extractServerRules(plugin.cleaned);
+  return {
+    sections: plugin.sections,
+    serverRules: server.serverRules,
+    requires: requiredCapabilities(preamble),
+    hasStatements: scanTopLevel(server.cleaned).some((block) => block.kind !== 'require'),
   };
 }
 
 /**
  * The kept plugin sections for a ParseResult. A plugin puts the `require`
- * its section needs at the top of the script, before Bulwark's metadata,
- * where nothing else reads it: those capabilities go with the sections, on
- * top of what each section is seen to use.
+ * its section needs at the top of the script, before Bulwark's metadata:
+ * those capabilities go with the sections, on top of what each section is
+ * seen to use.
  */
-function sectionsPart(sections: PluginSection[], preamble: string): { pluginSections?: PluginSection[] } {
+function sectionsPart(sections: PluginSection[], preambleRequires: string[]): { pluginSections?: PluginSection[] } {
   if (sections.length === 0) return {};
-  const preambleRequires = requiredCapabilities(preamble);
   return {
     pluginSections: sections.map((section) => ({
       ...section,
@@ -1016,14 +993,11 @@ export function parseScript(content: string): ParseResult {
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
   const serverPart = {
     ...(server.serverRules ? { serverRules: server.serverRules } : {}),
-    ...sectionsPart(plugin.sections, ''),
+    ...sectionsPart(plugin.sections, []),
   };
 
   const allRules = [...nextcloud.rules, ...external.rules];
-  const allRequires = [
-    ...external.externalRequires,
-    ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
-  ];
+  const allRequires = [...new Set([...external.externalRequires, ...nextcloud.requires])];
 
   if (allRules.length === 0 && (!external.hasContent || server.serverRules || plugin.sections.length > 0)) {
     // Entirely empty or whitespace/comments only - treat as empty, editable.
@@ -1034,9 +1008,7 @@ export function parseScript(content: string): ParseResult {
     return { rules: [], isOpaque: false, externalRequires: allRequires, ...serverPart };
   }
 
-  // If at least one block parsed into a structured rule, expose them as external.
-  const anyParsed = external.rules.some(r => r.origin === 'external');
-  if (anyParsed || allRules.length > 0) {
+  if (allRules.length > 0) {
     return { rules: allRules, isOpaque: false, externalRequires: allRequires, ...serverPart };
   }
 

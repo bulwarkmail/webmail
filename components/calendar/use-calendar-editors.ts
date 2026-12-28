@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { PendingEventPreview } from "@/components/calendar/event-modal";
 import type { EventEditorState } from "@/lib/recurrence-series-changes";
@@ -9,23 +9,43 @@ import { displayNow } from "@/lib/timezone";
 import type { QuickCreateDraft } from "@/components/calendar/quick-create-popover";
 import type { CalendarEvent, CalendarParticipant, CalendarTask } from "@/lib/jmap/types";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { usePromiseDialog } from "@/hooks/use-promise-dialog";
 import type { ParsedWebcal } from "@/lib/protocol-handlers/webcal";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
-import { useLeaveGuard } from "@/lib/leave-guard";
+import { isAppLockedNow } from "@/lib/app-lock/state";
+import { getDesktopBridge } from "@/lib/desktop/bridge";
+import { useAuthStore } from "@/stores/auth-store";
+import { toast } from "@/stores/toast-store";
 import type { PendingTaskScopeAction } from "@/lib/calendar-task-scope";
 import { syncOpenEditTask } from "@/lib/calendar-tasks";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData } from "@/components/calendar/use-calendar-data";
 import type { useCalendarDetails } from "@/components/calendar/use-calendar-details";
+import type { useCalendarEventActions } from "@/components/calendar/use-calendar-event-actions";
 import type { useCalendarLinks } from "@/components/calendar/use-calendar-links";
+import { isOpenedOnGone, returnToCalendar, useCalendarOnScreen, useCalendarReturnStore, type CalendarReturn } from "@/components/calendar/calendar-return";
+import type { EventFormDraft } from "@/components/calendar/use-event-changes";
+import type { TaskFormDraft } from "@/components/calendar/task-modal";
+import type { MoveQuestionRequest } from "@/components/calendar/move-question";
 
-// `fromEditor`: asked on the way out of the event or task editor, which stays
-// open until a scope is picked, so Cancel goes back to it with the changes.
+// A change of one occurrence that waits for the scope: a drag, a due date from a
+// task's menu, an answer. `inEditor`: the open event view asks in its button row.
 type PendingScopeAction =
-  | { type: "edit"; event: CalendarEvent; updates: Partial<CalendarEvent>; editor?: EventEditorState; sendScheduling?: boolean; fromEditor?: boolean; note?: string }
-  | { type: "delete"; event: CalendarEvent; sendScheduling?: boolean; fromEditor?: boolean }
-  | { type: "rsvp"; event: CalendarEvent; participantId: string; status: CalendarParticipant["participationStatus"]; sentBy?: string }
-  | PendingTaskScopeAction;
+  | { type: "edit"; event: CalendarEvent; updates: Partial<CalendarEvent>; editor?: EventEditorState; sendScheduling?: boolean; note?: string }
+  | { type: "rsvp"; event: CalendarEvent; participantId: string; status: CalendarParticipant["participationStatus"]; sentBy?: string; inEditor?: boolean }
+  | Extract<PendingTaskScopeAction, { type: "edit_task" }>;
+
+/** An event or task to be deleted, and the place that asks: its card, its editor, its row in the list, or a dialog where none of them is on screen. */
+type DeleteAsk =
+  | { item: "event"; event: CalendarEvent; sendScheduling?: boolean; at: "card" | "editor" | "dialog" }
+  | { item: "task"; task: CalendarTask; at: "editor" | "row" };
+
+/** An editor opened again with what it held: a new `nonce` mounts it afresh. */
+interface RestoredForm {
+  nonce: number;
+  event?: EventFormDraft;
+  task?: TaskFormDraft;
+}
 
 /** How long a just-created event stays marked. */
 const JUST_SAVED_MARK_MS = 3000;
@@ -107,11 +127,27 @@ export function useCalendarEditors(
   const [editTaskAutoFocus, setEditTaskAutoFocus] = useState(true);
   const [newTaskParent, setNewTaskParent] = useState<CalendarTask | null>(null);
   const [mobileReturnToMonth, setMobileReturnToMonth] = useState(false);
-  // Whether the open event or task editor holds unsaved changes (R5).
-  const eventEditorDirtyRef = useRef(false);
-  const taskEditorDirtyRef = useRef(false);
-  const setEventEditorDirty = useCallback((dirty: boolean) => { eventEditorDirtyRef.current = dirty; }, []);
-  const setTaskEditorDirty = useCallback((dirty: boolean) => { taskEditorDirtyRef.current = dirty; }, []);
+  // What the open event or task editor holds while it has unsaved changes.
+  const eventDraftRef = useRef<EventFormDraft | null>(null);
+  const taskDraftRef = useRef<TaskFormDraft | null>(null);
+  const [editorDirty, setEditorDirty] = useState(false);
+  const keepEventDraft = useCallback((draft: EventFormDraft | null) => {
+    eventDraftRef.current = draft;
+    setEditorDirty(!!draft || !!taskDraftRef.current);
+  }, []);
+  const keepTaskDraft = useCallback((draft: TaskFormDraft | null) => {
+    taskDraftRef.current = draft;
+    setEditorDirty(!!draft || !!eventDraftRef.current);
+  }, []);
+  const [restored, setRestored] = useState<RestoredForm | null>(null);
+  const [deleteAsk, setDeleteAsk] = useState<DeleteAsk | null>(null);
+  const moveQuestion = usePromiseDialog<MoveQuestionRequest, boolean>(false);
+  // Closed editors ask nothing and have nothing to put back.
+  useEffect(() => {
+    if (showEventModal || showTaskModal) return;
+    setRestored(null);
+    setDeleteAsk((ask) => (ask?.at === "editor" ? null : ask));
+  }, [showEventModal, showTaskModal]);
 
   // Keep detailEvent in sync with store events (e.g. after update + refetch)
   useEffect(() => {
@@ -124,9 +160,9 @@ export function useCalendarEditors(
   }, [events, detailEvent]);
 
   // Keep editTask in sync with store tasks (e.g. after completing or deleting in the list)
-  // while the open editor has no unsaved changes and no scope dialog is pending.
+  // while the open editor has no unsaved changes and no scope question is pending.
   useEffect(() => {
-    if (!showTaskModal || !editTask || taskEditorDirtyRef.current || pendingScopeAction) return;
+    if (!showTaskModal || !editTask || taskDraftRef.current || pendingScopeAction) return;
     const synced = syncOpenEditTask(editTask, taskStore.tasks);
     if (!synced) {
       setShowTaskModal(false);
@@ -134,6 +170,7 @@ export function useCalendarEditors(
       return;
     }
     if (synced !== editTask) {
+      setRestored(null);
       setEditTaskAutoFocus(false);
       setEditTaskRevision((r) => r + 1);
       setEditTask(synced);
@@ -156,42 +193,69 @@ export function useCalendarEditors(
     setQuickDraft, defaultModalTitle, setDefaultModalTitle, modalStartsInEdit,
     setModalStartsInEdit, copySource, setCopySource, showTaskModal, setShowTaskModal, editTask,
     setEditTask, defaultTaskDueDate, setDefaultTaskDueDate, editTaskRevision, editTaskAutoFocus, setEditTaskAutoFocus, newTaskParent, setNewTaskParent, mobileReturnToMonth, setMobileReturnToMonth,
-    eventEditorDirtyRef, taskEditorDirtyRef, setEventEditorDirty, setTaskEditorDirty,
+    eventDraftRef, taskDraftRef, keepEventDraft, keepTaskDraft, editorDirty, restored, setRestored,
+    deleteAsk, setDeleteAsk, moveQuestion,
   };
 }
 
 export function useCalendarOpenEditors(
-  { t }: ReturnType<typeof useCalendarShell>,
+  { t, tasksSurface, activeAccountId }: ReturnType<typeof useCalendarShell>,
   { selectedDate, setSelectedDate }: ReturnType<typeof useCalendarData>,
-  { setShowEventModal, setDefaultCalendarIdForCreate, confirmAction, setEditEvent,
+  editors: ReturnType<typeof useCalendarEditors>,
+) {
+  const { setShowEventModal, setDefaultCalendarIdForCreate, setEditEvent,
     setDefaultModalDate, setDefaultModalEndDate, setDefaultModalAllDay, setPendingPreview,
     setQuickDraft, setDefaultModalTitle, setModalStartsInEdit, setCopySource,
-    setShowTaskModal, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setNewTaskParent, eventEditorDirtyRef,
-    taskEditorDirtyRef }: ReturnType<typeof useCalendarEditors>,
-) {
-  // Runs `then` at once, or, while an editor holds unsaved changes, after
-  // the user agreed to drop them: a click elsewhere in the calendar must
-  // not throw away what was typed (R5).
-  const discardingRef = useRef(false);
+    setShowTaskModal, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setNewTaskParent,
+    eventDraftRef, taskDraftRef, setRestored, setDeleteAsk } = editors;
+
+  // Read as an editor closes, which can be while the page itself goes away.
+  const latest = useRef({ editors, login: activeAccountId });
+  useLayoutEffect(() => {
+    latest.current = { editors, login: activeAccountId };
+  });
+  // An open editor with unsaved changes is about to close: says so, with an Undo that
+  // opens it again as it was. True when there was something to keep. `login`: whose
+  // event it is, when that isn't the active one any more.
+  const discardEditors = useCallback((login?: string | null): boolean => {
+    setRestored(null);
+    const eventForm = eventDraftRef.current;
+    const taskForm = taskDraftRef.current;
+    if (!eventForm && !taskForm) return false;
+    eventDraftRef.current = null;
+    taskDraftRef.current = null;
+    // Signed out: nobody is left to go back to it.
+    if (!useAuthStore.getState().isAuthenticated) return true;
+    const e = latest.current.editors;
+    const kept: CalendarReturn = {
+      surface: tasksSurface ? "tasks" : "calendar",
+      login: login ?? latest.current.login,
+      action: eventForm
+        ? {
+            kind: "event", event: e.editEvent, copyOf: e.copySource, date: e.defaultModalDate, endDate: e.defaultModalEndDate,
+            allDay: e.defaultModalAllDay, title: e.defaultModalTitle, calendarId: e.defaultCalendarIdForCreate,
+            startInEdit: e.modalStartsInEdit, form: eventForm,
+          }
+        : { kind: "task", task: e.editTask, parent: e.newTaskParent, dueDate: e.defaultTaskDueDate, form: taskForm! },
+    };
+    const offerUndo = () => {
+      toast.success(t("discard.done"), {
+        group: "calendar-discarded",
+        // Its login couldn't be reached just now: the input isn't given up for that.
+        action: { label: t("notifications.undo"), onClick: () => returnToCalendar(kept, offerUndo) },
+      });
+    };
+    offerUndo();
+    return true;
+  }, [t, tasksSurface, eventDraftRef, taskDraftRef, setRestored]);
+
+  // Closes an editor in the way, then runs `then`. The Undo of one closed before stays:
+  // opening the form again by hand is what people do after closing it by mistake.
   const whenEditorsDiscarded = useCallback((then: () => void) => {
-    const dirty = eventEditorDirtyRef.current || taskEditorDirtyRef.current;
-    if (!dirty) { then(); return; }
-    if (discardingRef.current) return;
-    discardingRef.current = true;
-    void confirmAction({
-      title: t("discard.title"),
-      message: t("discard.message"),
-      confirmText: t("discard.confirm"),
-      cancelText: t("discard.keep"),
-      variant: "destructive",
-    }).then((ok) => {
-      discardingRef.current = false;
-      if (!ok) return;
-      eventEditorDirtyRef.current = false;
-      taskEditorDirtyRef.current = false;
-      then();
-    });
-  }, [confirmAction, t, eventEditorDirtyRef, taskEditorDirtyRef]);
+    discardEditors();
+    setDeleteAsk(null);
+    then();
+  }, [discardEditors, setDeleteAsk]);
 
   const openCreateModal = useCallback((date?: Date, endDate?: Date, allDay?: boolean) => whenEditorsDiscarded(() => {
     setQuickDraft(null);
@@ -269,23 +333,24 @@ export function useCalendarOpenEditors(
   }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setShowTaskModal]);
 
   return {
-    whenEditorsDiscarded, openCreateModal, openEditModal, openCreateTaskModal, openCreateSubtaskModal,
+    discardEditors, whenEditorsDiscarded, openCreateModal, openEditModal, openCreateTaskModal, openCreateSubtaskModal,
     openEditTaskModal,
   };
 }
 
+/** Tells one time an editor is put back from the next. */
+let restores = 0;
+
 export function useCalendarDismissal(
-  { t, isEmbedded, proInterfaceActive, activeAccountId }: ReturnType<typeof useCalendarShell>,
-  { showEventModal, setShowEventModal, setDefaultCalendarIdForCreate, confirmAction, editEvent,
+  { isMobile, isEmbedded, proInterfaceActive, activeAccountId, inlineApp, tasksSurface }: ReturnType<typeof useCalendarShell>,
+  { showEventModal, setShowEventModal, setDefaultCalendarIdForCreate, editEvent,
     setEditEvent, setDefaultModalAllDay, setPendingScopeAction, detailEvent,
     setPendingPreview, setQuickDraft, setCopySource, showTaskModal, setShowTaskModal,
-    setEditTask, eventEditorDirtyRef, taskEditorDirtyRef }: ReturnType<typeof useCalendarEditors>,
-  { whenEditorsDiscarded, openEditModal }: ReturnType<typeof useCalendarOpenEditors>,
+    setEditTask, eventDraftRef, taskDraftRef, editorDirty, setRestored, setDeleteAsk, moveQuestion }: ReturnType<typeof useCalendarEditors>,
+  { discardEditors, whenEditorsDiscarded, openEditModal }: ReturnType<typeof useCalendarOpenEditors>,
   { closeDetail }: ReturnType<typeof useCalendarDetails>,
-  { isFocusedProTab }: ReturnType<typeof useCalendarLinks>,
+  { isFocusedProTab, inFront }: ReturnType<typeof useCalendarLinks>,
 ) {
-  // Browser Back closes the event or task editor (asking first when it has
-  // unsaved changes) instead of leaving the calendar (R5).
   const closeEditors = useCallback(() => {
     setShowEventModal(false);
     setEditEvent(null);
@@ -298,53 +363,80 @@ export function useCalendarDismissal(
     setDefaultCalendarIdForCreate, setDefaultModalAllDay, setEditEvent, setEditTask,
     setPendingPreview, setShowEventModal, setShowTaskModal,
   ]);
-  // The editors, the event's card and the scope question hold the ids of the
+  // The editors, the event's card and the questions hold the ids of the
   // login they were opened under (the event, its calendar, the task), and the
   // same ids name other events and tasks in every other login. When the
   // active login changes they close, as the contact editor does, instead of
-  // saving through the new one.
+  // saving through the new one. Undo goes back to that login first.
   const editorsLoginRef = useRef(activeAccountId);
+  const closeMoveQuestion = moveQuestion.close;
   useEffect(() => {
     const before = editorsLoginRef.current;
     editorsLoginRef.current = activeAccountId;
     if (!before || before === activeAccountId) return;
-    eventEditorDirtyRef.current = false;
-    taskEditorDirtyRef.current = false;
+    discardEditors(before);
     closeEditors();
     setCopySource(null);
     setQuickDraft(null);
     setPendingScopeAction(null);
+    setDeleteAsk(null);
+    closeMoveQuestion();
     closeDetail();
   }, [
-    activeAccountId, closeEditors, closeDetail, eventEditorDirtyRef, taskEditorDirtyRef,
-    setCopySource, setQuickDraft, setPendingScopeAction,
+    activeAccountId, closeEditors, closeDetail, discardEditors, setCopySource, setQuickDraft,
+    setPendingScopeAction, setDeleteAsk, closeMoveQuestion,
   ]);
+
+  // Browser Back closes the event or task editor instead of leaving the calendar (R5).
   const editorsInView = (showEventModal || showTaskModal) && (isEmbedded ? isFocusedProTab : !proInterfaceActive);
   useCloseOnBack({
     active: editorsInView,
-    shouldHold: () => eventEditorDirtyRef.current || taskEditorDirtyRef.current,
     onBack: () => whenEditorsDiscarded(closeEditors),
   });
-  // The rail, the phone tab bar and the Mountain View top bar ask too,
-  // before they leave the calendar (R5). Only ask there: leaving unmounts
-  // the editor, and clearing it first would let the Back guard above take
-  // its history step back over the navigation.
-  useLeaveGuard(
-    () => editorsInView && (eventEditorDirtyRef.current || taskEditorDirtyRef.current),
-    () => confirmAction({
-      title: t("discard.title"),
-      message: t("discard.message"),
-      confirmText: t("discard.confirm"),
-      cancelText: t("discard.keep"),
-      variant: "destructive",
-    }),
-  );
+
+  // Another page, or a sidebar app shown in place of the calendar, takes the editor off
+  // the screen. In a layout effect: the editor's own clean-up, which comes after, forgets
+  // what it held.
+  const discardRef = useRef(discardEditors);
+  useLayoutEffect(() => {
+    discardRef.current = discardEditors;
+  });
+  useLayoutEffect(() => () => { discardRef.current(); }, []);
+  const covered = !!inlineApp;
+  useLayoutEffect(() => {
+    if (!covered) return;
+    discardRef.current();
+    closeEditors();
+  }, [covered, closeEditors]);
+  // The phone's editor is drawn in another place than the panel beside the grid: what is
+  // typed goes along when the window or the pane gets narrower or wider.
+  const laidOutMobile = useRef(isMobile);
+  useLayoutEffect(() => {
+    if (laidOutMobile.current === isMobile) return;
+    laidOutMobile.current = isMobile;
+    const event = eventDraftRef.current ?? undefined;
+    const task = taskDraftRef.current ?? undefined;
+    if (event || task) setRestored({ nonce: ++restores, event, task });
+  }, [isMobile, eventDraftRef, taskDraftRef, setRestored]);
+  // A reload, or a page outside the app, can't be undone: the browser asks.
+  useEffect(() => {
+    if (!editorDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      // The app lock asks nobody: the page is going to the lock screen. Nor does the
+      // desktop app, where a stopped unload is a window that doesn't close.
+      if (!isAppLockedNow() && !getDesktopBridge()?.lifecycle) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [editorDirty]);
+  useCalendarOnScreen(tasksSurface ? "tasks" : "calendar", inFront);
 
   // Closing the event panel or editor goes back to the grid with the event
   // focused, when the focus would otherwise fall to the page: the card's
   // Edit button it came from is gone (pim-p3-8).
   const closeEventEditor = useCallback(() => {
     const closedId = editEvent?.id ?? null;
+    discardEditors();
     setShowEventModal(false);
     setEditEvent(null);
     setCopySource(null);
@@ -358,8 +450,8 @@ export function useCalendarDismissal(
       document.querySelector<HTMLElement>(`[data-event-id="${CSS.escape(closedId)}"]`)?.focus();
     });
   }, [
-    editEvent, setCopySource, setDefaultCalendarIdForCreate, setDefaultModalAllDay, setEditEvent,
-    setPendingPreview, setShowEventModal,
+    editEvent, discardEditors, setCopySource, setDefaultCalendarIdForCreate, setDefaultModalAllDay,
+    setEditEvent, setPendingPreview, setShowEventModal,
   ]);
 
   const handleEditFromDetail = useCallback(() => {
@@ -371,5 +463,85 @@ export function useCalendarDismissal(
     }
   }, [detailEvent, closeDetail, openEditModal]);
 
-  return { closeEventEditor, handleEditFromDetail };
+  const closeTaskEditor = useCallback(() => {
+    discardEditors();
+    setShowTaskModal(false);
+    setEditTask(null);
+  }, [discardEditors, setShowTaskModal, setEditTask]);
+
+  return { closeEventEditor, closeTaskEditor, handleEditFromDetail };
+}
+
+/** Takes up what a toast's button left for the calendar: an editor to open again, an event to delete. */
+export function useCalendarReturn(
+  { tasksSurface, isEmbedded, proInterfaceActive, client, activeAccountId, closeInlineApp }: ReturnType<typeof useCalendarShell>,
+  { calendars, supportsCalendar }: ReturnType<typeof useCalendarData>,
+  { setShowEventModal, setEditEvent, setCopySource, setDefaultModalDate, setDefaultModalEndDate, setDefaultModalAllDay,
+    setDefaultModalTitle, setDefaultCalendarIdForCreate, setModalStartsInEdit, setQuickDraft, setShowTaskModal, setEditTask,
+    setNewTaskParent, setDefaultTaskDueDate, setEditTaskAutoFocus, setRestored }: ReturnType<typeof useCalendarEditors>,
+  { whenEditorsDiscarded }: ReturnType<typeof useCalendarOpenEditors>,
+  { closeDetail }: ReturnType<typeof useCalendarDetails>,
+  { requestDelete }: ReturnType<typeof useCalendarEventActions>,
+) {
+  const waiting = useCalendarReturnStore((s) => s.waiting);
+  const ready = !!client && supportsCalendar && calendars.length > 0 && (isEmbedded || !proInterfaceActive);
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  /** Opens a discarded form again. `gone`: what it was opened on is deleted, so it comes back as a new one. */
+  const reopen = (action: Exclude<CalendarReturn["action"], { kind: "delete" }>, gone: boolean) => {
+    whenEditorsDiscarded(() => {
+      setQuickDraft(null);
+      closeDetail();
+      if (action.kind === "event") {
+        setShowTaskModal(false);
+        setEditTask(null);
+        setEditEvent(gone ? null : action.event);
+        setCopySource(gone ? action.event : action.copyOf);
+        setDefaultModalDate(action.date);
+        setDefaultModalEndDate(action.endDate);
+        setDefaultModalAllDay(action.allDay);
+        setDefaultModalTitle(action.title);
+        setDefaultCalendarIdForCreate(action.calendarId);
+        setModalStartsInEdit(action.startInEdit);
+        setRestored({ nonce: ++restores, event: action.form });
+        setShowEventModal(true);
+      } else {
+        setShowEventModal(false);
+        setEditEvent(null);
+        setEditTask(gone ? null : action.task);
+        setNewTaskParent(action.parent);
+        setDefaultTaskDueDate(action.dueDate);
+        setEditTaskAutoFocus(true);
+        setRestored({ nonce: ++restores, task: action.form });
+        setShowTaskModal(true);
+      }
+    });
+  };
+  const reopenRef = useRef(reopen);
+  useLayoutEffect(() => {
+    reopenRef.current = reopen;
+  });
+  useEffect(() => {
+    if (!waiting || !ready || !client || waiting.surface !== (tasksSurface ? "tasks" : "calendar")) return;
+    if (waiting.login && waiting.login !== activeAccountId) return;
+    useCalendarReturnStore.setState({ waiting: null });
+    const { action } = waiting;
+    closeInlineApp();
+    if (action.kind === "delete") {
+      requestDelete(action.event);
+      return;
+    }
+    if (!(action.kind === "event" ? action.event : action.task)) {
+      reopenRef.current(action, false);
+      return;
+    }
+    void isOpenedOnGone(client, action).then((gone) => {
+      // The page or the login changed while the server was asked: the next one takes it up.
+      if (mountedRef.current && useAuthStore.getState().activeAccountId === activeAccountId) reopenRef.current(action, gone);
+      else useCalendarReturnStore.setState({ waiting });
+    });
+  }, [waiting, ready, client, tasksSurface, activeAccountId, closeInlineApp, requestDelete]);
 }

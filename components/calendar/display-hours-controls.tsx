@@ -33,7 +33,7 @@ export function HiddenEventsIndicator({ count, direction, onReveal, tabbable = t
       onClick={(e) => { e.stopPropagation(); onReveal(); }}
       className={cn(
         "absolute inset-x-0 mx-auto w-fit z-20 flex items-center gap-0.5 rounded-full",
-        "bg-muted/90 px-1.5 py-0.5 text-[0.625rem] leading-none text-muted-foreground",
+        "bg-muted/90 px-1.5 py-0.5 text-3xs leading-none text-muted-foreground",
         "hover:bg-accent hover:text-foreground transition-colors cursor-pointer",
         direction === "before" ? "top-0.5" : "bottom-0.5",
       )}
@@ -49,11 +49,10 @@ interface AllHoursToggleProps {
   configured: DisplayHours;
   timeFormat: "12h" | "24h";
   onToggle: () => void;
-  className?: string;
 }
 
 /** Switches a time grid between the configured hours and the whole day. */
-export function AllHoursToggle({ showAllHours, configured, timeFormat, onToggle, className }: AllHoursToggleProps) {
+export function AllHoursToggle({ showAllHours, configured, timeFormat, onToggle }: AllHoursToggleProps) {
   const t = useTranslations("calendar.events");
   const label = showAllHours
     ? t("show_display_hours", {
@@ -70,10 +69,7 @@ export function AllHoursToggle({ showAllHours, configured, timeFormat, onToggle,
       aria-label={label}
       title={label}
       onClick={onToggle}
-      className={cn(
-        "flex items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-        className,
-      )}
+      className="flex items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
     >
       <Icon className="h-3.5 w-3.5" />
     </button>

@@ -1,4 +1,5 @@
 import { toInertBlob } from '@/lib/file-preview';
+import { createListeners } from '@/lib/listeners';
 
 /**
  * Downloads of contact photos that are blobs, and the object URLs they become.
@@ -69,7 +70,7 @@ const failedUntil = new Map<string, number>();
 const downloads = new Map<string, Download>();
 const queue: string[] = [];
 const backgroundQueue: string[] = [];
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 let running = 0;
 let tokens = BURST;
 let refilledAt = 0;
@@ -99,16 +100,7 @@ export function peekContactPhoto(key: string): string | undefined {
 }
 
 /** Called whenever a photo is added, evicted or the cache is cleared. */
-export function subscribeContactPhotos(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function notify(): void {
-  for (const listener of listeners) listener();
-}
+export const subscribeContactPhotos = listeners.subscribe;
 
 function touch(key: string): { blob: Blob; url: string } | undefined {
   const entry = photos.get(key);
@@ -286,7 +278,7 @@ function remember(key: string, blob: Blob): void {
     URL.revokeObjectURL(photos.get(oldest)!.url);
     photos.delete(oldest);
   }
-  notify();
+  listeners.notify();
 }
 
 /** Revokes every cached photo and forgets queued downloads (account switch, logout). */
@@ -310,5 +302,5 @@ export function clearContactPhotoCache(): void {
     clearTimeout(pumpTimer);
     pumpTimer = null;
   }
-  notify();
+  listeners.notify();
 }

@@ -6,13 +6,11 @@
  * with init and on every change, and the runtime refuses the context menu
  * and dragging on pictures there.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach } from 'vitest';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { usePolicyStore } from '@/stores/policy-store';
-import { markTestHostMessage } from './helpers/host-message';
+import { HOST_ORIGIN, framedByHost, hostWindow, mountRuntime, post } from './helpers/plugin-frame';
 
 function setNoDownloads(on: boolean) {
   const policy = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, noDownloads: on } } };
@@ -45,14 +43,6 @@ describe('host bridge', () => {
   }, 30_000);
 });
 
-const HOST_ORIGIN = window.location.origin;
-
-function post(source: unknown, data: unknown): void {
-  const ev = new MessageEvent('message', { data, origin: HOST_ORIGIN });
-  Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(markTestHostMessage(ev));
-}
-
 function refused(element: Element, type: 'contextmenu' | 'dragstart'): boolean {
   const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
   element.dispatchEvent(event);
@@ -60,25 +50,11 @@ function refused(element: Element, type: 'contextmenu' | 'dragstart'): boolean {
 }
 
 describe('the slot frame\'s runtime', () => {
-  let hostWindow: { postMessage: ReturnType<typeof vi.fn> };
-  const realParent = Object.getOwnPropertyDescriptor(window, 'parent');
-
-  beforeEach(() => {
-    vi.resetModules();
-    hostWindow = { postMessage: vi.fn() };
-    Object.defineProperty(window, 'parent', { configurable: true, get: () => hostWindow as unknown as Window });
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  });
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-    if (realParent) Object.defineProperty(window, 'parent', realParent);
-  });
+  framedByHost();
 
   it('refuses saving pictures while the host says "No downloads", also ahead of a plugin\'s own listener', async () => {
-    const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
-    render(React.createElement(SandboxRuntime));
-    post(hostWindow, {
+    await mountRuntime();
+    post({
       type: 'init',
       payload: {
         mode: 'slot', pluginId: 'x', tier: 'untrusted', slot: 'email-banner', locale: 'en', extraProps: {}, noDownloads: true,
@@ -101,7 +77,7 @@ describe('the slot frame\'s runtime', () => {
     window.dispatchEvent(forged);
     expect(refused(picture, 'dragstart')).toBe(true);
 
-    post(hostWindow, { type: 'device-policy', noDownloads: false });
+    post({ type: 'device-policy', noDownloads: false });
     expect(refused(picture, 'dragstart')).toBe(false);
   }, 30_000);
 });

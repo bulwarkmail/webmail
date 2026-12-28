@@ -130,16 +130,6 @@ describe('The Mountain View list cursor', () => {
     expect(cursor()).toBe('m2');
   });
 
-  it('moves with j before the message arrives', async () => {
-    render(<MailApp />);
-    await screen.findByText('stub tick m2', {}, { timeout: 5000 });
-    await act(async () => { fireEvent.keyDown(window, { key: 'j' }); });
-    expect(cursor()).toBe('m1');
-    // Pressed again before the first message came back, j goes on from there.
-    await act(async () => { fireEvent.keyDown(window, { key: 'j' }); });
-    expect(cursor()).toBe('m2');
-  });
-
   it('counts a conversation once and follows the rows with j (#1904)', async () => {
     // m1 and its older reply m0 are one conversation, drawn as m1's row.
     const m0 = { ...row('m0', 15), threadId: 't-m1' } as Email;

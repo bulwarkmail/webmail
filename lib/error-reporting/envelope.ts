@@ -1,5 +1,7 @@
 import { DESKTOP_VERSION_SUFFIX } from '@/lib/desktop/desktop-telemetry';
 import type { Frame } from './stack';
+import { randomHex } from '@/lib/hex';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /**
  * The Sentry envelope format, which Bugsink, GlitchTip and Sentry accept.
@@ -19,14 +21,8 @@ export interface Dsn {
 /** `https://<key>@host[:port][/prefix]/<project id>`, or null. */
 export function parseDsn(raw: unknown): Dsn | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
-  let url: URL;
-  try {
-    url = new URL(raw.trim());
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  if (!url.username || url.password || url.search || url.hash) return null;
+  const url = parseHttpUrl(raw.trim());
+  if (!url?.username || url.password || url.search || url.hash) return null;
   const parts = url.pathname.split('/').filter(Boolean);
   const projectId = parts.pop();
   if (!projectId || !/^\d+$/.test(projectId) || !/^[0-9a-f]{16,64}$/i.test(url.username)) return null;
@@ -133,9 +129,7 @@ export function buildEnvelope(event: Record<string, unknown>): string {
 
 /** 32 hex digits, as event ids are. */
 export function newEventId(): string {
-  const bytes = new Uint8Array(16);
-  globalThis.crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return randomHex(16);
 }
 
 /** `<version>+<commit>`, the release the source maps were uploaded for. */

@@ -5,8 +5,10 @@ import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBl
 import { restrictPolicyCssOnNode } from './email-policy-css';
 import { DEVICE_ACCOUNT_ATTR } from './device-frame';
 import { dropStyleDeclarations, type DeclarationScan } from './style-declarations';
+import { BODY_PART_ATTR, BODY_QUOTE_ATTR, dropForeignMarks } from './own-body-parts';
 import { boundNesting } from './html-nesting';
 import { browserUrlInput } from './browser-url';
+import { HELD_BDI_TAG, holdAutoDirections, resolveAutoDirections } from './text-direction';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -238,18 +240,21 @@ export function sanitizeEmailBodyForIframe(
   blockExternal: boolean,
   proxyBase: string | null = null,
 ): IframeBodySanitizeResult {
-  const config = blockExternal
-    ? {
-        ...EMAIL_IFRAME_SANITIZE_CONFIG,
-        // <link rel=stylesheet> would pull a remote sheet the node walk can't see.
-        FORBID_TAGS: [...EMAIL_IFRAME_SANITIZE_CONFIG.FORBID_TAGS, 'link'],
-      }
-    : EMAIL_IFRAME_SANITIZE_CONFIG;
+  const config = {
+    ...EMAIL_IFRAME_SANITIZE_CONFIG,
+    // The app's marks on a body joined from several parts; a mail's own go below.
+    ADD_ATTR: [...EMAIL_IFRAME_SANITIZE_CONFIG.ADD_ATTR, BODY_PART_ATTR, BODY_QUOTE_ATTR],
+    // A mail's <bdi> while it is held (lib/text-direction.ts).
+    ADD_TAGS: [HELD_BDI_TAG],
+    // <link rel=stylesheet> would pull a remote sheet the node walk can't see.
+    ...(blockExternal ? { FORBID_TAGS: [...EMAIL_IFRAME_SANITIZE_CONFIG.FORBID_TAGS, 'link'] } : {}),
+  };
 
   let blockedExternalContent = false;
   const appOrigin = typeof window === 'undefined' ? null : window.location.origin;
-  let clean = sanitizeWithHook(html, config, (node) => {
-    // The frame's policy CSS stays out of the mail's reach. First: it may
+  let clean = sanitizeWithHook(holdAutoDirections(html), config, (node) => {
+    dropForeignMarks(node);
+    // The frame's policy CSS stays out of the mail's reach. First of these: it may
     // rewrite a style (comments out), and the passes below judge the result.
     restrictPolicyCssOnNode(node);
     // Nothing loads from the webmail's own origin, in any mode; first, so
@@ -277,7 +282,7 @@ export function sanitizeEmailBodyForIframe(
     clean = collapseBlockedImageContainers(clean);
   }
 
-  return { html: clean, blockedExternalContent };
+  return { html: resolveAutoDirections(clean), blockedExternalContent };
 }
 
 /**
