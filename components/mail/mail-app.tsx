@@ -97,6 +97,7 @@ import { useIdentitySync } from "@/hooks/use-identity-sync";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { handOffComposeTab, takeHandedOffComposeDraft, useProTabStore, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailboxes";
+import { usePhishingReportStore } from "@/stores/phishing-report-store";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
@@ -773,6 +774,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   };
   const handleNavigateNext = hasNextNeighbour ? () => stepReader(1) : undefined;
   const handleNavigatePrev = hasPreviousNeighbour ? () => stepReader(-1) : undefined;
+  // Defined further down, with the reader's open and back. Through the ref, an
+  // answer that takes a while finds the layout and the list as they are then.
+  const leaveAfterUnreadRef = useRef<(email: Email) => void>(() => {});
+  const leaveAfterLatestUnread = (email: Email) => leaveAfterUnreadRef.current(email);
   const { replyHandlersRef, openInTabRef, openEmailInWindow } = useMailShortcuts({
     activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, ask,
     cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
@@ -786,6 +791,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       handleEmailSelect: (email, opts) => handleEmailSelect(email, opts),
       handleMobileBack: () => handleMobileBack(),
       showSource: (email) => showSource(email),
+      leaveAfterUnread: leaveAfterLatestUnread,
       handleClearSearch: () => handleClearSearch(),
       handleCompose: () => handleCompose(),
       handleForward: () => handleForward(),
@@ -1686,6 +1692,46 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     openEmail: (email) => handleEmailSelect(email),
   });
 
+  // The open message was marked unread: staying on it would mark it read again
+  // the next time it is shown. Back to the list or on to the next message, as
+  // the setting says; the message itself stays in the list. Runs once the
+  // server has answered, so not when another message is open or on its way by
+  // then, or a message is being written in the reader's place.
+  const leaveAfterUnread = (email: Email) => {
+    const state = emailStore.getState();
+    const { selectedEmail: open, emails: rows, selectedEmailKeys: checked, listRows } = state;
+    const key = emailKeyFor(email);
+    const onIt = pickedEmail(state);
+    if (!open || emailKeyFor(open) !== key || !onIt || emailKeyFor(onIt) !== key || cursorOnly) return;
+    if (showComposer && composerHost === "pane") return;
+    // A plugin or the server kept it read.
+    if ((rows.find((row) => emailKeyFor(row) === key) ?? open).keywords?.$seen) return;
+    // A ticked conversation would take the reading pane from the next message.
+    const openRow = listRows?.find((r) => r.key === key || r.members.includes(key));
+    const rowKeys = new Set(openRow ? [key, ...openRow.members] : [key]);
+    if ([...checked].some((k) => rowKeys.has(k))) {
+      emailStore.setState({ selectedEmailKeys: new Set([...checked].filter((k) => !rowKeys.has(k))) });
+    }
+    const target = returnsToList() ? null : readerStep(1, listRows) ?? readerStep(-1, listRows);
+    if (target) void handleEmailSelect(target);
+    else handleMobileBack();
+  };
+  leaveAfterUnreadRef.current = leaveAfterUnread;
+
+  // A phishing report takes the open message to Junk without going through
+  // handleMarkAsSpam. It is marked as reported right before the move, the
+  // moment leaveIfOpen has to run.
+  const leaveIfOpenRef = useRef(leaveIfOpen);
+  leaveIfOpenRef.current = leaveIfOpen;
+  const readerShownRef = useRef(true);
+  useEffect(() => usePhishingReportStore.subscribe((state, prev) => {
+    if (state.reported === prev.reported || !readerShownRef.current) return;
+    const open = emailStore.getState().selectedEmail;
+    if (!open) return;
+    const key = emailKeyFor(open);
+    if (state.reported[key] && !prev.reported[key]) leaveIfOpenRef.current(open);
+  }), [emailStore]);
+
   // Whenever the global active account changes, drop any non-active viewing
   // override so we don't leave the email list pointed at a now-stale id.
   useEffect(() => {
@@ -1823,7 +1869,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     {
       id: 'mark-unread', label: t('context_menu.mark_unread'), icon: Mail, shortcut: mailKeyHint('mark-as-unread', keySet) ?? mailKeyHint('toggle-read', keySet),
       when: () => !!paletteEmail?.keywords?.$seen,
-      run: () => { if (client && paletteEmail) void markReadWithUndo(paletteEmail, false).catch(toastUpdateFailure); },
+      run: () => { if (client && paletteEmail) { const open = paletteEmail; void markReadWithUndo(paletteEmail, false).then(() => leaveAfterLatestUnread(open), toastUpdateFailure); } },
     },
     {
       id: 'mark-read', label: t('context_menu.mark_read'), icon: MailOpen, shortcut: mailKeyHint('mark-as-read', keySet) ?? mailKeyHint('toggle-read', keySet),
@@ -1948,6 +1994,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const selectionTakesReader = !isMobile && !isFocusedMailLayout && !mvShell && !isScheduledView
     && selectedEmailKeys.size > 0
     && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
+  readerShownRef.current = !selectionTakesReader && !(showComposer && composerHost === "pane");
   // Below the list the reading pane only opens for a selection that is listed in it.
   const selectionListedBelow = selectionSummary
     && selectionTakesReader && isHorizontalMailLayout && selectedEmailKeys.size > 1;
@@ -2567,11 +2614,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments,
                   handleSaveQuickReplyDraft, handleSetTag, handleTogglePinned, handleToggleStar,
                   handleUndoSpam, isLoadingEmail, isMobile, isScheduledView, isUnifiedView,
-                  leaveIfOpen, listQueryTotal, mailboxes: viewMailboxes, markAsRead, moveUnavailableHint, mvConversation,
+                  leaveAfterUnread: leaveAfterLatestUnread, leaveIfOpen, listQueryTotal, mailboxes: viewMailboxes, markAsRead, moveUnavailableHint, mvConversation,
                   mvConversationLoading, mvInlineReply, mvShell, openEmailCanLeaveFolder, openEmailInWindow,
                   openFailure, paneConversationView, readerConversationView, readerMove, removeFromFolder,
                   reopenAfterUndo, replyDraft, reportDraftOpenFailure, reportEditAsNewFailure,
-                  rescheduleScheduledEmail, returnsToList, selectedEmail, selectedEmailIndex,
+                  rescheduleScheduledEmail, selectedEmail, selectedEmailIndex,
                   selectedEmailKeys, selectedMailbox, selectedRowEmails, selectionTakesReader,
                   setFullscreenReading, setSelectionPaneHost, t, toastUpdateFailure, undo,
                   unifiedRole,

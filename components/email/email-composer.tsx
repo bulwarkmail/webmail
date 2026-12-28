@@ -1074,9 +1074,11 @@ export function EmailComposer({
       const { login, owner } = quotedPartsSource();
       const embeddedCids = collectInlineImageCids(body);
       // A reply's quote leaves its pictures out in plain text; they are no files to send back.
-      if (mode !== 'forward') collectReferencedCids(replyTo.htmlBody).forEach((cid) => embeddedCids.add(cid));
+      const originalCids = collectReferencedCids(replyTo.htmlBody);
+      if (mode !== 'forward') originalCids.forEach((cid) => embeddedCids.add(cid));
       return attachmentsFromForward(replyTo.attachments, {
         embeddedCids,
+        originalCids,
         login,
         owner,
         phishingMarked: !!replyTo.phishingMarked,
@@ -3572,7 +3574,10 @@ export function EmailComposer({
     } catch (error) {
       // Nothing was sent; the composer and its draft stay as they are.
       debug.warn('email', 'Failed to copy forwarded parts to the sending account:', error);
-      toast.error(t('validation.attachment_upload_failed'));
+      // No file to take off when the server only had too much to do.
+      const reason = uploadRateLimitText(error);
+      if (reason) toast.error(t('send_failed'), reason);
+      else toast.error(t('validation.attachment_upload_failed'));
       return false;
     }
 

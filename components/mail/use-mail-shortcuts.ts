@@ -80,6 +80,7 @@ interface LaterHandlers {
   handleEmailSelect: (email: Email, opts?: { cursor?: boolean }) => Promise<OpenEmailOutcome>;
   handleMobileBack: () => void;
   showSource: (email: Email) => void;
+  leaveAfterUnread: (email: Email) => void;
   handleClearSearch: () => Promise<void>;
   handleCompose: () => Promise<void>;
   handleForward: () => Promise<void>;
@@ -193,7 +194,7 @@ export function useMailShortcuts({
     toggleEmailSelection: state.toggleEmailSelection,
   })));
   const {
-    handleEmailSelect, handleMobileBack, showSource, handleClearSearch, handleCompose,
+    handleEmailSelect, handleMobileBack, showSource, leaveAfterUnread, handleClearSearch, handleCompose,
     handleForward, handleToggleStar, handleArchive, handleDelete,
     handleCancelScheduledSend, handleMarkAsSpam, handleUndoSpam, goToStarred,
     handleMailboxSelect, handleSelectContactSuggestion, handleSearch, markReadWithUndo,
@@ -333,7 +334,8 @@ export function useMailShortcuts({
         handleDelete(forGood);
       }
     },
-    onMarkAsUnread: async () => {
+    /** `stay` true keeps the message open: a toggle key's second press turns it back. */
+    onMarkAsUnread: async (stay?: unknown) => {
       if (isScheduledView) return;
       if (!client) return;
       if (shortcutsTargetSelection) {
@@ -343,7 +345,8 @@ export function useMailShortcuts({
           labels: undo,
         });
       } else if (selectedEmail) {
-        await (cursorRow ? markReadRow(cursorRow, false) : markReadWithUndo(selectedRowEmails, false)).catch(toastUpdateFailure);
+        const open = selectedEmail;
+        await (cursorRow ? markReadRow(cursorRow, false) : markReadWithUndo(selectedRowEmails, false)).then(() => { if (stay !== true) leaveAfterUnread(open); }, toastUpdateFailure);
       }
     },
     onMarkAsRead: async () => {
@@ -612,7 +615,7 @@ export function useMailShortcuts({
     onDeleteForever: isScheduledView ? undefined : () => void keyboardHandlers.onDelete(true),
     onToggleRead: () => {
       const unread = keyTargets().some((email) => !email.keywords?.$seen);
-      void (unread ? keyboardHandlers.onMarkAsRead() : keyboardHandlers.onMarkAsUnread());
+      void (unread ? keyboardHandlers.onMarkAsRead() : keyboardHandlers.onMarkAsUnread(true));
     },
     onMarkConversationRead: () => {
       if (isScheduledView || !selectedEmail) return;
