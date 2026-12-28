@@ -276,11 +276,22 @@ function mayBeKeptCode(request) {
   return staticPath(url) && url.pathname.endsWith(".js");
 }
 
+/**
+ * The response with its body read. Chromium reads the body of a cached one only
+ * after it was handed over, and now and then drops it halfway: the page is left
+ * without one of its scripts and never starts.
+ */
+async function wholeResponse(response) {
+  // A kept redirect has no body, and must stay one.
+  if (response.status !== 200) return response;
+  return new Response(await response.arrayBuffer(), { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 async function respondWithKeptCode(request, key) {
   try {
     const name = keptCode && keptCode.get(key);
     const hit = name && (await caches.has(name)) ? await (await caches.open(name)).match(key) : null;
-    if (hit) return hit;
+    if (hit) return await wholeResponse(hit);
   } catch (_) {
     // The cache went: the network.
   }
@@ -321,12 +332,12 @@ async function cachedDocument(url) {
     const own = await caches.open(SHELL_CACHE);
     for (const key of candidates) {
       const hit = await own.match(key);
-      if (hit) return hit;
+      if (hit) return wholeResponse(hit);
     }
   }
   for (const key of candidates) {
     const hit = await caches.match(key);
-    if (hit) return hit;
+    if (hit) return wholeResponse(hit);
   }
   return null;
 }
@@ -363,8 +374,12 @@ async function respondWithDocument(request) {
 
 async function respondWithStatic(request) {
   const key = staticKey(new URL(request.url));
-  const hit = await caches.match(key);
-  if (hit) return hit;
+  try {
+    const hit = await caches.match(key);
+    if (hit) return await wholeResponse(hit);
+  } catch (_) {
+    // It couldn't be read: the network.
+  }
   const response = await fetch(request);
   // Not a redirect, and not a page in place of a file (a proxy's error page with a 200).
   const type = response.headers.get("content-type") || "";
@@ -388,7 +403,7 @@ async function respondWithConfig(request) {
     return response;
   } catch (error) {
     const hit = await caches.match(key);
-    if (hit) return hit;
+    if (hit) return wholeResponse(hit);
     throw error;
   }
 }
