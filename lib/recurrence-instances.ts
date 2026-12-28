@@ -20,6 +20,7 @@
  */
 
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
+import { eventOrganizer } from '@/lib/calendar-participants';
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseDurationParts } from '@/lib/calendar-duration';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
@@ -607,6 +608,9 @@ export function withNewOverrideDetails(
   const names = options.seriesKeys ? [...NEW_OVERRIDE_COPIED_KEYS, ...NEW_OVERRIDE_SERIES_KEYS] : NEW_OVERRIDE_COPIED_KEYS;
   const details: Record<string, unknown> = {};
   for (const name of names) {
+    // An override with guests and no organizer can make the server supply
+    // the current user as organizer. Leave those guests on the series.
+    if (name === 'participants' && occurrence.participants && !eventOrganizer(occurrence as CalendarEvent)) continue;
     if (!(name in patch) && occurrence[name] != null) details[name] = occurrence[name];
   }
   return { ...details, ...patch };

@@ -281,22 +281,19 @@ export async function saveEvent(form: EventDraft) {
   const data = eventDetails(form, timing);
   const ruleChanged = applyRecurrenceAndAlerts(form, data);
 
-  // Keeps the event's own organizer - an invitation's sender, the exact
-  // address a series is organized under - and the answers of attendees who
-  // stay; the user organizes an event that has no organizer yet. Moved by
-  // the user as its organizer, or given another recurrence, the others are
-  // asked again. The dates are those of the event the editor was opened on
-  // - one occurrence of a series - so a move applies to whichever
-  // occurrences the save covers; a rule changes only with the series, so
-  // on one occurrence it is no move. Someone else's event keeps its
-  // participants as its organizer sent them.
-  if (userIsOrganizer) {
+  // A reschedule asks attendees again. Other edits leave the stored
+  // answers and organizer alone unless the guest list itself changed.
+  const rescheduled = !!event && (changesWhen(event, when) || timeZoneChanged || (ruleChanged && !event.recurrenceId));
+  const guestsChanged = JSON.stringify(initialAttendees) !== JSON.stringify(effectiveAttendees);
+  // Splitting a series creates a new meeting with its own invitations.
+  const newMeeting = !event || (series.scoped && series.scope === "this_and_future");
+  if (userIsOrganizer && (newMeeting || guestsChanged || (rescheduled && effectiveAttendees.length > 0))) {
     Object.assign(data, participantFieldsToSave(event, effectiveAttendees, {
       userEmail: currentUserEmails[0],
       userEmails: currentUserEmails,
       organizer: organizerOnBehalf,
       resolveName: resolveContactName,
-      rescheduled: !!event && (changesWhen(event, when) || timeZoneChanged || (ruleChanged && !event.recurrenceId)),
+      rescheduled,
     }));
   }
 

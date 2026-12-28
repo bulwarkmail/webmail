@@ -56,8 +56,7 @@ describe('optional attendees in the event editor', () => {
       fireEvent.change(screen.getByDisplayValue('Planning'), { target: { value: 'Planning 2' } });
     });
 
-    expect(participants.carol.roles).toEqual({ attendee: true, optional: true, chair: true });
-    expect(participants.bob.roles).toEqual({ attendee: true });
+    expect(participants).toBeUndefined();
   });
 
   it('marks an attendee optional, and required again, from their chip', async () => {

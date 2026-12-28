@@ -95,6 +95,20 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal organizer and a
     expect(screen.getByPlaceholderText('email_placeholder')).toBeEnabled();
   });
 
+  it('includes the guests when a title edit creates a new series for the following events', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const event = { ...meeting('me@example.com', {
+      org: participant(version, 'me@example.com', true, 'accepted'),
+      guest: participant(version, 'guest@example.net', false, 'tentative'),
+    }), recurrenceId: '2026-10-12T10:00:00' } as CalendarEvent;
+    render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
+    fireEvent.change(screen.getByLabelText('form.title'), { target: { value: 'New series' } });
+    fireEvent.click(screen.getByText('short_following_events'));
+    fireEvent.click(screen.getByText('save_following_events'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0].participants).toMatchObject({ guest: { calendarAddress: 'mailto:guest@example.net' } });
+  });
+
   it('keeps the letter case a series is organized under', async () => {
     const data = await saveUnchanged(meeting('ME@Example.com', {
       org: participant(version, 'ME@Example.com', true, 'accepted'),
@@ -102,9 +116,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal organizer and a
     }));
 
     expect(data).not.toHaveProperty('organizerCalendarAddress');
-    const participants = data.participants as Record<string, CalendarParticipant>;
-    expect(participants.org.calendarAddress).toBe('mailto:ME@Example.com');
-    expect(participants.guest.participationStatus).toBe('tentative');
+    expect(data).not.toHaveProperty('participants');
   });
 });
 
@@ -162,7 +174,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
 
     // Written in its own zone, as it was (pim-2); it was rewritten into the user's.
     expect(data).toMatchObject({ start: '2026-10-12T08:00:00', timeZone: 'America/New_York', duration: 'PT1H' });
-    expect(statuses(data)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
+    expect(data).not.toHaveProperty('participants');
   });
 
   it('keeps the answers when the title changes', async () => {
@@ -171,7 +183,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
     });
 
     expect(data.title).toBe('Planning, room 2');
-    expect(statuses(data)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
+    expect(data).not.toHaveProperty('participants');
   });
 
   it('never asks again when the user did not organize the event', async () => {
@@ -215,7 +227,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
 
     // Switched to a plain weekly rule: a change.
     expect(statuses(touched)).toEqual({ org: 'accepted', bob: 'needs-action', carol: 'needs-action' });
-    expect(statuses(untouched)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
+    expect(untouched).not.toHaveProperty('participants');
   });
 
   it('keeps the answers when a rule is changed on one occurrence, where it does not apply', async () => {
@@ -223,7 +235,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
 
     const data = await save(occurrence, pickRecurrence('weekly', 'daily'));
 
-    expect(statuses(data)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
+    expect(data).not.toHaveProperty('participants');
   });
 
   it('keeps an event that lasts no time as it is, answers included', async () => {
@@ -232,7 +244,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
     const data = await save(deadline, () => {});
 
     expect(data.duration).toBe('PT0M');
-    expect(statuses(data)).toEqual({ org: 'accepted', bob: 'accepted', carol: 'declined' });
+    expect(data).not.toHaveProperty('participants');
   });
 });
 
@@ -271,13 +283,10 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal on the owner\'s
     return { data: onSave.mock.calls[0][0] as Partial<CalendarEvent>, send: onSave.mock.calls[0][1] };
   }
 
-  it('writes the owner\'s participants, the user among them, and sends the change', async () => {
+  it('leaves the owner\'s participants untouched and sends the change', async () => {
     const { data, send } = await saveAs(inShared('userc@example.org', true));
 
-    const participants = data.participants as Record<string, CalendarParticipant>;
-    expect(participants.owner).toMatchObject({ calendarAddress: 'mailto:userc@example.org', roles: { owner: true } });
-    expect(Object.keys(participants).sort()).toEqual(['anna', 'bea', 'owner']);
-    expect(participants.bea.participationStatus).toBe('tentative');
+    expect(data).not.toHaveProperty('participants');
     expect(data).not.toHaveProperty('organizerCalendarAddress');
     expect(send).toBe(true);
   });

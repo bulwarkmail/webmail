@@ -421,8 +421,7 @@ export function isForeignPublication(event: Partial<CalendarEvent>, userEmails: 
 
 /**
  * Whether the user writes `event` as its organizer: they organize it under
- * any of `userEmails`, or would on saving it with attendees (an event that
- * names no organizer gets the user, participantFieldsToSave), or the event
+ * any of `userEmails`, or would on adding its first guests, or the event
  * is its organizer's own copy in someone else's account the user writes to -
  * a calendar shared with them, a group's. Stalwart schedules a change from
  * the addresses of the account the event is in, and `isOrigin` is its word
@@ -434,7 +433,10 @@ export function isForeignPublication(event: Partial<CalendarEvent>, userEmails: 
  * elsewhere.
  */
 export function userOrganizes(event: CalendarEvent, userEmails: string[]): boolean {
-  return !eventOrganizer(event) || isOrganizer(event, userEmails) || event.isOrigin === true;
+  // Some invitations arrive with attendees but no organizer. Editing the
+  // local copy must never turn an attendee into the organizer.
+  if (!eventOrganizer(event)) return Object.keys(event.participants ?? {}).length === 0;
+  return isOrganizer(event, userEmails) || event.isOrigin === true;
 }
 
 /**

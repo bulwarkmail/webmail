@@ -933,12 +933,20 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('movedEventUpdates on Stalw
   });
 });
 
+it('drags an invitation with no organizer without asking its attendees again', () => {
+  const event = makeEvent({
+    bob: { '@type': 'Participant', calendarAddress: 'mailto:bob@example.org', participationStatus: 'accepted' },
+  });
+  const updates = { start: '2026-10-19T12:00:00' } as Partial<CalendarEvent>;
+  expect(movedEventUpdates(event, updates, ['me@example.com'])).toEqual({ updates, sendSchedulingMessages: undefined });
+});
+
 describe('userOrganizes', () => {
-  it('is the user under any of their addresses, or anyone for an event without an organizer', () => {
+  it('recognizes aliases and lets the user invite the first guests', () => {
     const own = makeEvent({ org: { '@type': 'Participant', calendarAddress: 'mailto:Alias@Example.com', roles: { owner: true } } }, { isOrigin: false });
     expect(userOrganizes(own, ['me@example.com', 'alias@example.com'])).toBe(true);
     expect(userOrganizes(own, ['me@example.com'])).toBe(false);
-    expect(userOrganizes(makeEvent({ bob: { '@type': 'Participant', calendarAddress: 'mailto:bob@example.org' } }, { isOrigin: false }), ['me@example.com'])).toBe(true);
+    expect(userOrganizes(makeEvent(null), ['me@example.com'])).toBe(true);
   });
 
   // What userb sees in userc's calendar, shared read & write, as each version
