@@ -219,6 +219,37 @@ describe('writing participants', () => {
       expect(date.participants!.a.roles).toMatchObject({ optional: true });
     });
 
+    describe.each([['an update', true], ['a new event', false]])('of %s', (_label, update) => {
+      const written = (guest: Fields) => {
+        const { participants } = normalizeCalendarEventLike(event({ boss: GIVEN.boss, g: person('g@ext.test', guest) }, BOSS), 'server');
+        const patch: Record<string, unknown> = { participants: buildParticipantMap({ name: '', email: 'boss@ext.test' }, [{ name: '', email: 'g@ext.test' }], participants) };
+        writeParticipantRoles(patch, update);
+        return patch.participants as Record<string, Fields>;
+      };
+
+      it.each([
+        ['isOwner', { isOwner: true }],
+        ['isOwner next to roles', { isOwner: true, roles: { attendee: true } }],
+        ['roles.owner', { roles: { owner: true, attendee: true } }],
+      ])("takes a guest's %s away", (_form, marks) => {
+        const { boss, g } = written(marks);
+        expect(JSON.stringify(g)).not.toMatch(/owner/i);
+        expect(g.roles).toEqual({ attendee: true });
+        expect(boss.isOwner).toBe(true);
+      });
+
+      // Stalwart sends it to the other guests with the next change (1.0.3 to 1.4.0).
+      it.each([
+        ['the delivery status', { scheduleStatus: ['5.1;Unknown'] }],
+        ['when they answered', { scheduleUpdated: '2027-01-01T00:00:00Z', scheduleSequence: 2 }],
+      ])('leaves out %s of a guest', (_what, left) => {
+        const { g } = written({ roles: { attendee: true }, participationStatus: 'accepted', ...left });
+        expect(g).toMatchObject({ roles: { attendee: true }, participationStatus: 'accepted' });
+        for (const name of Object.keys(left)) expect(g).not.toHaveProperty(name);
+      });
+
+    });
+
     it('says required once somebody chose it, and optional in both forms', () => {
       expect(save({ opt: false, stated: true })).toEqual({
         ...asGiven,
