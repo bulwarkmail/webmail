@@ -22,6 +22,7 @@ import {
   enforcePolicy,
   offlineSessionFor,
   pluginsNotRunning,
+  onStoreEvent,
   refreshQueueState,
   setOfflineNotifier,
   startOfflineMode,
@@ -211,6 +212,20 @@ describe('4: no queueing while a plugin isn’t running', () => {
   it('keeps it when every plugin runs, or is off', () => {
     setSendGuardSource(source([plugin('running'), plugin('disabled')]));
     expect(pluginsNotRunning()).toBe(false);
+  });
+});
+
+describe('a message another tab put in the outbox', () => {
+  it('counts it here too', async () => {
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    await vi.waitFor(() => expect(store.engines.has('acc')).toBe(true));
+    // This tab queued nothing. The event is what another tab's store sends.
+    expect(useOfflineStore.getState().outbox).toEqual([]);
+    store.onEvent = onStoreEvent;
+    await queueSend('acc', { subject: 'From the other tab', to: ['b@example.org'] }, { kind: 'email', args: [] });
+    await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toHaveLength(1));
+    expect(useOfflineStore.getState().outbox[0].subject).toBe('From the other tab');
   });
 });
 

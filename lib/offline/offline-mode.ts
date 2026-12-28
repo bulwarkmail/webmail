@@ -36,7 +36,7 @@ import { getSendGuardSource, guardState, guardsSending } from '@/lib/plugin-send
 import { emitPushStateChange } from '@/lib/push-events';
 import { requestOutboxSync } from '@/lib/pwa-notify/outbox-sync';
 import { emitStoreEvent } from '@/lib/offline/store-events';
-import { STORAGE_ERROR_AREA, type StoreScope, type StoreUsage } from '@/lib/store/area';
+import { STORAGE_ERROR_AREA, type StoreEvent, type StoreScope, type StoreUsage } from '@/lib/store/area';
 import type { DraftError } from '@/lib/store/drafts/pending';
 import { configureStore, getStore, type StorePageHooks } from '@/lib/store/client/api';
 import { headerValue, type RawHeader } from '@/lib/store/mail/headers';
@@ -257,43 +257,48 @@ const storeHooks: StorePageHooks = {
     notify({ kind: 'store-reset', lost });
     void refreshQueueState();
   },
-  onEvent(event) {
-    emitStoreEvent(event);
-    if (event.type === 'created' && event.collection === 'Email') {
-      const client = onlineClientFor(event.account);
-      if (client) reportStoreCreatedMail(client, event.jmap, event.ids);
-    }
-    if (event.type === 'notTold') reportNotTold(event.reasons);
-    if (event.type === 'synced') {
-      useOfflineStore.setState((s) => {
-        const { [event.account]: _full, ...storageFull } = s.storageFull;
-        const { [event.account]: _progress, ...progress } = s.progress;
-        return { lastSyncedAt: { ...s.lastSyncedAt, [event.account]: event.at }, storageFull, progress };
-      });
-      writeHealth(event.account, { lastSync: event.at });
-      forgetMailSnapshot(event.account);
-      void refreshUsage();
-      // A pass also sends what the calendar and contacts have waiting.
-      void refreshQueueState();
-    }
-    if (event.type === 'rekey') {
-      useOfflineStore.setState((s) => {
-        const { [event.account]: _before, ...rest } = s.rekey;
-        return { rekey: event.percent >= 100 ? rest : { ...rest, [event.account]: event.percent } };
-      });
-    }
-    if (event.type === 'progress') {
-      useOfflineStore.setState((s) => ({ progress: { ...s.progress, [event.account]: nextProgress(s.progress[event.account], event, Date.now()) } }));
-    }
-    if (event.type === 'error' && event.area === STORAGE_ERROR_AREA) {
-      useOfflineStore.setState((s) => ({ storageFull: { ...s.storageFull, [event.account]: s.storageFull[event.account] ?? Date.now() } }));
-      const now = Date.now();
-      if (now - lastStorageNotice < STORAGE_NOTICE_MS) return;
-      lastStorageNotice = now;
-      notify({ kind: 'storage-failed' });
-    }
-  },
+  onEvent: onStoreEvent,
 };
+
+/** What a store event means for this tab, including one that came from another tab. */
+export function onStoreEvent(event: StoreEvent): void {
+  emitStoreEvent(event);
+  if (event.type === 'created' && event.collection === 'Email') {
+    const client = onlineClientFor(event.account);
+    if (client) reportStoreCreatedMail(client, event.jmap, event.ids);
+  }
+  if (event.type === 'notTold') reportNotTold(event.reasons);
+  if (event.type === 'synced') {
+    useOfflineStore.setState((s) => {
+      const { [event.account]: _full, ...storageFull } = s.storageFull;
+      const { [event.account]: _progress, ...progress } = s.progress;
+      return { lastSyncedAt: { ...s.lastSyncedAt, [event.account]: event.at }, storageFull, progress };
+    });
+    writeHealth(event.account, { lastSync: event.at });
+    forgetMailSnapshot(event.account);
+    void refreshUsage();
+    // A pass also sends what the calendar and contacts have waiting.
+    void refreshQueueState();
+  }
+  if (event.type === 'rekey') {
+    useOfflineStore.setState((s) => {
+      const { [event.account]: _before, ...rest } = s.rekey;
+      return { rekey: event.percent >= 100 ? rest : { ...rest, [event.account]: event.percent } };
+    });
+  }
+  if (event.type === 'progress') {
+    useOfflineStore.setState((s) => ({ progress: { ...s.progress, [event.account]: nextProgress(s.progress[event.account], event, Date.now()) } }));
+  }
+  // A message queued in another tab: this tab's count is of its own list.
+  if (event.type === 'changed' && event.collections.includes('Outbox')) void refreshQueueState();
+  if (event.type === 'error' && event.area === STORAGE_ERROR_AREA) {
+    useOfflineStore.setState((s) => ({ storageFull: { ...s.storageFull, [event.account]: s.storageFull[event.account] ?? Date.now() } }));
+    const now = Date.now();
+    if (now - lastStorageNotice < STORAGE_NOTICE_MS) return;
+    lastStorageNotice = now;
+    notify({ kind: 'storage-failed' });
+  }
+}
 
 // ---- What the client asks and tells ----
 

@@ -83,7 +83,11 @@ function insertEntry(ctx: StoreContext, params: QueueParams): number {
 }
 
 function queueSend(ctx: StoreContext, params: QueueParams): number {
-  return ctx.db.transaction(() => insertEntry(ctx, params));
+  const id = ctx.db.transaction(() => insertEntry(ctx, params));
+  // The tab that queued this already reloads its own count. Another tab only
+  // hears store events, so without one its outbox count stays where it was.
+  ctx.emit({ type: 'changed', account: ctx.account, collections: ['Outbox'] });
+  return id;
 }
 
 function read(ctx: StoreContext): { patches: number; entries: StoredOutboxEntry[]; conflicts: StoredConflict[] } {

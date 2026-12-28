@@ -438,6 +438,23 @@ describe('sends', () => {
   const summary = { subject: 'S', to: ['b@example.org'] };
   const item = { kind: 'email', args: [['b@example.org'], 'S', 'x'] };
 
+  it('tells the other tabs a message is waiting', async () => {
+    const events: Array<{ type: string; collections?: string[] }> = [];
+    const engine = new AccountEngine({
+      account: 'a@fake.test',
+      db: openMemoryStore(),
+      session: FAKE_SESSION,
+      transport: t.server,
+      areas: [mailArea, outboxArea],
+      scope: { ...DEFAULT_SCOPE, days: null },
+      now: () => NOW,
+      sleep: async () => {},
+      emit: (event) => { events.push(event); },
+    });
+    await engine.areaCall('outbox.queueSend', { summary, item });
+    expect(events).toContainEqual({ type: 'changed', account: 'a@fake.test', collections: ['Outbox'] });
+  });
+
   it('takes an entry for sending once: a second claim loses', async () => {
     const id = await t.engine.areaCall('outbox.queueSend', { summary, item, messageId: 'fixed@example.org' }) as number;
     expect(await t.engine.areaCall('outbox.claim', { id })).toBe(true);
