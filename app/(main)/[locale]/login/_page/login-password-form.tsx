@@ -1,6 +1,8 @@
 "use client";
 
 import { AlertCircle, Loader2, LogIn } from "@/components/icons";
+import { cancelLiteLogin } from "@/lib/auth/lite-tokens";
+import { IS_LITE } from "@/lib/lite";
 import { Button } from "@/components/ui/button";
 import { LoginServerField } from "@/components/auth/login-server-field";
 import { serverHostLabel } from "@/lib/auth/mail-server-address";
@@ -11,7 +13,7 @@ import type { LoginParts } from "./login-actions";
 
 /** The sign-in form: address, server, password or token, code, remember me, and the SSO buttons under it. */
 export function LoginPasswordForm({ page, actions }: LoginParts) {
-  const { autoServer, canLookUpServer, customServerMode, isLoading, jmapEndpoint, liteOAuthFailed, liteSsoOffered, liteSsoRequired, lookupForAddress, oauthDiscoveryDone, oauthIssuerMismatch, oauthLoading, oauthMetadata, selectedServer, serverChanging, serverError, serverFieldOpen, serverInputRef, serverOauthEnabled, setJmapEndpoint, setServerChanging, setServerEditing, setServerError, setServerFocusRequest, showRememberMe, t, unsupportedMailProvider } = page;
+  const { autoServer, canLookUpServer, customServerMode, isLoading, jmapEndpoint, liteOAuthFailed, liteSsoOffered, liteSsoRequired, lookupForAddress, oauthDiscoveryDone, oauthIssuerMismatch, oauthLoading, oauthMetadata, selectedServer, serverChanging, serverError, serverFieldOpen, serverInputRef, serverOauthEnabled, setJmapEndpoint, setServerChanging, setServerEditing, setServerError, setServerFocusRequest, showRememberMe, t, tCommonP3, unsupportedMailProvider } = page;
   const { browserSignInPrimary, handleOAuthLogin, handleSubmit } = actions;
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
@@ -60,6 +62,12 @@ export function LoginPasswordForm({ page, actions }: LoginParts) {
         {/* Remember me, for the password and the SSO buttons below */}
         {showRememberMe && <RememberMeBox page={page} />}
       </fieldset>
+
+      {IS_LITE && isLoading && (
+        <Button type="button" variant="outline" className="w-full" data-testid="login-cancel" onClick={cancelLiteLogin}>
+          {tCommonP3("cancel")}
+        </Button>
+      )}
 
       <Button
         type="submit"
