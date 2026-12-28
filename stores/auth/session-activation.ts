@@ -20,7 +20,7 @@ import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
-import { accountIdForSignIn, buildServerIdentifiers, mailboxOwner, renamedTo, targetUsername, lastSignInSlot, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, buildServerIdentifiers, renamedTo, sessionMarks, targetUsername, lastSignInSlot, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -328,6 +328,7 @@ export async function activateSession(
   // It refuses a new one past the account limit: the client held for it goes.
   try {
     accountStore.addAccount({
+      id: accountId,
       label: primaryIdentity?.name || username,
       serverUrl,
       username,
@@ -357,7 +358,7 @@ export async function activateSession(
     providerSession,
     signInId: generateUUID(),
     ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
-    mailboxOwner: mailboxOwner(client),
+    ...sessionMarks(client),
   });
   // What the account left in its earlier slot is no one's now: signing out
   // wouldn't clear it, and the next person here could open it.
