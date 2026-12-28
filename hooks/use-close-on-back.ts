@@ -7,6 +7,8 @@ import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 const STATE_KEY = "__closeOnBack";
 /** On an entry the page pushed above an open layer's: it carries the layer's mark, but isn't the layer's to take off. */
 const ABOVE_KEY = "__aboveCloseOnBack";
+const HIDDEN_KEY = "__hiddenLayer";
+const FORWARD_KEY = "__forwardFromLayer";
 
 // Closing one layer can leave an asynchronous Back traversal in flight. The
 // next layer must not push its entry until that completes, or the traversal
@@ -25,23 +27,29 @@ const currentState = () => (window.history.state ?? {}) as Record<string, unknow
 const currentEntry = () => currentState()[STATE_KEY];
 const isOwnEntry = (id: string) => currentEntry() === id && !currentState()[ABOVE_KEY];
 
-// The layer whose entry is about to be taken off, until this commit's effects have run.
+// A tab losing focus leaves its form in place. A dismissed form gives up its entry.
 let closingEntry: string | null = null;
 
-/**
- * Pushes the entry of a navigation within the page. Its state goes on from the current
- * entry's, and so would the mark of a layer on it: the layer then took the new entry for
- * its own and went back over the navigation.
- * - The layer closes in the same commit (another tab opened over a form): the entry takes
- *   the place of the layer's, which nothing would take off any more.
- * - The layer stays open (the next message in full screen): the entry goes above it.
- */
 export function pushPageEntry(state: Record<string, unknown>, url?: string): void {
-  const { [STATE_KEY]: layer, [ABOVE_KEY]: above, ...rest } = state;
-  if (!layer) window.history.pushState(rest, "", url);
-  else if (layer !== closingEntry) window.history.pushState({ ...state, [ABOVE_KEY]: true }, "", url);
-  else if (above) window.history.pushState(rest, "", url);
-  else window.history.replaceState(rest, "", url);
+  const { [STATE_KEY]: layer, [ABOVE_KEY]: above, [HIDDEN_KEY]: hidden, [FORWARD_KEY]: _from, ...rest } = state;
+  if (pendingHistoryBack) {
+    // The browser is still removing a dismissed form. Write the new tab on top
+    // of the entry we land on, without carrying the form's mark along.
+    void pendingHistoryBack.then(() => window.history.pushState(rest, "", url));
+  } else if (hidden) {
+    window.history.pushState({ ...rest, [FORWARD_KEY]: hidden }, "", url);
+  } else if (!layer) {
+    window.history.pushState(rest, "", url);
+  } else if (layer === closingEntry) {
+    if (above) window.history.pushState(rest, "", url);
+    else window.history.replaceState(rest, "", url);
+  } else {
+    // The first message change in full screen can use the layer's entry.
+    // Leaving the duplicate underneath it would cost an extra Back later.
+    const next = { ...rest, [STATE_KEY]: layer, [ABOVE_KEY]: true };
+    if (above) window.history.pushState(next, "", url);
+    else window.history.replaceState(next, "", url);
+  }
 }
 
 interface UseCloseOnBackOptions {
@@ -93,6 +101,7 @@ export function useCloseOnBack({ onBack, active: open = true, shouldHold }: UseC
   shouldHoldRef.current = shouldHold;
   const rearmRef = useRef<() => void>(() => {});
   const armedRef = useRef(false);
+  const hiddenEntry = useRef<string | null>(null);
 
   useEffect(() => {
     if (!active || typeof window === "undefined") return;
@@ -101,7 +110,8 @@ export function useCloseOnBack({ onBack, active: open = true, shouldHold }: UseC
 
     const onPop = (event: PopStateEvent) => {
       // Forward into our own entry is not a Back.
-      if (!entryId || (event.state as Record<string, unknown> | null)?.[STATE_KEY] === entryId) return;
+      const state = event.state as Record<string, unknown> | null;
+      if (!entryId || state?.[STATE_KEY] === entryId || state?.[FORWARD_KEY] === entryId) return;
       entryId = null;
       armedRef.current = false;
       window.removeEventListener("popstate", onPop);
@@ -110,9 +120,17 @@ export function useCloseOnBack({ onBack, active: open = true, shouldHold }: UseC
     };
     function push() {
       if (cancelled || entryId) return;
-      entryId = generateUUID();
+      // Back brought an open form back into view. Pushing again would erase Forward.
+      const { [HIDDEN_KEY]: hidden, ...state } = currentState();
+      if (hiddenEntry.current && (hidden === hiddenEntry.current || currentEntry() === hiddenEntry.current)) {
+        entryId = hiddenEntry.current;
+        if (hidden) window.history.replaceState({ ...state, [STATE_KEY]: entryId }, "");
+      } else {
+        entryId = generateUUID();
+        window.history.pushState({ ...state, [STATE_KEY]: entryId, [ABOVE_KEY]: undefined }, "");
+      }
+      hiddenEntry.current = null;
       armedRef.current = true;
-      window.history.pushState({ ...window.history.state, [STATE_KEY]: entryId, [ABOVE_KEY]: undefined }, "");
       window.addEventListener("popstate", onPop);
     }
     rearmRef.current = push;
@@ -131,7 +149,15 @@ export function useCloseOnBack({ onBack, active: open = true, shouldHold }: UseC
       window.clearTimeout(timer);
       window.removeEventListener("popstate", onPop);
       const ours = entryId;
-      if (!ours || currentEntry() !== ours) return;
+      if (!ours) return;
+      if (!inFrontRef.current) hiddenEntry.current = ours;
+      if (currentEntry() !== ours) return;
+      if (!inFrontRef.current) {
+        // Keep the form's step even if Mail has to load before it writes its own.
+        const { [STATE_KEY]: _mark, ...rest } = currentState();
+        window.history.replaceState({ ...rest, [HIDDEN_KEY]: ours }, "");
+        return;
+      }
       closingEntry = ours;
       // After this commit's effects: by then a navigation in the same commit
       // has pushed its entry, and the page has written the URL for the
@@ -139,13 +165,6 @@ export function useCloseOnBack({ onBack, active: open = true, shouldHold }: UseC
       queueMicrotask(() => {
         if (closingEntry === ours) closingEntry = null;
         if (!isOwnEntry(ours)) return;
-        // Another tab is in front, and its entry isn't written yet (Mail still loading) or
-        // was written over this one (the first after a reload).
-        if (!inFrontRef.current) {
-          const { [STATE_KEY]: _mark, ...rest } = currentState();
-          window.history.replaceState(rest, "");
-          return;
-        }
         const url = window.location.href;
         pendingHistoryBack = new Promise<void>((resolve) => {
           // Tidying up, not a navigation, so Next.js must not hear of it. To

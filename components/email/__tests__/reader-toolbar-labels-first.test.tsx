@@ -157,6 +157,19 @@ describe('reader toolbar overflow', () => {
     expect(kept).not.toContain('1');
   });
 
+  it('shows Exit even when the full screen button was hidden in More', () => {
+    restore = layout(500, 400);
+    const toggle = vi.fn();
+    function Reader({ full }: { full: boolean }) {
+      return <EmailViewer email={email} onToggleFullscreen={toggle} isFullscreen={full} />;
+    }
+    const { rerender } = render(<Reader full={false} />);
+    expect(screen.queryByRole('button', { name: 'fullscreen' })).toBeNull();
+    rerender(<Reader full />);
+    fireEvent.click(screen.getByRole('button', { name: 'exit_fullscreen' }));
+    expect(toggle).toHaveBeenCalledOnce();
+  });
+
   it('offers Open in new window and Fullscreen in the more menu when they have no room', async () => {
     restore = layout(500, 400);
     viewer({ onOpenInWindow: vi.fn(), onToggleFullscreen: vi.fn() });

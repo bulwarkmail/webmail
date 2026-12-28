@@ -221,7 +221,11 @@ export function useBrowserNavigation({
     };
 
     const existing = restoreSnapshot(readStoredState(), privateViews.current);
-    if (snapshotsEqual(existing, snapshot)) return;
+    if (snapshotsEqual(existing, snapshot)) {
+      // A reload already has its initial entry. The next tab needs its own.
+      initializedRef.current = true;
+      return;
+    }
 
     const stored = storeSnapshot(snapshot, privateViews.current);
     const baseState = (window.history.state ?? {}) as Record<string, unknown>;

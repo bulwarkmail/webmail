@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCloseOnBack } from '@/hooks/use-close-on-back';
+import { historySettled, useCloseOnBack } from '@/hooks/use-close-on-back';
 import { PaneIdContext, ProTabFocusContext } from '@/hooks/use-pane-context';
 import { historyEntryTab, useBrowserNavigation } from '@/hooks/use-browser-navigation';
 import { useProHistory } from '@/hooks/use-pro-history';
@@ -143,8 +143,8 @@ describe('Back and Forward in the Pro shell', () => {
     expect(back).not.toHaveBeenCalled();
     expect(historyEntryTab()?.id).toBe('mail');
     expect(front()).toBe('mail');
-    // It took the place of the layer's entry: no stray step.
-    expect(window.history.length).toBe(entries);
+    // The open form keeps its step so returning to it preserves Forward.
+    expect(window.history.length).toBe(entries + 1);
     back.mockRestore();
 
     await go('back');
@@ -180,9 +180,60 @@ describe('Back and Forward in the Pro shell', () => {
     expect(front()).toBe('cal');
     expect(onBack).not.toHaveBeenCalled();
     await waitFor(() => expect(layerEntry()).toBeTruthy());
+    window.history.forward();
+    await waitFor(() => expect(front()).toBe(to));
+    expect(onBack).not.toHaveBeenCalled();
+    await go('back');
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
     await go('back');
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(front()).toBe('cal');
+  });
+
+  it('keeps a tab picked while the closed form is still going back', async () => {
+    mailAt('inbox');
+    renderHook(() => useProHistory(true));
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    const form = renderHook(() => useCloseOnBack({ onBack: vi.fn() }));
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    const back = vi.spyOn(window.history, 'back').mockImplementationOnce(() => {});
+    form.unmount();
+    await Promise.resolve();
+    expect(back).toHaveBeenCalledOnce();
+    back.mockRestore();
+    act(() => useProTabStore.getState().setActiveTab('mail'));
+    window.history.back();
+    await historySettled();
+    expect(historyEntryTab()?.id).toBe('mail');
+    await go('back');
+    expect(front()).toBe('cal');
+  });
+
+  it('goes forward from a form that Back brought into view without dismissing it', async () => {
+    mailAt('inbox');
+    const onBack = vi.fn();
+    renderShellWithLayer(onBack, true);
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    act(() => useProTabStore.getState().setActiveTab('mail'));
+    await go('back');
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    window.history.forward();
+    await waitFor(() => expect(front()).toBe('mail'));
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
+  it('goes straight from the first full-screen message to the list after leaving full screen on the next', async () => {
+    mailAt('inbox', 'm1');
+    renderHook(() => useProHistory(true));
+    const layer = renderHook(() => useCloseOnBack({ onBack: vi.fn() }));
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    mailAt('inbox', 'm2');
+    layer.unmount();
+    await go('back');
+    expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: 'm1' }));
+    await go('back');
+    expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: null }));
   });
 
   it('keep a message opened over an open layer when the layer closes', async () => {
