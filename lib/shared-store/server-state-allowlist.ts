@@ -24,6 +24,8 @@ export interface AllowedState {
 }
 
 export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
+  { site: 'lib/auth/slot-account.ts#accountInSlot', class: 'per-process', why: 'set by the browser\'s account list only, the server never looks an account up through it' },
+  { site: 'lib/env-flag.ts#warned', class: 'per-process', why: 'which unknown on/off words this process has logged' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#scheduledSubmissions', class: 'per-process', why: 'dev mock JMAP server, removed from the Docker build' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#emailCreationIds', class: 'per-process', why: 'dev mock JMAP server' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#emailStateVersion', class: 'per-process', why: 'dev mock JMAP server: Email state token' },
@@ -105,6 +107,7 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'lib/theme-color-meta.ts#enabled', class: 'per-process', why: 'browser-side module reached through a shared import' },
   { site: 'lib/theme-color-meta.ts#scheduled', class: 'per-process', why: 'browser-side module reached through a shared import' },
   { site: 'lib/third-party-mode.ts#state', class: 'per-process', why: 'browser-side state; the server only uses its parse helpers' },
+  { site: 'lib/third-party-mode.ts#customFaviconUpstream', class: 'per-process', why: 'browser-side copy of /api/config; the server reads FAVICON_UPSTREAM_URL itself' },
   { site: 'lib/third-party-mode.ts#lastMode', class: 'per-process', why: 'browser-side state, read from localStorage; the server only uses its parse helpers' },
   { site: 'lib/trusted-authserv.ts#trusted', class: 'per-process', why: 'browser-side copy of /api/config; the server only uses its parse helpers' },
   { site: 'lib/trusted-authserv.ts#spamBlockTrusted', class: 'per-process', why: 'browser-side copy of /api/config; the server never sets or reads it' },

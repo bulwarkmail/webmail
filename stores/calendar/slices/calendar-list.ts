@@ -3,11 +3,14 @@ import { debug } from '@/lib/debug';
 import { sortCalendars } from '@/lib/calendar-sort';
 import { mailServerKey } from '@/lib/offline/state';
 import { currentStoreEpoch } from '@/lib/store-epoch';
+import { sharedLoad } from '@/lib/shared-load';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
 import { prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
 import { subscriptionOwner, withTaskKinds, prunedTaskKinds } from '@/stores/calendar/calendar-kinds';
 import { loginOfClient } from '@/lib/account-utils';
+import { useAccountStore } from '@/stores/account-store';
 import { migrateLocalVisibility, visibleSelection } from '@/stores/calendar/slices/visibility';
 
 /**
@@ -51,6 +54,9 @@ export function withoutDuplicateCalendarEvents(events: CalendarEvent[]): Calenda
 // doesn't put plain ids back.
 let calendarsLoadSeq = 0;
 
+// Each load also looks into every calendar for the ones that hold only tasks.
+const loadList = sharedLoad((client: IJMAPClient, options: { background?: boolean }) => client.getAllCalendarsWithFailures(options));
+
 /** The calendars listed before from accounts that could not be loaded this time: unknown, not gone. */
 function notLoadedAgain(calendars: Calendar[], unloadedPrefixes: string[]): Calendar[] {
   return calendars.filter((c) => unloadedPrefixes.some((prefix) => c.id.startsWith(prefix)));
@@ -91,7 +97,8 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
     // account B's calendar list or month view.
     fetchCalendars: async (client, options) => {
       const merged = get().accountClients;
-      if (merged) return get().fetchAllAccountsCalendars(merged, get().accountClientsActiveId);
+      const { joinRunning, ...request } = options ?? {};
+      if (merged) return get().fetchAllAccountsCalendars(merged, get().accountClientsActiveId, { joinRunning });
       const epoch = currentStoreEpoch();
       const seq = ++calendarsLoadSeq;
       set({ isLoading: true, error: null });
@@ -101,7 +108,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
       try {
         // Throws when the primary account fails, so a failed fetch leaves the
         // list and the selection as they were.
-        const { calendars: fetched, failedAccountIds } = await client.getAllCalendarsWithFailures(options);
+        const { calendars: fetched, failedAccountIds } = await loadList(client, request, { changed: joinRunning ? undefined : 'at once' });
         if (currentStoreEpoch() !== epoch || seq !== calendarsLoadSeq) return;
         // Shared calendars' ids are <accountId>:<id> (getAllCalendars).
         const unloadedPrefixes = failedAccountIds.map((accountId) => accountId + ':');
@@ -115,7 +122,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
           calendars,
           taskCalendarKinds,
           isLoading: false,
-          ...visibleSelection(get(), calendars, unloadedPrefixes, loginOfClient(client)),
+          ...visibleSelection(get(), calendars, unloadedPrefixes, loginOfClient(client, useAccountStore.getState().accounts)),
         });
         migrateLocalVisibility();
       } catch (error) {
@@ -125,7 +132,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
       }
     },
 
-    fetchAllAccountsCalendars: async (accounts, activeLocalAccountId) => {
+    fetchAllAccountsCalendars: async (accounts, activeLocalAccountId, options) => {
       const epoch = currentStoreEpoch();
       const seq = ++calendarsLoadSeq;
       // The error stays until a load works: while one account is out of reach, it is said once.
@@ -145,7 +152,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
           accounts.map(async ({ client, localAccountId }) => {
             const prefix = buildCrossAccountIdPrefix(localAccountId);
             try {
-              const { calendars: list, failedAccountIds } = await client.getAllCalendarsWithFailures();
+              const { calendars: list, failedAccountIds } = await loadList(client, {}, { changed: options?.joinRunning ? undefined : 'at once' });
               if (hasKinds) listedOwners.push(owners.get(localAccountId) ?? '');
               unloadedPrefixes.push(...failedAccountIds.map((accountId) => `${prefix}${accountId}:`));
               return prefixCalendarsWithLocalAccount(list, localAccountId);

@@ -293,11 +293,12 @@ func bakeWebmail(ctx context.Context, r *run, version string) (*layout.Baked, er
 	if err != nil {
 		return nil, fail("bake the webmail", err, "Check that "+tag+" is published.")
 	}
+	var prov verify.Provenance
 	if cfg.AllowUnsigned {
 		r.o.note("dev.json allows unsigned images: %s is not checked", tag)
 	} else {
 		id := verify.Identity{Repository: cfg.Repository, Workflow: cfg.ReleaseWorkflow, Refs: verify.StableRefs(version)}
-		if err := v.VerifyImage(ctx, cfg.StableImage, digest, id); err != nil {
+		if prov, err = v.ImageProvenance(ctx, cfg.StableImage, digest, id); err != nil {
 			return nil, fail("bake the webmail", err, "The image's build provenance did not verify; nothing was pulled.")
 		}
 	}
@@ -305,7 +306,8 @@ func bakeWebmail(ctx context.Context, r *run, version string) (*layout.Baked, er
 	if _, err := r.sys.run(ctx, nil, []string{"DOCKER_CONFIG=" + r.p.DockerConfigDir()}, "docker", "pull", "--quiet", ref); err != nil {
 		return nil, fail("bake the webmail", err, "")
 	}
-	b := &layout.Baked{Schema: 1, Version: version, Repo: cfg.StableImage, Digest: digest, BuiltAt: time.Now().UTC().Truncate(time.Second)}
+	b := &layout.Baked{Schema: 1, Version: version, Repo: cfg.StableImage, Digest: digest, BuiltAt: time.Now().UTC().Truncate(time.Second),
+		SignedAt: prov.SignedAt, Commit: prov.Commit}
 	if err := control.WriteJSON(r.p.ImageFile(), b, 0o644); err != nil {
 		return nil, fail("bake the webmail", err, "")
 	}

@@ -171,6 +171,8 @@ export function NavigationRail({
   // it (mail-6), unless Notifications says to count the open one only.
   const inboxUnread = useAllInboxesUnread();
   const isStalwartAdmin = useStalwartAdmin();
+  // In the Pro shell the console's tab keeps its entry here, for a password admin too.
+  const adminTabOpen = useProTabStore((s) => !!onNavigate && s.tabs.some((tab) => tab.kind === 'admin'));
   // What the last session's rail showed of the things this one learns late
   // (lib/boot-skeleton/hints.ts): the logo comes with the configuration, the
   // admin entry and the storage ring with answers from the server. Their
@@ -456,7 +458,8 @@ export function NavigationRail({
         data-rail-list="top"
         className={cn(
           "flex flex-col flex-1 min-h-0 overflow-y-auto scroll-hidden [@media(max-height:32rem)]:flex-none [@media(max-height:32rem)]:overflow-visible",
-          collapsed ? "items-center gap-1 py-3 px-1" : "gap-0.5 py-2 px-2",
+          // Its first button is level with what stands in the h-14 row beside it.
+          collapsed ? "items-center gap-1 pt-2 pb-3 px-1" : "gap-0.5 py-2 px-2",
         )}
         role="navigation"
         aria-label={t("nav_label")}
@@ -494,8 +497,8 @@ export function NavigationRail({
 
       {/* Footer: Admin + Settings + Help + Storage Quota + Sign Out + Push Status */}
       {renderRailFooter({
-        accounts, activeAccountId, activeAppId, adminActive, foldable, handleNavClick, hasUpdate, isSettingsActive,
-        isStalwartAdmin: isStalwartAdmin || adminHeld, quotaHeld: quotaHeld && !quotaInStatusBar,
+        accounts, activeAccountId, activeAppId, adminActive: adminActive || (!!onNavigate && activeItemId === 'admin'), foldable, handleNavClick, hasUpdate, isSettingsActive,
+        isStalwartAdmin: isStalwartAdmin || adminHeld || adminTabOpen, quotaHeld: quotaHeld && !quotaInStatusBar,
         logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota: quotaInStatusBar ? null : quota,
         quotaUsagePercent, router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList,
         showShortcutsModal, simpleMode, switchAccount, t, updateImportant, updateLabel,

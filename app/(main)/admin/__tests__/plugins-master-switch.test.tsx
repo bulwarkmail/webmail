@@ -52,7 +52,7 @@ describe('the plugins master switch', () => {
     // The note has no button of its own; the switch below it is the one control.
     expect(within(banner).queryByRole('button')).toBeNull();
     const headings = screen.getAllByRole('heading').map((h) => h.textContent);
-    expect(headings[1]).toBe('Plugins for users');
+    expect(headings[0]).toBe('Plugins for users');
     await waitFor(() => expect(screen.getAllByRole('switch')[0].getAttribute('aria-checked')).toBe('false'));
     const [, uploads, approval] = screen.getAllByRole('switch');
     expect(uploads.getAttribute('aria-checked')).toBe('false');

@@ -3,11 +3,11 @@ import path from 'node:path';
 
 /**
  * The folders under public/ whose files never change under their name: the
- * plugin sandbox's hashed chunks and the store's database engine, in a folder
- * named after its version. A browser and any cache on the way may keep them
+ * plugin sandbox's hashed chunks, and the store's database engine and pdf.js'
+ * data in folders named after their version. A browser and any cache on the way may keep them
  * for a year.
  */
-const VERSIONED_FOLDER = /^\/(?:plugin-sandbox-assets|sqlite3mc)\//;
+const VERSIONED_FOLDER = /^\/(?:plugin-sandbox-assets|sqlite3mc|pdfjs)\//;
 
 /**
  * How the answer for `routePath` (decoded, without the base path) may be

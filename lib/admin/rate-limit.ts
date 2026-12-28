@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { clientKey } from '@/lib/auth/verify-budget';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { getStore } from '@/lib/shared-store';
 
 /**
  * Rate limiter for admin login.
- * Max 5 attempts per IP per 15 minutes, and 50 across all clients. A browser
+ * Max 5 attempts per address (an IPv6 /64) per 15 minutes, and 50 across all clients. A browser
  * with the admin device cookie (lib/admin/session.ts) gets 5 per device
  * instead and stays out of the shared ceiling, which anyone can use up.
  *
@@ -48,7 +49,7 @@ export interface RateLimitResult {
  */
 export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:ip:${clientKey(ip)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
+    { key: `admin-login:ip:${clientKey(addressLimitKey(ip))}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
     { key: GLOBAL_KEY, max: GLOBAL_MAX_ATTEMPTS, windowMs: WINDOW_MS },
   ], Date.now());
   if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
@@ -69,7 +70,7 @@ export type PasswordTry =
  */
 export async function reservePasswordTry(client: { deviceId: string | null; ip: string }, admin: string): Promise<PasswordTry> {
   const keys = [
-    client.deviceId ? `admin-login:device:${clientKey(client.deviceId)}` : `admin-login:ip:${clientKey(client.ip)}`,
+    client.deviceId ? `admin-login:device:${clientKey(client.deviceId)}` : `admin-login:ip:${clientKey(addressLimitKey(client.ip))}`,
     `admin-password-change:${clientKey(admin)}`,
   ];
   const result = await getStore().counters.reserve(keys.map((key) => ({ key, max: MAX_ATTEMPTS, windowMs: WINDOW_MS })), Date.now());
@@ -87,7 +88,7 @@ export async function reservePasswordTry(client: { deviceId: string | null; ip: 
  */
 export async function claimBlockedAuditLine(client: string): Promise<boolean> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:blocked-logged:${clientKey(client)}`, max: 1, windowMs: WINDOW_MS },
+    { key: `admin-login:blocked-logged:${clientKey(addressLimitKey(client))}`, max: 1, windowMs: WINDOW_MS },
     { key: `admin-login:blocked-logged:all`, max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
   ], Date.now());
   return result.ok;
@@ -104,7 +105,7 @@ export async function claimScheduleAuditLine(issuer: string, account: string, ip
   const subject = createHash('sha256').update(JSON.stringify([issuer, account])).digest('base64url');
   const prefix = `admin-login:hours:${decision}:${subject}`;
   const result = await getStore().counters.reserve([
-    { key: `${prefix}:ip:${clientKey(ip)}`, max: 1, windowMs: WINDOW_MS },
+    { key: `${prefix}:ip:${clientKey(addressLimitKey(ip))}`, max: 1, windowMs: WINDOW_MS },
     { key: `${prefix}:all`, max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
   ], Date.now());
   return result.ok;

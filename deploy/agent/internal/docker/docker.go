@@ -5,6 +5,7 @@ package docker
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -68,6 +69,15 @@ type RunSpec struct {
 	StopTimeout time.Duration
 }
 
+// Size is how much a volume holds, in bytes.
+type Size struct {
+	// Used is the disk space it takes.
+	Used int64
+	// Files is the length of its files together. Sparse files are longer
+	// than the space they take, and an export has their whole length.
+	Files int64
+}
+
 // API is the part of Docker the agent uses. Tests use a fake.
 type API interface {
 	Inspect(ctx context.Context, name string) (Container, error)
@@ -85,8 +95,8 @@ type API interface {
 	VolumeExport(ctx context.Context, image, volume string, w io.Writer) error
 	// VolumeImport empties the volume and extracts the tar from r into it.
 	VolumeImport(ctx context.Context, image, volume string, r io.Reader) error
-	// VolumeSize is the volume's size in bytes, roughly.
-	VolumeSize(ctx context.Context, image, volume string) (int64, error)
+	// VolumeSize is how much the volume holds, roughly.
+	VolumeSize(ctx context.Context, image, volume string) (Size, error)
 	RootDir(ctx context.Context) (string, error)
 	RemoveImage(ctx context.Context, ref string) error
 }
@@ -324,7 +334,9 @@ func helperArgs(image, volume, target string, ro bool, caps []string, entrypoint
 	if ro {
 		v += ":ro"
 	}
-	args := []string{"run", "--rm", "--interactive", "--network", "none", "--user", "0:0",
+	// Without a log driver Docker doesn't keep an export's data as the
+	// container's log.
+	args := []string{"run", "--rm", "--interactive", "--network", "none", "--log-driver", "none", "--user", "0:0",
 		"--security-opt", "no-new-privileges", "--cap-drop", "ALL"}
 	for _, c := range caps {
 		args = append(args, "--cap-add", c)
@@ -333,34 +345,65 @@ func helperArgs(image, volume, target string, ro bool, caps []string, entrypoint
 	return append(args, cmd...)
 }
 
+// helper runs the container of args (see helperArgs) under a name of its
+// own. Docker leaves it running when the command ends early, as when w takes
+// no more, so it goes then.
+func (c *CLI) helper(ctx context.Context, stdin io.Reader, stdout io.Writer, args []string) (string, error) {
+	name := "bulwark-helper-" + strings.ToLower(rand.Text())
+	out, err := c.run(ctx, stdin, stdout, append([]string{args[0], "--name", name}, args[1:]...)...)
+	if err != nil {
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		c.run(rctx, nil, nil, "rm", "--force", name)
+	}
+	return out, err
+}
+
 func (c *CLI) VolumeExport(ctx context.Context, image, volume string, w io.Writer) error {
-	_, err := c.run(ctx, nil, w, helperArgs(image, volume, "/data", true,
-		[]string{"DAC_READ_SEARCH"}, "tar", "-C", "/data", "-cf", "-", ".")...)
+	_, err := c.helper(ctx, nil, w, helperArgs(image, volume, "/data", true,
+		[]string{"DAC_READ_SEARCH"}, "tar", "-C", "/data", "-cf", "-", "."))
 	return err
 }
 
 func (c *CLI) VolumeImport(ctx context.Context, image, volume string, r io.Reader) error {
-	_, err := c.run(ctx, r, nil, helperArgs(image, volume, "/data", false,
+	_, err := c.helper(ctx, r, nil, helperArgs(image, volume, "/data", false,
 		[]string{"CHOWN", "FOWNER", "DAC_OVERRIDE"}, "sh", "-c",
-		"find /data -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar -C /data -xpf -")...)
+		"find /data -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar -C /data -xpf -"))
 	return err
 }
 
-func (c *CLI) VolumeSize(ctx context.Context, image, volume string) (int64, error) {
-	out, err := c.run(ctx, nil, nil, helperArgs(image, volume, "/data", true,
-		[]string{"DAC_READ_SEARCH"}, "du", "-sk", "/data")...)
+// sizeScript prints the KiB in use and then the bytes of all files, which
+// du can't tell in every image.
+const sizeScript = `du -sk /data && { find /data -type f -exec stat -c %s {} + 2>/dev/null | awk '{ n += $1 } END { printf "%.0f\n", n }' || true; }`
+
+func (c *CLI) VolumeSize(ctx context.Context, image, volume string) (Size, error) {
+	out, err := c.helper(ctx, nil, nil, helperArgs(image, volume, "/data", true,
+		[]string{"DAC_READ_SEARCH"}, "sh", "-c", sizeScript))
 	if err != nil {
-		return 0, err
+		return Size{}, err
 	}
+	return parseSize(out)
+}
+
+func parseSize(out string) (Size, error) {
 	f := strings.Fields(out)
 	if len(f) == 0 {
-		return 0, codes.Wrap(codes.DockerFailed, errors.New("du: no output"))
+		return Size{}, codes.Wrap(codes.DockerFailed, errors.New("du: no output"))
 	}
 	kb, err := strconv.ParseInt(f[0], 10, 64)
 	if err != nil {
-		return 0, codes.Wrap(codes.DockerFailed, fmt.Errorf("du: %q", f[0]))
+		return Size{}, codes.Wrap(codes.DockerFailed, fmt.Errorf("du: %q", f[0]))
 	}
-	return kb * 1024, nil
+	s := Size{Used: kb * 1024}
+	// "<KiB> /data <bytes>"; without the last one the files count as they lie
+	// on the disk.
+	if len(f) > 2 {
+		if n, err := strconv.ParseFloat(f[2], 64); err == nil {
+			s.Files = int64(min(n, 1<<62))
+		}
+	}
+	s.Files = max(s.Files, s.Used)
+	return s, nil
 }
 
 func (c *CLI) RootDir(ctx context.Context) (string, error) {

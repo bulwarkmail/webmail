@@ -9,6 +9,7 @@ import { htmlDeclaredLanguage } from '@/lib/mail-language';
 import { hasMeaningfulHtmlBody } from '@/lib/meaningful-html';
 import { OWN_GAP, ownPart } from '@/lib/own-body-parts';
 import { markPlainTextQuote } from '@/lib/quote-collapse';
+import { holdAutoDirections, releaseAutoDirections } from '@/lib/text-direction';
 
 type BodySource = Pick<Email, 'htmlBody' | 'textBody' | 'bodyValues'> & Partial<Pick<Email, 'attachments' | 'bodyStructure'>>;
 
@@ -58,7 +59,7 @@ function endsWhereItEnds(markup: string): boolean {
  * doesn't hold together is shown as its text.
  */
 function closedHtml(html: string): string {
-  const doc = parseHtmlSafely(html);
+  const doc = parseHtmlSafely(holdAutoDirections(html));
   doc.querySelectorAll('script, template, svg, math').forEach((el) => el.remove());
   for (let el = doc.querySelector('plaintext'); el; el = doc.querySelector('plaintext')) {
     const pre = doc.createElement('pre');
@@ -67,7 +68,7 @@ function closedHtml(html: string): string {
   }
   const styles = Array.from(doc.head?.querySelectorAll('style') ?? [], (style) => style.outerHTML).join('');
   const markup = styles + (doc.body?.innerHTML ?? '');
-  return endsWhereItEnds(markup) ? markup : `<div>${textMarkup(htmlToReadableText(html))}</div>`;
+  return endsWhereItEnds(markup) ? releaseAutoDirections(markup) : `<div>${textMarkup(htmlToReadableText(html))}</div>`;
 }
 
 const textMarkup = (text: string) => noCidReference(plainTextToSafeHtml(text)).replace(/\r?\n/g, '<br>');
@@ -102,7 +103,15 @@ function joinForReader(pieces: Piece[]): string {
 
 /** Texts one below the other, each starting on a line of its own. */
 export function joinTexts(texts: string[]): string {
-  return texts.reduce((all, text) => (all && !all.endsWith('\n') ? `${all}\n${text}` : all + text), '');
+  // Each text's own end is asked, never the growing result's: reading that
+  // writes the whole of it out again, every time.
+  let ends = true;
+  let joined = '';
+  for (const text of texts) {
+    joined += ends ? text : `\n${text}`;
+    ends = !text || text.endsWith('\n');
+  }
+  return joined;
 }
 
 const textsOf = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.kind === 'text' ? [piece.value] : []));

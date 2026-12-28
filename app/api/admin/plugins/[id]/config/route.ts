@@ -5,6 +5,7 @@ import { getPluginConfig, setPluginConfig, deletePluginConfigKey } from '@/lib/a
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
+import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { SECRET_MASK, adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
@@ -55,7 +56,7 @@ export const GET = noStore(async function GET(
 
     if (!isAdmin) {
       const creds = await getLiveStalwartCredentials(request);
-      if (!creds) return notAuthenticated();
+      if (!creds || !(await mayUseOrganisation(request, creds))) return notAuthenticated();
     }
 
     const plugin = await resolvePlugin(id);

@@ -4,6 +4,8 @@ import { routing } from "./i18n/routing";
 import { localeFromAcceptLanguage } from "./i18n/locale-matcher";
 import { isSameOriginRequest } from "./lib/security/same-origin";
 import { rejectFormPost } from "./lib/security/form-posts";
+import { SLOT_REFUSED_HEADER } from "./lib/auth/slot-account";
+import { slotHoldsAnotherAccount } from "./lib/stalwart/slot-account";
 import { getEnabledPluginFrameOrigins } from "./lib/admin/csp-frame-origins";
 import { getEnabledPluginMedia } from "./lib/admin/plugin-media-policy";
 import {
@@ -90,13 +92,13 @@ export const config = {
 
 // What Next serves from public/: a single dotted segment at the root
 // (/sw.js, /favicon.ico, /manifest.webmanifest) and the branding/,
-// notification/, demo/ and plugin-sandbox-assets/ asset folders. The upstream matcher treated EVERY path whose
+// notification/, demo/, plugin-sandbox-assets/, sqlite3mc/ and pdfjs/ asset folders. The upstream matcher treated EVERY path whose
 // last segment has a dot as a static file, but the [[...segments]] catch-alls
 // under /<locale>/mail, /calendar, /contacts and /files make
 // /en/mail/folder/inbox/statement.pdf a real signed-in page, and it rendered
 // without a CSP or any other security header (GHSA-xvjh-v9c6-qcvc). Only what
 // is genuinely static may skip locale routing and the headers.
-const STATIC_ASSET_PATTERN = /^\/[^/]+\.[^/]+$|^\/(?:branding|notification|demo|plugin-sandbox-assets|sqlite3mc)\//;
+const STATIC_ASSET_PATTERN = /^\/[^/]+\.[^/]+$|^\/(?:branding|notification|demo|plugin-sandbox-assets|sqlite3mc|pdfjs)\//;
 
 export function isStaticAssetPath(pathname: string): boolean {
   return STATIC_ASSET_PATTERN.test(pathname);
@@ -346,6 +348,15 @@ export async function proxy(request: NextRequest) {
     // Same origin, but a submitted form rather than the app's own script.
     const form = rejectFormPost(request, pathname);
     if (form) return form;
+  }
+
+  // For every route that acts as the login in a cookie slot: not as another
+  // one than the page has there (lib/auth/slot-account.ts).
+  if (pathname.startsWith("/api/") && await slotHoldsAnotherAccount(request)) {
+    return NextResponse.json(
+      { error: "slot_of_other_account" },
+      { status: 409, headers: { [SLOT_REFUSED_HEADER]: "1", "Cache-Control": "no-store" } },
+    );
   }
 
   if (IS_DESKTOP_BUILD && isDesktopBlockedRoute(pathname)) {

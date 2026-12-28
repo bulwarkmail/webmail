@@ -43,6 +43,26 @@ describe('the public policy', () => {
     policy.value = { ...BASE };
   });
 
+  it('holds only the listed fields and known settings', async () => {
+    policy.value = {
+      ...BASE,
+      note: 'internal',
+      features: { debugModeEnabled: false, futureGate: true },
+      restrictions: { fontSize: { locked: true, note: 'x' }, 'proofreading.vendor-check': { locked: true } },
+      defaults: { externalContentPolicy: 'block', somethingElse: 'internal' },
+      themePolicy: { disabledThemes: ['corp-old'], lockColorMode: true },
+      forceEnabledThemes: ['builtin-nord', 'corp-theme'],
+    };
+    const body = await publicPolicy();
+    expect(body.note).toBeUndefined();
+    expect(body.features.futureGate).toBeUndefined();
+    expect(body.features.debugModeEnabled).toBe(false);
+    expect(body.restrictions).toEqual({ fontSize: { locked: true } });
+    expect(body.defaults).toEqual({ externalContentPolicy: 'block' });
+    expect(body.themePolicy).toMatchObject({ disabledThemes: [], lockColorMode: true });
+    expect(body.forceEnabledThemes).toEqual(['builtin-nord']);
+  });
+
   it('carries No install prompt when it is on for everyone', async () => {
     policy.value = {
       ...BASE,

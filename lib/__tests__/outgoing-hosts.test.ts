@@ -8,6 +8,7 @@ import {
   NON_REQUEST_PATHS,
   OUTGOING_HOSTS,
   isPlaceholderHost,
+  listOutgoingHosts,
   registeredLiterals,
   registryHostnames,
 } from '@/lib/admin/outgoing-hosts-registry';
@@ -128,6 +129,27 @@ describe('outgoing host literals', () => {
   });
 });
 
+describe('the configured favicon upstream', () => {
+  it('names the host FAVICON_UPSTREAM_URL points at in the favicons entry', () => {
+    const hosts = listOutgoingHosts({ FAVICON_UPSTREAM_URL: 'https://icons.corp.example/icon?url=https://{domain}' });
+    expect(hosts.find((h) => h.id === 'favicons')).toMatchObject({
+      host: 'icons.corp.example',
+      inMode: 'Off, unless FAVICON_UPSTREAM_URL points at another host.',
+    });
+  });
+
+  it.each([
+    undefined,
+    '',
+    'https://icons.duckduckgo.com/ip3/{domain}.ico',
+    'ftp://icons.corp.example/{domain}',
+    'https://{domain}.icons.corp.example/icon',
+  ])('keeps DuckDuckGo as the favicons entry for %j', (value) => {
+    const hosts = listOutgoingHosts({ FAVICON_UPSTREAM_URL: value });
+    expect(hosts.find((h) => h.id === 'favicons')?.host).toBe('icons.duckduckgo.com');
+  });
+});
+
 describe('the scan catches', () => {
   const unknownIn = (text: string, file = 'lib/new-module.ts') =>
     findings(text).filter((f) => !classify(f, file)).map((f) => (f.kind === 'host' ? f.host : 'built'));
@@ -158,6 +180,6 @@ describe('the scan catches', () => {
   it('a registered or allowed host in a file it isn\'t listed for', () => {
     expect(unknownIn(`fetch('https://icons.duckduckgo.com/ip3/x.ico')`)).toEqual(['icons.duckduckgo.com']);
     expect(unknownIn(`<a href="https://github.com/x">`)).toEqual(['github.com']);
-    expect(unknownIn(`fetch('https://icons.duckduckgo.com/ip3/x.ico')`, 'app/api/favicon/route.ts')).toEqual([]);
+    expect(unknownIn(`fetch('https://icons.duckduckgo.com/ip3/x.ico')`, 'lib/favicon-upstream.ts')).toEqual([]);
   });
 });

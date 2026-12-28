@@ -10,11 +10,12 @@ import type { ComposePopoutPayload } from '@/lib/popout/compose-payload';
 import { useAuthStore } from '@/stores/auth-store';
 import type { OpenDraft } from '@/lib/desktop/window-restore';
 import { documentKey, type DocumentRef, type OpenableDocument } from '@/lib/documents/types';
+import { isEmbedded } from '@/lib/iframe-bridge';
 import { PRO_TABS_KEY, proTabStorage } from '@/lib/pro-tab-storage';
 import { generateUUID } from '@/lib/uuid';
 
 export type ProTabKind =
-  | 'mail' | 'calendar' | 'tasks' | 'contacts' | 'files' | 'settings'
+  | 'mail' | 'calendar' | 'tasks' | 'contacts' | 'files' | 'settings' | 'admin'
   | 'compose' | 'email' | 'folder' | 'search' | 'sidebar-app' | 'plugin-page' | 'document';
 
 export type ProAppTabKind = Exclude<ProTabKind, 'compose' | 'email' | 'folder' | 'search' | 'sidebar-app' | 'plugin-page' | 'document'>;
@@ -121,6 +122,8 @@ export interface ProTab {
   pageData?: ProPluginPageTabData;
   /** Without a name after a reload, until it is read again. */
   documentData?: DocumentRef & Partial<Pick<OpenableDocument, 'name' | 'type' | 'size'>>;
+  /** Where the admin console is (`/admin/branding`), with the query and hash of a link into it. */
+  adminPath?: string;
   /**
    * The saved draft a compose tab is on. It is all that is stored of the tab: after a
    * reload the tab has no composeData, and its body reads this draft again. A message's
@@ -170,6 +173,9 @@ export function storedTabs(tabs: ProTab[]): ProTab[] {
       case 'plugin-page':
         // Not the path: it can name a record of the plugin's.
         return tab.pageData ? [{ ...base, title, pageData: { pluginId: tab.pageData.pluginId, pageId: tab.pageData.pageId } }] : [];
+      case 'admin':
+        // Its page, without the query: that can hold an activation code.
+        return [{ ...base, ...(tab.adminPath ? { adminPath: tab.adminPath.split(/[?#]/, 1)[0] } : {}) }];
       default:
         return [base];
     }
@@ -197,7 +203,7 @@ function splitRatioWithin(ratio: unknown): number {
 export const MAX_CLOSED_TABS = 10;
 
 /** A closed tab as it can be opened again: what it showed, never a text of its own. */
-export type ClosedTab = Pick<ProTab, 'id' | 'kind' | 'labelKey' | 'title' | 'paneId' | 'emailData' | 'folderData' | 'searchData' | 'appData' | 'pageData' | 'documentData'>;
+export type ClosedTab = Pick<ProTab, 'id' | 'kind' | 'labelKey' | 'title' | 'paneId' | 'emailData' | 'folderData' | 'searchData' | 'appData' | 'pageData' | 'documentData' | 'adminPath'>;
 
 /**
  * The data half of the store - everything `normalizeProTabState` operates on.
@@ -305,6 +311,8 @@ interface ProTabState extends ProTabCoreState {
   openDocumentTab: (doc: NonNullable<ProTab['documentData']>, opts?: OpenTabOptions) => string;
   /** Its name and type, read again after a reload. */
   nameDocumentTab: (id: string, doc: OpenableDocument) => void;
+  /** The admin console went to another of its pages. */
+  showAdminPage: (path: string) => void;
   /** Closes an app's tab, if it is open: a policy turned the app off. */
   closeAppTab: (kind: ProAppTabKind) => void;
 }
@@ -648,6 +656,8 @@ export const useProTabStore = create<ProTabState>()(
 
         openTab: (kind) => {
           const state = core(get());
+          // Embedded in another site the console has a window of its own (lib/admin/open-console.ts).
+          if (kind === 'admin' && isEmbedded()) return state.activeTabId;
           // App tabs are singletons across the whole workspace: opening one
           // that already exists focuses it wherever it lives (fixes the
           // duplicate-Settings-tab bug), it never creates a second copy.
@@ -799,8 +809,8 @@ export const useProTabStore = create<ProTabState>()(
           closeInterceptors.delete(id);
           // Not a message being written: its text is in Drafts, or was discarded.
           if (tab.kind !== 'compose') {
-            const { kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData } = tab;
-            set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
+            const { kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData, adminPath } = tab;
+            set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData, adminPath }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
           }
 
           commit((s) => ({
@@ -844,7 +854,10 @@ export const useProTabStore = create<ProTabState>()(
             get().openDocumentTab({ ...closed.documentData, name }, { pane });
           }
           else if (closed.pageData) get().openPluginPageTab(closed.pageData, closed.title ?? '');
-          else get().openTab(closed.kind as ProAppTabKind);
+          else {
+            get().openTab(closed.kind as ProAppTabKind);
+            if (closed.adminPath) get().showAdminPage(closed.adminPath);
+          }
           return true;
         },
 
@@ -1023,6 +1036,11 @@ export const useProTabStore = create<ProTabState>()(
           set({ tabs: get().tabs.map((tab) => (tab.id === id && tab.kind === 'document' ? { ...tab, title: doc.name, documentData: doc } : tab)) });
         },
 
+        showAdminPage: (path) => {
+          const tab = get().tabs.find((candidate) => candidate.kind === 'admin');
+          if (tab && tab.adminPath !== path) set({ tabs: get().tabs.map((other) => (other === tab ? { ...tab, adminPath: path } : other)) });
+        },
+
         closeAppTab: (kind) => {
           const tab = get().tabs.find((candidate) => candidate.kind === kind);
           if (tab) get().closeTab(tab.id);
@@ -1107,7 +1125,7 @@ export const useProTabStore = create<ProTabState>()(
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         const normalized = normalizeProTabState({
-          tabs: Array.isArray(state.tabs) ? state.tabs : [],
+          tabs: Array.isArray(state.tabs) ? state.tabs.filter((tab) => tab.kind !== 'admin' || !isEmbedded()) : [],
           activeTabId: state.activeTabId,
           activeSplitTabId: state.activeSplitTabId ?? null,
           focusedPaneId: state.focusedPaneId ?? 'main',

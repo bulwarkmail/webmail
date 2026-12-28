@@ -51,6 +51,7 @@ export async function requireAccountSignIn(accountId: string, activeClient: IJMA
   clients.delete(accountId);
   evictAccount(accountId);
   forgetAccountRows(accountId, activeClient);
+  forgetRegisteredLogins(accountId);
   const released = releaseSlots(account, { evicted: true });
   accountStore.requireSignIn(accountId);
   forgetPrincipals(accountId);

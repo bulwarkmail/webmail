@@ -4,6 +4,7 @@
  * occurrence, it and the ones after it, or all of them.
  */
 
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { parseISO } from 'date-fns';
 import type { RecurrenceEditScope } from '@/components/calendar/recurrence-scope-dialog';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -21,6 +22,7 @@ import {
 } from '@/lib/recurrence-instances';
 import { stableJson } from '@/lib/stable-json';
 import { debug } from '@/lib/debug';
+import { reportNotTold } from '@/lib/jmap/not-told';
 import {
   type EventEditorState,
   WHEN_KEYS,
@@ -158,6 +160,11 @@ interface OccurrenceEdit {
   userEmails: string[];
   /** A name for an address the event data carries none for. */
   resolveName?: (email: string) => string | undefined;
+}
+
+/** One day of a series the calendar holds without the series (an invitation to that day alone): all there is of it. */
+function withoutSeries(event: CalendarEvent): boolean {
+  return !!event.recurrenceId && !event.recurrenceRules?.length && !isServerRecurrenceInstance(event);
 }
 
 /** A series itself, not one of its occurrences: it has rules and no recurrence id. */
@@ -308,7 +315,7 @@ async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: Occurrenc
   const { client, updateEvent, createEvent, findMasterEvent } = actions;
   const { event, updates, sendScheduling } = edit;
   const master = await findMasterEvent(event);
-  if (!master) return false;
+  if (!master) return withoutSeries(event) && saveSingleOccurrence(edit, actions);
   // From the first occurrence on is the whole series; ended before its
   // first occurrence, the series would be left with none.
   if (isFirstOccurrence(event, master)) return saveOccurrenceEdit('all', edit, actions);
@@ -334,7 +341,15 @@ async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: Occurrenc
   } catch (createError) {
     debug.error('Failed to create new series, rolling back master truncation:', createError);
     try {
-      await updateEvent(client, master.id, restore, announced);
+      // The guests may have heard that the series ends: they hear that it goes on.
+      try {
+        await updateEvent(client, master.id, restore, announced);
+      } catch (refused) {
+        if (!announced) throw refused;
+        // The series matters more than telling: put back all the same, and said.
+        await updateEvent(client, master.id, restore, false);
+        if (refused instanceof SchedulingDeniedError) reportNotTold([refused.details ?? { code: '', description: refused.reason }]);
+      }
     } catch (rollbackError) {
       debug.error('Rollback of master event also failed:', rollbackError);
     }
@@ -347,7 +362,7 @@ async function saveWholeSeries(edit: OccurrenceEdit, actions: OccurrenceEditActi
   const { client, updateEvent, findMasterEvent } = actions;
   const { event, updates, sendScheduling } = edit;
   const master = await findMasterEvent(event);
-  if (!master) return false;
+  if (!master) return withoutSeries(event) && saveSingleOccurrence(edit, actions);
   let seriesUpdates: Partial<CalendarEvent>;
   if (edit.editor) {
     seriesUpdates = seriesUpdatesFromOccurrence(event, master, updates, edit.editor, {
@@ -433,7 +448,7 @@ export async function deleteOccurrence(
     }
     case 'this_and_future': {
       const master = await findMasterEvent(event);
-      if (!master) return false;
+      if (!master) return withoutSeries(event) && deleteOccurrence('this', deletion, actions);
       if (isFirstOccurrence(event, master)) {
         if (stopped(await deleteEvent(client, master.id, sendScheduling))) return 'stopped';
         return true;
@@ -443,7 +458,7 @@ export async function deleteOccurrence(
     }
     case 'all': {
       const master = await findMasterEvent(event);
-      if (!master) return false;
+      if (!master) return withoutSeries(event) && deleteOccurrence('this', deletion, actions);
       if (stopped(await deleteEvent(client, master.id, sendScheduling))) return 'stopped';
       return true;
     }

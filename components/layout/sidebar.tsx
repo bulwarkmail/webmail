@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Star, Trash2, ChevronDown, ChevronUp, FolderSync, X, PenSquare, Plus, MoreVertical, Search, PanelLeftOpen, PanelLeftClose, CursorText } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { buildMailboxTree, MailboxNode } from "@/lib/mailbox-tree";
-import { FOLDER_CHEVRON_SLOT, FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
+import { FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import {
   buildKeywordTree,
@@ -23,8 +23,10 @@ import {
 } from "@/lib/keyword-nesting";
 import { Mailbox } from "@/lib/jmap/types";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { SIDEBAR_HEAD_BUTTON, sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
+import { SidebarHeading } from "@/components/layout/sidebar/sidebar-parts";
 import { IconButton } from "@/components/ui/icon-button";
-import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu } from "./mailbox-context-menu";
 import { useAccountStore } from '@/stores/account-store';
@@ -67,7 +69,7 @@ const LazyVacationBanner = dynamic(
 );
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
-import { RailLabelsContext, SidebarRow, folderRowIndent, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
+import { RailLabelsContext, SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
 import { OWN_FOLDERS_KEY, SHARED_KEY_PREFIX, SidebarSectionHeader, isSystemFolder } from "@/components/layout/sidebar/section-header";
 import { renderScheduledRow, type ScheduledRowProps } from "./sidebar/scheduled-row";
 import { renderCustomFolders, type CustomFoldersProps } from "./sidebar/custom-folders";
@@ -174,7 +176,6 @@ const RAIL_LEAVE_GRACE_MS = 200;
  * strong blue in the dark theme, and a drawer that opens under the pointer
  * showed it as if the button were switched on.
  */
-const SIDEBAR_HEAD_BUTTON = "text-muted-foreground hover:bg-pane-hover hover:text-foreground";
 
 /** Keeps Tab and Shift+Tab inside `root`, wrapping at either end. */
 function trapTab(e: React.KeyboardEvent, root: HTMLElement | null) {
@@ -1026,12 +1027,7 @@ function SidebarImpl({
             {isCollapsed ? (
               <span id={favoritesHeadingId} className="sr-only">{t("favorites")}</span>
             ) : (
-              <div className="w-full flex items-center px-3 pt-3 pb-1 select-none">
-                <Star className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" aria-hidden="true" />
-                <span id={favoritesHeadingId} className="ms-1.5 text-sm font-semibold text-foreground truncate">
-                  {t("favorites")}
-                </span>
-              </div>
+              <SidebarHeading label={t("favorites")} labelId={favoritesHeadingId} first />
             )}
             {favoriteEntries.map(({ id, node }) => !node ? (
               <div key={id} data-testid="favorite-folder" data-favorite-id={id}>
@@ -1046,7 +1042,7 @@ function SidebarImpl({
                 onSave={(name) => saveFavoriteName(node, name)}
                 onClose={stopShortcutNaming}
                 icon={(() => { const Icon = getIconForMailbox(node.role, false, false, node.id); return <Icon className={getIconClass(false, false, colorfulSidebarIcons, node.role)} />; })()}
-                indent={`${folderRowIndent(0) + FOLDER_CHEVRON_SLOT}px`}
+                indent={sidebarIconStart()}
                 returnFocusTo={() => rootRef.current?.querySelector<HTMLElement>(`[data-favorite-id="${CSS.escape(id)}"] button`)}
               />
             ) : (
@@ -1276,7 +1272,7 @@ function SidebarImpl({
 
         {!!savedSearches?.length && (
           <section aria-label={tSaved("title")}>
-            {!isCollapsed && <h2 className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">{tSaved("title")}</h2>}
+            {!isCollapsed && <SidebarHeading label={tSaved("title")} />}
             {savedSearches.map((search) => namedShortcut?.kind === "search" && namedShortcut.id === search.id && !isCollapsed ? (
               <InlineNameField
                 key={search.id}
@@ -1286,7 +1282,7 @@ function SidebarImpl({
                 onSave={(name) => onRenameSavedSearch?.(search, name)}
                 onClose={stopShortcutNaming}
                 icon={<Search className="size-4" />}
-                indent={`${folderRowIndent(0) + FOLDER_CHEVRON_SLOT}px`}
+                indent={sidebarIconStart()}
                 returnFocusTo={() => rootRef.current?.querySelector<HTMLElement>(`[data-rail-key="${CSS.escape(`saved-search:${search.id}`)}"] > button`)}
               />
             ) : (
@@ -1319,6 +1315,7 @@ function SidebarImpl({
               onClose={savedSearchMenu.closeContextMenu}
             >
               <ContextMenuItem icon={CursorText} label={tSaved("rename_item")} onClick={() => runSavedSearchAction("rename")} />
+              <ContextMenuSeparator />
               <ContextMenuItem icon={Trash2} label={tSaved("delete")} destructive onClick={() => runSavedSearchAction("delete")} />
             </ContextMenu>
           </section>

@@ -4548,7 +4548,26 @@ if not envelope :domain :is "from" ["example.com", "example.org"] {
   "reparsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "Vacation auto-reply",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+# Vacation auto-reply
+if not envelope :domain :is "from" ["example.com", "example.org"] {
+    include :personal :optional "vacation";
+}",
+        "stopProcessing": false,
+      },
+    ],
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
@@ -4914,33 +4933,51 @@ exports[`Sieve script corpus > script 17 parses and writes back as before 1`] = 
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation support",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation support
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation support
 ",
 }
 `;
@@ -5034,33 +5071,51 @@ exports[`Sieve script corpus > script 21 parses and writes back as before 1`] = 
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "Out of Office",
-      "textBody": "Out of Office",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation :subject "Out of Office"",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "Out of Office",
-      "textBody": "Out of Office",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation :subject "Out of Office"
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"Out of Office","textBody":"Out of Office"}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation :subject "Out of Office" "Out of Office";
+# --- External rules (managed outside Bulwark) ---
+vacation :subject "Out of Office"
 ",
 }
 `;
@@ -5349,35 +5404,71 @@ if header :contains "From" "boss@example.com" {
 exports[`Sieve script corpus > script 27 parses and writes back as before 1`] = `
 {
   "parsed": {
-    "externalRequires": [],
+    "externalRequires": [
+      "vacation",
+      "relational",
+      "date",
+    ],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "Test",
-      "textBody": "test",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+vacation :mime :subject "Test" "Content-Type: text/plain; charset=\\"utf-8\\"
+Content-Transfer-Encoding: 7bit
+
+test";",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
     "externalRequires": [
+      "date",
+      "relational",
       "vacation",
     ],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "Test",
-      "textBody": "test",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+vacation :mime :subject "Test" "Content-Type: text/plain; charset=\\"utf-8\\"
+Content-Transfer-Encoding: 7bit
+
+test";",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"Test","textBody":"test"}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
+require ["date", "relational", "vacation"];
 
-# Vacation auto-reply
-vacation :subject "Test" "test";
+# --- External rules (managed outside Bulwark) ---
+vacation :mime :subject "Test" "Content-Type: text/plain; charset=\\"utf-8\\"
+Content-Transfer-Encoding: 7bit
+
+test";
 ",
 }
 `;
@@ -10139,33 +10230,51 @@ exports[`Sieve script corpus > script 103 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "Away",
-      "textBody": "Away",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation :subject "Away" text:",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "Away",
-      "textBody": "Away",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation :subject "Away" text:
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"Away","textBody":"Away"}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation :subject "Away" "Away";
+# --- External rules (managed outside Bulwark) ---
+vacation :subject "Away" text:
 ",
 }
 `;
@@ -11542,33 +11651,51 @@ exports[`Sieve script corpus > script 136 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation include",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation include
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation include
 ",
 }
 `;
@@ -12617,33 +12744,51 @@ exports[`Sieve script corpus > script 164 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation :mime",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation :mime
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation :mime
 ",
 }
 `;
@@ -12822,33 +12967,51 @@ exports[`Sieve script corpus > script 168 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation forwarding (generator)",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation forwarding (generator)
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation forwarding (generator)
 ",
 }
 `;
@@ -12912,33 +13075,51 @@ exports[`Sieve script corpus > script 170 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation forwarding (parser)",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation forwarding (parser)
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation forwarding (parser)
 ",
 }
 `;
@@ -13354,33 +13535,51 @@ exports[`Sieve script corpus > script 180 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation store with a narrowed auto-reply",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation store with a narrowed auto-reply
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation store with a narrowed auto-reply
 ",
 }
 `;
@@ -13402,33 +13601,51 @@ exports[`Sieve script corpus > script 182 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation store",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation store
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation store
 ",
 }
 `;
@@ -13544,33 +13761,51 @@ exports[`Sieve script corpus > script 185 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation on a shared account (#1263)",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation on a shared account (#1263)
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation on a shared account (#1263)
 ",
 }
 `;

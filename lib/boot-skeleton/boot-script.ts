@@ -186,7 +186,9 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   // The folder sidebar's head without its account switcher.
   mark('sidebar-switcher', s.sidebarAccountSwitcher === false ? 'off' : null);
 
-  var proOn = s.proInterface === true && desktop && (surface === 'pro' || has(c.pro, surface));
+  // The admin console is a page of its own for whoever has no mail account signed in.
+  var hasLogin = surface !== 'admin' || stateOf('auth-storage').isAuthenticated === true;
+  var proOn = s.proInterface === true && desktop && hasLogin && (surface === 'pro' || has(c.pro, surface));
   mark('pro', proOn ? 'on' : null);
 
   // --- Pro tabs ----------------------------------------------------------
@@ -249,7 +251,7 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
     // The skeleton draws up to eight tabs; a longer strip scrolls anyway.
     mark('pro-' + which + '-tabs', String(Math.min(list.length, 8)));
     mark('pro-' + which + '-active', String(Math.min(at, 7)));
-    mark('pro-' + which + '-kind', has(c.pro, kind) ? kind : 'other');
+    mark('pro-' + which + '-kind', has(c.pro, kind) && kind !== 'admin' ? kind : 'other');
     proShows.push(kind);
     return kind;
   };

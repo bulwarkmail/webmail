@@ -7,7 +7,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { HIGH_RISK_PERMISSIONS } from '@/lib/plugin-sandbox/permission-text';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
-import { navigateAdmin } from '@/hooks/use-admin-navigation';
+import { adminUrl, navigateAdmin } from '@/hooks/use-admin-navigation';
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from '@/components/settings/settings-section';
@@ -184,9 +184,9 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const loadedId = entry?.id;
   useEffect(() => {
     if (!loadedId) return;
-    const section = window.location.hash.slice(1);
+    const section = adminUrl().hash.slice(1);
     if (!/^[a-z][a-z0-9-]*$/.test(section)) return;
-    document.querySelector(`[data-settings-section="${section}"]`)?.scrollIntoView?.({ block: 'start' });
+    (document.querySelector('[data-admin-console]') ?? document).querySelector(`[data-settings-section="${section}"]`)?.scrollIntoView?.({ block: 'start' });
   }, [loadedId]);
 
   const schema = entry?.configSchema;
@@ -499,7 +499,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
 
       {dialogs}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection id="availability" title={t('availability')} description={t('availability_description', { kind })}>
           {kind === 'plugin' ? (
             <SettingItem

@@ -174,7 +174,7 @@ describe('an outage signs nobody out', () => {
       expect(await adminApi()).toBe(200);
     }
     // The status answer says what the API does, also without an admin password.
-    expect(await adminStatus()).toMatchObject({ authenticated: true, signedInAs: BOSS });
+    expect(await adminStatus()).toMatchObject({ authenticated: true, signedInAs: BOSS, signedInSlot: 0 });
   });
 
   it('does not hold a request up for long when the mail server does not answer', async () => {
@@ -207,6 +207,69 @@ describe('an outage signs nobody out', () => {
 
     rig.world.accounts.set('Bearer at-2', { name: BOSS });
     await providerLogin(jar, 0, BOSS, 'at-2');
+    expect(await adminApi()).toBe(200);
+  });
+
+  it('ends it when a refused token is not renewed in time', async () => {
+    await groupBoss();
+    rig.world.accounts.clear();
+    later(61_000);
+    expect(await adminApi()).toBe(200);
+    later(6 * 60_000);
+    jar.set('jmap_rt', 'made-up');
+    expect(await adminApi()).toBe(401);
+  });
+
+  it('does not give the time anew for a login of the same account that is no admin any more', async () => {
+    rig.world.accounts.set('Bearer at-1', { name: BOSS, superuser: true });
+    await rig.configure({});
+    await mailLogin(jar, 0, BOSS, 'Bearer at-1');
+    expect(await openDashboard()).toBe(200);
+    jar.set('jmap_rt', 'made-up');
+    const ended = jar.get('jmap_stalwart_ctx')!;
+    rig.world.accounts.clear();
+    rig.world.accounts.set('Bearer at-2', { name: BOSS });
+    await mailLogin(jar, 0, BOSS, 'Bearer at-2');
+    const plain = jar.get('jmap_stalwart_ctx')!;
+    const { GET } = await import('@/app/api/admin/session/route');
+
+    later(61_000);
+    expect(await (jar.set('jmap_stalwart_ctx', ended), adminApi())).toBe(200);
+    later(4 * 60_000);
+    jar.set('jmap_stalwart_ctx', plain);
+    expect(await (await GET(apiRequest('/api/admin/session'))).json()).toEqual({ open: false });
+    later(4 * 60_000);
+    jar.set('jmap_stalwart_ctx', ended);
+    expect(await adminApi()).toBe(401);
+  });
+
+  it('ends it when the check is held back by the limit on refused passwords for longer than that', async () => {
+    await superuserBoss();
+    rig.world.accounts.set(PASSWORD, { name: BOSS });
+    const { acquireStoredCredential } = await import('@/lib/stalwart/stored-credential-budget');
+    const refuseOthers = async (round: number) => {
+      for (let i = 0; i < 20; i++) (await acquireStoredCredential(basic(`other-${round}-${i}@example.org`, 'pw')))?.answered(401);
+    };
+
+    later(16 * 60_000);
+    await refuseOthers(1);
+    expect(await adminApi()).toBe(200);
+    later(16 * 60_000);
+    await refuseOthers(2);
+    expect(await adminApi()).toBe(401);
+  });
+
+  it('keeps it when the page renewed the token and the mail server is down for a moment', async () => {
+    await groupBoss();
+    rig.world.accounts.clear();
+    later(61_000);
+    expect(await adminApi()).toBe(200);
+
+    rig.world.accounts.set('Bearer at-2', { name: BOSS });
+    await providerLogin(jar, 0, BOSS, 'at-2');
+    rig.world.accounts.clear();
+    rig.world.mail = 'down';
+    later(6 * 60_000);
     expect(await adminApi()).toBe(200);
   });
 
@@ -313,5 +376,19 @@ describe('settings that would shut out the admin who changes them', () => {
     expect((await change({ allowCustomJmapEndpoint: true })).status).toBe(200);
     const after = await change({ appName: 'Mail' });
     expect(after).toMatchObject({ status: 401, body: { error: expect.stringContaining('admin any more') } });
+  });
+});
+
+describe('the mail proxy as the main server', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('makes nobody an admin by its superuser answer, only the listed accounts', async () => {
+    vi.stubEnv('LEGACY_PROXY_URL', 'http://proxy.internal:8080');
+    rig.world.accounts.set(PASSWORD, { name: BOSS, superuser: true });
+    await rig.configure({ jmapInternalServerUrl: 'http://proxy.internal:8080' });
+    await mailLogin(jar, 0, BOSS, PASSWORD);
+    expect(await openDashboard()).toBe(403);
+    await rig.configure({ jmapInternalServerUrl: 'http://proxy.internal:8080', ...LISTED });
+    expect(await openDashboard()).toBe(200);
   });
 });

@@ -61,6 +61,8 @@ export function getBannerInfo(
   method: InvitationMethod,
   userIsOrganizer: boolean,
   supportsCalendar: boolean,
+  /** The server puts a guest's answer into the event when the mail arrives (Stalwart). */
+  takesAnswersItself: boolean,
 ): string | null {
   if (!supportsCalendar) {
     return t('no_calendar');
@@ -72,7 +74,7 @@ export function getBannerInfo(
     case 'publish':
       return t('published_info');
     case 'reply':
-      return t(userIsOrganizer ? 'response_info_organizer' : 'response_info');
+      return t(userIsOrganizer && takesAnswersItself ? 'response_info_organizer' : 'response_info');
     case 'add':
       return t('update_info');
     case 'cancel':

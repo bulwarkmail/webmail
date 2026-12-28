@@ -1,5 +1,6 @@
 "use client";
 
+import { PANE_HEAD_CLASS, PANE_HEAD_TITLE_CLASS } from "@/components/ui/pane-head";
 import { useState, useMemo, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Check, X } from "@/components/icons";
@@ -107,8 +108,8 @@ export function ContactGroupForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col h-full">
-      <div data-window-top-row="" className="px-6 py-4 border-b border-border">
-        <h2 className="text-lg font-semibold">
+      <div data-window-top-row="" className={PANE_HEAD_CLASS}>
+        <h2 className={PANE_HEAD_TITLE_CLASS}>
           {isEditing ? t("groups.edit") : t("groups.create")}
         </h2>
       </div>

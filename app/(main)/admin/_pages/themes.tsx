@@ -201,7 +201,7 @@ export function ThemesPage() {
     <div>
       <AdminPageHeader
         title={nav.page('themes')}
-        description={nav.description('themes')}
+       
         actions={(
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
@@ -226,7 +226,7 @@ export function ThemesPage() {
 
       {place('upload', null, 'mb-6')}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection
           id="installed"
           title={nav.section('themes', 'installed')}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PANE_HEAD_CLASS, PANE_HEAD_TITLE_CLASS } from "@/components/ui/pane-head";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useId, type ReactNode } from "react";
 import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
@@ -698,16 +699,16 @@ export function TaskModal(props: TaskModalProps) {
       onKeyDown={handleKeyDown}
     >
       {/* Header */}
-      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-center gap-2 px-4 py-3 border-b border-border">
+      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className={PANE_HEAD_CLASS}>
         {closeFirst && close}
-        <h2 id={`${id}-heading`} className="min-w-0 flex-1 text-sm font-semibold">
+        <h2 id={`${id}-heading`} className={PANE_HEAD_TITLE_CLASS}>
           {isEdit ? t("tasks.edit") : t("tasks.create")}
         </h2>
         {!closeFirst && close}
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
         <TaskDetails form={form} />
         <TaskDates form={form} />
         <TaskOptions form={form} />
@@ -715,7 +716,7 @@ export function TaskModal(props: TaskModalProps) {
       </div>
 
       {/* Footer */}
-      <div data-toast-avoid="bottom" className={cn("px-4 py-3 border-t border-border", question && "hidden")}>
+      <div data-toast-avoid="bottom" className={cn("px-6 py-4 border-t border-border", question && "hidden")}>
         {scoped && <SeriesScopeField ref={seen.ref} item="task" value={scope} onChange={setScope} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>

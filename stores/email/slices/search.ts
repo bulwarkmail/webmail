@@ -11,7 +11,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { searchUnifiedEmails, advancedSearchUnifiedEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
-import { beginEmailListRequest, dropPageOnSearchEdit } from "@/stores/email/list-requests";
+import { beginFirstPage, dropPageOnSearchEdit } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { NO_SELECTION } from "@/stores/email/row-patches";
 import { LIST_HOOK_BUDGET_MS, prepareFetchedRows } from "@/stores/email/scheduled";
@@ -36,6 +36,8 @@ interface SearchRun {
   isCurrentSearch: () => boolean;
   /** The list still shows this search's results (it may be done). */
   stillShown: () => boolean;
+  /** The search is done with the list, or gave up. */
+  end: () => void;
 }
 
 /** Stops the search still running and starts this one's run. */
@@ -44,9 +46,9 @@ function beginSearchRun(searchAbortController: AbortController | null, get: Stor
     searchAbortController.abort();
   }
   const controller = new AbortController();
-  const isCurrentView = beginEmailListRequest(get);
+  const { isCurrentView, end } = beginFirstPage(get);
   return {
-    controller,
+    controller, end,
     isCurrentSearch: () => isCurrentView() && !controller.signal.aborted
       && get().searchAbortController === controller,
     stillShown: () => isCurrentView() && !controller.signal.aborted,
@@ -236,7 +238,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     })),
 
     searchEmails: async (client, typedQuery) => {
-      const { controller, isCurrentSearch, stillShown } = beginSearchRun(get().searchAbortController, get);
+      const { controller, isCurrentSearch, stillShown, end } = beginSearchRun(get().searchAbortController, get);
       // The rows on screen stay, dimmed, until the results land, as on a folder
       // switch, instead of being torn down for a skeleton and rebuilt a round
       // trip later. What the mail view renders from is written only once the
@@ -289,6 +291,8 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           searchQuery: typedQuery,
           ...(get().searchQuery !== typedQuery ? { isLoadingMore: false } : {}),
         });
+      } finally {
+        end();
       }
     },
 
@@ -296,7 +300,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const view = get();
       const { searchQuery: typedQuery, searchFilters: typedFilters, searchMailboxId, isUnifiedView, selectedKeyword } = view;
       const mailboxes = mailboxesInView(get());
-      const { controller, isCurrentSearch, stillShown } = beginSearchRun(view.searchAbortController, get);
+      const { controller, isCurrentSearch, stillShown, end } = beginSearchRun(view.searchAbortController, get);
       // See searchEmails: the rows stay, the loading state follows the request.
       set({ isLoadingMore: false, searchAbortController: controller });
       afterRequestDispatch(() => {
@@ -348,6 +352,8 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       } catch (error) {
         if (!isCurrentSearch()) return;
         set(failedSearch(get, error));
+      } finally {
+        end();
       }
     },
 

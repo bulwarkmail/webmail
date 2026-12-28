@@ -167,7 +167,7 @@ describe('the rule list', () => {
       id: 'x1', name: 'Hand made', enabled: true, matchType: 'all', conditions: [], actions: [], stopProcessing: false,
       origin: 'opaque', rawBlock: 'if true { keep; }',
     } as FilterRule]);
-    expect(screen.getByText('script_rule')).toBeInTheDocument();
+    expect(screen.getByText('action_types.keep')).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: 'Hand made' })).toBeNull();
     fireEvent.click(screen.getByText('Hand made'));
     expect(screen.getByTestId('filter-script-view')).toHaveTextContent('if true { keep; }');

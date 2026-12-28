@@ -14,6 +14,8 @@ import { logger, isJsonLogFormat } from "./lib/logger";
 import { installBodyBudget } from "./lib/security/request-body-budget";
 import { errorMessage } from "./lib/error-message";
 import { unsafeNodeVersion } from "./lib/node-version";
+import { envFlag, reportEnvSwitches } from "@/lib/env-flag";
+import { CONFIG_ENV_MAP } from "./lib/admin/types";
 
 const pkg = JSON.parse(
   readFileSync(`${process.cwd()}/package.json`, "utf-8")
@@ -54,9 +56,11 @@ async function loadAdmin(): Promise<void> {
   await initAdminPassword();
 }
 
+reportEnvSwitches(Object.values(CONFIG_ENV_MAP).flatMap((m) => (m.type === "boolean" && m.envVar ? [m.envVar] : [])));
+
 // SHARED_STORE_EXPORT=1 with REDIS_URL: write the store back into the data
 // dirs (the way back to one instance), then exit instead of serving.
-const exportOnly = shared && process.env.SHARED_STORE_EXPORT === "1";
+const exportOnly = shared && envFlag("SHARED_STORE_EXPORT") === true;
 
 async function exportAndExit(): Promise<never> {
   const store = getStore();
@@ -154,6 +158,10 @@ Promise.resolve()
     if (!shared) setLocalBootState("done");
   })
   .then(async () => {
+    const { resolveFaviconUpstream } = await import("./lib/favicon-upstream");
+    if (!resolveFaviconUpstream(process.env.FAVICON_UPSTREAM_URL)) {
+      logger.warn("FAVICON_UPSTREAM_URL is not usable, so messages show no sender icons. Set an http(s) address with {domain} after the host, such as https://icons.example.com/{domain}.ico");
+    }
     // Anonymous telemetry, off by default. Admins turn it on in the admin UI
     // or with BULWARK_TELEMETRY=on; BULWARK_TELEMETRY=off or an empty
     // collector URL keeps it from sending.

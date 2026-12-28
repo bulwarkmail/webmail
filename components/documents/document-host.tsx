@@ -1,5 +1,6 @@
 "use client";
 
+import { onFrameFocus } from "@/lib/frame-focus";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Loader2, X } from "@/components/icons";
@@ -45,12 +46,12 @@ function originOf(url: string): string | null {
 export function DocumentHost() {
   const documents = useOpenDocumentsStore((s) => s.documents);
   useQuietFrames("[data-document-frame] iframe");
-  // Signed out of, or removed: its documents go, in every layout. They were saved before.
+  // Signed out of, removed, or waiting for a new sign-in: its documents go, in every layout. They were saved before.
   const accounts = useAccountStore((s) => s.accounts);
   useEffect(() => {
     const { documents: open, question: asked, close } = useOpenDocumentsStore.getState();
     for (const { key, doc } of open) {
-      if (accounts.some((account) => account.id === doc.login)) continue;
+      if (accounts.some((account) => account.id === doc.login && !account.awaitingSignIn)) continue;
       if (asked?.key === key) asked.answer(false);
       close(key);
     }
@@ -157,16 +158,11 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
   useEffect(() => {
     if (!launch) return;
     const onMessage = (event: MessageEvent) => { linkRef.current?.receive(event); };
-    let check: ReturnType<typeof setTimeout> | undefined;
-    const onBlur = () => {
-      check = setTimeout(() => { if (document.activeElement === frameRef.current && !frameRef.current?.inert) linkRef.current?.noteFocus(); }, 0);
-    };
+    const stopFocus = onFrameFocus((frame) => { if (frame === frameRef.current && !frame.inert) linkRef.current?.noteFocus(); });
     window.addEventListener("message", onMessage);
-    window.addEventListener("blur", onBlur);
     return () => {
-      clearTimeout(check);
+      stopFocus();
       window.removeEventListener("message", onMessage);
-      window.removeEventListener("blur", onBlur);
     };
   }, [launch]);
 

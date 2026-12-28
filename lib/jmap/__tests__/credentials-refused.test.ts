@@ -14,13 +14,20 @@ function stubServer(): void {
   vi.stubGlobal('fetch', vi.fn(async (input: unknown) => (String(input).includes('/.well-known/jmap') ? answers.session() : answers.api())));
 }
 
-async function connectedBasic(): Promise<{ client: JMAPClient; refused: number[] }> {
+const connectedBasic = () => connected(new JMAPClient(SERVER, 'alice', 'secret'));
+/** Nothing can renew it, and the session isn't asked about it: its refusal has to last to count. */
+const connectedToken = () => connected(JMAPClient.withBearer(SERVER, 'pasted', 'alice'));
+
+async function connected(client: JMAPClient): Promise<{ client: JMAPClient; refused: number[]; doubts: unknown[] }> {
   answers = { session, api: echo };
-  const client = new JMAPClient(SERVER, 'alice', 'secret');
   await client.connect();
   const refused: number[] = [];
-  client.onCredentialsRefused((ms) => refused.push(ms));
-  return { client, refused };
+  const doubts: unknown[] = [];
+  client.onCredentialsRefused((ms, _header, inDoubt) => {
+    refused.push(ms);
+    if (inDoubt) doubts.push(inDoubt);
+  });
+  return { client, refused, doubts };
 }
 
 beforeEach(() => {
@@ -51,22 +58,23 @@ describe('a password login', () => {
     client.disconnect();
   });
 
-  it('doesn\'t count when the session URL gives a 500: that says nothing about the password', async () => {
-    const { client, refused } = await connectedBasic();
+  it('only stops in doubt when the session URL gives a 500: that says nothing about the password', async () => {
+    const { client, doubts } = await connectedBasic();
     answers = { api: problem, session: () => new Response('oops', { status: 500 }) };
     await client.ping().catch(() => {});
-    expect(refused).toEqual([]);
+    // The app waits and asks again: nobody is signed out for it.
+    expect(doubts).toEqual([{ retryAfterMs: undefined }]);
     client.disconnect();
   });
 
-  it('doesn\'t count when the network breaks on the way', async () => {
-    const { client, refused } = await connectedBasic();
+  it('only stops in doubt when the network breaks on the way', async () => {
+    const { client, doubts } = await connectedBasic();
     vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
       if (String(input).includes('/.well-known/jmap')) throw new TypeError('Failed to fetch');
       return problem();
     }));
     await client.ping().catch(() => {});
-    expect(refused).toEqual([]);
+    expect(doubts).toEqual([{ retryAfterMs: undefined }]);
     client.disconnect();
   });
 
@@ -96,30 +104,9 @@ describe('a password login', () => {
     await expect(client.connect()).rejects.toThrow('Invalid username or password');
     expect(refused).toHaveLength(1);
   });
-
-  it('measures from the first refusal, and a good answer starts it over', async () => {
-    const { client, refused } = await connectedBasic();
-    const now = vi.spyOn(Date, 'now');
-    now.mockReturnValue(1_000_000);
-    answers = { api: problem, session: problem };
-    await client.ping().catch(() => {});
-    now.mockReturnValue(1_090_000);
-    await client.ping().catch(() => {});
-    expect(refused).toEqual([0, 90_000]);
-
-    // After the hold of the second refusal (two minutes).
-    answers = { api: echo, session };
-    now.mockReturnValue(1_300_000);
-    await client.ping();
-    answers = { api: problem, session: problem };
-    now.mockReturnValue(1_400_000);
-    await client.ping().catch(() => {});
-    expect(refused).toEqual([0, 90_000, 0]);
-    client.disconnect();
-  });
 });
 
-describe('after a refusal (#1966)', () => {
+describe('after a refusal that has to last to count (#1966)', () => {
   // The issue's tab: the push stream fell back to polling every 3 s, and each
   // refused poll was followed by a session request. Stalwart bans an address
   // after 30 failed logins.
@@ -147,7 +134,7 @@ describe('after a refusal (#1966)', () => {
   }
 
   it('sends nothing for a minute, then one try that confirms it and signs out', async () => {
-    const { client, refused } = await connectedBasic();
+    const { client, refused } = await connectedToken();
     client.onCredentialsRefused((ms) => {
       refused.push(ms);
       // What the auth store does once the refusal lasted a minute.
@@ -165,7 +152,7 @@ describe('after a refusal (#1966)', () => {
 
   it('fails the requests in between without sending them', async () => {
     const { client } = await connectedBasic();
-    answers = { api: problem, session: problem };
+    answers = { api: problem, session };
     await client.ping().catch(() => {});
     sent = [];
 
@@ -178,7 +165,7 @@ describe('after a refusal (#1966)', () => {
 
   it('goes on as before when the login is accepted again after the minute', async () => {
     const { client, refused } = await connectedBasic();
-    answers = { api: problem, session: problem };
+    answers = { api: problem, session };
     await client.ping().catch(() => {});
     answers = { api: echo, session };
 
@@ -208,43 +195,38 @@ describe('after a refusal (#1966)', () => {
     }));
   }
 
-  it('signs out in WebKit too, where the redirected session request goes without the password', async () => {
+  it('stops in WebKit too, where the redirected session request goes without the password', async () => {
     const { client, refused } = await connectedBasic();
-    client.onCredentialsRefused((ms) => {
-      refused.push(ms);
-      if (ms >= 60_000) client.disconnect();
-    });
     sent = [];
     stubWebKit(problem);
 
     await pollFor(5 * 60_000, client);
 
-    expect(refused).toHaveLength(2);
-    expect(refused[1]).toBeGreaterThanOrEqual(60_000);
-    expect(sent.length).toBeLessThanOrEqual(6);
+    expect(refused).toHaveLength(1);
+    expect(sent).toHaveLength(3);
   });
 
-  it('waits when the request sent again after the redirect gets 429', async () => {
+  it('stops when the request sent again after the redirect gets 429', async () => {
     const { client } = await connectedBasic();
     stubWebKit(() => new Response('', { status: 429 }));
     await client.ping().catch(() => {});
     sent = [];
 
-    await expect(client.ping()).rejects.toMatchObject({ name: 'RateLimitError' });
+    await expect(client.ping()).rejects.toMatchObject({ name: 'CredentialsRefusedError' });
     await vi.advanceTimersByTimeAsync(59_000);
-    await expect(client.ping()).rejects.toMatchObject({ name: 'RateLimitError' });
+    await expect(client.ping()).rejects.toMatchObject({ name: 'CredentialsRefusedError' });
     expect(sent).toEqual([]);
     client.disconnect();
   });
 
   it('asks less and less often in a window that doesn\'t sign out', async () => {
-    const { client } = await connectedBasic();
+    const { client } = await connectedToken();
     sent = [];
     answers = { api: problem, session: problem };
 
     await pollFor(60 * 60_000, client);
 
-    // Tries at 0, 1, 3, 7, 15, 30 and 45 minutes, two requests each.
+    // Tries at 0, 1, 3, 7, 15, 30 and 45 minutes, one request each.
     expect(sent.length).toBeLessThan(30);
     client.disconnect();
   });
@@ -272,6 +254,27 @@ describe('a token login', () => {
     const { client, refused } = bearer(null);
     await expect(client.connect()).rejects.toThrow();
     expect(refused).toEqual([]);
+  });
+
+  it('measures from the first refusal, and a good answer starts it over', async () => {
+    const { client, refused } = await connectedToken();
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(1_000_000);
+    answers = { api: problem, session: problem };
+    await client.ping().catch(() => {});
+    now.mockReturnValue(1_090_000);
+    await client.ping().catch(() => {});
+    expect(refused).toEqual([0, 90_000]);
+
+    // After the hold of the second refusal (two minutes).
+    answers = { api: echo, session };
+    now.mockReturnValue(1_300_000);
+    await client.ping();
+    answers = { api: problem, session: problem };
+    now.mockReturnValue(1_400_000);
+    await client.ping().catch(() => {});
+    expect(refused).toEqual([0, 90_000, 0]);
+    client.disconnect();
   });
 
   it('counts for a pasted token, which nothing can renew', async () => {

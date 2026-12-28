@@ -12,7 +12,7 @@ import type { FilesShell } from "./use-files-shell";
 
 /** Moving between folders, new folders, and uploads with their conflicts and reports. */
 export function useFilesUploads(shell: FilesShell) {
-  const { client, createDirectory, isEmbedded, navigate, navigateByPath, t, tPc, uploadFiles, uploadFolder } = shell;
+  const { client, createDirectory, isEmbedded, navigate, navigateByPath, setChoosingLogin, t, tPc, uploadFiles, uploadFolder } = shell;
   const handleNavigate = useCallback((path: string, resourceId?: string | null) => {
     // Pro shell only: the Account breadcrumb segment signals "go to this
     // account's filesystem root" via a sentinel, distinguishing it from a
@@ -22,6 +22,7 @@ export function useFilesUploads(shell: FilesShell) {
       return;
     }
     if (isEmbedded && path === '/' && resourceId === undefined) {
+      setChoosingLogin(true);
       useFileStore.getState().clearClient();
       return;
     }
@@ -32,7 +33,7 @@ export function useFilesUploads(shell: FilesShell) {
       // Path-based navigation (breadcrumbs, favorites, recent files)
       navigateByPath(path);
     }
-  }, [navigate, navigateByPath, isEmbedded]);
+  }, [navigate, navigateByPath, isEmbedded, setChoosingLogin]);
 
   // What the server said went wrong, as the second line under an action's
   // own error message; undefined when it said nothing specific.

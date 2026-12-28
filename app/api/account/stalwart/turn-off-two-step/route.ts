@@ -3,36 +3,23 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { logger } from '@/lib/logger';
 import { configManager } from '@/lib/admin/config-manager';
-import { resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
-import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { isSlotAccount } from '@/lib/stalwart/slot-account';
 import { postJmapToServer } from '@/lib/stalwart/server-jmap';
 import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { stalwartSecurityLogin } from '@/lib/auth/stalwart-password-login';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 import { loginClientAddress } from '@/lib/auth/client-address';
-import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
-import { withoutTrailingSlashes } from '@/lib/http-url';
 import { internalServerError, invalidJsonBody, jsonError, notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { noStore } from '@/lib/api/no-store';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-
-/** Whether the account the page means is the one signed in to the slot: another tab may have given the slot away. */
-function isSlotAccount(
-  creds: { serverUrl: string; username: string; accountName: string },
-  serverUrl: string,
-  username: string,
-): boolean {
-  const server = resolveTrustedJmapUrl(serverUrl, configuredJmapServerUrl(), configuredJmapServers()) ?? serverUrl;
-  const name = username.toLowerCase();
-  return withoutTrailingSlashes(server) === withoutTrailingSlashes(creds.serverUrl)
-    && (name === creds.username.toLowerCase() || name === creds.accountName.toLowerCase());
-}
 
 /**
  * POST /api/account/stalwart/turn-off-two-step
@@ -68,31 +55,37 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const password = text(body.password);
     const code = text(body.code).trim();
     if (!accountId || !password || !code) return jsonError('Missing required parameters', 400);
-    if (!isSlotAccount(creds, text(body.serverUrl), text(body.username))) return jsonError('slot_of_other_account', 409);
+    if (!isSlotAccount(creds, { serverUrl: text(body.serverUrl), username: text(body.username) })) return jsonError('slot_of_other_account', 409);
 
     const extraAccount = await checkExtraAccountSignIn(request, creds.serverUrl, creds.accountName, { withGrant: true });
     if (!extraAccount.ok) return extraAccount.response;
 
     // Wrong passwords count against this server's address upstream, as at the sign-in.
     const clientIp = loginClientAddress(request, creds.serverUrl);
-    const refund = await reserveLoginAttempt(clientIp);
-    if (!refund) {
-      return NextResponse.json(
-        { error: 'too_many_attempts' },
-        { status: 429, headers: { 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) } },
-      );
+    const attempt = await reserveLoginAttempt(clientIp);
+    if (!attempt) {
+      return tooManyAttempts();
     }
-    const login = await stalwartSecurityLogin({
-      serverUrl: creds.serverUrl,
-      username: creds.accountName,
-      password,
-      totp: code,
-      trusted: creds.trusted,
-      clientIp,
-      extraHeaders: extraAccount.headers,
-    });
-    if (login.ok || login.error !== 'invalid_credentials') await refund();
+    let login: Awaited<ReturnType<typeof stalwartSecurityLogin>>;
+    try {
+      login = await stalwartSecurityLogin({
+        serverUrl: creds.serverUrl,
+        username: creds.accountName,
+        password,
+        totp: code,
+        trusted: creds.trusted,
+        clientIp,
+        extraHeaders: extraAccount.headers,
+      });
+    } catch (error) {
+      // A thrown error or outage says nothing about the password.
+      await attempt.refund();
+      throw error;
+    }
+    if (!login.ok && login.error === 'invalid_credentials') await attempt.fail();
+    else await attempt.refund();
     if (!login.ok) {
+      if (login.status === 429) return tooManyAttempts(login.retryAfter ?? null);
       return login.error === 'invalid_credentials' ? jsonError('invalid_credentials', 401) : jsonError('login_failed', 502);
     }
 

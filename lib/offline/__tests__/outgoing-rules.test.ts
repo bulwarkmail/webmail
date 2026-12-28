@@ -12,6 +12,7 @@ import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import type { JMAPClient } from '@/lib/jmap/client';
 import type { SendItem } from '@/lib/store/outbox/items';
 import { startOfflineMode, stricterNow, wipeEverything } from '../offline-mode';
+import { getOutboxHooks } from '../outbox-hooks';
 import { flushQueue } from '../flush';
 import { queueSend, readQueue } from '../queue';
 import { writeEnabled } from '../state';
@@ -157,6 +158,33 @@ describe('mail that waited offline', () => {
     const [entry] = (await readQueue('acc')).outbox;
     expect(stricterNow(entry)).toBe(false);
     setPolicy(rule());
+    expect(stricterNow(entry)).toBe(true);
+  });
+
+  it('signed or encrypted with a label is held once a label is gone or needs encryption', async () => {
+    const labels = (list: unknown[]) => ({ labels: { list, defaultId: '', required: false, extraHeader: '' } });
+    setPolicy(labels([LABEL]));
+    stop = startOfflineMode();
+    const raw = new Blob(['From: Alice <alice@example.org>\r\nTo: bob@example.org\r\nSIO-Label: marking="C"\r\n\r\nx']);
+    await getOutboxHooks()!.queueRaw(client() as never, raw, { identityId: 'i1' });
+    const [entry] = (await readQueue('acc')).outbox;
+    setPolicy(labels([LABEL, { ...LABEL, id: 'other', marking: 'I' }]));
+    expect(stricterNow(entry)).toBe(false);
+    setPolicy(labels([{ ...LABEL, requireEncryption: true }]));
+    expect(stricterNow(entry)).toBe(true);
+  });
+
+  it('asks for the label rules of the address it is sent from', async () => {
+    const required = { labels: { list: [LABEL], defaultId: '', required: true, extraHeader: '' } };
+    const scoped = () => usePolicyStore.setState({
+      subject: { email: 'alice@example.org', groups: ['team@example.org'] },
+      rawPolicy: { scopes: [{ id: 's', label: 'Team', match: { groups: ['team@example.org'] }, policy: {} }] } as never,
+      resolveFor: (() => ({ ...usePolicyStore.getState().policy, organisation: { ...DEFAULT_ORGANISATION_POLICY, ...required } })) as never,
+    });
+    const item: SendItem = { kind: 'email', args: [TO_BOB, 'Offer', 'Hello', undefined, undefined, 'i2', 'team@example.org'] };
+    await queueSend('acc', { subject: 'Offer', to: TO_BOB }, item, { labelRequired: false, hasLabel: false, guards: [] });
+    const [entry] = (await readQueue('acc')).outbox;
+    scoped();
     expect(stricterNow(entry)).toBe(true);
   });
 });

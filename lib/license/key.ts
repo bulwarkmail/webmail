@@ -323,7 +323,7 @@ export function daysLeft(license: License, now: number = Date.now()): number {
 }
 
 /** Whether the licence covers `host` (a host name, a port is ignored). A licence without hosts covers any. */
-export function licenseCoversHost(license: License, host: string | null | undefined): boolean {
+export function licenseCoversHost(license: Pick<License, 'hosts'>, host: string | null | undefined): boolean {
   if (license.hosts.length === 0) return true;
   if (!host) return true; // nothing to compare with
   const name = host.trim().toLowerCase().replace(/:\d+$/, '');

@@ -31,16 +31,13 @@ import {
   Square, PanelLeftClose, PanelLeftOpen, Calendar, Users, PenSquare,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { SIDEBAR_CHEVRON_SLOT, SIDEBAR_HEADING, SIDEBAR_HEADING_FIRST, SIDEBAR_ROW_BASE, SIDEBAR_ROW_INSET, SIDEBAR_ROW_STYLE, sidebarRowPad } from "@/components/layout/sidebar/sidebar-look";
 import { ServerMarkup } from "./server-markup";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { Bar, Block, Circle, SkeletonRegion, repeat, textWidth } from "./kit";
 import { AppShellSkeleton, type PageSkeletonProps } from "./shell";
 import { PhoneActionsSkeleton } from "./toolbar-skeleton";
 import { SIDEBAR_SHAPE_ROWS } from "@/lib/boot-skeleton/hints";
-
-/** Folder row indent: the row's own start padding and the expand chevron's slot (sidebar.tsx). */
-export const FOLDER_ROW_PX_BASE = 8;
-export const FOLDER_CHEVRON_SLOT = 20;
 
 /**
  * One line of placeholder text that is exactly as tall as a line of the real
@@ -58,8 +55,8 @@ function TextLine({ className, w, bar = "h-3" }: { className?: string; w: string
 // --- Sidebar -----------------------------------------------------------------
 
 /**
- * Folder rows as SidebarRow draws them (sidebar.tsx): text-sm, the density's
- * block padding, a 2px leading stripe, the chevron slot and a 16px icon.
+ * Folder rows as SidebarRow draws them (sidebar-look.ts): the density's
+ * block padding, the chevron slot and a 16px icon.
  * Under Mountain View the rows are 32px pills with 20px icons, as
  * globals.css makes the real ones.
  */
@@ -72,12 +69,12 @@ export function FolderRowsSkeleton({ count = 7 }: { count?: number }) {
           data-folder-row=""
           data-depth={0}
           className={cn(
-            "w-full flex items-center tap:min-h-[44px] text-sm pe-2 border-s-2 border-transparent",
-            "mv:min-h-[var(--mv-nav-row-h)] mv:me-3 mv:pe-4 mv:border-s-0",
+            SIDEBAR_ROW_BASE, SIDEBAR_ROW_INSET,
+            "mv:min-h-[var(--mv-nav-row-h)] mv:me-3 mv:pe-4",
           )}
-          style={{ paddingBlock: "var(--density-sidebar-py)" }}
+          style={SIDEBAR_ROW_STYLE}
         >
-          <span className="flex-shrink-0 desk:max-lg:hidden" style={{ width: FOLDER_ROW_PX_BASE + FOLDER_CHEVRON_SLOT }} />
+          <span className="flex-shrink-0 desk:max-lg:hidden" style={{ width: sidebarRowPad(0) + SIDEBAR_CHEVRON_SLOT }} />
           <span className="flex items-center gap-2 mv:gap-[18px] min-w-0 flex-1 desk:max-lg:justify-center">
             <span className="flex items-center justify-center flex-shrink-0 w-4 h-4 mv:w-5 mv:h-5">
               <Block className="w-full h-full rounded" />
@@ -93,10 +90,10 @@ export function FolderRowsSkeleton({ count = 7 }: { count?: number }) {
 /** The "Folders" section header (SidebarSectionHeader, first). */
 function FolderSectionHeaderSkeleton({ className }: { className?: string }) {
   return (
-    <div aria-hidden="true" className={cn("w-full flex items-center pb-1 px-3 pt-3", className)}>
-      <span className="flex flex-1 min-w-0 items-center">
+    <div aria-hidden="true" className={cn(SIDEBAR_HEADING, SIDEBAR_HEADING_FIRST, "px-2", className)}>
+      <span className="flex flex-1 min-w-0 min-h-5 items-center">
         <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-        <TextLine className="ms-1.5 text-sm font-semibold w-16" w="100%" />
+        <TextLine className="ms-1.5 text-xs font-semibold w-16" w="100%" />
       </span>
       <span className="-my-0.5 h-6 w-6 grid place-items-center text-muted-foreground/70">
         <Settings className="w-3.5 h-3.5" />

@@ -353,18 +353,27 @@ describe('POST /api/admin/license', () => {
     });
 
     it('passes on the licence server\'s refusal as a 502, without the code in the log', async () => {
-      answer = () => ({ status: 404, json: { error: 'The code BW-0000-0000-0000 is not known or was already used.' } });
+      answer = () => ({ status: 429, json: { error: 'Too many tries for BW-0000-0000-0000.' } });
       const result = await post({ action: 'activate', code: 'BW-0000-0000-0000' });
-      expect(result).toEqual({ status: 502, body: { error: 'The code [code] is not known or was already used.' } });
+      expect(result).toEqual({ status: 502, body: { error: 'Too many tries for [code].' } });
       expect(audits).toEqual([{
         action: 'license.activate',
-        detail: { ok: false, error: 'The code [code] is not known or was already used.', status: 404 },
+        detail: { ok: false, error: 'Too many tries for [code].', status: 429 },
       }]);
     });
 
-    it('answers 502 when the licence server cannot be reached', async () => {
+    it('says a code is wrong, used up or expired when the licence server does not take it', async () => {
+      answer = () => ({ status: 404, json: { error: 'This code is not known or was already used.' } });
+      const result = await post({ action: 'activate', code: 'BW-0000-0000-0000' });
+      expect(result.status).toBe(502);
+      expect(result.body.error).toMatch(/wrong, used up or expired/);
+    });
+
+    it('says when the licence server cannot be reached', async () => {
       answer = () => new Error('fetch failed');
-      expect(await post({ action: 'activate', code: 'BW-ABCD-EFGH-JKLM' })).toEqual({ status: 502, body: { error: 'fetch failed' } });
+      const result = await post({ action: 'activate', code: 'BW-ABCD-EFGH-JKLM' });
+      expect(result.status).toBe(502);
+      expect(result.body.error).toMatch(/could not be reached.*Try again later.*fetch failed/);
     });
 
     it('answers 400 when what the licence server sent does not verify', async () => {
@@ -534,5 +543,88 @@ describe('POST /api/admin/license', () => {
       expect(await post({ action: 'support', ...form })).toEqual({ status: 502, body: { error: 'Too many requests today.' } });
       expect(audits[0].detail).toMatchObject({ ok: false, reference: null, status: 429 });
     });
+  });
+});
+
+describe('POST /api/admin/license: the admin says yes first', () => {
+  const OTHER = 'lic_Zyxwvu9876543210';
+
+  it('asks before a licence with another id takes the installed one\'s place, not before a renewal', async () => {
+    const before = await install();
+    const other = license({ id: OTHER, customer: 'Somebody Else' });
+    const asked = await post({ action: 'install', license: other });
+    expect(asked.body.confirm).toMatchObject({ license: { id: OTHER, customer: 'Somebody Else' }, current: { id: 'lic_Abcdef0123456789' }, replaces: true });
+    expect(stateFile().license).toBe(before.trim());
+
+    const renewed = license({ customer: 'Renewed' });
+    expect((await post({ action: 'install', license: renewed })).body.confirm).toBeUndefined();
+    expect((await post({ action: 'install', license: other, confirm: OTHER })).body.confirm).toBeUndefined();
+    expect(stateFile().license).toBe(other.trim());
+  });
+
+  it.each(['link', 'mail'])('asks before a first licence that comes through a %s', async (via) => {
+    const asked = await post({ action: 'install', license: license(), via });
+    expect(asked.body.confirm).toMatchObject({ replaces: false, current: null });
+    expect((await get()).body.license).toBeNull();
+  });
+
+  /** A licence server that can show whose licence a code is for. */
+  const previewing = (text: string, shown: Record<string, unknown> = {}) => (url: string, body: Record<string, unknown>) => {
+    if (!url.endsWith('/v1/activate')) return { json: {} };
+    const payload = JSON.parse(Buffer.from(text.split('.')[2], 'base64url').toString('utf8')) as License;
+    const { id, customer, plan, hosts, validUntil } = payload;
+    return { json: body.preview ? { preview: { id, customer, plan, hosts, validUntil, ...shown } } : { license: text } };
+  };
+  const yes = { action: 'activate', code: 'BW-ABCD-EFGH-JKLM', via: 'link', confirm: 'lic_Abcdef0123456789', shown: { customer: 'Example GmbH', hosts: ['mail.example.org'] } };
+  const activations = () => calls.filter((c) => c.url.endsWith('/v1/activate')).map((c) => c.body.preview);
+
+  it('uses the code up only after the yes', async () => {
+    const text = license();
+    answer = previewing(text);
+    const asked = await post({ action: 'activate', code: 'BW-ABCD-EFGH-JKLM', via: 'link' });
+    expect(asked.body.confirm).toMatchObject({ license: { customer: 'Example GmbH', hosts: ['mail.example.org'] }, hostCovered: true });
+    expect(asked.body.license).toBeUndefined();
+    expect(activations()).toEqual([true]);
+
+    calls.length = 0;
+    expect((await post(yes)).body).toMatchObject({ ok: true });
+    expect(activations()).toEqual([true, undefined]);
+    expect(stateFile().license).toBe(text.trim());
+  });
+
+  it.each([
+    ['id', { id: 'lic_Zyxwvu9876543210' }],
+    ['customer', { customer: 'Somebody Else' }],
+    ['hosts', { hosts: ['other.example.org'] }],
+  ])('does not install a licence whose %s is not the one shown', async (_field, other) => {
+    // The look matches what was shown; the licence that then arrives does not.
+    answer = previewing(license(other));
+    const look = answer;
+    answer = (url, body) => (body.preview ? previewing(license())(url, body) : look(url, body));
+    const result = await post(yes);
+    expect(result.status).toBe(502);
+    expect(result.body.error).toMatch(/another licence than the one it showed.*nothing was installed/i);
+    expect((await get()).body.license).toBeNull();
+  });
+
+  it('keeps the code when what it is for changed since the admin looked', async () => {
+    answer = previewing(license(), { customer: 'Somebody Else' });
+    const result = await post(yes);
+    expect(result.body.error).toMatch(/not the one you were shown/);
+    expect(activations()).toEqual([true]);
+  });
+
+  it('hands the licence to the page when the licence server used the code up', async () => {
+    const text = license();
+    answer = () => ({ json: { license: text } });
+    const asked = await post({ action: 'activate', code: 'BW-ABCD-EFGH-JKLM', via: 'link' });
+    expect(asked.body).toMatchObject({ license: text, confirm: { license: { id: 'lic_Abcdef0123456789' } } });
+    expect((await get()).body.license).toBeNull();
+    expect(calls).toHaveLength(1);
+
+    // The yes installs that text, without asking the licence server for the used code again.
+    expect((await post({ action: 'install', license: asked.body.license, confirm: 'lic_Abcdef0123456789' })).body).toMatchObject({ ok: true });
+    expect(activations()).toEqual([true]);
+    expect((await get()).body.license).toMatchObject({ id: 'lic_Abcdef0123456789' });
   });
 });

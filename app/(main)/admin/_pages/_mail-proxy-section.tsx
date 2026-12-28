@@ -82,6 +82,7 @@ export function MailProxySection({ onServerChanged }: { /** The sign-in server a
           <MailServerEditor
             route={ROUTE}
             initial={editing === 'new' ? undefined : editing}
+            invitationSenders={overview.invitationSenders}
             others={servers.filter((s) => editing === 'new' || s.id !== editing.id)}
             onCancel={() => setEditing(null)}
             onSaved={async () => {

@@ -191,14 +191,16 @@ export function fitEmailBodyWidth(doc: Document, options: FitOptions = {}): numb
   // covers the body's own padding) doesn't add that padding a second time on
   // every pass and creep wider - which scales the mail down further than it
   // needs to be and leaves a gap down the side.
-  body.style.boxSizing = 'border-box';
+  // Important, as are the width and the transform below: a page that holds
+  // parts of the app's own locks them against the mail's styles.
+  body.style.setProperty('box-sizing', 'border-box', 'important');
 
   // Widening the body to its content width can reveal more width: percentage-
   // sized children re-lay out against the new containing block, and a table
   // with `width: 100%` next to a fixed-width sibling grows with it. Settle over
   // a couple of passes rather than scaling against a stale measurement.
   for (let pass = 0; pass < 3; pass++) {
-    body.style.width = `${content}px`;
+    body.style.setProperty('width', `${content}px`, 'important');
     const grown = measureContentWidth(doc);
     if (grown <= content + 1) break;
     content = grown;
@@ -214,6 +216,6 @@ export function fitEmailBodyWidth(doc: Document, options: FitOptions = {}): numb
   // edge the reader's eye starts from.
   const rtl = doc.defaultView?.getComputedStyle(body)?.direction === 'rtl';
   body.style.transformOrigin = rtl ? 'top right' : 'top left';
-  body.style.transform = `scale(${scale})`;
+  body.style.setProperty('transform', `scale(${scale})`, 'important');
   return scale;
 }

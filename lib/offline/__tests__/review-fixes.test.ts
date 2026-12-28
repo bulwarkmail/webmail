@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CredentialsRefusedError } from '@/lib/jmap/core/errors';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -408,6 +409,7 @@ describe('a send the server couldn\'t take right now', () => {
   it.each([
     ['a rate limit', Object.assign(new Error('Rate limited by server'), { name: 'RateLimitError' })],
     ['a login that needs renewing', new Error('Request failed: 401 - ')],
+    ['a login whose password the server refused', new CredentialsRefusedError()],
     ['a store that went away', Object.assign(new Error('gone'), { name: 'StoreOwnerGoneError' })],
     ['a connection lost before the send started', Object.assign(new Error('upload failed'), { name: 'SendNotStartedError' })],
     ['a full disk', Object.assign(new Error('full'), { name: 'QuotaExceededError' })],
