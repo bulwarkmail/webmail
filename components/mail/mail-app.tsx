@@ -2081,11 +2081,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
       // Mountain View shows the message inside its conversation: fetch that
       // alongside the message, so the two appear together. (#1223)
-      // A thread the list counts as one message has no conversation to fetch
-      // (the counts come with the page, across folders, drafts included): the
-      // open is one request instead of two.
+      // On phones the inbox can still count one message after a reply was
+      // saved. Check the thread on open, as the single-message reader does.
+      // Desktop keeps its one-request shortcut for single messages.
       const conversationPrefetch = readerConversationView && listEmail?.id && listEmail.threadId
-        ? (emailStore.getState().threadEmailCounts.get(threadKeyFor(listEmail as Email)) === 1
+        ? (!isMobile && emailStore.getState().threadEmailCounts.get(threadKeyFor(listEmail as Email)) === 1
           ? Promise.resolve(null)
           : loadMvConversation(listEmail as Email, client))
         : null;
