@@ -112,22 +112,36 @@ function readParticipants(given: Participants, organizer: string | null, source:
   return changed ? participants : given;
 }
 
+/** What says who somebody is, as a member of a participant or a pointer into one. */
+const OWNER_IDENTITY = /^(?:name|calendarAddress|email|sendTo)(?:\/|$)/;
+
 /**
  * A file's changes to single dates, with the mark of an owner on nobody but the
  * series' own owners, and without another organizer: a date has those of its
- * series.
+ * series, with their address and name.
  */
 function withoutStrangeOwners(overrides: Overrides, series: Participants, organizer: string | null): Overrides {
   const ownerIds = new Set(Object.keys(series).filter((id) => series[id].roles?.owner));
   const owners = organizer ? [organizer] : [...ownerIds].map((id) => normalizedParticipantEmail(series[id])).filter((email) => email !== null);
+  const emailOf = (value: unknown) => value && typeof value === 'object' ? normalizedParticipantEmail(value as CalendarParticipant) : null;
+  const ownerIdOf = (id: string, value: unknown) => {
+    const email = emailOf(value);
+    return email ? [...ownerIds].find((owner) => normalizedParticipantEmail(series[owner]) === email) : ownerIds.has(id) ? id : undefined;
+  };
+  // An owner is called and reached as in the series.
   const person = (id: string, value: unknown): unknown => {
     if (!value || typeof value !== 'object') return value;
     const p = value as CalendarParticipant;
-    return (normalizedParticipantEmail(p) ? participantMatchesEmail(p, owners) : ownerIds.has(id)) ? p : withoutMark(p);
+    const ownerId = ownerIdOf(id, p);
+    if (ownerId === undefined) return participantMatchesEmail(p, owners) ? p : withoutMark(p);
+    const rest = Object.fromEntries(Object.entries(p).filter(([name]) => !OWNER_IDENTITY.test(name)));
+    return { ...rest, ...Object.fromEntries(Object.entries(series[ownerId]).filter(([name]) => OWNER_IDENTITY.test(name))) };
   };
+  // Under an owner's id, somebody else would get the owner's roles from the series.
+  const idOf = (id: string, p: unknown) => ownerIds.has(id) && emailOf(p) && ownerIdOf(id, p) === undefined ? `${id}-other` : id;
   const entryOf = (entry: Record<string, unknown>) => Object.fromEntries(Object.entries(entry).flatMap(([key, value]): [string, unknown][] => {
     if (key === 'participants' && value && typeof value === 'object') {
-      return [[key, Object.fromEntries(Object.entries(value).map(([id, p]) => [id, person(id, p)]))]];
+      return [[key, Object.fromEntries(Object.entries(value).map(([id, p]) => [idOf(id, p), person(id, p)]))]];
     }
     if (key === 'organizerCalendarAddress') return addressOf(value) === organizer ? [[key, value]] : [];
     // What named the organizer before (RFC 8984).
@@ -135,8 +149,8 @@ function withoutStrangeOwners(overrides: Overrides, series: Participants, organi
     const [, token, member] = /^participants\/([^/]+)(?:\/(.+))?$/.exec(key) ?? [];
     if (token === undefined) return [[key, value]];
     const id = pointerTokenValue(token);
-    if (member === undefined) return [[key, person(id, value)]];
-    if (ownerIds.has(id)) return [[key, value]];
+    if (member === undefined) return [[idOf(id, value) === id ? key : `participants/${token}-other`, person(id, value)]];
+    if (ownerIds.has(id)) return OWNER_IDENTITY.test(member) ? [] : [[key, value]];
     if (member === 'isOwner' || member === 'roles/owner') return [];
     if (member !== 'roles') return [[key, value]];
     const { roles } = withoutMark({ roles: value as RoleFields['roles'] });

@@ -7,7 +7,7 @@ import { eventToICS } from '@/lib/calendar-ics-export';
 import { getInvitationMethod } from '@/lib/calendar-invitation';
 import { formatEventSummary } from '@/lib/calendar-invitation-schedule';
 import { buildParticipantMap, participantsAskedAgain, getParticipantList, isOrganizer } from '@/lib/calendar-participants';
-import { writeParticipantRoles } from '@/lib/calendar-participant-roles';
+import { isMarkedOwner, ownsEventOnServer, writeParticipantRoles } from '@/lib/calendar-participant-roles';
 import { attendeeOf } from '@/lib/calendar-rsvp';
 import { eventToView } from '@/lib/plugin-projection';
 import { applyOverridePatch } from '@/lib/recurrence-instances';
@@ -426,6 +426,37 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
       const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
       expect(isOrganizer(date, GUEST)).toBe(false);
       expect(JSON.stringify(read.recurrenceOverrides)).not.toMatch(/owner/i);
+    });
+
+    it.each([
+      ['a pointer to calendarAddress', { 'participants/boss/calendarAddress': `mailto:${GUEST[0]}` }],
+      ['a pointer to email', { 'participants/boss/email': GUEST[0] }],
+      ['a pointer to sendTo', { 'participants/boss/sendTo/imip': `mailto:${GUEST[0]}` }],
+      ['a whole map', { participants: { boss: person(GUEST[0]) } }],
+      ['a whole participant', { 'participants/boss': person(GUEST[0], { name: 'Boss' }) }],
+      ['a whole map next to the organizer', { participants: { boss: person(GUEST[0]), real: person('boss@ext.test', { roles: { owner: true } }) } }],
+    ])("doesn't become the organizer under their id, by %s", (_form, entry) => {
+      const boss = person('boss@ext.test', { roles: { owner: true }, isOwner: true });
+      const read = normalizeCalendarEventLike(event({ boss, guest: person(GUEST[0]) }, { ...organizer, recurrenceOverrides: { [DATE]: { title: 'Other', ...entry } } }), 'file');
+      const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
+      expect(date.title).toBe('Other');
+      expect(isOrganizer(date, GUEST)).toBe(false);
+      expect(ownsEventOnServer(date, GUEST) && Object.values(date.participants ?? {}).some(isMarkedOwner)).toBe(false);
+    });
+
+    it.each([
+      ['a pointer', { 'participants/boss/name': 'Somebody else' }],
+      ['a whole participant', { 'participants/boss': person('boss@ext.test', { name: 'Somebody else', roles: { owner: true } }) }],
+      ['a whole map', { participants: { boss: person('boss@ext.test', { name: 'Somebody else' }), guest: person(GUEST[0], { name: 'Guest' }) } }],
+      ['another id', { participants: { other: person('boss@ext.test', { name: 'Somebody else', roles: { owner: true } }) } }],
+    ])('leaves the organizer their name, by %s', (_form, entry) => {
+      const boss = person('boss@ext.test', { name: 'Boss', roles: { owner: true } });
+      const read = normalizeCalendarEventLike(event({ boss, guest: person(GUEST[0]) }, { ...organizer, recurrenceOverrides: { [DATE]: { title: 'Other', ...entry } } }), 'file');
+      const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
+      expect(date.title).toBe('Other');
+      expect(isOrganizer(date, ['boss@ext.test'])).toBe(true);
+      expect(Object.values(date.participants!).find((p) => p.calendarAddress === 'mailto:boss@ext.test')?.name).toBe('Boss');
+      expect(JSON.stringify(read.recurrenceOverrides)).not.toContain('Somebody else');
     });
 
     it('leaves the organizer theirs', () => {
