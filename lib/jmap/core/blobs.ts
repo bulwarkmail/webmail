@@ -52,9 +52,74 @@ interface UploadOptions {
   noHold?: boolean;
 }
 
-async function downloadRefusedError(response: Response): Promise<Error> {
-  const error = new Error(`Failed to fetch blob: ${response.status}`);
-  return isConcurrentRequestRefusal(response.status, await response.text().catch(() => '')) ? markServerBusy(error) : error;
+/** How long to wait for a 400 error body when checking for a concurrency refusal. */
+const ERROR_BODY_TIMEOUT_MS = 5_000;
+
+/** Reads an error body up to `timeoutMs` so a stalled stream cannot hold a failed download open. */
+async function readErrorBody(response: Response, timeoutMs = ERROR_BODY_TIMEOUT_MS, signal?: AbortSignal): Promise<string> {
+  const body = response.body;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  if (!body) {
+    const timeout = new Promise<string>((resolve) => {
+      onAbort = () => {
+        clearTimeout(timer);
+        resolve('');
+      };
+      timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort!);
+        resolve('');
+      }, timeoutMs);
+      if (signal?.aborted) onAbort();
+      else signal?.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      return await Promise.race([response.text().catch(() => ''), timeout]);
+    } finally {
+      clearTimeout(timer);
+      if (onAbort) signal?.removeEventListener('abort', onAbort);
+    }
+  }
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let stopped = false;
+  const stop = (resolve: (value: string) => void) => {
+    stopped = true;
+    void reader.cancel().catch(() => {});
+    resolve('');
+  };
+  const timeout = new Promise<string>((resolve) => {
+    onAbort = () => {
+      clearTimeout(timer);
+      stop(resolve);
+    };
+    timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort!);
+      stop(resolve);
+    }, timeoutMs);
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  const read = (async () => {
+    let text = '';
+    while (!stopped) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    return stopped ? '' : text + decoder.decode();
+  })().catch(() => '');
+  try {
+    return await Promise.race([read, timeout]);
+  } finally {
+    clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+function downloadRefusedError(status: number, serverBusy = false): Error {
+  const error = new Error(`Failed to fetch blob: ${status}`);
+  return serverBusy ? markServerBusy(error) : error;
 }
 
 /** Waits, and stops waiting with the upload's own error when it is cancelled. */
@@ -351,7 +416,8 @@ export class BlobTransfers {
     const response = await this.offlineAwareDownload(url, blobId, accountId, options?.signal);
     if (response instanceof Blob) return response;
     if (!response.ok) {
-      throw await downloadRefusedError(response);
+      void response.body?.cancel().catch(() => {});
+      throw downloadRefusedError(response.status);
     }
     const downloaded = await (options?.onProgress ? countingBody(response, options.onProgress) : response).blob();
     const blob = this.host.hooks.blobType?.(downloaded, this.host.client.getServerUrl(), type) ?? downloaded;
@@ -393,11 +459,16 @@ export class BlobTransfers {
     for (let attempt = 0; ; attempt++) {
       // The slot covers the wait for the answer to start, as the server's count does.
       const response = await this.host.inBlobSlot('download', (timeoutMs) => this.host.authenticatedFetch(url, signal ? { signal } : {}, { timeoutMs }), TRANSFER_TIMEOUT_MS);
-      if (response.status !== 400 || !this.host.quirks.replayConcurrencyRefusals
-        || attempt >= CONCURRENT_REQUEST_RETRY_DELAYS_MS.length) return response;
-      if (!isConcurrentRequestRefusal(response.status, await response.clone().text().catch(() => ''))) return response;
+      if (response.status !== 400) return response;
+      const body = await readErrorBody(response, ERROR_BODY_TIMEOUT_MS, signal);
+      if (signal?.aborted) throw new DOMException('Download aborted', 'AbortError');
+      const serverBusy = isConcurrentRequestRefusal(response.status, body);
+      if (!serverBusy || !this.host.quirks.replayConcurrencyRefusals
+        || attempt >= CONCURRENT_REQUEST_RETRY_DELAYS_MS.length) {
+        throw downloadRefusedError(response.status, serverBusy);
+      }
       const base = CONCURRENT_REQUEST_RETRY_DELAYS_MS[attempt];
-      await new Promise(r => setTimeout(r, base + Math.random() * base));
+      await pause(base + Math.random() * base, signal);
     }
   }
 
@@ -506,7 +577,8 @@ export class BlobTransfers {
       return maxBytes ? bytes.slice(0, maxBytes) : bytes;
     }
     if (!response.ok) {
-      throw await downloadRefusedError(response);
+      void response.body?.cancel().catch(() => {});
+      throw downloadRefusedError(response.status);
     }
 
     // If no Range header requested or stream is missing, fallback to standard arrayBuffer()
