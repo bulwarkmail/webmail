@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
 import { parseVCard } from "@/lib/vcard/parse";
 import { detectDuplicates } from "@/lib/vcard/duplicates";
-import { bareUid, remapImportedGroupMembers } from "@/lib/contacts/merge";
+import { bareUid, ownerKey, remapImportedGroupMembers } from "@/lib/contacts/merge";
 import {
   CSV_TARGET_GROUPS, csvToContacts, isCsvFile, matchColumns, readCsv,
   type CsvColumn, type CsvTable, type CsvTarget,
@@ -51,6 +51,13 @@ function targetKey(target: CsvTarget): string {
   return `t_${target.replace(/\./g, "_")}`;
 }
 
+// Group members can only refer to cards in the same login and account.
+function importDuplicates(existing: ContactCard[], incoming: ContactCard[], book?: AddressBook) {
+  if (!book || !incoming.some((card) => card.kind === "group")) return detectDuplicates(existing, incoming);
+  const owner = ownerKey(book);
+  return detectDuplicates(existing.filter((card) => ownerKey(card) === owner), incoming);
+}
+
 export function ContactImportDialog({
   existingContacts,
   loadExisting,
@@ -65,7 +72,6 @@ export function ContactImportDialog({
   // The app's own Trusted Senders book isn't one the sidebar shows, so it isn't offered here (pim-p3-15).
   const addressBooks = allBooks.filter((book) => book.isShared || book.name !== TRUSTED_SENDERS_BOOK_NAME);
   const tPc = useTranslations("ux_p3_pim_pc");
-  const existingIds = new Set(existingContacts.map((c) => c.id));
   // Skip the rows already in Contacts, or put what they have into the cards they matched.
   const [dupeMode, setDupeMode] = useState<"skip" | "update">("skip");
   const t = useTranslations("contacts");
@@ -76,6 +82,7 @@ export function ContactImportDialog({
   const fileRef = useRef<HTMLInputElement>(null);
   /** What the duplicates were looked for in, and the newest look. */
   const [looked, setLooked] = useState<ContactsBeforeImport | null>(null);
+  const existingIds = new Set((looked?.contacts ?? existingContacts).map((c) => c.id));
   const lookSeq = useRef(0);
   /** A card of a try before this one had no answer. It may be there, also in another account than the one chosen now. */
   const lost = useRef(false);
@@ -94,11 +101,12 @@ export function ContactImportDialog({
     return (addressBooks.find((b) => b.isDefault) ?? addressBooks[0])?.id ?? "";
   };
   const [bookId, setBookId] = useState(pickBook);
+  const book = addressBooks.find((b) => b.id === bookId);
 
   const showCards = useCallback(async (contacts: ContactCard[]) => {
     lookSeq.current += 1;
     const found = loadExisting ? await loadExisting() : null;
-    const dupes = detectDuplicates(found?.contacts ?? existingContacts, contacts);
+    const dupes = importDuplicates(found?.contacts ?? existingContacts, contacts, book);
     setLooked(found);
     setParsed(contacts);
     setDuplicates(dupes);
@@ -108,7 +116,7 @@ export function ContactImportDialog({
       if (!dupes.has(idx)) initialSelected.add(idx);
     });
     setSelected(initialSelected);
-  }, [existingContacts, loadExisting]);
+  }, [existingContacts, loadExisting, book]);
 
   const readFile = useCallback(async (file: File) => {
     setError(null);
@@ -235,10 +243,15 @@ export function ContactImportDialog({
   };
 
   /** A new look counts only together with the duplicates found in it. */
-  const takeLook = (found: ContactsBeforeImport) => {
-    const dupes = detectDuplicates(found.contacts, parsed);
+  const takeLook = (found: ContactsBeforeImport | null, target = book, previous = duplicates) => {
+    const dupes = importDuplicates(found?.contacts ?? existingContacts, parsed, target);
     setLooked(found);
-    setSelected((current) => new Set([...current].filter((idx) => duplicates.has(idx) || !dupes.has(idx))));
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const idx of previous.keys()) if (!dupes.has(idx)) next.add(idx);
+      for (const idx of dupes.keys()) if (!previous.has(idx)) next.delete(idx);
+      return next;
+    });
     setDuplicates(dupes);
     return dupes;
   };
@@ -247,10 +260,12 @@ export function ContactImportDialog({
   const chooseBook = async (id: string) => {
     setBookId(id);
     setError(null);
-    if (!loadExisting || !looked || looked.answered(id)) return;
     const seq = ++lookSeq.current;
+    const target = addressBooks.find((b) => b.id === id);
+    const current = parsed.some((card) => card.kind === "group") ? takeLook(looked, target) : duplicates;
+    if (!loadExisting || !looked || looked.answered(id)) return;
     const found = await loadExisting();
-    if (seq === lookSeq.current) takeLook(found);
+    if (seq === lookSeq.current) takeLook(found, target, current);
   };
 
   const handleImport = async () => {

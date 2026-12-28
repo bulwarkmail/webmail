@@ -38,7 +38,7 @@ export function phoneKey(number: string): string {
 }
 
 /** Cards of one account and the same shared account can be merged. */
-export function ownerKey(card: ContactCard): string {
+export function ownerKey(card: Pick<ContactCard, 'localAccountId' | 'isShared' | 'accountId'>): string {
   return `${card.localAccountId ?? ''}|${card.isShared ? card.accountId ?? '' : ''}`;
 }
 
