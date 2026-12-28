@@ -921,13 +921,13 @@ export function ConversationEmailBody({
   // and an attached message's parts open from their bytes, under the same
   // attachment setting and device policy as in the reader.
   const tnefShownApart = tnefDecoded(decoded.tnefHtml, decoded.tnefText, decoded.tnefAttachments);
-  // A crypto plugin's decrypted parts take the place of all of the message's.
-  const decryptedShown = pluginBody.opened || pluginBody.attachments.length > 0;
+  // The decrypted parts of an encrypted message take the place of its packaging.
+  const decryptedShown = pluginBody.opened;
   const decodedParts = useMemo(
     () => (decryptedShown
-      ? decryptedAttachmentParts(pluginBody.attachments, pluginBody.html, hideInlineImageAttachments)
+      ? decryptedAttachmentParts(pluginBody.attachments, pluginBody.html, hideInlineImageAttachments && mailViewMode !== 'plain')
       : decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments)),
-    [decryptedShown, pluginBody.attachments, pluginBody.html, hideInlineImageAttachments, decoded.tnefAttachments, decoded.embeddedAttachments],
+    [decryptedShown, pluginBody.attachments, pluginBody.html, hideInlineImageAttachments, mailViewMode, decoded.tnefAttachments, decoded.embeddedAttachments],
   );
   const visibleAttachments = useMemo<ConversationAttachment[]>(
     () => [

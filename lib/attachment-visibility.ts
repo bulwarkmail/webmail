@@ -13,6 +13,8 @@
  * composer's forward path already handles it.
  */
 
+import type { Email } from '@/lib/jmap/types';
+
 /**
  * The exact pattern the viewers rewrite to blob URLs (rewriteCidReferences),
  * so "referenced" here means "rendered" and a chip is only ever hidden for a
@@ -188,20 +190,22 @@ const mediaType = (type: string | null | undefined): string => (type ?? '').spli
 const isPkcs7Mime = (type: string | null | undefined): boolean => /^application\/(?:x-)?pkcs7-mime$/.test(mediaType(type));
 
 /**
- * Whether all parts the server lists are the packaging of a message encrypted
- * (or opaquely signed) as a whole: PGP/MIME's version marker and ciphertext
- * (RFC 3156), or S/MIME's smime.p7m. The marker and the ciphertext alone count
- * too: some servers put them into another multipart on the way. An encrypted
- * file attached to an ordinary message is not packaging.
+ * Whether every part the server lists is the packaging of a message encrypted
+ * (or opaquely signed) as a whole: S/MIME's smime.p7m, or PGP/MIME's version
+ * marker and ciphertext (RFC 3156), also where a server put these two into
+ * another multipart with an empty text. Any other file, or a text of its own,
+ * and it is not; nor while the structure is unknown.
  */
-export function isEncryptedWrapper(email: {
-  bodyStructure?: { type?: string | null } | null;
-  attachments?: readonly AttachmentPartLike[] | null;
-}): boolean {
+export function isEncryptedWrapper(email: Pick<Email, 'bodyStructure' | 'attachments' | 'textBody' | 'htmlBody' | 'bodyValues'>): boolean {
   const root = email.bodyStructure;
-  if (mediaType(root?.type) === 'multipart/encrypted' || isPkcs7Mime(root?.type)) return true;
+  if (!root) return false;
   const parts = email.attachments ?? [];
-  if (!root && parts.length > 0 && parts.every((part) => isPkcs7Mime(part.type))) return true;
+  if (isPkcs7Mime(root.type)) {
+    return !root.subParts?.length && parts.length <= 1 && parts.every((part) => isPkcs7Mime(part.type));
+  }
+  // A part the server doesn't list as an attachment is in one of the body lists.
+  const ownBody = [...(email.textBody ?? []), ...(email.htmlBody ?? [])];
+  if (ownBody.some((part) => email.bodyValues?.[part.partId]?.value.trim() !== '')) return false;
   const types = parts.map((part) => mediaType(part.type)).sort();
   return types.length === 2 && types[0] === 'application/octet-stream' && types[1] === 'application/pgp-encrypted';
 }

@@ -34,20 +34,19 @@ interface PluginAnswer {
   text?: string;
   attachments?: Array<{ name?: string; type?: string; size?: number; dataUrl?: string; cid?: string }>;
   handledBy?: string;
-  verification?: { decryptionSuccess?: boolean | null } | null;
+  verification?: { decryptionSuccess?: boolean | null; isSigned?: boolean | null; isEncrypted?: boolean | null } | null;
   blockExternalContent?: boolean;
 }
 
 /**
- * Whether the plugin got at the content of an encrypted message. `handledBy`
- * alone doesn't say so: a crypto plugin sets it for a locked key or a failed
- * decryption as well, and a translation sets it on ordinary mail, all of them
- * with an empty attachment list.
+ * Whether the plugin says it decrypted the message, or read an opaquely signed
+ * one. Neither `handledBy` nor a body says so: a request to unlock the key and
+ * a translation come with both, and with an empty attachment list.
  */
 function openedByPlugin(email: Email, answer: PluginAnswer): boolean {
   if (!isEncryptedWrapper(email)) return false;
-  const decrypted = answer.verification?.decryptionSuccess;
-  return decrypted === true || (decrypted !== false && !!(answer.html || answer.text));
+  const { decryptionSuccess, isSigned, isEncrypted } = answer.verification ?? {};
+  return decryptionSuccess === true || (isSigned === true && isEncrypted !== true && decryptionSuccess !== false);
 }
 
 /**

@@ -99,7 +99,7 @@ export function decodedAttachmentParts(tnefAttachments: TnefAttachment[], embedd
   return [...tnefExtracted, ...embeddedExtracted];
 }
 
-/** The parts a crypto plugin decrypted, as attachments, without those its body embeds while inline images are hidden. */
+/** The parts a crypto plugin decrypted, as attachments, without those its body embeds while inline images are hidden (shown as plain text, it embeds none). */
 export function decryptedAttachmentParts(decrypted: PostalMimeAttachment[], html: string | null, hideInlineImages: boolean): EffectiveAttachment[] {
   const cids = collectReferencedCids(hideInlineImages ? html : null);
   return decrypted
@@ -146,7 +146,7 @@ export function useEffectiveAttachments({
 
   const effectiveAttachments = useMemo<EffectiveAttachment[]>(() => {
     if (pluginOpened || pluginRenderedAttachments.length > 0) {
-      return decryptedAttachmentParts(pluginRenderedAttachments, pluginRenderedHtml, hideInlineImageAttachments);
+      return decryptedAttachmentParts(pluginRenderedAttachments, pluginRenderedHtml, hideInlineImageAttachments && !plainView);
     }
 
     const hasCalInvitation = calendarInvitationParsingEnabled && !!email && !!findCalendarAttachment(email);
