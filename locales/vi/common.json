@@ -1373,6 +1373,7 @@
     },
     "upload_cancel": "Hủy tải lên",
     "upload_failed": "Không tải lên được {filename}",
+    "signature_images_offline_signed": "Hình ảnh trong chữ ký vẫn là liên kết trong thư được ký hoặc mã hóa khi ngoại tuyến.",
     "signature_images_not_embedded": "{count, plural, one {# hình ảnh trong chữ ký không thể nhúng và đã được gửi dưới dạng liên kết} other {# hình ảnh trong chữ ký không thể nhúng và đã được gửi dưới dạng liên kết}}",
     "attachment_too_large": "\"{name}\" vượt quá kích thước máy chủ cho phép ({max} mỗi tệp)",
     "attachments_total_too_large": "Tổng dung lượng tệp đính kèm sẽ vượt quá giới hạn {max} cho mỗi thư của máy chủ",

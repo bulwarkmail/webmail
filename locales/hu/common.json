@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Feltöltés megszakítása",
     "upload_failed": "Nem sikerült feltölteni: {filename}",
+    "signature_images_offline_signed": "Az offline aláírt vagy titkosított üzenetekben az aláírás képei hivatkozások maradnak.",
     "signature_images_not_embedded": "{count, plural, one {Egy aláíráskép nem ágyazható be, hivatkozásként lett elküldve} other {# aláíráskép nem ágyazható be, hivatkozásként lettek elküldve}}",
     "attachment_too_large": "A(z) „{name}” nagyobb, mint amit a kiszolgáló enged (fájlonként {max})",
     "attachments_total_too_large": "A mellékletek túllépnék a kiszolgáló üzenetenkénti {max} korlátját",

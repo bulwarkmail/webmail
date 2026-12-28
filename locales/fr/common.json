@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "Annuler l'envoi",
     "upload_failed": "Échec du téléversement de {filename}",
+    "signature_images_offline_signed": "Les images de la signature restent des liens dans les messages signés ou chiffrés hors ligne.",
     "signature_images_not_embedded": "{count, plural, one {Une image de la signature n'a pas pu être intégrée, elle est partie en lien} other {# images de la signature n'ont pas pu être intégrées, elles sont parties en lien}}",
     "attachment_too_large": "« {name} » dépasse la taille autorisée par le serveur ({max} par fichier)",
     "attachments_total_too_large": "Les pièces jointes dépasseraient la limite du serveur de {max} par message",

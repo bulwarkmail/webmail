@@ -15,6 +15,7 @@ import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { useDiscardChanges, type ButtonRow } from './use-discard-changes';
 import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 import { setSignatureImageEmbedding, signatureImageEmbedding } from '@/lib/signature-inline-images';
+import { useConfig } from '@/hooks/use-config';
 import { IS_LITE } from '@/lib/lite';
 import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
@@ -694,6 +695,7 @@ function OwnSignatureEditor({ identity, onStatus, labelAction, note }: {
   const t = useTranslations('uxs2_ident.signatures');
   const embedHintId = useId();
   const noThirdParty = useNoThirdPartyTraffic();
+  const { rememberMeEnabled } = useConfig();
   const client = useAuthStore((s) => s.client);
   const plainTextMode = useSettingsStore((s) => s.plainTextMode);
 
@@ -783,12 +785,13 @@ function OwnSignatureEditor({ identity, onStatus, labelAction, note }: {
         labelAction={labelAction}
         note={note}
       />
-      {!IS_LITE && !noThirdParty && !plainTextMode && imageEmbedding.images > 0 && (
+      {!IS_LITE && rememberMeEnabled && !noThirdParty && !plainTextMode && imageEmbedding.images > 0 && (
         <div className="mt-2">
           <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
             <input
               type="checkbox"
               checked={imageEmbedding.embedded}
+              ref={(box) => { if (box) box.indeterminate = imageEmbedding.mixed; }}
               onChange={(e) => onChange({ htmlSignature: setSignatureImageEmbedding(draft.html, e.target.checked) })}
               aria-describedby={embedHintId}
               className="rounded border-border text-primary focus:ring-ring"

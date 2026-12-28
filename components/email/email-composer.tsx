@@ -88,8 +88,8 @@ import { prepareComposerDelivery } from "./prepare-composer-delivery";
 import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
 import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
-import { embedSignatureImages } from "@/lib/signature-inline-images";
-import { canEmbedSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
+import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits } from "@/lib/signature-inline-images";
+import { canEmbedSignatureImages, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { adoptEmbeddedImages, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
@@ -3369,12 +3369,10 @@ function ComposerSession({
   noteFileLeftOutRef.current = () => {
     if (sendAttemptRef.current) sendAttemptRef.current.fileLeftOut = true;
   };
-  const cancelSendAttempt = () => {
-    if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
-  };
-  useEffect(() => () => {
-    if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
+  const cancelSendAttempt = useCallback(() => {
+    sendAttemptRef.current?.controller.abort();
   }, []);
+  useEffect(() => cancelSendAttempt, [cancelSendAttempt]);
   const confirmingSendRef = useRef(false);
   // Warnings answered with "Send anyway", each keyed with what it looked at:
   // the subject, the text, the words a missing file was found in, the
@@ -3638,16 +3636,6 @@ function ComposerSession({
     return true;
   };
 
-  // Puts the signature images marked for embedding into the HTML. One that
-  // can't be fetched goes out as a link, and the user is told.
-  const embedImagesForSend = async (html: string, scope: 'body' | 'signature'): Promise<string> => {
-    const embedded = await embedSignatureImages(html, fetchSignatureImage, { scope });
-    if (embedded.failed.length > 0 && canEmbedSignatureImages()) {
-      toast.warning(t('signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
-    }
-    return embedded.html;
-  };
-
   const trustReplyRecipients = (outgoing: Pick<ComposerMessage, 'to' | 'cc'>) => {
     // Replying trusts the recipients, but not while the organisation
     // blocks remote content: the list would take effect the moment the
@@ -3797,17 +3785,22 @@ function ComposerSession({
         style: composeTextStyleCss(composeStyle), separator: signatureSeparatorEnabled,
         signature: appendedSignature,
       });
-      if (bodies.html) {
-        // An appended signature ends the HTML, with no markers around it.
-        const appendedHtml = appendHtmlSignature('', appendedSignature, { separator: signatureSeparatorEnabled });
-        const authoredHtml = bodies.html.slice(0, bodies.html.length - appendedHtml.length);
-        bodies.html = (await Promise.all([
-          embedImagesForSend(authoredHtml, 'body'),
-          embedImagesForSend(appendedHtml, 'signature'),
-        ])).join('');
+      if (bodies.html?.includes(SIGNATURE_EMBED_CLASS)) {
+        const own = identityGroups.find(group => group.localAccountId === composingAccountId)?.identities
+          ?? (composingAccountId === activeAccountId ? activeIdentities : []);
+        const embedded = await embedSignatureImages(bodies.html, url => fetchSignatureImage(url, attempt.controller.signal), {
+          scope: 'body', identities: own,
+          appended: appendHtmlSignature('', appendedSignature, { separator: signatureSeparatorEnabled }),
+          defer: deferSignatureImages(composerClient),
+          ...signatureImageLimits(composerClient, outgoingParts(currentFiles(), inlineAttachments)),
+        });
+        if (attempt.cancelled) return;
+        if (changed()) return 'changed';
+        if (embedded.failed.length && canEmbedSignatureImages()) {
+          toast.warning(t('signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
+        }
+        bodies.html = embedded.html;
       }
-      if (attempt.cancelled) return;
-      if (changed()) return 'changed';
       // Organisation signatures are added only at send. The disclaimer runs
       // on the final message after plugins have had their say.
       const finalized = finalizeOutgoing(bodies, outgoingContext);
@@ -3922,7 +3915,7 @@ function ComposerSession({
   // `checksAnswered`: what each pre-send check said yes to in this Send.
   // `fileLeftOut`: a plugin took a file off the message meanwhile, and put
   // nothing in its place: the user sees that before it goes.
-  type SendAttempt = { cancelled: boolean; userEdits: number; checksAnswered: Map<string, string>; fileLeftOut?: boolean };
+  type SendAttempt = { controller: AbortController; readonly cancelled: boolean; userEdits: number; checksAnswered: Map<string, string>; fileLeftOut?: boolean };
   // The user changed the message while Send waited: the checks start again
   // on the message as it is now.
   type SendOutcome = 'changed' | void;
@@ -4015,7 +4008,10 @@ function ComposerSession({
     if (isSendingRef.current) return;
     // A click while an earlier one still waits or asks does nothing.
     if (sendAttemptRef.current && !sendAttemptRef.current.cancelled) return;
-    const attempt: SendAttempt = { cancelled: false, userEdits: 0, checksAnswered: new Map() };
+    const attempt: SendAttempt = {
+      controller: new AbortController(), get cancelled() { return this.controller.signal.aborted; },
+      userEdits: 0, checksAnswered: new Map(),
+    };
     sendAttemptRef.current = attempt;
     const stopWatching = watchUserEdits(composerRootEl, () => { attempt.userEdits += 1; });
     try {

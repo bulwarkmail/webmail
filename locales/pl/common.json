@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "Anuluj przesyłanie",
     "upload_failed": "Nie udało się przesłać {filename}",
+    "signature_images_offline_signed": "W wiadomościach podpisanych lub zaszyfrowanych offline obrazy z podpisu pozostają linkami.",
     "signature_images_not_embedded": "{count, plural, one {Nie udało się osadzić obrazu z podpisu, wysłano go jako link} other {Nie udało się osadzić # obrazów z podpisu, wysłano je jako linki}}",
     "attachment_too_large": "„{name}” jest większy, niż pozwala serwer ({max} na plik)",
     "attachments_total_too_large": "Załączniki przekroczyłyby limit serwera {max} na wiadomość",

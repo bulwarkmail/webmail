@@ -60,7 +60,7 @@ import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } fr
 import { QuickReplyBox } from "./quick-reply-box";
 import { ReplyDraftRow, type ReplyDraft } from "./reply-draft-row";
 import { DraftBanner, PartlySignedNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
-import { useQuickReply } from "@/hooks/use-quick-reply";
+import { useQuickReply, type QuickReplyExtras } from "@/hooks/use-quick-reply";
 import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
 import { cn } from "@/lib/cn";
@@ -243,7 +243,7 @@ export interface EmailViewerProps {
   /** Resolves false when nothing was sent (the user went back), so the text stays. */
   /** `composerId`: the id plugins know the quick reply by, for its send checks. */
   /** `identityId`: the identity a plugin picked for it (onSelectReplyIdentity). */
-  onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
+  onQuickReply?: (body: string, extra?: QuickReplyExtras) => Promise<boolean | void>;
   /** Keeps the typed quick reply as a draft before an automatic sign-out (lib/compose-flush-registry.ts). */
   onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }) => Promise<string | void>;
   /** Hands the quick reply's text to another window as this one closes (useQuickReply). */

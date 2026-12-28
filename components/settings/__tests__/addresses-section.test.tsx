@@ -16,6 +16,8 @@ import { usePolicyStore } from '@/stores/policy-store';
 // dialog behind "Edit addresses…" and their signatures a list of editors at
 // the bottom of Composing.
 
+const config = vi.hoisted(() => ({ rememberMeEnabled: true }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => config, getCachedConfig: () => config }));
 const media = vi.hoisted(() => ({ phone: false }));
 vi.mock('@/hooks/use-media-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-media-query')>()),
@@ -49,6 +51,7 @@ function setIdentities(ids: Identity[]) {
 
 beforeEach(() => {
   media.phone = false;
+  config.rememberMeEnabled = true;
   updateIdentity.mockReset().mockResolvedValue(undefined);
   deleteIdentity.mockReset().mockResolvedValue(undefined);
   createIdentity.mockReset().mockImplementation(async (name: string, email: string) => identity('new', email, { name }));
@@ -392,6 +395,25 @@ describe('the organisation signature', () => {
 
 describe('embedding the signature pictures', () => {
   const LOGO = '<p>Sam<img src="https://brand.test/logo.png"></p>';
+
+  it('hides the option when the server cannot embed pictures', () => {
+    config.rememberMeEnabled = false;
+    useSettingsStore.setState({ plainTextMode: false });
+    setIdentities([identity('work', 'sam@work.test', { htmlSignature: LOGO })]);
+    render(<AddressesSection />);
+    expect(screen.queryByTestId('signature-embed-images')).toBeNull();
+  });
+
+  it('shows a mixed selection when only some pictures are marked', () => {
+    useSettingsStore.setState({ plainTextMode: false });
+    const htmlSignature = LOGO + '<img src="https://brand.test/icon.png" class="bulwark-embed">';
+    setIdentities([identity('work', 'sam@work.test', { htmlSignature })]);
+    render(<AddressesSection />);
+    const box = screen.getByTestId('signature-embed-images');
+    expect(box).toBePartiallyChecked();
+    fireEvent.click(box);
+    expect(box).toBeChecked();
+  });
 
   it('marks the pictures and saves the signature', async () => {
     vi.useFakeTimers();

@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "Hochladen abbrechen",
     "upload_failed": "Hochladen von {filename} fehlgeschlagen",
+    "signature_images_offline_signed": "In Nachrichten, die Sie offline signieren oder verschlüsseln, bleiben Signaturbilder als Links erhalten.",
     "signature_images_not_embedded": "{count, plural, one {Ein Signaturbild konnte nicht eingebettet werden und wurde als Link gesendet} other {# Signaturbilder konnten nicht eingebettet werden und wurden als Links gesendet}}",
     "attachment_too_large": "\"{name}\" ist größer, als der Server erlaubt ({max} pro Datei)",
     "attachments_total_too_large": "Die Anhänge würden das Limit des Servers von {max} pro Nachricht überschreiten",

@@ -1373,6 +1373,7 @@
     },
     "upload_cancel": "Tühista üleslaadimine",
     "upload_failed": "Faili {filename} üleslaadimine ebaõnnestus",
+    "signature_images_offline_signed": "Võrguühenduseta allkirjastatud või krüptitud kirjades jäävad allkirja pildid linkideks.",
     "signature_images_not_embedded": "{count, plural, one {Allkirja pilti ei õnnestunud manustada, see saadeti lingina} other {# allkirja pilti ei õnnestunud manustada, need saadeti linkidena}}",
     "attachment_too_large": "„{name}” on suurem, kui server lubab ({max} faili kohta)",
     "attachments_total_too_large": "Manused ületaksid serveri piiri {max} kirja kohta",

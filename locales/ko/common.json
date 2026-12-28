@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "업로드 취소",
     "upload_failed": "{filename} 파일 업로드에 실패했어요",
+    "signature_images_offline_signed": "오프라인에서 서명하거나 암호화한 메시지의 서명 이미지는 링크로 남아요.",
     "signature_images_not_embedded": "{count, plural, other {서명 이미지 #개를 포함하지 못해 링크로 보냈습니다}}",
     "attachment_too_large": "\"{name}\"이(가) 서버 허용 크기보다 커요(파일당 {max})",
     "attachments_total_too_large": "첨부 파일이 서버의 메시지당 한도({max})를 넘어요",

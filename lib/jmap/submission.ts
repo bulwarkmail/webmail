@@ -32,6 +32,7 @@ import { outgoingKeywordMap } from "@/lib/outgoing/outgoing-keywords";
 import { draftLabelProperty } from "@/lib/classification/labels";
 import { draftSignatureProperty } from "@/lib/compose/draft-signature";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
+import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureImageLinks, signatureLinksSent } from "@/lib/signature-inline-images";
 import { inlineSignatureImages } from "@/lib/data-images";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
@@ -398,8 +399,9 @@ export class SubmissionSteps {
     let identityReplyTo: EmailAddress[] | undefined;
     let identityEmail: string | undefined;
     let identityName: string | undefined;
+    let identityList: Identity[] | undefined;
     {
-      const identityList = options?.resolvedIdentities && options.resolvedIdentities.accountId === targetAccountId
+      identityList = options?.resolvedIdentities && options.resolvedIdentities.accountId === targetAccountId
         ? options.resolvedIdentities.list
         : ((await this.#beforeSubmission(() => invoke(this.c.transport,
             call("Identity/get", { accountId: targetAccountId }),
@@ -511,9 +513,25 @@ export class SubmissionSteps {
     // the sending account right before the message that needs them, and the
     // organisation's rules on attached files don't count a logo. A copy
     // already on the server has them.
+    const originalParts = attachments;
+    let pictureSource: string | undefined;
+    const linked: string[] = [];
     if (htmlBody && !options?.existingCopyId) {
+      // The outbox keeps the marked links until the sending login is online.
+      if (htmlBody.includes(SIGNATURE_EMBED_CLASS)) {
+        const { canEmbedSignatureImages, fetchSignatureImage } = await import('@/lib/signature-image-fetch');
+        const own = targetAccountId === this.c.accountId ? identityList : await this.c.api.getIdentities();
+        const embedded = await embedSignatureImages(htmlBody, fetchSignatureImage, {
+          scope: 'signature', identities: own ?? [], ...signatureImageLimits(this.c.api, attachments),
+        });
+        htmlBody = embedded.html;
+        if (canEmbedSignatureImages()) linked.push(...embedded.failed);
+      }
       const source = htmlBody;
-      const inlined = await this.#beforeSubmission(() => inlineSignatureImages(source, (file) => this.c.api.uploadBlob(file, { accountId: targetAccountId, noHold: true })));
+      if (source.includes('data-signature-src')) pictureSource = source;
+      const inlined = await this.#beforeSubmission(() => inlineSignatureImages(source,
+        file => this.c.api.uploadBlob(file, { accountId: targetAccountId, noHold: true }),
+        url => linked.push(url)));
       htmlBody = inlined.html;
       if (inlined.parts.length) attachments = [...(attachments ?? []), ...inlined.parts];
     }
@@ -693,6 +711,16 @@ export class SubmissionSteps {
     const submitted = response.methodResponses?.find(([name]) => name === 'EmailSubmission/set')?.[1]?.created?.['1'];
     const filingDeferred = !!delayedUntil && submitted?.undoStatus === 'pending'
       && !this.c.api.hasAccountCapability('urn:stalwart:jmap', submissionAccountId);
+    // Retry only an explicit size refusal before a copy or submission exists.
+    if (pictureSource && !draftCopyId && !submitted && failure?.type === 'tooLarge') {
+      const fallback = signatureImageLinks(pictureSource);
+      if (fallback) {
+        const result = await this.sendEmail(to, subject, body, cc, bcc, identityId, fromEmail, draftId, fromName,
+          fallback.html, originalParts, inReplyTo, references, delayedUntil, envelopeMailFrom, options);
+        signatureLinksSent.notify([...new Set([...linked, ...fallback.urls])]);
+        return result;
+      }
+    }
     if (failure) {
       console.error('[sendEmail] JMAP method error:', failure);
       await this.#discardUnsentCopy(draftCopyId, targetAccountId);
@@ -864,6 +892,7 @@ export class SubmissionSteps {
 
     // Some recipients refused: the others get the message, the caller says
     // who doesn't.
+    if (linked.length) signatureLinksSent.notify([...new Set(linked)]);
     const rejectedRecipientsResult = rejected.length ? rejected : undefined;
     return delayedUntil
       ? { scheduled: true, emailId: createdEmailId, emailAccountId: targetAccountId, emailSubmissionId, sendAt: serverSendAt, submissionAccountId, filingError, rejectedRecipients: rejectedRecipientsResult }

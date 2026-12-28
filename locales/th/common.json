@@ -1716,6 +1716,7 @@
     },
     "upload_cancel": "ยกเลิกการอัปโหลด",
     "upload_failed": "อัปโหลด {filename} ไม่สำเร็จ",
+    "signature_images_offline_signed": "รูปภาพในลายเซ็นจะยังคงเป็นลิงก์ในข้อความที่ลงนามหรือเข้ารหัสขณะออฟไลน์",
     "signature_images_not_embedded": "{count, plural, other {ฝังรูปภาพของลายเซ็นไม่ได้ # รูป จึงส่งไปเป็นลิงก์แทน}}",
     "attachment_too_large": "“{name}” มีขนาดใหญ่เกินกว่าที่เซิร์ฟเวอร์อนุญาต (สูงสุด {max} ต่อไฟล์)",
     "attachments_total_too_large": "ขนาดไฟล์แนบรวมเกินขีดจำกัดของเซิร์ฟเวอร์ (สูงสุด {max} ต่อข้อความ)",

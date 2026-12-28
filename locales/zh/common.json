@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "取消上传",
     "upload_failed": "无法上传 {filename}",
+    "signature_images_offline_signed": "离线签名或加密的邮件中，签名图片会保留为链接。",
     "signature_images_not_embedded": "{count, plural, other {# 张签名图片无法嵌入，已作为链接发送}}",
     "attachment_too_large": "“{name}”超过了服务器允许的大小（每个文件 {max}）",
     "attachments_total_too_large": "附件将超过服务器每封邮件 {max} 的上限",

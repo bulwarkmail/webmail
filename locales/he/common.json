@@ -1297,6 +1297,7 @@
     },
     "upload_cancel": "בטל העלאה",
     "upload_failed": "העלאת{filename}נכשלה",
+    "signature_images_offline_signed": "תמונות החתימה נשארות כקישורים בהודעות שנחתמו או הוצפנו ללא חיבור לרשת.",
     "signature_images_not_embedded": "{count, plural, one {לא ניתן היה להטמיע תמונת חתימה והיא נשלחה כקישור} other {לא ניתן היה להטמיע # תמונות חתימה והן נשלחו כקישורים}}",
     "attachment_too_large": "\"{name}\" גדול ממה שהשרת מאפשר ({max} לקובץ)",
     "attachments_total_too_large": "הקבצים המצורפים יחרגו ממגבלת השרת של {max} להודעה",

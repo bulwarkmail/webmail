@@ -1,5 +1,6 @@
 import { base64ToBytes } from './base64url';
 import { parseHtmlSafely } from './email-text';
+import type { UploadError } from './jmap/core/upload-errors';
 import { generateUUID } from './uuid';
 
 const DATA_IMAGE = /^data:(image\/(?:png|jpe?g|gif|webp|bmp|avif));base64,([a-z0-9+/=\s]+)$/i;
@@ -61,8 +62,8 @@ export interface InlinePart {
 /**
  * A message's HTML as it goes out, with the images a signature or disclaimer
  * keeps as data: URIs turned into inline parts it shows by cid:. Gmail and
- * Outlook don't show a data: image. An upload that fails rejects, so the
- * message isn't sent without its image.
+ * Outlook don't show a data: image. A web picture refused for its size
+ * keeps its link. An image without a link has to upload successfully.
  *
  * Pasted images (data-cid) have their own parts already (rewriteInlineImages),
  * and a quoted message goes out as it came.
@@ -70,12 +71,26 @@ export interface InlinePart {
 export async function inlineSignatureImages(
   html: string,
   upload: (file: File) => Promise<{ blobId: string }>,
+  onLinked?: (url: string) => void,
 ): Promise<{ html: string; parts: InlinePart[] }> {
   const parts: InlinePart[] = [];
-  const sent = await uploadDataImages(html, async (file) => {
-    const { blobId } = await upload(file);
-    return { blobId, name: file.name, type: file.type, size: file.size, disposition: 'inline' as const, cid: `${generateUUID()}@webmail` };
+  const sent = await uploadDataImages<InlinePart | { error: unknown }>(html, async (file) => {
+    try {
+      const { blobId } = await upload(file);
+      return { blobId, name: file.name, type: file.type, size: file.size, disposition: 'inline', cid: `${generateUUID()}@webmail` };
+    } catch (error) {
+      if ((error as UploadError)?.uploadStatus !== 413) throw error;
+      return { error };
+    }
   }, (img, part) => {
+    const url = img.getAttribute('data-signature-src');
+    img.removeAttribute('data-signature-src');
+    if ('error' in part) {
+      if (!url || !/^https:\/\//i.test(url)) throw part.error;
+      img.setAttribute('src', url);
+      onLinked?.(url);
+      return;
+    }
     img.setAttribute('src', `cid:${part.cid}`);
     if (!parts.includes(part)) parts.push(part);
   }, (img) => !img.hasAttribute('data-cid') && !img.closest('[data-quoted-html], blockquote'));

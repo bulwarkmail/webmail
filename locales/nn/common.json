@@ -1373,6 +1373,7 @@
     },
     "upload_cancel": "Avbryt opplasting",
     "upload_failed": "Klarte ikkje laste opp {filename}",
+    "signature_images_offline_signed": "Signaturbilete blir verande lenkjer i meldingar som blir signerte eller krypterte utan nett.",
     "signature_images_not_embedded": "{count, plural, one {Eit signaturbilete kunne ikkje byggjast inn og vart sendt som ei lenkje} other {# signaturbilete kunne ikkje byggjast inn og vart sende som lenkjer}}",
     "attachment_too_large": "«{name}» er større enn tenaren tillèt ({max} per fil)",
     "attachments_total_too_large": "Vedlegga ville overstige grensa til tenaren på {max} per melding",

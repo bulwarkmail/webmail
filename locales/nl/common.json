@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "Upload annuleren",
     "upload_failed": "Uploaden van {filename} mislukt",
+    "signature_images_offline_signed": "Afbeeldingen in de handtekening blijven links in berichten die offline zijn ondertekend of versleuteld.",
     "signature_images_not_embedded": "{count, plural, one {Een handtekeningafbeelding kon niet worden ingesloten en is als link verzonden} other {# handtekeningafbeeldingen konden niet worden ingesloten en zijn als links verzonden}}",
     "attachment_too_large": "\"{name}\" is groter dan de server toestaat ({max} per bestand)",
     "attachments_total_too_large": "De bijlagen zouden de serverlimiet van {max} per bericht overschrijden",

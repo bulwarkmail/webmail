@@ -1373,6 +1373,7 @@
     },
     "upload_cancel": "Prekliči nalaganje",
     "upload_failed": "Nalaganje datoteke {filename} ni uspelo",
+    "signature_images_offline_signed": "V sporočilih, podpisanih ali šifriranih brez povezave, slike v podpisu ostanejo povezave.",
     "signature_images_not_embedded": "{count, plural, one {Ene slike v podpisu ni bilo mogoče vdelati, zato je bila poslana kot povezava} other {Nekaterih slik v podpisu (#) ni bilo mogoče vdelati, zato so bile poslane kot povezave}}",
     "attachment_too_large": "»{name}« je večja, kot dovoljuje strežnik ({max} na datoteko)",
     "attachments_total_too_large": "Priponke bi presegle omejitev strežnika {max} na sporočilo",

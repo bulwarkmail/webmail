@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Yüklemeyi iptal et",
     "upload_failed": "{filename} yüklenemedi",
+    "signature_images_offline_signed": "Çevrimdışıyken imzalanan veya şifrelenen iletilerde imza görselleri bağlantı olarak kalır.",
     "signature_images_not_embedded": "{count, plural, one {Bir imza görseli gömülemedi ve bağlantı olarak gönderildi} other {# imza görseli gömülemedi ve bağlantı olarak gönderildi}}",
     "attachment_too_large": "\"{name}\" sunucunun izin verdiğinden büyük (dosya başına {max})",
     "attachments_total_too_large": "Ekler sunucunun ileti başına {max} sınırını aşar",

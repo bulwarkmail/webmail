@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "Zrušit nahrávání",
     "upload_failed": "Soubor {filename} se nepodařilo nahrát",
+    "signature_images_offline_signed": "Ve zprávách podepsaných nebo zašifrovaných offline zůstanou obrázky podpisu jako odkazy.",
     "signature_images_not_embedded": "{count, plural, one {Obrázek podpisu se nepodařilo vložit a byl odeslán jako odkaz} other {# obrázků podpisu se nepodařilo vložit a byly odeslány jako odkazy}}",
     "attachment_too_large": "„{name}“ je větší, než server povoluje ({max} na soubor)",
     "attachments_total_too_large": "Přílohy by překročily limit serveru {max} na zprávu",

@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "Atcelt augšupielādi",
     "upload_failed": "Neizdevās augšupielādēt {filename}",
+    "signature_images_offline_signed": "Bezsaistē parakstītos vai šifrētos ziņojumos paraksta attēli paliek kā saites.",
     "signature_images_not_embedded": "{count, plural, one {Paraksta attēlu neizdevās iegult, tas tika nosūtīts kā saite} other {# paraksta attēlus neizdevās iegult, tie tika nosūtīti kā saites}}",
     "attachment_too_large": "“{name}” ir lielāks, nekā serveris atļauj ({max} vienam failam)",
     "attachments_total_too_large": "Pielikumi pārsniegtu servera ierobežojumu – {max} vienai ziņai",

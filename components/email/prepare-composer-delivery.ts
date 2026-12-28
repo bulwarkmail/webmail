@@ -5,6 +5,7 @@ import type { ReplyThreadingHeaders } from '@/lib/email-threading';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
+import { linkedForSigning } from '@/lib/signature-inline-images';
 import { inlineSignatureImages } from '@/lib/data-images';
 import { debug } from '@/lib/debug';
 import { toast } from '@/stores/toast-store';
@@ -54,7 +55,7 @@ interface Delivery {
    * takes no edits meanwhile.
    */
   onTakeover?: (running: boolean) => void;
-  t: (key: 'send_guard_failed' | 'send_plugin_failed') => string;
+  t: (key: 'send_guard_failed' | 'send_plugin_failed' | 'signature_images_offline_signed') => string;
   tSendGuards: (key: 'not_running' | 'stopped_working') => string;
   tClassification: (key: 'encryption_required') => string;
 }
@@ -139,8 +140,9 @@ async function tryTakeover(
   // submits the message does without it. It may also leave the send to the
   // host, so nothing is uploaded: it reads them from memory.
   const images = new Map<string, Blob>();
-  const handed = sealed.html && emailHooks.onComposeSend.size
-    ? await inlineSignatureImages(sealed.html, async (file) => {
+  const forSigning = sealed.html && emailHooks.onComposeSend.size ? linkedForSigning(sealed.html) : sealed.html;
+  const handed = forSigning && emailHooks.onComposeSend.size
+    ? await inlineSignatureImages(forSigning, async (file) => {
       const blobId = newTakeoverImageId();
       images.set(blobId, file);
       return { blobId };
@@ -219,6 +221,7 @@ async function tryTakeover(
     toast.error(t('send_plugin_failed'));
     return;
   }
+  if (pluginOutcome === 'handled' && forSigning !== sealed.html) toast.warning(t('signature_images_offline_signed'));
   return pluginOutcome === 'handled' ? 'handled' as const : 'default' as const;
 }
 

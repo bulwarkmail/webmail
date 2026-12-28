@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "Annulla caricamento",
     "upload_failed": "Caricamento di {filename} non riuscito",
+    "signature_images_offline_signed": "Le immagini della firma restano link nei messaggi firmati o cifrati offline.",
     "signature_images_not_embedded": "{count, plural, one {Non è stato possibile incorporare un'immagine della firma, inviata come link} other {Non è stato possibile incorporare # immagini della firma, inviate come link}}",
     "attachment_too_large": "\"{name}\" supera la dimensione consentita dal server ({max} per file)",
     "attachments_total_too_large": "Gli allegati supererebbero il limite del server di {max} per messaggio",

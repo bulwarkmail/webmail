@@ -63,7 +63,7 @@ export async function prepareQuickReply(input: {
   composerId?: string;
   questions?: QuickReplyQuestions;
   onSendCheckStopped?: (outcome: Exclude<PluginSendCheckOutcome, 'allowed'>) => void;
-  embedImages?: (html: string) => Promise<string>;
+  embedImages?: (html: string) => Promise<string | null>;
 }): Promise<OutgoingBodies | null> {
   const { body, separator, questions } = input;
 
@@ -111,7 +111,11 @@ export async function prepareQuickReply(input: {
   if (!(await runPreSendChecks(context))) return null;
   // Asked last, as in the composer, so an answered warning doesn't ask twice.
   if (questions?.confirmSend && !(await questions.ask({ kind: 'send' }))) return null;
-  if (html && input.embedImages) html = await input.embedImages(html);
+  if (html && input.embedImages) {
+    const embedded = await input.embedImages(html);
+    if (embedded === null) return null;
+    html = embedded;
+  }
   const bodies = finalizeOutgoing({ html, text }, context);
   // A quick reply used to skip plugins' send checks: a way around them.
   const outcome = await withOwnConfirms(() => runPluginSendCheck(async () => ({

@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "Cancelar subida",
     "upload_failed": "Error al subir {filename}",
+    "signature_images_offline_signed": "Las imágenes de la firma se mantienen como enlaces en los mensajes firmados o cifrados sin conexión.",
     "signature_images_not_embedded": "{count, plural, one {No se pudo incrustar una imagen de la firma y se envió como enlace} other {No se pudieron incrustar # imágenes de la firma y se enviaron como enlaces}}",
     "attachment_too_large": "\"{name}\" supera el tamaño que permite el servidor ({max} por archivo)",
     "attachments_total_too_large": "Los adjuntos superarían el límite del servidor de {max} por mensaje",

@@ -113,6 +113,8 @@ vi.mock('@/stores/settings-store', () => {
 
 vi.mock('@/stores/auth-store', async () => (await import('./helpers/composer-mocks')).authStore());
 
+vi.mock('@/hooks/use-config', () => ({ getCachedConfig: () => ({ rememberMeEnabled: true }) }));
+
 const ME = {
   id: 'id-me',
   email: 'me@example.com',
@@ -238,6 +240,20 @@ describe('a signature picture marked for embedding', () => {
   const serveImage = (status: number) => vi.stubGlobal('fetch', vi.fn(async () =>
     new Response(new Uint8Array([137, 80, 78, 71]), { status, headers: { 'Content-Type': 'image/png' } })));
 
+  it('stops the picture request when the composer closes', async () => {
+    const onSend = vi.fn();
+    const pending = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new Error('Closed')));
+    }));
+    vi.stubGlobal('fetch', pending);
+    const view = render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(pending).toHaveBeenCalled());
+    view.unmount();
+    expect(pending.mock.calls[0][1].signal?.aborted).toBe(true);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   // Failing first: a fetched picture is kept for the messages after it.
   it('goes out as a link when it can not be fetched', async () => {
     serveImage(502);
@@ -257,7 +273,7 @@ describe('a signature picture marked for embedding', () => {
     render(<EmailComposer {...props} onSend={onSend} />);
     const message = await sent(onSend);
     expect(message.htmlBody).toContain('src="data:image/png;base64,iVBORw=="');
-    expect(message.htmlBody).not.toContain(LOGO);
+    expect(message.htmlBody).not.toContain(` src="${LOGO}"`);
   });
 });
 

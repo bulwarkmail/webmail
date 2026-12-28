@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "取消上傳",
     "upload_failed": "無法上傳 {filename}",
+    "signature_images_offline_signed": "離線簽署或加密的郵件中，簽名圖片會保留為連結。",
     "signature_images_not_embedded": "{count, plural, other {# 張簽名圖片無法嵌入，已改以連結寄出}}",
     "attachment_too_large": "「{name}」超過伺服器允許的大小（每個檔案 {max}）",
     "attachments_total_too_large": "附件將超過伺服器每封郵件 {max} 的上限",

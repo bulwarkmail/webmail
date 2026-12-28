@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Cancel·la la pujada",
     "upload_failed": "No s'ha pogut pujar {filename}",
+    "signature_images_offline_signed": "Les imatges de la signatura es mantenen com a enllaços als missatges signats o xifrats sense connexió.",
     "signature_images_not_embedded": "{count, plural, one {No s'ha pogut incrustar una imatge de la signatura i s'ha enviat com a enllaç} other {No s'han pogut incrustar # imatges de la signatura i s'han enviat com a enllaços}}",
     "attachment_too_large": "«{name}» supera la mida que permet el servidor ({max} per fitxer)",
     "attachments_total_too_large": "Els adjunts superarien el límit del servidor de {max} per missatge",

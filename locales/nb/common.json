@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Avbryt opplasting",
     "upload_failed": "Kunne ikke laste opp {filename}",
+    "signature_images_offline_signed": "Signaturbilder forblir lenker i meldinger som signeres eller krypteres uten nett.",
     "signature_images_not_embedded": "{count, plural, one {Et signaturbilde kunne ikke bygges inn og ble sendt som en lenke} other {# signaturbilder kunne ikke bygges inn og ble sendt som lenker}}",
     "attachment_too_large": "«{name}» er større enn serveren tillater ({max} per fil)",
     "attachments_total_too_large": "Vedleggene ville overskride serverens grense på {max} per melding",

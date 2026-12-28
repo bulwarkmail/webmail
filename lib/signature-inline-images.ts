@@ -1,3 +1,6 @@
+import { FILE_LINKS_MARKER } from '@/lib/compose/file-links';
+import { createListeners } from '@/lib/listeners';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { parseHtmlSafely } from '@/lib/email-text';
 import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER } from '@/components/email/signature-markers';
 
@@ -30,12 +33,14 @@ function embeddableImages(root: ParentNode): HTMLImageElement[] {
  * can be embedded, `embedded` is true when every one of them carries the
  * marker.
  */
-export function signatureImageEmbedding(html: string): { images: number; embedded: boolean } {
-  if (!html.trim()) return { images: 0, embedded: false };
+export function signatureImageEmbedding(html: string) {
+  if (!html.trim()) return { images: 0, embedded: false, mixed: false };
   const images = embeddableImages(parseHtmlSafely(html).body);
+  const marked = images.filter((img) => img.classList.contains(SIGNATURE_EMBED_CLASS)).length;
   return {
     images: images.length,
-    embedded: images.length > 0 && images.every((img) => img.classList.contains(SIGNATURE_EMBED_CLASS)),
+    embedded: marked > 0 && marked === images.length,
+    mixed: marked > 0 && marked < images.length,
   };
 }
 
@@ -57,71 +62,150 @@ function outsideQuotes<T extends Element>(nodes: Iterable<T>): T[] {
   return Array.from(nodes).filter((node) => !node.closest(QUOTE_SELECTOR));
 }
 
-/**
- * Images that belong to the signature inside a composed body: those in the
- * locked signature atom, plus those between the range markers once the atom
- * has been unlocked into regular content. Anything else is left alone, and so
- * is anything inside a quote even when it carries signature markers: a marked
- * image quoted from someone else's mail is never fetched on their behalf.
- */
-function signatureImagesInBody(doc: Document): HTMLImageElement[] {
+/** The locked signature or its unlocked range, up to the next quote or linked files. */
+function signatureImagesInBody(doc: Document): Set<HTMLImageElement> {
   const found = new Set<HTMLImageElement>(
     outsideQuotes(doc.querySelectorAll<HTMLImageElement>(`[${SIGNATURE_BLOCK_MARKER}] img`)),
   );
   const [start] = outsideQuotes(doc.querySelectorAll(
     `[${SIGNATURE_RANGE_MARKER}="separator"], [${SIGNATURE_RANGE_MARKER}="start"]`,
   ));
-  const end = start && outsideQuotes(doc.querySelectorAll(`[${SIGNATURE_RANGE_MARKER}="end"]`))
-    .find((marker) => start.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING);
-  if (start && end) {
+  if (start) {
     const range = doc.createRange();
+    range.selectNodeContents(start.parentNode!);
     range.setStartAfter(start);
-    range.setEndBefore(end);
-    outsideQuotes(doc.querySelectorAll('img')).forEach((img) => {
+    for (let next = start.nextElementSibling; next; next = next.nextElementSibling) {
+      if (next.matches(`[${SIGNATURE_RANGE_MARKER}="end"], ${QUOTE_SELECTOR}, [${FILE_LINKS_MARKER}]`)) {
+        range.setEndBefore(next);
+        break;
+      }
+    }
+    for (const img of outsideQuotes(doc.querySelectorAll('img'))) {
       if (range.intersectsNode(img)) found.add(img);
-    });
+    }
   }
-  return Array.from(found);
+  return found;
 }
 
-/**
- * Replaces the marked https images of a signature with the data: URIs `fetch`
- * answers, which inlineSignatureImages (lib/data-images.ts) turns into inline
- * parts at submission. `scope: 'signature'` treats the whole fragment as
- * signature (the HTML appended at send time); `scope: 'body'` only looks
- * inside the signature region of a composed body.
- *
- * An image that cannot be fetched keeps its https URL, so the recipient still
- * gets it as remote content. The marker is stripped from every signature
- * image either way: it means nothing outside this client.
- */
+type Signatures = readonly { htmlSignature?: string | null }[];
+
+function ownPictures(identities: Signatures): Set<string> {
+  const urls = new Set<string>();
+  for (const { htmlSignature } of identities) {
+    if (!htmlSignature?.includes(SIGNATURE_EMBED_CLASS)) continue;
+    for (const img of embeddableImages(parseHtmlSafely(htmlSignature).body)) {
+      if (img.classList.contains(SIGNATURE_EMBED_CLASS)) urls.add(img.getAttribute('src')!);
+    }
+  }
+  return urls;
+}
+
+export function signatureImageLimits(client: IJMAPClient | null, attachments: readonly { size: number }[] = []) {
+  const total = client?.getMaxSizeAttachmentsPerEmail?.() || Infinity;
+  return {
+    maxUpload: client?.getMaxSizeUpload?.() || Infinity,
+    remaining: total - attachments.reduce((sum, file) => sum + (file.size || 0), 0),
+  };
+}
+
+function imageBytes(data: string): number {
+  const length = data.length - data.indexOf(',') - 1;
+  return length * 3 / 4 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
+}
+
+/** Pictures left as links at submission, including a send from the outbox. */
+export const signatureLinksSent = createListeners<[string[]]>();
+
+/** Embed only pictures marked in a saved signature of the sending login.
+ * Keep their addresses until the inline parts have been accepted. */
 export async function embedSignatureImages(
   html: string,
   fetch: (url: string) => Promise<string>,
-  { scope }: { scope: 'body' | 'signature' },
+  { scope, identities, appended = '', defer = false, maxUpload = Infinity, remaining = Infinity }: {
+    scope: 'body' | 'signature';
+    identities: Signatures;
+    /** A signature appended after the body, without the editor's range markers. */
+    appended?: string;
+    defer?: boolean;
+    maxUpload?: number;
+    remaining?: number;
+  },
 ): Promise<EmbedResult> {
   if (!html.includes(SIGNATURE_EMBED_CLASS)) return { html, failed: [] };
 
-  const doc = parseHtmlSafely(html);
-  const candidates = scope === 'signature'
-    ? Array.from(doc.body.querySelectorAll('img'))
-    : signatureImagesInBody(doc);
-  const marked = candidates.filter((img) => img.classList.contains(SIGNATURE_EMBED_CLASS));
-  if (marked.length === 0) return { html, failed: [] };
+  const doc = parseHtmlSafely(appended ? html.slice(0, -appended.length) : html);
+  const tail = appended ? parseHtmlSafely(appended) : null;
+  const roots = tail ? [doc.body, tail.body] : [doc.body];
+  const marked = roots.flatMap(root =>
+    Array.from(root.querySelectorAll<HTMLImageElement>(`img.${SIGNATURE_EMBED_CLASS}`)),
+  );
+  if (!marked.length) return { html, failed: [] };
 
-  const urls = Array.from(new Set(
-    marked.map((img) => img.getAttribute('src') || '').filter((src) => EMBEDDABLE_SRC.test(src)),
-  ));
+  const own = ownPictures(identities);
+  const region = scope === 'body' ? signatureImagesInBody(doc) : null;
+  const selected = new Map<HTMLImageElement, string>();
+  for (const img of marked) {
+    const url = img.getAttribute('src') ?? '';
+    if (own.has(url) && (!region || img.ownerDocument === tail || region.has(img))
+      && !img.closest(QUOTE_SELECTOR) && !img.hasAttribute('data-cid')) {
+      selected.set(img, url);
+      if (defer) continue;
+    }
+    removeMarker(img);
+  }
+
+  const urls = defer ? [] : [...new Set(selected.values())];
   const images = new Map(await Promise.all(urls.map(
     async (url) => [url, await fetch(url).catch(() => null)] as const,
   )));
-
-  for (const img of marked) {
-    const image = images.get(img.getAttribute('src') || '');
-    if (image) img.setAttribute('src', image);
-    img.classList.remove(SIGNATURE_EMBED_CLASS);
-    if (!img.getAttribute('class')) img.removeAttribute('class');
+  // Inline parts are deduplicated by their data URI, in document order.
+  const counted = new Set<string>();
+  for (const url of urls) {
+    const data = images.get(url);
+    if (!data || counted.has(data)) continue;
+    const bytes = imageBytes(data);
+    if (bytes > maxUpload || bytes > remaining) {
+      images.delete(url);
+    } else {
+      remaining -= bytes;
+      counted.add(data);
+    }
+  }
+  for (const [img, url] of selected) {
+    const data = images.get(url);
+    if (!data) continue;
+    img.setAttribute('data-signature-src', url);
+    img.setAttribute('src', data);
   }
 
-  return { html: doc.body.innerHTML, failed: urls.filter((url) => !images.get(url)) };
+  return { html: roots.map(root => root.innerHTML).join(''), failed: urls.filter(url => !images.get(url)) };
+}
+
+function removeMarker(img: Element) {
+  img.classList.remove(SIGNATURE_EMBED_CLASS);
+  if (!img.getAttribute('class')) img.removeAttribute('class');
+}
+
+/** A message signed offline has to be complete before it reaches the outbox. */
+export function linkedForSigning(html: string): string {
+  if (!html.includes(SIGNATURE_EMBED_CLASS)) return html;
+  const doc = parseHtmlSafely(html);
+  doc.querySelectorAll(`img.${SIGNATURE_EMBED_CLASS}`).forEach(removeMarker);
+  return doc.body.innerHTML;
+}
+
+/** The same message with its web pictures linked again if the server refuses their size. */
+export function signatureImageLinks(html: string): { html: string; urls: string[] } | null {
+  if (!html.includes('data-signature-src')) return null;
+  const doc = parseHtmlSafely(html);
+  const urls = new Set<string>();
+  for (const img of doc.querySelectorAll('img[data-signature-src]')) {
+    const url = img.getAttribute('data-signature-src')!;
+    if (EMBEDDABLE_SRC.test(url) && img.getAttribute('src')?.startsWith('data:image/')) {
+      img.setAttribute('src', url);
+      urls.add(url);
+    }
+    img.removeAttribute('data-signature-src');
+  }
+  return urls.size ? { html: doc.body.innerHTML, urls: [...urls] } : null;
 }

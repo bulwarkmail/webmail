@@ -1370,6 +1370,7 @@
     },
     "upload_cancel": "アップロードをキャンセル",
     "upload_failed": "{filename} のアップロードに失敗しました",
+    "signature_images_offline_signed": "オフラインで署名または暗号化したメッセージでは、署名の画像はリンクのままになります。",
     "signature_images_not_embedded": "{count, plural, other {署名の画像 # 件を埋め込めなかったため、リンクとして送信しました}}",
     "attachment_too_large": "「{name}」はサーバーの上限を超えています（1 ファイルあたり {max}）",
     "attachments_total_too_large": "添付ファイルがサーバーの上限（1 通あたり {max}）を超えます",

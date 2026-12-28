@@ -13,6 +13,9 @@ import type { Identity } from '../jmap/types';
  * show. On the way out each one becomes an inline part the HTML shows by cid:.
  */
 
+vi.mock('@/hooks/use-config', () => ({ getCachedConfig: () => ({ rememberMeEnabled: true }) }));
+const WEB = 'https://brand.example/logo.png';
+const MARKED = `<img class="bulwark-embed" src="${WEB}">`;
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const LOGO = `data:image/png;base64,${PIXEL}`;
 const OTHER = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
@@ -223,6 +226,68 @@ describe('signature images in sent mail', () => {
     expect(uploads).toHaveLength(1);
     expectOneInlineLogo();
     expect(flatten(creates[0].bodyStructure).some((part) => part.blobId === 'pdf-new')).toBe(true);
+  });
+
+  it('embeds a queued picture using the login’s current signatures when the outbox sends', async () => {
+    const real = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    const pictures: string[] = [];
+    vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/api/inline-image')) {
+        pictures.push(JSON.parse(String(init?.body)).url);
+        return new Response('png', { headers: { 'Content-Type': 'image/png' } });
+      }
+      return real(url, init);
+    });
+    await createClient().sendEmail(
+      ['bob@example.org'], 'Hello', 'Hello', undefined, undefined, undefined, 'user@example.com', undefined, undefined,
+      MARKED + MARKED.replace('logo', 'previous'), undefined, undefined, undefined, undefined, undefined, {
+        messageId: 'queued@example.com',
+        resolvedIdentities: { accountId: 'me', list: [{ id: 'me', email: 'user@example.com', htmlSignature: MARKED } as Identity] },
+      },
+    );
+    expect(pictures).toEqual([WEB]);
+    expectOneInlineLogo();
+    expect(sentHtml()).not.toContain('bulwark-embed');
+    expect(sentHtml()).not.toContain('data-signature-src');
+  });
+
+  const fetched = `<img src="${LOGO}" data-signature-src="${WEB}">`;
+  it('sends a link when the mail server declines the web picture upload', async () => {
+    refuseUploads = new Response('too large', { status: 413 });
+    await send(fetched);
+    expect(sentHtml()).toBe(`<img src="${WEB}">`);
+    expect(inlineParts()).toEqual([]);
+  });
+
+  it('keeps the pictures that fit when the server declines one upload', async () => {
+    const real = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
+      if ((init?.body as File)?.type === 'image/gif') return new Response('too large', { status: 413 });
+      return real(url, init);
+    });
+    const icon = 'https://brand.example/icon.gif';
+    await send(fetched + `<img src="${OTHER}" data-signature-src="${icon}">`);
+    expectOneInlineLogo();
+    expect(sentHtml()).toContain(`src="${icon}"`);
+  });
+
+  it('uses a link if the server refuses to create the message with the picture because of its size', async () => {
+    const real = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    let refused = false;
+    vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
+      if (!refused && typeof init?.body === 'string') {
+        const [name, args, id] = JSON.parse(init.body).methodCalls[0];
+        if (name === 'Email/set' && args.create) {
+          refused = true;
+          return json({ methodResponses: [[name, { notCreated: { [Object.keys(args.create)[0]]: { type: 'tooLarge' } } }, id]] });
+        }
+      }
+      return real(url, init);
+    });
+    await send(fetched);
+    expect(refused).toBe(true);
+    expect(sentHtml()).toBe(`<img src="${WEB}">`);
+    expect(creates).toHaveLength(1);
   });
 
   it('sends nothing when the image can\'t be uploaded', async () => {

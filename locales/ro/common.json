@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Anulează încărcarea",
     "upload_failed": "Nu s-a putut încărca {filename}",
+    "signature_images_offline_signed": "Imaginile din semnătură rămân linkuri în mesajele semnate sau criptate offline.",
     "signature_images_not_embedded": "{count, plural, one {O imagine din semnătură nu a putut fi încorporată și a fost trimisă ca link} other {# imagini din semnătură nu au putut fi încorporate și au fost trimise ca linkuri}}",
     "attachment_too_large": "„{name}” depășește dimensiunea permisă de server ({max} per fișier)",
     "attachments_total_too_large": "Atașamentele ar depăși limita serverului de {max} per mesaj",

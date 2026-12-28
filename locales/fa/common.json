@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "لغو بارگذاری",
     "upload_failed": "بارگذاری {filename} ناموفق بود",
+    "signature_images_offline_signed": "در پیام‌هایی که آفلاین امضا یا رمزگذاری می‌شوند، تصاویر امضا به‌صورت پیوند باقی می‌مانند.",
     "signature_images_not_embedded": "{count, plural, one {یک تصویر امضا جاسازی نشد و به‌صورت پیوند ارسال شد} other {# تصویر امضا جاسازی نشدند و به‌صورت پیوند ارسال شدند}}",
     "attachment_too_large": "«{name}» بزرگ‌تر از حدی است که سرور اجازه می‌دهد ({max} برای هر فایل)",
     "attachments_total_too_large": "پیوست‌ها از سقف {max} سرور برای هر پیام بیشتر می‌شوند",
