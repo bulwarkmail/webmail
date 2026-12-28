@@ -206,6 +206,17 @@ describe('the offline app shell', () => {
       expect(caches.asked).not.toContain(`${ORIGIN}${path}`);
     });
 
+    it('nor another build\'s cache, for a page only that one has', async () => {
+      const caches = new FakeCaches();
+      await shellOn(caches, true);
+      await (await caches.open('bulwark-shell-b')).put(`${ORIGIN}/mail`, sameOrigin('of another build'));
+      const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
+      await settle();
+      const answer = await worker.request({ url: `${ORIGIN}/mail`, mode: 'navigate' });
+      expect(await answer!.text()).toBe('of another build');
+      expect(caches.asked).not.toContain(`${ORIGIN}/mail`);
+    });
+
     it('waits for the old build\'s tabs before taking over', async () => {
       const caches = new FakeCaches();
       await shellOn(caches, true);
