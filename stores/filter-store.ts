@@ -508,27 +508,37 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   },
 
   removeScript: async (client) => {
+    assertFiltersLoaded(client);
     const turn = loginTurn;
     const isOnScreen = watchFilters();
     const {
-      activeScriptId, selectedAccountId, vacationSettings, includeVacation, vacationForward, vacationAudience, serverRules,
-      rules, isOpaque, externalRequires, pluginSections,
+      serverScript, selectedAccountId: accountId, vacationSettings, includeVacation, vacationForward, vacationAudience,
+      serverRules, externalRequires, pluginSections, rawScript, sieveCapabilities,
     } = get();
-    if (vacationSettings?.isEnabled || includeVacation || vacationForward || vacationAudience || serverRules) {
-      set({ rules: [], isOpaque: false, externalRequires: [], pluginSections: [] });
+    if (!accountId || !serverScript?.id) throw new FiltersNotLoadedError();
+    // An active, separate vacation script stays on by itself when an idle
+    // script is removed. An included reply needs the filters script to stay.
+    if (vacationSettings?.isEnabled || (includeVacation && !serverScript.vacationActive) || vacationForward || vacationAudience || serverRules) {
+      const stillThere = watchFilterReads();
+      get().resetToVisualBuilder();
+      set({ externalRequires, pluginSections: [] });
       try {
-        await get().saveFilters(client);
+        await get().saveFilters(client, pluginSections.map(section => section.id));
       } catch (error) {
-        if (isOnScreen()) set({ rules, isOpaque, externalRequires, pluginSections });
+        if (stillThere()) {
+          const included = serverScript.vacationActive && supportsInclude(sieveCapabilities);
+          set({ rawScript, ...stateFromScript(parseScript(rawScript), included, rawScript, sieveCapabilities) });
+        }
         throw error;
       }
       return;
     }
-    if (!activeScriptId) return;
-    const accountId = selectedAccountId || client.getSieveAccountId();
     set({ isSaving: true });
     try {
-      await deleteFiltersScript(client, accountId, activeScriptId);
+      await deleteFiltersScript(client, accountId, serverScript);
+    } catch (error) {
+      if (error instanceof FiltersChangedError && isOnScreen()) await get().fetchFilters(client, accountId);
+      throw error;
     } finally {
       if (turn === loginTurn) set({ isSaving: false });
     }

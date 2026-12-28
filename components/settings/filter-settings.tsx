@@ -246,7 +246,7 @@ function ScriptView({ title, note, script, included, onEdit, onClose }: {
 function FilterAccountSelect() {
   const t = useTranslations("settings");
   const { client } = useAuthStore();
-  const accounts = useFilterStore((s) => s.availableAccounts);
+  const accounts = client?.getSieveAccounts?.() ?? [];
   const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   const setManagedAccount = useManagedAccountStore((s) => s.setManagedAccount);
   const own = accounts.find((a) => a.isPrimary);
@@ -254,6 +254,7 @@ function FilterAccountSelect() {
   return (
     <SettingItem label={t("tabs.account")} description={t("filters.account_hint")}>
       <Select
+        className="min-w-0 border-0"
         value={managedAccountId ?? own.id}
         onChange={(id) => setManagedAccount(
           id === own.id ? null : client.getSharedAccounts().find((a) => a.id === id) ?? null,
@@ -304,6 +305,7 @@ function AccountFilters() {
     includeVacation,
     vacationScriptName,
     vacationForward,
+    vacationAudience,
     serverRules,
     pluginSections,
     removePluginSection,
@@ -706,12 +708,14 @@ function AccountFilters() {
   // The script the open dialog started from, and the save it waits with: one
   // at a time, dropped when the dialog is closed before it went out.
   const dialogScript = useRef("");
+  const dialogScriptId = useRef<string | null>(null);
   // Whether the filters on screen are still those of the account it opened for.
   const dialogOnScreen = useRef<() => boolean>(() => true);
   const dialogSave = useRef<object | null>(null);
   // The raw editor's save was refused: the script is this one by now.
-  const [sieveConflict, setSieveConflict] = useState<{ script: string } | null>(null);
+  const [sieveConflict, setSieveConflict] = useState<{ script: string; id: string | null } | null>(null);
   const openSieveEditor = () => {
+    dialogScriptId.current = activeScriptId;
     dialogScript.current = rawScript;
     dialogSave.current = null;
     dialogOnScreen.current = watchFilters();
@@ -840,32 +844,31 @@ function AccountFilters() {
 
   const handleSaveSieve = useCallback(
     async (content: string) => {
-      if (client && !content.trim()) {
-        try {
-          await removeScript(client);
-          toast.success(tNotifications("filters_saved"));
-          setShowSieveEditor(false);
-        } catch {
-          toast.error(tNotifications("filters_save_failed"));
-        }
-        return;
-      }
       // The editor itself says so and offers the current script.
       const report = (error: unknown) => {
-        if (error instanceof FiltersChangedError) setSieveConflict({ script: useFilterStore.getState().rawScript });
-        else reportSaveFailed(error);
+        if (error instanceof FiltersChangedError) {
+          const { rawScript, activeScriptId } = useFilterStore.getState();
+          setSieveConflict({ script: rawScript, id: activeScriptId });
+        } else reportSaveFailed(error);
       };
       // It replaces the whole script: only the one it was typed over, or the
       // one shown in the editor since.
-      if (!(await readyForDialogSave(() => useFilterStore.getState().rawScript === dialogScript.current, report))) return;
+      const fits = () => {
+        const { rawScript, activeScriptId } = useFilterStore.getState();
+        return rawScript === dialogScript.current && activeScriptId === dialogScriptId.current;
+      };
+      if (!(await readyForDialogSave(fits, report))) return;
       const save = dialogSave.current;
       const stillThere = watchFilterReads();
       const { isOpaque: wasOpaque, rawScript: before, rules: rulesBefore } = useFilterStore.getState();
-      setRawScript(content);
-      useFilterStore.setState({ isOpaque: true, rules: [] });
+      if (content.trim()) {
+        setRawScript(content);
+        useFilterStore.setState({ isOpaque: true, rules: [] });
+      }
       if (client) {
         try {
-          await saveFilters(client);
+          if (content.trim()) await saveFilters(client);
+          else await removeScript(client);
           refreshReply();
           toast.success(tNotifications("filters_saved"));
           if (dialogSave.current === save) setShowSieveEditor(false);
@@ -1257,8 +1260,19 @@ function AccountFilters() {
         <SieveEditorModal
           content={rawScript}
           conflict={sieveConflict}
-          onCurrentShown={() => { if (sieveConflict) dialogScript.current = sieveConflict.script; }}
-          checkReply={checkReply}
+          onCurrentShown={() => {
+            if (!sieveConflict) return;
+            dialogScript.current = sieveConflict.script;
+            dialogScriptId.current = sieveConflict.id;
+          }}
+          checkReply={async (content) => {
+            if (content.trim()) return checkReply(content);
+            // Removal keeps managed replies and server rules. A separate
+            // active vacation script stays on if there is nothing to write.
+            if (vacationSettings?.isEnabled || includeVacation) return false;
+            if (serverScript?.vacationActive && !serverRules && !vacationForward && !vacationAudience) return false;
+            return checkReply(serverRules);
+          }}
           onSave={handleSaveSieve}
           onClose={closeSieveEditor}
           onValidate={handleValidate}

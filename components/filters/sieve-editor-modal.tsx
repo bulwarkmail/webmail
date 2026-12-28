@@ -101,6 +101,7 @@ export function SieveEditorModal({
   const [checking, setChecking] = useState(false);
   const startsWithVisualRules = useMemo(() => hasVisualRules(content), [content]);
   const handleSave = useCallback(async () => {
+    const remove = !script.trim();
     const overwrite = startsWithVisualRules && !hasVisualRules(script);
     let stopsReply = false;
     if (checkReply) {
@@ -110,11 +111,13 @@ export function SieveEditorModal({
       if (stops === null || textareaRef.current?.value !== script.replace(/\r\n?/g, "\n")) return;
       stopsReply = stops;
     }
-    if (overwrite || stopsReply) {
+    if (remove || overwrite || stopsReply) {
+      const warning = remove ? tSettings("filters.reset_warning") : overwrite && t("overwrite_message");
+      const reply = stopsReply && (remove ? tSettings("filters.reset_reply_off") : t("reply_off"));
       const ok = await askInRow({
-        title: overwrite ? t("overwrite_title") : undefined,
-        message: [overwrite && t("overwrite_message"), stopsReply && t("reply_off")].filter(Boolean).join(" "),
-        confirmText: t("save"),
+        title: remove ? tSettings("filters.reset_title") : overwrite ? t("overwrite_title") : undefined,
+        message: [warning, reply].filter(Boolean).join(" "),
+        confirmText: remove ? tSettings("filters.confirm_reset") : t("save"),
         cancelText: tSettings("keep_editing"),
         variant: "destructive",
       });

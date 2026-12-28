@@ -307,16 +307,23 @@ export interface KnownScript {
  * its own way. Throws FiltersNotLoadedError when it cannot be read.
  */
 export async function isScriptUnchanged(client: IJMAPClient, accountId: string, known: KnownScript): Promise<boolean> {
+  return (await unchangedScript(client, accountId, known)) !== undefined;
+}
+
+// A match returns the script (null if none), a mismatch returns undefined.
+// Deletion needs the activation state from this same fresh read.
+async function unchangedScript(client: IJMAPClient, accountId: string, known: KnownScript): Promise<SieveScript | null | undefined> {
   const plain = (content: string) => content.replace(/\r\n/g, '\n').trimEnd();
   try {
     const allScripts = await client.getSieveScripts(accountId, { fresh: true });
-    if (allScripts.some(s => s.isActive && isServerVacationScript(s.name)) !== known.vacationActive) return false;
+    if (allScripts.some(s => s.isActive && isServerVacationScript(s.name)) !== known.vacationActive) return undefined;
     const scripts = allScripts.filter(s => !isServerVacationScript(s.name));
     // Still there under its id, and no other script made the active one.
     const active = scripts.find(s => s.isActive);
     const script = active ?? scripts.find(s => s.id === known.id) ?? scripts[0];
-    if ((script?.id ?? null) !== known.id) return false;
-    return !script || plain(await client.getSieveScriptContent(script.blobId, accountId)) === plain(known.content);
+    if ((script?.id ?? null) !== known.id) return undefined;
+    if (script && plain(await client.getSieveScriptContent(script.blobId, accountId)) !== plain(known.content)) return undefined;
+    return script ?? null;
   } catch (cause) {
     throw new FiltersNotLoadedError({ cause });
   }
@@ -428,14 +435,17 @@ async function uploadFiltersScript(
  * (RFC 9661), so it is switched off first, and back on when the server then
  * refuses to delete it. Another active script (the vacation's) stays on.
  */
-export async function deleteFiltersScript(client: IJMAPClient, accountId: string, scriptId: string): Promise<void> {
+export async function deleteFiltersScript(client: IJMAPClient, accountId: string, known: KnownScript): Promise<void> {
   await assertFiltersSaveAllowed([]);
-  const wasActive = (await client.getSieveScripts(accountId)).some(s => s.id === scriptId && s.isActive);
-  if (wasActive) await client.deactivateSieveScript(accountId);
+  const script = await unchangedScript(client, accountId, known);
+  if (!script) throw new FiltersChangedError();
+  if (script.isActive) await client.deactivateSieveScript(accountId);
   try {
-    await client.deleteSieveScript(scriptId, accountId);
+    await client.deleteSieveScript(script.id, accountId);
   } catch (error) {
-    if (wasActive) await client.activateSieveScript(scriptId, accountId);
+    if (script.isActive && !(await client.getSieveScripts(accountId, { fresh: true })).some(s => s.isActive)) {
+      await client.activateSieveScript(script.id, accountId);
+    }
     throw error;
   }
   void filterHooks.onFiltersSave.emit({ accountId });

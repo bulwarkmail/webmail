@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { SharedAccount } from '@/lib/jmap/types';
@@ -72,7 +72,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  useManagedAccountStore.getState().clear();
+  useManagedAccountStore.getState().setManagedAccount(null);
   useAuthStore.setState(initial.auth, true);
   useEmailStore.setState(initial.email, true);
   useFilterStore.setState(initial.filter, true);
@@ -114,11 +114,107 @@ describe('the account on the Filters page', () => {
 describe('saving an empty script in the raw editor', () => {
   const handWritten = '/* @metadata:begin\n{corrupt\n@metadata:end */\nkeep;\n';
 
-  async function saveEmpty() {
+  async function emptyEditor() {
     fireEvent.click(await screen.findByText('open_sieve_editor'));
     fireEvent.change(screen.getByLabelText('script_content'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
   }
+
+  async function saveEmpty() {
+    await emptyEditor();
+    fireEvent.click(await screen.findByText('filters.confirm_reset'));
+  }
+
+  it('asks before deleting a hand-written script and lets me keep editing', async () => {
+    const { own } = openPage([{ name: 'custom', content: handWritten, isActive: true }]);
+    await emptyEditor();
+    fireEvent.click(await screen.findByText('keep_editing'));
+    expect(own.active()).toBe('custom');
+    expect(own.writes()).toBe(0);
+    expect(screen.getByLabelText('script_content')).toHaveValue('');
+  });
+
+  it('refuses to delete a script edited elsewhere while the question is open', async () => {
+    const { own } = openPage([{ name: 'custom', content: handWritten, isActive: true }]);
+    await emptyEditor();
+    own.put('custom', 'discard;');
+    fireEvent.click(await screen.findByText('filters.confirm_reset'));
+    await screen.findByText('changed');
+    expect(own.content()).toBe('discard;');
+    expect(own.writes()).toBe(0);
+  });
+
+  it('refuses to delete a different active script with the same content', async () => {
+    const { own } = openPage([{ name: 'custom', content: handWritten, isActive: true }]);
+    await emptyEditor();
+    const next = own.put('other', handWritten);
+    await own.client.activateSieveScript(next.id, 'own');
+    fireEvent.click(await screen.findByText('filters.confirm_reset'));
+    await screen.findByText('changed');
+    expect(own.active()).toBe('other');
+    expect(own.writes()).toBe(0);
+  });
+
+  it('leaves a newly activated script alone when a deletion fails', async () => {
+    const { own } = openPage([{ name: 'custom', content: handWritten, isActive: true }]);
+    own.client.deleteSieveScript.mockImplementationOnce(async () => {
+      const next = own.put('other', 'keep;');
+      await own.client.activateSieveScript(next.id, 'own');
+      throw new Error('forbidden');
+    });
+    await saveEmpty();
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(own.active()).toBe('other');
+  });
+
+  it('warns when removing a vacation command written by hand', async () => {
+    const content = handWritten + 'vacation "Away";';
+    openPage([{ name: 'custom', content, isActive: true }]);
+    await emptyEditor();
+    expect(await screen.findByText(/filters.reset_reply_off/)).toBeInTheDocument();
+  });
+
+  it('warns when removing an include that runs a hand-written reply', async () => {
+    openPage([
+      { name: 'custom', content: handWritten + 'include "away";', isActive: true },
+      { name: 'away', content: 'vacation "Away";', isActive: false },
+    ]);
+    await emptyEditor();
+    expect(await screen.findByText(/filters.reset_reply_off/)).toBeInTheDocument();
+  });
+
+  it('keeps the extensions needed by the server rules after removing the user rules', async () => {
+    const serverRules = 'redirect :copy "archive@example.org";';
+    const content = generateScript([rule('Mine')], undefined, { serverRules, externalRequires: ['copy'] });
+    const { own } = openPage([{ name: 'filters', content, isActive: true }]);
+    await screen.findByText('Mine');
+    await act(async () => useFilterStore.getState().removeScript(useAuthStore.getState().client!));
+    expect(own.content()).toContain(serverRules);
+    expect(own.content()).toMatch(/require .*"copy"/);
+    expect(own.content()).not.toContain('Mine');
+  });
+
+  it('leaves a separate automatic reply active when deleting an idle script', async () => {
+    const { own } = openPage([
+      { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true },
+      { name: 'custom', content: handWritten, isActive: false },
+    ]);
+    await screen.findByText('open_sieve_editor');
+    await act(async () => useFilterStore.getState().removeScript(useAuthStore.getState().client!));
+    expect(own.scripts.map(s => s.name)).toEqual(['vacation']);
+    expect(own.active()).toBe('vacation');
+  });
+
+  it('refuses a change between reading the script and deleting it', async () => {
+    const { own } = openPage([{ name: 'custom', content: handWritten, isActive: true }]);
+    await screen.findByText('open_sieve_editor');
+    own.put('custom', 'discard;');
+    await act(async () => {
+      await expect(useFilterStore.getState().removeScript(useAuthStore.getState().client!)).rejects.toMatchObject({ name: 'FiltersChangedError' });
+    });
+    expect(own.active()).toBe('custom');
+    expect(own.writes()).toBe(0);
+  });
 
   it('removes the active script', async () => {
     const { own } = openPage([{ name: 'custom', content: handWritten, isActive: true }]);
@@ -146,7 +242,6 @@ describe('saving an empty script in the raw editor', () => {
     ]);
     await screen.findByText('Mine');
     await saveEmpty();
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'save' }));
     await waitFor(() => expect(own.content('filters')).not.toContain('Mine'));
     expect(own.active()).toBe('filters');
     expect(own.content('filters')).toMatch(/include[^;]*"vacation"/);
@@ -158,7 +253,6 @@ describe('saving an empty script in the raw editor', () => {
     ]);
     await screen.findByText('Mine');
     await saveEmpty();
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'save' }));
     await waitFor(() => expect(own.content('filters')).not.toContain('Mine'));
     expect(own.active()).toBe('filters');
     expect(own.content('filters')).toContain('vacation :subject "Away" "Back on Monday";');
@@ -198,7 +292,6 @@ describe('saving an empty script in the raw editor', () => {
       let refuse!: (error: Error) => void;
       own.client.updateSieveScript.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
       await saveEmpty();
-      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'save' }));
       await waitFor(() => expect(own.client.updateSieveScript).toHaveBeenCalled());
       await pickTeam();
       refuse(new Error('forbidden'));
