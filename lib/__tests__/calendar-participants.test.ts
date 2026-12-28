@@ -611,6 +611,31 @@ describe('buildParticipantMap', () => {
     expect(map.o.roles).toBe(boss.roles);
   });
 
+  // Stalwart 1.4 mails all guests about any changed ATTENDEE line, RSVP and CN too (measured on 1.4.0).
+  describe('people another program wrote', () => {
+    const boss = { '@type': 'Participant', name: 'Me', calendarAddress: 'mailto:me@example.com', roles: { owner: true }, isOwner: true, participationStatus: 'accepted' };
+    const ben = { '@type': 'Participant', name: 'Ben', calendarAddress: 'mailto:Ben@example.org', participationStatus: 'declined', scheduleStatus: ['1.1'] };
+    const save = (given: object, attendee: object = {}, options = {}) => buildParticipantMap(
+      { name: 'Me', email: 'me@example.com' }, [{ name: 'Ben', email: 'ben@example.org', ...attendee }],
+      { o: boss, b: given } as unknown as CalendarEvent['participants'], options,
+    );
+
+    it('stay as they are while the editor changes nothing about them', () => {
+      const map = save(ben);
+      expect(map.o).toBe(boss);
+      expect(map.b).toBe(ben);
+    });
+
+    it('are written anew once it does, or when the server would not mail them', () => {
+      expect(save(ben, { optional: true }).b.roles).toEqual({ attendee: true, optional: true });
+      expect(save(ben, { name: 'Benjamin' }).b.name).toBe('Benjamin');
+      expect(save(ben, {}, { askAgain: true }).b.participationStatus).toBe('needs-action');
+      expect(save({ ...ben, scheduleAgent: 'client' }).b.scheduleAgent).toBe('server');
+      const { calendarAddress: _address, ...older } = ben;
+      expect(save({ ...older, email: 'ben@example.org' }).b.calendarAddress).toBe('mailto:ben@example.org');
+    });
+  });
+
   it('deduplicates repeated attendee addresses case-insensitively', () => {
     const map = buildParticipantMap(
       { name: 'Alice', email: 'alice@example.com' },

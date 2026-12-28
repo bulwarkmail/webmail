@@ -79,6 +79,22 @@ describe('optional attendees in the event editor', () => {
     expect(participants.carol.roles).toEqual({ attendee: true, chair: true });
   });
 
+  // An empty DESCRIPTION is a change to the meeting: Stalwart mails every guest (measured on 1.0.3, 1.3.2 and 1.4.0).
+  it('sends no description where there was none, and an empty one to clear it', async () => {
+    const saved = async (description: string | undefined, change: () => void) => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(<EventModal event={{ ...own(), description } as CalendarEvent} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
+      change();
+      fireEvent.click(screen.getByText('form.save'));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      cleanup();
+      return onSave.mock.calls[0][0] as Partial<CalendarEvent>;
+    };
+
+    expect(await saved(undefined, () => {})).not.toHaveProperty('description');
+    expect(await saved('Agenda', () => fireEvent.change(screen.getByDisplayValue('Agenda'), { target: { value: '' } }))).toMatchObject({ description: '' });
+  });
+
   it('starts a new attendee as required', async () => {
     const participants = await edit(own(), () => {
       const field = screen.getByPlaceholderText('email_placeholder');

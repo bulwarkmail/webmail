@@ -125,13 +125,14 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
     data.keywords = hasKeywords ? keywords : null;
   }
 
-  // On an existing event the empty string is how a description gets cleared, but
-  // sending it on creation writes a `DESCRIPTION:` with nothing after it — which
-  // invitation e-mails then render as a "Description" heading over blank space.
+  // The empty string is how a description gets cleared. Where there was none it
+  // is a change to the meeting, which Stalwart mails to every guest, and a new
+  // event gets a `DESCRIPTION:` with nothing after it, which invitation e-mails
+  // render as a "Description" heading over blank space.
   // An HTML description the user did not touch stays as it was; one they
   // edited is saved as the plain text it now is.
   const keepsHtml = !!seed && isHtmlDescription(seed) && trimmedDescription === eventDescription.trim();
-  if ((trimmedDescription || event) && !keepsHtml) {
+  if ((trimmedDescription || event?.description) && !keepsHtml) {
     Object.assign(data, plainDescriptionFields(event, trimmedDescription));
   } else if (keepsHtml && !event) {
     // A copy keeps the formatted description it was made from.
