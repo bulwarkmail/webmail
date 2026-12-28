@@ -77,8 +77,22 @@ export function useMailSearch({
     selectEmail(null);
   };
 
+  const advancedSearchDebounceRef = useRef<NodeJS.Timeout | null>(null);
+  // Text the search bar committed on blur without pressing Enter: still needs
+  // to run if the user opens Filters and submits without editing it again.
+  const unrunQueryRef = useRef<{ query: string; viewToken: number } | null>(null);
+
+  const clearPendingSearch = () => {
+    if (advancedSearchDebounceRef.current) {
+      clearTimeout(advancedSearchDebounceRef.current);
+      advancedSearchDebounceRef.current = null;
+    }
+    unrunQueryRef.current = null;
+  };
+
   const handleSearch = async (query: string) => {
     if (!client) return;
+    clearPendingSearch();
     showSearchResults();
     // Nothing the mail view renders from is written before the request has
     // left (see afterRequestDispatch): searchEmails records the query itself,
@@ -98,6 +112,7 @@ export function useMailSearch({
   // dropped rather than ANDed into the query as a full-text term.
   const handleSelectContactSuggestion = async (contact: ContactSuggestion, field: ContactSearchField) => {
     if (!client) return;
+    clearPendingSearch();
     showSearchResults();
     setSearchQuery("");
     setSearchFilters({ [field]: contact.email });
@@ -105,6 +120,7 @@ export function useMailSearch({
   };
 
   const handleClearSearch = async () => {
+    clearPendingSearch();
     setOpenedSavedSearch(null);
     setSearchQuery("");
     clearSearchFilters();
@@ -139,6 +155,9 @@ export function useMailSearch({
   const handleSearchQueryChange = (query: string) => {
     const state = emailStore.getState();
     if (!query.trim() && state.searchQuery.trim() && isFilterEmpty(state.searchFilters)) return;
+    if (query.trim() !== state.searchQuery.trim()) {
+      unrunQueryRef.current = { query, viewToken: state.viewToken };
+    }
     setSearchQuery(query);
   };
 
@@ -156,28 +175,39 @@ export function useMailSearch({
 
   const handleAdvancedSearch = async () => {
     if (!client) return;
+    clearPendingSearch();
     showSearchResults();
     await advancedSearch(client);
   };
 
-  const advancedSearchDebounceRef = useRef<NodeJS.Timeout | null>(null);
   const handleAdvancedSearchDebounced = useCallback(() => {
     if (advancedSearchDebounceRef.current) {
       clearTimeout(advancedSearchDebounceRef.current);
     }
     advancedSearchDebounceRef.current = setTimeout(() => {
       advancedSearchDebounceRef.current = null;
+      unrunQueryRef.current = null;
       if (client) advancedSearch(client);
     }, 300);
   }, [client, advancedSearch]);
 
   // Runs the search at once, dropping a run still waiting on the debounce.
   const runAdvancedSearchNow = async () => {
-    if (advancedSearchDebounceRef.current) {
-      clearTimeout(advancedSearchDebounceRef.current);
-      advancedSearchDebounceRef.current = null;
-    }
+    clearPendingSearch();
     await handleAdvancedSearch();
+  };
+
+  // Runs any search still waiting to go out: a panel edit in its debounce
+  // window, or text the search bar handed over on blur without pressing Enter.
+  const flushAdvancedSearch = async () => {
+    const pending = unrunQueryRef.current;
+    const state = emailStore.getState();
+    const hasUnrunQuery = pending !== null
+      && state.viewToken === pending.viewToken
+      && state.searchQuery === pending.query;
+    if (advancedSearchDebounceRef.current || hasUnrunQuery) {
+      await runAdvancedSearchNow();
+    }
   };
 
   const selectedSavedSearch = openedSavedSearch && openedSavedSearch.accountId === activeAccountId
@@ -237,8 +267,7 @@ export function useMailSearch({
     setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: emailStore.getState().viewToken });
     showListOnPhone();
     if (isFilterEmpty(search.filters)) {
-      if (advancedSearchDebounceRef.current) clearTimeout(advancedSearchDebounceRef.current);
-      advancedSearchDebounceRef.current = null;
+      clearPendingSearch();
       await searchEmails(client, search.query);
     } else {
       await runAdvancedSearchNow();
@@ -273,6 +302,6 @@ export function useMailSearch({
     savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch, searchNaming,
     openSavedSearch, renameSavedSearch, deleteSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
     handleSearchQueryChange, goToStarred,
-    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
+    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, flushAdvancedSearch,
   };
 }

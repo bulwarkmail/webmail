@@ -46,8 +46,8 @@ function ListSearch({ onClear }: { onClear: () => void }) {
   const [open, setOpen] = React.useState(true);
   const [query, setQuery] = React.useState('invoice');
   return renderMailSearchBar({
-    activeEmails: [], advancedSearch: vi.fn(), advancedSearchDebounceRef: { current: null }, clearSearchFilters: vi.fn(),
-    clearSelection: vi.fn(), client: null, conversationRole: 'inbox', filterAnchor: null, folderIsEmptyable: false,
+    activeEmails: [], advancedSearch: vi.fn(), clearSearchFilters: vi.fn(),
+    clearSelection: vi.fn(), client: null, conversationRole: 'inbox', filterAnchor: null, flushAdvancedSearch: vi.fn(), folderIsEmptyable: false,
     folderMenuEmpty: vi.fn(), folderMenuMarkAllRead: vi.fn(), folderMenuMarkRead: vi.fn(), handleAdvancedSearch: vi.fn(),
     handleAdvancedSearchDebounced: vi.fn(), handleClearSearch: async () => { onClear(); setQuery(''); },
     handleCreateFolder: vi.fn(), handleEmptyFolder: vi.fn(), handleManualRefresh: vi.fn(),

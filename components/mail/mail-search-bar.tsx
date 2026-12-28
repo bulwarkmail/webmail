@@ -23,12 +23,12 @@ const TOP_BAR_CONTEXT: Record<string, unknown> = {};
 export interface MailSearchBarProps {
   activeEmails: Email[];
   advancedSearch: (client: IJMAPClient, transformed?: { query: string; filters: SearchFilters; } | undefined) => Promise<void>;
-  advancedSearchDebounceRef: React.RefObject<NodeJS.Timeout | null>;
   clearSearchFilters: () => void;
   clearSelection: () => void;
   client: IJMAPClient | null;
   conversationRole: string | undefined;
   filterAnchor: HTMLDivElement | null;
+  flushAdvancedSearch: () => Promise<void>;
   folderIsEmptyable: boolean;
   folderMenuEmpty: () => void;
   folderMenuMarkAllRead: () => void;
@@ -73,8 +73,8 @@ export interface MailSearchBarProps {
 
 /** The search bar above the list, with its advanced filters and saved searches. */
 export function renderMailSearchBar({
-  activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection, client,
-  conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty, folderMenuMarkAllRead,
+  activeEmails, advancedSearch, clearSearchFilters, clearSelection, client,
+  conversationRole, filterAnchor, flushAdvancedSearch, folderIsEmptyable, folderMenuEmpty, folderMenuMarkAllRead,
   folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced, handleClearSearch,
   handleCreateFolder, handleEmptyFolder, handleManualRefresh,
   handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch, handleSelectContactSuggestion,
@@ -234,7 +234,7 @@ export function renderMailSearchBar({
                 // advancedSearch reads the text from the store: empty it first.
                 onClearAll={() => { setStoreSearchQuery(""); clearSearchFilters(); void runAdvancedSearchNow(); }}
                 onDone={() => {
-                  if (advancedSearchDebounceRef.current) void runAdvancedSearchNow();
+                  void flushAdvancedSearch();
                   toggleAdvancedSearch();
                   // On a phone the panel is full screen: the results are behind it.
                   setMobileSearchOpen(false);

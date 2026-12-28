@@ -1,7 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '@/lib/jmap/search-utils';
+import { useEmailStore } from '@/stores/email-store';
 import type { MailSearchBarProps } from '../mail-search-bar';
 
 // The filter panels show the search bar's text as "Has the words". Their
@@ -21,14 +22,15 @@ vi.mock('@/stores/contact-store', () => {
 });
 
 const { renderMailSearchBar } = await import('../mail-search-bar');
+const { useMailSearch } = await import('../use-mail-search');
 
 function renderBar({ mvShell, searchQuery, searchFilters = {} }: { mvShell: boolean; searchQuery: string; searchFilters?: Partial<SearchFilters> }) {
   const calls: string[] = [];
   const record = (name: string) => vi.fn(async (...args: unknown[]) => { calls.push(args.length ? `${name}(${JSON.stringify(args[0])})` : name); });
   const props = {
-    activeEmails: [], advancedSearch: record('advancedSearch'), advancedSearchDebounceRef: { current: null },
+    activeEmails: [], advancedSearch: record('advancedSearch'),
     clearSearchFilters: record('clearSearchFilters'), clearSelection: vi.fn(), client: {} as never, conversationRole: 'inbox',
-    filterAnchor: null, folderIsEmptyable: false, folderMenuEmpty: vi.fn(), folderMenuMarkAllRead: vi.fn(), folderMenuMarkRead: vi.fn(),
+    filterAnchor: null, flushAdvancedSearch: record('flushAdvancedSearch'), folderIsEmptyable: false, folderMenuEmpty: vi.fn(), folderMenuMarkAllRead: vi.fn(), folderMenuMarkRead: vi.fn(),
     handleAdvancedSearch: vi.fn(), handleAdvancedSearchDebounced: record('handleAdvancedSearchDebounced'),
     handleClearSearch: record('handleClearSearch'), handleCreateFolder: vi.fn(), handleEmptyFolder: vi.fn(), handleManualRefresh: vi.fn(),
     handleMarkAllFoldersRead: vi.fn(), handleMarkFolderRead: vi.fn(), handleSearch: vi.fn(), handleSelectContactSuggestion: vi.fn(),
@@ -84,5 +86,153 @@ describe('the Mountain View form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'clear' }));
     expect(calls).toEqual(['setStoreSearchQuery("")', 'clearSearchFilters', 'advancedSearch({})']);
     expect(props.handleClearSearch).not.toHaveBeenCalled();
+  });
+});
+
+describe('submitting the filter panel with text typed in the search bar', () => {
+  const advancedSearch = vi.fn().mockResolvedValue(undefined);
+  const searchEmails = vi.fn().mockResolvedValue(undefined);
+
+  beforeEach(() => {
+    advancedSearch.mockClear();
+    searchEmails.mockClear();
+    useEmailStore.setState({
+      searchQuery: '',
+      searchFilters: { ...DEFAULT_SEARCH_FILTERS },
+      isAdvancedSearchOpen: false,
+      viewToken: 1,
+      advancedSearch,
+      searchEmails,
+    } as never);
+  });
+
+  function LiveSearchBar({ isMobile = false }: { isMobile?: boolean }) {
+    const searchQuery = useEmailStore((s) => s.searchQuery);
+    const searchFilters = useEmailStore((s) => s.searchFilters);
+    const isAdvancedSearchOpen = useEmailStore((s) => s.isAdvancedSearchOpen);
+    const setStoreSearchQuery = useEmailStore((s) => s.setSearchQuery);
+    const setSearchFilters = useEmailStore((s) => s.setSearchFilters);
+    const clearSearchFilters = useEmailStore((s) => s.clearSearchFilters);
+    const toggleAdvancedSearch = useEmailStore((s) => s.toggleAdvancedSearch);
+    const [mobileSearchOpen, setMobileSearchOpen] = React.useState(isMobile);
+
+    const search = useMailSearch({
+      client: {} as never,
+      activeAccountId: 'acc1',
+      viewingAccountId: null,
+      mailboxes: [],
+      selectedMailbox: 'inbox',
+      selectedKeyword: null,
+      isUnifiedView: false,
+      searchQuery,
+      searchFilters,
+      mvShell: false,
+      cursorOnly: false,
+      showCrossStarred: false,
+      showListOnPhone: vi.fn(),
+      handleMailboxSelect: vi.fn().mockResolvedValue(undefined),
+      buildPopulatedUnifiedAccounts: vi.fn().mockResolvedValue([]),
+      ask: {} as never,
+    });
+
+    return (
+      <>
+        {renderMailSearchBar({
+          activeEmails: [],
+          advancedSearch,
+          clearSearchFilters,
+          clearSelection: vi.fn(),
+          client: {} as never,
+          conversationRole: 'inbox',
+          filterAnchor: null,
+          flushAdvancedSearch: search.flushAdvancedSearch,
+          folderIsEmptyable: false,
+          folderMenuEmpty: vi.fn(),
+          folderMenuMarkAllRead: vi.fn(),
+          folderMenuMarkRead: vi.fn(),
+          handleAdvancedSearch: search.handleAdvancedSearch,
+          handleAdvancedSearchDebounced: search.handleAdvancedSearchDebounced,
+          handleClearSearch: search.handleClearSearch,
+          handleCreateFolder: vi.fn(),
+          handleEmptyFolder: vi.fn(),
+          handleManualRefresh: vi.fn(),
+          handleMarkAllFoldersRead: vi.fn(),
+          handleMarkFolderRead: vi.fn(),
+          handleSearch: search.handleSearch,
+          handleSelectContactSuggestion: search.handleSelectContactSuggestion,
+          isAdvancedSearchOpen,
+          isManualRefreshing: false,
+          isMobile,
+          isScheduledView: false,
+          isUnifiedView: false,
+          mailboxes: [],
+          mobileSearchOpen,
+          mvShell: false,
+          renderSearchFolderSelect: () => <span />,
+          runAdvancedSearchNow: search.runAdvancedSearchNow,
+          saveSearchButtons: null,
+          savedSearchHelp: undefined,
+          savedSearchHelpId: 'h',
+          searchFilters,
+          searchQuery,
+          selectAllEmails: vi.fn(),
+          selectedEmailKeys: new Set(),
+          selectedFolderHasUnread: false,
+          selectedMailbox: 'inbox',
+          setMobileSearchOpen,
+          setSearchFilters,
+          setSearchQuery: search.handleSearchQueryChange,
+          setStoreSearchQuery,
+          t: ((key: string) => key) as never,
+          toggleAdvancedSearch,
+        })}
+        <span data-testid="mobile-open">{String(mobileSearchOpen)}</span>
+      </>
+    );
+  }
+
+  it.each([false, true])('runs the search for an unsubmitted bar term when Filters is submitted (isMobile=%s)', (isMobile) => {
+    render(<LiveSearchBar isMobile={isMobile} />);
+    const bar = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(bar, { target: { value: 'invoice' } });
+    fireEvent.blur(bar);
+    fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+
+    expect(wordsField().value).toBe('invoice');
+    expect(advancedSearch).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+
+    expect(advancedSearch).toHaveBeenCalledTimes(1);
+    expect(useEmailStore.getState().searchQuery).toBe('invoice');
+    expect(useEmailStore.getState().isAdvancedSearchOpen).toBe(false);
+    expect(screen.getByTestId('mobile-open').textContent).toBe('false');
+  });
+
+  it('does not re-run when the bar term was already searched with Enter', async () => {
+    render(<LiveSearchBar />);
+    const bar = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(bar, { target: { value: 'invoice' } });
+    fireEvent.submit(bar.closest('form')!);
+    expect(searchEmails).toHaveBeenCalledTimes(1);
+
+    act(() => { useEmailStore.setState({ searchQuery: 'invoice' }); });
+    fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+
+    expect(advancedSearch).not.toHaveBeenCalled();
+  });
+
+  it('does not run a stale bar term after switching folders', () => {
+    render(<LiveSearchBar />);
+    const bar = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(bar, { target: { value: 'invoice' } });
+    fireEvent.blur(bar);
+
+    act(() => { useEmailStore.setState({ searchQuery: '', viewToken: 2 }); });
+    fireEvent.click(screen.getByRole('button', { name: 'advanced_search.toggle_filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+
+    expect(advancedSearch).not.toHaveBeenCalled();
   });
 });
