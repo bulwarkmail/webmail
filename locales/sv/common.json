@@ -1560,7 +1560,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "För många uppladdningar. Försök igen om {minutes, plural, one {# minut} other {# minuter}}.",
-    "retry_later": "För många uppladdningar. Försök igen senare."
+    "retry_later": "För många uppladdningar. Försök igen senare.",
+    "server_busy": "E-postservern är upptagen. Försök igen om en stund."
   },
   "attachment_rename": {
     "rename": "Byt namn",

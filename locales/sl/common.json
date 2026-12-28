@@ -1559,7 +1559,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Preveč nalaganj. Poskusite znova čez {minutes, plural, one {# minuto} two {# minuti} few {# minute} other {# minut}}.",
-    "retry_later": "Preveč nalaganj. Poskusite znova pozneje."
+    "retry_later": "Preveč nalaganj. Poskusite znova pozneje.",
+    "server_busy": "Poštni strežnik je zaseden. Poskusite znova čez trenutek."
   },
   "attachment_rename": {
     "rename": "Preimenuj",

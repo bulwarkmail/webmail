@@ -1558,7 +1558,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Demasiados carregamentos. Tente novamente dentro de {minutes, plural, one {# minuto} other {# minutos}}.",
-    "retry_later": "Demasiados carregamentos. Tente novamente mais tarde."
+    "retry_later": "Demasiados carregamentos. Tente novamente mais tarde.",
+    "server_busy": "O servidor de e-mail está ocupado. Tente novamente daqui a pouco."
   },
   "attachment_rename": {
     "rename": "Renomear",

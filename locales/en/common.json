@@ -1557,7 +1557,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Too many uploads. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-    "retry_later": "Too many uploads. Try again later."
+    "retry_later": "Too many uploads. Try again later.",
+    "server_busy": "The mail server is busy. Try again in a moment."
   },
   "attachment_rename": {
     "rename": "Rename",

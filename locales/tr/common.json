@@ -1556,7 +1556,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Çok fazla yükleme. {minutes, plural, one {# dakika} other {# dakika}} sonra yeniden deneyin.",
-    "retry_later": "Çok fazla yükleme. Daha sonra yeniden deneyin."
+    "retry_later": "Çok fazla yükleme. Daha sonra yeniden deneyin.",
+    "server_busy": "E-posta sunucusu meşgul. Birazdan yeniden deneyin."
   },
   "attachment_rename": {
     "rename": "Yeniden adlandır",

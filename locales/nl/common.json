@@ -1555,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Te veel uploads. Probeer het over {minutes, plural, one {# minuut} other {# minuten}} opnieuw.",
-    "retry_later": "Te veel uploads. Probeer het later opnieuw."
+    "retry_later": "Te veel uploads. Probeer het later opnieuw.",
+    "server_busy": "De mailserver is bezet. Probeer het zo meteen opnieuw."
   },
   "attachment_rename": {
     "rename": "Naam wijzigen",

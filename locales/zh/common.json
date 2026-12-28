@@ -1554,7 +1554,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "上传次数过多。请在 {minutes, plural, other {# 分钟}}后重试。",
-    "retry_later": "上传次数过多。请稍后重试。"
+    "retry_later": "上传次数过多。请稍后重试。",
+    "server_busy": "邮件服务器繁忙，请稍后重试。"
   },
   "attachment_rename": {
     "rename": "重命名",

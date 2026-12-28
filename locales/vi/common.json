@@ -1557,7 +1557,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Quá nhiều lượt tải lên. Hãy thử lại sau {minutes, plural, other {# phút}}.",
-    "retry_later": "Quá nhiều lượt tải lên. Hãy thử lại sau."
+    "retry_later": "Quá nhiều lượt tải lên. Hãy thử lại sau.",
+    "server_busy": "Máy chủ thư đang bận. Hãy thử lại sau giây lát."
   },
   "attachment_rename": {
     "rename": "Đổi tên",

@@ -1555,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "アップロードが多すぎます。{minutes, plural, other {#分}}後にもう一度お試しください。",
-    "retry_later": "アップロードが多すぎます。しばらくしてからもう一度お試しください。"
+    "retry_later": "アップロードが多すぎます。しばらくしてからもう一度お試しください。",
+    "server_busy": "メールサーバーが混み合っています。少し待ってからもう一度お試しください。"
   },
   "attachment_rename": {
     "rename": "名前を変更",

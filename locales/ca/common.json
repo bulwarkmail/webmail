@@ -1555,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Massa pujades. Torneu-ho a provar d'aquí a {minutes, plural, one {# minut} other {# minuts}}.",
-    "retry_later": "Massa pujades. Torneu-ho a provar més tard."
+    "retry_later": "Massa pujades. Torneu-ho a provar més tard.",
+    "server_busy": "El servidor de correu està ocupat. Torneu-ho a provar d'aquí a un moment."
   },
   "attachment_rename": {
     "rename": "Canvia el nom",

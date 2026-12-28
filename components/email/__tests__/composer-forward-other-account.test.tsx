@@ -4,6 +4,7 @@ import React from 'react';
 import { EmailComposer } from '../email-composer';
 import { useAuthStore } from '@/stores/auth-store';
 import type { AlmostSavedDraft } from '@/lib/plugin-types';
+import { uploadRefusedError } from '@/lib/jmap/core/upload-errors';
 
 // A forward carries the original message's attachments as part blobIds of the
 // account that holds it. When the forward goes out through another account -
@@ -47,8 +48,9 @@ vi.mock('@/stores/template-store', async () => (await import('./helpers/composer
 
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
+const toastError = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: () => {}, success: () => {} },
+  toast: { info: () => {}, error: toastError, success: () => {} },
 }));
 
 const draftHook = vi.hoisted(() => ({
@@ -251,6 +253,29 @@ describe('forwarding a message held by another account', () => {
       { blobId: 'blob-scan-copy', name: 'scan.pdf', type: 'application/pdf', size: 5 },
       { blobId: 'blob-notes-copy', name: 'notes.txt', type: 'text/plain', size: 3 },
     ]);
+  });
+
+  it.each([
+    ['the server is busy', uploadRefusedError(400, '{"type":"urn:ietf:params:jmap:error:limit","limit":"maxConcurrentRequests"}'), ['send_failed', 'server_busy']],
+    ['a part is refused', uploadRefusedError(500, ''), ['validation.attachment_upload_failed']],
+  ])('says why it was not sent when %s', async (_name, error, said) => {
+    multi.allIdentities = [ACTIVE_IDENTITY];
+    const { activeClient } = mockClients();
+    activeClient.uploadBlob.mockRejectedValue(error);
+    const onSend = vi.fn();
+    render(
+      <EmailComposer
+        mode="forward"
+        replyTo={{ subject: 'Scans', accountId: 'acct-src', attachments: [SCAN] }}
+        onSend={onSend}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText('to_placeholder'), { target: { value: 'friend@example.com' } });
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(toastError.mock.calls).toEqual([said]);
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('keeps a renamed forwarded part under its new name when it is copied over', async () => {

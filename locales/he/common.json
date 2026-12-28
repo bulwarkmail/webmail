@@ -1498,7 +1498,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "יותר מדי העלאות. נסו שוב בעוד {minutes, plural, one {דקה אחת} two {שתי דקות} other {# דקות}}.",
-    "retry_later": "יותר מדי העלאות. נסו שוב מאוחר יותר."
+    "retry_later": "יותר מדי העלאות. נסו שוב מאוחר יותר.",
+    "server_busy": "שרת הדואר עמוס. נסו שוב בעוד רגע."
   },
   "attachment_rename": {
     "rename": "שנה שם",
