@@ -216,7 +216,8 @@ function onlineLines(contact: ContactCard, groups: LabelGroups): string[] {
       // Output as IMPP for instant messaging / social profiles
       const params: string[] = [];
       if (svc.service) params.push(`X-SERVICE-TYPE=${paramValue(svc.service)}`);
-      lines.push(...groups.labelled(property("IMPP", [...params, ...typeAndPref(svc.contexts, svc.pref)], svc.uri), svc.label));
+      if (svc.user) params.push(`X-USER=${paramValue(svc.user)}`);
+      lines.push(...groups.labelled(property("IMPP", [...params, ...typeAndPref(svc.contexts, svc.pref)], svc.uri || svc.user || ""), svc.label));
     } else {
       // Output as URL for plain web links
       lines.push(...groups.labelled(property("URL", typeAndPref(svc.contexts, svc.pref), svc.uri), svc.label));

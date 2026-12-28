@@ -1575,6 +1575,19 @@ describe("addresses, labels and line breaks (issue #2521)", () => {
     expect(secondOnly.addresses?.a0?.timeZone).toBeUndefined();
     expect(secondOnly.addresses?.a1).toMatchObject({ locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" });
   });
+
+  it("keeps an online service's user handle through export and import", () => {
+    const read = reread(card({
+      onlineServices: {
+        s0: { service: "Matrix", uri: "https://matrix.to/#/@jane:example.org", user: "@jane:example.org" },
+      },
+    }));
+    expect(read.onlineServices?.u0).toMatchObject({
+      service: "Matrix",
+      uri: "https://matrix.to/#/@jane:example.org",
+      user: "@jane:example.org",
+    });
+  });
 });
 
 describe("cards without a name of their own (issue #2578)", () => {
