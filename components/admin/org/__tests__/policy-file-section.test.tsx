@@ -6,9 +6,8 @@ vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-int
 
 // Organisation > Import a file: the preview of a policy file, and Replace, which must not drop unsaved edits.
 
-const PREVIEW_URL = '/api/admin/policy/file?preview=1';
 vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer({
-  [PREVIEW_URL]: () => ({
+  '/api/admin/policy/file?preview=1': () => ({
     summary: {
       scopes: { added: [], changed: [], removed: [] },
       features: { added: [], changed: [], removed: [] },

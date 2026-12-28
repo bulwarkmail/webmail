@@ -10066,6 +10066,8 @@
       "availability_description": "Czy użytkownicy dostają {kind, select, theme {ten motyw} other {tę wtyczkę}} i czy mogą {kind, select, theme {go} other {ją}} wyłączyć.",
       "for_users": "Dla użytkowników",
       "plugin_off": "Wtyczka jest wyłączona dla wszystkich. Najpierw włącz ją u góry tej strony.",
+      "held_back": "Wstrzymana",
+      "held_back_description": "Nikt jej teraz nie ma: ta wtyczka łączy się z usługami zewnętrznymi, a opcja „Bez ruchu do podmiotów trzecich” jest włączona (Użytkownicy > Bezpieczeństwo).",
       "theme_always_on": "Zawsze włączony dla wszystkich",
       "theme_always_on_description": "Użytkownicy nie mogą go dezaktywować. Włączenie tej opcji włącza także motyw.",
       "source": "Źródło",

@@ -10066,6 +10066,8 @@
       "availability_description": "Zda uživatelé dostanou {kind, select, theme {tento motiv} other {tento plugin}} a zda ho mohou vypnout.",
       "for_users": "Pro uživatele",
       "plugin_off": "Plugin je pro všechny vypnutý. Nejprve ho zapněte nahoře na této stránce.",
+      "held_back": "Pozastaveno",
+      "held_back_description": "Nikdo ho teď nemá: tento plugin se připojuje k externím službám a je zapnutá možnost „Žádný provoz třetích stran“ (Uživatelé > Zabezpečení).",
       "theme_always_on": "Vždy zapnuto pro všechny",
       "theme_always_on_description": "Uživatelé ho nemohou deaktivovat. Zapnutím této volby se zapne i motiv.",
       "source": "Zdroj",

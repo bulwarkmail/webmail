@@ -10066,6 +10066,8 @@
       "availability_description": "ユーザーがこの{kind, select, theme {テーマ} other {プラグイン}}を利用できるかどうか、またオフにできるかどうかを決めます。",
       "for_users": "ユーザー向け",
       "plugin_off": "このプラグインは全員に対してオフです。まずこのページの上部でオンにしてください。",
+      "held_back": "保留中",
+      "held_back_description": "現在、どのユーザーも使用できません。このプラグインは外部サービスに接続しますが、サードパーティ通信がすべてオフです（ユーザー > セキュリティ）。",
       "theme_always_on": "全員に常にオン",
       "theme_always_on_description": "ユーザーは無効にできません。これをオンにすると、テーマも有効になります。",
       "source": "入手元",

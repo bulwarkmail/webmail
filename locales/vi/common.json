@@ -10068,6 +10068,8 @@
       "availability_description": "Người dùng có nhận được {kind, select, theme {chủ đề} other {plugin}} này hay không và có thể tắt nó hay không.",
       "for_users": "Cho người dùng",
       "plugin_off": "Plugin đang tắt cho mọi người. Hãy bật plugin ở đầu trang này trước.",
+      "held_back": "Đang tạm giữ",
+      "held_back_description": "Hiện không người dùng nào có: plugin này kết nối với các dịch vụ bên ngoài, và “Không có lưu lượng bên thứ ba” đang bật (Người dùng > Bảo mật).",
       "theme_always_on": "Luôn bật cho mọi người",
       "theme_always_on_description": "Người dùng không thể tắt. Bật tùy chọn này cũng sẽ bật chủ đề.",
       "source": "Nguồn",

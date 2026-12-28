@@ -10065,6 +10065,8 @@
       "availability_description": "Vai lietotāji saņem {kind, select, theme {šo tēmu un vai viņi to var izslēgt} other {šo spraudni un vai viņi to var izslēgt}}.",
       "for_users": "Lietotājiem",
       "plugin_off": "Spraudnis visiem ir izslēgts. Vispirms ieslēdziet to šīs lapas augšdaļā.",
+      "held_back": "Aizturēts",
+      "held_back_description": "Pašlaik tā nav nevienam: šis spraudnis savienojas ar ārējiem pakalpojumiem, un ir ieslēgts “Bez trešo pušu datplūsmas” (Lietotāji > Drošība).",
       "theme_always_on": "Vienmēr ieslēgta visiem",
       "theme_always_on_description": "Lietotāji to nevar deaktivizēt. Ieslēdzot šo, tiek ieslēgta arī tēma.",
       "source": "Avots",

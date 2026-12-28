@@ -10063,6 +10063,8 @@
       "availability_description": "{kind, select, theme {Om brugerne får dette tema, og om de kan slå det fra.} other {Om brugerne får dette plugin, og om de kan slå det fra.}}",
       "for_users": "For brugere",
       "plugin_off": "Pluginnet er slået fra for alle. Slå det først til øverst på denne side.",
+      "held_back": "Holdt tilbage",
+      "held_back_description": "Ingen har det nu: dette plugin forbinder til eksterne tjenester, og \"Ingen trafik til tredjeparter\" er slået til (Brugere > Sikkerhed).",
       "theme_always_on": "Altid slået til for alle",
       "theme_always_on_description": "Brugerne kan ikke deaktivere det. Når dette slås til, aktiveres temaet også.",
       "source": "Kilde",

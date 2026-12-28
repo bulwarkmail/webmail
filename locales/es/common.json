@@ -10072,6 +10072,8 @@
       "availability_description": "Si los usuarios reciben {kind, select, theme {este tema} other {este complemento}} y si pueden desactivarlo.",
       "for_users": "Para los usuarios",
       "plugin_off": "El complemento está desactivado para todos. Actívalo primero en la parte superior de esta página.",
+      "held_back": "Retenido",
+      "held_back_description": "Nadie lo tiene ahora: este complemento se conecta a servicios externos y «Sin tráfico de terceros» está activado (Usuarios > Seguridad).",
       "theme_always_on": "Siempre activado para todos",
       "theme_always_on_description": "Los usuarios no pueden desactivarlo. Al activar esta opción también se activa el tema.",
       "source": "Origen",

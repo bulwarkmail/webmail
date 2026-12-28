@@ -10070,6 +10070,8 @@
       "availability_description": "Ali uporabniki dobijo {kind, select, theme {to temo} other {ta vtičnik}} in ali {kind, select, theme {jo} other {ga}} lahko izklopijo.",
       "for_users": "Za uporabnike",
       "plugin_off": "Vtičnik je izklopljen za vse. Najprej ga vklopite na vrhu te strani.",
+      "held_back": "Zadržan",
+      "held_back_description": "Trenutno ga nima nihče: ta vtičnik se povezuje z zunanjimi storitvami, vklopljena pa je možnost »Brez prometa tretjih oseb« (Uporabniki > Varnost).",
       "theme_always_on": "Vedno vklopljena za vse",
       "theme_always_on_description": "Uporabniki je ne morejo deaktivirati. Vklop te možnosti vklopi tudi temo.",
       "source": "Vir",

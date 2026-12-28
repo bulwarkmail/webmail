@@ -10065,6 +10065,8 @@
       "availability_description": "Či používatelia dostanú {kind, select, theme {tento motív} other {tento doplnok}} a či ho môžu vypnúť.",
       "for_users": "Pre používateľov",
       "plugin_off": "Doplnok je pre všetkých vypnutý. Najprv ho zapnite hore na tejto stránke.",
+      "held_back": "Pozastavený",
+      "held_back_description": "Nikto ho teraz nemá: tento doplnok sa pripája k externým službám a je zapnutá možnosť „Žiadny prenos k tretím stranám“ (Používatelia > Zabezpečenie).",
       "theme_always_on": "Vždy zapnutý pre všetkých",
       "theme_always_on_description": "Používatelia ho nemôžu deaktivovať. Zapnutím tejto voľby sa zapne aj motív.",
       "source": "Zdroj",

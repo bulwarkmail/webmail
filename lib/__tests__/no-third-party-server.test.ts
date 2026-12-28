@@ -250,6 +250,22 @@ describe('plugins', () => {
     })));
   });
 
+  it('are marked as held back in the admin list in the mode only', async () => {
+    const { GET } = await import('@/app/api/admin/plugins/route');
+    const heldBack = async () => {
+      const list = await (await GET(new NextRequest('https://webmail.example/api/admin/plugins'))).json() as { id: string; heldBack?: boolean }[];
+      return list.filter((p) => p.heldBack).map((p) => p.id);
+    };
+    registryPlugins.push(
+      { id: 'local', enabled: true, permissions: ['email:read'] },
+      { id: 'outside', enabled: true, permissions: ['http:fetch'], httpOrigins: ['https://api.example.net'] },
+    );
+    await setMode(true);
+    expect(await heldBack()).toEqual(['outside']);
+    await setMode(false);
+    expect(await heldBack()).toEqual([]);
+  });
+
   it('get no outside frames in the CSP', async () => {
     // Signed as an install signs them, so the CSP takes their frame origins.
     const { signForInstall, storeSignatures } = await import('@/lib/admin/plugin-bundle-signatures');

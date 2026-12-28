@@ -10070,6 +10070,8 @@
       "availability_description": "Si les utilisateurs reçoivent {kind, select, theme {ce thème} other {ce plugin}} et s'ils peuvent le désactiver.",
       "for_users": "Pour les utilisateurs",
       "plugin_off": "Le plugin est désactivé pour tout le monde. Activez-le d'abord en haut de cette page.",
+      "held_back": "Suspendu",
+      "held_back_description": "Personne ne l'a pour le moment : ce plugin se connecte à des services extérieurs et « Aucun trafic vers des tiers » est activé (Utilisateurs > Sécurité).",
       "theme_always_on": "Toujours activé pour tout le monde",
       "theme_always_on_description": "Les utilisateurs ne peuvent pas le désactiver. Activer cette option active aussi le thème.",
       "source": "Provenance",

@@ -10066,6 +10066,8 @@
       "availability_description": "Si els usuaris reben aquest {kind, select, theme {tema} other {connector}} i si el poden desactivar.",
       "for_users": "Per als usuaris",
       "plugin_off": "El connector està desactivat per a tothom. Primer activeu-lo a la part superior d'aquesta pàgina.",
+      "held_back": "Retingut",
+      "held_back_description": "Ningú no el té: aquest connector es connecta a serveis externs i «Sense trànsit de tercers» està activat (Usuaris > Seguretat).",
       "theme_always_on": "Sempre activat per a tothom",
       "theme_always_on_description": "Els usuaris no el poden desactivar. Activar-ho també habilita el tema.",
       "source": "Origen",
