@@ -620,7 +620,7 @@ export interface EmailStore {
   ) => Promise<void>;
   /** Reparents several folders at once; resolves with the ids the server refused. */
   moveMailboxes: (client: IJMAPClient, mailboxIds: string[], newParentId: string | null) => Promise<string[]>;
-  emptyMailbox: (client: IJMAPClient, mailboxId: string) => Promise<boolean>;
+  emptyMailbox: (client: IJMAPClient, mailboxId: string, confirmedChildren?: Mailbox[]) => Promise<boolean>;
   /** How many messages were marked read; null when a plugin stopped it. */
   markMailboxAsRead: (client: IJMAPClient, mailboxId: string) => Promise<number | null>;
   /** Every unread message in the account; null when a plugin stopped it. */

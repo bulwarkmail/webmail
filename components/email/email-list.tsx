@@ -1,5 +1,6 @@
 "use client";
 
+import { trashChildren } from '@/lib/folder-trash';
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { useSelectionBatchActions } from "@/components/email/use-selection-batch-actions";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
@@ -1070,6 +1071,7 @@ export const EmailList = memo(function EmailList({
   ) : view);
 
   const currentMailbox = viewMailboxes.find(m => m.id === selectedMailbox);
+  const childrenInTrash = currentMailbox ? trashChildren(currentMailbox, viewMailboxes) : [];
   const isEmptyableFolder = currentMailbox?.role === 'trash' || currentMailbox?.role === 'junk';
 
   // Every loaded row ticked and more on the server: offer the rest, as Gmail
@@ -1138,7 +1140,10 @@ export const EmailList = memo(function EmailList({
     const confirmed = await ask.confirm({
       at: listPlace(selectedMailbox),
       title: tRoot(prompt.title),
-      message: tRoot(prompt.message, prompt.values),
+      message: childrenInTrash.length ? tRoot('mailbox_context_menu.empty_tree', {
+        name: tSidebar('mailboxes.trash'), folders: tRoot('delegates.summary.mail_some', { count: childrenInTrash.length }),
+        messages: tRoot('mail_list.messages', { count: childrenInTrash.reduce((sum, m) => sum + m.totalEmails, emptyCount) }),
+      }) : tRoot(prompt.message, prompt.values),
       messageOnly: true,
       confirmText: tRoot(prompt.confirm),
       variant: "destructive",
@@ -1147,7 +1152,8 @@ export const EmailList = memo(function EmailList({
 
     setIsProcessing(true);
     try {
-      await emptyMailbox(client, currentMailbox.id);
+      if (currentMailbox.role === 'trash') await emptyMailbox(client, currentMailbox.id, childrenInTrash);
+      else await emptyMailbox(client, currentMailbox.id);
     } catch {
       if (currentStoreEpoch() === epoch) toast.error(tRoot('mailbox_context_menu.toast_error_empty'));
     } finally {
@@ -1612,7 +1618,7 @@ export const EmailList = memo(function EmailList({
       {(currentMailbox?.role === 'trash' || currentMailbox?.role === 'junk') && <FolderRetentionLine mailbox={currentMailbox} />}
 
       {/* Empty Folder Banner for Junk/Trash. What the folder's menu asks, it asks here for any folder. */}
-      {inRow(listPlace(selectedMailbox), isEmptyableFolder && emails.length > 0 && !hasSelection && (
+      {inRow(listPlace(selectedMailbox), isEmptyableFolder && (emails.length > 0 || childrenInTrash.length > 0) && !hasSelection && (
         <div className="px-4 py-2 border-b border-border bg-muted/30 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 text-sm text-muted-foreground">
             <AlertTriangle className="w-4 h-4 shrink-0" />

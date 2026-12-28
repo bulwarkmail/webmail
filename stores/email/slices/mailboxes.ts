@@ -1,3 +1,4 @@
+import { destroyTrashChildren, trashChildren } from '@/lib/folder-trash';
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import type { Email, Mailbox} from "@/lib/jmap/types";
@@ -884,7 +885,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       return failed;
     },
 
-    emptyMailbox: async (client, mailboxId): Promise<boolean> => {
+    emptyMailbox: async (client, mailboxId, confirmedChildren): Promise<boolean> => {
       const epoch = currentStoreEpoch();
       const emptied = mailboxesInView(get()).find(mb => mb.id === mailboxId);
       if (emailHooks.onBeforeMailboxEmpty.size > 0
@@ -910,6 +911,17 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           && useAuthStore.getState().client === authClient
           && viewedClient(get, client) === actionClient;
         try {
+          if (mailbox?.role === 'trash') {
+            const children = confirmedChildren ?? trashChildren(mailbox, mailboxes);
+            if (children.length) {
+              try {
+                await destroyTrashChildren(actionClient, accountId, mailbox, children);
+              } finally {
+                if (browsed) await get().fetchAccountMailboxes(actionClient, browsed);
+                else await get().fetchMailboxes(client);
+              }
+            }
+          }
           if (trashMailbox) {
             await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead);
           } else {

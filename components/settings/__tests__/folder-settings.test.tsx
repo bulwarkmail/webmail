@@ -4,7 +4,7 @@ import { FolderSettings } from '../folder-settings';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { useToastStore } from '@/stores/toast-store';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import type { Mailbox } from '@/lib/jmap/types';
 
 // Settings > Folders, the real page against the stores.
@@ -398,32 +398,31 @@ describe('FolderSettings bulk move (#1173)', () => {
   });
 });
 
-// The server keeps a folder that has subfolders, so there is nothing to ask.
-
 describe('FolderSettings, deleting a folder', () => {
-  const deleteMailbox = vi.fn(async () => true);
+  const updateMailbox = vi.fn();
   beforeEach(() => {
-    deleteMailbox.mockClear();
-    useAuthStore.setState({ client: {} } as never);
+    updateMailbox.mockClear();
+    const client = makeClientDouble({ updateMailbox, getMailboxes: async () => useEmailStore.getState().mailboxes });
+    useAuthStore.setState({ client } as never);
     useEmailStore.setState({
       mailboxes: [
         makeMailbox({ id: 'parent', name: 'Parent', sortOrder: 1 }),
         makeMailbox({ id: 'child', name: 'Child', parentId: 'parent', sortOrder: 2 }),
         makeMailbox({ id: 'plain', name: 'Plain', sortOrder: 3 }),
+        makeMailbox({ id: 'bin', role: 'trash', name: 'Trash', sortOrder: 4 }),
       ],
       fetchMailboxes: vi.fn(),
-      deleteMailbox,
     } as never);
-    useToastStore.setState({ toasts: [] });
   });
   const bins = () => screen.getAllByRole('button', { name: /^delete/ });
 
-  it('refuses one with subfolders without a question', async () => {
+  it('asks before moving a parent with its children to Trash', async () => {
     render(<FolderSettings />);
     fireEvent.click(bins()[0]);
-    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['error_delete_has_children']));
-    expect(screen.queryByRole('button', { name: 'delete_folder' })).toBeNull();
-    expect(deleteMailbox).not.toHaveBeenCalled();
+    const confirm = await screen.findByRole('button', { name: 'mail_p2_folders.empty_folder_move' });
+    expect(updateMailbox).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(updateMailbox).toHaveBeenCalledWith('parent', { parentId: 'bin' }, undefined));
   });
 
   it('drops a name being typed and the ticked folders when another account comes on screen', () => {
@@ -446,7 +445,7 @@ describe('FolderSettings, deleting a folder', () => {
   it('asks before it deletes one without', async () => {
     render(<FolderSettings />);
     fireEvent.click(bins()[1]);
-    fireEvent.click(await screen.findByRole('button', { name: 'delete_folder' }));
-    await waitFor(() => expect(deleteMailbox).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole('button', { name: 'mail_p2_folders.empty_folder_move' }));
+    await waitFor(() => expect(updateMailbox).toHaveBeenCalledWith('plain', { parentId: 'bin' }, undefined));
   });
 });

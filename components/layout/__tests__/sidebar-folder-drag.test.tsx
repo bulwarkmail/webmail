@@ -149,11 +149,21 @@ describe('sidebar folder drag-and-drop and Move to menu (#2480)', () => {
     expect(onMoveFolder).not.toHaveBeenCalled();
   });
 
-  it('refuses dropping onto Trash, below Trash, onto a descendant, or across accounts', () => {
+  it('routes drops on Trash through the folder action', () => {
+    const onMoveFolder = vi.fn().mockResolvedValue(false);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" onMoveFolder={onMoveFolder} />);
+    const dt = makeDataTransfer();
+    fireEvent.dragStart(row('work'), { dataTransfer: dt });
+    fireEvent.dragOver(row('trash'), { dataTransfer: dt });
+    fireEvent.drop(row('trash'), { dataTransfer: dt });
+    expect(onMoveFolder).toHaveBeenCalledWith('work', 'trash');
+  });
+
+  it('refuses dropping below Trash, onto a descendant, or across accounts', () => {
     const onMoveFolder = vi.fn().mockResolvedValue(true);
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" onMoveFolder={onMoveFolder} />);
 
-    for (const badTarget of ['trash', 'trash-sub', 'work', 'work-sub']) {
+    for (const badTarget of ['trash-sub', 'work', 'work-sub']) {
       const dt = makeDataTransfer();
       fireEvent.dragStart(row('work'), { dataTransfer: dt });
       fireEvent.dragOver(row(badTarget), { dataTransfer: dt });

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { customViewId } from '@/lib/jmap/types';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import {
@@ -19,6 +20,7 @@ import {
   searchAcrossAccounts,
   searchCrossViewEmails,
   searchUnifiedEmails,
+  trashAndJunkIds,
   unifiedEmptySummary,
   unifiedLoadProgress,
   type UnifiedAccountClient,
@@ -349,6 +351,21 @@ describe('the cross-account views', () => {
   });
 
   describe('fetchCrossViewEmails', () => {
+    it('suspends a custom folder membership only while its parent is in Trash', async () => {
+      const advancedSearchEmails = vi.fn().mockResolvedValue({ emails: [], total: 0, hasMore: false });
+      const parent = { ...mb('work', undefined), parentId: 'bin' };
+      const account = makeAccount({
+        accountId: 'a', accountLabel: 'A', customFolders: [{ name: 'Trips', mailboxIds: ['travel'] }],
+        mailboxes: [mb('bin', 'trash'), parent, { ...mb('travel', undefined), parentId: 'work' }],
+      }, { advancedSearchEmails });
+      await fetchCrossViewEmails([account], customViewId('Trips'), 50, 0);
+      expect(advancedSearchEmails).not.toHaveBeenCalled();
+      parent.parentId = 'inbox';
+      await fetchCrossViewEmails([account], customViewId('Trips'), 50, 0);
+      expect(advancedSearchEmails).toHaveBeenCalledOnce();
+    });
+
+
     it('merges + date-sorts across accounts and stamps account info', async () => {
       const clientA = {
         advancedSearchEmails: vi.fn().mockResolvedValue({
@@ -1034,6 +1051,16 @@ describe('emptying Trash across accounts', () => {
   });
 
   describe('unifiedEmptySummary', () => {
+    it('counts nested Trash mail and excludes the same tree from tags, searches and All mail', () => {
+      const account = entry('a', 'Me', [
+        trash('bin', 0), trash('parent', 2, { parentId: 'bin', role: undefined }),
+        trash('child', 3, { parentId: 'parent', role: undefined }),
+      ]);
+      expect(unifiedEmptySummary([account], 'trash')).toMatchObject({ folders: 2, count: 5 });
+      expect(trashAndJunkIds(account)).toEqual(['bin', 'parent', 'child']);
+      expect(getCrossIncludedMailboxes(account)).toEqual([]);
+    });
+
     it('counts the shared accounts it empties and names them and the ones it keeps', () => {
       const accounts = [
         // The shared Trash in the login's own list belongs to the owner's entry: counted once.

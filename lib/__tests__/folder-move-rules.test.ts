@@ -66,7 +66,7 @@ describe('folder move validation', () => {
     expect(validateFolderMove(byId('team-a'), 'team-b', TREE)).toEqual({ ok: false, reason: 'cross-account' });
   });
 
-  it('refuses moving onto Trash or any folder below Trash', () => {
+  it('accepts drops directly on Trash only through the deletion gesture', () => {
     expect(isTrashOrBelow('trash', TREE)).toBe(true);
     expect(isTrashOrBelow('trash-sub', TREE)).toBe(true);
     expect(isTrashOrBelow('trash-deep', TREE)).toBe(true);
@@ -74,7 +74,7 @@ describe('folder move validation', () => {
     expect(validateFolderMove(byId('work'), 'trash', TREE)).toEqual({ ok: false, reason: 'trash' });
     expect(validateFolderMove(byId('work'), 'trash-sub', TREE)).toEqual({ ok: false, reason: 'trash' });
     expect(validateFolderMove(byId('work'), 'trash-deep', TREE)).toEqual({ ok: false, reason: 'trash' });
-    expect(canDropFolderOnTarget(byId('work'), 'trash', TREE)).toBe(false);
+    expect(canDropFolderOnTarget(byId('work'), 'trash', TREE)).toBe(true);
     expect(canDropFolderOnTarget(byId('work'), 'trash-sub', TREE)).toBe(false);
   });
 

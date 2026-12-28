@@ -1,8 +1,10 @@
+import { destroyTrashChildren, trashChildren } from '@/lib/folder-trash';
 import { beginFirstPage, captureEmailListQuery, setForThisLogin } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import type { Email, Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
+import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { positionsByAccount, fetchUnifiedEmails, fetchCrossViewEmails, resolveJmapTarget, unifiedEmptyTargets, type UnifiedAccountClient } from "@/lib/unified-mailbox";
@@ -190,6 +192,17 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       const counts = await Promise.all(targets.map(async ({ account, mailbox }): Promise<number> => {
         try {
           const { jmapMailboxId, jmapAccountId } = resolveJmapTarget(account, mailbox);
+          const children = trashChildren(mailbox, account.mailboxes);
+          if (children.length) {
+            try {
+              await destroyTrashChildren(account.client, jmapAccountId, mailbox, children);
+            } finally {
+              if (loginClient(account.clientAccountId) === account.client) {
+                if (account.clientAccountId === useAuthStore.getState().activeAccountId) await get().fetchMailboxes(account.client);
+                else await get().fetchAccountMailboxes(account.client, account.clientAccountId);
+              }
+            }
+          }
           const count = await account.client.emptyMailbox(jmapMailboxId, jmapAccountId);
           void emailHooks.onMailboxEmpty.emit({ mailboxId: mailbox.id, role: mailbox.role ?? null, count: mailbox.totalEmails });
           set((state) => zeroedFolderPatch(state, account.clientAccountId, mailbox.id));
