@@ -115,6 +115,7 @@ interface ThemeState {
    * never signed in shows it too.
    */
   syncSignInTheme: () => Promise<void>;
+  restoreCustomTokens: (tokens: unknown) => void;
   setCustomToken: (themeId: string | null, variant: CustomTokenVariant, token: string, value: string) => void;
   clearCustomToken: (themeId: string | null, variant: CustomTokenVariant, token: string) => void;
   resetCustomTokens: (themeId: string | null, variant?: CustomTokenVariant) => void;
@@ -518,6 +519,11 @@ export const useThemeStore = create<ThemeState>()(
         }
       },
 
+      restoreCustomTokens: (tokens) => {
+        set({ customTokens: withCurrentThemeIds(sanitizeCustomTokensMap(tokens)) });
+        applyTokenChanges(themeTokenKey(get().activeThemeId), get());
+      },
+
       setCustomToken: (themeId, variant, token, value) => {
         if (!isValidCustomTokenKey(token)) return;
         const hex = normalizeHexColor(value);
@@ -690,8 +696,8 @@ function applyCustomThemeCSS(
     // Server-synced themes carry no apiVersion, but their skin is kept in
     // IndexedDB too (#1561).
     pluginStorage.getThemeSkin(theme.id).then((skin) => {
-      // Bail out if the user switched themes mid-flight.
-      if (useThemeStore.getState().activeThemeId !== theme.id) return;
+      const current = useThemeStore.getState();
+      if (current.activeThemeId !== theme.id || current.resolvedTheme !== resolvedTheme) return;
       if (skin) {
         injectThemeSkinCSS(skin, theme.id);
         useThemeStore.setState((state) => ({
@@ -714,11 +720,11 @@ function applyCustomThemeCSS(
   themeHooks.onThemeBeforeApply
     .transform(theme.css, { themeId, variant: resolvedTheme })
     .then((transformed) => {
-      // Bail out if the user switched themes while we were awaiting handlers.
-      if (useThemeStore.getState().activeThemeId !== themeId) return;
+      const current = useThemeStore.getState();
+      if (current.activeThemeId !== themeId || current.resolvedTheme !== resolvedTheme) return;
       if (transformed && transformed !== theme.css) {
         // A plugin's output gets no more reach than a theme's own CSS.
-        injectThemeCSS(mergeThemeWithCustomTokens(sanitizeThemeCSS(transformed).css, useThemeStore.getState().customTokens[themeId]));
+        injectThemeCSS(mergeThemeWithCustomTokens(sanitizeThemeCSS(transformed).css, current.customTokens[themeId]));
       }
     })
     .catch(() => {

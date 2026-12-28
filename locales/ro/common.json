@@ -1887,32 +1887,32 @@
       },
       "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă.",
       "custom_tokens": {
-        "title": "Customise colours",
-        "description": "Override individual colour tokens for the active theme.",
-        "reset_all": "Reset all",
-        "reset_one": "Reset colour",
-        "reset_variant": "Reset {mode} colours",
+        "title": "Personalizează culorile",
+        "description": "Schimbă culorile individuale ale temei active.",
+        "reset_all": "Resetează tot",
+        "reset_one": "Resetează culoarea",
+        "reset_variant": "Resetează culorile ({mode})",
         "groups": {
           "accent": "Accent",
-          "surfaces": "Surfaces",
+          "surfaces": "Suprafețe",
           "text": "Text",
-          "status": "Borders and status"
+          "status": "Borduri și stare"
         },
         "tokens": {
-          "primary": "Primary accent",
-          "selection": "Selection",
-          "unread": "Unread indicator",
-          "background": "Background",
-          "sidebar": "Sidebar",
-          "card": "Cards and menus",
-          "foreground": "Primary text",
-          "muted_foreground": "Secondary text",
-          "border": "Borders",
-          "input": "Field borders",
-          "destructive": "Error",
-          "success": "Success",
-          "warning": "Warning",
-          "info": "Info"
+          "primary": "Culoare principală de accent",
+          "selection": "Selecție",
+          "unread": "Indicator pentru mesaje necitite",
+          "background": "Fundal",
+          "sidebar": "Bară laterală",
+          "card": "Carduri și meniuri",
+          "foreground": "Text principal",
+          "muted_foreground": "Text secundar",
+          "border": "Borduri",
+          "input": "Bordurile câmpurilor",
+          "destructive": "Eroare",
+          "success": "Succes",
+          "warning": "Avertisment",
+          "info": "Informații"
         }
       }
     },

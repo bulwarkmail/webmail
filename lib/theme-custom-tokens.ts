@@ -188,7 +188,14 @@ export function sanitizeCustomTokensMap(raw: unknown): CustomTokensByTheme {
 
 /** Convert any computed CSS colour string (rgb/rgba/hex) into `#rrggbb` for the colour picker. */
 export function cssColorToHex(value: string): string | null {
-  const hex = normalizeHexColor(value);
+  // The CSS build can write rgba() as #rgba or #rrggbbaa. The picker
+  // displays the RGB channels in all three cases.
+  const color = value.trim();
+  const hex = normalizeHexColor(
+    /^#[0-9a-f]{4}$/i.test(color) ? color.slice(0, 4)
+      : /^#[0-9a-f]{8}$/i.test(color) ? color.slice(0, 7)
+        : color,
+  );
   if (hex) return hex;
   const parsed = parseColor(value);
   if (!parsed) return null;
