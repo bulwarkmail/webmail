@@ -14,7 +14,7 @@ import { deniesAccountAccess } from "./partial-accounts";
 import type { ClientHost } from "./client-host";
 import { scopedId, splitScopedId } from "./scoped-ids";
 import { FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities } from "./core/protocol";
-import { acceptedFileName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
+import { acceptedFileName, composedName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
 import { folderDepthError, partialCopyError } from "@/lib/file-errors";
 import { mediaTypeEssence } from "@/lib/media-type";
 import { FILE_NODE_MAX_IDS, FILE_NODE_QUERY_PAGE, fromWireFileNode, isDiscoverableOnly, withDecodedName } from "./filenode-wire";
@@ -372,6 +372,7 @@ export class FileSteps {
   async updateFileNode(id: string, updates: Partial<Pick<FileNode, 'name' | 'parentId'>>): Promise<void> {
     const node = this.#resolveFileNodeId(id);
     const patch: Record<string, unknown> = { ...updates };
+    if (updates.name !== undefined) patch.name = composedName(updates.name);
     if ('parentId' in updates) {
       patch.parentId = this.#parentInAccount(updates.parentId ?? null, node.accountId);
     }
@@ -434,6 +435,7 @@ export class FileSteps {
         const update: Record<string, Record<string, unknown>> = {};
         for (const n of batch) {
           const patch: Record<string, unknown> = { ...n.value };
+          if (n.value.name !== undefined) patch.name = composedName(n.value.name);
           if ('parentId' in n.value) {
             try {
               patch.parentId = this.#parentInAccount(n.value.parentId ?? null, accountId);
