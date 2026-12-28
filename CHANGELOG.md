@@ -1,5 +1,106 @@
 # Changelog
 
+## 1.26.1 (2026-12-27)
+
+1.26.1 is a security release. It closes several holes of medium severity, and most of them are in 1.25.2 and 1.22.4 as well. We don't know of anyone using them. Please update soon, and read "Before you update" first, because some settings are read differently now.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Before you update
+
+- **On/off settings**: `1`, `yes`, `on`, `TRUE` and a quoted `true` now count as on where only `true` did. With `OAUTH_ONLY` that switches password sign-in off, with `ADMIN_CONFIG_READONLY` it refuses saving in the admin console. `SUB_ADDRESSING_ENABLED=0` now switches it off. `COOKIE_SECURE` still needs exactly `true` and `SHARED_STORE_EXPORT` exactly `1`. Bulwark logs at start how it reads each one
+- **Servers people type in**: With `ALLOW_CUSTOM_JMAP_ENDPOINT` on, people signed in only at a server you didn't configure no longer get your plugins, themes, company calendars, organisation settings, translation or version details. Add the server to `JMAP_SERVERS` to give them back
+- **Mail proxy**: With the mail proxy as the mail server, only listed admin accounts open the admin console by mail sign-in. Admin groups and delegated access on that server no longer count
+- **Sign-in limit**: An IPv6 network (/64) counts as one client. If an office gets held, put its prefix into `LOGIN_RATE_LIMIT_ALLOWLIST`
+- **Admin console**: An admin whose sign-in the mail server no longer accepts is signed out within minutes. An identity provider that is down for more than 5 minutes can do the same
+- **Installer**: With the GitHub CLI installed, the machine has to be able to fetch the keys that check the signature. A data folder with a huge sparse file doesn't update until the file is gone
+- **Host**: A login account with the user number 1001 can still reach the updater's folders while the webmail runs. Don't give that number to people you don't trust
+- **Plugins**: Look at **Forwards mail to** once for each plugin that may forward mail. Saved addresses stay
+- **Several accounts**: If an account has shown another account's mail before, sign out of it once and sign in again. The update stops new mix-ups, but doesn't repair an old one
+- **Open windows**: A window that is still open from 1.25.2 is protected by the account checks only after a reload
+
+### Security
+
+- **Mail**: A specially built mail can no longer freeze the tab in dark mode. Large or unusual mails open much faster
+- **Mail**: A sender's styles can't cover a mailing list's footer or a gateway's warning line, and a sender's name can't show another address written with look-alike dots
+- **Mail**: A recipient whose name is another email address is shown by their real address
+- **Mail**: A signed message says so when only its plain-text or only its formatted version is covered by the signature
+- **Sign-in**: The limit on sign-in tries counts an IPv6 network (/64) as one client
+- **Sign-in**: Visitors who aren't signed in no longer get settings the sign-in page has no use for, and the desktop app's browser sign-in takes no password for a server that is only for extra accounts
+- **Accounts**: At the start, Bulwark checks that a saved sign-in belongs to its account. With several accounts in one browser, another account's mailbox could open under the name of the selected one
+- **Accounts**: What one mail server reports can no longer affect the other accounts in the same window
+- **Accounts**: Settings no longer stay on a shared account after switching accounts
+- **Accounts**: With several windows open, a window whose account was signed out elsewhere closes that account
+- **Accounts**: Signing out and the app lock also remove remembered senders, shared accounts and unsent text of message windows from the browser, and signing out while the sign-in is being renewed no longer brings the account back
+- **Admin**: An admin session opened through a mail account ends within minutes when the mail server stops accepting its sign-in
+- **Plugins**: A plugin's request for a permission, an account or forwarding mail starts on Cancel and takes an answer only after it has been in view for half a second
+- **Plugins**: A link in a plugin's answer shows which site it leads to when its text says something else
+- **PDFs**: Links are checked like links in mail, and stay off in a message reported as phishing, also in a tab or window of their own
+- **Contacts**: A contact's calendar and service addresses are links only when they are web or mail addresses
+- **Files**: Saving several attachments or a folder gives shortcut files a harmless ending, so Windows doesn't open them by itself
+- **Offline**: Mail waiting offline is checked against the label rules of the address it is sent from, also when signed or encrypted
+- **Lite**: Installed on Stalwart with no third-party traffic, it loads pictures and fonts from its own server only
+- **Installer**: The updater's shared folder is more tightly closed to other accounts of the machine, and the setup link no longer shows up in the update log
+
+### Changes
+
+- **Admin**: While the webmail is embedded in another site, the admin console opens in a window of its own. Its tab closes in every window when the account it belongs to signs out
+- **Admin**: Before a different licence is installed, Bulwark shows whose it is and asks
+- **Files**: Office documents of a message reported as phishing are downloaded instead of opened in the editor
+- **Watermark**: With the organisation's watermark on, PDFs have no Print button
+- **Installer**: The installer and the Proxmox script stop with a clear reason when the GitHub CLI is installed but can't get the keys to check the signature
+- **Updates**: A beta update waits when the age of the running build can't be looked up, and switching the update channel back and forth asks for updates at most once a minute
+
+### Fixes
+
+- **Mail**: The tags above an open message show their names again after a message without tags. They could shrink to a letter
+- **Mail**: Printouts keep the organisation's watermark, also for HTML attachments
+- **Accounts**: Dragging between windows on different accounts no longer changes an unrelated event, contact or file
+- **Accounts**: Files of an account disappear from the screen when it signs out, and a document closes when its account's session ends
+- **Firefox**: Closing a document you worked in asks about unsaved changes, and shortcuts go to the pane you clicked
+- **Filters**: The filters page lists everything that runs on your mail under "Also in this script", such as parts of plugins and forwards, and lets you remove it. Blocks written by hand or by another app are no longer lost on a save
+- **Team mailboxes**: Marking a message in a team's Inbox as a note no longer turns later mail there into notes
+- **Import**: Importing a damaged PST or OST file no longer runs the browser tab out of memory
+- **Attachments**: Download names from your own template are cleaned in the extension too
+- **Plugins**: A plugin's popup shows only once it stands in its place. With a button low in the window it could jump from above it to below
+- **Backups**: Backups are faster, no longer fill Docker's logs, and stop with a reason when the data holds huge sparse files
+
 ## 1.26.0 (2026-12-26)
 
 1.26.0 brings Tabs: messages, folders, documents and apps open in tabs, two side by side if you like. The setup wizard now also connects mail servers that speak IMAP, such as Dovecot or mailcow. Most questions are asked where you clicked instead of in a popup, and hundreds of bugs in mail, calendar, contacts, files and the admin console are fixed.
@@ -220,6 +321,7 @@ Most questions no longer open a window over the page. They are asked where you c
 - **Themes**: Hovering a folder, the bell or the account button is visible in every theme, and the sign-in theme set by the admin shows on the first visit as well (#2332, #2326, thanks @l4kr, @DaniilPak and @karmgate)
 - **App**: Dates, times, weekdays and calendar names follow your language, date format and time zone in more places. Arrows and panel icons point the right way in right-to-left languages, and dates in a conversation read in the right order
 - **App**: In German, tags are called "Labels" everywhere
+- **Plugins**: A plugin's popup opens next to its button at once. It used to fly in from the corner of the window
 - **Plugins**: Turning a plugin off or removing it takes its badges, buttons and sidebar section away at once, and one that keeps failing on opened messages is turned off. One for sender pictures stays on when its picture server doesn't answer
 - **Plugins**: When a plugin that signs, encrypts or checks your mail was turned off because it kept failing, nothing is sent until you choose "Turn on" or "Leave off". One your organisation requires has to run again first
 - **Plugins**: With several accounts, each one has its own plugin settings, and after a switch a plugin's page shows the files and documents of the account you switched to. After the update, every account keeps the settings used so far, and one you add later starts with the defaults

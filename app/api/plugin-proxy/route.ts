@@ -4,6 +4,7 @@ import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-pa
 import { rejectNavigation } from '@/lib/security/form-posts';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
+import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { CREDENTIAL_ID_RE, type CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { credentialAllowedInMode } from '@/lib/outgoing-hosts';
 import { getPlugin } from '@/lib/admin/plugin-registry';
@@ -62,6 +63,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: 'The mail server could not confirm the sign-in', code: 'unavailable' },
       { status: 503, headers: { 'cache-control': 'no-store', 'x-bulwark-proxy-error': 'unavailable' } },
+    );
+  }
+
+  // Nor does a login at a server the user typed, on its own.
+  if (!(await mayUseOrganisation(request, creds))) {
+    return NextResponse.json(
+      { error: 'Plugins are turned off', code: 'disabled' },
+      { status: 403, headers: { 'x-bulwark-proxy-error': 'disabled' } },
     );
   }
 

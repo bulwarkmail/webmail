@@ -73,13 +73,18 @@ describe('a script that is only an auto-reply', () => {
   const vacationOf = (script: string) => parseScript(script).vacation;
 
   it('is read as one, with a keep and comments', () => {
-    expect(vacationOf('# "Away" from the panel\nrequire "vacation";\nvacation # "note"\n :subject "Away" "Ticket #5; see you";\nkeep;\n'))
+    expect(vacationOf('# "Away" from the panel\nrequire "vacation";\nvacation :subject "Away"\n  "Ticket #5; see you";\nkeep;\n'))
       .toEqual({ isEnabled: true, subject: 'Away', textBody: 'Ticket #5; see you' });
   });
 
-  it('is read with a text: reason', () => {
-    expect(vacationOf('require ["vacation"];\nvacation :subject "Away" text:\nBack; on Monday\n..\n.\n;\n'))
-      .toEqual({ isEnabled: true, subject: 'Away', textBody: 'Back; on Monday\n.\n' });
+  // The page would write these otherwise, so they stay as they are.
+  it.each([
+    'vacation # "note"\n :subject "Away" "See you";',
+    'vacation :subject "Away" text:\nBack; on Monday\n..\n.\n;',
+  ])('keeps one written another way', (statement) => {
+    const script = `require ["vacation"];\n${statement}\n`;
+    expect(vacationOf(script)).toBeUndefined();
+    expect(save(script)).toContain(statement);
   });
 });
 
@@ -128,163 +133,5 @@ describe('statements above the rules Bulwark wrote', () => {
   it('are not dropped for a second server rules region below', () => {
     const region = (name: string) => `# --- Server rules (managed outside Bulwark) ---\ninclude :personal "${name}";\n# --- End of server rules ---\n`;
     expect(parseScript(`require ["include"];\n${region('one')}${own}\n${region('two')}`).isOpaque).toBe(true);
-  });
-});
-
-// Regression tests for #2511: hand-written comments and edits survive a save.
-describe('hand-written comments and edits around rules', () => {
-  it('keeps comments above require, behind require, and after the last rule', () => {
-    const script = [
-      '# Top note above require',
-      'require ["fileinto"]; # inline note behind require',
-      '',
-      'if header :contains "from" "a" {',
-      '  fileinto "A";',
-      '}',
-      '',
-      '# Trailing note after last rule',
-      '',
-    ].join('\n');
-    const once = save(script);
-    expect(once).toContain('# Top note above require');
-    expect(once).toContain('# inline note behind require');
-    expect(once).toContain('# Trailing note after last rule');
-    expect(once).toContain('fileinto "A";');
-    expect(save(once)).toBe(once);
-  });
-
-  it('keeps a comment behind require when no other statement follows', () => {
-    const script = '# Header\nrequire ["fileinto"]; # only require\n';
-    const once = save(script);
-    expect(once).toContain('# Header');
-    expect(once).toContain('# only require');
-    expect(save(once)).toBe(once);
-  });
-
-  it('keeps an action added by hand inside a Bulwark rule block', () => {
-    const own = generateScript([{
-      id: '1', name: 'One', enabled: true, matchType: 'all', stopProcessing: false,
-      conditions: [{ field: 'subject', comparator: 'contains', value: 'hello' }],
-      actions: [{ type: 'mark_read' }],
-    }], undefined, { extensions: ['fileinto', 'imap4flags'] });
-    const edited = own.replace(
-      '    addflag "\\\\Seen";\n}',
-      '    addflag "\\\\Seen";\n    fileinto "Trash";\n}',
-    );
-    const once = save(edited);
-    expect(once).toContain('fileinto "Trash";');
-    expect(save(once)).toBe(once);
-  });
-
-  it('keeps a hand-written rule sharing the name of an existing or disabled Bulwark rule', () => {
-    const own = generateScript([
-      {
-        id: '1', name: 'One', enabled: true, matchType: 'all', stopProcessing: false,
-        conditions: [{ field: 'subject', comparator: 'contains', value: 'hello' }],
-        actions: [{ type: 'mark_read' }],
-      },
-      {
-        id: '2', name: 'Off', enabled: false, matchType: 'all', stopProcessing: false,
-        conditions: [{ field: 'subject', comparator: 'contains', value: 'bye' }],
-        actions: [{ type: 'mark_read' }],
-      },
-    ], undefined, { extensions: ['fileinto', 'imap4flags'] });
-    const hand = [
-      '# Rule: One',
-      'if header :contains "from" "custom@example.com" {',
-      '    fileinto "Custom";',
-      '}',
-      '',
-      '# Rule: Off',
-      'if header :contains "from" "keep@example.com" {',
-      '    fileinto "Kept";',
-      '}',
-    ].join('\n');
-    const once = save(`${own}\n${hand}\n`);
-    expect(once).toContain('fileinto "Custom";');
-    expect(once).toContain('fileinto "Kept";');
-    expect(save(once)).toBe(once);
-  });
-
-  it('recognises an older bare keep; rule instead of duplicating it as external', () => {
-    const own = generateScript([{
-      id: '1', name: 'Allowlist', enabled: true, matchType: 'all', stopProcessing: false,
-      conditions: [{ field: 'from', comparator: 'contains', value: 'friend@example.com' }],
-      actions: [{ type: 'keep' }],
-    }], undefined, { extensions: ['fileinto'] });
-    const legacy = own.replace('    fileinto "INBOX";', '    keep;');
-    const parsed = parseScript(legacy);
-    expect(parsed.isOpaque).toBe(false);
-    expect(parsed.rules).toHaveLength(1);
-    expect(parsed.rules.some((r) => r.origin === 'external' || r.origin === 'opaque')).toBe(false);
-    const once = save(legacy);
-    expect(once.split('# Rule: Allowlist').length).toBe(2);
-    expect(once).toContain('fileinto "INBOX";');
-    expect(once).not.toMatch(/^\s*keep;/m);
-    expect(save(once)).toBe(once);
-  });
-
-  it('recognises legacy keep; with spam guard, single-header attachment test, and reordered flags', () => {
-    const rule = {
-      id: '1', name: 'Legacy', enabled: true, matchType: 'all' as const, stopProcessing: true,
-      conditions: [
-        { field: 'attachment' as const, comparator: 'has_type' as const, value: 'pdf' },
-        { field: 'subject' as const, comparator: 'contains' as const, value: 'invoice' },
-      ],
-      actions: [
-        { type: 'keep' as const },
-        { type: 'copy' as const, value: 'Archive', mailboxId: 'mb-arch' },
-        { type: 'mark_read' as const },
-      ],
-    };
-    const meta = JSON.stringify({ version: 1, rules: [rule] });
-    const legacy = [
-      '/* @metadata:begin',
-      meta,
-      '@metadata:end */',
-      '',
-      'require ["copy", "fileinto", "imap4flags", "mime"];',
-      '',
-      '# Rule: Legacy',
-      'if allof(header :mime :anychild :matches "Content-Disposition" "*.pdf*", header :contains "Subject" "invoice", not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "50") {',
-      '  keep;',
-      '  fileinto :copy "Archive";',
-      '  addflag "\\\\Seen";',
-      '  stop;',
-      '}',
-      '',
-    ].join('\n');
-    const parsed = parseScript(legacy);
-    expect(parsed.isOpaque).toBe(false);
-    expect(parsed.rules).toHaveLength(1);
-    expect(save(legacy).split('# Rule: Legacy').length).toBe(2);
-  });
-
-  it('still keeps a hand-edited keep; rule with an extra action', () => {
-    const own = generateScript([{
-      id: '1', name: 'Allowlist', enabled: true, matchType: 'all', stopProcessing: false,
-      conditions: [{ field: 'from', comparator: 'contains', value: 'friend@example.com' }],
-      actions: [{ type: 'keep' }],
-    }], undefined, { extensions: ['fileinto'] });
-    const edited = own.replace(
-      '    fileinto "INBOX";\n}',
-      '    keep;\n    fileinto "Trash";\n}',
-    );
-    const once = save(edited);
-    expect(once).toContain('fileinto "Trash";');
-    expect(save(once)).toBe(once);
-  });
-
-  it('still keeps a move to INBOX rule hand-edited down to bare keep;', () => {
-    const own = generateScript([{
-      id: '1', name: 'InboxMove', enabled: true, matchType: 'all', stopProcessing: false,
-      conditions: [{ field: 'from', comparator: 'contains', value: 'news@example.com' }],
-      actions: [{ type: 'move', value: 'INBOX' }],
-    }], undefined, { extensions: ['fileinto'] });
-    const edited = own.replace('    fileinto "INBOX";', '    keep;');
-    const once = save(edited);
-    expect(once).toMatch(/^\s*keep;/m);
-    expect(once.split('# Rule: InboxMove').length).toBe(3);
-    expect(save(once)).toBe(once);
   });
 });

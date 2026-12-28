@@ -8,26 +8,28 @@ afterEach(() => {
 
 describe('a notification reply waiting for its Pro tab', () => {
   it('reaches that message once, with the text', () => {
-    requestTabReply('e1', 'Thanks');
-    expect(takeTabReply('e1')).toBe('Thanks');
-    expect(takeTabReply('e1')).toBeNull();
+    requestTabReply('alice', 'e1', 'Thanks');
+    expect(takeTabReply('alice', 'e1')).toBe('Thanks');
+    expect(takeTabReply('alice', 'e1')).toBeNull();
   });
 
   it('keeps an empty reply apart from none', () => {
-    requestTabReply('e1', '');
-    expect(takeTabReply('e1')).toBe('');
+    requestTabReply('alice', 'e1', '');
+    expect(takeTabReply('alice', 'e1')).toBe('');
   });
 
   it('stays for its own message when another tab loads', () => {
-    requestTabReply('e1', 'Thanks');
-    expect(takeTabReply('e2')).toBeNull();
-    expect(takeTabReply('e1')).toBe('Thanks');
+    requestTabReply('alice', 'e1', 'Thanks');
+    // Another account's message can have the same id.
+    expect(takeTabReply('bob', 'e1')).toBeNull();
+    expect(takeTabReply('alice', 'e2')).toBeNull();
+    expect(takeTabReply('alice', 'e1')).toBe('Thanks');
   });
 
   it("doesn't open a composer minutes later", () => {
     vi.useFakeTimers();
-    requestTabReply('e1', 'Thanks');
+    requestTabReply('alice', 'e1', 'Thanks');
     vi.advanceTimersByTime(3 * 60 * 1000);
-    expect(takeTabReply('e1')).toBeNull();
+    expect(takeTabReply('alice', 'e1')).toBeNull();
   });
 });

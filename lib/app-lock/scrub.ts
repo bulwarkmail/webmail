@@ -13,13 +13,8 @@ import { readSealedStorageAgain } from './sealed-stores';
 import { FILES_ACTIVITY_KEY } from '@/lib/files-sync/activity-store';
 import { AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX } from '@/lib/plugin-sandbox/host-keys';
 import { removeKeys } from '@/lib/browser-storage';
+import { removeMailTraces } from '@/lib/mail-traces';
 
-/**
- * Subjects and senders: a list snapshot for a fast start. And which
- * opened messages passed the sender check (lib/receipt-answers.ts), by login, account and blob id.
- * The folder last open in Files, by name.
- */
-const LOCAL_KEYS = ['email-snapshot', 'bulwark-receipt-checked', 'files-path-stack', 'files-last-parent-id'];
 /** What plugins showed last time, asked for again when it's gone: senders' addresses with their pictures, and sidebar rows. */
 const LOCAL_PREFIXES = [AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX];
 /**
@@ -27,12 +22,9 @@ const LOCAL_PREFIXES = [AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX];
  * They wait sealed for the unlock, and go when they can't be sealed.
  */
 const SEALED_LOCAL_KEYS = ['pro-tabs', 'contact-storage', 'notification-center', 'search-history-storage', FILES_ACTIVITY_KEY];
-/** The event draft is a message's text on its way to the calendar (lib/event-from-mail.ts). */
-const SESSION_KEYS = ['pro-tabs', 'bulwark-offline-lost', 'bulwark:pending-event-draft'];
-const SESSION_PREFIXES = ['bulwark-popout-compose:'];
+/** Subjects of messages a sign-out deleted unsent, for the sign-in page (lib/offline/lost.ts). */
+const LOST_KEY = 'bulwark-offline-lost';
 const RESCUED_KEY = 'bulwark-rescued-drafts';
-
-const namedOrWithPrefix = (keys: string[], prefixes: string[]) => (key: string) => keys.includes(key) || prefixes.some((prefix) => key.startsWith(prefix));
 
 /**
  * Seals the user's own work (lib/app-lock/own-work.ts). Unlike the rest, what can't be sealed stays
@@ -73,8 +65,9 @@ function storageEntries(rows: Array<[string, string]>): Map<string, string> {
  */
 export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs?: number } = {}): Promise<void> {
   // What needs no sealing goes at once, wait or no wait.
-  removeKeys(namedOrWithPrefix(SESSION_KEYS, SESSION_PREFIXES), 'session');
-  removeKeys(namedOrWithPrefix(LOCAL_KEYS, LOCAL_PREFIXES));
+  removeMailTraces();
+  removeKeys((key) => key === LOST_KEY, 'session');
+  removeKeys((key) => LOCAL_PREFIXES.some((prefix) => key.startsWith(prefix)));
   const pqc = waitForCodeMs > 0 ? await waitForSealing(waitForCodeMs) : sealingNow();
   if (!isAppLockedNow()) return;
   try {

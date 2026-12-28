@@ -12,7 +12,7 @@ import { flushComposers } from '@/lib/compose-flush-registry';
 import { replaceWindowLocation, getPathPrefix, getLocaleFromPath } from '@/lib/browser-navigation';
 import { clearDesktopCertificateChoices, clearDesktopCrashFiles, clearKeystoreGrants } from '@/lib/desktop/keystore-grants';
 import { notifyParent } from '@/lib/iframe-bridge';
-import { restoreAccount, clearAllStores, evictAccount, evictAll } from '@/lib/account-state-manager';
+import { restoreAccount, clearAllStores, evictAccount, evictAll, forgetRegisteredLogins } from '@/lib/account-state-manager';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import { clearAllPluginStorage, clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { broadcastSignOut, passSignOutGates, purgeSignedOutData, runBeforeSignOut, type SignOutCleanupOptions } from '@/lib/sign-out-cleanup';
@@ -150,6 +150,7 @@ function letGoOfActiveLogin(
   if (!accountId) return;
   clients.delete(accountId);
   evictAccount(accountId);
+  forgetRegisteredLogins(accountId);
   if (keepLocalData && !demo) useAccountStore.getState().requireSignIn(accountId);
   else useAccountStore.getState().removeAccount(accountId);
   forgetPrincipals(accountId);

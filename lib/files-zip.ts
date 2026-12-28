@@ -1,6 +1,7 @@
 import type { FileNode } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { uniqueName } from '@/lib/files-sync/names';
+import { safeFileName } from '@/lib/attachments/save-to-folder';
 import { saveBlobAs, type DownloadKind, type DownloadSubject } from '@/lib/download-guard';
 
 /*
@@ -49,8 +50,8 @@ export function planZip(nodes: FileNode[], ids: string[]): ZipPlan {
     const kind = fileNodeKind(node);
     // A symlink (Stalwart 1.0) has no content to pack.
     if (kind === 'symlink') return;
-    // One part of a path each: no separators, and no ".." that leads out of the folder.
-    const path = unique(prefix + node.name.replace(/[\\/]/g, '_').replace(/^\.{0,2}$/, '_'));
+    // One part of a path each: no separators, and a name that is safe to unpack.
+    const path = unique(prefix + safeFileName(node.name.replace(/[\\/]/g, '_'), '_'));
     if (kind === 'directory') {
       const children = byParent.get(node.id) ?? [];
       if (children.length === 0) plan.emptyFolders.push(path);

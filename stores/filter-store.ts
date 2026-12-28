@@ -93,12 +93,15 @@ interface FilterStore {
   setSupported: (supported: boolean) => void;
   fetchFilters: (client: IJMAPClient, accountId?: string, options?: { background?: boolean }) => Promise<void>;
   selectAccount: (client: IJMAPClient, accountId: string) => Promise<void>;
-  saveFilters: (client: IJMAPClient) => Promise<void>;
+  /** `removedSections`: plugin sections the user took out, whatever a plugin puts back on this save. */
+  saveFilters: (client: IJMAPClient, removedSections?: readonly string[]) => Promise<void>;
   renameKeywordInFilters: (client: IJMAPClient, oldId: string, newId: string) => Promise<KeywordRenameOutcome>;
   validateScript: (client: IJMAPClient, content: string) => Promise<{ isValid: boolean; errors?: string[] }>;
   addRule: (rule: FilterRule) => void;
   updateRule: (ruleId: string, updates: Partial<FilterRule>) => void;
   deleteRule: (ruleId: string) => void;
+  /** Take a rule another app or a person wrote out of the script. */
+  removeScriptRule: (ruleId: string) => void;
   /** Take a kept plugin section out of the script; the next save writes it without. */
   removePluginSection: (id: string) => void;
   reorderRules: (ruleIds: string[]) => void;
@@ -375,7 +378,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     await get().fetchFilters(client, accountId);
   },
 
-  saveFilters: async (client) => {
+  saveFilters: async (client, removedSections) => {
     assertFiltersLoaded(client);
     const generation = fetchGeneration;
     set({ isSaving: true, error: null });
@@ -445,6 +448,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       };
       const written = await writeFiltersScript(
         client, selectedAccountId || null, content, expected ? expected.id : activeScriptId, assertUnchanged,
+        removedSections,
       );
       known = { id: written.scriptId, content: written.content, vacationActive: false };
       if (isOnScreen()) set({ activeScriptId: written.scriptId, serverScript: known });
@@ -576,6 +580,11 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       }),
     }));
     emitRuleChange(ruleId, 'updated');
+  },
+
+  removeScriptRule: (ruleId) => {
+    set((state) => ({ rules: state.rules.filter(r => r.id !== ruleId) }));
+    emitRuleChange(ruleId, 'deleted');
   },
 
   removePluginSection: (id) => {

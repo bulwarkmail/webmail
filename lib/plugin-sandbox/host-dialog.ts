@@ -111,6 +111,12 @@ export interface DialogRequest {
    */
   sections?: DialogSection[];
   /**
+   * A question of the host's own whose yes lasts: the focus starts on Cancel,
+   * Enter answers only from a button, and nothing counts until the question has
+   * been in view for a moment (use-answer-guard.ts).
+   */
+  guarded?: boolean;
+  /**
    * Called when the dialog closes: confirm/alert give a boolean (with a
    * checkbox: a DialogChoice), prompt a name→value map on submit, or `null`
    * when cancelled.
@@ -448,16 +454,23 @@ export const subscribe = listeners.subscribe;
  * call into a boolean Promise the plugin-side `await` can land on.
  */
 export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
-  if (req.kind !== 'confirm') return awaitHostQuestion(req);
+  if (req.kind !== 'confirm') return ask(req);
   if (takeAnswer(req)) return Promise.resolve(true);
   const note = answerNoter(req);
-  const answer = hold(req) ?? awaitHostQuestion(req);
+  const answer = hold(req) ?? ask(req);
   void answer.then((yes) => { if (yes) note(true); }, () => {});
   return answer;
 }
 
-/** A question the host itself asks on behalf of a plugin: always a dialog of its own. */
+/**
+ * A question the host itself asks on behalf of a plugin: always a dialog of its
+ * own, and `guarded`, as its yes can last.
+ */
 export function awaitHostQuestion(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
+  return ask({ ...req, guarded: true });
+}
+
+function ask(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     enqueueDialog({ ...req, resolve: (r) => resolve(r === true) });
   });

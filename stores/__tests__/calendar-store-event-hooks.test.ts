@@ -27,6 +27,7 @@ function event(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
 
 function fakeClient(overrides: Partial<Record<keyof IJMAPClient, unknown>> = {}) {
   return {
+    hasCapability: () => false,
     createCalendarEvent: vi.fn(async (e: Partial<CalendarEvent>) => ({ ...e, id: 'new-1' })),
     updateCalendarEvent: vi.fn().mockResolvedValue(undefined),
     deleteCalendarEvent: vi.fn().mockResolvedValue(undefined),

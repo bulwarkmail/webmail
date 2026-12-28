@@ -17,11 +17,13 @@ const MAIL = 'https://mail.example.org';
 const USER = 'alice@example.org';
 const calls: Array<{ url: string; auth: string | null; body: string }> = [];
 let wrongCode = false;
+let tooMany = false;
 let changed: unknown;
 
 beforeEach(() => {
   calls.length = 0;
   wrongCode = false;
+  tooMany = false;
   changed = { updated: { singleton: null } };
   log.mockClear();
   getStalwartCredentials.mockResolvedValue({
@@ -34,6 +36,7 @@ beforeEach(() => {
     switch (url) {
       case `${MAIL}/auth/register`: return Response.json({ client_id: 'one-off' }, { status: 201 });
       case `${MAIL}/api/auth`: {
+        if (tooMany) return new Response('', { status: 429, headers: { 'Retry-After': '900' } });
         if (wrongCode) return Response.json({ type: 'failure' });
         const query = new URLSearchParams(JSON.parse(body).query);
         return Response.json({ type: 'authenticated', location: `${query.get('redirect_uri')}?code=c&state=${query.get('state')}` });
@@ -88,6 +91,14 @@ describe('turning two-step sign-in off with the typed password and code', () => 
     expect(await response.json()).toEqual({ error: 'invalid_credentials' });
     expect(calls.some((call) => call.url === `${MAIL}/jmap/`)).toBe(false);
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/typed-pw|123456/);
+  });
+
+  it('passes on a 429 of the mail server with its Retry-After', async () => {
+    tooMany = true;
+    const response = await turnOff();
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('900');
+    expect(await response.json()).toEqual({ error: 'too_many_attempts' });
   });
 
   it('revokes the sign-in too when the server refused the change', async () => {

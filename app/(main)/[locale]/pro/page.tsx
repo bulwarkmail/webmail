@@ -420,7 +420,8 @@ export default function ProHome() {
   }), [openTab, router]);
 
   const handleRailNavigate = (itemId: RailItemId) => {
-    openTab(itemId);
+    if (itemId === 'admin') openAdminTab();
+    else openTab(itemId);
     return true;
   };
 

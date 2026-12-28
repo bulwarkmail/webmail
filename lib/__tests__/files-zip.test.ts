@@ -22,6 +22,11 @@ const DRIVE = [
 const fetchFile = async (node: FileNode) => new Blob([`body of ${node.id}`]);
 
 describe('folder zip', () => {
+  it('renames a shortcut or device name in every part of a path', () => {
+    const plan = planZip([dir('d', 'CON', null), file('a', '.scf', 'd'), file('b', 'x.library-ms', 'd')], ['d']);
+    expect(plan.files.map(f => f.path)).toEqual(['_CON/.scf.txt', '_CON/x.library-ms.txt']);
+  });
+
   it('packs a folder with everything in it under its own name, empty folders included', () => {
     const plan = planZip(DRIVE, ['taxes']);
     expect(plan.files.map(f => f.path).sort()).toEqual(['Taxes/2025/return.pdf', 'Taxes/notes.txt']);
@@ -38,7 +43,7 @@ describe('folder zip', () => {
     const plan = planZip([
       dir('up', '..', null), dir('here', '.', 'up'), file('f', '../../x.cmd', 'here'), file('g', '', 'here'), file('h', '...', 'here'), file('i', '..x', 'here'),
     ], ['up']);
-    expect(plan.files.map((f) => f.path)).toEqual(['_/_/.._.._x.cmd', '_/_/_', '_/_/...', '_/_/..x']);
+    expect(plan.files.map((f) => f.path)).toEqual(['_/_/.._.._x.cmd', '_/_/_', '_/_/_ (1)', '_/_/..x']);
   });
 
   it('builds a zip that holds the files', async () => {

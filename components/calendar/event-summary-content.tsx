@@ -17,6 +17,8 @@ import { EventCategories, getRecurrenceLabel } from "./event-detail-popover";
 import type { EventForm } from "@/components/calendar/event-modal";
 import { useSettingsStore } from "@/stores/settings-store";
 import { hostOrText } from "@/lib/http-url";
+import { ClampedText } from "@/components/ui/clamped-text";
+import { NotToldYet } from "./not-told-yet";
 
 export function EventSummaryContent({ form, event }: { form: EventForm; event: CalendarEvent }) {
   const { calendars } = form.props;
@@ -48,6 +50,8 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
         )}
 
         <EventDateTime event={event} display={form.display} />
+
+        <NotToldYet event={event} userEmails={form.props.currentUserEmails} />
 
         {/* Location */}
         {locationName && (
@@ -82,7 +86,8 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
               </span>
               <div className="mt-1 space-y-0.5">
                 {viewParticipants.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between gap-2 text-xs">
+                  <div key={p.id} className="text-xs">
+                    <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-foreground" title={p.email}>
                       {p.name || p.email}
                       {p.isOrganizer && (
@@ -93,6 +98,8 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
                       )}
                     </span>
                     <ParticipantStatusBadge status={p.status} />
+                    </div>
+                    {p.comment && <ClampedText clamp="line-clamp-3" className="text-muted-foreground" showMore={t("events.show_more")} showLess={t("events.show_less")}>{p.comment}</ClampedText>}
                   </div>
                 ))}
               </div>

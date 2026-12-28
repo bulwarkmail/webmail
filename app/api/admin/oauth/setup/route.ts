@@ -15,7 +15,7 @@ import { getPostLogoutRedirectUri, isLoopbackHost } from '@/lib/oauth/end-sessio
 import {
   LOGIN_BUDGET_RETRY_AFTER_SECONDS,
   reserveAdminSignInAttempt,
-  type BudgetRefund,
+  type BudgetAttempt,
 } from '@/lib/auth/verify-budget';
 import { locales as ALL_LOCALES } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
@@ -457,10 +457,10 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     // Each try of the admin's sign-in is a login at Stalwart from this
     // server's address, so wrong ones are limited per client.
-    let refundSignIn: BudgetRefund | null = null;
+    let signInAttempt: BudgetAttempt | null = null;
     if (creds.typedIn) {
-      refundSignIn = await reserveAdminSignInAttempt(ip);
-      if (!refundSignIn) {
+      signInAttempt = await reserveAdminSignInAttempt(ip);
+      if (!signInAttempt) {
         return NextResponse.json(
           { error: TOO_MANY_SIGN_INS, needsAdminCredential: true },
           { status: 429, headers: { 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) } },
@@ -468,9 +468,16 @@ export const POST = noStore(async function POST(request: NextRequest) {
       }
     }
 
-    const account = await getStalwartAccount(creds);
+    let account: JmapSessionAccount;
+    try {
+      account = await getStalwartAccount(creds);
+    } catch (error) {
+      await signInAttempt?.fail();
+      throw error;
+    }
     // Stalwart took the sign-in: only refused ones use up the budget.
-    if (account.ok) await refundSignIn?.();
+    if (account.ok) await signInAttempt?.refund();
+    else await signInAttempt?.fail();
     if (!account.ok) {
       if (adminSecret && (account.status === 401 || account.status === 403)) {
         return NextResponse.json({ error: CREDENTIAL_REFUSED, needsAdminCredential: true }, { status: 403 });

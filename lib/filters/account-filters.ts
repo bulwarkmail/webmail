@@ -8,7 +8,7 @@ import {
 } from '@/lib/sieve/generator';
 import { filterHooks } from '@/lib/plugin-hooks';
 import { dropReplacedSections } from '@/lib/filters/plugin-section-owners';
-import { extractPluginSections, pluginSectionIds } from '@/lib/sieve/plugin-sections';
+import { dropPluginSections, extractPluginSections, pluginSectionIds } from '@/lib/sieve/plugin-sections';
 import type { FilterRuleView } from '@/lib/plugin-types';
 
 /**
@@ -223,7 +223,11 @@ export async function isVacationAudienceIdle(
 // running plugin writes again, and those of a removed plugin, come out
 // first; the others stay as the script had them (plugin-section-owners.ts).
 // A handler returning a non-string is ignored to keep the upload valid.
-export async function applyScriptTransforms(content: string, accountId: string | null): Promise<string> {
+// `removed` names sections the user took out: a plugin that puts back what
+// it finds in the script on the server still sees them there.
+export async function applyScriptTransforms(
+  content: string, accountId: string | null, removed: readonly string[] = [],
+): Promise<string> {
   const base = dropReplacedSections(content);
   const { value: transformed, failed } = await filterHooks.onSieveScriptGenerate.transformOutcome(base, { accountId });
   let out = typeof transformed === 'string' && transformed.trim().length > 0 ? transformed : base;
@@ -238,7 +242,7 @@ export async function applyScriptTransforms(content: string, accountId: string |
 ${section.text.trimEnd()}
 `;
   }
-  return out;
+  return removed.length > 0 ? dropPluginSections(out, (id) => removed.includes(id)) : out;
 }
 
 /** The filters script as it was read or written: null and '' when there is none. */
@@ -342,6 +346,7 @@ export function renderFiltersScript(
  * one: plugins transform it first, the existing script is updated (or a
  * "filters" script created), and the filter hooks hear about it.
  * `beforeUpload` runs last before the upload and stops it by throwing.
+ * `removedSections`: see applyScriptTransforms.
  */
 export async function writeFiltersScript(
   client: IJMAPClient,
@@ -349,8 +354,9 @@ export async function writeFiltersScript(
   content: string,
   scriptId: string | null,
   beforeUpload?: () => Promise<void>,
+  removedSections?: readonly string[],
 ): Promise<{ scriptId: string; content: string }> {
-  const transformed = await applyScriptTransforms(content, accountId);
+  const transformed = await applyScriptTransforms(content, accountId, removedSections);
   await beforeUpload?.();
   return uploadFiltersScript(client, accountId, transformed, scriptId);
 }

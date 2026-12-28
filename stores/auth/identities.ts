@@ -83,7 +83,7 @@ export interface OrderedIdentities {
  * touching the identity store: a sign-in that replaces another account works
  * out its name from them before that account's state is set aside.
  */
-export function orderIdentities(rawIdentities: Identity[], username: string): OrderedIdentities {
+export function orderIdentities(rawIdentities: Identity[], username: string, accountId?: string): OrderedIdentities {
   // The synced per-account default sender identity (#507) is keyed by
   // AccountEntry.id and re-applied by applyPreferredIdentity() once
   // loadFromServer resolves (the accountId isn't known here). At load time we
@@ -92,7 +92,7 @@ export function orderIdentities(rawIdentities: Identity[], username: string): Or
   // only for the account it was chosen for, and dropped for any other.
   const login = username.trim().toLowerCase();
   let preferredPrimaryId = useIdentityStore.getState().preferredPrimaryId;
-  const dropLocalPreferred = !!preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.username.trim().toLowerCase() === login);
+  const dropLocalPreferred = !!preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.id === accountId || a.username.trim().toLowerCase() === login);
   if (dropLocalPreferred) preferredPrimaryId = null;
 
   const identities = sortIdentities(rawIdentities, username);

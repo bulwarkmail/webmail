@@ -10,6 +10,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { ROW_KEY_ATTR } from "./list-a11y";
 import { X } from "@/components/icons";
 import type { Email, Mailbox } from "@/lib/jmap/types";
+import { registerAccountStore } from "@/lib/account-state-manager";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { toast } from "@/stores/toast-store";
@@ -47,6 +48,11 @@ export const useMoveDialogStore = create<MoveDialogState>((set) => ({
   open: (request) => set({ request }),
   close: () => set({ request: null }),
 }));
+
+// Messages and folders of the login that was active when it was asked for.
+registerAccountStore("moveDialog", {
+  clear: () => useMoveDialogStore.getState().close(),
+});
 
 /**
  * "Choose folder…" at the end of a long Move list: the dialog with the filter

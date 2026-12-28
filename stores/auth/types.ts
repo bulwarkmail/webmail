@@ -16,6 +16,8 @@ export interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  /** With the error `too_many_attempts`: when the server takes a sign-in again (epoch ms), null when it didn't say. */
+  signInRetryAt: number | null;
   isRateLimited: boolean;
   rateLimitUntil: number | null;
   serverUrl: string | null;

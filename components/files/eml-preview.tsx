@@ -11,6 +11,7 @@ import { restrictMediaControls } from "@/lib/device-frame";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { attachmentFrameDocument } from "@/lib/attachment-frame-document";
 import { messagePrintHtml } from "@/components/email/message-print-fields";
+import { htmlDirection } from "@/lib/text-direction";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
 import { formatDateTime } from "@/lib/date-format";
 import { displayText } from "@/lib/bidi";
@@ -83,15 +84,15 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
   const tFiles = useTranslations("files");
   const timeFormat = useSettingsStore((state) => state.timeFormat);
 
-  // dir="auto" on a wrapper we control lets the first strong character pick
-  // the direction, matching the main viewer.
+  // The direction of a wrapper we control follows the first strong character,
+  // matching the main viewer.
   const clean = message.html ? restrictMediaControls(sanitizeEmailBodyForIframe(message.html, blockRemote).html, downloadsOff) : "";
   const body = message.html
-    ? `<div dir="auto">${linksOff
+    ? `<div dir="${htmlDirection(clean)}">${linksOff
       ? turnOffLinks(clean, { title: tPhishing("link_off"), note: tPhishing("link_off_note") })
       : clean}</div>`
     : message.text
-      ? `<div dir="auto" style="white-space:pre-wrap;word-break:break-word;margin:0;padding:8px">${escapeHtml(message.text)}</div>`
+      ? `<div dir="${htmlDirection(escapeHtml(message.text))}" style="white-space:pre-wrap;word-break:break-word;margin:0;padding:8px">${escapeHtml(message.text)}</div>`
       : "";
   // The reader's font, for a plain-text body and as the
   // default under an HTML one.

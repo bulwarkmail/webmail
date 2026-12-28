@@ -1278,8 +1278,7 @@ func (r *run) firstWebmail(ctx context.Context) error {
 	target := (&agent.Agent{Cfg: cfg}).Target(settings.ChannelStable, pick)
 	if b := r.opts.Baked; b != nil && b.Version == r.version && b.Repo == target.Image.Repo {
 		if _, err := r.sys.Run(ctx, "docker", "image", "inspect", "--format", "{{.Id}}", b.Ref()); err == nil {
-			target.Image.Digest = b.Digest
-			target.Local = true
+			target = bakedTarget(target, b)
 		}
 	}
 
@@ -1330,6 +1329,13 @@ func (r *run) firstWebmail(ctx context.Context) error {
 		r.o.ok("webmail %s runs (digest-pinned, build provenance verified)", r.version)
 	}
 	return nil
+}
+
+// bakedTarget is t as the image that lies in this machine's image store.
+func bakedTarget(t engine.Target, b *layout.Baked) engine.Target {
+	t.Image.Digest, t.Image.SignedAt, t.Image.Commit = b.Digest, b.SignedAt, b.Commit
+	t.Local = true
+	return t
 }
 
 // stopAdopted backs up the old container's data, then stops it and keeps

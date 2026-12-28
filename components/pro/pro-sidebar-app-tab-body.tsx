@@ -1,5 +1,6 @@
 "use client";
 
+import { onFrameFocus } from "@/lib/frame-focus";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { SidebarAppStateLine } from "@/components/layout/sidebar-app-badge";
 import { useIsTabInFront, usePaneId } from "@/hooks/use-pane-context";
@@ -62,18 +63,9 @@ export function ProSidebarAppTabBody({ tabId, appId }: { tabId: string; appId: s
   // A click in the app reaches only its frame: the page sees the focus leave for it.
   useEffect(() => {
     if (!inFront || !paneId) return;
-    let check: ReturnType<typeof setTimeout> | undefined;
-    const onBlur = () => {
-      check = setTimeout(() => {
-        const place = document.activeElement?.closest("[data-app-frame]");
-        if (place?.getAttribute("data-app-frame") === appId) setFocusedPane(paneId);
-      }, 0);
-    };
-    window.addEventListener("blur", onBlur);
-    return () => {
-      clearTimeout(check);
-      window.removeEventListener("blur", onBlur);
-    };
+    return onFrameFocus((frame) => {
+      if (frame.closest("[data-app-frame]")?.getAttribute("data-app-frame") === appId) setFocusedPane(paneId);
+    });
   }, [appId, inFront, paneId, setFocusedPane]);
 
   return (
