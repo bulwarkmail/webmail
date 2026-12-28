@@ -45,8 +45,11 @@ describe('isEmbeddedInBody', () => {
     expect(isEmbeddedInBody({ cid: '<logoImage>', type: 'application/octet-stream' }, body)).toBe(true);
   });
 
-  it('keeps the legacy rule: declared inline images hide even without a reference', () => {
-    expect(isEmbeddedInBody({ cid: 'unreferenced', type: 'image/png', disposition: 'inline' }, body)).toBe(true);
+  it('lists a declared inline image the body never uses, and hides it while the body is not known', () => {
+    const unused = { cid: 'unreferenced', type: 'image/png', disposition: 'inline' };
+    expect(isEmbeddedInBody(unused, body)).toBe(false);
+    expect(isEmbeddedInBody({ ...unused, cid: 'logoImage' }, body)).toBe(true);
+    expect(isEmbeddedInBody(unused, null)).toBe(true);
   });
 
   it('keeps an explicit attachment visible even when the body references it', () => {
