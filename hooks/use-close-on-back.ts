@@ -32,9 +32,17 @@ const isOwnEntry = (id: string) => currentEntry() === id && !currentState()[ABOV
 // A tab losing focus leaves its form in place. A dismissed form gives up its entry.
 let closingEntry: string | null = null;
 
-// Only a mounted layer can give its original step a meaning. If the user
-// closed it on a later page, the step now duplicates the page underneath.
-const liveLayers = new Set<string>();
+// Each layer remembers the one it covers. A preview over full screen
+// returns to the same two steps when its tab comes back into view.
+const liveLayers = new Map<string, string | undefined>();
+
+function covers(top: unknown, id: string): boolean {
+  while (typeof top === "string") {
+    if (top === id) return true;
+    top = liveLayers.get(top);
+  }
+  return false;
+}
 
 /** Only a reversible layer can be resumed when the shell replaces its route. */
 export function restorableLayer() {
@@ -119,8 +127,8 @@ export interface CloseOnBack {
  *   back to the front. The entry stays, as one of the page's own.
  * The entry copies the current state, Next's router state included.
  *
- * In a Pro tab the layer holds its entry while the tab has the focus: behind another tab
- * Back is not for it, and it gets a new one when the tab is back in front.
+ * A hidden Pro tab keeps its layers but does not handle Back. Returning through
+ * history reuses their entries, including any underneath the top one.
  */
 export function useCloseOnBack({ onBack, onForward, active: open = true, shouldHold }: UseCloseOnBackOptions): CloseOnBack {
   const inFront = useOwnsKeyboard();
@@ -141,7 +149,7 @@ export function useCloseOnBack({ onBack, onForward, active: open = true, shouldH
   useEffect(() => {
     const id = forwardEntry.current;
     if (active || !id) return;
-    liveLayers.add(id);
+    liveLayers.set(id, undefined);
     const reopen = () => {
       if (currentEntry() === id) onForwardRef.current?.();
     };
@@ -160,7 +168,7 @@ export function useCloseOnBack({ onBack, onForward, active: open = true, shouldH
     const onPop = (event: PopStateEvent) => {
       // Forward into our own entry is not a Back.
       const state = event.state as Record<string, unknown> | null;
-      if (!entryId || state?.[STATE_KEY] === entryId || state?.[FORWARD_KEY] === entryId) return;
+      if (!entryId || covers(state?.[STATE_KEY], entryId) || covers(state?.[FORWARD_KEY], entryId)) return;
       liveLayers.delete(entryId);
       if (onForwardRef.current) forwardEntry.current = entryId;
       entryId = null;
@@ -174,21 +182,24 @@ export function useCloseOnBack({ onBack, onForward, active: open = true, shouldH
       // Back brought an open form back into view. Pushing again would erase Forward.
       const { [HIDDEN_KEY]: hidden, ...state } = currentState();
       const resumed = onForwardRef.current && restorableLayer();
-      if (resumed) {
-        entryId = resumed[STATE_KEY];
-      } else if (hiddenEntry.current && (hidden === hiddenEntry.current || currentEntry() === hiddenEntry.current)) {
+      if (hiddenEntry.current && covers(hidden ?? currentEntry(), hiddenEntry.current)) {
         entryId = hiddenEntry.current;
-        if (hidden) window.history.replaceState({ ...state, [STATE_KEY]: entryId }, "");
+        if (hidden === entryId) window.history.replaceState({ ...state, [STATE_KEY]: entryId }, "");
+      } else if (resumed) {
+        entryId = resumed[STATE_KEY];
       } else {
         entryId = generateUUID();
+        const parent = currentEntry();
+        liveLayers.set(entryId, typeof parent === "string" ? parent : undefined);
         window.history.pushState({
           ...state, [STATE_KEY]: entryId, [ABOVE_KEY]: undefined, [BELOW_KEY]: undefined,
           [REOPEN_KEY]: !!onForwardRef.current,
         }, "");
       }
+      if (hiddenEntry.current && hiddenEntry.current !== entryId) liveLayers.delete(hiddenEntry.current);
       forwardEntry.current = null;
       hiddenEntry.current = null;
-      liveLayers.add(entryId);
+      if (!liveLayers.has(entryId)) liveLayers.set(entryId, undefined);
       armedRef.current = true;
       window.addEventListener("popstate", onPop);
     }
@@ -209,8 +220,8 @@ export function useCloseOnBack({ onBack, onForward, active: open = true, shouldH
       window.removeEventListener("popstate", onPop);
       const ours = entryId;
       if (!ours) return;
-      liveLayers.delete(ours);
       if (!inFrontRef.current) hiddenEntry.current = ours;
+      else liveLayers.delete(ours);
       if (currentEntry() !== ours) return;
       if (!inFrontRef.current) {
         // Keep the form's step even if Mail has to load before it writes its own.
@@ -246,6 +257,15 @@ export function useCloseOnBack({ onBack, onForward, active: open = true, shouldH
       });
     };
   }, [active]);
+
+  // Losing focus only detaches the listener. Closing or unmounting a
+  // hidden layer also releases its history step.
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      if (hiddenEntry.current) liveLayers.delete(hiddenEntry.current);
+    };
+  }, [open]);
 
   // The same object every render, so callers can list it as a dependency.
   const [api] = useState<CloseOnBack>(() => ({ rearm: () => rearmRef.current(), armed: () => armedRef.current }));

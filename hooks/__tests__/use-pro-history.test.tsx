@@ -224,6 +224,57 @@ describe('Back and Forward in the Pro shell', () => {
     expect(onBack).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('keeps the Mail steps across a round trip to Calendar (preview open: %s)', async (preview) => {
+    const exit = vi.fn();
+    const closePreview = vi.fn();
+    function Reader({ showPreview }: { showPreview: boolean }) {
+      useCloseOnBack({ onBack: exit, onForward: vi.fn() });
+      useCloseOnBack({ active: showPreview, onBack: closePreview });
+      return null;
+    }
+    function Shell({ showPreview }: { showPreview: boolean }) {
+      useProHistory(true);
+      const focused = useProTabStore((state) => state.activeTabId === 'mail');
+      return (
+        <PaneIdContext.Provider value="main">
+          <ProTabFocusContext.Provider value={focused}><Reader showPreview={showPreview} /></ProTabFocusContext.Provider>
+        </PaneIdContext.Provider>
+      );
+    }
+    mailAt('inbox', 'm1');
+    const view = render(<Shell showPreview={false} />);
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    const full = layerEntry();
+    mailAt('inbox', 'm2');
+    if (preview) {
+      view.rerender(<Shell showPreview />);
+      await waitFor(() => expect(layerEntry()).not.toBe(full));
+    }
+    const top = layerEntry();
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    for (let visit = 0; visit < 2; visit++) {
+      if (visit) {
+        await go('forward');
+        expect(front()).toBe('cal');
+      }
+      await go('back');
+      expect(front()).toBe('mail');
+      await waitFor(() => expect(layerEntry()).toBe(top));
+      expect(exit).not.toHaveBeenCalled();
+      expect(closePreview).not.toHaveBeenCalled();
+    }
+    if (preview) {
+      await go('back');
+      expect(closePreview).toHaveBeenCalledOnce();
+      expect(layerEntry()).toBe(full);
+    }
+    await go('back');
+    expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: 'm1' }));
+    expect(exit).not.toHaveBeenCalled();
+    await go('back');
+    expect(exit).toHaveBeenCalledOnce();
+  });
+
   it.each([2, 3])('walks %i messages and the full-screen toggle separately in both directions', async (count) => {
     mailAt('inbox', 'm1');
     renderHook(() => useProHistory(true));
