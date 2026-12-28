@@ -35,7 +35,7 @@ test.beforeAll(async () => {
     target: "es2022",
     tsconfig: join(root, "tsconfig.json"),
     // App lock's modules read the build's environment, which a page without Next has none of.
-    define: { "process.env": "{}" },
+    define: { "process.env": '{"NEXT_PUBLIC_PLUGIN_SIGNING_KEYS":""}' },
     logLevel: "silent",
   });
   bundle = result.outputFiles[0].text;
