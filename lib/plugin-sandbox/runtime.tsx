@@ -2143,7 +2143,9 @@ async function handleInit(payload: InitPayload): Promise<void> {
       // Loaded only in frames on the plugin origin, with the verifier behind it.
       const { assertBundleSigned } = await import('./frame-bundle-check');
       const key = document.querySelector(`meta[name="${BUNDLE_KEY_META}"]`)?.getAttribute('content');
-      await assertBundleSigned(payload.code, payload.codeSignatures, key, { id: payload.pluginId, version: payload.manifest.version });
+      await assertBundleSigned(payload.code, payload.codeSignatures, key, {
+        id: payload.pluginId, version: payload.manifest.version, signingKeysPinned: payload.signingKeysPinned,
+      });
     }
     if (payload.mode === 'background') {
       await bootBackground(payload);

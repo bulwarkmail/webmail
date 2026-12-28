@@ -46,6 +46,8 @@ export interface BundleSignature {
  */
 export interface SignedCode {
   codeSignatures?: BundleSignature[];
+  /** The page's build pins its signing keys, so the frame's has to as well (pinned-signing-keys.ts). */
+  signingKeysPinned?: boolean;
 }
 
 /**
