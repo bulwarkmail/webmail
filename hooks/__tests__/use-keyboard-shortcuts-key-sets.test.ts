@@ -27,7 +27,7 @@ const BULWARK: Row[] = [
   ['Delete', SHIFT, 'onDelete'], ['Backspace', {}, 'onDelete'], ['u', {}, 'onMarkAsUnread'], ['I', SHIFT, 'onMarkAsRead'], ['i', {}, null],
   ['!', SHIFT, 'onToggleSpam'], ['c', {}, 'onCompose'], ['/', {}, 'onFocusSearch'], ['?', SHIFT, 'onShowHelp'], ['G', SHIFT, 'onRefresh'], ['g', {}, null],
   ['x', {}, 'onToggleThreadExpansion'], [' ', {}, 'onPageMessage', 1], [' ', SHIFT, 'onPageMessage', -1], ['a', CTRL, 'onSelectAll'],
-  ['F2', {}, 'onRenameFolder'],
+  ['F2', {}, null],
   ['r', CTRL, null], ['e', { altKey: true }, null], ['m', {}, null], ['F8', {}, null], ['1', {}, null],
 ];
 
@@ -104,6 +104,27 @@ describe.each([['bulwark', BULWARK], ['thunderbird', THUNDERBIRD]] as const)('th
     press('Delete');
     expect(ran()).toEqual(['onDelete']);
   });
+});
+
+it('F2 in bulwark runs onRenameFolder in the folder list or when nothing is focused, never in the message list', () => {
+  mount('bulwark');
+  const nav = document.body.appendChild(document.createElement('nav'));
+  nav.setAttribute('data-folder-nav', '');
+  const folderBtn = nav.appendChild(document.createElement('button'));
+
+  const onList = press('F2', {}, list);
+  expect(onList.defaultPrevented).toBe(false);
+  expect(ran()).toEqual([]);
+
+  folderBtn.focus();
+  const onFolder = press('F2', {}, folderBtn);
+  expect(onFolder.defaultPrevented).toBe(true);
+  expect(handlers.onRenameFolder).toHaveBeenCalledTimes(1);
+
+  folderBtn.blur();
+  const onBody = press('F2', {}, document.body);
+  expect(onBody.defaultPrevented).toBe(true);
+  expect(handlers.onRenameFolder).toHaveBeenCalledTimes(2);
 });
 
 describe('Thunderbird\'s keys', () => {

@@ -18,6 +18,7 @@ import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { emptyFolderMovesToTrash } from "@/stores/email/deletes";
+import { loginClient } from "@/stores/email/routing";
 import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
@@ -289,21 +290,39 @@ export function useFolderActions({
     toActiveLogin();
     setNaming({ kind: 'create', accountId });
   };
-  const handleRenameFolder = (mailboxId: string, fromFolderList = false) => {
+  const handleRenameFolder = (
+    mailboxId: string,
+    fromFolderList = false,
+    options?: { targetLoginId?: string; section?: 'unread' | 'recent' },
+  ) => {
+    const targetLoginId = options?.targetLoginId;
+    if (targetLoginId && targetLoginId !== activeAccountId) {
+      if (!loginClient(targetLoginId)) return;
+      const state = emailStore.getState();
+      const mailbox = (state.accountMailboxes[targetLoginId] ?? []).find((mb) => mb.id === mailboxId)
+        ?? (state.accountSharedMailboxes[targetLoginId] ?? []).find((mb) => mb.id === mailboxId);
+      if (!mailbox) return;
+      setNaming({ kind: 'rename', mailboxId, name: mailbox.name, targetLoginId, section: options?.section });
+      return;
+    }
     const mailbox = folderOf(mailboxId, fromFolderList);
     if (!client || !mailbox) return;
     if (fromFolderList) toActiveLogin(mailboxId);
-    setNaming({ kind: 'rename', mailboxId, name: mailbox.name });
+    setNaming({ kind: 'rename', mailboxId, name: mailbox.name, ...(options?.section ? { targetLoginId: activeAccountId ?? undefined, section: options.section } : {}) });
   };
   const saveName = async (request: FolderNamingRequest, name: string): Promise<string | null> => {
-    if (!client) return t('mailbox_context_menu.toast_error_create');
     const rename = request.kind === 'rename';
+    const otherLoginId = rename && request.targetLoginId && request.targetLoginId !== useAuthStore.getState().activeAccountId
+      ? request.targetLoginId
+      : undefined;
+    const writeClient = otherLoginId ? loginClient(otherLoginId) : client;
+    if (!writeClient) return t(rename ? 'mailbox_context_menu.toast_error_rename' : 'mailbox_context_menu.toast_error_create');
     try {
       const done = rename
-        ? await renameMailbox(client, request.mailboxId, name)
+        ? await renameMailbox(writeClient, request.mailboxId, name, otherLoginId ? { loginId: otherLoginId } : undefined)
         : request.parentId
-          ? await createMailbox(client, name, request.parentId)
-          : await createMailbox(client, name, undefined, request.accountId);
+          ? await createMailbox(writeClient, name, request.parentId)
+          : await createMailbox(writeClient, name, undefined, request.accountId);
       // false: a plugin stopped it and said why.
       if (done) toast.success(t(rename ? 'mailbox_context_menu.toast_folder_renamed' : 'mailbox_context_menu.toast_folder_created'));
       return null;
@@ -313,15 +332,25 @@ export function useFolderActions({
     }
   };
   const { save } = useStableHandlers({ save: saveName });
-  const folderNaming = useMemo<FolderNaming | null>(() => (naming && naming.login === activeAccountId ? {
-    request: naming.request,
-    onSave: (name) => save(naming.request, name),
-    onClose: () => setNamingState((now) => (now === naming ? null : now)),
-    label: folderNamingLabel(naming.request, mailboxes, t),
-    placeholder: t('mailbox_context_menu.placeholder_folder_name'),
-    validate: (name) => (folderNameTaken(name, naming.request, mailboxes) ? t('mailbox_context_menu.name_taken') : null),
-    placed: naming.placed,
-  } : null), [naming, activeAccountId, mailboxes, save, t]);
+  const folderNaming = useMemo<FolderNaming | null>(() => {
+    if (!naming || naming.login !== activeAccountId) return null;
+    const otherLoginId = naming.request.kind === 'rename' && naming.request.targetLoginId && naming.request.targetLoginId !== activeAccountId
+      ? naming.request.targetLoginId
+      : undefined;
+    const state = otherLoginId ? emailStore.getState() : null;
+    const targetMailboxes = otherLoginId && state
+      ? [...(state.accountMailboxes[otherLoginId] ?? []), ...(state.accountSharedMailboxes[otherLoginId] ?? [])]
+      : mailboxes;
+    return {
+      request: naming.request,
+      onSave: (name) => save(naming.request, name),
+      onClose: () => setNamingState((now) => (now === naming ? null : now)),
+      label: folderNamingLabel(naming.request, targetMailboxes, t),
+      placeholder: t('mailbox_context_menu.placeholder_folder_name'),
+      validate: (name) => (folderNameTaken(name, naming.request, targetMailboxes) ? t('mailbox_context_menu.name_taken') : null),
+      placed: naming.placed,
+    };
+  }, [naming, activeAccountId, emailStore, mailboxes, save, t]);
 
   // Folder sharing (mail:share): the dialog loads the folder's shareWith on
   // open, so only the id needs to be remembered here.

@@ -34,6 +34,7 @@ import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { useConnectionState } from "@/hooks/use-connection-state";
 import { useSaveEmails } from "@/hooks/use-message-file-actions";
 import { useMoveDialogStore } from "@/components/email/move-to-dialog";
+import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import type { ActiveView } from "@/stores/ui-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -109,7 +110,7 @@ interface LaterHandlers {
   setTagRow: (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => Promise<void>;
   handleEditAsNew: (email: Email) => Promise<void>;
   handleMarkFolderRead: (mailboxId: string) => Promise<void>;
-  handleRenameFolder: (mailboxId: string, fromFolderList?: boolean) => Promise<void>;
+  handleRenameFolder: (mailboxId: string, fromFolderList?: boolean, options?: { targetLoginId?: string; section?: 'unread' | 'recent' }) => Promise<void>;
 }
 
 interface MailShortcutsOptions {
@@ -444,11 +445,28 @@ export function useMailShortcuts({
         ? active.closest<HTMLElement>('[data-mailbox-id], [data-favorite-id]')
         : null;
       if (focusedRow) {
-        if (focusedRow.closest('[data-other-login]')) return;
+        const sectionAttr = focusedRow.closest('[data-folder-section]')?.getAttribute('data-folder-section');
+        const section = sectionAttr === 'unread' || sectionAttr === 'recent' ? sectionAttr : undefined;
+        const rowLoginId = focusedRow.getAttribute('data-folder-login') ?? undefined;
         const focusedId = focusedRow.getAttribute('data-mailbox-id') ?? focusedRow.getAttribute('data-favorite-id');
+        const activeLoginId = useAuthStore.getState().activeAccountId;
+        if (section && rowLoginId && rowLoginId !== activeLoginId) {
+          const state = emailStore.getState();
+          const folder = focusedId
+            ? (state.accountMailboxes[rowLoginId] ?? []).find((mb) => mb.id === focusedId)
+              ?? (state.accountSharedMailboxes[rowLoginId] ?? []).find((mb) => mb.id === focusedId)
+            : undefined;
+          if (folder && !folder.role && folder.myRights?.mayRename !== false) {
+            void handleRenameFolder(folder.id, true, { targetLoginId: rowLoginId, section });
+          }
+          return;
+        }
+        if (focusedRow.closest('[data-other-login]')) return;
         const folder = focusedId ? emailStore.getState().mailboxes.find((mb) => mb.id === focusedId) : undefined;
         // The folders the server gave a role keep their names, as in the folder's menu.
-        if (folder && !folder.role && folder.myRights?.mayRename !== false) void handleRenameFolder(folder.id, true);
+        if (folder && !folder.role && folder.myRights?.mayRename !== false) {
+          void handleRenameFolder(folder.id, true, section ? { targetLoginId: activeLoginId ?? undefined, section } : undefined);
+        }
         return;
       }
       const folder = viewMailboxes.find((mb) => mb.id === selectedMailbox);

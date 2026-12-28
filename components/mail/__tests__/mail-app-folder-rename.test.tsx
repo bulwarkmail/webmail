@@ -46,7 +46,7 @@ vi.mock('@/hooks/use-media-query', () => ({
   useIsDesktop: () => true,
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
-vi.mock('@/components/email/email-list', () => ({ EmailList: () => <div>message list</div> }));
+vi.mock('@/components/email/email-list', () => ({ EmailList: () => <div id="message-list" tabIndex={-1}>message list</div> }));
 
 vi.mock('@/hooks/use-mailbox-drop', () => ({ useMailboxDrop: () => ({ dropHandlers: {}, isValidDropTarget: false, isInvalidDropTarget: false }) }));
 vi.mock('@/hooks/use-tag-drop', () => ({ useTagDrop: () => ({ dropHandlers: {}, isValidDropTarget: false }) }));
@@ -54,6 +54,8 @@ vi.mock('@/components/email/rules-menu', () => ({ FolderRulesSubMenu: () => null
 import { usePolicyStore } from '@/stores/policy-store';
 import { useUIStore } from '@/stores/ui-store';
 import { useAccountStore } from '@/stores/account-store';
+import { EmbeddedContext } from '@/hooks/use-is-embedded';
+import { ProTabFocusContext } from '@/hooks/use-pane-context';
 import { snapshotAccount, evictAll } from '@/lib/account-state-manager';
 import { JMAPClient } from '@/lib/jmap/client';
 
@@ -321,6 +323,95 @@ it('F2 works in Thunderbird keys too and falls back to the open folder outside t
   otherButton.focus();
   fireEvent.keyDown(otherButton, { key: 'F2' });
   expect(await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_rename' })).toHaveValue('Other');
+});
+
+it('F2 in the default key set leaves the message list untouched and renames the open folder when nothing has focus', async () => {
+  useSettingsStore.setState({ keySet: 'bulwark' });
+  await renderMail();
+
+  const messageList = document.getElementById('message-list')!;
+  messageList.focus();
+  const keyEvent = new KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true });
+  messageList.dispatchEvent(keyEvent);
+  expect(keyEvent.defaultPrevented).toBe(false);
+  expect(nameField()).toBeNull();
+
+  // With nothing focused (document.body), F2 renames the open custom folder.
+  messageList.blur();
+  fireEvent.keyDown(document.body, { key: 'F2' });
+  const input = await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_rename' });
+  expect(input).toHaveValue('A projects');
+  fireEvent.keyDown(input, { key: 'Escape' });
+  await waitFor(() => expect(nameField()).toBeNull());
+});
+
+it('F2 on a row under Unread renames that login folder in place and returns focus to that row', async () => {
+  const bBoxes = [box('inbox-b', 'Inbox', { role: 'inbox' }), box('same-id', 'B invoices', { accountId: 'jmap-b', unreadEmails: 2 })];
+  const bUpdate = vi.fn<IJMAPClient['updateMailbox']>().mockResolvedValue(undefined);
+  const clientB = makeClientDouble({
+    getAccountId: () => 'jmap-b',
+    getServerUrl: () => 'https://b.example.test',
+    getUsername: () => 'b@example.test',
+    getCapabilities: () => ({}),
+    getSieveAccountId: () => null,
+    hasDelayedSend: () => false,
+    getSession: () => null,
+    updateMailbox: bUpdate,
+    getAllMailboxes: vi.fn().mockResolvedValue(bBoxes),
+    getMailboxes: vi.fn().mockResolvedValue(bBoxes),
+  });
+  useAccountStore.setState({
+    accounts: [
+      { id: 'login-a', email: 'a@example.test', username: 'a@example.test', serverUrl: 'https://a.example.test', isConnected: true },
+      { id: 'login-b', email: 'b@example.test', username: 'b@example.test', serverUrl: 'https://b.example.test', isConnected: true },
+    ] as never,
+    activeAccountId: 'login-a',
+  });
+  useAuthStore.setState({
+    getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? clientB : undefined),
+    getAllConnectedClients: () => new Map([['login-a', client], ['login-b', clientB]]),
+  } as never);
+  useSettingsStore.setState({
+    keySet: 'bulwark',
+    folderModes: ['unread', 'all'],
+  } as never);
+  useEmailStore.setState({
+    mailboxes: [box('inbox', 'Inbox', { role: 'inbox' }), box('same-id', 'A projects', { accountId: 'jmap-a', unreadEmails: 1 })],
+    accountMailboxes: {
+      'login-b': bBoxes,
+    },
+    accountSharedMailboxes: {},
+  } as never);
+
+  render(
+    <EmbeddedContext.Provider value={true}>
+      <ProTabFocusContext.Provider value={true}>
+        <MailApp />
+      </ProTabFocusContext.Provider>
+    </EmbeddedContext.Provider>,
+  );
+  const unreadRow = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>('[data-folder-section="unread"] [data-mailbox-id="same-id"][data-folder-login="login-b"]');
+    expect(el).toBeTruthy();
+    return el!;
+  });
+  const unreadBtn = unreadRow.querySelector('button')!;
+  unreadBtn.focus();
+  fireEvent.keyDown(unreadBtn, { key: 'F2' });
+
+  const input = await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_rename' });
+  expect(input).toHaveValue('B invoices');
+  fireEvent.change(input, { target: { value: 'B paid' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+
+  await waitFor(() => expect(bUpdate).toHaveBeenCalledWith('same-id', { name: 'B paid' }, undefined));
+  expect(client.updateMailbox).not.toHaveBeenCalled();
+  expect(useEmailStore.getState().mailboxes.find((m) => m.id === 'same-id')?.name).toBe('A projects');
+  expect(useEmailStore.getState().accountMailboxes['login-b']?.find((m) => m.id === 'same-id')?.name).toBe('B paid');
+  await waitFor(() => {
+    const updatedBtn = document.querySelector<HTMLElement>('[data-folder-section="unread"] [data-mailbox-id="same-id"][data-folder-login="login-b"] > button');
+    expect(document.activeElement).toBe(updatedBtn);
+  });
 });
 it.each([
   { returnBefore: false, reject: false },

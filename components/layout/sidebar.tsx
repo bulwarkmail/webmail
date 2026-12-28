@@ -779,6 +779,7 @@ function SidebarImpl({
   useLayoutEffect(() => {
     if (!namingRequest) return;
     if (isCollapsed) setRailOpen(true);
+    if (namingRequest.kind === 'rename' && namingRequest.section) return;
     setFoldersExpanded(true);
     const open = (ids: string[]) => (prev: Set<string>) => (ids.some((id) => prev.has(id)) ? new Set([...prev].filter((id) => !ids.includes(id))) : prev);
     if (useMultiAccount && activeAccountId) setCollapsedAccountGroups(open([activeAccountId]));
