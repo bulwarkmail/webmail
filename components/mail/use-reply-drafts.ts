@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { emailKeyFor } from "@/lib/thread-utils";
+import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { threadDrafts, findReplyDraft } from "@/lib/reply-drafts";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
@@ -86,12 +86,15 @@ export function useReplyDrafts({
     const looked = () => { replyDraftLookedRef.current = key; };
     const noted = conversationDraftsRef.current;
     const changedAt = draftsChangedRef.current.messages.get(key);
-    const ownRead = readerConversationView ? undefined : ownReadsRef.current.get(key);
+    // A one-message count skips the desktop conversation fetch. A reply
+    // may have been saved since the list loaded, so check once on open.
+    const readSeparately = !readerConversationView || emailStore.getState().threadEmailCounts.get(threadKeyFor(open)) === 1;
+    const ownRead = readSeparately ? ownReadsRef.current.get(key) : undefined;
     const known = noted && noted.threadId === open.threadId && noted.emailKey === key
       && (changedAt === undefined || noted.startedAt > changedAt) ? noted.drafts
       : ownRead && Date.now() - ownRead.at < DRAFTS_FRESH_MS && ownRead.at > draftsChangedRef.current.at ? ownRead.drafts : null;
     const fresh = replyDraftScan?.emailKey === key || (changedAt !== undefined && !known)
-      || (!known && !readerConversationView && !cursorOnly);
+      || (!known && readSeparately && !cursorOnly);
     if (!fresh && !known) {
       // The conversation isn't here yet: keep what this message had.
       setReplyDraft((prev) => (prev?.emailKey === key ? prev : null));
@@ -111,7 +114,7 @@ export function useReplyDrafts({
       const found = await findReplyDraft(read ?? [], open, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
       if (cancelled) return;
       if (read) looked();
-      if (read && fresh && !readerConversationView) {
+      if (read && fresh && readSeparately) {
         if (ownReadsRef.current.size > 50) ownReadsRef.current.clear();
         ownReadsRef.current.set(key, { at: startedAt, drafts: read });
       }

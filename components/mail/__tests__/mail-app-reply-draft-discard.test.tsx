@@ -434,6 +434,17 @@ describe('a reply draft where the reader shows the message alone', () => {
     await waitFor(() => expect(composerDraft()).toBe(''));
   });
 
+  it('checks a stale desktop count on open and reuses the result on Reply', async () => {
+    useSettingsStore.setState({ showConversationInReader: true, interfaceLayout: 'default' });
+    useEmailStore.setState({ selectedEmail: null, threadEmailCounts: new Map([[threadKeyFor(MESSAGE), 1]]) });
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('row m1'));
+    expect(await screen.findByTestId('reply-draft-edit')).toBeTruthy();
+    fireEvent.click(screen.getByText('stub reply'));
+    await waitFor(() => expect(composerDraft()).toBe('d1'));
+    expect(getThread).toHaveBeenCalledTimes(1);
+  });
+
   it('finds a reply saved after the Mountain View phone list counted one message', async () => {
     device.isMobile = true;
     useSettingsStore.setState({ showConversationInReader: true, interfaceLayout: 'mountain-view' });
