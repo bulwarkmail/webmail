@@ -1,5 +1,6 @@
 import { copyWithToast } from '@/lib/clipboard';
-import { quickReplyBoxFor } from '@/lib/quick-reply-boxes';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { quickReplyBoxFor, returnQuickReply } from '@/lib/quick-reply-boxes';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast } from '@/stores/toast-store';
 
@@ -30,6 +31,7 @@ export interface UnsentReason {
 export interface UnsentQuickReply {
   /** The key of the message it answers (messageKeyOf), fixed when that message opened. */
   key: string;
+  client?: IJMAPClient;
   text: string;
   /** Why the send failed, for the notice; null after an Undo. */
   reason: UnsentReason | null;
@@ -70,10 +72,9 @@ export function noticeExcerpt(text: string): string {
  *   changed, the view is gone) it is saved once as a draft reply, and the
  *   notice says so, with a way to open the draft;
  * - when that save fails or has nowhere to go, the notice offers the text to
- *   copy.
- * Nothing is kept anywhere else. With nobody signed in any more (a full
- * sign-out) nothing is saved and nothing shown: the text belongs to a session
- * that has ended, and the page is going away.
+ *   copy and the box takes it back on return.
+ * After a full sign-out nothing is saved or shown. The text belongs to a
+ * session that has ended, and the page is going away.
  */
 export async function keepUnsentQuickReply(input: UnsentQuickReply): Promise<UnsentQuickReplyOutcome> {
   const { key, text, reason } = input;
@@ -95,7 +96,7 @@ export async function keepUnsentQuickReply(input: UnsentQuickReply): Promise<Uns
  * have gone out, the reason with "A copy is in Drafts.". A text that was only
  * typed (`left`) says "Draft saved".
  */
-export async function saveUnsentQuickReply(input: Omit<UnsentQuickReply, 'key'>): Promise<UnsentQuickReplyOutcome> {
+export async function saveUnsentQuickReply(input: Omit<UnsentQuickReply, 'key'> & { key?: string }): Promise<UnsentQuickReplyOutcome> {
   const { text, reason, labels, left } = input;
   if (!text.trim()) return 'none';
   if (!useAuthStore.getState().isAuthenticated) return 'none';
@@ -117,6 +118,8 @@ export async function saveUnsentQuickReply(input: Omit<UnsentQuickReply, 'key'>)
     }
     return 'draft';
   }
+  if (!useAuthStore.getState().isAuthenticated) return 'none';
+  if (input.client && input.key) returnQuickReply(input.client, input.key, text, reason);
   toast.error(left?.failed ?? reason?.text ?? labels.savedToDrafts, {
     message: noticeExcerpt(text),
     action: {

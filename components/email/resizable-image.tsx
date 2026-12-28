@@ -8,6 +8,7 @@ import { useRemoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { proxiedResourceUrl } from "@/lib/remote-content-proxy";
+import { SIGNATURE_EMBED_CLASS } from "@/lib/signature-inline-images";
 
 export interface ResizableImageOptions {
   /** Open the alt text dialog for the image at this position. */
@@ -192,6 +193,11 @@ export const ResizableImage = Node.create<ResizableImageOptions>({
           return width > 0 ? width : null;
         },
       },
+      inlineName: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-inline-name"),
+        renderHTML: (attrs) => (attrs.inlineName ? { "data-inline-name": attrs.inlineName } : {}),
+      },
       cid: {
         default: null,
         parseHTML: (el) => {
@@ -206,6 +212,13 @@ export const ResizableImage = Node.create<ResizableImageOptions>({
           return null;
         },
         renderHTML: (attrs) => (attrs.cid ? { "data-cid": attrs.cid } : {}),
+      },
+      // Signature image marked for embedding at send time: an unlocked
+      // signature goes through this node, and the class would be lost with it.
+      embed: {
+        default: false,
+        parseHTML: (el) => el.classList.contains(SIGNATURE_EMBED_CLASS),
+        renderHTML: (attrs) => (attrs.embed ? { class: SIGNATURE_EMBED_CLASS } : {}),
       },
     };
   },

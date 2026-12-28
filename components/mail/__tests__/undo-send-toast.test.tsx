@@ -131,6 +131,22 @@ describe('undo send toast', () => {
 
   // compose-23: "Email scheduled for sending" with "Undo send" said neither
   // when it goes nor that the button cancels it.
+  it('offers Cancel for a time picked less than two minutes ahead', async () => {
+    render(<MailApp />);
+    const sendAt = new Date(Date.now() + 55_000).toISOString();
+    const client = Object.assign(useAuthStore.getState().client!, {
+      sendEmail: async () => ({ scheduled: true, emailSubmissionId: 'picked', sendAt }),
+      pruneEmailSubmissions: vi.fn(),
+    });
+    await act(async () => {
+      await useEmailStore.getState().sendEmail(client, ['to@example.com'], 'Plans', 'Hi', [], [], 'id-1',
+        undefined, undefined, undefined, undefined, [], [], [], sendAt);
+    });
+    expect(useToastStore.getState().toasts.find((item) => item.title === 'compose_send.scheduled_for')?.action?.label).toBe('cancel');
+    expect(undoToast()).toBeUndefined();
+    expect(useEmailStore.getState().pendingUndoSend?.countsBefore).toBeUndefined();
+  });
+
   it('says when a scheduled message goes, with Cancel and Send now', async () => {
     render(<MailApp />);
     sendDelayedBy(3 * 86_400_000);

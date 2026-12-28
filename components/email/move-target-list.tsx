@@ -153,7 +153,7 @@ export function MoveFolderList({
     return () => cancelAnimationFrame(frame);
   }, [showFilter, panel]);
 
-  const row = (node: ViewNode, label: string, key: string, title?: string) => {
+  const row = (node: ViewNode, label: string, key: string, title?: string, ariaLabel?: string) => {
     const Icon = moveMailboxIcon(node.role);
     const summary = title ?? (node.current ? t("current_folder", { folder: label }) : label);
     const rowTitle = node.alias ? `${summary} (${node.name})` : summary;
@@ -169,6 +169,7 @@ export function MoveFolderList({
           onClick={() => pick(node.id)}
           className="w-full px-4 py-2.5 min-h-[44px] text-sm text-start flex items-center gap-3 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:text-muted-foreground disabled:hover:bg-transparent"
           title={rowTitle}
+          aria-label={ariaLabel}
         >
           <Icon className="w-5 h-5 flex-shrink-0" />
           <span className="truncate" dir="auto" data-menu-label="">{label}</span>
@@ -181,6 +182,7 @@ export function MoveFolderList({
         icon={Icon}
         label={label}
         title={rowTitle}
+        ariaLabel={ariaLabel}
         disabled={!node.enabled}
         testId={`${testIdPrefix}${node.id}`}
         onClick={() => pick(node.id)}
@@ -188,14 +190,16 @@ export function MoveFolderList({
     );
   };
 
-  const tree = (list: MoveMenuNode[]): React.ReactNode =>
+  const tree = (list: MoveMenuNode[], parentPath: string[] = []): React.ReactNode =>
     list.map((node) => {
       const label = labelOf(node);
-      if (node.children.length === 0) return row(node, label, node.id);
+      const ancestors = parentPath.length > 0 ? parentPath : node.path;
+      const ariaLabel = ancestors.length > 0 ? [...ancestors, label].join(" / ") : undefined;
+      if (node.children.length === 0) return row(node, label, node.id, undefined, ariaLabel);
       return (
         <div key={node.id} data-native-submenu="">
-          {row(node, label, node.id)}
-          <div className={panel ? "ps-6" : "ps-4"}>{tree(node.children)}</div>
+          {row(node, label, node.id, undefined, ariaLabel)}
+          <div className={panel ? "ps-6" : "ps-4"}>{tree(node.children, [...ancestors, label])}</div>
         </div>
       );
     });

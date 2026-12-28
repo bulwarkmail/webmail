@@ -35,7 +35,7 @@ export {
   RateLimitError, AccountUnavailableError, CredentialsRefusedError, RequestTimeoutError,
   type JmapError, type JmapErrorInfo,
 } from './errors';
-export { retryAfterMs, uploadRefusedError, uploadRateLimit, retryAfterMinutes, type UploadError } from './upload-errors';
+export { retryAfterMs, uploadRefusedError, uploadRateLimit, isServerBusy, retryAfterMinutes, type UploadError } from './upload-errors';
 export { confirmDismissal, type JmapShareNotification } from './notifications';
 export { BLOB_CAPABILITY, type BlobBatch } from './blobs';
 

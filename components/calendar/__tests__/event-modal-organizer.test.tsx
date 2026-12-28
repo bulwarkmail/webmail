@@ -95,6 +95,20 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal organizer and a
     expect(screen.getByPlaceholderText('email_placeholder')).toBeEnabled();
   });
 
+  it('includes the guests when a title edit creates a new series for the following events', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const event = { ...meeting('me@example.com', {
+      org: participant(version, 'me@example.com', true, 'accepted'),
+      guest: participant(version, 'guest@example.net', false, 'tentative'),
+    }), recurrenceId: '2026-10-12T10:00:00' } as CalendarEvent;
+    render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
+    fireEvent.change(screen.getByLabelText('form.title'), { target: { value: 'New series' } });
+    fireEvent.click(screen.getByText('short_following_events'));
+    fireEvent.click(screen.getByText('save_following_events'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0].participants).toMatchObject({ guest: { calendarAddress: 'mailto:guest@example.net' } });
+  });
+
   it('keeps the letter case a series is organized under', async () => {
     const data = await saveUnchanged(meeting('ME@Example.com', {
       org: participant(version, 'ME@Example.com', true, 'accepted'),

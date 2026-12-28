@@ -117,7 +117,7 @@ export interface MailReaderProps {
   handleMvPopOut: () => void;
   handleNavigateNext: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
   handleNavigatePrev: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
-  handleQuickReply: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
+  handleQuickReply: NonNullable<EmailViewerProps['onQuickReply']>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
@@ -131,6 +131,7 @@ export interface MailReaderProps {
   isScheduledView: boolean;
   isUnifiedView: boolean;
   leaveIfOpen: (email: Email) => void;
+  leaveAfterUnread: (email: Email) => void;
   listQueryTotal: number;
   mailboxes: Mailbox[];
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string | undefined, source?: EmailActionSource | undefined) => Promise<boolean>;
@@ -147,11 +148,10 @@ export interface MailReaderProps {
   readerMove: MoveFolders;
   removeFromFolder: (emails: Email[]) => Promise<void>;
   reopenAfterUndo: (email: Email) => (() => void) | undefined;
-  replyDraft: { emailId: string; draft: Email; source: DraftSource; } | null;
+  replyDraft: { emailKey: string; draft: Email; source: DraftSource; } | null;
   reportDraftOpenFailure: (error: unknown) => void;
   reportEditAsNewFailure: (error: unknown) => void;
   rescheduleScheduledEmail: (client: IJMAPClient, submissionId: string, emailId: string, identityId: string, delayedUntil: string, accountId?: string | undefined) => Promise<SendEmailResult>;
-  returnsToList: () => boolean;
   selectedEmail: Email | null;
   selectedEmailIndex: number;
   selectedEmailKeys: Set<string>;
@@ -180,10 +180,10 @@ export function renderMailReader(get: StoreGet, {
   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut, handleNavigateNext,
   handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments, handleSaveQuickReplyDraft, handleSetTag,
   handleTogglePinned, handleToggleStar, handleUndoSpam, isLoadingEmail, isMobile, isScheduledView,
-  isUnifiedView, leaveIfOpen, listQueryTotal, mailboxes, markAsRead, moveUnavailableHint, mvConversation,
+  isUnifiedView, leaveAfterUnread, leaveIfOpen, listQueryTotal, mailboxes, markAsRead, moveUnavailableHint, mvConversation,
   mvConversationLoading, mvInlineReply, mvShell, openEmailCanLeaveFolder, openEmailInWindow, openFailure,
   paneConversationView, readerConversationView, readerMove, removeFromFolder, reopenAfterUndo, replyDraft,
-  reportDraftOpenFailure, reportEditAsNewFailure, rescheduleScheduledEmail, returnsToList, selectedEmail,
+  reportDraftOpenFailure, reportEditAsNewFailure, rescheduleScheduledEmail, selectedEmail,
   selectedEmailIndex, selectedEmailKeys, selectedMailbox, selectedRowEmails, selectionTakesReader,
   setFullscreenReading, setSelectionPaneHost, t, toastUpdateFailure, undo,
   unifiedRole,
@@ -231,7 +231,8 @@ export function renderMailReader(get: StoreGet, {
           // counts the row under the cursor as opened. It isn't yet.
           if (opts?.automatic && cursorOnly) return;
           if (client) {
-            const emailKey = selectedEmail?.id === emailId ? emailKeyFor(selectedEmail) : undefined;
+            const shown = selectedEmail?.id === emailId ? selectedEmail : null;
+            const emailKey = shown ? emailKeyFor(shown) : undefined;
             // Asked for (not on opening): Ctrl+Z can put it back.
             const points = !opts?.automatic && selectedEmail?.id === emailId
               ? keywordRestorePoints(get, [selectedEmail], ['$seen'], { $seen: read })
@@ -254,12 +255,8 @@ export function renderMailReader(get: StoreGet, {
                 undoKeywordAction(get, client, points, undo),
               );
             }
-            // Marking the open message unread returns to the list
-            // (Gmail-style, gated on returnToListAfterAction). Staying
-            // in the reading pane would just re-mark it read on view.
-            if (!read && returnsToList()) {
-              handleMobileBack();
-            }
+            // Staying on a message marked unread would mark it read again on view.
+            if (!read && shown) leaveAfterUnread(shown);
           }
         }}
         onDownloadAttachment={handleDownloadAttachment}
@@ -297,7 +294,7 @@ export function renderMailReader(get: StoreGet, {
         onDeleteConversationEmail={readerConversationView ? deleteReaderConversationEmail : undefined}
         mvInlineComposer={mvInlineReply ? <MvComposeInline onPopOut={handleMvPopOut}>{composerNode}</MvComposeInline> : undefined}
         replyComposerOpen={dockedReply}
-        replyDraft={replyDraft && selectedEmail && replyDraft.emailId === selectedEmail.id && !discardingDraftIds.has(replyDraft.draft.id) ? {
+        replyDraft={replyDraft && selectedEmail && replyDraft.emailKey === emailKeyFor(selectedEmail) && !discardingDraftIds.has(replyDraft.draft.id) ? {
           preview: replyDraft.draft.preview,
           onEdit: () => void handleEditDraft(replyDraft.draft, replyDraft.source, { underMessage: true }).catch(reportDraftOpenFailure),
           onDiscard: discardReplyDraft,

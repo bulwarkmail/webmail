@@ -211,7 +211,7 @@ const PAGES: Page[] = [
     view: () => <ReadingSettings />,
     rows: {
       'mark_read_on_reply.label': 'markReadOnReply',
-      'return_to_list_after_action.label': 'returnToListAfterAction',
+      'after_action.label': 'returnToListAfterAction',
       'attachment_click_action.label': 'mailAttachmentAction',
       'attachment_image_previews.label': 'attachmentImagePreviewsEnabled',
       'hide_inline_image_attachments.label': 'hideInlineImageAttachments',

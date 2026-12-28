@@ -755,6 +755,8 @@ interface ContextMenuItemProps {
   current?: boolean;
   /** In a ContextMenuIconRow, by what the item does: only its icon shows, the label is its name and tooltip. */
   iconOnly?: string;
+  /** Screen-reader label when the visible label omits parent context. */
+  ariaLabel?: string;
 }
 
 /** A row of icons on top of a menu, one stop for ↑ and ↓; ← and → move along it. */
@@ -775,6 +777,7 @@ export function ContextMenuItem({
   hint,
   current = false,
   iconOnly,
+  ariaLabel,
 }: ContextMenuItemProps) {
   const closesSubmenu = useClosesSubmenu(useContext(MenuLevelContext));
   return (
@@ -784,6 +787,7 @@ export function ContextMenuItem({
       data-testid={testId}
       disabled={disabled}
       title={iconOnly ? (shortcut ? `${label} (${formatShortcutCombo(shortcut)})` : label) : title}
+      aria-label={ariaLabel}
       data-menu-icon={iconOnly}
       aria-current={current ? "page" : undefined}
       className={cn(

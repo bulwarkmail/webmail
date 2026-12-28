@@ -2,9 +2,9 @@ import React, { Suspense, lazy } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { useIdentityStore } from '@/stores/identity-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
-import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -52,7 +52,7 @@ vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
 vi.mock('@/components/tour/tour-provider', () => ({ useTour: () => ({ activeTour: null, registerStep: vi.fn() }) }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }), getCachedConfig: () => null }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }), getCachedConfig: () => ({ rememberMeEnabled: true }) }));
 vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
 vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
 vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
@@ -177,6 +177,20 @@ describe('quick reply from the active login', () => {
 
   afterEach(() => {
     usePolicyStore.setState({ policy: DEFAULT_POLICY });
+  });
+
+  it('keeps the primary logo linked on a quick reply from another address', async () => {
+    const logo = 'https://brand.example/primary.png';
+    useSettingsStore.setState({ signatureReplyForwardEnabled: true });
+    useIdentityStore.setState({ identities: [
+      { id: 'a', email: 'a@example.org', htmlSignature: `<img src="${logo}" class="bulwark-embed">` },
+      { id: 'b', email: 'b@example.org' },
+    ] } as never);
+    await quickReply('Hello');
+    expect(sendEmail.mock.calls[0][7]).toBe('b@example.org');
+    expect(sendEmail.mock.calls[0][10]).toContain(logo);
+    expect(sendEmail.mock.calls[0][10]).not.toContain('bulwark-embed');
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/api/inline-image'))).toBe(false);
   });
 
   it.each([[true, true], [false, undefined]])('requires secure delivery by default where the server takes it (%s) (#2265)', async (offered, requireTls) => {

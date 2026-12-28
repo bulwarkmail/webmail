@@ -36,7 +36,7 @@ function customThemes(): InstalledTheme[] {
 beforeEach(() => {
   vi.clearAllMocks();
   const builtIns = useThemeStore.getState().installedThemes.filter((t) => t.builtIn);
-  useThemeStore.setState({ installedThemes: [...builtIns, OTHER], activeThemeId: null });
+  useThemeStore.setState({ installedThemes: [...builtIns, OTHER], activeThemeId: null, customTokens: {} });
 });
 
 describe('installing a theme package', () => {
@@ -100,6 +100,18 @@ describe('a theme whose stylesheet is read from storage after a reload', () => {
     expect(pageCSS()).not.toContain('--stored');
   });
 
+  it('leaves a late light-only skin off the page after switching to dark', async () => {
+    const skin = Promise.withResolvers<string>();
+    vi.mocked(pluginStorage.getThemeSkin).mockReturnValueOnce(skin.promise);
+    const theme = stored({ css: ':root { --color-primary: #124578; }', variants: ['light'] });
+    useThemeStore.setState((s) => ({ installedThemes: [...s.installedThemes.filter((t) => t.builtIn), theme], resolvedTheme: 'light' }));
+    useThemeStore.getState().activateTheme(theme.id);
+    useThemeStore.getState().setTheme('dark');
+    skin.resolve('.toolbar { color: red; }');
+    await skin.promise;
+    expect(document.getElementById('active-theme-skin')).toBeNull();
+  });
+
   it('comes with its skin', async () => {
     vi.mocked(pluginStorage.getThemeSkin).mockResolvedValueOnce('.x{color:red}');
     start(stored(), 'light');
@@ -110,6 +122,13 @@ describe('a theme whose stylesheet is read from storage after a reload', () => {
 });
 
 describe('uninstalling a theme', () => {
+  it('restores the saved default colours when the active theme goes away', () => {
+    useThemeStore.setState({ activeThemeId: 'other' });
+    useThemeStore.getState().setCustomToken(null, 'light', 'primary', '#00796b');
+    useThemeStore.getState().uninstallTheme('other');
+    expect(document.getElementById('active-theme')?.textContent).toContain('--color-primary: #00796b');
+  });
+
   it('takes the active theme off the page, out of storage and out of the list', () => {
     useThemeStore.setState({ activeThemeId: 'other' });
     useThemeStore.getState().uninstallTheme('other');

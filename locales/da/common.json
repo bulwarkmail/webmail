@@ -1269,6 +1269,7 @@
     "received_claim": "Afsenderens klassificering: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret citerer kun den signerede tekst.",
     "minimize": "Minimer",
     "maximize": "Fuld skærm",
     "restore": "Gendan",
@@ -1371,6 +1372,8 @@
     },
     "upload_cancel": "Annuller upload",
     "upload_failed": "Kunne ikke uploade {filename}",
+    "signature_images_offline_signed": "Signaturbilleder forbliver links i beskeder, der signeres eller krypteres offline.",
+    "signature_images_not_embedded": "{count, plural, one {Et signaturbillede kunne ikke indlejres og blev sendt som et link} other {# signaturbilleder kunne ikke indlejres og blev sendt som links}}",
     "attachment_too_large": "\"{name}\" er større, end serveren tillader ({max} pr. fil)",
     "attachments_total_too_large": "Vedhæftningerne ville overskride serverens grænse på {max} pr. besked",
     "drop_files": "Træk filer hertil for at vedhæfte",
@@ -1552,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "For mange uploads. Prøv igen om {minutes, plural, one {# minut} other {# minutter}}.",
-    "retry_later": "For mange uploads. Prøv igen senere."
+    "retry_later": "For mange uploads. Prøv igen senere.",
+    "server_busy": "Mailserveren er optaget. Prøv igen om et øjeblik."
   },
   "attachment_rename": {
     "rename": "Omdøb",
@@ -1866,6 +1870,12 @@
       "admin_enforced": "Gennemtvunget af administrator",
       "show_all": "Vis alle {count} temaer",
       "show_fewer": "Vis færre",
+      "more": "Flere temaer",
+      "more_browse": "Gennemse temaer",
+      "more_open": "Åbn markedspladsen",
+      "more_ask": "Bed din administrator om at tilføje flere",
+      "moved": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når din administrator tilføjer det.",
+      "moved_admin": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når du installerer det.",
       "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
       "part": {
         "tabs": "faner",
@@ -1876,7 +1886,36 @@
         "writing": "skrivningen",
         "keys": "tastaturgenvejene"
       },
-      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema."
+      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
+      "custom_tokens": {
+        "title": "Tilpas farver",
+        "description": "Skift enkelte farver i det aktive tema.",
+        "reset_all": "Nulstil alle",
+        "reset_one": "Nulstil farve",
+        "reset_variant": "Nulstil farver ({mode})",
+        "groups": {
+          "accent": "Fremhævning",
+          "surfaces": "Flader",
+          "text": "Tekst",
+          "status": "Kanter og status"
+        },
+        "tokens": {
+          "primary": "Primær fremhævningsfarve",
+          "selection": "Markering",
+          "unread": "Markering af ulæste beskeder",
+          "background": "Baggrund",
+          "sidebar": "Sidepanel",
+          "card": "Kort og menuer",
+          "foreground": "Primær tekst",
+          "muted_foreground": "Sekundær tekst",
+          "border": "Kanter",
+          "input": "Feltkanter",
+          "destructive": "Fejl",
+          "success": "Succes",
+          "warning": "Advarsel",
+          "info": "Information"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2333,6 +2372,16 @@
         "delay_5s": "Efter 5 sekunder",
         "never": "Aldrig"
       },
+      "return_to_list_after_action": {
+        "label": "Vend tilbage til listen efter sletning, arkivering, flytning eller markering som ulæst"
+      },
+      "after_action": {
+        "label": "Efter sletning, arkivering, flytning eller markering som ulæst",
+        "automatic": "Automatisk",
+        "automatic_description": "Næste besked, når listen forbliver synlig, ellers tilbage til listen.",
+        "list": "Vend tilbage til listen",
+        "next": "Åbn den næste besked"
+      },
       "delete_action": {
         "label": "Slet-handling",
         "description": "Hvad der sker, når du sletter en e-mail",
@@ -2622,10 +2671,6 @@
         "description": "Hvad et dobbeltklik på en besked i listen gør.",
         "reading_pane": "Åbn i læseruden",
         "new_window": "Åbn i et nyt vindue"
-      },
-      "return_to_list_after_action": {
-        "label": "Vend tilbage til listen efter sletning, arkivering, flytning eller markering som ulæst",
-        "description": "Efter sletning, arkivering, flytning, rapportering som spam eller markering af den åbne besked som ulæst vendes der tilbage til beskedlisten i stedet for at åbne den næste besked."
       },
       "swipe_right_action": {
         "label": "Handling ved strygning til højre (mobil)",
@@ -3097,7 +3142,6 @@
       "error_create": "Kunne ikke oprette mappe",
       "error_rename": "Kunne ikke omdøbe mappe",
       "error_delete": "Kunne ikke slette mappe",
-      "error_delete_has_children": "Kan ikke slette mappe: den indeholder stadig undermapper. Slet eller flyt dem først.",
       "error_delete_has_email": "Kan ikke slette mappe: den indeholder stadig e-mails. Flyt eller slet dem først.",
       "error_role": "Kunne ikke opdatere mappens rolle",
       "hide_unsubscribed": {
@@ -3294,6 +3338,7 @@
       "title": "E-mail-filtre",
       "description": "Opret regler til automatisk at sortere, mærke og administrere indkommende e-mails",
       "add_rule": "Tilføj regel",
+      "account_hint": "Regler gælder kun for mail, der ankommer til den valgte konto.",
       "no_rules": "Ingen filterregler",
       "vacation_active": "Fraværsbeskeder er aktive",
       "vacation_active_description": "Auto-svar er aktiveret for indkommende beskeder",
@@ -3409,6 +3454,7 @@
         "validate": "Valider",
         "cancel": "Annuller",
         "save": "Gem",
+        "reply_off": "Dit automatiske svar sendes ikke, mens dette script er aktivt.",
         "overwrite_title": "Erstat dine visuelle regler?",
         "overwrite_message": "Dette script indeholder ikke de regler, du har oprettet i den visuelle editor. Hvis du gemmer det, erstattes de, og det kan ikke fortrydes.",
         "show_current": "Vis det aktuelle script",
@@ -3419,6 +3465,11 @@
       "script_rule": "Skrevet som script",
       "made_elsewhere": "Lavet i en anden app",
       "show_script": "Vis script",
+      "scripts_off": "Ingen filterscripts er aktive",
+      "scripts_off_where": "Vælg et under Indstillinger > Filtre.",
+      "scripts_off_pick": "Vælg et filterscript",
+      "switch_on": "Slå til",
+      "reset_reply_off": "Dit automatiske svar slås også fra.",
       "script_mode_title": "Dine filtre er et script",
       "managed_by_tooltip": "Administreres af {source}. Redigér det i den pågældende app, eller brug raw Sieve-editoren.",
       "server_rules": "Serverregler",
@@ -4437,7 +4488,6 @@
     "toast_error_empty_all_partial": "Papirkurv tømt, men nogle konti mislykkedes",
     "toast_error_empty_all": "Kunne ikke tømme papirkurv",
     "delete_confirm_title": "Slet mappe",
-    "delete_confirm_message": "Slet mappen \"{name}\" permanent? Denne handling kan ikke fortrydes.",
     "prompt_new_folder": "Indtast et navn til den nye mappe.",
     "placeholder_folder_name": "Mappenavn",
     "create": "Opret",
@@ -4453,9 +4503,20 @@
     "toast_error_create": "Kunne ikke oprette mappe",
     "toast_error_rename": "Kunne ikke omdøbe mappe",
     "toast_error_delete": "Kunne ikke slette mappe",
-    "toast_error_delete_has_children": "Mappen har undermapper. Fjern dem først.",
-    "delete_with_contents_message": "Mappen \"{name}\" indeholder stadig {count, plural, one {1 besked} other {# beskeder}}. Slet mappen og alle dens beskeder? Dette kan ikke fortrydes.",
-    "delete_with_contents_confirm": "Slet mappe og beskeder",
+    "trash_tree": "Flyt “{name}” ({contents}) til papirkurven?",
+    "delete_tree_forever": "Slet “{name}” ({contents}) permanent?",
+    "trash_tree_rules": "Flyt “{name}” ({contents}) til papirkurven og slå {ruleCount, plural, =1 {filterreglen} other {filterreglerne}} {rules} fra?",
+    "disable_rules": "{ruleCount, plural, =1 {Filterreglen} other {Filterreglerne}} {rules} slås fra.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filterreglen} other {Filterreglerne}} {rules} {ruleCount, plural, =1 {forbliver aktiv} other {forbliver aktive}}.",
+    "filters_unavailable": "Filtrene kan ikke kontrolleres her.",
+    "empty_tree": "Slet {folders} og {messages} permanent fra papirkurven?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# mappe} other {# mapper}}",
+    "tree_changed": "Mappens indhold er ændret. Tjek det, og prøv igen.",
+    "move_unknown": "Flytningen kunne ikke bekræftes. Tjek papirkurven.",
+    "delete_incomplete": "Sletningen blev ikke fuldført. Tjek de resterende mapper.",
+    "filters_off": "Nogle filtre kan stadig være slået fra. Tjek filtrene.",
+    "folder_restored": "Mappen er gendannet. Tjek, hvilke filterregler der stadig er slået fra.",
     "hide_folder": "Skjul i sidepanelet",
     "change_shared_account_icon": "Skift ikon eller billede…",
     "mark_all_confirm": "Markér alle ulæste beskeder på din personlige konto som læst? Det kan ikke fortrydes.",
@@ -4568,8 +4629,7 @@
     "collapse_named": "Skjul samtale: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Vis # ældre besked} other {Vis # ældre beskeder}}",
-    "return_to_list_follows_layout": "Indtil du ændrer det, følger det layoutet: fra, når listen og beskeden står side om side, ellers til."
+    "show_older": "{count, plural, one {Vis # ældre besked} other {Vis # ældre beskeder}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Vis kontoskifteren over mapperne. Slå det fra for at skifte konto med din avatar på navigationslinjen."
@@ -5044,6 +5104,8 @@
       "save_failed": "Kunne ikke gemme gruppe",
       "created": "Gruppe oprettet",
       "updated": "Gruppe opdateret",
+      "deleted": "Gruppe slettet",
+      "exported": "Gruppe eksporteret",
       "members_label": "Medlemmer",
       "search_members": "Søg efter kontakter at tilføje...",
       "no_members": "Ingen medlemmer i denne gruppe",
@@ -5941,7 +6003,10 @@
     "updated": "{name} har opdateret \"{title}\"",
     "cancelled": "{name} har aflyst \"{title}\"",
     "untitled": "Unavngivet begivenhed",
-    "summary": "Ændringer i begivenheder, du deltager i: {count}"
+    "summary": "Ændringer i begivenheder, du deltager i: {count}",
+    "added": "{name} har tilføjet \"{title}\"",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Ændringer i kalendere, der er delt med dig: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} valgt.",
@@ -5992,6 +6057,11 @@
     "read_failed": "Meddelelsen kunne ikke læses. Prøv igen.",
     "images_dropped": "{count, plural, one {Ét billede kunne ikke indlæses og blev udeladt.} other {# billeder kunne ikke indlæses og blev udeladt.}}",
     "too_large_to_sync": "Skabelonen er større end de 8 KB, serveren gemmer pr. skabelon, så den bliver kun i denne browser."
+  },
+  "color_picker": {
+    "hue": "Farvetone",
+    "saturation": "Mætning",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarve",
@@ -6340,6 +6410,7 @@
     "suggestions_to": "Søg efter mails til {address}",
     "suggestions_remove_recent": "Fjern fra seneste søgninger",
     "has_words": "Indeholder ordene",
+    "message_body": "Beskedens tekst",
     "size": "Størrelse",
     "date_within": "Dato",
     "search_in": "Søg i",
@@ -8328,6 +8399,22 @@
       "saved": "Dit navn er gemt.",
       "error": "Dit navn kunne ikke gemmes. Prøv igen."
     },
+    "your_picture": {
+      "label": "Dit billede",
+      "description": "Gemmes på dit kontaktkort.",
+      "change": "Skift",
+      "remove": "Fjern",
+      "saved": "Dit billede er gemt.",
+      "removed": "Dit billede blev fjernet.",
+      "save_error": "Dit billede kunne ikke gemmes. Prøv igen.",
+      "remove_error": "Dit billede kunne ikke fjernes. Prøv igen.",
+      "not_writable": "Ingen skrivbar personlig adressebog.",
+      "offline": "Utilgængelig offline.",
+      "load_failed": "Kontakter kunne ikke indlæses.",
+      "loading": "Indlæser kontakter…",
+      "change_aria": "Skift billede",
+      "remove_aria": "Fjern billede"
+    },
     "addresses": {
       "description": "De adresser, du kan sende fra, hver med sit eget navn og sin egen signatur.",
       "title": "Adresser og signaturer",
@@ -8362,12 +8449,15 @@
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruger signaturen fra {address}. Rediger den dér."
+      "shared_note": "Bruger signaturen fra {address}. Rediger den dér.",
+      "embed_images_label": "Indlejr billeder i sendte beskeder",
+      "embed_images_hint": "Signaturens https-billeder hentes og vedhæftes hver besked, der sendes fra webmailen, så de vises, selv når modtageren blokerer eksternt indhold."
     },
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",
       "signatures": "signatur e-mailsignatur sidefod identitet afsender fra-adresse signature",
-      "your_name": "visningsnavn fulde navn afsendernavn display name"
+      "your_name": "visningsnavn fulde navn afsendernavn display name",
+      "your_picture": "avatar foto billede profilbillede portræt"
     }
   },
   "desktop_sign_in": {
@@ -10063,6 +10153,8 @@
       "availability_description": "{kind, select, theme {Om brugerne får dette tema, og om de kan slå det fra.} other {Om brugerne får dette plugin, og om de kan slå det fra.}}",
       "for_users": "For brugere",
       "plugin_off": "Pluginnet er slået fra for alle. Slå det først til øverst på denne side.",
+      "held_back": "Holdt tilbage",
+      "held_back_description": "Ingen har det nu: dette plugin forbinder til eksterne tjenester, og \"Ingen trafik til tredjeparter\" er slået til (Brugere > Sikkerhed).",
       "theme_always_on": "Altid slået til for alle",
       "theme_always_on_description": "Brugerne kan ikke deaktivere det. Når dette slås til, aktiveres temaet også.",
       "source": "Kilde",
@@ -11356,7 +11448,7 @@
         "builtin_connector_in_mode": "Det capabilities-endepunkt, som connectoren spørger, svarer 404.",
         "builtin_favicons_used_by": "Afsenderikoner ved siden af beskeder, hentet af {path}.",
         "builtin_sender_icons_off": "Brugerne kan slå afsenderikoner fra under Indstillinger > Beskedliste.",
-        "builtin_favicons_in_mode": "Avatarer viser initialer; {path} svarer 403 før enhver forespørgsel.",
+        "builtin_favicons_in_mode": "Slået fra, medmindre {variable} peger på en anden vært.",
         "builtin_bimi_host": "'<'afsenderdomæne'>' (BIMI)",
         "builtin_bimi_used_by": "Brandlogoer (BIMI) til beskeder, der består DMARC, slået op af {path}: TXT-poster hos afsenderens domæne, derefter logoet, mærkecertifikatet og den CRL, de angiver.",
         "builtin_bimi_in_mode": "Avatarer viser ingen brandlogoer; {path} svarer 403 før ethvert opslag.",
@@ -11384,6 +11476,7 @@
         "kind_sidebar_app": "Sidepanel-app",
         "kind_wopi": "Dokumenteditor (WOPI)",
         "kind_libretranslate": "Oversættelse (LibreTranslate)",
+        "kind_sender_icons": "Afsenderikoner",
         "kind_error_reporting": "Fejlrapportering",
         "kind_tracing": "Sporing (OTLP)",
         "kind_branding": "Brandingbillede",

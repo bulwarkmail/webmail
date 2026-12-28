@@ -157,12 +157,12 @@ const SUBMISSION_METHODS: readonly (keyof AsyncMethods<SubmissionSteps> & string
   'copyEmailAcrossAccounts', 'importRawEmail', 'importUploadedEmails',
   'submitEmail', 'sendRawEmail', 'submitRawEmail', 'getScheduledEmails',
   'cancelEmailSubmission', 'rescheduleEmailSubmission', 'restoreEmailToDraft',
-  'destroyEmailSubmissions', 'pruneEmailSubmissions',
+  'destroyEmailSubmissions', 'pruneEmailSubmissions', 'findMaxDelayedSend',
 ];
 const ADDRESS_BOOK_METHODS: readonly (keyof AsyncMethods<AddressBookSteps> & string)[] = [
   'getAddressBooks', 'getAllAddressBooks', 'createAddressBook', 'updateAddressBook',
   'setDefaultAddressBook', 'deleteAddressBook', 'getContacts', 'getAllContacts',
-  'getContact', 'createContact', 'updateContact', 'deleteContact', 'searchContacts',
+  'getContact', 'getContactWithState', 'createContact', 'updateContact', 'patchContact', 'deleteContact', 'searchContacts',
 ];
 const CALENDAR_METHODS: readonly (keyof AsyncMethods<CalendarSteps> & string)[] = [
   'getCalendarEventNotifications', 'destroyCalendarEventNotifications',
@@ -248,7 +248,7 @@ export class JMAPClient extends JmapCore {
     super(serverUrl, username, password, bulwarkHooks());
   }
 
-  private _learnedMaxDelayedSend: number | null = null;
+  private readonly _learnedMaxDelayedSend = new Map<string, number>();
   private readonly _contactBlobMediaRejected = new Set<string>();
   private readonly _lazyDomains = new Map<keyof LazyDomainInstances, Promise<LazyDomainInstances[keyof LazyDomainInstances]>>();
 
@@ -281,8 +281,7 @@ export class JMAPClient extends JmapCore {
       get accounts() { return client.accounts; },
       get offlineOnly() { return client.offlineOnly; },
       get capabilities() { return client.capabilities; },
-      get learnedMaxDelayedSend() { return client._learnedMaxDelayedSend; },
-      set learnedMaxDelayedSend(limit: number | null) { client._learnedMaxDelayedSend = limit; },
+      learnedMaxDelayedSend: this._learnedMaxDelayedSend,
       contactBlobMediaRejected: this._contactBlobMediaRejected,
       api: this,
       refetchTruncatedBodyValues: (emails, accountId) => this.domains.lists.refetchTruncatedBodyValues(emails, accountId),

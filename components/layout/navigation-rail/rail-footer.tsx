@@ -30,6 +30,8 @@ export interface RailFooterProps {
   adminActive: boolean;
   handleNavClick: (itemId: RailItemId) => (e: React.MouseEvent<Element, MouseEvent>) => void;
   hasUpdate: boolean;
+  /** Settings is listed with the apps above, so omit it from the footer. */
+  hideSettings?: boolean;
   isSettingsActive: boolean;
   isStalwartAdmin: boolean;
   logout: AuthState['logout'];
@@ -60,7 +62,7 @@ export interface RailFooterProps {
 
 /** The rail's footer: admin, settings, help, accessibility, storage, the accounts and sign out. */
 export function renderRailFooter({
-  accounts, activeAccountId, activeAppId, adminActive, foldable, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
+  accounts, activeAccountId, activeAppId, adminActive, foldable, handleNavClick, hasUpdate, hideSettings, isSettingsActive, isStalwartAdmin, logout,
   logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota, quotaHeld, quotaUsagePercent,
   router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList, showShortcutsModal, simpleMode,
   switchAccount, t, updateImportant, updateLabel,
@@ -119,6 +121,7 @@ export function renderRailFooter({
         </button>
       )}
 
+      {!hideSettings && (
       <Link
         data-rail-button=""
         prefetch={prefetchLinks}
@@ -136,6 +139,7 @@ export function renderRailFooter({
       >
         <Settings className="w-[18px] h-[18px]" />
       </Link>
+      )}
 
       <div data-rail-line="" className="w-8 border-t" style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }} />
 

@@ -3,6 +3,7 @@
  * shared accounts, contact media as blobs where the server takes them, and
  * contact search.
  */
+import { completeCardName } from '@/lib/contacts/card-name';
 import { generateUUID } from '@/lib/uuid';
 import type { ContactCard, AddressBook } from "./types";
 import { textFilter } from "./search-utils";
@@ -211,6 +212,25 @@ export class AddressBookSteps {
       return null;
     }
   }
+  async getContactWithState(contactId: string, accountId?: string): Promise<{ card: ContactCard | null; state: string | null }> {
+    const result = await contacts.getContactCard(this.c.transport, accountId || this.c.api.getContactsAccountId(), contactId, {
+      onError: 'throw', message: 'Failed to get contact', serverReason: true, jmap: true,
+    });
+    if (!result.state) throw new Error('Missing contact state');
+    const card = result.list?.[0];
+    return { card: card ? contactFromWire(card as unknown as ContactCard) : null, state: result.state };
+  }
+  async patchContact(contactId: string, patch: Record<string, unknown>, options?: { accountId?: string; ifInState?: string }): Promise<void> {
+    const accountId = options?.accountId || this.c.api.getContactsAccountId();
+    const result = await contacts.setContactCards(this.c.transport, accountId, {
+      ...(options?.ifInState ? { ifInState: options.ifInState } : {}),
+      update: { [contactId]: patch },
+    }, { onError: 'throw', message: 'Failed to update contact', serverReason: true, jmap: true });
+    if (result.notUpdated?.[contactId]) {
+      const error = result.notUpdated[contactId];
+      throw jmapError(error.description || 'Failed to update contact', error);
+    }
+  }
   async createContact(contact: Partial<ContactCard>, targetAccountId?: string): Promise<ContactCard> {
     const accountId = targetAccountId || this.c.api.getContactsAccountId();
     let addressBookIds = contact.addressBookIds;
@@ -223,10 +243,13 @@ export class AddressBookSteps {
     }
 
     const card = {
-      ...contactToWire(contact, 'create'),
+      ...contactToWire({ ...contact, name: completeCardName(contact) }, 'create'),
       //  Stalwart stores the card without one if omitted (#644)
       uid: contact.uid || `urn:uuid:${generateUUID()}`,
       addressBookIds,
+      // Both are mandatory (RFC 9553): Stalwart fills them in, a stricter server refuses the card.
+      '@type': 'Card',
+      version: '1.0',
     };
 
     const result = await contacts.setContactCards(this.c.transport, accountId, {

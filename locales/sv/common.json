@@ -1269,6 +1269,7 @@
     "received_claim": "Avsändarens etikett: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret citerar bara den signerade texten.",
     "minimize": "Minimera",
     "maximize": "Helskärm",
     "restore": "Återställ",
@@ -1372,6 +1373,8 @@
     },
     "upload_cancel": "Avbryt uppladdning",
     "upload_failed": "Det gick inte att ladda upp {filename}",
+    "signature_images_offline_signed": "Signaturbilder förblir länkar i meddelanden som signeras eller krypteras offline.",
+    "signature_images_not_embedded": "{count, plural, one {En signaturbild kunde inte bäddas in och skickades som en länk} other {# signaturbilder kunde inte bäddas in och skickades som länkar}}",
     "attachment_too_large": "”{name}” är större än servern tillåter ({max} per fil)",
     "attachments_total_too_large": "Bilagorna skulle överstiga serverns gräns på {max} per meddelande",
     "drop_files": "Släpp filer för att bifoga",
@@ -1560,7 +1563,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "För många uppladdningar. Försök igen om {minutes, plural, one {# minut} other {# minuter}}.",
-    "retry_later": "För många uppladdningar. Försök igen senare."
+    "retry_later": "För många uppladdningar. Försök igen senare.",
+    "server_busy": "E-postservern är upptagen. Försök igen om en stund."
   },
   "attachment_rename": {
     "rename": "Byt namn",
@@ -1874,6 +1878,12 @@
       "admin_enforced": "Påtvingat av administratören",
       "show_all": "Visa alla {count} teman",
       "show_fewer": "Visa färre",
+      "more": "Fler teman",
+      "more_browse": "Bläddra bland teman",
+      "more_open": "Öppna marknadsplatsen",
+      "more_ask": "Be din administratör att lägga till fler",
+      "moved": "{name} finns nu i tilläggskatalogen. Det kommer tillbaka när din administratör lägger till det.",
+      "moved_admin": "{name} finns nu i tilläggskatalogen. Det kommer tillbaka när du installerar det.",
       "changes": "Ändrar även {parts}. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
       "part": {
         "tabs": "flikarna",
@@ -1884,7 +1894,36 @@
         "writing": "skrivandet",
         "keys": "tangentbordsgenvägarna"
       },
-      "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema."
+      "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
+      "custom_tokens": {
+        "title": "Anpassa färger",
+        "description": "Ändra enskilda färger i det aktiva temat.",
+        "reset_all": "Återställ alla",
+        "reset_one": "Återställ färg",
+        "reset_variant": "Återställ färger ({mode})",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Ytor",
+          "text": "Text",
+          "status": "Kanter och status"
+        },
+        "tokens": {
+          "primary": "Primär accentfärg",
+          "selection": "Markering",
+          "unread": "Markering av olästa meddelanden",
+          "background": "Bakgrund",
+          "sidebar": "Sidofält",
+          "card": "Kort och menyer",
+          "foreground": "Primär text",
+          "muted_foreground": "Sekundär text",
+          "border": "Kanter",
+          "input": "Fältkanter",
+          "destructive": "Fel",
+          "success": "Lyckades",
+          "warning": "Varning",
+          "info": "Information"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Appar",
@@ -2341,6 +2380,16 @@
         "delay_5s": "Efter 5 sekunder",
         "never": "Aldrig"
       },
+      "return_to_list_after_action": {
+        "label": "Återgå till listan efter borttagning, arkivering, flytt eller oläst"
+      },
+      "after_action": {
+        "label": "Efter borttagning, arkivering, flytt eller markering som oläst",
+        "automatic": "Automatiskt",
+        "automatic_description": "Nästa meddelande när listan förblir synlig, annars tillbaka till listan.",
+        "list": "Återgå till listan",
+        "next": "Öppna nästa meddelande"
+      },
       "delete_action": {
         "label": "Åtgärd vid borttagning",
         "description": "Vad som händer när du tar bort ett e-postmeddelande",
@@ -2630,10 +2679,6 @@
         "description": "Vad som händer när du dubbelklickar på ett meddelande i listan.",
         "reading_pane": "Öppna i läsrutan",
         "new_window": "Öppna i ett nytt fönster"
-      },
-      "return_to_list_after_action": {
-        "label": "Återgå till listan efter borttagning, arkivering, flytt eller oläst",
-        "description": "När du har tagit bort, arkiverat, flyttat, rapporterat som skräppost eller markerat det öppna meddelandet som oläst går du tillbaka till meddelandelistan i stället för att öppna nästa meddelande."
       },
       "swipe_right_action": {
         "label": "Åtgärd vid svep åt höger (mobil)",
@@ -3109,7 +3154,6 @@
       "error_create": "Kunde inte skapa mappen",
       "error_rename": "Kunde inte byta namn på mappen",
       "error_delete": "Kunde inte ta bort mappen",
-      "error_delete_has_children": "Kunde inte ta bort mappen: den innehåller fortfarande undermappar. Ta bort eller flytta dem först.",
       "error_delete_has_email": "Kunde inte ta bort mappen: den innehåller fortfarande e-post. Flytta eller ta bort dem först.",
       "error_role": "Kunde inte ändra mapprollen",
       "hide_unsubscribed": {
@@ -3306,6 +3350,7 @@
       "title": "E-postfilter",
       "description": "Skapa regler för att automatiskt sortera, etikettera och hantera inkommande e-post",
       "add_rule": "Ny regel",
+      "account_hint": "Regler gäller bara för e-post som kommer till det valda kontot.",
       "no_rules": "Inga filterregler",
       "vacation_active": "Frånvarosvar är på",
       "vacation_active_description": "Autosvar är aktiverat för inkommande meddelanden",
@@ -3421,6 +3466,7 @@
         "validate": "Validera",
         "cancel": "Avbryt",
         "save": "Spara",
+        "reply_off": "Ditt automatiska svar skickas inte medan det här skriptet är aktivt.",
         "overwrite_title": "Ersätta dina visuella regler?",
         "overwrite_message": "Det här skriptet innehåller inte längre reglerna du skapade i den visuella byggaren. Om du sparar det ersätts de, och det går inte att ångra.",
         "show_current": "Visa det aktuella skriptet",
@@ -3431,6 +3477,11 @@
       "script_rule": "Skriven som skript",
       "made_elsewhere": "Skapad i en annan app",
       "show_script": "Visa skript",
+      "scripts_off": "Inget filterskript är aktivt",
+      "scripts_off_where": "Välj ett under Inställningar > Filter.",
+      "scripts_off_pick": "Välj ett filterskript",
+      "switch_on": "Slå på",
+      "reset_reply_off": "Ditt automatiska svar stängs också av.",
       "script_mode_title": "Dina filter är ett skript",
       "managed_by_tooltip": "Hanteras av {source}. Redigera den i den appen, eller använd den råa Sieve-redigeraren.",
       "server_rules": "Serverregler",
@@ -4445,7 +4496,6 @@
     "toast_error_empty_all_partial": "Papperskorgen tömdes, men vissa konton misslyckades",
     "toast_error_empty_all": "Det gick inte att tömma papperskorgen",
     "delete_confirm_title": "Ta bort mapp",
-    "delete_confirm_message": "Ta bort mappen ”{name}” permanent? Åtgärden kan inte ångras.",
     "prompt_new_folder": "Ange ett namn för den nya mappen.",
     "placeholder_folder_name": "Mappnamn",
     "create": "Skapa",
@@ -4461,9 +4511,20 @@
     "toast_error_create": "Det gick inte att skapa mappen",
     "toast_error_rename": "Det gick inte att byta namn på mappen",
     "toast_error_delete": "Det gick inte att ta bort mappen",
-    "toast_error_delete_has_children": "Mappen har undermappar. Ta bort dem först.",
-    "delete_with_contents_message": "Mappen ”{name}” innehåller fortfarande {count, plural, one {1 meddelande} other {# meddelanden}}. Ta bort mappen och alla dess meddelanden? Det går inte att ångra.",
-    "delete_with_contents_confirm": "Ta bort mapp och meddelanden",
+    "trash_tree": "Flytta ”{name}” ({contents}) till papperskorgen?",
+    "delete_tree_forever": "Ta bort ”{name}” ({contents}) permanent?",
+    "trash_tree_rules": "Flytta ”{name}” ({contents}) till papperskorgen och stänga av {ruleCount, plural, =1 {filterregeln} other {filterreglerna}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Filterregeln} other {Filterreglerna}} {rules} stängs av.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filterregeln} other {Filterreglerna}} {rules} {ruleCount, plural, =1 {förblir aktiv} other {förblir aktiva}}.",
+    "filters_unavailable": "Det går inte att kontrollera filtren här.",
+    "empty_tree": "Ta bort {folders} och {messages} permanent från papperskorgen?",
+    "quoted": "”{name}”",
+    "folder_count": "{count, plural, one {# mapp} other {# mappar}}",
+    "tree_changed": "Mappens innehåll har ändrats. Kontrollera det och försök igen.",
+    "move_unknown": "Det gick inte att bekräfta flytten. Kontrollera papperskorgen.",
+    "delete_incomplete": "Borttagningen slutfördes inte. Kontrollera vilka mappar som finns kvar.",
+    "filters_off": "Vissa filter kan fortfarande vara avstängda. Kontrollera filtren.",
+    "folder_restored": "Mappen har återställts. Kontrollera vilka filterregler som fortfarande är avstängda.",
     "hide_folder": "Dölj i sidopanelen",
     "change_shared_account_icon": "Ändra ikon eller bild…",
     "mark_all_confirm": "Markera alla olästa meddelanden i ditt personliga konto som lästa? Det går inte att ångra.",
@@ -4576,8 +4637,7 @@
     "collapse_named": "Fäll ihop konversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Visa # äldre meddelande} other {Visa # äldre meddelanden}}",
-    "return_to_list_follows_layout": "Tills du ändrar det följer detta layouten: av när listan och meddelandet visas sida vid sida, annars på."
+    "show_older": "{count, plural, one {Visa # äldre meddelande} other {Visa # äldre meddelanden}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Visa kontoväljaren ovanför mapparna. Stäng av detta för att byta konto med din avatar i navigeringslisten."
@@ -5054,6 +5114,8 @@
       "save_failed": "Det gick inte att spara gruppen",
       "created": "Gruppen skapades",
       "updated": "Gruppen uppdaterades",
+      "deleted": "Gruppen togs bort",
+      "exported": "Gruppen exporterades",
       "members_label": "Medlemmar",
       "search_members": "Sök kontakter att lägga till...",
       "no_members": "Inga medlemmar i den här gruppen",
@@ -5949,7 +6011,10 @@
     "updated": "{name} uppdaterade ”{title}”",
     "cancelled": "{name} ställde in ”{title}”",
     "untitled": "Namnlös händelse",
-    "summary": "Ändringar i händelser du deltar i: {count}"
+    "summary": "Ändringar i händelser du deltar i: {count}",
+    "added": "{name} lade till ”{title}”",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Ändringar i kalendrar som delas med dig: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} till {end} markerat.",
@@ -6000,6 +6065,11 @@
     "read_failed": "Det gick inte att läsa meddelandet. Försök igen.",
     "images_dropped": "{count, plural, one {En bild kunde inte läsas in och utelämnades.} other {# bilder kunde inte läsas in och utelämnades.}}",
     "too_large_to_sync": "Mallen är större än de 8 KB som servern sparar per mall, så den finns bara kvar i den här webbläsaren."
+  },
+  "color_picker": {
+    "hue": "Nyans",
+    "saturation": "Mättnad",
+    "brightness": "Ljusstyrka"
   },
   "flag_colors": {
     "menu": "Stjärnfärg",
@@ -6348,6 +6418,7 @@
     "suggestions_to": "Sök e-post till {address}",
     "suggestions_remove_recent": "Ta bort från senaste sökningar",
     "has_words": "Innehåller orden",
+    "message_body": "Meddelandetext",
     "size": "Storlek",
     "date_within": "Datum",
     "search_in": "Sök i",
@@ -8336,6 +8407,22 @@
       "saved": "Ditt namn har sparats.",
       "error": "Ditt namn kunde inte sparas. Försök igen."
     },
+    "your_picture": {
+      "label": "Din bild",
+      "description": "Sparas på ditt kontaktkort.",
+      "change": "Ändra",
+      "remove": "Ta bort",
+      "saved": "Din bild har sparats.",
+      "removed": "Din bild togs bort.",
+      "save_error": "Det gick inte att spara din bild. Försök igen.",
+      "remove_error": "Det gick inte att ta bort din bild. Försök igen.",
+      "not_writable": "Ingen skrivbar personlig adressbok.",
+      "offline": "Inte tillgänglig offline.",
+      "load_failed": "Det gick inte att läsa in kontakter.",
+      "loading": "Läser in kontakter…",
+      "change_aria": "Byt bild",
+      "remove_aria": "Ta bort bild"
+    },
     "addresses": {
       "description": "Adresserna du kan skicka från, var och en med sitt eget namn och sin egen signatur.",
       "title": "Adresser och signaturer",
@@ -8370,12 +8457,15 @@
       "use_label": "Signatur",
       "own": "Egen signatur",
       "same_as": "Samma som {address}",
-      "shared_note": "Använder signaturen för {address}. Redigera den där."
+      "shared_note": "Använder signaturen för {address}. Redigera den där.",
+      "embed_images_label": "Bädda in bilder i skickade meddelanden",
+      "embed_images_hint": "Signaturens https-bilder hämtas och bifogas varje meddelande som skickas från webbmailen, så att de visas även när mottagaren blockerar fjärrinnehåll."
     },
     "search": {
       "addresses": "identitet identiteter alias avsändare avsändaradress från-adress från-namn",
       "signatures": "signatur e-postsignatur avslutning sidfot identitet avsändare från-adress",
-      "your_name": "visningsnamn fullständigt namn avsändarnamn från-namn"
+      "your_name": "visningsnamn fullständigt namn avsändarnamn från-namn",
+      "your_picture": "avatar foto bild profilbild porträtt"
     }
   },
   "desktop_sign_in": {
@@ -10071,6 +10161,8 @@
       "availability_description": "Om användarna får {kind, select, theme {det här temat} other {det här insticksprogrammet}} och om de kan stänga av det.",
       "for_users": "För användare",
       "plugin_off": "Insticksprogrammet är avstängt för alla. Slå först på det högst upp på den här sidan.",
+      "held_back": "Hålls tillbaka",
+      "held_back_description": "Ingen har det nu: det här insticksprogrammet ansluter till tjänster utanför, och ”Ingen trafik till tredje part” är på (Användare > Säkerhet).",
       "theme_always_on": "Alltid på för alla",
       "theme_always_on_description": "Användarna kan inte inaktivera det. Om du slår på detta aktiveras även temat.",
       "source": "Källa",
@@ -11364,7 +11456,7 @@
         "builtin_connector_in_mode": "Funktionsslutpunkten som kopplingstjänsten frågar svarar 404.",
         "builtin_favicons_used_by": "Avsändarikoner bredvid meddelanden, hämtade av {path}.",
         "builtin_sender_icons_off": "Användare kan stänga av avsändarikoner i Inställningar > Meddelandelista.",
-        "builtin_favicons_in_mode": "Avatarer visar initialer; {path} svarar 403 före varje förfrågan.",
+        "builtin_favicons_in_mode": "Av, om inte {variable} pekar på en annan värd.",
         "builtin_bimi_host": "'<'avsändardomän'>' (BIMI)",
         "builtin_bimi_used_by": "Varumärkeslogotyper (BIMI) för meddelanden som klarar DMARC, hämtade av {path}: TXT-poster hos avsändarens domän, sedan logotypen, varumärkescertifikatet och den CRL som de anger.",
         "builtin_bimi_in_mode": "Avatarer visar inga varumärkeslogotyper; {path} svarar 403 före varje uppslag.",
@@ -11392,6 +11484,7 @@
         "kind_sidebar_app": "App i sidofältet",
         "kind_wopi": "Dokumenteditor (WOPI)",
         "kind_libretranslate": "Översättning (LibreTranslate)",
+        "kind_sender_icons": "Avsändarikoner",
         "kind_error_reporting": "Felrapportering",
         "kind_tracing": "Spårning (OTLP)",
         "kind_branding": "Varumärkesbild",

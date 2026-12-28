@@ -1269,6 +1269,7 @@
     "received_claim": "Klasifikácia odosielateľa: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpoveď cituje iba podpísaný text.",
     "minimize": "Minimalizovať",
     "maximize": "Celá obrazovka",
     "restore": "Obnoviť",
@@ -1371,6 +1372,8 @@
     },
     "upload_cancel": "Zrušiť nahrávanie",
     "upload_failed": "Súbor {filename} sa nepodarilo nahrať",
+    "signature_images_offline_signed": "V správach podpísaných alebo zašifrovaných offline zostanú obrázky podpisu ako odkazy.",
+    "signature_images_not_embedded": "{count, plural, one {Obrázok podpisu sa nepodarilo vložiť a bol odoslaný ako odkaz} other {# obrázkov podpisu sa nepodarilo vložiť a boli odoslané ako odkazy}}",
     "attachment_too_large": "„{name}“ je väčší, než server povoľuje ({max} na súbor)",
     "attachments_total_too_large": "Prílohy by prekročili limit servera {max} na správu",
     "drop_files": "Presuňte súbory sem na priloženie",
@@ -1554,7 +1557,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Príliš veľa nahrávaní. Skúste to znova o {minutes, plural, one {# minútu} few {# minúty} many {# minúty} other {# minút}}.",
-    "retry_later": "Príliš veľa nahrávaní. Skúste to znova neskôr."
+    "retry_later": "Príliš veľa nahrávaní. Skúste to znova neskôr.",
+    "server_busy": "Poštový server je zaneprázdnený. Skúste to o chvíľu znova."
   },
   "attachment_rename": {
     "rename": "Premenovať",
@@ -1868,6 +1872,12 @@
       "admin_enforced": "Vynútené správcom",
       "show_all": "Zobraziť všetky motívy ({count})",
       "show_fewer": "Zobraziť menej",
+      "more": "Ďalšie motívy",
+      "more_browse": "Prehliadať motívy",
+      "more_open": "Otvoriť Marketplace",
+      "more_ask": "Požiadajte správcu, aby pridal ďalšie",
+      "moved": "Motív {name} je teraz v katalógu rozšírení. Vráti sa, keď ho správca pridá.",
+      "moved_admin": "Motív {name} je teraz v katalógu rozšírení. Vráti sa, keď ho nainštalujete.",
       "changes": "Mení aj {parts}. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív.",
       "part": {
         "tabs": "karty",
@@ -1878,7 +1888,36 @@
         "writing": "písanie",
         "keys": "klávesové skratky"
       },
-      "changes_much": "Zmení aj usporiadanie okna, zoznamu správ a klávesových skratiek. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív."
+      "changes_much": "Zmení aj usporiadanie okna, zoznamu správ a klávesových skratiek. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív.",
+      "custom_tokens": {
+        "title": "Prispôsobiť farby",
+        "description": "Zmeňte jednotlivé farby aktívneho motívu.",
+        "reset_all": "Obnoviť všetko",
+        "reset_one": "Obnoviť farbu",
+        "reset_variant": "Obnoviť farby ({mode})",
+        "groups": {
+          "accent": "Zvýraznenie",
+          "surfaces": "Plochy",
+          "text": "Text",
+          "status": "Orámovanie a stav"
+        },
+        "tokens": {
+          "primary": "Hlavná farba zvýraznenia",
+          "selection": "Výber",
+          "unread": "Označenie neprečítaných správ",
+          "background": "Pozadie",
+          "sidebar": "Bočný panel",
+          "card": "Karty a ponuky",
+          "foreground": "Hlavný text",
+          "muted_foreground": "Vedľajší text",
+          "border": "Orámovanie",
+          "input": "Orámovanie polí",
+          "destructive": "Chyba",
+          "success": "Úspech",
+          "warning": "Upozornenie",
+          "info": "Informácie"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikácie",
@@ -2335,6 +2374,16 @@
         "delay_5s": "Po 5 sekundách",
         "never": "Nikdy"
       },
+      "return_to_list_after_action": {
+        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané"
+      },
+      "after_action": {
+        "label": "Po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
+        "automatic": "Automaticky",
+        "automatic_description": "Ďalšia správa, keď zoznam zostáva viditeľný, inak návrat na zoznam.",
+        "list": "Vrátiť sa na zoznam",
+        "next": "Otvoriť ďalšiu správu"
+      },
       "delete_action": {
         "label": "Akcia odstránenia",
         "description": "Čo sa stane po odstránení e-mailu",
@@ -2624,10 +2673,6 @@
         "description": "Čo urobí dvojklik na správu v zozname.",
         "reading_pane": "Otvoriť na table čítania",
         "new_window": "Otvoriť v novom okne"
-      },
-      "return_to_list_after_action": {
-        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
-        "description": "Po odstránení, archivovaní, presunutí, nahlásení ako spam alebo označení otvorenej správy ako neprečítanej sa vrátiť na zoznam správ."
       },
       "swipe_right_action": {
         "label": "Akcia pri potiahnutí doprava (mobil)",
@@ -3103,7 +3148,6 @@
       "error_create": "Priečinok sa nepodarilo vytvoriť",
       "error_rename": "Priečinok sa nepodarilo premenovať",
       "error_delete": "Priečinok sa nepodarilo odstrániť",
-      "error_delete_has_children": "Priečinok sa nedá odstrániť: stále obsahuje podpriečinky. Najprv ich odstráňte alebo presuňte.",
       "error_delete_has_email": "Priečinok sa nedá odstrániť: stále obsahuje e-maily. Najprv ich presuňte alebo odstráňte.",
       "error_role": "Rolu priečinka sa nepodarilo aktualizovať",
       "hide_unsubscribed": {
@@ -3300,6 +3344,7 @@
       "title": "E-mailové filtre",
       "description": "Vytvárajte pravidlá na automatické triedenie, štítkovanie a správu prichádzajúcich e-mailov",
       "add_rule": "Pridať pravidlo",
+      "account_hint": "Pravidlá sa použijú len na poštu, ktorá príde do vybraného účtu.",
       "no_rules": "Žiadne pravidlá filtrov",
       "vacation_active": "Automatická odpoveď je aktívna",
       "vacation_active_description": "Automatická odpoveď je zapnutá pre prichádzajúce správy",
@@ -3415,6 +3460,7 @@
         "validate": "Overiť",
         "cancel": "Zrušiť",
         "save": "Uložiť",
+        "reply_off": "Kým je tento skript aktívny, automatická odpoveď sa neodosiela.",
         "overwrite_title": "Nahradiť vizuálne pravidlá?",
         "overwrite_message": "Tento skript už neobsahuje pravidlá, ktoré ste vytvorili vo vizuálnom editore. Uložením ich nahradíte a nedá sa to vrátiť späť.",
         "show_current": "Zobraziť aktuálny skript",
@@ -3425,6 +3471,11 @@
       "script_rule": "Napísané ako skript",
       "made_elsewhere": "Vytvorené v inej aplikácii",
       "show_script": "Zobraziť skript",
+      "scripts_off": "Žiadny skript filtrov nie je aktívny",
+      "scripts_off_where": "Vyberte ho v časti Nastavenia > Filtre.",
+      "scripts_off_pick": "Vyberte skript filtrov",
+      "switch_on": "Zapnúť",
+      "reset_reply_off": "Vypne sa aj automatická odpoveď.",
       "script_mode_title": "Vaše filtre sú skript",
       "managed_by_tooltip": "Spravované aplikáciou {source}. Upravte to v danej aplikácii alebo použite editor zdrojového kódu Sieve.",
       "server_rules": "Pravidlá servera",
@@ -4439,7 +4490,6 @@
     "toast_error_empty_all_partial": "Kôš bol vyprázdnený, no pri niektorých účtoch to zlyhalo",
     "toast_error_empty_all": "Vyprázdnenie koša zlyhalo",
     "delete_confirm_title": "Zmazať priečinok",
-    "delete_confirm_message": "Trvalo zmazať priečinok \"{name}\"? Túto akciu nie je možné vrátiť.",
     "prompt_new_folder": "Zadajte názov nového priečinka.",
     "placeholder_folder_name": "Názov priečinka",
     "create": "Vytvoriť",
@@ -4455,9 +4505,20 @@
     "toast_error_create": "Nepodarilo sa vytvoriť priečinok",
     "toast_error_rename": "Nepodarilo sa premenovať priečinok",
     "toast_error_delete": "Nepodarilo sa zmazať priečinok",
-    "toast_error_delete_has_children": "Priečinok obsahuje podpriečinky. Najprv ich odstráňte.",
-    "delete_with_contents_message": "Priečinok „{name}“ stále obsahuje {count, plural, one {1 správu} few {# správy} other {# správ}}. Odstrániť priečinok aj všetky jeho správy? Túto akciu nie je možné vrátiť späť.",
-    "delete_with_contents_confirm": "Odstrániť priečinok a správy",
+    "trash_tree": "Presunúť „{name}“ ({contents}) do koša?",
+    "delete_tree_forever": "Natrvalo odstrániť „{name}“ ({contents})?",
+    "trash_tree_rules": "Presunúť „{name}“ ({contents}) do koša a vypnúť {ruleCount, plural, =1 {pravidlo filtra} other {pravidlá filtrov}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Vypne sa pravidlo filtra} other {Vypnú sa pravidlá filtrov}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Pravidlo filtra} other {Pravidlá filtrov}} {rules} {ruleCount, plural, =1 {zostane aktívne} other {zostanú aktívne}}.",
+    "filters_unavailable": "Tu sa nedajú skontrolovať filtre.",
+    "empty_tree": "Natrvalo odstrániť obsah koša ({folders} a {messages})?",
+    "quoted": "„{name}“",
+    "folder_count": "{count, plural, one {# priečinok} few {# priečinky} many {# priečinka} other {# priečinkov}}",
+    "tree_changed": "Obsah priečinka sa zmenil. Skontrolujte ho a skúste to znova.",
+    "move_unknown": "Presun sa nepodarilo potvrdiť. Skontrolujte kôš.",
+    "delete_incomplete": "Odstránenie sa nedokončilo. Skontrolujte zostávajúce priečinky.",
+    "filters_off": "Niektoré filtre môžu byť stále vypnuté. Skontrolujte ich.",
+    "folder_restored": "Priečinok bol obnovený. Skontrolujte, ktoré pravidlá filtrov zostali vypnuté.",
     "hide_folder": "Skryť z bočného panela",
     "change_shared_account_icon": "Zmeniť ikonu alebo obrázok…",
     "mark_all_confirm": "Označiť každú neprečítanú správu vo vašom osobnom účte ako prečítanú? Nedá sa to vrátiť späť.",
@@ -4570,8 +4631,7 @@
     "collapse_named": "Zbaliť konverzáciu: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}",
-    "return_to_list_follows_layout": "Kým to nezmeníte, riadi sa to rozložením: vypnuté, keď sú zoznam a správa vedľa seba, inak zapnuté."
+    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zobrazí prepínač účtov nad priečinkami. Po vypnutí prepínate účty avatarom na navigačnej lište."
@@ -5048,6 +5108,8 @@
       "save_failed": "Uloženie skupiny zlyhalo",
       "created": "Skupina bola vytvorená",
       "updated": "Skupina bola aktualizovaná",
+      "deleted": "Skupina bola odstránená",
+      "exported": "Skupina bola exportovaná",
       "members_label": "Členovia",
       "search_members": "Hľadať kontakty na pridanie...",
       "no_members": "Táto skupina nemá žiadnych členov",
@@ -5943,7 +6005,10 @@
     "updated": "{name} aktualizoval(a) „{title}“",
     "cancelled": "{name} zrušil(a) „{title}“",
     "untitled": "Udalosť bez názvu",
-    "summary": "Zmeny udalostí, ktorých sa zúčastňujete: {count}"
+    "summary": "Zmeny udalostí, ktorých sa zúčastňujete: {count}",
+    "added": "{name} pridal(a) „{title}“",
+    "calendar_of": "Kalendár: {owner}",
+    "shared_summary": "Zmeny v kalendároch, ktoré s vami niekto zdieľa: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Vybraté {start} až {end}.",
@@ -5994,6 +6059,11 @@
     "read_failed": "Správu sa nepodarilo prečítať. Skúste to znova.",
     "images_dropped": "{count, plural, one {Jeden obrázok sa nepodarilo načítať a bol vynechaný.} few {# obrázky sa nepodarilo načítať a boli vynechané.} other {# obrázkov sa nepodarilo načítať a boli vynechané.}}",
     "too_large_to_sync": "Táto šablóna je väčšia ako 8 KB, ktoré server ukladá na jednu šablónu, takže zostane iba v tomto prehliadači."
+  },
+  "color_picker": {
+    "hue": "Odtieň",
+    "saturation": "Sýtosť",
+    "brightness": "Jas"
   },
   "flag_colors": {
     "menu": "Farba hviezdičky",
@@ -6342,6 +6412,7 @@
     "suggestions_to": "Hľadať e-maily pre {address}",
     "suggestions_remove_recent": "Odstrániť z nedávnych vyhľadávaní",
     "has_words": "Obsahuje slová",
+    "message_body": "Text správy",
     "size": "Veľkosť",
     "date_within": "Dátum",
     "search_in": "Hľadať v",
@@ -8330,6 +8401,22 @@
       "saved": "Vaše meno je uložené.",
       "error": "Vaše meno sa nepodarilo uložiť. Skúste to znova."
     },
+    "your_picture": {
+      "label": "Vaša fotka",
+      "description": "Ukladá sa na vašu kartu kontaktu.",
+      "change": "Zmeniť",
+      "remove": "Odstrániť",
+      "saved": "Vaša fotka bola uložená.",
+      "removed": "Vaša fotka bola odstránená.",
+      "save_error": "Vašu fotku sa nepodarilo uložiť. Skúste to znova.",
+      "remove_error": "Vašu fotku sa nepodarilo odstrániť. Skúste to znova.",
+      "not_writable": "Žiadny osobný adresár na zápis.",
+      "offline": "Nedostupné v režime offline.",
+      "load_failed": "Kontakty sa nepodarilo načítať.",
+      "loading": "Načítavanie kontaktov…",
+      "change_aria": "Zmeniť obrázok",
+      "remove_aria": "Odstrániť obrázok"
+    },
     "addresses": {
       "description": "Adresy, z ktorých môžete odosielať, každá s vlastným menom a podpisom.",
       "title": "Adresy a podpisy",
@@ -8364,12 +8451,15 @@
       "use_label": "Podpis",
       "own": "Vlastný podpis",
       "same_as": "Rovnaký ako {address}",
-      "shared_note": "Používa podpis adresy {address}. Upravte ho tam."
+      "shared_note": "Používa podpis adresy {address}. Upravte ho tam.",
+      "embed_images_label": "Vkladať obrázky do odoslaných správ",
+      "embed_images_hint": "Obrázky podpisu s adresou https sa stiahnu a priložia ku každej správe odoslanej z webmailu, takže sa zobrazia aj príjemcovi, ktorý blokuje externý obsah."
     },
     "search": {
       "addresses": "identita identity alias odosielateľ adresa odosielateľa adresa od identity sender",
       "signatures": "podpis e-mailový podpis päta identita odosielateľ adresa od signature",
-      "your_name": "zobrazované meno celé meno meno odosielateľa display name"
+      "your_name": "zobrazované meno celé meno meno odosielateľa display name",
+      "your_picture": "avatar fotka fotografia obrázok profilová fotka"
     }
   },
   "desktop_sign_in": {
@@ -10065,6 +10155,8 @@
       "availability_description": "Či používatelia dostanú {kind, select, theme {tento motív} other {tento doplnok}} a či ho môžu vypnúť.",
       "for_users": "Pre používateľov",
       "plugin_off": "Doplnok je pre všetkých vypnutý. Najprv ho zapnite hore na tejto stránke.",
+      "held_back": "Pozastavený",
+      "held_back_description": "Nikto ho teraz nemá: tento doplnok sa pripája k externým službám a je zapnutá možnosť „Žiadny prenos k tretím stranám“ (Používatelia > Zabezpečenie).",
       "theme_always_on": "Vždy zapnutý pre všetkých",
       "theme_always_on_description": "Používatelia ho nemôžu deaktivovať. Zapnutím tejto voľby sa zapne aj motív.",
       "source": "Zdroj",
@@ -11358,7 +11450,7 @@
         "builtin_connector_in_mode": "Koncový bod schopností, ktorého sa konektor pýta, odpovedá 404.",
         "builtin_favicons_used_by": "Ikony odosielateľov vedľa správ, načítavané cez {path}.",
         "builtin_sender_icons_off": "Používatelia môžu ikony odosielateľov vypnúť v Nastavenia > Zoznam správ.",
-        "builtin_favicons_in_mode": "Avatary zobrazujú iniciály; {path} odpovie 403 ešte pred akoukoľvek požiadavkou.",
+        "builtin_favicons_in_mode": "Vypnuté, ak {variable} neukazuje na iného hostiteľa.",
         "builtin_bimi_host": "'<'doména odosielateľa'>' (BIMI)",
         "builtin_bimi_used_by": "Logá značiek (BIMI) pre správy, ktoré prejdú DMARC, vyhľadávané cez {path}: záznamy TXT v doméne odosielateľa, potom logo, certifikát ochrannej známky a CRL, ktoré uvádzajú.",
         "builtin_bimi_in_mode": "Avatary nezobrazujú logá značiek; {path} odpovie 403 ešte pred akýmkoľvek vyhľadaním.",
@@ -11386,6 +11478,7 @@
         "kind_sidebar_app": "Aplikácia bočného panela",
         "kind_wopi": "Editor dokumentov (WOPI)",
         "kind_libretranslate": "Preklad (LibreTranslate)",
+        "kind_sender_icons": "Ikony odosielateľov",
         "kind_error_reporting": "Hlásenie chýb",
         "kind_tracing": "Trasovanie (OTLP)",
         "kind_branding": "Obrázok vizuálnej identity",

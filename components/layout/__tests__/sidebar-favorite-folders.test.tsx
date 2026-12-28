@@ -72,6 +72,15 @@ describe('Sidebar favourite folders (#1965)', () => {
     } as never);
   });
 
+  it('hides a favourite while its parent is in Trash and shows it again on Undo', () => {
+    useSettingsStore.setState({ favoriteFolders: { 'a@h': ['budget'] } });
+    const trashed = [...mailboxes.map(m => m.id === 'projects' ? { ...m, parentId: 'bin' } : m), box('bin', 'Trash', 'trash')];
+    const { rerender } = render(<Sidebar mailboxes={trashed} selectedMailbox="inbox" />);
+    expect(favorites()).toEqual([]);
+    rerender(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    expect(favorites()).toEqual(['budget']);
+  });
+
   it('shows no Favourites section without favourites', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     expect(screen.queryByTestId('section-favorites')).toBeNull();

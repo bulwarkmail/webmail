@@ -20,6 +20,9 @@ import type { ComposePopoutPayload } from './compose-payload';
 import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer, type SessionRequestKey } from './sealed';
 import { generateUUID } from '@/lib/uuid';
 
+/** Keep an unclaimed warning visible before closing the composer. */
+export const WARNING_READ_MS = 8000;
+
 export const POPOUT_CHANNEL = 'bulwark:popout-windows';
 
 /** One connected login, as the window that holds it sees it. */
@@ -43,10 +46,13 @@ export interface PopoutSentNotice {
   accountId: string | null;
   scheduled?: boolean;
   queued?: boolean;
+  linkedSignatureImages?: string[];
+  offlineSignedImages?: boolean;
   filingError?: boolean;
   rejectedRecipients?: string;
   /** stores/email/types.ts PendingUndoSend. */
   pendingUndoSend?: {
+    scheduledByUser?: boolean;
     submissionId: string;
     emailId?: string;
     identityId?: string;
@@ -79,6 +85,7 @@ export interface PopoutMovedNotice {
  * does it. The arguments of JMAPClient.createDraft, as plain data.
  */
 export interface RescuedDraft {
+  quickReply?: boolean;
   /** The login to save through; absent, the window's active one. */
   localAccountId?: string;
   to: string[];

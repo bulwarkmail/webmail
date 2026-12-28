@@ -10,6 +10,8 @@
  * every entry's switch.
  */
 
+import { configuredFaviconUpstream } from '@/lib/favicon-upstream';
+
 export type OutgoingSide = 'server' | 'browser';
 
 export interface OutgoingHost {
@@ -89,11 +91,11 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
   {
     id: 'favicons',
     host: 'icons.duckduckgo.com',
-    files: ['app/api/favicon/route.ts'],
+    files: ['lib/favicon-upstream.ts'],
     side: 'server',
     usedBy: 'Sender icons next to messages, fetched by /api/favicon.',
     off: 'Users can turn sender icons off in Settings > Message list.',
-    inMode: 'Avatars show initials; /api/favicon answers 403 before any request.',
+    inMode: 'Off, unless FAVICON_UPSTREAM_URL points at another host.',
   },
   {
     id: 'bimi',
@@ -182,6 +184,7 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'bulwarkmail.com', why: 'JMAP capability URI', files: ['lib/jmap/email-list.ts', 'lib/jmap/core/protocol.ts'] },
   { host: 'develop.sentry.dev', why: 'link to the envelope format in a comment', files: ['lib/error-reporting/envelope.ts'] },
   { host: 'extensions.bulwarkmail.org', why: 'signed statement type URIs', files: ['lib/admin/directory-keys.ts'] },
+  { host: 'extensions.bulwarkmail.org', why: 'link to the themes, on the last card of the theme list', files: ['components/settings/themes-settings.tsx'] },
   { host: 'www.w3.org', why: 'XML namespaces', files: ['components/ui/flag-icons.tsx', 'lib/favicon-badge.ts', 'components/icons/markup.ts', 'components/settings/settings-section.tsx', 'lib/plugin-sandbox/ui-kit/components.tsx', 'lib/shared-account-avatar.ts'] },
   { host: 'creativecommons.org', why: 'licence metadata inside an SVG', files: ['components/ui/flag-icons.tsx'] },
   { host: 'github.com', why: 'source code link (AGPL) and SVG metadata', files: ['components/settings/about-data-settings.tsx', 'components/ui/flag-icons.tsx'] },
@@ -280,4 +283,15 @@ export function registeredLiterals(): Map<string, Set<string>> {
 /** The exact host names of the registry, which the browser module repeats. */
 export function registryHostnames(): string[] {
   return OUTGOING_HOSTS.flatMap((entry) => entry.literals ?? [entry.host]).filter((h) => !h.endsWith('.'));
+}
+
+/**
+ * The built-in host list for the admin panel. When FAVICON_UPSTREAM_URL
+ * points at another host, the favicons entry names that host instead of the
+ * built-in DuckDuckGo service the server no longer contacts.
+ */
+export function listOutgoingHosts(env: Record<string, string | undefined> = process.env): readonly OutgoingHost[] {
+  const upstream = configuredFaviconUpstream(env.FAVICON_UPSTREAM_URL);
+  if (!upstream) return OUTGOING_HOSTS;
+  return OUTGOING_HOSTS.map((entry) => (entry.id === 'favicons' ? { ...entry, host: upstream.host } : entry));
 }

@@ -91,12 +91,12 @@ function schedule(send: Submission, sendAt: string, extras: HeldSendExtras) {
   holds.set(key, entry);
 }
 
-export function replaceHeldSend(client: IJMAPClient, send: Submission, submissionId: string, sendAt: string) {
+export function replaceHeldSend(client: IJMAPClient, send: Submission, submissionId: string, sendAt: string, scheduledByUser = false) {
   const extras = takeHeldSend(client, send);
   if (!extras) return;
-  // Moved past the Undo window it is a scheduled send: flagged and reported
-  // at once, with its time, as one sent for later is (#985).
-  if (!isUndoWindow(sendAt)) {
+  // A picked time ends Undo. Restoring a failed reschedule can still
+  // put the original hold back under a different submission id.
+  if (scheduledByUser || !isUndoWindow(sendAt)) {
     void extras.answer?.();
     extras.announce?.(submissionId, sendAt);
     return;
@@ -105,7 +105,7 @@ export function replaceHeldSend(client: IJMAPClient, send: Submission, submissio
 }
 
 export function holdSend(client: IJMAPClient | undefined, result: SendEmailResult, extras: HeldSendExtras): boolean {
-  if (!result.scheduled || !result.emailSubmissionId || !result.sendAt || !isUndoWindow(result.sendAt)) return false;
+  if (!result.scheduled || result.scheduledByUser || !result.emailSubmissionId || !result.sendAt || !isUndoWindow(result.sendAt)) return false;
   schedule({ submissionId: result.emailSubmissionId, submissionAccountId: result.submissionAccountId,
     localAccountId: client && sendingLogin(client) }, result.sendAt, extras);
   return true;

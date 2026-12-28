@@ -126,6 +126,64 @@ describe('a manifest\'s layout block', () => {
     expect(themeParts({ proInterface: true, density: 'compact' })).toEqual(['tabs', 'spacing']);
     for (const key of LAYOUT_SETTING_KEYS) expect(themeParts({ [key]: true } as never), key).toHaveLength(1);
   });
+
+  it('validates iconStyle, composeFullArea, composerSendFooter, railSettingsWithApps, listHeaderActions and replyUnderMessage', () => {
+    const valid = readThemeLayout({
+      iconStyle: 'filled',
+      composeFullArea: true,
+      composerSendFooter: true,
+      replyUnderMessage: false,
+      railSettingsWithApps: true,
+      listHeaderActions: true,
+    });
+    expect(valid.warnings).toEqual([]);
+    expect(valid.layout).toEqual({
+      iconStyle: 'filled',
+      composeFullArea: true,
+      composerSendFooter: true,
+      replyUnderMessage: false,
+      railSettingsWithApps: true,
+      listHeaderActions: true,
+    });
+
+    const invalid = readThemeLayout({
+      iconStyle: 'duotone',
+      composeFullArea: 'yes',
+      composerSendFooter: 1,
+      railSettingsWithApps: 'top',
+      listHeaderActions: null,
+    });
+    expect(invalid.layout).toBeUndefined();
+    expect(invalid.warnings).toHaveLength(5);
+  });
+
+  it('applies and restores the new theme layout options without persisting them to user settings', () => {
+    const extra: ThemeLayout = {
+      iconStyle: 'filled',
+      composeFullArea: true,
+      composerSendFooter: true,
+      replyUnderMessage: false,
+      railSettingsWithApps: true,
+      listHeaderActions: true,
+    };
+    useThemeStore.setState({ installedThemes: [...builtIn, theme('custom-layout', extra), theme('plain')], activeThemeId: null });
+    const before = exported();
+
+    activate('custom-layout');
+    expect(settings()).toMatchObject(extra);
+    expect(exported()).toEqual(before);
+
+    activate(null);
+    expect(settings()).toMatchObject({
+      iconStyle: 'outline',
+      composeFullArea: false,
+      composerSendFooter: false,
+      replyUnderMessage: true,
+      railSettingsWithApps: false,
+      listHeaderActions: false,
+    });
+    expect(exported()).toEqual(before);
+  });
 });
 
 describe('a setting the theme says nothing about', () => {

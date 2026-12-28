@@ -1269,6 +1269,7 @@
     "received_claim": "Classificazione del mittente: {name}"
   },
   "email_composer": {
+    "signed_text_only": "La risposta cita solo il testo firmato.",
     "minimize": "Riduci a icona",
     "maximize": "Schermo intero",
     "restore": "Ripristina",
@@ -1369,6 +1370,8 @@
     },
     "upload_cancel": "Annulla caricamento",
     "upload_failed": "Caricamento di {filename} non riuscito",
+    "signature_images_offline_signed": "Le immagini della firma restano link nei messaggi firmati o cifrati offline.",
+    "signature_images_not_embedded": "{count, plural, one {Non è stato possibile incorporare un'immagine della firma, inviata come link} other {Non è stato possibile incorporare # immagini della firma, inviate come link}}",
     "attachment_too_large": "\"{name}\" supera la dimensione consentita dal server ({max} per file)",
     "attachments_total_too_large": "Gli allegati supererebbero il limite del server di {max} per messaggio",
     "send_failed": "Invio dell'e-mail non riuscito",
@@ -1557,7 +1560,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Troppi caricamenti. Riprova tra {minutes, plural, one {# minuto} other {# minuti}}.",
-    "retry_later": "Troppi caricamenti. Riprova più tardi."
+    "retry_later": "Troppi caricamenti. Riprova più tardi.",
+    "server_busy": "Il server di posta è occupato. Riprova tra un momento."
   },
   "attachment_rename": {
     "rename": "Rinomina",
@@ -1868,6 +1872,12 @@
       "admin_enforced": "Imposto dall'amministratore",
       "show_all": "Mostra tutti i {count} temi",
       "show_fewer": "Mostra meno",
+      "more": "Altri temi",
+      "more_browse": "Sfoglia i temi",
+      "more_open": "Apri il marketplace",
+      "more_ask": "Chiedi al tuo amministratore di aggiungerne altri",
+      "moved": "{name} è ora nella directory dei componenti aggiuntivi. Tornerà quando il tuo amministratore lo aggiungerà.",
+      "moved_admin": "{name} è ora nella directory dei componenti aggiuntivi. Tornerà quando lo installerai.",
       "changes": "Modifica anche {parts}. Le tue impostazioni tornano quando scegli un altro tema.",
       "part": {
         "tabs": "le schede",
@@ -1878,7 +1888,36 @@
         "writing": "la scrittura",
         "keys": "le scorciatoie da tastiera"
       },
-      "changes_much": "Riorganizza anche la finestra, l'elenco dei messaggi e le scorciatoie da tastiera. Le tue impostazioni tornano quando scegli un altro tema."
+      "changes_much": "Riorganizza anche la finestra, l'elenco dei messaggi e le scorciatoie da tastiera. Le tue impostazioni tornano quando scegli un altro tema.",
+      "custom_tokens": {
+        "title": "Personalizza colori",
+        "description": "Sostituisci singoli token di colore per il tema attivo.",
+        "reset_all": "Ripristina tutto",
+        "reset_one": "Ripristina colore",
+        "reset_variant": "Ripristina colori ({mode})",
+        "groups": {
+          "accent": "Accento",
+          "surfaces": "Superfici",
+          "text": "Testo",
+          "status": "Bordi e stato"
+        },
+        "tokens": {
+          "primary": "Accento principale",
+          "selection": "Selezione",
+          "unread": "Indicatore non letto",
+          "background": "Sfondo",
+          "sidebar": "Barra laterale",
+          "card": "Schede e menu",
+          "foreground": "Testo principale",
+          "muted_foreground": "Testo secondario",
+          "border": "Bordi",
+          "input": "Bordi dei campi",
+          "destructive": "Errore",
+          "success": "Successo",
+          "warning": "Avviso",
+          "info": "Informazione"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Applicazioni",
@@ -2335,6 +2374,16 @@
         "delay_5s": "Dopo 5 secondi",
         "never": "Mai"
       },
+      "return_to_list_after_action": {
+        "label": "Torna all'elenco dopo l'eliminazione, l'archiviazione, lo spostamento o il contrassegno come non letto"
+      },
+      "after_action": {
+        "label": "Dopo eliminazione, archiviazione, spostamento o contrassegno come non letto",
+        "automatic": "Automatico",
+        "automatic_description": "Messaggio successivo quando l'elenco resta visibile, altrimenti torna all'elenco.",
+        "list": "Torna all'elenco",
+        "next": "Apri il messaggio successivo"
+      },
       "delete_action": {
         "label": "Azione di eliminazione",
         "description": "Cosa accade quando elimini un messaggio",
@@ -2624,10 +2673,6 @@
         "description": "Cosa fa un doppio clic su un messaggio nell'elenco.",
         "reading_pane": "Apri nel riquadro di lettura",
         "new_window": "Apri in una nuova finestra"
-      },
-      "return_to_list_after_action": {
-        "label": "Torna all'elenco dopo l'eliminazione, l'archiviazione, lo spostamento o il contrassegno come non letto",
-        "description": "Dopo aver eliminato, archiviato, spostato, segnalato come spam o segnato come non letto il messaggio aperto, torna all'elenco dei messaggi invece di aprire il messaggio successivo."
       },
       "swipe_right_action": {
         "label": "Azione per lo scorrimento a destra (mobile)",
@@ -3099,7 +3144,6 @@
       "error_create": "Impossibile creare la cartella",
       "error_rename": "Impossibile rinominare la cartella",
       "error_delete": "Impossibile eliminare la cartella",
-      "error_delete_has_children": "Impossibile eliminare la cartella: contiene ancora sottocartelle. Eliminale o spostale prima.",
       "error_delete_has_email": "Impossibile eliminare la cartella: contiene ancora email. Spostale o eliminale prima.",
       "error_role": "Impossibile aggiornare il ruolo della cartella",
       "hide_unsubscribed": {
@@ -3296,6 +3340,7 @@
       "title": "Filtri email",
       "description": "Crea regole per ordinare, etichettare e gestire automaticamente le email in arrivo",
       "add_rule": "Aggiungi regola",
+      "account_hint": "Le regole si applicano solo alla posta che arriva nell'account selezionato.",
       "no_rules": "Nessuna regola di filtro",
       "vacation_active": "Il risponditore automatico è attivo",
       "vacation_active_description": "La risposta automatica è abilitata per i messaggi in arrivo",
@@ -3411,6 +3456,7 @@
         "validate": "Valida",
         "cancel": "Annulla",
         "save": "Salva",
+        "reply_off": "Finché questo script è attivo, la risposta automatica non verrà inviata.",
         "overwrite_title": "Sostituire le regole visive?",
         "overwrite_message": "Questo script non contiene più le regole create nell'editor visivo. Salvandolo le sostituisci, e non si può annullare.",
         "show_current": "Mostra lo script attuale",
@@ -3421,6 +3467,11 @@
       "script_rule": "Scritta come script",
       "made_elsewhere": "Creata in un'altra app",
       "show_script": "Mostra script",
+      "scripts_off": "Nessuno script dei filtri è attivo",
+      "scripts_off_where": "Scegline uno in Impostazioni > Filtri.",
+      "scripts_off_pick": "Scegli uno script dei filtri",
+      "switch_on": "Attiva",
+      "reset_reply_off": "Verrà disattivata anche la risposta automatica.",
       "script_mode_title": "I tuoi filtri sono uno script",
       "managed_by_tooltip": "Gestito da {source}. Modificalo in quell'app o usa l'editor Sieve grezzo.",
       "server_rules": "Regole del server",
@@ -4442,7 +4493,6 @@
     "toast_error_empty_all_partial": "Cestino svuotato, ma alcuni account non sono riusciti",
     "toast_error_empty_all": "Impossibile svuotare il cestino",
     "delete_confirm_title": "Elimina cartella",
-    "delete_confirm_message": "Eliminare definitivamente la cartella \"{name}\"? Questa azione non può essere annullata.",
     "prompt_new_folder": "Inserisci un nome per la nuova cartella.",
     "toast_marked_read_count": "Segnati {count, plural, one {1 messaggio} other {# messaggi}} come letti",
     "toast_already_read": "Nessun messaggio non letto",
@@ -4455,9 +4505,20 @@
     "toast_error_create": "Impossibile creare la cartella",
     "toast_error_rename": "Impossibile rinominare la cartella",
     "toast_error_delete": "Impossibile eliminare la cartella",
-    "toast_error_delete_has_children": "La cartella contiene sottocartelle. Rimuoverle prima.",
-    "delete_with_contents_message": "La cartella \"{name}\" contiene ancora {count, plural, one {1 messaggio} other {# messaggi}}. Eliminare la cartella e tutti i suoi messaggi? L'operazione non può essere annullata.",
-    "delete_with_contents_confirm": "Elimina cartella e messaggi",
+    "trash_tree": "Spostare «{name}» ({contents}) nel cestino?",
+    "delete_tree_forever": "Eliminare definitivamente «{name}» ({contents})?",
+    "trash_tree_rules": "Spostare «{name}» ({contents}) nel cestino e disattivare {ruleCount, plural, =1 {la regola di filtro} other {le regole di filtro}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Verrà disattivata la regola di filtro} other {Verranno disattivate le regole di filtro}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {La regola di filtro} other {Le regole di filtro}} {rules} {ruleCount, plural, =1 {resterà attiva} other {resteranno attive}}.",
+    "filters_unavailable": "Qui non è possibile verificare i filtri.",
+    "empty_tree": "Eliminare definitivamente {folders} e {messages} dal cestino?",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# cartella} other {# cartelle}}",
+    "tree_changed": "Il contenuto della cartella è cambiato. Controllalo e riprova.",
+    "move_unknown": "Impossibile confermare lo spostamento. Controlla il cestino.",
+    "delete_incomplete": "Eliminazione incompleta. Controlla le cartelle rimaste.",
+    "filters_off": "Alcuni filtri potrebbero essere ancora disattivati. Controlla i filtri.",
+    "folder_restored": "Cartella ripristinata. Controlla quali regole di filtro sono ancora disattivate.",
     "placeholder_folder_name": "Nome cartella",
     "create": "Crea",
     "rename_confirm": "Rinomina",
@@ -4573,8 +4634,7 @@
     "collapse_named": "Comprimi conversazione: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostra # messaggio precedente} other {Mostra # messaggi precedenti}}",
-    "return_to_list_follows_layout": "Finché non lo modifichi, segue il layout: disattivato quando l'elenco e il messaggio sono affiancati, attivato negli altri casi."
+    "show_older": "{count, plural, one {Mostra # messaggio precedente} other {Mostra # messaggi precedenti}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Mostra il selettore account sopra le cartelle. Disattivalo per cambiare account con il tuo avatar nella barra di navigazione."
@@ -5049,6 +5109,8 @@
       "save_failed": "Impossibile salvare il gruppo",
       "created": "Gruppo creato",
       "updated": "Gruppo aggiornato",
+      "deleted": "Gruppo eliminato",
+      "exported": "Gruppo esportato",
       "members_label": "Membri",
       "search_members": "Cerca contatti da aggiungere...",
       "no_members": "Nessun membro in questo gruppo",
@@ -5988,6 +6050,7 @@
     "suggestions_to": "Cerca email a {address}",
     "suggestions_remove_recent": "Rimuovi dalle ricerche recenti",
     "has_words": "Contiene le parole",
+    "message_body": "Corpo del messaggio",
     "size": "Dimensione",
     "date_within": "Data",
     "search_in": "Cerca in",
@@ -6539,7 +6602,10 @@
     "updated": "{name} ha aggiornato \"{title}\"",
     "cancelled": "{name} ha annullato \"{title}\"",
     "untitled": "Evento senza titolo",
-    "summary": "Modifiche agli eventi a cui partecipi: {count}"
+    "summary": "Modifiche agli eventi a cui partecipi: {count}",
+    "added": "{name} ha aggiunto \"{title}\"",
+    "calendar_of": "Calendario: {owner}",
+    "shared_summary": "Modifiche nei calendari condivisi con te: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Selezionato dal {start} al {end}.",
@@ -6590,6 +6656,11 @@
     "read_failed": "Impossibile leggere il messaggio. Riprova.",
     "images_dropped": "{count, plural, one {Un'immagine non è stata caricata ed è stata omessa.} other {# immagini non sono state caricate e sono state omesse.}}",
     "too_large_to_sync": "Questo modello supera gli 8 KB che il server conserva per modello, quindi resterà solo in questo browser."
+  },
+  "color_picker": {
+    "hue": "Tonalità",
+    "saturation": "Saturazione",
+    "brightness": "Luminosità"
   },
   "flag_colors": {
     "menu": "Colore della stella",
@@ -8333,6 +8404,22 @@
       "saved": "Il tuo nome è stato salvato.",
       "error": "Non è stato possibile salvare il tuo nome. Riprova."
     },
+    "your_picture": {
+      "label": "La tua foto",
+      "description": "Viene salvata nella tua scheda contatto.",
+      "change": "Cambia",
+      "remove": "Rimuovi",
+      "saved": "La tua foto è stata salvata.",
+      "removed": "La tua foto è stata rimossa.",
+      "save_error": "Impossibile salvare la tua foto. Riprova.",
+      "remove_error": "Impossibile rimuovere la tua foto. Riprova.",
+      "not_writable": "Nessuna rubrica personale scrivibile.",
+      "offline": "Non disponibile offline.",
+      "load_failed": "Impossibile caricare i contatti.",
+      "loading": "Caricamento contatti…",
+      "change_aria": "Cambia immagine",
+      "remove_aria": "Rimuovi immagine"
+    },
     "addresses": {
       "description": "Gli indirizzi da cui puoi inviare, ognuno con il proprio nome e la propria firma.",
       "title": "Indirizzi e firme",
@@ -8367,12 +8454,15 @@
       "use_label": "Firma",
       "own": "La sua firma",
       "same_as": "Uguale a {address}",
-      "shared_note": "Usa la firma di {address}. Modificala lì."
+      "shared_note": "Usa la firma di {address}. Modificala lì.",
+      "embed_images_label": "Incorpora le immagini nei messaggi inviati",
+      "embed_images_hint": "Le immagini https della firma vengono scaricate e allegate a ogni messaggio inviato dalla webmail, così vengono visualizzate anche quando il destinatario blocca i contenuti esterni."
     },
     "search": {
       "addresses": "identità alias mittente indirizzo del mittente indirizzo da identity sender",
       "signatures": "firma firma email piè di pagina identità mittente indirizzo da signature",
-      "your_name": "nome visualizzato nome completo nome del mittente display name"
+      "your_name": "nome visualizzato nome completo nome del mittente display name",
+      "your_picture": "avatar foto immagine ritratto foto profilo"
     }
   },
   "desktop_sign_in": {
@@ -10068,6 +10158,8 @@
       "availability_description": "Se gli utenti ricevono {kind, select, theme {questo tema} other {questo plugin}} e se possono disattivarlo.",
       "for_users": "Per gli utenti",
       "plugin_off": "Il plugin è disattivato per tutti. Prima attivalo in cima a questa pagina.",
+      "held_back": "Sospeso",
+      "held_back_description": "Al momento nessuno lo ha: questo plugin si collega a servizi esterni e «Nessun traffico verso terzi» è attivo (Utenti > Sicurezza).",
       "theme_always_on": "Sempre attivo per tutti",
       "theme_always_on_description": "Gli utenti non possono disattivarlo. Attivando questa opzione si attiva anche il tema.",
       "source": "Provenienza",
@@ -11361,7 +11453,7 @@
         "builtin_connector_in_mode": "L'endpoint delle funzionalità interrogato dal connettore risponde 404.",
         "builtin_favicons_used_by": "Icone dei mittenti accanto ai messaggi, scaricate tramite {path}.",
         "builtin_sender_icons_off": "Gli utenti possono disattivare le icone dei mittenti in Impostazioni > Elenco messaggi.",
-        "builtin_favicons_in_mode": "Gli avatar mostrano le iniziali; {path} risponde 403 prima di qualsiasi richiesta.",
+        "builtin_favicons_in_mode": "Disattivato, a meno che {variable} non punti a un altro host.",
         "builtin_bimi_host": "'<'dominio del mittente'>' (BIMI)",
         "builtin_bimi_used_by": "Loghi dei marchi (BIMI) per i messaggi che superano DMARC, cercati tramite {path}: record TXT del dominio del mittente, poi il logo, il certificato del marchio e la CRL che indicano.",
         "builtin_bimi_in_mode": "Gli avatar non mostrano loghi dei marchi; {path} risponde 403 prima di qualsiasi ricerca.",
@@ -11389,6 +11481,7 @@
         "kind_sidebar_app": "App della barra laterale",
         "kind_wopi": "Editor di documenti (WOPI)",
         "kind_libretranslate": "Traduzione (LibreTranslate)",
+        "kind_sender_icons": "Icone dei mittenti",
         "kind_error_reporting": "Segnalazione errori",
         "kind_tracing": "Tracciamento (OTLP)",
         "kind_branding": "Immagine di personalizzazione",

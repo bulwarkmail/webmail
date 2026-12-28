@@ -33,6 +33,7 @@ interface Objects {
   SearchSnippet: { emailId: string; subject: string | null; preview: string | null };
   ShareNotification: JmapShareNotification;
   Thread: JmapThread;
+  'x:AccountSettings': { id: string; encryptionAtRest?: { '@type'?: string; encryptOnAppend?: boolean } };
   'x:ArchivedItem': { id: string };
 }
 

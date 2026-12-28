@@ -1,3 +1,4 @@
+import { trashIds } from '@/lib/folder-trash';
 import type { BatchActionTarget } from "@/stores/email/types";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import type { Email } from "@/lib/jmap/types";
@@ -379,7 +380,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
             const cachedFolders = login && owner && ownAccount ? accountFolders(state, login, owner, ownAccount) : [];
             const folders = cachedFolders.some((m) => m.role === 'trash') && cachedFolders.some((m) => m.role === 'junk')
               ? cachedFolders : await actionClient.getMailboxes(owner, { includeHidden: true });
-            const excludedIds = new Set(folders.filter((m) => m.role === 'trash' || m.role === 'junk')
+            const trash = trashIds(folders);
+            const excludedIds = new Set(folders.filter((m) => trash.has(m.id) || m.role === 'junk')
               .flatMap((m) => [m.originalId ?? m.id, `${owner}:${m.originalId ?? m.id}`]));
             const receivedAt = Date.parse(answered.receivedAt);
             const members = await actionClient.getSomeEmails(thread.emailIds.filter((id) => id !== emailId), owner);

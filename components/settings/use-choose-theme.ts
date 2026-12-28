@@ -9,9 +9,9 @@ import { toast } from '@/stores/toast-store';
 export function useChooseTheme(): (id: string | null) => void {
   const t = useTranslations('settings.themes');
   return (id) => {
-    const { installedThemes, activeThemeId, activateTheme } = useThemeStore.getState();
-    // The theme in use already: nothing to apply, nothing to say.
-    if (id === activeThemeId) return;
+    const { installedThemes, activeThemeId, awaitedThemeId, activateTheme } = useThemeStore.getState();
+    // The theme in use already: nothing to apply, nothing to say, unless another one is waited for.
+    if (id === activeThemeId && !awaitedThemeId) return;
     const forcedThemeId = usePolicyStore.getState().getForcedThemeId(installedThemes.map((theme) => theme.id));
     if (forcedThemeId && id !== forcedThemeId) {
       const forcedTheme = installedThemes.find((theme) => theme.id === forcedThemeId);

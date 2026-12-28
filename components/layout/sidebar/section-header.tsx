@@ -2,9 +2,13 @@
 
 import { useState, useEffect, ReactNode } from "react";
 import { renderSidebarHeading } from "@/components/layout/sidebar/sidebar-parts";
+import { SIDEBAR_ROW_DROP } from "@/components/layout/sidebar/sidebar-look";
 import { MailboxNode } from "@/lib/mailbox-tree";
+import { canDropFolderOnTarget } from "@/lib/folder-tree-dnd";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
+import { carriesFolderMove, useFolderDrag } from "@/components/layout/sidebar/folder-drag";
+import { cn } from "@/lib/cn";
 
 /** Whether the folder `id` is this node or below it. */
 export const subtreeHas = (node: MailboxNode, id: string): boolean =>
@@ -39,6 +43,7 @@ export function SidebarSectionHeader({
   dragProps,
   className,
   onDragHoverOpen,
+  rootDropAccountId,
   actions,
 }: {
   label: string;
@@ -63,25 +68,68 @@ export function SidebarSectionHeader({
   /** Makes the header a drag source (a shared account being reordered). */
   dragProps?: React.HTMLAttributes<HTMLDivElement> & { draggable?: boolean };
   className?: string;
-  /** Opens the closed section when dragged mail rests on its heading (#1952). */
+  /** Opens the closed section when dragged mail or a folder rests on its heading (#1952, #2480). */
   onDragHoverOpen?: () => void;
+  /** Accepts a nested folder dropped here to move it to top level: null = personal account, string = shared account id. */
+  rootDropAccountId?: string | null;
 }) {
   const { isDragging: mailDragging } = useDragDropContext();
+  const folderDrag = useFolderDrag();
+  const draggedFolder = folderDrag?.draggedFolder ?? null;
+  const anyDragging = mailDragging || !!draggedFolder;
   const [dragOver, setDragOver] = useState(false);
   useEffect(() => {
-    if (!mailDragging) setDragOver(false);
-  }, [mailDragging]);
-  useDragHoverOpen(dragOver && mailDragging && !expanded && !isCollapsed && !!onDragHoverOpen, () => onDragHoverOpen?.());
-  // Only watches where the drag is; the heading takes no drop.
-  const hoverOpenHandlers = onDragHoverOpen && mailDragging && !expanded
-    ? {
-        onDragEnter: () => setDragOver(true),
-        onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
-        },
-        onDrop: () => setDragOver(false),
-      }
-    : undefined;
+    if (!anyDragging) setDragOver(false);
+  }, [anyDragging]);
+  const canTakeRootDrop = rootDropAccountId !== undefined
+    && !!draggedFolder
+    && (rootDropAccountId === null
+      ? !draggedFolder.isShared
+      : draggedFolder.isShared && draggedFolder.accountId === rootDropAccountId)
+    && canDropFolderOnTarget(draggedFolder, null, folderDrag?.mailboxes ?? []);
+  useDragHoverOpen(dragOver && anyDragging && !expanded && !isCollapsed && !!onDragHoverOpen, () => onDragHoverOpen?.());
+  const hoverOrRootHandlers =
+    draggedFolder && (canTakeRootDrop || (onDragHoverOpen && !expanded))
+      ? {
+          onDragEnter: (e: React.DragEvent<HTMLDivElement>) => {
+            if (!carriesFolderMove(e)) return;
+            if (canTakeRootDrop) { e.preventDefault(); e.stopPropagation(); }
+            if (folderDrag?.movedPastThreshold(e)) setDragOver(true);
+          },
+          onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+            if (!carriesFolderMove(e)) return;
+            const past = folderDrag?.movedPastThreshold(e) ?? false;
+            if (canTakeRootDrop) {
+              e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = past ? "move" : "none";
+            }
+            if (past && !dragOver) setDragOver(true);
+            else if (!past && dragOver) setDragOver(false);
+          },
+          onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
+          },
+          onDrop: (e: React.DragEvent<HTMLDivElement>) => {
+            if (!carriesFolderMove(e)) return;
+            setDragOver(false);
+            if (canTakeRootDrop) {
+              e.preventDefault();
+              e.stopPropagation();
+              if (folderDrag?.movedPastThreshold(e)) folderDrag.dropOnParent(null);
+              else folderDrag?.endFolderDrag();
+            }
+          },
+        }
+      : onDragHoverOpen && mailDragging && !expanded
+        ? {
+            onDragEnter: () => setDragOver(true),
+            onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
+            },
+            onDrop: () => setDragOver(false),
+          }
+        : undefined;
   if (isCollapsed) {
     // One thin rule between sections. A sub-section (a shared account, the
     // folders inside a Pro account group) draws none: under a section's own
@@ -90,7 +138,8 @@ export function SidebarSectionHeader({
   }
 
   return renderSidebarHeading({
-    label, expanded, onToggle, first, sub, icon, status, testId, onAdd, addTitle, onSettings, settingsTitle, actions, className,
-    rowProps: { ...dragProps, ...hoverOpenHandlers, onContextMenu, "data-rail-key": railKey },
+    label, expanded, onToggle, first, sub, icon, status, testId, onAdd, addTitle, onSettings, settingsTitle, actions,
+    className: cn(className, dragOver && canTakeRootDrop && SIDEBAR_ROW_DROP),
+    rowProps: { ...dragProps, ...hoverOrRootHandlers, onContextMenu, "data-rail-key": railKey },
   });
 }

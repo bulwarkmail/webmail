@@ -23,12 +23,12 @@ const TOP_BAR_CONTEXT: Record<string, unknown> = {};
 export interface MailSearchBarProps {
   activeEmails: Email[];
   advancedSearch: (client: IJMAPClient, transformed?: { query: string; filters: SearchFilters; } | undefined) => Promise<void>;
-  advancedSearchDebounceRef: React.RefObject<NodeJS.Timeout | null>;
   clearSearchFilters: () => void;
   clearSelection: () => void;
   client: IJMAPClient | null;
   conversationRole: string | undefined;
   filterAnchor: HTMLDivElement | null;
+  flushAdvancedSearch: () => Promise<void>;
   folderIsEmptyable: boolean;
   folderMenuEmpty: () => void;
   folderMenuMarkAllRead: () => void;
@@ -65,22 +65,24 @@ export interface MailSearchBarProps {
   setMobileSearchOpen: (next: React.SetStateAction<boolean>) => void;
   setSearchFilters: (filters: Partial<SearchFilters>) => void;
   setSearchQuery: (query: string) => void;
+  /** The store's own setter: unlike setSearchQuery it takes an emptied text as is. */
+  setStoreSearchQuery: (query: string) => void;
   t: ReturnType<typeof useTranslations>;
   toggleAdvancedSearch: () => void;
 }
 
 /** The search bar above the list, with its advanced filters and saved searches. */
 export function renderMailSearchBar({
-  activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection, client,
-  conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty, folderMenuMarkAllRead,
+  activeEmails, advancedSearch, clearSearchFilters, clearSelection, client,
+  conversationRole, filterAnchor, flushAdvancedSearch, folderIsEmptyable, folderMenuEmpty, folderMenuMarkAllRead,
   folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced, handleClearSearch,
   handleCreateFolder, handleEmptyFolder, handleManualRefresh,
   handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch, handleSelectContactSuggestion,
   isAdvancedSearchOpen, isManualRefreshing, isMobile, isScheduledView, isUnifiedView, mailboxes,
   mobileSearchOpen, mvShell, renderSearchFolderSelect, runAdvancedSearchNow, saveSearchButtons,
   savedSearchHelp, savedSearchHelpId, searchFilters, searchQuery, selectAllEmails, selectedEmailKeys,
-  selectedFolderHasUnread, selectedMailbox, setMobileSearchOpen, setSearchFilters, setSearchQuery, t,
-  toggleAdvancedSearch,
+  selectedFolderHasUnread, selectedMailbox, setMobileSearchOpen, setSearchFilters, setSearchQuery,
+  setStoreSearchQuery, t, toggleAdvancedSearch,
 }: MailSearchBarProps) {
   return (
     <>
@@ -90,7 +92,7 @@ export function renderMailSearchBar({
           the field, the folder menu. Long-press and pull-to-refresh
           cover select and refresh on the list itself. */}
       {(!isMobile || mobileSearchOpen) && (
-      <div className={cn(
+      <div data-mail-search-bar="" className={cn(
         "border-b border-border bg-background",
         isMobile && mobileSearchOpen && "fixed inset-0 z-50 overflow-y-auto pt-[var(--app-top-inset)]"
       )}>
@@ -123,6 +125,7 @@ export function renderMailSearchBar({
             ) : (
             /* Select / Select All toggle */
             <ToolbarButton
+              data-search-select=""
               onClick={() => {
                 // One click ticks every loaded row, a second clears
                 // them, as Gmail's box does (mail-p2-11). The bar then
@@ -175,6 +178,7 @@ export function renderMailSearchBar({
             />
             {/* The folder's actions, as the Mountain View list ⋮ has them. */}
             <MailFolderMenu
+              searchBar
               pluginActions={!isMobile}
               viewItems={!isMobile}
               disabled={isScheduledView}
@@ -205,8 +209,11 @@ export function renderMailSearchBar({
               <MvSearchForm
                 filters={searchFilters}
                 onChange={setSearchFilters}
+                query={searchQuery}
+                onQueryChange={setStoreSearchQuery}
                 onSearch={() => { handleAdvancedSearch(); toggleAdvancedSearch(); }}
-                onClear={() => { clearSearchFilters(); if (client) advancedSearch(client); }}
+                // advancedSearch reads the text from the store: empty it first.
+                onClear={() => { setStoreSearchQuery(""); clearSearchFilters(); if (client) advancedSearch(client); }}
                 folderSelect={!isUnifiedView ? renderSearchFolderSelect(
                   "w-full h-8 bg-transparent border-0 border-b border-border px-0 text-sm text-foreground focus:outline-none focus:border-b-2 focus:border-primary",
                   false,
@@ -220,9 +227,16 @@ export function renderMailSearchBar({
                   if (mode === "debounced") handleAdvancedSearchDebounced();
                   else void runAdvancedSearchNow();
                 }}
-                onClearAll={() => { clearSearchFilters(); void runAdvancedSearchNow(); }}
+                query={searchQuery}
+                onQueryChange={(query, mode) => {
+                  setStoreSearchQuery(query);
+                  if (mode === "debounced") handleAdvancedSearchDebounced();
+                  else void runAdvancedSearchNow();
+                }}
+                // advancedSearch reads the text from the store: empty it first.
+                onClearAll={() => { setStoreSearchQuery(""); clearSearchFilters(); void runAdvancedSearchNow(); }}
                 onDone={() => {
-                  if (advancedSearchDebounceRef.current) void runAdvancedSearchNow();
+                  void flushAdvancedSearch();
                   toggleAdvancedSearch();
                   // On a phone the panel is full screen: the results are behind it.
                   setMobileSearchOpen(false);

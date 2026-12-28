@@ -363,3 +363,35 @@ test("nothing loads from the page's own origin, nor anything remote where it is 
   });
   expect(failures).toEqual([]);
 });
+
+// A proxy that brands the pages puts its own <link> into the reader's frame as well. The frame's CSP
+// holds it back, and Chromium lists it as a sheet whose rules can't be read; jsdom has no such sheet.
+for (const [name, link] of [["a mail without colours", ""], ["the same with a stylesheet the frame's CSP holds back", '<link rel="stylesheet" href="/brand.css">']] as const) {
+  test(`dark mode lightens the text of ${name}`, async ({ page }) => {
+    await page.route("**/*", (route) => (route.request().url() === `${ORIGIN}/css.js`
+      ? route.fulfill({ contentType: "text/javascript", body: bundle })
+      : route.fulfill({ contentType: "text/html", body: '<!doctype html><title>dark</title><script src="/css.js"></script>' })));
+    await page.goto(`${ORIGIN}/dark`);
+    const shown = await page.evaluate(async (link) => {
+      const { css } = window;
+      const mail = '<p>New text.</p><div>On Sat, Sender wrote:</div><blockquote type="cite"><p>Quoted text.</p></blockquote>';
+      const frame = document.createElement("iframe");
+      frame.setAttribute("sandbox", "allow-same-origin");
+      frame.srcdoc = css.buildEmailFrameDocument({
+        html: css.sanitizeEmailBodyForIframe(mail, true).html, hasStyleTag: false, csp: css.emailIframeCsp(true, [], null), lang: null,
+        readingKey: "", readingCss: "", recolorDark: true, ownDarkStyles: false, surfaceId: null, spacing: "auto", noPrint: false, noDownloads: false,
+      }).replace("</head>", `${link}</head>`);
+      const loaded = new Promise((done) => frame.addEventListener("load", done, { once: true }));
+      document.body.append(frame);
+      await loaded;
+      const doc = frame.contentDocument!;
+      css.applyEmailDarkMode(doc, { canvas: { r: 13, g: 26, b: 46, a: 1 } });
+      const unreadable = Array.from(doc.styleSheets).filter((sheet) => { try { return !sheet.cssRules; } catch { return true; } }).length;
+      const red = (el: Element) => Number(/\d+/.exec(doc.defaultView!.getComputedStyle(el).color)![0]);
+      return { unreadable, darkest: Math.min(...Array.from(doc.querySelectorAll("p, div"), red)), page: doc.defaultView!.getComputedStyle(doc.documentElement).backgroundColor };
+    }, link);
+    expect(shown.unreadable).toBe(link ? 1 : 0);
+    expect(shown.darkest).toBeGreaterThan(180);
+    expect(shown.page).toBe("rgba(0, 0, 0, 0)");
+  });
+}

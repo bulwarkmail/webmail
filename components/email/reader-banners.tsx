@@ -164,6 +164,7 @@ export function RemoteContentNotice({ blockedByOrg, onLoad, onTrustSender, onTru
       icon={Image}
       label={t('external_content_label')}
       testId="external-content-notice"
+      rootProps={{ 'data-notice-kind': 'remote-content' }}
       actions={!blockedByOrg && (onLoad || onTrustSender || (onTrustDomain && domain)) ? (
         <>
           {onLoad && <ReaderNoticeAction onClick={onLoad}>{t('load_external_content')}</ReaderNoticeAction>}
@@ -189,6 +190,7 @@ export function PartlySignedNotice({ onShowAll }: { onShowAll?: () => void }) {
     <ReaderNotice
       icon={ShieldAlert}
       testId="partly-signed-notice"
+      rootProps={{ 'data-notice-kind': 'partly-signed' }}
       actions={onShowAll && <ReaderNoticeAction onClick={onShowAll}>{t('partly_signed_show_all')}</ReaderNoticeAction>}
     >
       {t('partly_signed')}

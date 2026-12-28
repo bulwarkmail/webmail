@@ -112,8 +112,8 @@ export interface SenderIconCaller {
   sessionless: boolean;
 }
 
-/** The routes that fetch from outside hosts for the mail view: sender logos and icons, remote pictures. */
-export type SenderIconRoute = 'bimi' | 'favicon' | 'remote-content';
+/** The routes that fetch from outside hosts for the mail view: sender logos and icons, remote pictures, the pictures of a signature. */
+export type SenderIconRoute = 'bimi' | 'favicon' | 'remote-content' | 'inline-image';
 
 export type SenderIconAccess = { caller: SenderIconCaller } | { refusal: NextResponse };
 

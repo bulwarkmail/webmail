@@ -16,7 +16,7 @@ import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
 import { canGoOnWithoutTelling } from "@/lib/jmap/not-told";
 import { onNotTold } from "@/lib/jmap/not-told";
 import { useTellingReason } from "@/hooks/use-telling-reason";
-import { userOrganizes, getParticipantList } from "@/lib/calendar-participants";
+import { eventOrganizer, userOrganizes, getParticipantList } from "@/lib/calendar-participants";
 import type { MoveEventHandler } from "@/hooks/use-time-grid-interactions";
 import type { RevealTime } from "@/hooks/use-display-hours";
 import { debug } from "@/lib/debug";
@@ -276,7 +276,7 @@ export function useCalendarSave(
  */
 function moveAudience(event: CalendarEvent, userEmails: string[]): { organizes: boolean; attendees: number } | null {
   const attendees = getParticipantList(event).filter((p) => !p.isOrganizer).length;
-  return attendees > 0 ? { organizes: userOrganizes(event, userEmails), attendees } : null;
+  return attendees > 0 ? { organizes: !!eventOrganizer(event) && userOrganizes(event, userEmails), attendees } : null;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { trashIds } from '@/lib/folder-trash';
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { scopedId, splitScopedId } from "@/lib/jmap/scoped-ids";
 import { jmapIdOf } from "@/lib/unified-mailbox";
@@ -87,7 +88,7 @@ export function mailboxesInView(state: Pick<EmailStore, 'viewingAccountId' | 'ac
 
 /** The ids of the Trash folders of the login on screen (mailboxesInView). */
 export function trashIdsInView(state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'>): Set<string> {
-  return new Set(mailboxesInView(state).filter((mb) => mb.role === 'trash').map((mb) => mb.id));
+  return trashIds(mailboxesInView(state));
 }
 
 /**
@@ -334,11 +335,10 @@ export function resolveMailboxMutationContext(
   };
 }
 
-export function resolveMailboxAccountTarget(
-  get: StoreGet, passedClient: IJMAPClient,
+export function resolveOwnerAccountTarget(
+  client: IJMAPClient,
   ownerAccountId?: string,
 ): { client: IJMAPClient; accountId: string | undefined } {
-  const client = resolveActionClient(get, passedClient);
   if (!ownerAccountId || client.getAccountId() === ownerAccountId) {
     return { client, accountId: undefined };
   }
@@ -357,6 +357,13 @@ export function resolveMailboxAccountTarget(
 
   // The usual delegated/group case: reach the owner through the active client.
   return { client, accountId: ownerAccountId };
+}
+
+export function resolveMailboxAccountTarget(
+  get: StoreGet, passedClient: IJMAPClient,
+  ownerAccountId?: string,
+): { client: IJMAPClient; accountId: string | undefined } {
+  return resolveOwnerAccountTarget(resolveActionClient(get, passedClient), ownerAccountId);
 }
 
 /**

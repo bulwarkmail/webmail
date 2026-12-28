@@ -178,6 +178,7 @@ export function rescuedQuickReply({ login, client, draftId, ...input }: QuickRep
   const previousAccountId = replaces && saved?.get(replaces);
   return {
     ...draft,
+    quickReply: true,
     localAccountId: login,
     cc: [],
     bcc: [],

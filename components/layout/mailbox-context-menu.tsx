@@ -1,8 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
 import { getMailboxPath } from "@/lib/mailbox-tree";
+import { buildFolderMoveMenu } from "@/lib/folder-tree-dnd";
 import { SCHEDULED_MAILBOX_ID } from "@/lib/deep-links";
 import { canHideFolder } from "@/lib/folder-subscriptions";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -10,12 +11,16 @@ import {
   ContextMenu,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSubMenu,
   ContextMenuHeader,
 } from "@/components/ui/context-menu";
+import { MoveFolderList } from "@/components/email/move-target-list";
 import { MenuGroups, MoreActionsSubMenu } from "@/components/ui/more-actions-submenu";
 import {
   CheckCheck,
   ChevronRight,
+  Folder,
+  FolderInput,
   MoreHorizontal,
   Trash2,
   FolderPlus,
@@ -57,12 +62,12 @@ export type MailboxContextTarget =
   /** The app's own virtual Scheduled view of the user's own account (#2027):
    *  it can be a favourite, and moves there when `favorite` is set. */
   | { kind: "scheduled"; favorite?: boolean }
-  /** Tabs only: a folder of another login. What can be done here is open it (folder-tabs.ts). */
-  | { kind: "account-folder"; folder: FolderRef }
+  /** A folder listed under a different login. */
+  | { kind: "account-folder"; folder: FolderRef; canDelete?: boolean }
   // A unified/cross-account row ("All Trash", "All Inbox", ...) - a virtual
   // aggregate, not a single mailbox, so only actions that make sense across
   // every account's copy (empty, rules, refresh) apply; rename/delete/share/etc. don't.
-  | { kind: "unified-mailbox"; role: UnifiedMailboxRole; label: string; totalEmails: number };
+  | { kind: "unified-mailbox"; role: UnifiedMailboxRole; label: string; totalEmails: number; hasChildren?: boolean };
 
 const PATH_SEPARATOR = " › ";
 
@@ -142,6 +147,7 @@ interface MailboxContextMenuProps {
   onCreateSubfolder?: (parentId: string) => void;
   onCreateFolder?: (accountId?: string) => void;
   onRenameFolder?: (mailboxId: string) => void;
+  onMoveFolder?: (mailboxId: string, newParentId: string | null) => void;
   onDeleteFolder?: (mailboxId: string) => void;
   /** Share the folder with other principals (mail:share); omitted when the server lacks it. */
   onShareFolder?: (mailboxId: string) => void;
@@ -191,6 +197,7 @@ export function MailboxContextMenu({
   onCreateSubfolder,
   onCreateFolder,
   onRenameFolder,
+  onMoveFolder,
   onDeleteFolder,
   onShareFolder,
   onImportEmail,
@@ -208,6 +215,9 @@ export function MailboxContextMenu({
   const tSidebar = useTranslations("sidebar");
   const tImport = useTranslations("mail_import");
   const tExport = useTranslations("mail_export");
+  const tContextMenu = useTranslations("context_menu");
+  const tFolders = useTranslations("settings.folders");
+  const locale = useLocale();
   // Organisation > Devices > No export hides it; import stays.
   const exportOff = useDevicePolicy().noExport;
   // Folders, rules and sharing need the server. Marking read waits in the outbox
@@ -394,6 +404,10 @@ export function MailboxContextMenu({
         <ContextMenuHeader>{target.folder.name}</ContextMenuHeader>
         {openInTabItem(target.folder)}
         {openToSideItem(target.folder)}
+        {target.canDelete && onDeleteFolder && (
+          <ContextMenuItem icon={Trash2} label={t("delete_folder")} destructive disabled={offline}
+            onClick={() => handleAction(() => onDeleteFolder(target.folder.mailboxId))} testId="mailbox-delete" />
+        )}
       </ContextMenu>
     );
   }
@@ -437,7 +451,7 @@ export function MailboxContextMenu({
               icon={TrashX}
               label={t("empty_folder_all_accounts")}
               onClick={() => handleAction(() => onEmptyUnifiedMailbox?.(target.role))}
-              disabled={!onEmptyUnifiedMailbox || target.totalEmails === 0}
+              disabled={!onEmptyUnifiedMailbox || offline || (target.totalEmails === 0 && !target.hasChildren)}
               destructive
             />
           </>
@@ -472,6 +486,9 @@ export function MailboxContextMenu({
   const canShare = !!onShareFolder && (!mailbox.isShared || mailbox.myRights?.mayShare === true);
 
   // A compact shared mailbox's row is named after its account, so is its menu.
+  const canMove = !mailbox.role && mailbox.myRights?.mayRename !== false;
+  const folderMoveModel = canMove && onMoveFolder ? buildFolderMoveMenu(mailbox, mailboxes, locale) : null;
+  const canPickMoveTarget = !!folderMoveModel && (!!mailbox.parentId || folderMoveModel.targetCount > 0);
   const fullPath = target.sharedAccountId && mailbox.accountName
     ? mailbox.accountName
     : mailbox.role && !mailbox.parentId
@@ -600,6 +617,35 @@ export function MailboxContextMenu({
                 testId="mailbox-rename"
               />
             ),
+            !mailbox.role && onMoveFolder && (
+              <ContextMenuSubMenu
+                key="move-to"
+                icon={FolderInput}
+                label={tContextMenu("move_to_dialog")}
+                disabled={!canMove || !canPickMoveTarget || offline}
+                testId="mailbox-move-to"
+              >
+                {mailbox.parentId && (
+                  <>
+                    <ContextMenuItem
+                      icon={Folder}
+                      label={tFolders("move_to_top_level")}
+                      onClick={() => handleAction(() => onMoveFolder(mailbox.id, null))}
+                      testId="folder-move-top-level"
+                    />
+                    {folderMoveModel && folderMoveModel.nodes.length > 0 && <ContextMenuSeparator />}
+                  </>
+                )}
+                {folderMoveModel && folderMoveModel.nodes.length > 0 && (
+                  <MoveFolderList
+                    model={folderMoveModel}
+                    onPick={(targetId) => handleAction(() => onMoveFolder(mailbox.id, targetId))}
+                    noRecent
+                    testIdPrefix="folder-move-to:"
+                  />
+                )}
+              </ContextMenuSubMenu>
+            ),
             favoriteItem(mailbox.id),
             onShareFolder && (
               <ContextMenuItem
@@ -624,7 +670,7 @@ export function MailboxContextMenu({
           icon={TrashX}
           label={mailbox.role === "trash" ? tP2("empty_trash") : tP2("empty_spam")}
           onClick={() => handleAction(() => onEmptyFolder?.(mailbox.id))}
-          disabled={!onEmptyFolder || mailbox.totalEmails === 0 || !canRemoveItems || offline}
+          disabled={!onEmptyFolder || (mailbox.totalEmails === 0 && !(mailbox.role === 'trash' && target.hasChildren)) || !canRemoveItems || offline}
           destructive
           testId="mailbox-empty"
         />

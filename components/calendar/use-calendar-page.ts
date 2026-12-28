@@ -31,7 +31,7 @@ export function useCalendarPage(props: CalendarAppProps) {
   const navigation = useCalendarNavigation(shell, data, mode, editors, pane, dateWindow);
   const openEditors = useCalendarOpenEditors(shell, data, editors);
   const tasks = useCalendarTaskActions(shell, data, editors, openEditors);
-  const details = useCalendarDetails(shell, data, editors, openEditors);
+  const details = useCalendarDetails(shell, data, editors, openEditors, mode);
   const links = useCalendarLinks(shell, data, mode, identity, editors, dateWindow, openEditors);
   const dismissal = useCalendarDismissal(shell, editors, openEditors, details, links);
   const refresh = useCalendarRefresh(shell, data, mode, loading);

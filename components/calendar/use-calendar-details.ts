@@ -15,16 +15,18 @@ import { eventToView } from "@/lib/plugin-projection";
 import { useAppSidePanel } from "@/components/plugins/app-side-panel";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData, useCalendarIdentity } from "@/components/calendar/use-calendar-data";
+import type { useCalendarViewMode } from "@/components/calendar/use-calendar-view-mode";
 import type { useCalendarEditors, useCalendarOpenEditors } from "@/components/calendar/use-calendar-editors";
 import type { useCalendarMutations } from "@/components/calendar/use-calendar-save";
 import type { useCalendarVisibility } from "@/components/calendar/use-calendar-visibility";
 
 export function useCalendarDetails(
   { isMobile }: ReturnType<typeof useCalendarShell>,
-  { calendarHoverPreview }: ReturnType<typeof useCalendarData>,
+  { calendarHoverPreview, selectedDate }: ReturnType<typeof useCalendarData>,
   { showEventModal, editEvent, detailEvent, setDetailEvent, setDetailAnchorRect, detailPinned,
     setDetailPinned, detailPinnedRef, quickDraft, setQuickDraft, showTaskModal, setDeleteAsk }: ReturnType<typeof useCalendarEditors>,
   { openEditModal }: ReturnType<typeof useCalendarOpenEditors>,
+  mode?: Pick<ReturnType<typeof useCalendarViewMode>, "normalizedViewMode">,
 ) {
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -123,9 +125,10 @@ export function useCalendarDetails(
   const dayMenuTarget = useMenuTarget({ openContextMenu: openEmptyContextMenu, openContextMenuFrom: openEmptyContextMenuFrom });
   const dayMenu = (date: Date) => dayMenuTarget({ date, allDayArea: true });
 
-  // No preview over an open editor, card or dialog, nor after one closed
-  // until the pointer moves.
-  const canHoverPreview = useHoverPreviewGate(showEventModal || showTaskModal || detailPinned || quickDraft !== null);
+  // No preview over an open editor, card or dialog, nor after one closed or
+  // after switching view/day until the pointer moves.
+  const viewKey = `${mode?.normalizedViewMode ?? ""}:${selectedDate ? selectedDate.toDateString() : ""}`;
+  const canHoverPreview = useHoverPreviewGate(showEventModal || showTaskModal || detailPinned || quickDraft !== null, viewKey);
 
   const handleHoverEvent = useCallback((event: CalendarEvent, anchorRect: DOMRect) => {
     if (isMobile) return;
