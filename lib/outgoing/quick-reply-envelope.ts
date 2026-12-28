@@ -148,9 +148,9 @@ export async function saveQuickReplyDraft({ client, draftId, ...input }: QuickRe
   savedIn.set(client, saved);
   // Which version this one replaces isn't a plugin's to say.
   const replaces = draftId && saved.has(draftId) ? draftId : undefined;
-  const draft = await prepareDraftSave({ ...original, draftId: replaces }, input.composerId);
+  const draft = await prepareDraftSave(client, { ...original, draftId: replaces }, input.composerId);
   if (!draft) throw new DraftPreparationError();
-  const accountId = client.resolveSendAccountId ? await client.resolveSendAccountId(draft.fromEmail) : undefined;
+  const { accountId } = draft;
   const id = await client.createDraft(
     draft.to,
     draft.subject,

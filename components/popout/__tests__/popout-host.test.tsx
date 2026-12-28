@@ -312,6 +312,21 @@ describe('PopoutHost', () => {
     }
   });
 
+  it('copies new parts of a rescued draft to its shared mailbox', async () => {
+    const part = { name: 'part', type: 'application/octet-stream', size: 12, blobId: 'b' };
+    const hook = emailHooks.onPrepareDraftSave.register('prepare', draft => ({ ...draft, attachments: [part] }));
+    Object.assign(client, { resolveSendAccountId: async () => 'group', copyBlobs: async () => ({ b: 'copy' }) });
+    try {
+      render(<PopoutHost />);
+      await settle();
+      popout.post({ type: 'draft-rescue', draft: DRAFT });
+      await settle();
+      expect(client.createDraft.mock.calls[0][8]).toEqual([{ ...part, blobId: 'copy' }]);
+    } finally {
+      hook.dispose();
+    }
+  });
+
   it('confirms a quick reply saved for a closing message window', async () => {
     render(<PopoutHost />);
     await settle();

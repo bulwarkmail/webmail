@@ -184,11 +184,11 @@ export function PopoutHost() {
       try {
         if (!client) throw new Error("No login to save through");
         const { to, subject, body, cc, bcc, identityId, fromEmail, attachments, fromName, htmlBody } = draft;
-        const saved = await prepareDraftSave({
+        const saved = await prepareDraftSave(client, {
           to, subject, body, cc, bcc, identityId, fromEmail, draftId: draft.draftId, attachments, fromName, htmlBody,
         });
         if (!saved) throw new DraftPreparationError();
-        const accountId = await client.resolveSendAccountId(saved.fromEmail);
+        const { accountId } = saved;
         // Which version this one replaces is the composer's to say, not a plugin's.
         const draftId = await client.createDraft(
           saved.to, saved.subject, saved.body, saved.cc, saved.bcc, saved.identityId, saved.fromEmail,

@@ -298,6 +298,17 @@ describe('onBeforeDraftAutoSave', () => {
     expect([args[2], args[8], args[10]]).toEqual(['Ready', [part], undefined]);
   });
 
+  it('copies a prepared attachment to the draft account', async () => {
+    const part = { name: 'part', type: 'application/octet-stream', size: 12, blobId: 'b' };
+    emailHooks.onPrepareDraftSave.register('prepare', draft => ({ ...draft, attachments: [part] }));
+    const createDraft = edited();
+    Object.assign(useAuthStore.getState().client!, {
+      getAccountId: () => 'own', resolveSendAccountId: async () => 'group', copyBlobs: async () => ({ b: 'copy' }),
+    });
+    await autosave();
+    expect(createDraft.mock.calls[0][8]).toEqual([{ ...part, blobId: 'copy' }]);
+  });
+
   it('lets a plugin skip a save while typing', async () => {
     const before = vi.fn().mockReturnValue(false);
     emailHooks.onBeforeDraftAutoSave.register('test', before);

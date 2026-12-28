@@ -1,3 +1,4 @@
+import type { IJMAPClient } from './jmap/client-interface';
 import { emailHooks } from './plugin-hooks';
 import { DEFAULT_TIMEOUT_MS } from './plugin-hook-bus';
 import { mayRegisterHook } from './plugin-sandbox/permissions';
@@ -30,10 +31,27 @@ function completeDraft(value: unknown): value is AlmostSavedDraft {
   return Array.isArray(draft?.to) && typeof draft.subject === 'string' && typeof draft.body === 'string';
 }
 
+export type PreparedDraft = AlmostSavedDraft & { accountId?: string };
+
+// Plugin uploads belong to the login's primary account. The composer takes
+// care of its own attachments, including parts forwarded from other accounts.
+async function copyUploadedParts(client: IJMAPClient, before: AlmostSavedDraft, saved: PreparedDraft) {
+  const { accountId, attachments } = saved;
+  if (!accountId || !attachments?.length) return;
+  const primary = client.getAccountId();
+  if (accountId === primary) return;
+  const existing = new Set(before.attachments?.map(part => part.blobId));
+  const uploads = [...new Set(attachments.map(part => part.blobId).filter(id => !existing.has(id)))];
+  if (!uploads.length) return;
+  const copied = await client.copyBlobs(primary, uploads, accountId);
+  saved.attachments = attachments.map(part => existing.has(part.blobId)
+    ? part : { ...part, blobId: copied[part.blobId] });
+}
+
 /** Only an optional handler can skip a typing save (null). Every other save needs a draft. */
 export async function prepareDraftSave(
-  original: AlmostSavedDraft, composerId?: string | null, auto = false,
-): Promise<AlmostSavedDraft | null> {
+  client: IJMAPClient, original: AlmostSavedDraft, composerId?: string | null, auto = false,
+): Promise<PreparedDraft | null> {
   const required = emailHooks.onPrepareDraftSave?.pluginIds() ?? [];
   const withId = (draft: AlmostSavedDraft) => composerId ? { ...draft, composerId } : draft;
   let draft = withId(original);
@@ -50,6 +68,7 @@ export async function prepareDraftSave(
   if (missingHandler(active) || required.some(id => !active.includes(id))) {
     throw new DraftPreparationError();
   }
+  const before = draft;
   if (active.length) {
     const prepared = await emailHooks.onPrepareDraftSave.interceptWithValue(
       draft, result => completeDraft(result) ? withId(result) : undefined, { timeoutMs: DEFAULT_TIMEOUT_MS },
@@ -59,5 +78,7 @@ export async function prepareDraftSave(
   }
   if (!completeDraft(draft)) throw new DraftPreparationError();
   const { composerId: _id, ...saved } = draft as AlmostSavedDraft & { composerId?: string };
-  return saved;
+  const prepared = { ...saved, accountId: await client.resolveSendAccountId?.(saved.fromEmail) };
+  if (active.length) await copyUploadedParts(client, before, prepared);
+  return prepared;
 }

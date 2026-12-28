@@ -109,6 +109,25 @@ describe('saving a quick reply as a draft before an automatic sign-out', () => {
     }
   });
 
+  it('copies prepared reply parts to the shared mailbox before saving', async () => {
+    const createDraft = vi.fn().mockResolvedValue('d1');
+    const copyBlobs = vi.fn().mockRejectedValueOnce(new Error('Busy')).mockResolvedValue({ part: 'shared-part' });
+    const client = { createDraft, copyBlobs, getAccountId: () => 'own', resolveSendAccountId: async () => 'group' };
+    const part = { blobId: 'part', name: 'file.p7m', type: 'application/pkcs7-mime', size: 23 };
+    const hook = emailHooks.onPrepareDraftSave.register('prepare', draft => ({ ...draft, attachments: [part] }));
+    const input = { client: client as never, email: message, identities: [team], body: 'On it.', replyPrefix: 'Re:' };
+    try {
+      await expect(saveQuickReplyDraft(input)).rejects.toThrow();
+      expect(createDraft).not.toHaveBeenCalled();
+      await saveQuickReplyDraft(input);
+      expect(copyBlobs).toHaveBeenCalledWith('own', ['part'], 'group');
+      expect(createDraft.mock.calls[0][8]).toEqual([{ ...part, blobId: 'shared-part' }]);
+      expect(createDraft.mock.calls[0][13]).toEqual({ accountId: 'group' });
+    } finally {
+      hook.dispose();
+    }
+  });
+
   it('waits for the prepared reply and keeps the threading headers', async () => {
     const createDraft = vi.fn().mockResolvedValue('d1');
     const input = { client: { createDraft } as never, email: message, identities: [me], body: 'On it.', replyPrefix: 'Re:' };

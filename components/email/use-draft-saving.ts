@@ -13,7 +13,7 @@ import { loginIsHere } from '@/lib/login-client';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { noteDraftReplacedElsewhere } from '@/lib/offline/queue';
 import { draftSaved } from '@/lib/plugin-composer-hooks';
-import { DraftPreparationError, hasDraftHooks, prepareDraftSave } from '@/lib/plugin-draft-save';
+import { DraftPreparationError, hasDraftHooks, prepareDraftSave, type PreparedDraft } from '@/lib/plugin-draft-save';
 import { debug } from '@/lib/debug';
 import { announce as announceStatus } from '@/lib/announce';
 import { unnamedAttachmentName } from '@/lib/attachment-name';
@@ -479,7 +479,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
 
   async function replaceDraft(
     composerClient: IJMAPClient,
-    savedDraft: AlmostSavedDraft,
+    savedDraft: PreparedDraft,
     hookAttachmentSources: Map<string, ComposerAttachment> | undefined,
     attachmentSources: Source[],
     previousDraftLogin: string | undefined,
@@ -498,9 +498,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     // identities. Within that login
     // the draft goes to the account owning the From identity (a group's own
     // Drafts), and the replaced version is destroyed where it lives (#1090).
-    const draftAccountId = composerClient.resolveSendAccountId
-      ? await composerClient.resolveSendAccountId(savedDraft.fromEmail)
-      : undefined;
+    const draftAccountId = savedDraft.accountId ?? await composerClient.resolveSendAccountId?.(savedDraft.fromEmail);
     const copiedBlobIds = hookAttachmentSources ? new Map<string, string>() : undefined;
     try {
       await rehomeForeignBlobs(draftAccountId ?? composerClient.getAccountId?.(), undefined, copiedBlobIds);
@@ -693,7 +691,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       const previousDraftBlobId = draftBlobIdRef.current;
       const savingLogin = fields.login;
       const { savedDraft: original, hookAttachmentSources } = buildDraft(recipients, content, attachmentSources, previousDraftId);
-      const prepared = hookAttachmentSources ? await prepareDraftSave(original, fields.composerId, auto) : original;
+      const prepared = hookAttachmentSources ? await prepareDraftSave(composerClient, original, fields.composerId, auto) : original;
       if (!prepared) {
         // Skipped: leave lastSavedDataRef alone so the next save retries.
         setSaveStatus('idle');
