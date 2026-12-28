@@ -57,6 +57,9 @@ import type { EmailWriteSource, PendingUndoSend } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
+/** Whether a reschedule is a "Send now": that one is to a second from the click (reader-toolbar.tsx). */
+const isSendNow = (sendAt: string, now = Date.now()) => Date.parse(sendAt) <= now + 1000;
+
 interface OutgoingMailOptions {
   client: IJMAPClient | null;
   isMobile: boolean;
@@ -141,12 +144,10 @@ export function useOutgoingMail({
   const scheduledTime = (sendAt: string | undefined) =>
     sendAt ? formatDateTime(sendAt, useSettingsStore.getState().timeFormat) : undefined;
 
-  // R9: a reschedule says when the message goes out now. "Send now" is one to
-  // a second from the click (reader-toolbar.tsx): that message was sent.
+  // R9: a reschedule says when the message goes out now.
   const announceRescheduled = (result: SendEmailResult, delayedUntil: string) => {
     const { kind, title, message } = rescheduledToast(result, tViewer, tComposer, formatScheduledSendAt(result.sendAt || delayedUntil, useSettingsStore.getState().timeFormat));
-    const sentNow = Date.parse(delayedUntil) <= Date.now() + 1000;
-    toast[kind](sentNow ? t('compose_send.sent') : title, message ? { message } : undefined);
+    toast[kind](isSendNow(delayedUntil) ? t('compose_send.sent') : title, message ? { message } : undefined);
   };
 
   const toastCancelFailure = (error: unknown, cancelFailedTitle: string) => {
@@ -316,6 +317,8 @@ export function useOutgoingMail({
     // offered once it is too late (undoEndsAt). A message scheduled for later
     // keeps the toast up a short while.
     const shownAt = Date.now();
+    // "Send now" in the open message: it is on its way, nothing left to cancel.
+    if (pending.scheduledByUser && isSendNow(pending.sendAt, shownAt)) return;
     const isUndoWindow = !pending.scheduledByUser && withinUndoDelay(pending.sendAt, shownAt);
     const undoDurationMs = isUndoWindow
       ? Math.max(undoEndsAt(Date.parse(pending.sendAt), shownAt, sendDelaySeconds) - shownAt, 1000)

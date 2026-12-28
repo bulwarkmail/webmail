@@ -268,7 +268,14 @@ describe('undo send toast', () => {
 
 describe('Send now in an open scheduled message', () => {
   it('says that the message was sent, not when it was rescheduled to', async () => {
-    const rescheduleScheduledEmail = vi.fn(async (...args: unknown[]) => ({ emailSubmissionId: 'sub-2', sendAt: args[4] as string }));
+    // As the store does for a message scheduled in this session.
+    const rescheduleScheduledEmail = vi.fn(async (...args: unknown[]) => {
+      const sendAt = args[4] as string;
+      useEmailStore.setState({ pendingUndoSend: {
+        submissionId: 'sub-2', emailId: 'email-1', identityId: 'id-1', sendAt, isSmime: false, scheduledByUser: true,
+      } } as never);
+      return { emailSubmissionId: 'sub-2', sendAt };
+    });
     render(<MailApp />);
     act(() => {
       useEmailStore.setState({
@@ -287,8 +294,8 @@ describe('Send now in an open scheduled message', () => {
 
     fireEvent.click(await screen.findByText('stub send now'));
 
-    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toContain('compose_send.sent'));
     expect(rescheduleScheduledEmail).toHaveBeenCalledTimes(1);
-    expect(useToastStore.getState().toasts[0].title).toBe('compose_send.sent');
+    expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['compose_send.sent']);
   });
 });
