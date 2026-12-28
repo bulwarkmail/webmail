@@ -5,7 +5,7 @@ import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { SidebarItem, SidebarRule } from "@/components/layout/sidebar/sidebar-parts";
 import { PageListEmpty, PageListGroup, PageListPane, PageListResult, PageListRow } from "@/components/layout/page-list";
 import { LEGACY_TAB_MAP, MOVED_SECTIONS } from "@/lib/settings-tabs";
-import { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect, useSyncExternalStore } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useTranslations, useMessages, useLocale } from 'next-intl';
 import {
@@ -62,8 +62,6 @@ import { displayDescription, displayName } from '@/lib/plugin-sandbox/plugin-dis
 import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
 import { AdvancedSettingsProvider, AdvancedSettingsSwitch, SectionNav, scrollToSettingsSection } from '@/components/settings/settings-section';
 import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } from '@/lib/deep-links';
-import { getPathPrefix } from '@/lib/browser-navigation';
-import { liteSegmentsFromPath } from '@/lib/lite-link-segments';
 import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
 import { useDeepLinkUrl } from '@/hooks/use-deep-link-url';
 import { useProInterfaceActive } from '@/components/pro/pro-interface-redirect';
@@ -288,36 +286,31 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // Recover deleted items: asked of the server once per account (Enterprise license).
   const recoveryAvailable = useDeletedItemsRecovery().available;
   const tRecover = useTranslations('recover_deleted');
-  // A tab in the URL wins over the persisted one; without it, nothing changes.
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(
-    () => targetFromDeepLink(linkSegments)?.tab ?? readPersistedTab(),
-  );
-  // The section a link or event asked for; scrolled to once the page shows it.
-  const [pendingSection, setPendingSection] = useState<{ tab: SettingsTabId; id: string } | null>(() => {
-    const target = targetFromDeepLink(linkSegments);
-    return target?.section ? { tab: target.tab, id: target.section } : null;
+  // The app lock can remount this route with its original segments after a
+  // page change. Only resume a selection made on that same history entry.
+  const [initialTarget] = useState(() => {
+    if (!isEmbedded && linkSegments && typeof window !== 'undefined') {
+      const page: { from: string; path: string; tab: SettingsTabId } | undefined = window.history.state?.__settingsPage;
+      if (page?.from === JSON.stringify(linkSegments) && page.path === window.location.pathname) {
+        return targetFromDeepLink([page.tab]);
+      }
+    }
+    return targetFromDeepLink(linkSegments);
   });
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(() => initialTarget?.tab ?? readPersistedTab());
+  // The section a link or event asked for; scrolled to once the page shows it.
+  const [pendingSection, setPendingSection] = useState<{ tab: SettingsTabId; id: string } | null>(() =>
+    initialTarget?.section ? { tab: initialTarget.tab, id: initialTarget.section } : null,
+  );
   // On the phone the tab list is a screen of its own: a link or event that
   // names a page opens that page, with the list one Back below it.
   const [mobileShowContent, setMobileShowContent] = useState(
-    () => targetFromDeepLink(linkSegments) !== null || hasOneShotDeepLink(),
+    () => initialTarget !== null || hasOneShotDeepLink(),
   );
   const goTo = useCallback((target: SettingsTarget) => {
     setActiveTab(target.tab);
     setPendingSection(target.section ? { tab: target.tab, id: target.section } : null);
     setMobileShowContent(true);
-  }, []);
-  // The app comes back from scratch while this route stays (an app lock that is
-  // turned on takes it away for a moment), and the route still names the page
-  // it was opened with. The address follows the open page (useDeepLinkUrl).
-  useLayoutEffect(() => {
-    if (isEmbedded || !linkSegments) return;
-    const shown = targetFromDeepLink(liteSegmentsFromPath(window.location.pathname, 'settings', getPathPrefix()));
-    if (!shown || shown.tab === activeTab) return;
-    setActiveTab(shown.tab);
-    setPendingSection(null);
-    // Once, before the address is written from this first render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Active plugins that expose a `settings-section` slot — each becomes its own
   // Settings menu entry. Referentially stable per registry mutation, so it is
@@ -571,21 +564,17 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     // The first hydration pass reports a phone layout on every screen.
     if (!isEmbedded && window.matchMedia(atLeast(PHONE_BELOW)).matches) return;
 
-    // A page opened straight from a link has no list below it yet: turn the
-    // entry it arrived on into the list, then push the page on top. Inside
-    // the Pro shell /pro owns the address bar, so its URL stays.
-    if (!isEmbedded) {
-      const listPath = appPath(buildSettingsPath(null));
-      const here = window.location.pathname;
-      if (here !== listPath && here.startsWith(`${listPath}/`)) {
-        window.history.replaceState(window.history.state, '', listPath);
+    // Back should reach the list once, even after repeated breakpoint
+    // crossings. Keep the page URL when narrowing an already open page.
+    if (!window.history.state?.__settingsSubmenu) {
+      const pageUrl = window.location.href;
+      if (!isEmbedded) {
+        const listPath = appPath(buildSettingsPath(null));
+        if (window.location.pathname.startsWith(`${listPath}/`)) {
+          window.history.replaceState(window.history.state, '', listPath);
+        }
       }
-    }
-    // Once per open page: this runs again each time the window crosses the
-    // phone breakpoint, and the entry from the last crossing is still there.
-    // Back leaves that entry, so opening a page afterwards adds a new one.
-    if (!(window.history.state as { __settingsSubmenu?: boolean } | null)?.__settingsSubmenu) {
-      window.history.pushState({ __settingsSubmenu: true }, '');
+      window.history.pushState({ ...window.history.state, __settingsSubmenu: true }, '', pageUrl);
     }
 
     const handlePop = () => {
@@ -668,6 +657,21 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
         ? (isFocusedProTab ? settingsLinkPath : null)
         : proInterfaceActive ? null : settingsLinkPath,
   );
+
+  // Keep the original route alongside the permalink only when the user
+  // has moved away from it. A new link must still open its own section.
+  useEffect(() => {
+    if (isEmbedded || !linkSegments || !isAuthenticated || proInterfaceActive) return;
+    const state = window.history.state;
+    // On desktop the bare route already opens the persisted tab. On a
+    // phone it would show the list, so remember an open submenu there too.
+    const linkedTab = targetFromDeepLink(linkSegments)?.tab;
+    const page = (isDesktop ? linkedTab : mobileShowContent) && activeTab !== linkedTab
+      ? { from: JSON.stringify(linkSegments), path: settingsLinkPath, tab: activeTab }
+      : null;
+    if (!page && !state?.__settingsPage) return;
+    window.history.replaceState({ ...state, __settingsPage: page }, '');
+  }, [activeTab, isAuthenticated, isDesktop, isEmbedded, linkSegments, mobileShowContent, proInterfaceActive, settingsLinkPath]);
 
   const searchFieldRef = useRef<HTMLInputElement>(null);
   usePageSearchKeys(searchFieldRef, isAuthenticated && (!isEmbedded || isFocusedProTab));
