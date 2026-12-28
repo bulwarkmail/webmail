@@ -667,6 +667,37 @@ it('takes a message nobody wrote on back to Pro as well, once', async () => {
   const data = useProTabStore.getState().tabs.find(tab => tab.kind === 'compose')?.composeData;
   expect(data).toMatchObject({ title: 'From Pro', sourceEmailId: 'source-A', initialData: { subject: 'From Pro', draftId: 'saved-draft' } });
 });
+it.each(['tab', 'mail'] as const)('hands the current sender to a new window from %s', async (host) => {
+  const before = useAccountStore.getState().accounts;
+  const entry = (id: string, email: string) => ({ id, email, username: email, label: email, serverUrl: 'https://mail.example' }) as never;
+  useAccountStore.setState({ accounts: [entry('login-a', 'a@example.org'), entry('login-b', 'b@example.org')] });
+  try {
+    if (host === 'tab') {
+      const data = { sessionId: 1, title: 'New message', mode: 'compose' as const };
+      const id = useProTabStore.getState().openComposeTab(data);
+      render(<ProComposeTabBody tabId={id} data={data} />);
+    } else {
+      await openFresh(false);
+      edit('Started on A', 'Keep my sender');
+    }
+    act(() => {
+      useAuthStore.setState({ activeAccountId: 'login-b', client: makeClient() as unknown as JMAPClient });
+      useIdentityStore.setState({ identities: [{ id: 'me', email: 'b@example.org', name: 'B', mayDelete: false }] });
+    });
+    fireEvent.click(screen.getByTestId('composer-open-in-window'));
+    await waitFor(() => expect(popout.handOver).toHaveBeenCalledOnce());
+    const payload = popout.handOver.mock.calls[0][0];
+    const login = host === 'tab' ? 'login-b' : 'login-a';
+    expect(payload.initialData?.composerLogin).toBe(login);
+    // Without a mailbox hint the window defaults to the login it opened for.
+    expect(payload.composeFromAccountEmail ?? useAccountStore.getState().getAccountById(login)?.email)
+      .toBe(host === 'tab' ? 'b@example.org' : 'a@example.org');
+  } finally {
+    cleanup();
+    useAccountStore.setState({ accounts: before });
+  }
+});
+
 it('moves the authoritative snapshot to a pop-out without resurrecting inline recovery', async () => {
   await replaceWithB(false, true);
   resize(500);

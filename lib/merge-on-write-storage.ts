@@ -12,13 +12,10 @@ import { sameJson } from '@/lib/same-json';
  * last read or wrote them, and stores only the fields it changed.
  *
  * A field counts as changed when its value differs from the one this tab had
- * at its last read or write. `keep` and `claim` override that for one field:
- * `keep` shows a value in this tab without storing it, `claim` stores the
- * tab's value at the next write even when it looks unchanged.
+ * at its last read or write. `claim` stores the tab's value of one field at
+ * the next write even when it looks unchanged.
  */
 export interface MergeOnWriteStorage<S> extends PersistStorage<S> {
-  /** Treats `value` as this tab's unchanged copy of `key`: writes keep the stored one. */
-  keep(key: keyof S & string, value: unknown): void;
   /** Stores this tab's value of `key` at the next write. */
   claim(key: keyof S & string): void;
 }
@@ -39,7 +36,6 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
   // Per stored name: this tab's copy of each field at its last read or write.
   const baselines = new Map<string, Fields>();
   const claimed = new Set<string>();
-  const keptFields = new Map<string, unknown>();
 
   const baselineOf = (name: string) => {
     let baseline = baselines.get(name);
@@ -61,8 +57,6 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
       if (!storage) return;
       const ours = value.state as Fields;
       const baseline = baselineOf(name);
-      for (const [key, kept] of keptFields) baseline[key] = kept;
-      keptFields.clear();
       const stored = readStored<S>(name);
       const theirs = stored && stored.version === value.version ? (stored.state as Fields) : null;
       const next: Fields = { ...(theirs ?? {}) };
@@ -83,13 +77,8 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
       baselines.delete(name);
       browserStorage()?.removeItem(name);
     },
-    keep: (key, value) => {
-      keptFields.set(key, value);
-      claimed.delete(key);
-    },
     claim: (key) => {
       claimed.add(key);
-      keptFields.delete(key);
     },
   };
 }

@@ -37,6 +37,7 @@ const mailboxes = [
 
 const client = {
   getAccountId: () => 'me',
+  getSharedAccounts: () => [{ id: 'team', capabilities: { mail: true } }],
   getAccountInfo: () => ({ isPersonal: false }),
   getPrincipalTypes: async () => ({ team: 'group' }),
   advertisesBulwarkMetadata: () => true,
@@ -44,6 +45,7 @@ const client = {
   getBulwarkMetadata: async () => ({ tags: { tags: { urgent: { label: 'Team urgent', color: 'red' } } } }),
   discoverKeywords: async () => ({ keywords: {}, scanned: 0, total: 0, complete: true }),
   getTagCounts: vi.fn(async () => ({ urgent: { total: 5, unread: 2 } })),
+  migrateKeyword: vi.fn(async () => ({ updated: 1, refused: 0 })),
 };
 
 async function renderSidebar(onTagSelect = vi.fn()) {
@@ -58,6 +60,7 @@ beforeEach(async () => {
   localStorage.setItem('sidebarSharedExpanded', 'true');
   resetSharedTags();
   client.getTagCounts.mockClear();
+  client.migrateKeyword.mockClear();
   useAuthStore.setState({
     client: client as never,
     activeAccountId: 'login-1',
@@ -69,6 +72,7 @@ beforeEach(async () => {
     hideAccountSwitcher: true,
     enableUnifiedMailbox: false,
     showSharedMailAccounts: true,
+    compactSharedMailboxes: false,
     hiddenSharedMailAccounts: {},
     nestedTags: false,
     emailKeywords: [{ id: 'urgent', label: 'My urgent', color: 'blue' }],
@@ -114,5 +118,49 @@ describe('Sidebar shared tags', () => {
 
     const row = screen.getByTestId('compact-shared-mailbox');
     expect(await within(row).findByText('Team urgent')).toBeInTheDocument();
+  });
+
+  it('keeps an open shared tag selected and untouched when renaming or recolouring a personal tag with the same id', async () => {
+    act(() => useEmailStore.getState().selectKeyword('urgent', 'team'));
+    const sharedTags = await renderSidebar();
+
+    // Right-clicking the shared tag does not open the personal tag edit menu.
+    fireEvent.contextMenu(sharedTags.getByText('Team urgent').closest('[data-testid="folder-row"]')!, { clientX: 10, clientY: 10 });
+    expect(screen.queryByTestId('tag-rename')).toBeNull();
+    expect(screen.queryByTestId('tag-color')).toBeNull();
+
+    // Recolouring the personal tag changes only the personal definition.
+    const ownRow = screen.getByText('My urgent').closest('[data-testid="folder-row"]')!;
+    fireEvent.contextMenu(ownRow, { clientX: 10, clientY: 10 });
+    fireEvent.click(screen.getByTestId('tag-color'));
+    fireEvent.click(screen.getByTestId('tag-color-green'));
+    expect(useSettingsStore.getState().emailKeywords.find((k) => k.id === 'urgent')?.color).toBe('green');
+    expect(sharedTags.getByText('Team urgent')).toBeInTheDocument();
+
+    // The same keyword finds the team messages in both views after a personal rename.
+    fireEvent.contextMenu(screen.getByText('My urgent').closest('[data-testid="folder-row"]')!, { clientX: 10, clientY: 10 });
+    fireEvent.click(screen.getByTestId('tag-rename'));
+    const input = screen.getByTestId('tag-name-field').querySelector('input')!;
+    fireEvent.change(input, { target: { value: 'Projects' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await screen.findByText('Projects');
+    expect(useSettingsStore.getState().emailKeywords.find((k) => k.label === 'Projects')?.id).toBe('urgent');
+    expect(client.migrateKeyword).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().selectedKeyword).toBe('urgent');
+    expect(useEmailStore.getState().selectedKeywordAccountId).toBe('team');
+    expect(sharedTags.getByText('Team urgent')).toBeInTheDocument();
+
+    // The open personal view still lists messages tagged in either account.
+    act(() => useEmailStore.getState().selectKeyword('urgent'));
+    fireEvent.contextMenu(screen.getByText('Projects').closest('[data-testid="folder-row"]')!, { clientX: 10, clientY: 10 });
+    fireEvent.click(screen.getByTestId('tag-rename'));
+    const input2 = screen.getByTestId('tag-name-field').querySelector('input')!;
+    fireEvent.change(input2, { target: { value: 'Active' } });
+    fireEvent.keyDown(input2, { key: 'Enter' });
+
+    await screen.findByText('Active');
+    expect(useEmailStore.getState().selectedKeyword).toBe('urgent');
+    expect(useEmailStore.getState().selectedKeywordAccountId).toBeNull();
   });
 });

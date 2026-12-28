@@ -252,4 +252,18 @@ describe('ResizeHandle', () => {
     fireEvent.pointerUp(document, { pointerId: 1 });
     expect(onResize).toHaveBeenCalledWith(1);
   });
+
+  it('leaves pointerdown uncanceled so mousedown closes open menus, while mousedown stops text selection (#2537)', () => {
+    const { getByRole } = render(<ResizeHandle onResize={vi.fn()} />);
+    const handle = getByRole('separator');
+    const pointerDown = new Event('pointerdown', { bubbles: true, cancelable: true });
+    Object.defineProperty(pointerDown, 'button', { value: 0 });
+    Object.defineProperty(pointerDown, 'pointerId', { value: 1 });
+    handle.dispatchEvent(pointerDown);
+    expect(pointerDown.defaultPrevented).toBe(false);
+
+    const mouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    handle.dispatchEvent(mouseDown);
+    expect(mouseDown.defaultPrevented).toBe(true);
+  });
 });

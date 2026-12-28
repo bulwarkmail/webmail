@@ -21,9 +21,9 @@ describe('publicPolicy', () => {
   });
 
   it('keeps the sign-in page\'s theme among the forced ones', () => {
-    const policy = { ...DEFAULT_POLICY, forceEnabledThemes: ['corp', 'other', 'builtin-nord'] };
-    expect(publicPolicy(policy, { id: 'corp' } as SignInTheme).forceEnabledThemes).toEqual(['corp', 'builtin-nord']);
-    expect(publicPolicy(policy, null).forceEnabledThemes).toEqual(['builtin-nord']);
+    const policy = { ...DEFAULT_POLICY, forceEnabledThemes: ['corp', 'other', 'builtin-onyx'] };
+    expect(publicPolicy(policy, { id: 'corp' } as SignInTheme).forceEnabledThemes).toEqual(['corp', 'builtin-onyx']);
+    expect(publicPolicy(policy, null).forceEnabledThemes).toEqual(['builtin-onyx']);
   });
 
   it('passes the lock and yes/no or number values of a setting nobody listed, and no text or list', () => {

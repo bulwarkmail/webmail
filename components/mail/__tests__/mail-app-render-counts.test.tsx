@@ -10,6 +10,7 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import { PushPromptProvider } from '@/components/push-prompt-slot';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // What the mail page costs in commits and component renders on the three
@@ -191,7 +192,11 @@ afterEach(() => {
 async function mountPage() {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const counter = renderCounter();
-  const view = render(<Profiler id="mail" onRender={counter.onRender}><MailApp /></Profiler>);
+  const view = render(
+    <PushPromptProvider>
+      <Profiler id="mail" onRender={counter.onRender}><MailApp /></Profiler>
+    </PushPromptProvider>,
+  );
   counter.attach(view.container);
   await screen.findByText('message list', {}, { timeout: 5000 });
   // Let the mount settle (late effects, the folder list, lazy parts).
@@ -236,6 +241,8 @@ describe('what the mail page draws', () => {
     expect(useEmailStore.getState().selectedMailbox).toBe('trash');
     const cost = counter.since(before);
     report('folder', cost);
+    expect(cost.byName.PushPromptSlot ?? 0).toBe(0);
+    expect(cost.byName.PagePrompt ?? 0).toBe(0);
     expect(cost.commits).toBeLessThanOrEqual(LIMITS.folder.commits);
     expect(cost.renders).toBeLessThanOrEqual(LIMITS.folder.renders);
   });

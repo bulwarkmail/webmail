@@ -24,6 +24,7 @@ export interface MailHistoryInput {
   composerRequestCloseRef: { current: ((afterClose?: () => void) => void) | null };
   conversationThread: ThreadGroup | null;
   cursorOnly: boolean;
+  delayedSendSupported: boolean;
   emails: Email[];
   fetchEmails: (client: IJMAPClient, mailboxId?: string | undefined, opts?: { background?: boolean | undefined; } | undefined) => Promise<void>;
   fetchScheduledEmails: (client: IJMAPClient) => Promise<void>;
@@ -55,7 +56,7 @@ export interface MailHistoryInput {
  * address of the view, and fullscreen reading.
  */
 export function useMailHistory({
-  activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
+  activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, delayedSendSupported, emails,
   fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow, setCursorOnly, settling, mailboxes, selectEmail,
   selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
   composerRequestCloseRef, setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
@@ -69,6 +70,7 @@ export function useMailHistory({
   // every render (and so the popstate listener is never stale).
   const navRestoreStateRef = useRef({
     client,
+    delayedSendSupported,
     emails,
     selectedMailbox,
     keepsRow,
@@ -78,6 +80,7 @@ export function useMailHistory({
     conversationThreadId: null as string | null,
   });
   navRestoreStateRef.current.client = client;
+  navRestoreStateRef.current.delayedSendSupported = delayedSendSupported;
   navRestoreStateRef.current.emails = activeEmails;
   navRestoreStateRef.current.selectedMailbox = selectedMailbox;
   navRestoreStateRef.current.keepsRow = keepsRow;
@@ -132,6 +135,7 @@ export function useMailHistory({
       ? (state.login ?? null) === shownLogin
       : !shownLogin || soleLogin() === shownLogin;
     if (!entryIsShownLogins) return;
+    if (state.fullscreen) setFullscreenReading(true);
 
     // Derive the mobile view from the saved snapshot. The view is a
     // function of which content the user is looking at: an email, a
@@ -144,7 +148,7 @@ export function useMailHistory({
     // Restore mailbox selection. selectMailbox clears the current email,
     // which is fine because we re-apply the saved email below.
     if (state.mailboxId === SCHEDULED_MAILBOX_ID) {
-      if (!ctx.client?.hasDelayedSend()) {
+      if (!ctx.client || !ctx.delayedSendSupported) {
         setScheduledView(false);
         selectEmail(null);
         return;

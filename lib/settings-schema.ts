@@ -509,8 +509,8 @@ export const NOT_YET_SETTINGS: readonly string[] = [
   // Set where it is used: the table's header.
   'tableColumns',
   // Only a theme sets these, and what it lays over the settings (lib/theme-layout.ts).
-  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
-  'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet', 'themeLayerId', 'ownLayout', 'themeOverrides',
+  'cardLines', 'desktopClicks', 'listHeader', 'listHeaderActions', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'railSettingsWithApps', 'iconStyle', 'paneSizes', 'emptyPane', 'attachmentsBelow',
+  'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'composeFullArea', 'composerSendFooter', 'keySet', 'themeLayerId', 'ownLayout', 'themeOverrides',
 ];
 
 /** Line breaks, tabs and other control characters. */

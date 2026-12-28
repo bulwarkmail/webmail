@@ -45,12 +45,21 @@ export async function isLoginRefusal(response: Response): Promise<boolean> {
  * replay - even a /set.
  */
 export function isConcurrentRequestRefusal(status: number, body: string): boolean {
-  if (status !== 400) return false;
+  return limitRefused(status, body) === 'maxConcurrentRequests';
+}
+
+/** The same for an upload, which has a ceiling of its own besides (maxConcurrentUpload). */
+export function isConcurrentUploadRefusal(status: number, body: string): boolean {
+  return ['maxConcurrentRequests', 'maxConcurrentUpload'].includes(limitRefused(status, body) ?? '');
+}
+
+function limitRefused(status: number, body: string): string | null {
+  if (status !== 400) return null;
   try {
     const parsed = JSON.parse(body) as { type?: unknown; limit?: unknown } | null;
-    return parsed?.type === 'urn:ietf:params:jmap:error:limit' && parsed?.limit === 'maxConcurrentRequests';
+    return parsed?.type === 'urn:ietf:params:jmap:error:limit' && typeof parsed.limit === 'string' ? parsed.limit : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

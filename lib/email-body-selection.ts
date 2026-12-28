@@ -1,6 +1,6 @@
 import type { Email, EmailBodyPart } from '@/lib/jmap/types';
 import { allPartsShown } from '@/lib/all-parts-shown';
-import { normalizeCid } from '@/lib/attachment-visibility';
+import { collectReferencedCids, normalizeCid } from '@/lib/attachment-visibility';
 import { bodyPartKind, cidsInHtmlParts, hasSeveralBodyParts, partsInBody, placedPictureCids } from '@/lib/body-parts';
 import { parseHtmlSafely, plainTextToSafeHtml } from '@/lib/email-text';
 import { escapeHtml } from '@/lib/html-escape';
@@ -314,4 +314,14 @@ export function getDraftComposerBody(email: BodySource): { body: string; bodyTex
     bodyText,
     plainTextMode: htmlBody != null ? false : bodyText ? true : undefined,
   };
+}
+
+/**
+ * The Content-IDs the body the reader shows refers to; null while that isn't
+ * known, because the body isn't loaded or is cut off.
+ */
+export function bodyCids(email: BodySource): ReadonlySet<string> | null {
+  const values = Object.values(email.bodyValues ?? {});
+  if (values.length === 0 || values.some((value) => value.isTruncated)) return null;
+  return collectReferencedCids(getRenderableHtmlBody(email));
 }

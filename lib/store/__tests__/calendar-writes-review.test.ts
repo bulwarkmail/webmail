@@ -108,7 +108,7 @@ describe('a queued change nobody can be told of', () => {
     }, 's']] } as unknown as JmapResponse;
   });
   const goOn = (s: CalendarStore, id: number) => s.engine.areaCall('calendar.goOnWithoutTelling', { id });
-  const waiting = (s: CalendarStore) => s.engine.areaCall('calendar.waiting', {}) as Promise<{ id: number; kind: string; title: string | null; telling: { code: string } }[]>;
+  const waiting = (s: CalendarStore) => s.engine.areaCall('calendar.waiting', {}) as Promise<{ id: number; recordId: string; kind: string; title: string | null; telling: { code: string } | null }[]>;
   const sendQuietly = (s: CalendarStore, id: number) => s.engine.areaCall('calendar.sendWithoutTelling', { id });
 
   it('waits with its message while that may pass, and goes out later', async () => {
@@ -129,7 +129,8 @@ describe('a queued change nobody can be told of', () => {
   it('is listed with the reason from the first refusal, until it went out', async () => {
     const s = await synced();
     await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
-    expect(await waiting(s)).toEqual([]);
+    // Not tried yet: said at the event only.
+    expect(await waiting(s)).toMatchObject([{ recordId: 'e1', telling: null }]);
     let reason: Record<string, unknown> | null = { code: 'unreachable' };
     refuse(s, () => reason);
     await flush(s);
@@ -158,6 +159,16 @@ describe('a queued change nobody can be told of', () => {
     await sendQuietly(s, deleted.id);
     await flush(s);
     expect(s.server.events.has('e2')).toBe(false);
+    expect(await waiting(s)).toEqual([]);
+  });
+
+  it('leaves the list when the new event is deleted without telling them', async () => {
+    const s = await synced();
+    const id = (await setEvent(s, { create: { c: NEW }, sendSchedulingMessages: true })).created.c.id as string;
+    refuse(s, () => ({ code: 'unreachable' }));
+    await flush(s);
+    expect(await waiting(s)).toMatchObject([{ recordId: id, telling: { code: 'unreachable' } }]);
+    await setEvent(s, { destroy: [id], sendSchedulingMessages: false });
     expect(await waiting(s)).toEqual([]);
   });
 
@@ -252,6 +263,7 @@ describe('a queued change nobody can be told of', () => {
     expect(kept).toHaveLength(2);
     expect(kept[0].telling).toEqual({ code: 'noAddress', emails: ['Ben'], description: 'nobody can be told' });
     await goOn(s, kept[0].id);
+    expect(await waiting(s)).toEqual([]);
     expect(await getOne(s, 'e1')).toMatchObject({ title: 'Moved', description: 'Bring the plan' });
     await flush(s);
     expect(await conflicts(s)).toEqual([]);

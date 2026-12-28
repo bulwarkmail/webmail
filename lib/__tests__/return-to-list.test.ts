@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { effectiveReturnToList, listBesideReader } from '../return-to-list';
+import { effectiveReturnToList, listBesideReader, returnToListChoice, returnToListChoices } from '../return-to-list';
 
 // "Return to list after…": left alone it follows the layout (next message
 // with the list beside the reader, back to the list elsewhere); set by the
@@ -36,5 +36,20 @@ describe('effectiveReturnToList', () => {
   it('follows an admin preset or lock', () => {
     expect(effectiveReturnToList(untouched, true, true)).toBe(true);
     expect(effectiveReturnToList({ ...untouched, returnToListAfterAction: false }, false, true)).toBe(false);
+  });
+});
+
+describe('returnToListChoice', () => {
+  it('is Automatic while nobody picked anything', () => {
+    expect(returnToListChoice(untouched, false)).toBe('automatic');
+  });
+  it('is the pick once one was made', () => {
+    expect(returnToListChoice(chosen(true), false)).toBe('list');
+    expect(returnToListChoice(chosen(false), false)).toBe('next');
+  });
+  it('is what the admin set, and offers no Automatic then', () => {
+    expect(returnToListChoice({ ...untouched, returnToListAfterAction: false }, true)).toBe('next');
+    expect(returnToListChoices(true)).toEqual(['list', 'next']);
+    expect(returnToListChoices(false)).toEqual(['automatic', 'list', 'next']);
   });
 });

@@ -7,8 +7,9 @@ import type { PublicJmapServerEntry } from '@/lib/admin/jmap-servers';
 import { IS_LITE, IS_LITE_STALWART, LITE_CONFIG_PATH, withLiteBuildId } from '@/lib/lite';
 import { applyLiteConfig, liteStalwartDefaults } from '@/lib/lite-config';
 import { isConfigData } from '@/lib/config-validation';
-import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
+import { setNoThirdPartyTraffic, setCustomFaviconUpstream } from '@/lib/third-party-mode';
 import { setStalwartSpamHeaders, setTrustedAuthservIds } from '@/lib/trusted-authserv';
+import { setServerRefusesHiddenFreeBusy } from '@/lib/jmap/free-busy';
 import { setPluginFrameLabel } from '@/lib/plugin-sandbox/frame-origin';
 import { configureErrorReporting, type ClientSettings } from '@/lib/error-reporting/client';
 
@@ -69,10 +70,14 @@ export interface ConfigData {
   accountManagementLabel: string;
   /** Stay off every built-in outside host (#903; lib/outgoing-hosts.ts). */
   noThirdPartyTraffic: boolean;
+  /** FAVICON_UPSTREAM_URL points at a host the admin configured; the favicon upstream stays on in the mode. */
+  customFaviconUpstream: boolean;
   /** Mail servers whose Authentication-Results count besides the receiving Stalwart's (lib/trusted-authserv.ts). Absent from servers before it existed. */
   trustedAuthservIds?: string[];
   /** Show the spam score from the headers Stalwart writes below its Received line (lib/trusted-authserv.ts). Absent from servers before it existed. */
   stalwartSpamHeaders?: boolean;
+  /** Stalwart refuses free/busy the user may not see, so an empty answer means free (lib/jmap/free-busy.ts). Absent from servers before it existed. */
+  refusesHiddenFreeBusy?: boolean;
   /** Lite only: whether sign-out revokes the refresh token (#1388). The server build decides in its token route. */
   oauthRevokeOnSignOut?: boolean;
   /** Server build only; Lite reads it from policy.json (stores/policy-store.ts). */
@@ -169,8 +174,10 @@ export async function fetchConfig(): Promise<ConfigData> {
     .then((data) => {
       configCache = data;
       setNoThirdPartyTraffic(data.noThirdPartyTraffic === true);
+      setCustomFaviconUpstream(data.customFaviconUpstream === true);
       setTrustedAuthservIds(data.trustedAuthservIds);
       setStalwartSpamHeaders(data.stalwartSpamHeaders);
+      setServerRefusesHiddenFreeBusy(data.refusesHiddenFreeBusy);
       setPluginFrameLabel(IS_LITE ? '' : data.pluginFrameSubdomain ?? '');
       // Lite configures error reporting from policy.json instead.
       if (!IS_LITE) configureErrorReporting(data.errorReporting ?? null);
@@ -248,6 +255,7 @@ function configState(data: ConfigData): AppConfig {
       accountManagementUrl: data.accountManagementUrl,
       accountManagementLabel: data.accountManagementLabel,
       noThirdPartyTraffic: data.noThirdPartyTraffic,
+      customFaviconUpstream: data.customFaviconUpstream === true,
       isLoading: false,
       error: null,
     };
@@ -320,6 +328,7 @@ export function useConfig(): AppConfig {
     accountManagementUrl: configCache?.accountManagementUrl || '',
     accountManagementLabel: configCache?.accountManagementLabel || '',
     noThirdPartyTraffic: configCache?.noThirdPartyTraffic ?? false,
+    customFaviconUpstream: configCache?.customFaviconUpstream === true,
     isLoading: !configCache,
     error: null,
   });

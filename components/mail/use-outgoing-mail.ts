@@ -27,7 +27,11 @@ import { formatRejectedRecipients, SendUnconfirmedError } from "@/lib/jmap/email
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
+import type { QuickReplyExtras } from "@/hooks/use-quick-reply";
+import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureLinksSent } from "@/lib/signature-inline-images";
+import { reportSignatureLinks, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import { checkProtection } from "@/lib/outgoing/data-protection";
+import { isUndoWindow as withinUndoDelay } from "@/lib/held-send";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
@@ -83,7 +87,7 @@ interface OutgoingMailOptions {
   /** Closes the open message and shows the list (the reader's Back). */
   backToList: () => void;
   /** Shows a sent reply at the end of the open conversation until the server has it (mail-p2-1). */
-  echoSentReply: (replied: Email | null | undefined, sent: { emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string }) => void;
+  echoSentReply: (replied: Email | null | undefined, sent: { emailId?: string; scheduledSendAt?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string }) => void;
   dropEcho: (emailId: string | undefined) => void;
 }
 
@@ -103,6 +107,9 @@ export function useOutgoingMail({
   const t = useTranslations();
   const tCommon = useTranslations('common');
   const tComposer = useTranslations('email_composer');
+  useEffect(() => signatureLinksSent.subscribe(urls => {
+    toast.warning(tComposer('signature_images_not_embedded', { count: urls.length }), urls.join('\n'));
+  }), [tComposer]);
   const tViewer = useTranslations('email_viewer');
   const tNotes = useTranslations('offlineConflicts');
   const settleReply = useReplySettlement();
@@ -308,8 +315,7 @@ export function useOutgoingMail({
     // offered once it is too late (undoEndsAt). A message scheduled for later
     // keeps the toast up a short while.
     const shownAt = Date.now();
-    const remainingMs = Date.parse(pending.sendAt) - shownAt;
-    const isUndoWindow = Number.isFinite(remainingMs) && remainingMs <= 120_000;
+    const isUndoWindow = !pending.scheduledByUser && withinUndoDelay(pending.sendAt, shownAt);
     const undoDurationMs = isUndoWindow
       ? Math.max(undoEndsAt(Date.parse(pending.sendAt), shownAt, sendDelaySeconds) - shownAt, 1000)
       : Math.max(sendDelaySeconds, 8) * 1000;
@@ -593,6 +599,7 @@ export function useOutgoingMail({
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
         const replied = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
         echoSentReply(replied, {
+          scheduledSendAt: result.scheduledByUser ? result.sendAt : undefined,
           emailId: result.emailId, to: data.to, cc: data.cc, subject: data.subject, text: data.body,
           fromEmail: data.fromEmail, fromName: data.fromName,
         });
@@ -655,7 +662,7 @@ export function useOutgoingMail({
   // Resolves true once the reply went out (or was scheduled), false when it
   // stopped before sending, so the quick-reply box keeps the text, and nothing
   // when the text goes on in the full composer.
-  const handleQuickReply = async (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }): Promise<boolean | void> => {
+  const handleQuickReply = async (body: string, extra?: QuickReplyExtras): Promise<boolean | void> => {
     if (!client || !selectedEmail) return false;
 
     // The quick reply sends through the active login, from its identities.
@@ -774,6 +781,19 @@ export function useOutgoingMail({
       subject: replySubject,
       inReplyTo: threading?.inReplyTo?.[0],
       composerId: extra?.composerId,
+      // The typed text is escaped, so every image in the HTML body comes from
+      // the signature.
+      embedImages: async (html) => {
+        if (!html.includes(SIGNATURE_EMBED_CLASS)) return html;
+        const embedded = await embedSignatureImages(html, url => fetchSignatureImage(url, extra?.signal), {
+          scope: 'signature', signature: sendingIdentity?.htmlSignature, defer: deferSignatureImages(client), ...signatureImageLimits(client),
+        });
+        if (extra?.signal?.aborted) return null;
+        if (embedded.failed.length > 0 && reportSignatureLinks()) {
+          toast.warning(t('email_composer.signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
+        }
+        return embedded.html;
+      },
       // A plugin that said no told the user; one that crashed didn't.
       onSendCheckStopped: (outcome) => {
         if (outcome === 'failed') toast.error(t('email_composer.send_guard_failed'));
@@ -799,7 +819,8 @@ export function useOutgoingMail({
     const sendDelaySeconds = useSettingsStore.getState().sendDelaySeconds;
     let delayedUntil: string | undefined;
     if (sendDelaySeconds > 0) {
-      if (!client.hasDelayedSend()) {
+      const sendingAccountId = await client.resolveSendAccountId?.(headerFromEmail);
+      if (!client.hasDelayedSend(sendingAccountId)) {
         // As in the composer: only a delay the user picked asks.
         const confirmed = !useSettingsStore.getState().explicitSettings.includes('sendDelaySeconds') || await (async () => {
           if (!isFullCatalogReady()) await waitForFullCatalog();

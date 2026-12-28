@@ -110,15 +110,17 @@ export async function refreshInlineUploads(target: IJMAPClient, inlineImages: In
  */
 export async function adoptEmbeddedImages(target: IJMAPClient, html: string, known: InlineImage[]): Promise<void> {
   if (!html.includes('data-cid')) return;
-  const missing = new Map<string, string>();
+  const missing = new Map<string, { dataUrl: string; name: string | null }>();
   parseHtmlSafely(html).querySelectorAll('img[data-cid]').forEach((img) => {
     const cid = img.getAttribute('data-cid')!;
     const src = img.getAttribute('src') ?? '';
-    if (cid && src !== INLINE_IMAGE_PLACEHOLDER && EMBEDDED_IMAGE.test(src) && !known.some((entry) => entry.cid === cid)) missing.set(cid, src);
+    if (cid && src !== INLINE_IMAGE_PLACEHOLDER && EMBEDDED_IMAGE.test(src) && !known.some((entry) => entry.cid === cid)) {
+      missing.set(cid, { dataUrl: src, name: img.getAttribute('data-inline-name') });
+    }
   });
-  await Promise.all(Array.from(missing, async ([cid, dataUrl]) => {
+  await Promise.all(Array.from(missing, async ([cid, { dataUrl, name }]) => {
     const type = EMBEDDED_IMAGE.exec(dataUrl)![1].toLowerCase();
-    const file = new File([base64ToBytes(dataUrl.slice(dataUrl.indexOf(',') + 1))], `image.${type.slice('image/'.length)}`, { type });
+    const file = new File([base64ToBytes(dataUrl.slice(dataUrl.indexOf(',') + 1))], name || `image.${type.slice('image/'.length)}`, { type });
     const { blobId } = await target.uploadBlob(file);
     known.push({ cid, blobId, type, name: file.name, size: file.size, dataUrl, uploadedAt: Date.now() });
   }));
@@ -144,6 +146,7 @@ export function rewriteInlineImages(html: string, known: InlineImage[]): {
       if (!entry) return;
       img.setAttribute('src', `cid:${cid}`);
       img.removeAttribute('data-cid');
+      img.removeAttribute('data-inline-name');
       used.set(cid, entry);
     });
   }

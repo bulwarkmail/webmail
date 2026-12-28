@@ -36,7 +36,7 @@ describe('generateScript', () => {
     it('keeps the metadata byte-identical when nothing needs escaping', () => {
       const rules = [makeRule({ name: 'Plain / slash and * star' })];
       const json = generateScript(rules).match(/@metadata:begin\n(.*)\n@metadata:end/)![1];
-      expect(json).toBe(JSON.stringify({ version: 1, rules }));
+      expect(json).toBe(JSON.stringify({ version: 1, externalRulesChecked: true, rules }));
     });
   });
 

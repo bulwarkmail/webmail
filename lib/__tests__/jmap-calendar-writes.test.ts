@@ -6,7 +6,7 @@ import { participantLimitOf } from '../calendar-participants';
 import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 import { onNotTold, type TellingReason } from '../jmap/not-told';
 import { INVITATION_UPDATES_CAPABILITY } from '../jmap/core/protocol';
-import type { Calendar } from '../jmap/types';
+import type { Calendar, CalendarEvent } from '../jmap/types';
 
 // Calendar writes the server refuses or filters: scheduling, participants, alerts.
 
@@ -100,6 +100,21 @@ describe('scheduling', () => {
       expect(reasons).toEqual([over]);
     });
 
+    it('sends what a guest wrote with their answer only to a server that keeps it from the other guests', async () => {
+      const guest = { '@type': 'Participant', email: 'ben@example.org', participationStatus: 'accepted', participationComment: 'only for you' };
+      const event = { title: 'Meet', participants: { g: guest }, recurrenceOverrides: { '2027-01-13T10:00:00': { participants: { g: guest }, 'participants/g/participationComment': 'only for you' } } } as unknown as Partial<CalendarEvent>;
+      for (const [capabilities, kept] of [[lists, true], [[], false]] as const) {
+        const { client, sent } = clientOf([...capabilities], { created: { 'new-event': { id: 'n1' }, 'new-0': { id: 'n2' } }, updated: { e1: null } });
+        await client.createCalendarEvent(event, true);
+        await client.updateCalendarEvent('e1', { ...event, 'participants/g/participationComment': 'only for you' } as Partial<CalendarEvent>, true);
+        await client.batchCreateCalendarEvents([event]);
+        const writes = sent.map(({ call: [name, args] }) => [name, JSON.stringify(args)]).filter(([name]) => name === 'CalendarEvent/set');
+        expect(writes).toHaveLength(3);
+        expect(writes.map(([, args]) => args.includes('only for you'))).toEqual([kept, kept, kept]);
+        expect(writes.every(([, args]) => args.includes('accepted'))).toBe(true);
+      }
+    });
+
     it('names the capability in a write exactly when the server lists it', async () => {
       const { client, sent } = clientOf(lists, { destroyed: ['e1'] });
       await client.deleteCalendarEvent('e1', true);
@@ -133,6 +148,59 @@ describe('scheduling', () => {
       const today = clientOf([], {});
       await expect(today.client.takeOverInvitation('P1')).resolves.toBeNull();
       expect(today.sent).toEqual([]);
+    });
+  });
+
+  it('hands on what the server says of a guest\'s answer, and asks only where it is listed', async () => {
+    const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
+    vi.spyOn(client as unknown as { getCalendarsAccountId: () => string }, 'getCalendarsAccountId').mockReturnValue('me');
+    const answers = [{ recurrenceId: null, status: 'accepted', oldStatus: 'needs-action', comment: null, outcome: 'newer' }];
+    const request = vi.spyOn(client as unknown as { request: (c: Call[], using: string[]) => Promise<unknown> }, 'request')
+      .mockImplementation(async ([[method, , id]]) => ({ methodResponses: [[method, { accountId: 'me', outcome: 'newer', ids: ['e1'], guest: { email: 'ben@example.org', name: 'Ben' }, answers }, id]] }));
+    await expect(client.takeOverGuestAnswer('P1')).resolves.toBeNull();
+    expect(request).not.toHaveBeenCalled();
+    Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:calendars': {}, [INVITATION_UPDATES_CAPABILITY]: {} } });
+    await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toEqual({ outcome: 'newer', guest: { email: 'ben@example.org', name: 'Ben' }, answers });
+    expect(request.mock.calls[0][0][0].slice(0, 2)).toEqual(['CalendarEvent/takeOver', { accountId: 'me', blobId: 'P1', onlyCheck: true }]);
+    // With its type, by which a deleted mail is told from a failure.
+    request.mockImplementation(async ([[, , id]]) => ({ methodResponses: [['error', { type: 'blobNotFound', description: 'this mail is no longer there' }, id]] }));
+    await expect(client.takeOverGuestAnswer('P1')).rejects.toMatchObject({ jmapType: 'blobNotFound' });
+  });
+
+  describe('a mail whose file is something else than the mail says', () => {
+    const asked = (result: Record<string, unknown>) => {
+      const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
+      Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:calendars': {}, [INVITATION_UPDATES_CAPABILITY]: {} } });
+      vi.spyOn(client as unknown as { getCalendarsAccountId: () => string }, 'getCalendarsAccountId').mockReturnValue('me');
+      const calls: unknown[] = [];
+      vi.spyOn(client as unknown as { request: (c: Call[], using: string[]) => Promise<unknown> }, 'request').mockImplementation(async ([[method, args, id]]) => {
+        calls.push((args as { onlyCheck?: boolean }).onlyCheck ? 'check' : 'write');
+        return { methodResponses: [[method, { accountId: 'me', ids: ['e1'], ...result }, id]] };
+      });
+      return { client, calls };
+    };
+    const answers = [{ recurrenceId: null, status: 'accepted', oldStatus: null, comment: null, outcome: 'newer' }];
+
+    it('puts no guest\'s answer in place of the organizer\'s version', async () => {
+      const { client, calls } = asked({ outcome: 'newer', guest: null, answers });
+      await expect(client.takeOverInvitation('P1', { onlyCheck: true })).resolves.toBe('notAnUpdate');
+      await expect(client.takeOverInvitation('P1')).resolves.toBe('notAnUpdate');
+      expect(calls).toEqual(['check', 'check']);
+    });
+
+    it('puts no organizer\'s version in place of a guest\'s answer', async () => {
+      const { client, calls } = asked({ outcome: 'newer' });
+      await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toBeNull();
+      await expect(client.takeOverGuestAnswer('P1')).resolves.toBeNull();
+      expect(calls).toEqual(['check', 'check']);
+    });
+
+    it('is written once checked when it is what the mail says', async () => {
+      const update = asked({ outcome: 'newer' });
+      await update.client.takeOverInvitation('P1', { addDays: true });
+      const reply = asked({ outcome: 'newer', guest: null, answers });
+      await reply.client.takeOverGuestAnswer('P1');
+      expect([update.calls, reply.calls]).toEqual([['check', 'write'], ['check', 'write']]);
     });
   });
 

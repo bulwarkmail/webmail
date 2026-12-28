@@ -1128,7 +1128,19 @@
     "newer_confirm": "Het is niet zeker wie dit bericht heeft verstuurd. Je agenda zou de tijd, plaats en tekst eruit overnemen.",
     "day_gone": "Deze dag staat niet meer in je agenda.",
     "other_days_info": "In je agenda staan alleen andere dagen van deze reeks.",
-    "other_day_info": "In je agenda staan alleen andere dagen van deze reeks. Verwijder ze daar om de inhoud van dit bericht toe te voegen."
+    "other_day_info": "In je agenda staan alleen andere dagen van deze reeks. Verwijder ze daar om de inhoud van dit bericht toe te voegen.",
+    "answer_open": "In je agenda staat dit antwoord nog niet.",
+    "answer_current": "Dit antwoord staat in je agenda.",
+    "answer_older": "In je agenda staat een nieuwer antwoord van {name}.",
+    "answer_old_time": "Dit antwoord gaat over een eerder tijdstip van het evenement.",
+    "answer_delegated": "{name} stuurt iemand anders. Je agenda blijft zoals hij is.",
+    "answer_not_invited": "{name} staat niet op de gastenlijst.",
+    "answer_not_from_guest": "Dit antwoord is verstuurd vanaf een ander adres dan dat van de gast.",
+    "answer_not_found": "Dit evenement staat niet in je agenda.",
+    "answer_failed": "Er kon niet worden gecontroleerd of dit antwoord in je agenda staat.",
+    "check_again": "Opnieuw controleren",
+    "answer_confirm": "Het is niet zeker wie dit bericht heeft verstuurd. Je agenda zou dit antwoord overnemen.",
+    "mail_gone": "Dit bericht staat niet meer op de server."
   },
   "reader_actions": {
     "restore": "Terugzetten",
@@ -1257,6 +1269,7 @@
     "received_claim": "Classificatie van de afzender: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Dit antwoord citeert alleen de ondertekende tekst.",
     "minimize": "Minimaliseren",
     "maximize": "Volledig scherm",
     "restore": "Herstellen",
@@ -1357,6 +1370,8 @@
     },
     "upload_cancel": "Upload annuleren",
     "upload_failed": "Uploaden van {filename} mislukt",
+    "signature_images_offline_signed": "Afbeeldingen in de handtekening blijven links in berichten die offline zijn ondertekend of versleuteld.",
+    "signature_images_not_embedded": "{count, plural, one {Een handtekeningafbeelding kon niet worden ingesloten en is als link verzonden} other {# handtekeningafbeeldingen konden niet worden ingesloten en zijn als links verzonden}}",
     "attachment_too_large": "\"{name}\" is groter dan de server toestaat ({max} per bestand)",
     "attachments_total_too_large": "De bijlagen zouden de serverlimiet van {max} per bericht overschrijden",
     "send_failed": "E-mail verzenden mislukt",
@@ -1543,7 +1558,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Te veel uploads. Probeer het over {minutes, plural, one {# minuut} other {# minuten}} opnieuw.",
-    "retry_later": "Te veel uploads. Probeer het later opnieuw."
+    "retry_later": "Te veel uploads. Probeer het later opnieuw.",
+    "server_busy": "De mailserver is bezet. Probeer het zo meteen opnieuw."
   },
   "attachment_rename": {
     "rename": "Naam wijzigen",
@@ -1854,6 +1870,12 @@
       "admin_enforced": "Afgedwongen door beheerder",
       "show_all": "Alle {count} thema's tonen",
       "show_fewer": "Minder tonen",
+      "more": "Meer thema's",
+      "more_browse": "Thema's bekijken",
+      "more_open": "Marktplaats openen",
+      "more_ask": "Vraag je beheerder om er meer toe te voegen",
+      "moved": "{name} staat nu in de add-onmap. Het komt terug zodra je beheerder het toevoegt.",
+      "moved_admin": "{name} staat nu in de add-onmap. Het komt terug zodra je het installeert.",
       "changes": "Wijzigt ook {parts}. Je eigen instellingen komen terug als je een ander thema kiest.",
       "part": {
         "tabs": "tabbladen",
@@ -1864,7 +1886,36 @@
         "writing": "het schrijven",
         "keys": "de sneltoetsen"
       },
-      "changes_much": "Deelt ook het venster, de berichtenlijst en de sneltoetsen anders in. Je eigen instellingen komen terug als je een ander thema kiest."
+      "changes_much": "Deelt ook het venster, de berichtenlijst en de sneltoetsen anders in. Je eigen instellingen komen terug als je een ander thema kiest.",
+      "custom_tokens": {
+        "title": "Kleuren aanpassen",
+        "description": "Overschrijf afzonderlijke kleurwaarden voor het actieve thema.",
+        "reset_all": "Alles herstellen",
+        "reset_one": "Kleur herstellen",
+        "reset_variant": "{mode}-kleuren herstellen",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Oppervlakken",
+          "text": "Tekst",
+          "status": "Randen en status"
+        },
+        "tokens": {
+          "primary": "Hoofdaccent",
+          "selection": "Selectie",
+          "unread": "Ongelezen-indicator",
+          "background": "Achtergrond",
+          "sidebar": "Zijbalk",
+          "card": "Kaarten en menu’s",
+          "foreground": "Hoofdtekst",
+          "muted_foreground": "Secundaire tekst",
+          "border": "Randen",
+          "input": "Veldranden",
+          "destructive": "Fout",
+          "success": "Geslaagd",
+          "warning": "Waarschuwing",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2321,6 +2372,16 @@
         "delay_5s": "Na 5 seconden",
         "never": "Nooit"
       },
+      "return_to_list_after_action": {
+        "label": "Terug naar lijst na verwijderen, archiveren, verplaatsen of markeren als ongelezen"
+      },
+      "after_action": {
+        "label": "Na verwijderen, archiveren, verplaatsen of markeren als ongelezen",
+        "automatic": "Automatisch",
+        "automatic_description": "Volgende bericht wanneer de lijst zichtbaar blijft, anders terug naar de lijst.",
+        "list": "Terug naar de lijst",
+        "next": "Volgende bericht openen"
+      },
       "delete_action": {
         "label": "Verwijderactie",
         "description": "Wat er gebeurt wanneer je een e-mail verwijdert",
@@ -2610,10 +2671,6 @@
         "description": "Wat dubbelklikken op een bericht in de lijst doet.",
         "reading_pane": "Openen in het leesvenster",
         "new_window": "Openen in een nieuw venster"
-      },
-      "return_to_list_after_action": {
-        "label": "Terug naar lijst na verwijderen, archiveren, verplaatsen of markeren als ongelezen",
-        "description": "Na het verwijderen, archiveren, verplaatsen, als spam melden of als ongelezen markeren van het geopende bericht terugkeren naar de berichtenlijst in plaats van het volgende bericht te openen."
       },
       "swipe_right_action": {
         "label": "Actie bij naar rechts vegen (mobiel)",
@@ -3085,7 +3142,6 @@
       "error_create": "Map maken mislukt",
       "error_rename": "Map hernoemen mislukt",
       "error_delete": "Map verwijderen mislukt",
-      "error_delete_has_children": "Map kan niet worden verwijderd: deze bevat nog submappen. Verwijder of verplaats deze eerst.",
       "error_delete_has_email": "Map kan niet worden verwijderd: deze bevat nog e-mails. Verplaats of verwijder deze eerst.",
       "error_role": "Maprol bijwerken mislukt",
       "hide_unsubscribed": {
@@ -3282,6 +3338,7 @@
       "title": "E-mailfilters",
       "description": "Maak regels om inkomende e-mails automatisch te sorteren, labelen en beheren",
       "add_rule": "Regel toevoegen",
+      "account_hint": "Regels gelden alleen voor e-mail die in het geselecteerde account binnenkomt.",
       "no_rules": "Geen filterregels",
       "vacation_active": "Afwezigheidsantwoord is actief",
       "vacation_active_description": "Automatisch antwoord is ingeschakeld voor inkomende berichten",
@@ -3397,6 +3454,7 @@
         "validate": "Valideren",
         "cancel": "Annuleren",
         "save": "Opslaan",
+        "reply_off": "Zolang dit script actief is, wordt je automatische antwoord niet verzonden.",
         "overwrite_title": "Je visuele regels vervangen?",
         "overwrite_message": "Dit script bevat de regels die je in de visuele editor hebt gemaakt niet meer. Opslaan vervangt ze, en dit kan niet ongedaan worden gemaakt.",
         "show_current": "Huidig script tonen",
@@ -3407,6 +3465,11 @@
       "script_rule": "Als script geschreven",
       "made_elsewhere": "Gemaakt in een andere app",
       "show_script": "Script tonen",
+      "scripts_off": "Er is geen filterscript actief",
+      "scripts_off_where": "Kies er een onder Instellingen > Filters.",
+      "scripts_off_pick": "Kies een filterscript",
+      "switch_on": "Inschakelen",
+      "reset_reply_off": "Hiermee schakel je ook je automatische antwoord uit.",
       "script_mode_title": "Je filters zijn een script",
       "managed_by_tooltip": "Beheerd door {source}. Bewerk het in die app of gebruik de ruwe Sieve-editor.",
       "server_rules": "Serverregels",
@@ -4428,7 +4491,6 @@
     "toast_error_empty_all_partial": "Prullenbak geleegd, maar sommige accounts zijn mislukt",
     "toast_error_empty_all": "Prullenbak legen mislukt",
     "delete_confirm_title": "Map verwijderen",
-    "delete_confirm_message": "Map \"{name}\" definitief verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "prompt_new_folder": "Voer een naam in voor de nieuwe map.",
     "toast_marked_read_count": "{count, plural, one {1 bericht} other {# berichten}} gemarkeerd als gelezen",
     "toast_already_read": "Geen ongelezen berichten",
@@ -4441,9 +4503,20 @@
     "toast_error_create": "Map aanmaken mislukt",
     "toast_error_rename": "Map hernoemen mislukt",
     "toast_error_delete": "Map verwijderen mislukt",
-    "toast_error_delete_has_children": "Map bevat submappen. Verwijder deze eerst.",
-    "delete_with_contents_message": "De map \"{name}\" bevat nog {count, plural, one {1 bericht} other {# berichten}}. De map en al haar berichten verwijderen? Dit kan niet ongedaan worden gemaakt.",
-    "delete_with_contents_confirm": "Map en berichten verwijderen",
+    "trash_tree": "‘{name}’ ({contents}) naar de prullenbak verplaatsen?",
+    "delete_tree_forever": "‘{name}’ ({contents}) definitief verwijderen?",
+    "trash_tree_rules": "‘{name}’ ({contents}) naar de prullenbak verplaatsen en {ruleCount, plural, =1 {de filterregel} other {de filterregels}} {rules} uitschakelen?",
+    "disable_rules": "{ruleCount, plural, =1 {De filterregel} other {De filterregels}} {rules} {ruleCount, plural, =1 {wordt} other {worden}} uitgeschakeld.",
+    "readonly_rules": "{ruleCount, plural, =1 {De filterregel} other {De filterregels}} {rules} {ruleCount, plural, =1 {blijft} other {blijven}} actief.",
+    "filters_unavailable": "De filters kunnen hier niet worden gecontroleerd.",
+    "empty_tree": "{folders} en {messages} definitief verwijderen uit de prullenbak?",
+    "quoted": "‘{name}’",
+    "folder_count": "{count, plural, one {# map} other {# mappen}}",
+    "tree_changed": "De inhoud van de map is gewijzigd. Controleer die en probeer het opnieuw.",
+    "move_unknown": "De verplaatsing kon niet worden bevestigd. Controleer de prullenbak.",
+    "delete_incomplete": "Verwijderen is niet voltooid. Controleer de resterende mappen.",
+    "filters_off": "Sommige filters staan mogelijk nog uit. Controleer de filters.",
+    "folder_restored": "Map hersteld. Controleer welke filterregels nog uitstaan.",
     "placeholder_folder_name": "Mapnaam",
     "create": "Aanmaken",
     "rename_confirm": "Hernoemen",
@@ -4559,8 +4632,7 @@
     "collapse_named": "Gesprek inklappen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# ouder bericht tonen} other {# oudere berichten tonen}}",
-    "return_to_list_follows_layout": "Zolang je het niet wijzigt, volgt dit de indeling: uit als de lijst en het bericht naast elkaar staan, anders aan."
+    "show_older": "{count, plural, one {# ouder bericht tonen} other {# oudere berichten tonen}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Toont de accountwisselaar boven de mappen. Zet dit uit om van account te wisselen met je avatar in de navigatiebalk."
@@ -5035,6 +5107,8 @@
       "save_failed": "Kon groep niet opslaan",
       "created": "Groep aangemaakt",
       "updated": "Groep bijgewerkt",
+      "deleted": "Groep verwijderd",
+      "exported": "Groep geëxporteerd",
       "members_label": "Leden",
       "search_members": "Contacten zoeken om toe te voegen...",
       "no_members": "Geen leden in deze groep",
@@ -5534,6 +5608,8 @@
       "refused": "De mailserver heeft {names} geweigerd.",
       "unknownSender": "De agendaserver heeft niet aangegeven of die zelf uitnodigingen verstuurt, dus zijn er geen verstuurd.",
       "uncertain": "Het is niet zeker dat het bericht is aangekomen bij {names}.",
+      "not_yet": "De anderen weten nog niets van deze wijziging. Ze krijgen bericht zodra die kan worden verstuurd.",
+      "not_yet_organizer": "De organisator weet nog niets van deze wijziging. Die krijgt bericht zodra de wijziging kan worden verstuurd.",
       "uncertain_wait": "Wacht 15 minuten voordat je het opnieuw verstuurt.",
       "notInvited": "Van hieruit niet uitgenodigd en dus geen annulering: {names}.",
       "noAddress": "Er is geen geldig e-mailadres voor {names}.",
@@ -5972,6 +6048,7 @@
     "suggestions_to": "E-mails aan {address} zoeken",
     "suggestions_remove_recent": "Verwijderen uit recente zoekopdrachten",
     "has_words": "Bevat de woorden",
+    "message_body": "Berichttekst",
     "size": "Grootte",
     "date_within": "Datum",
     "search_in": "Zoeken in",
@@ -6523,7 +6600,10 @@
     "updated": "{name} heeft \"{title}\" bijgewerkt",
     "cancelled": "{name} heeft \"{title}\" geannuleerd",
     "untitled": "Afspraak zonder titel",
-    "summary": "Wijzigingen in afspraken waaraan je deelneemt: {count}"
+    "summary": "Wijzigingen in afspraken waaraan je deelneemt: {count}",
+    "added": "{name} heeft \"{title}\" toegevoegd",
+    "calendar_of": "Agenda: {owner}",
+    "shared_summary": "Wijzigingen in agenda's die met je zijn gedeeld: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} tot {end} geselecteerd.",
@@ -6574,6 +6654,11 @@
     "read_failed": "Kon het bericht niet lezen. Probeer het opnieuw.",
     "images_dropped": "{count, plural, one {Eén afbeelding kon niet worden geladen en is weggelaten.} other {# afbeeldingen konden niet worden geladen en zijn weggelaten.}}",
     "too_large_to_sync": "Dit sjabloon is groter dan de 8 KB die de server per sjabloon bewaart en blijft daarom alleen in deze browser."
+  },
+  "color_picker": {
+    "hue": "Kleurtoon",
+    "saturation": "Verzadiging",
+    "brightness": "Helderheid"
   },
   "flag_colors": {
     "menu": "Sterkleur",
@@ -8317,6 +8402,22 @@
       "saved": "Uw naam is opgeslagen.",
       "error": "Uw naam kon niet worden opgeslagen. Probeer het opnieuw."
     },
+    "your_picture": {
+      "label": "Uw foto",
+      "description": "Wordt opgeslagen op uw contactkaart.",
+      "change": "Wijzigen",
+      "remove": "Verwijderen",
+      "saved": "Uw foto is opgeslagen.",
+      "removed": "Uw foto is verwijderd.",
+      "save_error": "Uw foto kon niet worden opgeslagen. Probeer het opnieuw.",
+      "remove_error": "Uw foto kon niet worden verwijderd. Probeer het opnieuw.",
+      "not_writable": "Geen beschrijfbaar persoonlijk adresboek.",
+      "offline": "Niet beschikbaar zonder verbinding.",
+      "load_failed": "Contacten konden niet worden geladen.",
+      "loading": "Contacten laden…",
+      "change_aria": "Afbeelding wijzigen",
+      "remove_aria": "Afbeelding verwijderen"
+    },
     "addresses": {
       "description": "De adressen waarvanaf u kunt verzenden, elk met een eigen naam en handtekening.",
       "title": "Adressen en handtekeningen",
@@ -8351,12 +8452,15 @@
       "use_label": "Handtekening",
       "own": "Eigen handtekening",
       "same_as": "Dezelfde als {address}",
-      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar."
+      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar.",
+      "embed_images_label": "Afbeeldingen insluiten in verzonden berichten",
+      "embed_images_hint": "De https-afbeeldingen van de handtekening worden gedownload en bij elk bericht uit de webmail gevoegd, zodat ze ook zichtbaar zijn als de ontvanger externe inhoud blokkeert."
     },
     "search": {
       "addresses": "identiteit identiteiten alias afzender afzenderadres van-adres identity sender",
       "signatures": "handtekening e-mailhandtekening voettekst identiteit afzender van-adres signature",
-      "your_name": "weergavenaam volledige naam afzendernaam display name"
+      "your_name": "weergavenaam volledige naam afzendernaam display name",
+      "your_picture": "avatar foto afbeelding profielfoto portret"
     }
   },
   "desktop_sign_in": {
@@ -10052,6 +10156,8 @@
       "availability_description": "{kind, select, theme {Of gebruikers dit thema krijgen en of ze het kunnen uitzetten.} other {Of gebruikers deze plug-in krijgen en of ze hem kunnen uitzetten.}}",
       "for_users": "Voor gebruikers",
       "plugin_off": "De plug-in staat uit voor iedereen. Zet hem eerst bovenaan deze pagina aan.",
+      "held_back": "Tegengehouden",
+      "held_back_description": "Niemand heeft hem nu: deze plug-in maakt verbinding met externe diensten, en \"Geen verkeer naar derden\" staat aan (Gebruikers > Beveiliging).",
       "theme_always_on": "Altijd aan voor iedereen",
       "theme_always_on_description": "Gebruikers kunnen het niet uitschakelen. Als je dit aanzet, wordt het thema ook ingeschakeld.",
       "source": "Herkomst",
@@ -11345,7 +11451,7 @@
         "builtin_connector_in_mode": "Het capabilities-eindpunt dat de connector bevraagt, antwoordt met 404.",
         "builtin_favicons_used_by": "Afzenderpictogrammen naast berichten, opgehaald door {path}.",
         "builtin_sender_icons_off": "Gebruikers kunnen afzenderpictogrammen uitzetten in Instellingen > Berichtenlijst.",
-        "builtin_favicons_in_mode": "Avatars tonen initialen; {path} antwoordt met 403 vóór elk verzoek.",
+        "builtin_favicons_in_mode": "Uit, tenzij {variable} naar een andere host wijst.",
         "builtin_bimi_host": "'<'afzenderdomein'>' (BIMI)",
         "builtin_bimi_used_by": "Merklogo's (BIMI) voor berichten die DMARC doorstaan, opgezocht door {path}: TXT-records bij het domein van de afzender, daarna het logo, het merkcertificaat en de CRL die ze noemen.",
         "builtin_bimi_in_mode": "Avatars tonen geen merklogo's; {path} antwoordt met 403 vóór elke opzoeking.",
@@ -11373,6 +11479,7 @@
         "kind_sidebar_app": "Zijbalk-app",
         "kind_wopi": "Documenteditor (WOPI)",
         "kind_libretranslate": "Vertaling (LibreTranslate)",
+        "kind_sender_icons": "Afzenderpictogrammen",
         "kind_error_reporting": "Foutrapportage",
         "kind_tracing": "Tracing (OTLP)",
         "kind_branding": "Huisstijlafbeelding",

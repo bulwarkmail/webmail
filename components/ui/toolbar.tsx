@@ -96,6 +96,7 @@ export const ToolbarSearch = React.forwardRef<HTMLInputElement, ToolbarSearchPro
             {showKey && (
               <kbd
                 aria-hidden="true"
+                data-search-shortcut=""
                 className="pointer-events-none mx-1 rounded border border-border px-1.5 font-sans text-2xs leading-4 text-muted-foreground group-focus-within/search:invisible"
               >
                 {shortcut}

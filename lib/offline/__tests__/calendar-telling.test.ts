@@ -33,7 +33,7 @@ afterEach(() => {
   stop();
   stop = () => {};
   setStoreBackend(null);
-  useOfflineStore.setState({ enabled: [], areaConflicts: [], waitingChanges: [] });
+  useOfflineStore.setState({ enabled: [], areaConflicts: [], waitingChanges: [], untoldEvents: {} });
 });
 
 describe('a calendar change made offline', () => {
@@ -50,12 +50,14 @@ describe('a calendar change made offline', () => {
   it('that waits is shown apart from those that were given up', async () => {
     const telling = { code: 'unreachable', description: 'no mail server' };
     area.mockImplementation(async (_account, name) => (name === 'calendar.waiting'
-      ? [{ id: 3, kind: 'destroy', title: 'Planning', createdAt: 5, telling }]
+      ? [{ id: 3, recordId: 'e1', kind: 'destroy', title: 'Planning', createdAt: 5, telling }, { id: 4, recordId: 'e2', kind: 'update', title: 'Lunch', createdAt: 6, telling: null }]
       : name === 'outbox.read' ? { patches: 0, entries: [], conflicts: [] } : undefined));
     await refreshQueueState();
     expect(useOfflineStore.getState()).toMatchObject({
       areaConflicts: [],
       waitingChanges: [{ area: 'calendar', account: 'acc', id: 3, title: 'Planning', destroy: true, telling, waiting: true }],
+      // One not tried yet has no reason to list, but the others don't know of it either.
+      untoldEvents: { acc: ['e1', 'e2'] },
     });
   });
 

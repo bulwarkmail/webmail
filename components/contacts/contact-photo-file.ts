@@ -1,5 +1,6 @@
 // A picked photo, scaled down to fit the card and stored as a JPEG data: URI.
 
+export const MAX_CONTACT_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_PHOTO_DIM = 512;
 const PHOTO_QUALITY = 0.85;
 

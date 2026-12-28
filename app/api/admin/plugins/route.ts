@@ -10,6 +10,8 @@ import {
   type ServerPlugin,
 } from '@/lib/admin/plugin-registry';
 import { listDevPlugins } from '@/lib/admin/plugin-dev';
+import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
+import { pluginAllowedInMode } from '@/lib/outgoing-hosts';
 import { invalidateFrameOriginsCache } from '@/lib/admin/csp-frame-origins';
 import { cleanUpDeletedPlugin } from '@/lib/admin/extension-cleanup';
 import { getPluginConfig, sealPluginSecrets } from '@/lib/admin/plugin-config';
@@ -26,15 +28,20 @@ import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
 /**
  * GET /api/admin/plugins - List all admin-managed plugins
+ *
+ * `heldBack` marks one that reaches outside hosts while the no-third-party
+ * mode is on: no browser gets it then (lib/admin/listed-plugins.ts), also
+ * when it is turned on here.
  */
 export async function GET(request: NextRequest) {
   try {
     const result = await requireAdminAuth(request);
     if ('error' in result) return result.error;
 
-    const [registry, devEntries] = await Promise.all([
+    const [registry, devEntries, noThirdParty] = await Promise.all([
       getPluginRegistry(),
       listDevPlugins(),
+      isNoThirdPartyTrafficOn(),
     ]);
 
     // Dev plugins win on id collision so admins see what users actually load.
@@ -49,7 +56,7 @@ export async function GET(request: NextRequest) {
           ...keptVersions(await listHistory('plugin', p.id).catch(() => [])),
         })))),
     ];
-    return NextResponse.json(merged, {
+    return NextResponse.json(merged.map(p => (noThirdParty && !pluginAllowedInMode(p) ? { ...p, heldBack: true } : p)), {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {

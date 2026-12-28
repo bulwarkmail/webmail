@@ -59,3 +59,12 @@ describe('toasts and a composer at the bottom', () => {
     expect(placed).toEqual({ bottom: 768 - 708 + TOAST_GAP, end: TOAST_EDGE });
   });
 });
+
+it('keeps the bottom items of an open event menu reachable', () => {
+  const stack = dockedComposer(300);
+  const menu = document.body.appendChild(document.createElement('div'));
+  menu.setAttribute('role', 'menu');
+  place(menu, { top: 320, bottom: 740, left: 1020, right: 1320 });
+  const { bottom, end } = computeToastPlacement(stack, { phone: false, rtl: false });
+  expect(1366 - end! <= 1020 || 768 - bottom <= 320).toBe(true);
+});

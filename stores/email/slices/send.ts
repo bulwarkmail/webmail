@@ -1,8 +1,13 @@
+import { undoDelaySeconds } from "@/lib/outgoing/undo-delay";
 import { SendUnconfirmedError } from "@/lib/jmap/email-submission";
 import { countsWithEarlierHold, type HeldSendCounts } from "@/lib/held-send";
 import { useAuthStore } from "@/stores/auth-store";
 import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+
+function scheduledByUser(delayedUntil: string | undefined) {
+  return !!delayedUntil && undoDelaySeconds(delayedUntil) === undefined;
+}
 
 export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'sendEmail' | 'sendRawEmail'> {
   return {
@@ -42,6 +47,7 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
                 : {}),
             }
           : options;
+        const picked = scheduledByUser(delayedUntil);
         const result = await client.sendEmail(to, subject, body, cc, bcc, identityId, fromEmail, draftId, fromName, htmlBody, sendAttachments, inReplyTo, references, delayedUntil, envelopeMailFrom, sendOptions);
         // Each send leaves a submission record; sweep the ones that can go
         // (throttled per account by the client).
@@ -59,16 +65,16 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
                 emailId: result.emailId,
                 identityId,
                 sendAt: result.sendAt,
+                ...(picked ? { scheduledByUser: true } : { countsBefore }),
                 isSmime: false,
                 submissionAccountId: result.submissionAccountId,
                 // Cross-account send: undo/send-now must talk to the account that
                 // holds the submission, not the active one (#461).
                 localAccountId: options?.localAccountId,
-                countsBefore,
               }
             : get().pendingUndoSend,
         });
-        return result;
+        return picked && result.scheduled ? { ...result, scheduledByUser: true } : result;
       } catch (error) {
         // The network went away before anything was handed to the server
         // (the client says so: SendNotStartedError): keep it. Any other
@@ -96,6 +102,7 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
         if (!sentMailbox) throw new Error('No sent mailbox found');
         const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
+        const picked = scheduledByUser(delayedUntil);
         const result = await client.sendRawEmail(rawMimeBlob, identityId, sentMailbox.id, draftsMailbox?.id, delayedUntil, envelopeRecipients, undefined, options?.submission);
         void client.pruneEmailSubmissions();
         set({
@@ -105,13 +112,14 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
                 emailId: result.emailId,
                 identityId,
                 sendAt: result.sendAt,
+                ...(picked ? { scheduledByUser: true } : {}),
                 isSmime: true,
                 submissionAccountId: result.submissionAccountId,
                 localAccountId: options?.localAccountId,
               }
             : get().pendingUndoSend,
         });
-        return result;
+        return picked && result.scheduled ? { ...result, scheduledByUser: true } : result;
       } catch (error) {
         if (error instanceof SendUnconfirmedError) throw error;
         set({

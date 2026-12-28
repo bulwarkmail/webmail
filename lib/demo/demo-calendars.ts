@@ -175,6 +175,10 @@ export class DemoCalendars extends DemoDomain {
     return null;
   }
 
+  async takeOverGuestAnswer(): Promise<null> {
+    return null;
+  }
+
   // ── Calendar Tasks ────────────────────────────────────────────
 
   async getCalendarTasks(calendarIds?: string[]): Promise<CalendarTask[]> {

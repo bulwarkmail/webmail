@@ -89,6 +89,7 @@ export async function doCalendarRespond(emailIdArg: unknown, statusArg: unknown)
   const blobId = findCalendarAttachment(email)?.blobId;
   if (existing && blobId && parsedEvent.uid) {
     const update = await checkInvitationUpdate(client, blobId);
+    if (update === 'gone') throw new Error(`${method}: no message with id "${emailId}"`);
     if (update === 'failed') throw new Error(`${method}: the server did not say whether the invitation is newer than the event in the calendar; try again`);
     // As in the reader, where the user is asked when nothing confirms the sender.
     const takesOver = update === 'newer' || update === 'otherDays';

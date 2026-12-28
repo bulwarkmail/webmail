@@ -1,12 +1,14 @@
 "use client";
 
-import { memo, useState, useEffect, useMemo, useCallback } from "react";
+import { memo, useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import {
   ChevronDown,
   Tag,
 } from "@/components/icons";
+import { InlineNameField } from "@/components/ui/inline-name-field";
+import { sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
 import { cn } from "@/lib/cn";
 import {
   buildKeywordTree,
@@ -60,6 +62,15 @@ function sameTagItemProps(a: TagItemProps, b: TagItemProps): boolean {
 const sameSelection = (a: TagItemProps, b: TagItemProps) =>
   selectionWithin(a.node, a.selectedKeyword) === selectionWithin(b.node, b.selectedKeyword);
 
+export interface TagRenameHandlers {
+  tagId: string;
+  label: string;
+  placeholder: string;
+  validate: (name: string) => string | null;
+  onSave: (name: string) => Promise<{ error: string | null; nextId: string }>;
+  onClose: () => void;
+}
+
 interface TagItemProps {
   node: KeywordNode;
   selectedKeyword: string | null;
@@ -71,6 +82,8 @@ interface TagItemProps {
   colorful: boolean;
   /** The menu of a tag of the user's own; the tags of a shared account have none. */
   onContextMenu?: (event: React.MouseEvent, tagId: string) => void;
+  /** Inline rename state when a tag is being renamed from its context menu. */
+  rename?: TagRenameHandlers;
 }
 
 export const TagItem = memo(TagItemRow, sameTagItemProps);
@@ -85,8 +98,11 @@ function TagItemRow({
   tagCounts,
   colorful,
   onContextMenu,
+  rename,
 }: TagItemProps) {
   const t = useTranslations('notifications');
+  const focusIdRef = useRef(node.id);
+  focusIdRef.current = node.id;
   const { tagNameCandidates, tagColor } = useKeywordFormat();
   const palette = tagColor(node.id);
   const hasChildren = node.children.length > 0;
@@ -121,29 +137,54 @@ function TagItemRow({
   const tagIcon = colorful ? (
     <Tag className={cn("w-4 h-4 flex-shrink-0", palette.icon)} fill="currentColor" />
   ) : (
-    <span className={cn("w-3 h-3 rounded-full", palette.dot)} />
+    <span className={cn("block w-3 h-3 rounded-full", palette.dot)} />
   );
+
+  const isRenaming = rename?.tagId === node.id && !isCollapsed;
 
   return (
     <>
-      <SidebarRow
-        icon={tagIcon}
-        label={label}
-        labelCandidates={labelCandidates}
-        depth={node.depth}
-        isSelected={isSelected}
-        unread={tagCounts[node.id]?.unread ?? 0}
-        total={tagCounts[node.id]?.total ?? 0}
-        onClick={() => onTagSelect?.(isSelected ? null : node.id)}
-        hasChildren={hasChildren}
-        isExpanded={isExpanded}
-        onExpandToggle={() => onToggleExpand(node.id)}
-        isCollapsed={isCollapsed}
-        dropHandlers={globalDragging ? (dropHandlers as Record<string, unknown>) : undefined}
-        isValidDropTarget={isValidDropTarget}
-        railKey={`tag:${node.id}`}
-        onContextMenu={onContextMenu ? (e) => onContextMenu(e, node.id) : undefined}
-      />
+      {isRenaming && rename ? (
+        <InlineNameField
+          label={rename.label}
+          placeholder={rename.placeholder}
+          defaultValue={node.label}
+          validate={rename.validate}
+          onSave={async (name) => {
+            const { error, nextId } = await rename.onSave(name);
+            focusIdRef.current = nextId;
+            return error;
+          }}
+          onClose={rename.onClose}
+          icon={tagIcon}
+          indent={sidebarIconStart(node.depth)}
+          returnFocusTo={() => document.querySelector<HTMLElement>(
+            `[data-tour="keyword-tags"] [data-rail-key="${CSS.escape(`tag:${focusIdRef.current}`)}"] > button`,
+          ) ?? Array.from(document.querySelectorAll<HTMLElement>(
+            `[data-rail-key="${CSS.escape(`tag:${focusIdRef.current}`)}"] > button`,
+          )).find((el) => !el.closest('[data-testid="shared-account-tags"]'))}
+          testId="tag-name-field"
+        />
+      ) : (
+        <SidebarRow
+          icon={tagIcon}
+          label={label}
+          labelCandidates={labelCandidates}
+          depth={node.depth}
+          isSelected={isSelected}
+          unread={tagCounts[node.id]?.unread ?? 0}
+          total={tagCounts[node.id]?.total ?? 0}
+          onClick={() => onTagSelect?.(isSelected ? null : node.id)}
+          hasChildren={hasChildren}
+          isExpanded={isExpanded}
+          onExpandToggle={() => onToggleExpand(node.id)}
+          isCollapsed={isCollapsed}
+          dropHandlers={globalDragging ? (dropHandlers as Record<string, unknown>) : undefined}
+          isValidDropTarget={isValidDropTarget}
+          railKey={`tag:${node.id}`}
+          onContextMenu={onContextMenu ? (e) => onContextMenu(e, node.id) : undefined}
+        />
+      )}
 
       {hasChildren && isExpanded && !isCollapsed && node.children.map((child) => (
         <TagItem
@@ -157,6 +198,7 @@ function TagItemRow({
           tagCounts={tagCounts}
           colorful={colorful}
           onContextMenu={onContextMenu}
+          rename={rename}
         />
       ))}
     </>

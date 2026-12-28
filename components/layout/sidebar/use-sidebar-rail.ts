@@ -4,7 +4,7 @@ import { useDeviceDetection } from "@/hooks/use-media-query";
 import { useUIStore, sidebarFolded } from "@/stores/ui-store";
 import { useShallow } from "zustand/react/shallow";
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from "react";
-import { useContextMenu } from "@/hooks/use-context-menu";
+import { ignoreNextMenuCloseScroll, useContextMenu } from "@/hooks/use-context-menu";
 import { type MailboxContextTarget } from "@/components/layout/mailbox-context-menu";
 import { hoverOpens } from "@/lib/open-on-hover";
 import { type Mailbox } from "@/lib/jmap/types";
@@ -222,7 +222,11 @@ export function useSidebarRail({ mailboxes, mvShell, onDrawerChange }: SidebarRa
       const item = hovered
         ? Array.from(nav.querySelectorAll<HTMLElement>('[data-rail-key]')).find((el) => el.dataset.railKey === hovered.key)
         : null;
-      nav.scrollTop = item && hovered ? nav.scrollTop + item.getBoundingClientRect().top - hovered.top : 0;
+      const nextTop = item && hovered ? nav.scrollTop + item.getBoundingClientRect().top - hovered.top : 0;
+      if (nav.scrollTop !== nextTop) {
+        ignoreNextMenuCloseScroll(nav);
+        nav.scrollTop = nextTop;
+      }
       return;
     }
     if (railScrollTop.current === null) return;

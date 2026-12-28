@@ -286,19 +286,26 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // Recover deleted items: asked of the server once per account (Enterprise license).
   const recoveryAvailable = useDeletedItemsRecovery().available;
   const tRecover = useTranslations('recover_deleted');
-  // A tab in the URL wins over the persisted one; without it, nothing changes.
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(
-    () => targetFromDeepLink(linkSegments)?.tab ?? readPersistedTab(),
-  );
-  // The section a link or event asked for; scrolled to once the page shows it.
-  const [pendingSection, setPendingSection] = useState<{ tab: SettingsTabId; id: string } | null>(() => {
-    const target = targetFromDeepLink(linkSegments);
-    return target?.section ? { tab: target.tab, id: target.section } : null;
+  // The app lock can remount this route with its original segments after a
+  // page change. Only resume a selection made on that same history entry.
+  const [initialTarget] = useState(() => {
+    if (!isEmbedded && linkSegments && typeof window !== 'undefined') {
+      const page: { from: string; path: string; tab: SettingsTabId } | undefined = window.history.state?.__settingsPage;
+      if (page?.from === JSON.stringify(linkSegments) && page.path === window.location.pathname) {
+        return targetFromDeepLink([page.tab]);
+      }
+    }
+    return targetFromDeepLink(linkSegments);
   });
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(() => initialTarget?.tab ?? readPersistedTab());
+  // The section a link or event asked for; scrolled to once the page shows it.
+  const [pendingSection, setPendingSection] = useState<{ tab: SettingsTabId; id: string } | null>(() =>
+    initialTarget?.section ? { tab: initialTarget.tab, id: initialTarget.section } : null,
+  );
   // On the phone the tab list is a screen of its own: a link or event that
   // names a page opens that page, with the list one Back below it.
   const [mobileShowContent, setMobileShowContent] = useState(
-    () => targetFromDeepLink(linkSegments) !== null || hasOneShotDeepLink(),
+    () => initialTarget !== null || hasOneShotDeepLink(),
   );
   const goTo = useCallback((target: SettingsTarget) => {
     setActiveTab(target.tab);
@@ -354,12 +361,14 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const [pendingHighlight, setPendingHighlight] = useState<{ tab: SettingsTabId; label: string; pluginId?: string; advanced?: boolean } | null>(null);
   const isDesktop = useIsDesktop();
   // Narrowing the window (or turning a tablet) keeps the page that was open
-  // instead of dropping back to the page list.
-  const wasDesktop = useRef(isDesktop);
-  useEffect(() => {
-    if (wasDesktop.current && !isDesktop) setMobileShowContent(true);
-    wasDesktop.current = isDesktop;
-  }, [isDesktop]);
+  // instead of dropping back to the page list. Adjusted during render so the
+  // page stays mounted through the crossing instead of flashing the list for
+  // one frame (which would unmount open dialogs such as the Sieve editor).
+  const [wasDesktop, setWasDesktop] = useState(isDesktop);
+  if (wasDesktop !== isDesktop) {
+    setWasDesktop(isDesktop);
+    if (wasDesktop && !isDesktop) setMobileShowContent(true);
+  }
 
   const messages = useMessages() as Record<string, unknown>;
   const allPlugins = usePluginStore((s) => s.plugins);
@@ -387,6 +396,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const filesAccounts = useAccountStore((s) => s.accounts.length > 1) && isEmbedded;
   const messagePopouts = usePopoutsAvailable('message');
   const calendarShown = (client?.supportsCalendars?.() ?? false) && isFeatureEnabled('calendarEnabled');
+  const contactsShown = (client?.supportsContacts?.() ?? false) && isFeatureEnabled('contactsEnabled');
   const requireTlsOffered = client?.supportsSubmissionExtension?.('REQUIRETLS') ?? false;
   const { tabSearchHaystacks, tabSubResults } = useMemo(() => {
     const haystacks: Partial<Record<Tab, string>> = {};
@@ -411,6 +421,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (entry.when === 'lite') return IS_LITE;
       if (entry.when === 'messagePopouts') return messagePopouts && !desktop;
       if (entry.when === 'calendar') return calendarShown;
+      if (entry.when === 'contacts') return contactsShown;
       if (entry.when === 'requireTls') return requireTlsOffered;
       return true;
     };
@@ -480,7 +491,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       ];
     }
     return { tabSearchHaystacks: haystacks, tabSubResults: subs };
-  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, filesAccounts, messagePopouts, calendarShown, requireTlsOffered, locale]);
+  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, filesAccounts, messagePopouts, calendarShown, contactsShown, requireTlsOffered, locale]);
 
   // The phone's page list keeps its place while a page is open on top of it.
   const mobileListScrollTop = useRef(0);
@@ -555,21 +566,17 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     // The first hydration pass reports a phone layout on every screen.
     if (!isEmbedded && window.matchMedia(atLeast(PHONE_BELOW)).matches) return;
 
-    // A page opened straight from a link has no list below it yet: turn the
-    // entry it arrived on into the list, then push the page on top. Inside
-    // the Pro shell /pro owns the address bar, so its URL stays.
-    if (!isEmbedded) {
-      const listPath = appPath(buildSettingsPath(null));
-      const here = window.location.pathname;
-      if (here !== listPath && here.startsWith(`${listPath}/`)) {
-        window.history.replaceState(window.history.state, '', listPath);
+    // Back should reach the list once, even after repeated breakpoint
+    // crossings. Keep the page URL when narrowing an already open page.
+    if (!window.history.state?.__settingsSubmenu) {
+      const pageUrl = window.location.href;
+      if (!isEmbedded) {
+        const listPath = appPath(buildSettingsPath(null));
+        if (window.location.pathname.startsWith(`${listPath}/`)) {
+          window.history.replaceState(window.history.state, '', listPath);
+        }
       }
-    }
-    // Once per open page: this runs again each time the window crosses the
-    // phone breakpoint, and the entry from the last crossing is still there.
-    // Back leaves that entry, so opening a page afterwards adds a new one.
-    if (!(window.history.state as { __settingsSubmenu?: boolean } | null)?.__settingsSubmenu) {
-      window.history.pushState({ __settingsSubmenu: true }, '');
+      window.history.pushState({ ...window.history.state, __settingsSubmenu: true }, '', pageUrl);
     }
 
     const handlePop = () => {
@@ -652,6 +659,21 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
         ? (isFocusedProTab ? settingsLinkPath : null)
         : proInterfaceActive ? null : settingsLinkPath,
   );
+
+  // Keep the original route alongside the permalink only when the user
+  // has moved away from it. A new link must still open its own section.
+  useEffect(() => {
+    if (isEmbedded || !linkSegments || !isAuthenticated || proInterfaceActive) return;
+    const state = window.history.state;
+    // On desktop the bare route already opens the persisted tab. On a
+    // phone it would show the list, so remember an open submenu there too.
+    const linkedTab = targetFromDeepLink(linkSegments)?.tab;
+    const page = (isDesktop ? linkedTab : mobileShowContent) && activeTab !== linkedTab
+      ? { from: JSON.stringify(linkSegments), path: settingsLinkPath, tab: activeTab }
+      : null;
+    if (!page && !state?.__settingsPage) return;
+    window.history.replaceState({ ...state, __settingsPage: page }, '');
+  }, [activeTab, isAuthenticated, isDesktop, isEmbedded, linkSegments, mobileShowContent, proInterfaceActive, settingsLinkPath]);
 
   const searchFieldRef = useRef<HTMLInputElement>(null);
   usePageSearchKeys(searchFieldRef, isAuthenticated && (!isEmbedded || isFocusedProTab));
@@ -1046,103 +1068,33 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     </>
   );
 
-  // Mobile layout
-  if (!isDesktop) {
-    const phoneFooter = (
-      <>
-        {!isEmbedded && (
-          <NavigationRail
-            orientation="horizontal"
-            onManageApps={handleManageApps}
-            onInlineApp={handleInlineApp}
-            onCloseInlineApp={closeInlineApp}
-            activeAppId={inlineApp?.id ?? null}
-          />
-        )}
-        <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
-      </>
-    );
-    if (mobileShowContent) {
-      return (
-        <div className={cn("flex flex-col bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
-          <AppTopBannerSlot />
-          <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
-            <IconButton label={t('back_to_settings')} size="icon-lg" onClick={() => window.history.back()}>
-              <ArrowLeft />
-            </IconButton>
-            <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{activeTabLabel}</h1>
-            <PhoneHeaderActions />
-          </div>
+  // One tree for phone content and desktop so narrowing/widening across the
+  // phone breakpoint keeps the open page (and any open dialog or unsaved text)
+  // mounted at the same position in the tree.
+  const showMobileList = !isDesktop && !mobileShowContent;
 
-          {/* A key per page: a page opens at its top, not at the scroll offset of the one before. */}
-          <AppMain key={effectiveActiveTab} embedded={isEmbedded} label={activeTabLabel} className="relative flex-1 overflow-y-auto p-4">
-            {renderTabContent()}
-          </AppMain>
-
-          {phoneFooter}
-        </div>
-      );
-    }
-
-    return (
-      <div className={cn("flex flex-col bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
-        <AppTopBannerSlot />
-        <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
-          {!isEmbedded && (
-            <IconButton label={t('back_to_mail')} size="icon-lg" onClick={() => router.push('/')}>
-              <ArrowLeft />
-            </IconButton>
-          )}
-          <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{t('title')}</h1>
-          <PhoneHeaderActions />
-        </div>
-
-        <AppMain
-          key="settings-page-list"
-          ref={attachMobileList}
-          onScroll={(e) => { mobileListScrollTop.current = e.currentTarget.scrollTop; }}
-          embedded={isEmbedded}
-          label={t('title')}
-          className="relative flex-1 overflow-y-auto"
-          data-tour="settings-tabs"
-        >
-          <div className="px-2 pt-2 pb-1">
-            {searchField}
-          </div>
-          {pageGroups(true)}
-          <SidebarRule />
-
-          <div className="px-1">
-            <HelpLinks className="px-3 py-2" />
-            <AdvancedSettingsSwitch />
-          </div>
-          <SidebarRule />
-          <div className="pb-2">
-            <SidebarItem icon={<LogOut />} label={tSidebar('sign_out')} className="text-destructive hover:text-destructive" onSelect={() => logout()} />
-          </div>
-        </AppMain>
-
-        {phoneFooter}
-      </div>
-    );
-  }
-
-  // Desktop layout
   const settingsMain = (
-      <AppMain key={effectiveActiveTab} ref={attachContentScroll as (el: HTMLElement | null) => void} embedded={isEmbedded} label={activeTabLabel} className="relative flex-1 overflow-y-auto">
-        <div className={effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) ? "px-6 py-6" : "max-w-3xl mx-auto px-6 py-6"}>
-          {/* The page's heading for screen readers; the sidebar shows which
-              page is open (the phone header has a visible one). */}
-          <h1 className="sr-only">{activeTabLabel}</h1>
-          {renderTabContent()}
-        </div>
-      </AppMain>
+    <AppMain
+      key={effectiveActiveTab}
+      ref={isDesktop ? (attachContentScroll as (el: HTMLElement | null) => void) : undefined}
+      embedded={isEmbedded}
+      label={activeTabLabel}
+      className={cn("relative flex-1 overflow-y-auto", !isDesktop && "p-4")}
+    >
+      <div data-settings-content="" className={isDesktop ? (effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) ? "px-6 py-6" : "max-w-3xl mx-auto px-6 py-6") : undefined}>
+        {/* The page's heading for screen readers; the sidebar shows which
+            page is open (the phone header has a visible one). */}
+        {isDesktop && <h1 className="sr-only">{activeTabLabel}</h1>}
+        {renderTabContent()}
+      </div>
+    </AppMain>
   );
+
   return (
-    <div className={cn("flex flex-col", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
-      {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
+    <div className={cn("flex flex-col", isDesktop && mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
+      {isDesktop && !isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
-      {mvShell && (
+      {isDesktop && mvShell && (
         <MvTopBar
           showMenuButton={false}
           onManageApps={handleManageApps}
@@ -1151,8 +1103,29 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           activeAppId={inlineApp?.id ?? null}
         />
       )}
-      <div data-mv-card={mvShell ? "" : undefined} className={cn("flex flex-1 min-h-0", mvShell && "mb-4 mx-4")}>
-      {!isEmbedded && !mvShell && (
+      {!isDesktop && (
+        showMobileList ? (
+          <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
+            {!isEmbedded && (
+              <IconButton label={t('back_to_mail')} size="icon-lg" onClick={() => router.push('/')}>
+                <ArrowLeft />
+              </IconButton>
+            )}
+            <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{t('title')}</h1>
+            <PhoneHeaderActions />
+          </div>
+        ) : (
+          <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
+            <IconButton label={t('back_to_settings')} size="icon-lg" onClick={() => window.history.back()}>
+              <ArrowLeft />
+            </IconButton>
+            <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{activeTabLabel}</h1>
+            <PhoneHeaderActions />
+          </div>
+        )
+      )}
+      <div data-mv-card={isDesktop && mvShell ? "" : undefined} className={cn("flex flex-1 min-h-0", isDesktop && mvShell && "mb-4 mx-4")}>
+      {isDesktop && !isEmbedded && !mvShell && (
         <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
           <NavigationRail
             collapsed
@@ -1166,48 +1139,82 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
         </div>
       )}
 
-      {inlineApp && (
+      {isDesktop && inlineApp && (
         <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1" />
       )}
-      {!inlineApp && (
-      <>
-      {/* At the foot only the Advanced switch (and the operator's help links, when set):
-          the About card is a page at the end of the list, so the footer doesn't take
-          room from the pages on short screens. */}
-      <PageListPane
-        label={t('title')}
-        back={proInterface ? undefined : { label: t('back_to_mail'), onClick: () => router.push('/') }}
-        search={searchField}
-        tour="settings-tabs"
-        footer={<>
-          <HelpLinks className="px-3 py-2" />
-          <AdvancedSettingsSwitch />
-        </>}
-      >
-        {pageGroups(false)}
-      </PageListPane>
+      {isDesktop && !inlineApp && (
+        /* At the foot only the Advanced switch (and the operator's help links, when set):
+           the About card is a page at the end of the list, so the footer doesn't take
+           room from the pages on short screens. */
+        <PageListPane
+          label={t('title')}
+          back={proInterface ? undefined : { label: t('back_to_mail'), onClick: () => router.push('/') }}
+          search={searchField}
+          tour="settings-tabs"
+          footer={<>
+            <HelpLinks className="px-3 py-2" />
+            <AdvancedSettingsSwitch />
+          </>}
+        >
+          {pageGroups(false)}
+        </PageListPane>
+      )}
+      {!(isDesktop && inlineApp) && (
+        /* The page under a row with its name and the plugin side panel's
+           button, like the reader's toolbar, lined up with the sidebar's h-14
+           row. The same element with or without the panel, and on phone or
+           desktop, so a page keeps what was typed across breakpoint changes
+           and when the panel starts or stops docking. */
+        <div className="flex-1 min-w-0 flex flex-col" data-settings-side-panel-column={isDesktop ? "" : undefined}>
+          {isDesktop && (sidePanel.docks || !isEmbedded) && (
+            <div data-window-only={sidePanel.docks ? undefined : ""} className={cn("items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0", sidePanel.docks ? "flex" : "hidden")} data-settings-panel-row="" data-app-bar="">
+              {/* The page's h1 below names it for screen readers. */}
+              <div className="flex-1 min-w-0 truncate text-sm font-semibold" aria-hidden="true">{activeTabLabel}</div>
+              {sidePanel.toggle}
+            </div>
+          )}
+          <div ref={isDesktop ? sidePanel.rowRef : undefined} className="relative flex flex-1 min-h-0">
+            {showMobileList ? (
+              <AppMain
+                key="settings-page-list"
+                ref={attachMobileList}
+                onScroll={(e) => { mobileListScrollTop.current = e.currentTarget.scrollTop; }}
+                embedded={isEmbedded}
+                label={t('title')}
+                className="relative flex-1 overflow-y-auto"
+                data-tour="settings-tabs"
+              >
+                <div className="px-2 pt-2 pb-1">
+                  {searchField}
+                </div>
+                {pageGroups(true)}
+                <SidebarRule />
 
-      {/* The page under a row with its name and the plugin side panel's
-          button, like the reader's toolbar, lined up with the sidebar's h-14
-          row. The same element with or without the panel, so a page keeps
-          what was typed when the panel starts or stops docking. */}
-      <div className="flex-1 min-w-0 flex flex-col" data-settings-side-panel-column="">
-        {(sidePanel.docks || !isEmbedded) && (
-          <div data-window-only={sidePanel.docks ? undefined : ""} className={cn("items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0", sidePanel.docks ? "flex" : "hidden")} data-settings-panel-row="" data-app-bar="">
-            {/* The page's h1 below names it for screen readers. */}
-            <div className="flex-1 min-w-0 truncate text-sm font-semibold" aria-hidden="true">{activeTabLabel}</div>
-            {sidePanel.toggle}
+                <div className="px-1">
+                  <HelpLinks className="px-3 py-2" />
+                  <AdvancedSettingsSwitch />
+                </div>
+                <SidebarRule />
+                <div className="pb-2">
+                  <SidebarItem icon={<LogOut />} label={tSidebar('sign_out')} className="text-destructive hover:text-destructive" onSelect={() => logout()} />
+                </div>
+              </AppMain>
+            ) : settingsMain}
+            {isDesktop && sidePanel.panel}
           </div>
-        )}
-        <div ref={sidePanel.rowRef} className="relative flex flex-1 min-h-0">
-          {settingsMain}
-          {sidePanel.panel}
         </div>
+      )}
       </div>
-      </>
+      {!isDesktop && !isEmbedded && (
+        <NavigationRail
+          orientation="horizontal"
+          onManageApps={handleManageApps}
+          onInlineApp={handleInlineApp}
+          onCloseInlineApp={closeInlineApp}
+          activeAppId={inlineApp?.id ?? null}
+        />
       )}
       <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
-      </div>
     </div>
   );
 }
