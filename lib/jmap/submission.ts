@@ -307,12 +307,14 @@ export class SubmissionSteps {
     // copy already on the server that only needs submitting (lib/store/outbox/dedupe.ts).
     options?: SubmissionSendOptions & { messageId?: string; existingCopyId?: string; partsRepointed?: boolean }
   ): Promise<SendEmailResult> {
-    const holdForSeconds = delayedUntil ? await this.#validateDelayedUntil(delayedUntil) : undefined;
+    const targetAccountId = await this.#beforeSubmission(() => this.resolveSendAccountId(fromEmail));
+    const holdForSeconds = delayedUntil
+      ? await this.#validateDelayedUntil(delayedUntil, this.getSubmissionAccountId(targetAccountId))
+      : undefined;
     if (!options?.partsRepointed && !options?.existingCopyId) {
       attachments = await this.#beforeSubmission(() => this.#withPartsOfFlushedDraft(attachments, draftId, options?.draftAccountId));
     }
     const emailId = `send-${Date.now()}`;
-    const targetAccountId = await this.#beforeSubmission(() => this.resolveSendAccountId(fromEmail));
     let sentMailbox: { id: string } | undefined;
     let draftsMailbox: { id: string } | undefined;
     if (options?.resolvedMailboxes && options.resolvedMailboxes.accountId === targetAccountId) {
@@ -657,7 +659,7 @@ export class SubmissionSteps {
           // user's own draft (`draftId`) stays. Each attempt makes a new copy,
           // so keeping them piled up duplicates in Drafts.
           await this.#discardUnsentCopy(draftCopyId, targetAccountId);
-          this.throwIfHoldTooLong(firstError);
+          this.throwIfHoldTooLong(firstError, submissionAccountId);
           if (methodName === 'EmailSubmission/set' && firstError?.type === 'overQuota') {
             throw this.#submissionQuotaError(firstError.description, submissionAccountId);
           }
@@ -868,7 +870,7 @@ export class SubmissionSteps {
     const submissionAccountId = this.getSubmissionAccountId(accountId);
     if (this.c.api.hidesMaxDelayedSend(submissionAccountId)) {
       const limit = await this.#askHoldLimit(submissionAccountId);
-      if (limit !== null) this.c.learnedMaxDelayedSend = limit;
+      if (limit !== null) this.c.learnedMaxDelayedSend.set(submissionAccountId, limit);
     }
     return this.getMaxDelayedSend(submissionAccountId);
   }
@@ -925,10 +927,10 @@ export class SubmissionSteps {
    * Turn a "hold time exceeds maximum" rejection into ScheduleTooLateError
    * and remember the limit, so the picker offers only times that work.
    */
-  throwIfHoldTooLong(error: { description?: string } | undefined): void {
+  throwIfHoldTooLong(error: { description?: string } | undefined, accountId?: string): void {
     const limit = parseHoldLimit(error?.description);
     if (limit === null) return;
-    this.c.learnedMaxDelayedSend = limit;
+    this.c.learnedMaxDelayedSend.set(this.getSubmissionAccountId(accountId), limit);
     throw new ScheduleTooLateError(limit);
   }
   hasDelayedSend(accountId?: string): boolean {
@@ -1504,7 +1506,7 @@ export class SubmissionSteps {
       const firstErr = key ? (result as { notCreated?: Record<string, JmapErrorInfo> }).notCreated?.[key] : undefined;
       if (firstErr) {
         await this.#discardUnsentCopy(importedId, this.c.accountId);
-        this.throwIfHoldTooLong(firstErr);
+        this.throwIfHoldTooLong(firstErr, submissionAccountId);
         if (methodName === 'EmailSubmission/set' && firstErr?.type === 'overQuota') {
           throw this.#submissionQuotaError(firstErr.description, submissionAccountId);
         }
@@ -1882,7 +1884,7 @@ export class SubmissionSteps {
       const createError = result?.notCreated?.replacement;
       if (createError) {
         if (createError.type === 'overQuota') throw this.#submissionQuotaError(createError.description, submissionAccountId);
-        this.throwIfHoldTooLong(createError);
+        this.throwIfHoldTooLong(createError, submissionAccountId);
         throw jmapError(createError.description || createError.type || 'Failed to reschedule email', createError);
       }
       const id = result?.created?.replacement?.id;

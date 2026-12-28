@@ -98,11 +98,12 @@ export class ClientCapabilitySteps {
   }
 
   getMaxDelayedSend(accountId?: string): number {
-    const maxDelayedSend = this.#getSubmissionCapability(accountId)?.maxDelayedSend;
+    const submissionAccountId = this.getSubmissionAccountId(accountId);
+    const maxDelayedSend = this.#getSubmissionCapability(submissionAccountId)?.maxDelayedSend;
     if (typeof maxDelayedSend !== 'number' || maxDelayedSend <= 0) return 0;
-    const learned = this.c.learnedMaxDelayedSend;
-    if (this.hidesMaxDelayedSend(accountId)) return learned ?? STALWART_DEFAULT_MAX_HOLD;
-    return learned === null ? maxDelayedSend : Math.min(maxDelayedSend, learned);
+    const learned = this.c.learnedMaxDelayedSend.get(submissionAccountId);
+    if (this.hidesMaxDelayedSend(submissionAccountId)) return learned ?? STALWART_DEFAULT_MAX_HOLD;
+    return learned === undefined ? maxDelayedSend : Math.min(maxDelayedSend, learned);
   }
 
   hidesMaxDelayedSend(accountId?: string): boolean {

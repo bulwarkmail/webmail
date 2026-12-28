@@ -65,7 +65,7 @@ interface FakeOptions {
   /** Override the answer to an EmailSubmission/set destroy. */
   destroyAnswer?: (ids: string[], callId: string) => [string, Record<string, unknown>, string] | undefined;
   /** Override the answer to an EmailSubmission/set create (after the quota check). */
-  createAnswer?: (creationId: string, create: Record<string, unknown>) => SetError | undefined;
+  createAnswer?: (creationId: string, create: Record<string, unknown>, accountId: string) => SetError | undefined;
   /** Override the answer to an EmailSubmission/set update. */
   updateAnswer?: (id: string, callId: string) => [string, Record<string, unknown>, string] | undefined;
   /** Refuse Email/set creates with this error (storage quota). */
@@ -226,7 +226,7 @@ function fakeStalwart(options: FakeOptions = {}) {
             notCreated[key] = { type: 'overQuota', description: OVER_QUOTA_DESCRIPTION };
             continue;
           }
-          const refused = options.createAnswer?.(key, create);
+          const refused = options.createAnswer?.(key, create, accountId);
           if (refused) {
             notCreated[key] = refused;
             continue;
@@ -1330,6 +1330,50 @@ describe('the hold limit an administrator configured', () => {
     await expect(stalwartClient(false).findMaxDelayedSend()).resolves.toBe(30 * 86400);
 
     expect(server.requests).toEqual([]);
+  });
+
+  it('keeps learned hold limits separate per submission account and validates sends against the sending account', async () => {
+    const limits: Record<string, number> = { 'account-1': 7 * 86400, team: 30 * 86400 };
+    const server = fakeStalwart({
+      version: '1.0',
+      createAnswer: (_key, create, accountId) => {
+        const limit = limits[accountId] ?? 7 * 86400;
+        return holdOf(create) > limit
+          ? { type: 'forbiddenMailFrom', description: `Server rejected MAIL-FROM: 501 5.5.4 Requested hold time exceeds maximum of ${limit} seconds.` }
+          : undefined;
+      },
+    });
+    const client = createClient({ accounts: ['account-1', 'team'] });
+    const session = (client as unknown as { session: { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> }; accounts: Record<string, unknown> }).session;
+    for (const id of ['account-1', 'team']) {
+      session.accounts[id].accountCapabilities['urn:ietf:params:jmap:submission'] = { maxDelayedSend: 30 * 86400, submissionExtensions: { FUTURERELEASE: [] } };
+    }
+    (client as unknown as { accounts: Record<string, unknown> }).accounts = session.accounts;
+
+    // Primary learns 7 days; shared learns 30 days.
+    await expect(client.findMaxDelayedSend('account-1')).resolves.toBe(7 * 86400);
+    await expect(client.findMaxDelayedSend('team')).resolves.toBe(30 * 86400);
+    expect(client.getMaxDelayedSend('account-1')).toBe(7 * 86400);
+    expect(client.getMaxDelayedSend('team')).toBe(30 * 86400);
+
+    // Scheduling 20 days ahead from the shared account succeeds despite primary's 7-day limit.
+    const result = await client.sendEmail(
+      ['bob@example.net'], 'Subject', 'body',
+      undefined, undefined, 'identity-1', 'team@example.com',
+      undefined, undefined, undefined, undefined, undefined, undefined,
+      inDays(20),
+    );
+    expect(result.scheduled).toBe(true);
+    expect(result.submissionAccountId).toBe('team');
+
+    // A tiny limit learned on the shared account must not clamp Undo send on the primary account.
+    limits.team = 2;
+    await expect(client.findMaxDelayedSend('team')).resolves.toBe(2);
+    expect(client.getMaxDelayedSend('team')).toBe(2);
+    expect(client.getMaxDelayedSend('account-1')).toBe(7 * 86400);
+    const undo = await send(client, { delayedUntil: undoDelayUntil(10) });
+    const submitted = server.submissions.get(undo.emailSubmissionId!)!;
+    expect(Date.parse(submitted.sendAt!) - Date.now()).toBeGreaterThan(8_000);
   });
 });
 

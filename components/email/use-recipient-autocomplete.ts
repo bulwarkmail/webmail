@@ -254,6 +254,8 @@ export function useRecipientAutocomplete({ client, sendFromEmail, fields }: {
     resultsQuery: autoResultsQuery,
     isSearchingServer,
     canSearchServer,
+    /** Shared JMAP account for sendFromEmail, or undefined for the primary account. */
+    sendingAccountId,
     dropdownRefs,
     onInput: handleAutocomplete,
     onServerSearch: handleServerSearch,
