@@ -1,5 +1,5 @@
 import { calendarEmail, matchingParticipant, participantMatchesEmail } from './calendar-address';
-import { participantPlace } from './calendar-participant-roles';
+import { isMarkedOwner, participantPlace } from './calendar-participant-roles';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { generateUUID } from '@/lib/uuid';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
@@ -294,14 +294,18 @@ function participantsByAddress(
   return known;
 }
 
+/** What an answer or a delivery left on somebody. Stalwart mails it to the other guests with the next change (1.0.3 to 1.4.0). */
+const LEFT_BEHIND = ['participationComment', 'scheduleStatus', 'scheduleUpdated', 'scheduleSequence'] as const;
+
 /**
  * Whether `given` already says all that the editor would write in `next`, and
  * gets its mails from the server. A name only the contacts know is none that
- * the meeting has to take over.
+ * the meeting has to take over. A guest marked as an owner is written anew,
+ * without the mark, and so is whoever has something LEFT_BEHIND.
  */
 function saysTheSame(given: CalendarParticipant | undefined, next: Partial<CalendarParticipant>): given is CalendarParticipant {
-  if (!given?.calendarAddress) return false;
   const owner = !!next.roles?.owner;
+  if (!given?.calendarAddress || isMarkedOwner(given) !== owner || LEFT_BEHIND.some((name) => given[name] != null)) return false;
   const same = (name: 'name' | 'sentBy' | 'participationStatus' | 'scheduleAgent' | 'kind', unsaid = '') =>
     calendarEmail(given[name] ?? unsaid).trim() === calendarEmail(next[name] ?? unsaid);
   return (given.roles ? given.roles === next.roles : !owner && !next.roles?.optional)
@@ -384,8 +388,9 @@ export function buildParticipantMap(
     if (!key || seen.has(key)) return;
     seen.add(key);
 
+    const current = existing?.[known.get(key)?.id ?? ''];
     const given = known.get(key)?.roles;
-    const untouched = !!given && !given.owner && !!given.optional === !!a.optional;
+    const untouched = !!given && !isMarkedOwner(current!) && !!given.optional === !!a.optional;
     const kept = Object.fromEntries(Object.entries(given ?? {})
       .filter(([role, on]) => on && role !== 'owner' && role !== 'optional' && !(a.optional && role === 'required')));
     const guest: Partial<CalendarParticipant> = {
@@ -403,7 +408,6 @@ export function buildParticipantMap(
       expectReply: true,
       kind: a.kind ?? existing?.[known.get(key)?.id ?? '']?.kind ?? 'individual',
     };
-    const current = existing?.[known.get(key)?.id ?? ''];
     participants[idFor(key)] = saysTheSame(current, guest) ? current : guest;
   });
 

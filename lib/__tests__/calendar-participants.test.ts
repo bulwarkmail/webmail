@@ -589,7 +589,7 @@ describe('buildParticipantMap', () => {
   // Stalwart 1.4 mails all guests about any changed ATTENDEE line, RSVP and CN too (measured on 1.4.0).
   describe('people another program wrote', () => {
     const boss = { '@type': 'Participant', name: 'Me', calendarAddress: 'mailto:me@example.com', roles: { owner: true }, isOwner: true, participationStatus: 'accepted' };
-    const ben = { '@type': 'Participant', name: 'Ben', calendarAddress: 'mailto:Ben@example.org', participationStatus: 'declined', scheduleStatus: ['1.1'] };
+    const ben = { '@type': 'Participant', name: 'Ben', calendarAddress: 'mailto:Ben@example.org', participationStatus: 'declined', language: 'de' };
     const save = (given: object, attendee: object = {}, options = {}) => buildParticipantMap(
       { name: 'Me', email: 'me@example.com' }, [{ name: 'Ben', email: 'ben@example.org', ...attendee }],
       { o: boss, b: given } as unknown as CalendarEvent['participants'], options,
