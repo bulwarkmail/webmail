@@ -84,7 +84,7 @@ interface OutgoingMailOptions {
   /** Closes the open message and shows the list (the reader's Back). */
   backToList: () => void;
   /** Shows a sent reply at the end of the open conversation until the server has it (mail-p2-1). */
-  echoSentReply: (replied: Email | null | undefined, sent: { emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string }) => void;
+  echoSentReply: (replied: Email | null | undefined, sent: { emailId?: string; scheduledSendAt?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string }) => void;
   dropEcho: (emailId: string | undefined) => void;
 }
 
@@ -593,6 +593,7 @@ export function useOutgoingMail({
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
         const replied = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
         echoSentReply(replied, {
+          scheduledSendAt: result.scheduledByUser ? result.sendAt : undefined,
           emailId: result.emailId, to: data.to, cc: data.cc, subject: data.subject, text: data.body,
           fromEmail: data.fromEmail, fromName: data.fromName,
         });
