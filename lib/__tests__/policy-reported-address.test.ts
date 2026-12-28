@@ -132,14 +132,14 @@ describe('the domain rules of a sign-in', () => {
     expect((await GET(request('/api/auth/session?slot=0'))).status).toBe(401);
   });
 
-  it('hold for its synced settings, which stay under the name they had', async () => {
+  it('hold for its synced settings, which lie under the name the mail server gives', async () => {
     const { settingsId } = await import('@/lib/settings-sync');
     const { existsSync } = await import('node:fs');
     await signIn('john');
     const { GET, POST } = await import('@/app/api/settings/route');
     const save = await POST(request('/api/settings', 'POST', { username: 'john', serverUrl: MAIL, settings: { density: 'compact', externalContentPolicy: 'allow' } }));
     expect(save.status).toBe(200);
-    expect(existsSync(path.join(dir, 'settings', `${settingsId('john', MAIL)}.enc`))).toBe(true);
+    expect(existsSync(path.join(dir, 'settings', `${settingsId('john@a.test', MAIL)}.enc`))).toBe(true);
     const load = await GET(request('/api/settings', 'GET', undefined, { 'x-settings-username': 'john', 'x-settings-server': MAIL }));
     expect((await load.json()).settings).toEqual({ density: 'compact' });
   });

@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getLiveStalwartCredentials, getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
+import { storedName } from '@/lib/auth/stored-name';
 import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { CREDENTIAL_ID_RE, checkInject, credentialOrigin, type UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { appPasswordDescription, checkAppPasswordPermissions } from '@/lib/plugin-secrets/app-password-permissions';
@@ -19,11 +20,12 @@ import {
   getUserCredential,
   listUserCredentials,
   putUserCredential,
+  takeOverCredentials,
   type VaultUser,
 } from '@/lib/plugin-secrets/vault';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
-import { clearWipeProof, hasWipeProof, setWipeProof } from '@/lib/plugin-secrets/wipe-proof';
+import { clearWipeProof, provenNames, setWipeProof } from '@/lib/plugin-secrets/wipe-proof';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -31,7 +33,10 @@ import { noStore } from '@/lib/api/no-store';
 
 const MAX_SECRET_LENGTH = 4096;
 interface CurrentUser {
-  user: VaultUser;
+  /** Whose connected accounts these are (storedName); null for a sign-in nothing is kept for. */
+  user: VaultUser | null;
+  /** They were filed under an address of the account before, and don't come along. */
+  renamed: boolean;
   creds: StalwartCredentials;
 }
 
@@ -50,8 +55,24 @@ async function currentUser(request: NextRequest, { disconnecting = false } = {})
   if (!disconnecting && !(await mayUseOrganisation(request, creds))) {
     return NextResponse.json({ error: 'Plugins are turned off' }, { status: 403 });
   }
-  return { user: { username: creds.accountName, serverUrl: creds.serverUrl }, creds };
+  try {
+    const stored = await storedName(creds, request);
+    if (stored === 'unavailable') return notNow();
+    if (!stored) return { user: null, renamed: false, creds };
+    const user = { username: stored.name, serverUrl: creds.serverUrl };
+    await takeOverCredentials(user, stored.earlier);
+    return { user, renamed: stored.renamed, creds };
+  } catch (error) {
+    const unavailable = storedDataUnavailableResponse(error);
+    if (unavailable) return unavailable;
+    throw error;
+  }
 }
+
+const notNow = () => NextResponse.json(
+  { error: 'The mail server could not confirm the sign-in' },
+  { status: 503, headers: { 'Retry-After': '10' } },
+);
 
 function appPasswordsOn(): boolean {
   return configManager.get<boolean>('stalwartFeaturesEnabled', true);
@@ -61,14 +82,14 @@ function appPasswordsOn(): boolean {
 export const GET = noStore(async function GET(request: NextRequest) {
   const current = await currentUser(request);
   if (current instanceof NextResponse) return current;
-  const { user } = current;
+  const { user, renamed, creds } = current;
   const pluginId = request.nextUrl.searchParams.get('plugin') ?? undefined;
   if (pluginId !== undefined && !EXTENSION_ID_RE.test(pluginId)) {
     return NextResponse.json({ error: 'Invalid plugin id' }, { status: 400 });
   }
   let credentials;
   try {
-    credentials = await listUserCredentials(user, pluginId);
+    credentials = user ? await listUserCredentials(user, pluginId) : [];
   } catch (error) {
     const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
@@ -80,8 +101,8 @@ export const GET = noStore(async function GET(request: NextRequest) {
   const [admin, adminOrigins] = pluginId
     ? await Promise.all([adminCredentialStatus(pluginId), adminCredentialOrigins(pluginId)])
     : [[], []];
-  const answer = NextResponse.json({ credentials, admin, adminOrigins });
-  if (IS_DESKTOP_BUILD && credentials.length > 0) setWipeProof(answer, user);
+  const answer = NextResponse.json({ credentials, admin, adminOrigins, ...(renamed ? { renamed } : {}) });
+  if (IS_DESKTOP_BUILD && user && credentials.length > 0) setWipeProof(answer, creds, user.username);
   return answer;
 });
 
@@ -104,7 +125,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
   if (crossOrigin) return crossOrigin;
   const current = await currentUser(request);
   if (current instanceof NextResponse) return current;
-  const { user } = current;
+  const { user, creds } = current;
+  if (!user) return bad('The mail server names no user for this sign-in, so no account can be kept for it');
 
   const body: Record<string, unknown> = await readJsonBody(request);
   if (body === undefined) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
@@ -118,7 +140,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
     const shown = body.permissions;
     if (!Array.isArray(shown) || !shown.every((name) => typeof name === 'string')) return bad('Invalid permissions');
-    return connectAppPassword(current, pluginId, credentialId, label.trim(), shown);
+    return connectAppPassword({ user, creds }, pluginId, credentialId, label.trim(), shown);
   }
   const origin = credentialOrigin(body.origin);
   const inject = checkInject(body.inject);
@@ -149,7 +171,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     throw error;
   }
   const answer = NextResponse.json({ ok: true });
-  if (IS_DESKTOP_BUILD) setWipeProof(answer, user);
+  if (IS_DESKTOP_BUILD) setWipeProof(answer, creds, user.username);
   return answer;
 });
 
@@ -158,8 +180,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
  * their own session, and store it for the plugin. The secret never reaches
  * the browser. Connecting again replaces the app password made before.
  */
-async function connectAppPassword(current: CurrentUser, pluginId: string, credentialId: string, label: string, shown: string[]) {
-  const { user, creds } = current;
+async function connectAppPassword({ user, creds }: { user: VaultUser; creds: StalwartCredentials }, pluginId: string, credentialId: string, label: string, shown: string[]) {
   const plugins = await declaringPlugins(pluginId, credentialId);
   if (plugins.length === 0) return NextResponse.json({ error: 'No such plugin credential' }, { status: 404 });
   // The user agreed to the permissions the dialog showed. With two approved
@@ -220,7 +241,7 @@ async function connectAppPassword(current: CurrentUser, pluginId: string, creden
   // no unused app passwords in the user's list.
   if (before?.appPasswordId && before.origin === origin) await revokePluginAppPassword(creds, before.appPasswordId);
   const answer = NextResponse.json({ ok: true });
-  if (IS_DESKTOP_BUILD) setWipeProof(answer, user);
+  if (IS_DESKTOP_BUILD) setWipeProof(answer, creds, user.username);
   return answer;
 }
 
@@ -235,9 +256,10 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
   const server = searchParams.get('server');
   if (IS_DESKTOP_BUILD && searchParams.get('all') === 'true' && owner && server) {
     const named = { username: owner, serverUrl: server };
-    if (!hasWipeProof(request, named)) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const names = provenNames(request, named);
+    if (names.length === 0) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     try {
-      await deleteAllUserCredentials(named);
+      for (const username of names) await deleteAllUserCredentials({ ...named, username });
       const answer = NextResponse.json({ ok: true });
       clearWipeProof(answer, named);
       return answer;
@@ -247,16 +269,18 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
       throw error;
     }
   }
-  const current = await currentUser(request, { disconnecting: true });
-  if (current instanceof NextResponse) return current;
-  const { user, creds } = current;
   // A wipe in the desktop app, where this server and its files are on the device.
   // On an instance they aren't the device's to remove.
+  // Whatever name they lie under, also while the mail server can't be asked.
   if (IS_DESKTOP_BUILD && request.nextUrl.searchParams.get('all') === 'true') {
+    const creds = await getStalwartCredentials(request);
+    if (!creds) return notAuthenticated();
     try {
-      await deleteAllUserCredentials(user);
+      const stored = await storedName(creds, request);
+      const names = new Set([creds.username, ...provenNames(request, creds), ...(stored && stored !== 'unavailable' ? [stored.name, ...stored.earlier] : [])]);
+      for (const username of names) await deleteAllUserCredentials({ username, serverUrl: creds.serverUrl });
       const answer = NextResponse.json({ ok: true });
-      clearWipeProof(answer, user);
+      clearWipeProof(answer, creds);
       return answer;
     } catch (error) {
       const unavailable = storedDataUnavailableResponse(error);
@@ -264,10 +288,14 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
       throw error;
     }
   }
+  const current = await currentUser(request, { disconnecting: true });
+  if (current instanceof NextResponse) return current;
   const pluginId = request.nextUrl.searchParams.get('plugin') ?? '';
   const credentialId = request.nextUrl.searchParams.get('credential') ?? undefined;
   if (!EXTENSION_ID_RE.test(pluginId)) return bad('Invalid plugin id');
   if (credentialId !== undefined && !CREDENTIAL_ID_RE.test(credentialId)) return bad('Invalid credential id');
+  const { user, creds } = current;
+  if (!user) return NextResponse.json({ ok: true });
   let removed;
   try {
     removed = await deleteUserCredentials(user, pluginId, credentialId);

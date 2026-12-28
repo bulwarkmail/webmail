@@ -4,6 +4,8 @@ import { configManager } from '@/lib/admin/config-manager';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { readCurrentStalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { JmapAuthVerificationError, assertBasicAuthMatchesUsername, verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
+import { isBasicAuthHeader } from '@/lib/auth/password-sign-in';
+import { storedName } from '@/lib/auth/stored-name';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { acquireStoredCredential } from '@/lib/stalwart/stored-credential-budget';
 import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
@@ -33,7 +35,7 @@ const storageFailed = (error: unknown) => isStoreUnavailable(error)
  * to the same rule as writing, since the ciphertext is what an offline
  * password guess would need.
  */
-async function verifiedOwner(request: NextRequest): Promise<ArchiveOwner | NextResponse> {
+async function verifiedOwner(request: NextRequest): Promise<(ArchiveOwner & { renamed?: boolean }) | NextResponse> {
   await configManager.ensureLoaded();
   if (!configManager.getPolicy().features.accountArchiveEnabled || !hasSessionSecret()) return reply({ error: 'disabled' }, 404);
   const denied = reply({ error: 'owner_signin_required' }, 403);
@@ -71,7 +73,13 @@ async function verifiedOwner(request: NextRequest): Promise<ArchiveOwner | NextR
     } catch {
       return denied;
     }
-    return { username: ctx.accountName ?? ctx.username, serverUrl: ctx.serverUrl };
+    // The browser seals the list with the name typed at the sign-in. A password
+    // proves that name; for a token the mail server's own counts.
+    if (isBasicAuthHeader(ctx.authHeader)) return { username: ctx.username, serverUrl: ctx.serverUrl };
+    const stored = await storedName({ ...ctx, slot }, request);
+    if (stored === 'unavailable') return reply({ error: 'storage_unavailable' }, 503);
+    if (!stored) return reply({ error: 'disabled' }, 404);
+    return { username: stored.name, serverUrl: ctx.serverUrl, renamed: stored.renamed };
   }
   return denied;
 }
@@ -79,7 +87,7 @@ async function verifiedOwner(request: NextRequest): Promise<ArchiveOwner | NextR
 export async function GET(request: NextRequest) {
   const owner = await verifiedOwner(request);
   if (owner instanceof NextResponse) return owner;
-  try { return reply({ envelope: await loadArchive(owner) }); }
+  try { return reply({ envelope: await loadArchive(owner), ...(owner.renamed ? { renamed: true } : {}) }); }
   catch (error) { return storageFailed(error); }
 }
 

@@ -57,7 +57,7 @@ beforeEach(async () => {
   onReplica('a');
   jar.clear();
   const { setStalwartAuthContextInStore } = await import('@/lib/stalwart/auth-context');
-  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER });
+  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER, sessionName: USER });
 });
 
 afterEach(() => {
