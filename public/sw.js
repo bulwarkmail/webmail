@@ -276,10 +276,21 @@ function mayBeKeptCode(request) {
   return staticPath(url) && url.pathname.endsWith(".js");
 }
 
+/**
+ * How to ask a cache for `key` while answering the request for it. Asked for
+ * exactly the address a request waits for, Chromium starts to read the file
+ * ahead, and now and then drops that halfway after the worker answered
+ * (net::ERR_ABORTED): the page is left without one of its scripts and never
+ * starts. A cache doesn't look at the part after the #, so it finds the same.
+ * No unit test can see that: opened 200 times in Chrome 159, 9 pages never
+ * started without it and none with it.
+ */
+const askedAs = (key) => key + "#kept";
+
 async function respondWithKeptCode(request, key) {
   try {
     const name = keptCode && keptCode.get(key);
-    const hit = name && (await caches.has(name)) ? await (await caches.open(name)).match(key) : null;
+    const hit = name && (await caches.has(name)) ? await (await caches.open(name)).match(askedAs(key)) : null;
     if (hit) return hit;
   } catch (_) {
     // The cache went: the network.
@@ -320,12 +331,12 @@ async function cachedDocument(url) {
   if (await caches.has(SHELL_CACHE)) {
     const own = await caches.open(SHELL_CACHE);
     for (const key of candidates) {
-      const hit = await own.match(key);
+      const hit = await own.match(askedAs(key));
       if (hit) return hit;
     }
   }
   for (const key of candidates) {
-    const hit = await caches.match(key);
+    const hit = await caches.match(askedAs(key));
     if (hit) return hit;
   }
   return null;
@@ -363,7 +374,7 @@ async function respondWithDocument(request) {
 
 async function respondWithStatic(request) {
   const key = staticKey(new URL(request.url));
-  const hit = await caches.match(key);
+  const hit = await caches.match(askedAs(key));
   if (hit) return hit;
   const response = await fetch(request);
   // Not a redirect, and not a page in place of a file (a proxy's error page with a 200).
@@ -387,7 +398,7 @@ async function respondWithConfig(request) {
     }
     return response;
   } catch (error) {
-    const hit = await caches.match(key);
+    const hit = await caches.match(askedAs(key));
     if (hit) return hit;
     throw error;
   }
