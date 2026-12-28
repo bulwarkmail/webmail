@@ -3308,6 +3308,7 @@
       "title": "E-mailové filtre",
       "description": "Vytvárajte pravidlá na automatické triedenie, štítkovanie a správu prichádzajúcich e-mailov",
       "add_rule": "Pridať pravidlo",
+      "account_hint": "Pravidlá sa použijú len na poštu, ktorá príde do vybraného účtu.",
       "no_rules": "Žiadne pravidlá filtrov",
       "vacation_active": "Automatická odpoveď je aktívna",
       "vacation_active_description": "Automatická odpoveď je zapnutá pre prichádzajúce správy",

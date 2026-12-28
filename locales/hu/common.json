@@ -3301,6 +3301,7 @@
       "title": "E-mail szűrők",
       "description": "Szabályok létrehozása a beérkező e-mailek automatikus rendezéséhez, címkézéséhez és kezeléséhez",
       "add_rule": "Szabály hozzáadása",
+      "account_hint": "A szabályok csak a kiválasztott fiókba érkező levelekre vonatkoznak.",
       "no_rules": "Nincs szűrőszabály",
       "vacation_active": "Automatikus válasz aktív",
       "vacation_active_description": "Automatikus válasz engedélyezve a beérkező üzenetekhez",

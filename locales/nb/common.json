@@ -3306,6 +3306,7 @@
       "title": "E-postfiltre",
       "description": "Lag regler for automatisk å sortere, merke og administrere innkommende e-poster",
       "add_rule": "Legg til regel",
+      "account_hint": "Regler gjelder bare for e-post som kommer til den valgte kontoen.",
       "no_rules": "Ingen filterregler",
       "vacation_active": "Feriesvar er aktivt",
       "vacation_active_description": "Autosvar er aktivert for innkommende meldinger",

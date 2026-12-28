@@ -3307,6 +3307,7 @@
       "title": "E-postfilter",
       "description": "Lag reglar for å sortere, merkje og handtere innkomande e-post automatisk",
       "add_rule": "Ny regel",
+      "account_hint": "Reglar gjeld berre for e-post som kjem til den valde kontoen.",
       "no_rules": "Ingen filterreglar",
       "vacation_active": "Fråvær er på",
       "vacation_active_description": "Automatisk svar er slått på for innkomande meldingar",

@@ -3313,6 +3313,7 @@
       "title": "Filtri pošte",
       "description": "Ustvarite pravila za samodejno razvrščanje, označevanje in upravljanje dohodne pošte",
       "add_rule": "Novo pravilo",
+      "account_hint": "Pravila veljajo samo za pošto, ki prispe v izbrani račun.",
       "no_rules": "Ni pravil filtrov",
       "vacation_active": "Odsotnost je vklopljena",
       "vacation_active_description": "Samodejni odgovor je vklopljen za dohodna sporočila",

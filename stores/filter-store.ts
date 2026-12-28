@@ -11,7 +11,7 @@ import {
 } from '@/lib/sieve/generator';
 import {
   FiltersChangedError, FiltersNotLoadedError, OpaqueFiltersError, UnsureFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff,
-  filterRuleToView, isScriptUnchanged, isVacationAudienceIdle, type KnownScript,
+  deleteFiltersScript, filterRuleToView, isScriptUnchanged, isVacationAudienceIdle, type KnownScript,
   readAccountFilters, renderFiltersScript, runsServerReply, supportsInclude, vacationScriptToInclude, writeFiltersScript,
   writeReadFilters,
 } from '@/lib/filters/account-filters';
@@ -105,6 +105,12 @@ interface FilterStore {
   showScript: (client: IJMAPClient, scriptId: string) => Promise<void>;
   /** `removedSections`: plugin sections the user took out, whatever a plugin puts back on this save. */
   saveFilters: (client: IJMAPClient, removedSections?: readonly string[]) => Promise<void>;
+  /**
+   * An empty script was saved in the raw editor: delete the script. One that
+   * also carries the auto-reply, its forwarding or the host's server rules is
+   * kept with those alone, since they have their own settings.
+   */
+  removeScript: (client: IJMAPClient) => Promise<void>;
   renameKeywordInFilters: (client: IJMAPClient, oldId: string, newId: string) => Promise<KeywordRenameOutcome>;
   validateScript: (client: IJMAPClient, content: string) => Promise<{ isValid: boolean; errors?: string[] }>;
   addRule: (rule: FilterRule) => void;
@@ -507,6 +513,45 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       finish({ script: known, error: failure });
       if (runningSave === own) runningSave = null;
     }
+  },
+
+  removeScript: async (client) => {
+    assertFiltersLoaded(client);
+    const turn = loginTurn;
+    const isOnScreen = watchFilters();
+    const {
+      serverScript, selectedAccountId: accountId, vacationSettings, includeVacation, vacationForward, vacationAudience,
+      serverRules, externalRequires, pluginSections, rawScript, sieveCapabilities,
+    } = get();
+    if (!accountId || !serverScript?.id) throw new FiltersNotLoadedError();
+    // An active, separate vacation script stays on by itself when an idle
+    // script is removed. An included reply needs the filters script to stay.
+    if (vacationSettings?.isEnabled || (includeVacation && !serverScript.vacationActive) || vacationForward || vacationAudience || serverRules) {
+      const stillThere = watchFilterReads();
+      get().resetToVisualBuilder();
+      set({ externalRequires, pluginSections: [] });
+      try {
+        await get().saveFilters(client, pluginSections.map(section => section.id));
+      } catch (error) {
+        if (stillThere()) {
+          const included = serverScript.vacationActive && supportsInclude(sieveCapabilities);
+          set({ rawScript, ...stateFromScript(parseScript(rawScript), included, rawScript, sieveCapabilities) });
+        }
+        throw error;
+      }
+      return;
+    }
+    set({ isSaving: true });
+    try {
+      await deleteFiltersScript(client, accountId, serverScript);
+    } catch (error) {
+      if (error instanceof FiltersChangedError && isOnScreen()) await get().fetchFilters(client, accountId);
+      throw error;
+    } finally {
+      if (turn === loginTurn) set({ isSaving: false });
+    }
+    // What the account has now: nothing, or another script that was idle.
+    if (isOnScreen()) await get().selectAccount(client, accountId);
   },
 
   /**

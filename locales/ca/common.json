@@ -3309,6 +3309,7 @@
       "title": "Filtres de correu",
       "description": "Creeu regles per ordenar, etiquetar i gestionar automàticament els correus entrants",
       "add_rule": "Afegeix una regla",
+      "account_hint": "Les regles només s'apliquen al correu que arriba al compte seleccionat.",
       "no_rules": "Cap regla de filtre",
       "vacation_active": "La resposta automàtica està activa",
       "vacation_active_description": "La resposta automàtica està activada per als missatges entrants",

@@ -3314,6 +3314,7 @@
       "title": "E-postfilter",
       "description": "Skapa regler för att automatiskt sortera, etikettera och hantera inkommande e-post",
       "add_rule": "Ny regel",
+      "account_hint": "Regler gäller bara för e-post som kommer till det valda kontot.",
       "no_rules": "Inga filterregler",
       "vacation_active": "Frånvarosvar är på",
       "vacation_active_description": "Autosvar är aktiverat för inkommande meddelanden",
