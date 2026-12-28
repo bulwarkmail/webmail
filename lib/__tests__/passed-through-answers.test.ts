@@ -30,6 +30,7 @@ vi.mock('@/lib/plugin-secrets/known-plugins', () => ({ declaredUserCredential: a
 vi.mock('@/lib/admin/plugin-registry', () => ({ getPlugin: async () => null }));
 let service = '';
 vi.mock('@/lib/plugin-secrets/vault', () => ({
+  takeOverCredentials: async () => {},
   userKey: () => 'k'.repeat(64), setUserCredentialSecret: async () => false,
   getUserCredential: async () => ({ origin: service, inject: { type: 'none' }, label: 'x' }),
 }));

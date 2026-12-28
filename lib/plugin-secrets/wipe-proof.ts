@@ -21,22 +21,26 @@ function cookieName(key: string): string {
   return `jmap_psp_${key.slice(0, 16)}`;
 }
 
-export function setWipeProof(response: NextResponse, user: VaultUser): void {
+/** `user`: the account as the app knows it. `filedAs`: the name its secrets lie under (storedName). */
+export function setWipeProof(response: NextResponse, user: VaultUser, filedAs: string = user.username): void {
   const key = userKey(user);
-  response.cookies.set(cookieName(key), encryptPayload({ u: key }, 'plugin-wipe-proof'), { ...getCookieOptions(), maxAge: MAX_AGE_SECONDS });
+  response.cookies.set(cookieName(key), encryptPayload({ u: key, n: filedAs }, 'plugin-wipe-proof'), { ...getCookieOptions(), maxAge: MAX_AGE_SECONDS });
 }
 
 export function clearWipeProof(response: NextResponse, user: VaultUser): void {
   response.cookies.set(cookieName(userKey(user)), '', { ...getCookieOptions(), maxAge: 0 });
 }
 
-export function hasWipeProof(request: NextRequest, user: VaultUser): boolean {
+/** The names this browser may remove the secrets of for `user`; none without a proof. */
+export function provenNames(request: NextRequest, user: VaultUser): string[] {
   const key = userKey(user);
   const value = request.cookies.get(cookieName(key))?.value;
-  if (!value) return false;
+  if (!value) return [];
   try {
-    return decryptPayload(value, 'plugin-wipe-proof')?.u === key;
+    const proof = decryptPayload(value, 'plugin-wipe-proof');
+    if (proof?.u !== key) return [];
+    return [...new Set([user.username, typeof proof.n === 'string' ? proof.n : user.username])];
   } catch {
-    return false;
+    return [];
   }
 }

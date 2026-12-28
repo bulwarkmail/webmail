@@ -4,14 +4,17 @@ import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-pa
 import { rejectNavigation } from '@/lib/security/form-posts';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
+import { storedName } from '@/lib/auth/stored-name';
+import { takeOverCredentials } from '@/lib/plugin-secrets/vault';
 import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { CREDENTIAL_ID_RE, type CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { credentialAllowedInMode } from '@/lib/outgoing-hosts';
 import { getPlugin } from '@/lib/admin/plugin-registry';
-import { ProxyError, adminEnteredOrigin, proxyRequest, type CaptureSpec } from '@/lib/plugin-secrets/proxy';
+import { ProxyError, adminEnteredOrigin, proxyRequest, storedAccountsUnavailable, type CaptureSpec } from '@/lib/plugin-secrets/proxy';
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { bootGateResponse } from '@/lib/shared-store/boot-gate';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { isStoredDataUnavailable } from '@/lib/stored-data-errors';
 import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 
@@ -102,8 +105,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const stored = await storedName(creds, request);
+    if (stored === 'unavailable') throw new ProxyError('The mail server could not confirm the sign-in', 503, 'unavailable');
+    // Nothing is ever kept under a name with a NUL: that sign-in has only the admin's credentials.
+    const user = { username: stored?.name ?? `\0${creds.username}`, serverUrl: creds.serverUrl };
+    if (stored) await takeOverCredentials(user, stored.earlier);
     return await proxyRequest({
-      user: { username: creds.accountName, serverUrl: creds.serverUrl },
+      user,
       pluginId,
       credentialId,
       url,
@@ -113,7 +121,9 @@ export async function POST(request: NextRequest) {
       capture,
       signal: request.signal,
     });
-  } catch (error) {
+  } catch (caught) {
+    // The shared store is away while the name is looked up or the accounts are taken over.
+    const error = isStoredDataUnavailable(caught) ? storedAccountsUnavailable() : caught;
     if (error instanceof ProxyError) {
       // Marks the proxy's own refusals, so the plugin can tell them from the
       // upstream server's errors.
