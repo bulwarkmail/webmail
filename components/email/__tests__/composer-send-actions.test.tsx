@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { useState } from 'react';
 import { EmailComposer } from '../email-composer';
+import { useSettingsStore } from '@/stores/settings-store';
+import { undoDelaySeconds } from '@/lib/outgoing/undo-delay';
 import { useAuthStore } from '@/stores/auth-store';
 import { RequestNotSentError, RequestTimeoutError } from '@/lib/jmap/core/errors';
 
@@ -80,6 +82,34 @@ describe('schedule presets', () => {
       useAuthStore.setState({
         client: { hasDelayedSend: () => true, getMaxDelayedSend: () => 30 * 86400, createDraft: vi.fn() } as never,
       });
+    });
+
+    it.each([true, false])('uses the sending account for Undo while the From lookup is pending (shared support=%s)', async (shared) => {
+      const { sendDelaySeconds, explicitSettings } = useSettingsStore.getState();
+      useSettingsStore.setState({ sendDelaySeconds: 5, explicitSettings: [] });
+      const resolveSendAccountId = vi.fn(async () => 'team')
+        .mockImplementationOnce(() => new Promise<string>(() => {}));
+      useAuthStore.setState({
+        client: {
+          getAccountId: () => 'primary',
+          hasDelayedSend: (id?: string) => id === 'team' ? shared : !shared,
+          getMaxDelayedSend: () => 86400,
+          resolveSendAccountId,
+          createDraft: vi.fn(),
+        } as never,
+      });
+      try {
+        const onSend = vi.fn();
+        render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
+        await waitFor(() => expect(resolveSendAccountId).toHaveBeenCalledWith('me@example.com'));
+        fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+        await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+        const { delayedUntil } = onSend.mock.calls[0][0];
+        if (shared) expect(undoDelaySeconds(delayedUntil)).toBe(5);
+        else expect(delayedUntil).toBeUndefined();
+      } finally {
+        useSettingsStore.setState({ sendDelaySeconds, explicitSettings });
+      }
     });
 
     it('schedules tomorrow at 8:00 with one click', async () => {

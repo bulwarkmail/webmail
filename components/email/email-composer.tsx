@@ -3266,7 +3266,9 @@ export function EmailComposer({
   const decideSendDelay = async (requestedDelayedUntil?: string): Promise<() => string | undefined> => {
     if (requestedDelayedUntil) return () => requestedDelayedUntil;
     if (sendDelaySeconds === 0) return () => undefined;
-    if (composerClient?.hasDelayedSend(scheduleAccountId)) {
+    // The From field's background lookup may still be pending when Send is clicked.
+    const sendingAccountId = await composerClient?.resolveSendAccountId?.(sendFromEmail);
+    if (composerClient?.hasDelayedSend(sendingAccountId)) {
       const seconds = sendDelaySeconds;
       return () => undoDelayUntil(seconds);
     }
