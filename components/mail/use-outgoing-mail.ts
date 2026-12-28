@@ -141,10 +141,12 @@ export function useOutgoingMail({
   const scheduledTime = (sendAt: string | undefined) =>
     sendAt ? formatDateTime(sendAt, useSettingsStore.getState().timeFormat) : undefined;
 
-  // R9: a reschedule says when the message goes out now.
+  // R9: a reschedule says when the message goes out now. "Send now" is one to
+  // a second from the click (reader-toolbar.tsx): that message was sent.
   const announceRescheduled = (result: SendEmailResult, delayedUntil: string) => {
     const { kind, title, message } = rescheduledToast(result, tViewer, tComposer, formatScheduledSendAt(result.sendAt || delayedUntil, useSettingsStore.getState().timeFormat));
-    toast[kind](title, message ? { message } : undefined);
+    const sentNow = Date.parse(delayedUntil) <= Date.now() + 1000;
+    toast[kind](sentNow ? t('compose_send.sent') : title, message ? { message } : undefined);
   };
 
   const toastCancelFailure = (error: unknown, cancelFailedTitle: string) => {
