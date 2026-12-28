@@ -362,9 +362,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const pendingTabReply = useNotificationTabReply((s) => s.pending);
   useEffect(() => {
     if (!email || pendingTabReply?.emailId !== email.id) return;
-    const text = takeTabReply(email.id);
+    const text = takeTabReply(localAccountId ?? activeAccountId, email.id);
     if (text !== null) handleReply(text);
-  }, [email, pendingTabReply, handleReply]);
+  }, [email, pendingTabReply, handleReply, localAccountId, activeAccountId]);
 
   const replyAllToMessage = useCallback((target: Email) => {
     openComposeTab({

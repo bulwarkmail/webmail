@@ -13,12 +13,16 @@ import { useIdentityStore } from '@/stores/identity-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { useFileStore } from '@/stores/file-store';
 import { useTaskStore } from '@/stores/task-store';
+import { clearForAccountChange } from '@/lib/account-change';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
 import { bumpStoreEpoch } from '@/lib/store-epoch';
 import { useAccountSecurityStore } from '@/stores/account-security-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { resetTeamMailboxStore } from '@/stores/team-mailbox-store';
 import { clearTeamListFilter } from '@/lib/team-mailboxes/list-filter';
+import { useManagedAccountStore } from '@/stores/managed-account-store';
+import { usePhishingReportStore } from '@/stores/phishing-report-store';
+import { useSaveAsTemplateStore } from '@/stores/save-as-template-store';
 
 // Minimal snapshot shapes - we only capture what we need
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -179,6 +183,12 @@ export function clearAllStores(): void {
   // team filter go with the account (they load again on the next visit).
   resetTeamMailboxStore();
   clearTeamListFilter();
+  // The shared account whose settings are open, and the messages a question is
+  // open for, go by ids that mean something else to every other login.
+  useManagedAccountStore.getState().clear();
+  useSaveAsTemplateStore.getState().close();
+  usePhishingReportStore.setState({ pending: null, busy: false, opener: null, reported: {} });
+  clearForAccountChange();
 }
 
 /**

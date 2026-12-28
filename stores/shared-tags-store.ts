@@ -344,6 +344,20 @@ export async function saveSharedTags(
   await writeChanges(key, accountId, client, changes);
 }
 
+/** A login that is gone: its tags leave the lists, and nothing asks for them again. */
+export function forgetSharedTags(login: string): void {
+  const keys = [...clients.keys()].filter((key) => key.startsWith(sharedTagsKey(login, '')));
+  if (keys.length === 0) return;
+  for (const key of keys) {
+    clearTimeout(pushTimers.get(key));
+    clearTimeout(retryTimers.get(key)?.timer);
+    for (const kept of [clients, inflight, accountIds, groupConfirmed, ownStates, pushTimers, retryTimers]) kept.delete(key);
+  }
+  useSharedTagsStore.setState((state) => ({
+    entries: Object.fromEntries(Object.entries(state.entries).filter(([key]) => !keys.includes(key))),
+  }));
+}
+
 /** For tests: forget every account. */
 export function resetSharedTags(): void {
   clients.clear();

@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { reminderTimeZone, useMissedReminders } from "@/lib/calendar-reminders/state";
 import { dismissReminders, joinLabel, joinMeeting } from "@/lib/desktop/reminder-notifications";
+import { useAccountStore } from "@/stores/account-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { collectionDisplayName } from "@/lib/default-collection-name";
 
@@ -20,9 +21,10 @@ export function MissedRemindersDialog() {
   const account = useMissedReminders((s) => s.account);
   const alerts = useMissedReminders((s) => s.alerts);
   const close = useMissedReminders((s) => s.close);
+  const signedIn = useAccountStore((s) => s.accounts.some((entry) => entry.id === account && !entry.awaitingSignIn));
   const joinLabels = { join: t("join"), joinHost: (host: string) => t("join_host", { host }) };
 
-  if (!account || alerts.length === 0) return null;
+  if (!account || !signedIn || alerts.length === 0) return null;
 
   const format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", hour12: timeFormat === "12h", timeZone: reminderTimeZone(timeZone) });
   const finish = () => {

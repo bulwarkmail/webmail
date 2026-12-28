@@ -13,6 +13,7 @@ import { emitStoreEvent } from '@/lib/offline/store-events';
 import { CALENDAR_SESSION, FakeCalendarJmap } from '@/lib/store/__tests__/helpers/fake-calendar';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import { setStoreBackend } from '@/lib/store/client/api';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -90,6 +91,7 @@ beforeEach(() => {
   useCalendarNotificationStore.getState().clearAll();
   useOfflineStore.setState({ enabled: [ACCOUNT] });
   useAuthStore.setState({ isAuthenticated: true, client: null, activeAccountId: ACCOUNT });
+  useAccountStore.setState({ accounts: [{ id: ACCOUNT }] as never });
   useCalendarStore.setState({ events: [], calendars: [] });
   useSettingsStore.setState({
     calendarNotificationsEnabled: true, calendarNotificationSound: true, enableCalendarTasks: true,
@@ -255,6 +257,10 @@ describe('in the desktop app', () => {
     expect(list.textContent).toContain('Standup');
     expect(list.textContent).toContain('Review');
     expect(screen.getAllByText('join')).toHaveLength(1);
+    // Not without its account.
+    act(() => useAccountStore.setState({ accounts: [] }));
+    expect(screen.queryByTestId('missed-reminders')).toBeNull();
+    act(() => useAccountStore.setState({ accounts: [{ id: ACCOUNT }] as never }));
     fireEvent.click(screen.getByText('done'));
     await advance(0);
     expect(screen.queryByTestId('missed-reminders')).toBeNull();

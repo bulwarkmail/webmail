@@ -857,7 +857,7 @@ describe('Pro blob routing', () => {
     const composeTabs = () => useProTabStore.getState().tabs.filter((tab) => tab.kind === 'compose');
     const before = composeTabs().length;
 
-    requestTabReply('email', 'Typed on the toast');
+    requestTabReply('login-primary', 'email', 'Typed on the toast');
     const view = render(<ProEmailTabBody tabId="reader" data={{ accountId: '', emailId: 'email', mailboxId: null, title: 'Loading' }} />);
     await waitFor(() => expect(composeTabs()).toHaveLength(before + 1));
     expect(composeTabs().at(-1)?.composeData).toMatchObject({ mode: 'reply', sourceEmailId: 'email', initialDraftText: 'Typed on the toast' });

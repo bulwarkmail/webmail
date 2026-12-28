@@ -8,6 +8,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore, resolveEmailBlobContext, type EmailBlobContext } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
+import { onAccountChange } from "@/lib/account-change";
 import { emailExportFilename, DEFAULT_EMAIL_TEMPLATE } from "@/lib/download-filename";
 import { runBatchEmailAction } from "@/lib/email-action-toast";
 import type { Email } from "@/lib/jmap/types";
@@ -118,6 +119,13 @@ export const usePrintRequestStore = create<{
   request: null,
   setRequest: (request) => set({ request }),
 }));
+
+// It names a message of the active login by its bare id, which another login's message can have.
+onAccountChange(() => {
+  const { request, setRequest } = usePrintRequestStore.getState();
+  if (request && !request.win.closed) request.win.close();
+  setRequest(null);
+});
 
 /** Opens the print window now (in the click) and asks the reader to fill it. */
 export function requestPrint(key: string, subject?: DeviceSubject): boolean {

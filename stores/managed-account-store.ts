@@ -9,8 +9,9 @@ import type { SharedAccount } from '@/lib/jmap/types';
  * pages (filters, vacation, calendars, contacts) read `managedAccountId` to
  * target that account.
  *
- * This is session-only navigation state (not persisted) so a shared-account
- * context never leaks across reloads or logout.
+ * Session-only (not persisted), and only for the login it was chosen in: the id
+ * means another account, or none, to every other login. clearAllStores
+ * (lib/account-state-manager.ts) ends it.
  */
 interface ManagedAccountStore {
   managedAccountId: string | null;

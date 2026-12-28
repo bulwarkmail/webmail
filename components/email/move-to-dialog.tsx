@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { create } from "zustand";
 import { Dialog } from "@/components/ui/dialog";
 import type { Email, Mailbox } from "@/lib/jmap/types";
+import { onAccountChange } from "@/lib/account-change";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { toast } from "@/stores/toast-store";
@@ -39,6 +40,9 @@ export const useMoveDialogStore = create<MoveDialogState>((set) => ({
   open: (request) => set({ request }),
   close: () => set({ request: null }),
 }));
+
+// Messages and folders of the login that was active when it was asked for.
+onAccountChange(() => useMoveDialogStore.getState().close());
 
 /**
  * "Choose folder…" at the end of a long Move list: the dialog with the filter

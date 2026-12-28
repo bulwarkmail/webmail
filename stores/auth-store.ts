@@ -32,6 +32,7 @@ import { clearPendingCookies, freshLoginDone } from '@/lib/app-lock/sign-out';
 import { isAppLockedNow, isAppLockOn } from '@/lib/app-lock/state';
 import { broadcastSignOut, onSignedOutElsewhere, passSignOutGates, purgeSignedOutData, runBeforeSignOut, type SignOutCleanupOptions } from '@/lib/sign-out-cleanup';
 import { forgetPrincipals } from '@/lib/delegation/known-principals';
+import { forgetSharedTags } from './shared-tags-store';
 import { useSearchHistoryStore } from './search-history-store';
 import { useCalendarNotificationStore } from './calendar-notification-store';
 import { usePolicyStore } from './policy-store';
@@ -1906,6 +1907,7 @@ async function requireAccountSignIn(accountId: string): Promise<void> {
   forgetAccountRows(accountId, useAuthStore.getState().client);
   accountStore.requireSignIn(accountId);
   forgetPrincipals(accountId);
+  forgetSharedTags(accountId);
   clearPluginStorageForAccount(accountId);
   closingSlots.add(account.cookieSlot);
   void clearSlotCredentials(account.cookieSlot, account.authMode === 'oauth');
@@ -3157,6 +3159,7 @@ export const useAuthStore = create<AuthState>()(
           if (keepLocalData && !wasDemoMode) accountStore.requireSignIn(accountId);
           else accountStore.removeAccount(accountId);
           forgetPrincipals(accountId);
+          forgetSharedTags(accountId);
           if (!wasDemoMode) clearPluginStorageForAccount(accountId);
         }
 
@@ -3308,6 +3311,7 @@ export const useAuthStore = create<AuthState>()(
         accountStore.removeAccount(accountId, reason);
         clearDesktopCertificateChoices({ account: accountId });
         forgetPrincipals(accountId);
+        forgetSharedTags(accountId);
         clearPluginStorageForAccount(accountId);
       },
 
