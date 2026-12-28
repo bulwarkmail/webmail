@@ -1186,6 +1186,14 @@ describe("vendor extensions (issue #224)", () => {
 });
 
 describe("detectDuplicates", () => {
+  it("keeps groups with distinct UIDs even when they share a name", () => {
+    const group = (uid: string): ContactCard => ({ id: uid, uid, kind: "group", addressBookIds: {}, name: { full: "Team" } });
+    const first = group("one");
+    const second = group("two");
+    expect([...detectDuplicates([], [first, second, group("urn:uuid:two")])]).toEqual([[2, "two"]]);
+    expect(detectDuplicates([first], [second]).size).toBe(0);
+  });
+
   it("detects duplicates by matching email (case-insensitive)", () => {
     const existing: ContactCard[] = [
       {

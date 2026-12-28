@@ -65,7 +65,7 @@ export async function suggestTimes(
     ownWindow?: { start: Date; end: Date } | null;
   },
 ): Promise<SuggestionOutcome> {
-  const { ownId, people, directoryQueriesOff } = await resolveAttendees(client, input.attendees.filter((a) => !a.optional));
+  const { own, ownId, people, directoryQueriesOff } = await resolveAttendees(client, input.attendees.filter((a) => !a.optional));
   const notChecked: SuggestionResult["notChecked"] = people.flatMap((p) => (
     p.reason ? [{ email: p.email, name: p.attendee.name, reason: p.reason }] : []
   ));
@@ -76,10 +76,13 @@ export async function suggestTimes(
   const window = searchWindow(input);
   const answers = await lookUpAvailability(client, principalIds, window.start, window.end);
   const busy: BusyPeriod[] = [];
-  const own_ = answers[ownId];
-  if (own_ && "periods" in own_) busy.push(...own_.periods);
   if (await refusesAllLookups(client, answers, ownId, window.start, window.end)) return { kind: "unavailable" };
   if (Object.values(answers).some((a) => "error" in a && a.error === "rateLimit")) return { kind: "rate_limited" };
+
+  const organiser = answers[ownId];
+  if (organiser && "periods" in organiser) busy.push(...organiser.periods);
+  else if (own) notChecked.push({ email: own, name: "", reason: "error" });
+  else return { kind: "unavailable" };
 
   for (const [email, id] of ids) {
     const person = people.find((p) => p.email === email)!.attendee;

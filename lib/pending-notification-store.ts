@@ -33,7 +33,7 @@ export function createPendingNotificationStore<T extends { id: string }>(
   // Ids already handed to the toaster; a fetch racing an acknowledge must not
   // re-queue them.
   let seen = new Set<string>();
-  let inFlight: Promise<void> | null = null;
+  let inFlight: { done: Promise<void>; again: boolean } | null = null;
 
   return create<PendingNotificationStore<T>>((set, get) => ({
     pending: [],
@@ -46,26 +46,38 @@ export function createPendingNotificationStore<T extends { id: string }>(
         inFlight = null;
         set({ pending: [], owner: client });
       }
-      // Coalesce: a push arriving while the previous fetch runs joins it.
-      if (inFlight) return inFlight;
+      // A push may describe a change made after the server took its snapshot.
+      // Read once more for the whole burst, without starting parallel reads.
+      if (inFlight) {
+        inFlight.again = true;
+        return inFlight.done;
+      }
       const listing = source.list(client);
       if (!listing) return Promise.resolve();
-      const run = (async () => {
-        try {
-          const list = await listing;
-          if (get().owner !== client) return;
-          const fresh = list.filter((n) => !seen.has(n.id));
-          if (fresh.length === 0) return;
-          for (const n of fresh) seen.add(n.id);
-          set((state) => ({ pending: [...state.pending, ...fresh] }));
-        } catch (error) {
-          console.error(`Failed to fetch ${source.name}:`, error);
-        }
-      })().finally(() => {
-        if (inFlight === run) inFlight = null;
-      });
+      const run = { again: false, done: Promise.resolve() };
       inFlight = run;
-      return run;
+      run.done = (async () => {
+        let next: Promise<T[]> | null = listing;
+        try {
+          while (next) {
+            run.again = false;
+            try {
+              const list = await next;
+              if (inFlight !== run) return;
+              const fresh = list.filter((n) => !seen.has(n.id));
+              for (const n of fresh) seen.add(n.id);
+              if (fresh.length) set((state) => ({ pending: [...state.pending, ...fresh] }));
+            } catch (error) {
+              console.error(`Failed to fetch ${source.name}:`, error);
+            }
+            if (inFlight !== run || !run.again) return;
+            next = source.list(client);
+          }
+        } finally {
+          if (inFlight === run) inFlight = null;
+        }
+      })();
+      return run.done;
     },
 
     acknowledge: async (client, ids) => {
