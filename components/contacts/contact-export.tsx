@@ -7,7 +7,7 @@ import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName } from "@/stores/contact-store";
 import { inlineContactMediaForExport } from "@/lib/contact-media";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
-import { bareUid, memberKeys } from "@/lib/contacts/merge";
+import { bareUid, memberKeys, membersOfGroup } from "@/lib/contacts/merge";
 import { exportFileStem } from "@/lib/export-filename";
 import { createListeners } from "@/lib/listeners";
 
@@ -48,8 +48,34 @@ export function exportContact(contact: ContactCard): Promise<boolean> {
   return runExport([contact], `${exportFileStem(name, "contact")}.vcf`);
 }
 
+const withExportUid = (card: ContactCard): ContactCard => (card.uid ? card : { ...card, uid: card.id });
+
+/** A group card whose member keys match the uids its members carry in the export. */
+function exportGroupCard(group: ContactCard, members: ContactCard[]): ContactCard {
+  const listed = new Set(members.flatMap(memberKeys).map(bareUid));
+  const others = Object.entries(group.members ?? {}).filter(([key, on]) => on && !listed.has(bareUid(key)));
+  return {
+    ...group,
+    kind: "group" as const,
+    members: Object.fromEntries([...members.map((member) => [member.uid || member.id, true] as const), ...others]),
+  };
+}
+
+/**
+ * When an export includes groups, rewrite each group's members to the uids
+ * their cards carry in the file and fill in missing uids so an import puts
+ * every group together again.
+ */
+function prepareForExport(contacts: ContactCard[]): ContactCard[] {
+  if (!contacts.some((card) => card.kind === "group")) return contacts;
+  return contacts.map((card) => {
+    const next = card.kind === "group" ? exportGroupCard(card, membersOfGroup(card, contacts)) : card;
+    return withExportUid(next);
+  });
+}
+
 export function exportContacts(contacts: ContactCard[]): Promise<boolean> {
-  return runExport(contacts, `contacts-${new Date().toISOString().slice(0, 10)}.vcf`);
+  return runExport(prepareForExport(contacts), `contacts-${new Date().toISOString().slice(0, 10)}.vcf`);
 }
 
 /**
@@ -57,15 +83,10 @@ export function exportContacts(contacts: ContactCard[]): Promise<boolean> {
  * uid their cards carry in it, so an import puts the group together again.
  */
 export function exportGroup(group: ContactCard, members: ContactCard[]): Promise<boolean> {
-  const listed = new Set(members.flatMap(memberKeys).map(bareUid));
-  const others = Object.entries(group.members ?? {}).filter(([key, on]) => on && !listed.has(bareUid(key)));
-  const card = {
-    ...group,
-    kind: "group" as const,
-    members: Object.fromEntries([...members.map((member) => [member.uid || member.id, true] as const), ...others]),
-  };
-  const withUids = members.map((member) => (member.uid ? member : { ...member, uid: member.id }));
-  return runExport([card, ...withUids], `${exportFileStem(getContactDisplayName(group) || "group", "group")}.vcf`);
+  return runExport(
+    [withExportUid(exportGroupCard(group, members)), ...members.map(withExportUid)],
+    `${exportFileStem(getContactDisplayName(group) || "group", "group")}.vcf`,
+  );
 }
 
 function downloadVcf(content: string, filename: string) {

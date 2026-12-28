@@ -162,4 +162,47 @@ describe('vCard export of a group', () => {
     expect(Object.keys(cards[0].members ?? {})).toContain('mailto:eve@example.com');
     expect(Object.keys(cards[0].members ?? {})).toHaveLength(3);
   });
+
+  it('exports groups alongside individuals with the same member uid rules, including cross-book, shared and empty groups', async () => {
+    let exported: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { exported = blob as Blob; return 'blob:vcf'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const alice: ContactCard = { ...card('c1', undefined), accountId: 'own', addressBookIds: { b1: true }, uid: 'urn:uuid:aaaa', name: { full: 'Alice' } };
+    const bob: ContactCard = { ...card('c2', undefined), accountId: 'own', addressBookIds: { b2: true }, name: { full: 'Bob' } };
+    const carol: ContactCard = {
+      ...card('shared:c1', undefined), originalId: 'c1', accountId: 'shared', isShared: true,
+      addressBookIds: { 'shared:ab': true }, name: { full: 'Carol' },
+    };
+    const crossBookGroup: ContactCard = {
+      ...card('g1', undefined), accountId: 'own', addressBookIds: { b1: true }, uid: 'urn:uuid:g-proj',
+      kind: 'group', name: { full: 'Project' },
+      members: { aaaa: true, c2: true, 'mailto:eve@example.com': true, gone: false },
+    };
+    const sharedGroup: ContactCard = {
+      ...card('shared:g1', undefined), originalId: 'g1', accountId: 'shared', isShared: true,
+      addressBookIds: { 'shared:ab': true }, kind: 'group', name: { full: 'Shared Team' },
+      members: { c1: true },
+    };
+    const emptyGroup: ContactCard = {
+      ...card('g2', undefined), accountId: 'own', addressBookIds: { b1: true }, kind: 'group',
+      name: { full: 'Empty' }, members: {},
+    };
+
+    expect(await exportContacts([alice, bob, carol, crossBookGroup, sharedGroup, emptyGroup])).toBe(true);
+
+    const cards = parseVCard(await exported!.text());
+    const byName = (name: string) => cards.find((c) => c.name?.full === name)!;
+    expect(byName('Project').kind).toBe('group');
+    expect(membersOfGroup(byName('Project'), cards).map((c) => c.name?.full)).toEqual(['Alice', 'Bob']);
+    expect(Object.keys(byName('Project').members ?? {})).toContain('mailto:eve@example.com');
+    expect(Object.keys(byName('Project').members ?? {})).toHaveLength(3);
+
+    expect(byName('Shared Team').kind).toBe('group');
+    expect(membersOfGroup(byName('Shared Team'), cards).map((c) => c.name?.full)).toEqual(['Carol']);
+
+    expect(byName('Empty').kind).toBe('group');
+    expect(membersOfGroup(byName('Empty'), cards)).toEqual([]);
+  });
 });
