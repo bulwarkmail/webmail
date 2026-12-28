@@ -1,76 +1,24 @@
 "use client";
 
-import { createElement, forwardRef, useSyncExternalStore } from 'react';
+import { createContext, forwardRef, useContext, type ReactNode, type Ref } from 'react';
 import type { IconProps, TablerIcon } from '@tabler/icons-react';
 
-export type IconStyle = 'outline' | 'filled';
+/** The filled variants by export name while a theme asks for filled icons and they are loaded, else null. */
+export const FilledIconsContext = createContext<Record<string, TablerIcon> | null>(null);
 
-let currentStyle: IconStyle = 'outline';
-let filledMap: Record<string, TablerIcon> | null = null;
-let loadPromise: Promise<void> | null = null;
-let version = 0;
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  version += 1;
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-
-const getSnapshot = () => version;
-const getServerSnapshot = () => 0;
-
-function ensureFilledLoaded(): void {
-  if (filledMap || loadPromise) return;
-  loadPromise = import('./filled')
-    .then((mod) => {
-      filledMap = mod.FILLED_ICONS;
-      if (currentStyle === 'filled') notify();
-    })
-    .catch(() => {
-      loadPromise = null;
-    });
-}
+type DrawIcon = (props: IconProps, ref: Ref<SVGSVGElement>) => ReactNode;
 
 /**
- * Switches the icon style for all icons exported from components/icons.
- * The filled icon chunk is fetched lazily on the first switch to 'filled',
- * so the default 'outline' bundle pays nothing for it.
+ * An icon that is drawn filled under a theme with `iconStyle: "filled"`
+ * (components/icons/icon-style-provider.tsx). A Tabler icon is a forwardRef
+ * around a function without hooks: calling that function keeps an icon at one
+ * component, as the lists draw hundreds of them.
  */
-export function setIconStyle(style: IconStyle): void {
-  if (style === currentStyle) {
-    if (style === 'filled' && !filledMap) ensureFilledLoaded();
-    return;
-  }
-  currentStyle = style;
-  if (style === 'filled') ensureFilledLoaded();
-  notify();
-}
-
-/** Current active style (for tests). */
-export function getIconStyle(): IconStyle {
-  return currentStyle;
-}
-
-/** Whether the lazy filled icon module has finished loading (for tests). */
-export function isFilledPackLoaded(): boolean {
-  return filledMap !== null;
-}
-
-/**
- * Wraps an outline Tabler icon so it renders the matching filled variant when
- * `iconStyle === 'filled'` and the lazy filled pack has loaded.
- */
-export function withFilled(name: string, Outline: TablerIcon): TablerIcon {
-  const Wrapped = forwardRef<SVGSVGElement, IconProps>(function StyleAwareIcon(props, ref) {
-    useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-    const Active = currentStyle === 'filled' && filledMap?.[name] ? filledMap[name] : Outline;
-    return createElement(Active, { ...props, ref });
+export function withFilled(name: string, outline: TablerIcon): TablerIcon {
+  const Icon = forwardRef<SVGSVGElement, IconProps>(function Icon(props, ref) {
+    const drawn = useContext(FilledIconsContext)?.[name] ?? outline;
+    return (drawn as unknown as { render: DrawIcon }).render(props, ref);
   });
-  Wrapped.displayName = name;
-  return Wrapped as unknown as TablerIcon;
+  Icon.displayName = name;
+  return Icon as TablerIcon;
 }
