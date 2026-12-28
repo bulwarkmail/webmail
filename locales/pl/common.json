@@ -1878,7 +1878,36 @@
         "writing": "pisanie",
         "keys": "skróty klawiszowe"
       },
-      "changes_much": "Zmienia też układ okna, listy wiadomości i skrótów klawiszowych. Twoje ustawienia wrócą po wybraniu innego motywu."
+      "changes_much": "Zmienia też układ okna, listy wiadomości i skrótów klawiszowych. Twoje ustawienia wrócą po wybraniu innego motywu.",
+      "custom_tokens": {
+        "title": "Dostosuj kolory",
+        "description": "Nadpisz wybrane tokeny kolorów aktywnego motywu.",
+        "reset_all": "Resetuj wszystko",
+        "reset_one": "Resetuj kolor",
+        "reset_variant": "Resetuj kolory ({mode})",
+        "groups": {
+          "accent": "Akcent",
+          "surfaces": "Powierzchnie",
+          "text": "Tekst",
+          "status": "Obramowania i status"
+        },
+        "tokens": {
+          "primary": "Główny akcent",
+          "selection": "Zaznaczenie",
+          "unread": "Wskaźnik nieprzeczytanych",
+          "background": "Tło",
+          "sidebar": "Pasek boczny",
+          "card": "Karty i menu",
+          "foreground": "Tekst główny",
+          "muted_foreground": "Tekst pomocniczy",
+          "border": "Obramowania",
+          "input": "Obramowania pól",
+          "destructive": "Błąd",
+          "success": "Sukces",
+          "warning": "Ostrzeżenie",
+          "info": "Informacja"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikacje",
@@ -6610,6 +6639,11 @@
     "read_failed": "Nie udało się odczytać wiadomości. Spróbuj ponownie.",
     "images_dropped": "{count, plural, one {Nie udało się wczytać jednego obrazu i został pominięty.} few {Nie udało się wczytać # obrazów i zostały pominięte.} other {Nie udało się wczytać # obrazów i zostały pominięte.}}",
     "too_large_to_sync": "Ten szablon przekracza 8 KB, które serwer przechowuje na szablon, więc zostanie tylko w tej przeglądarce."
+  },
+  "color_picker": {
+    "hue": "Odcień",
+    "saturation": "Nasycenie",
+    "brightness": "Jasność"
   },
   "flag_colors": {
     "menu": "Kolor gwiazdki",

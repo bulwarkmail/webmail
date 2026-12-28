@@ -1883,7 +1883,36 @@
         "writing": "τη σύνταξη",
         "keys": "τις συντομεύσεις πληκτρολογίου"
       },
-      "changes_much": "Αναδιατάσσει επίσης το παράθυρο, τη λίστα μηνυμάτων και τις συντομεύσεις πληκτρολογίου. Οι δικές σας ρυθμίσεις επανέρχονται όταν επιλέξετε άλλο θέμα."
+      "changes_much": "Αναδιατάσσει επίσης το παράθυρο, τη λίστα μηνυμάτων και τις συντομεύσεις πληκτρολογίου. Οι δικές σας ρυθμίσεις επανέρχονται όταν επιλέξετε άλλο θέμα.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Εφαρμογές",
@@ -6018,6 +6047,11 @@
     "read_failed": "Δεν ήταν δυνατή η ανάγνωση του μηνύματος. Δοκιμάστε ξανά.",
     "images_dropped": "{count, plural, one {Μία εικόνα δεν φορτώθηκε και παραλείφθηκε.} other {# εικόνες δεν φορτώθηκαν και παραλείφθηκαν.}}",
     "too_large_to_sync": "Αυτό το πρότυπο είναι μεγαλύτερο από τα 8 KB που διατηρεί ο διακομιστής ανά πρότυπο, οπότε θα μείνει μόνο σε αυτό το πρόγραμμα περιήγησης."
+  },
+  "color_picker": {
+    "hue": "Απόχρωση",
+    "saturation": "Κορεσμός",
+    "brightness": "Φωτεινότητα"
   },
   "flag_colors": {
     "menu": "Χρώμα αστεριού",

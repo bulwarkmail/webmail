@@ -1879,7 +1879,36 @@
         "writing": "skrivinga",
         "keys": "tastatursnarvegane"
       },
-      "changes_much": "Endrar òg oppsettet av vindauget, meldingslista og tastatursnarvegane. Dine eigne innstillingar kjem tilbake når du vel eit anna tema."
+      "changes_much": "Endrar òg oppsettet av vindauget, meldingslista og tastatursnarvegane. Dine eigne innstillingar kjem tilbake når du vel eit anna tema.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Appar",
@@ -6014,6 +6043,11 @@
     "read_failed": "Klarte ikkje lese meldinga. Prøv igjen.",
     "images_dropped": "{count, plural, one {Eitt bilete kunne ikkje lastast inn og vart utelate.} other {# bilete kunne ikkje lastast inn og vart utelatne.}}",
     "too_large_to_sync": "Malen er større enn dei 8 KB tenaren held per mal, så han blir berre liggjande i denne nettlesaren."
+  },
+  "color_picker": {
+    "hue": "Fargetone",
+    "saturation": "Metting",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarge",

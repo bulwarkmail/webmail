@@ -1821,7 +1821,36 @@
         "writing": "הכתיבה",
         "keys": "קיצורי המקשים"
       },
-      "changes_much": "מסדר מחדש גם את החלון, את רשימת ההודעות ואת קיצורי המקשים. ההגדרות שלך יחזרו כשתבחר ערכת נושא אחרת."
+      "changes_much": "מסדר מחדש גם את החלון, את רשימת ההודעות ואת קיצורי המקשים. ההגדרות שלך יחזרו כשתבחר ערכת נושא אחרת.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "אפליקציות",
@@ -6421,6 +6450,11 @@
     "read_failed": "לא ניתן היה לקרוא את ההודעה. נסו שוב.",
     "images_dropped": "{count, plural, one {תמונה אחת לא נטענה והושמטה.} other {# תמונות לא נטענו והושמטו.}}",
     "too_large_to_sync": "התבנית גדולה מ־8 KB שהשרת שומר לכל תבנית, ולכן היא תישאר רק בדפדפן הזה."
+  },
+  "color_picker": {
+    "hue": "גוון",
+    "saturation": "רוויה",
+    "brightness": "בהירות"
   },
   "flag_colors": {
     "menu": "צבע הכוכב",

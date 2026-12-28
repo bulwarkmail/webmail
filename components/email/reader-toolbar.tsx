@@ -536,7 +536,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
   return (
     <>
       {/* Left: Reply actions */}
-      <div className="flex items-center gap-0 sm:gap-0.5">
+      <div data-toolbar-group="reply" className="flex items-center gap-0 sm:gap-0.5">
         {showBackButton && (isMobile || isFocusedMailLayout) && onBack && (
           <Button
             variant="ghost"
@@ -639,7 +639,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
 
       {/* Right: Organize actions - order: archive, delete, move, tag, spam, read state, print, view source */}
       {!isScheduled && (
-      <div className="flex items-center gap-0 sm:gap-0.5">
+      <div data-toolbar-group="organize" className="flex items-center gap-0 sm:gap-0.5">
         {/* Archive. In Spam "Not spam" takes its place, in Trash "Restore". */}
         {isInJunkFolder && onUndoSpam && (
           <Button

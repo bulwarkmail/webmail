@@ -1876,7 +1876,36 @@
         "writing": "бичих",
         "keys": "гарын товчлол"
       },
-      "changes_much": "Цонх, захидлын жагсаалт, гарын товчлолын зохион байгуулалтыг мөн өөрчилнө. Өөр сэдэв сонгоход таны тохиргоо буцаж ирнэ."
+      "changes_much": "Цонх, захидлын жагсаалт, гарын товчлолын зохион байгуулалтыг мөн өөрчилнө. Өөр сэдэв сонгоход таны тохиргоо буцаж ирнэ.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Програмууд",
@@ -6011,6 +6040,11 @@
     "read_failed": "Захидлыг уншиж чадсангүй. Дахин оролдоно уу.",
     "images_dropped": "{count, plural, other {# зургийг ачаалж чадаагүй тул орхисон.}}",
     "too_large_to_sync": "Энэ загвар серверийн нэг загварт хадгалдаг 8 KB-аас том тул зөвхөн энэ хөтөч дээр үлдэнэ."
+  },
+  "color_picker": {
+    "hue": "Өнгөний ая",
+    "saturation": "Ханалт",
+    "brightness": "Гэрэлтэлт"
   },
   "flag_colors": {
     "menu": "Одны өнгө",

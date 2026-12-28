@@ -134,6 +134,12 @@ describe('suggestTimes', () => {
     ]);
   });
 
+  it('names the organiser when only their lookup failed', async () => {
+    const { client } = fakeClient({ errors: { me: 'serverUnavailable' }, periods: { bob: [busy('2026-11-02T08:00:00Z', '2026-11-02T09:00:00Z')] } });
+    const outcome = await suggestTimes(client, input([{ name: 'Bob', email: 'bob@example.org' }]));
+    expect(outcome.kind === 'ok' && outcome.result.notChecked).toEqual([{ email: 'me@example.org', name: '', reason: 'error' }]);
+  });
+
   it('returns unavailable when the organiser lookup is refused even if an attendee answered (#2218)', async () => {
     const outcome = await suggestTimes(
       fakeClient({ errors: { me: 'forbidden' }, periods: { bob: [busy('2026-11-02T09:00:00Z', '2026-11-02T10:00:00Z')] } }).client,

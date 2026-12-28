@@ -1884,7 +1884,36 @@
         "writing": "la redacción",
         "keys": "los atajos de teclado"
       },
-      "changes_much": "También reorganiza la ventana, la lista de mensajes y los atajos de teclado. Tus propios ajustes vuelven cuando eliges otro tema."
+      "changes_much": "También reorganiza la ventana, la lista de mensajes y los atajos de teclado. Tus propios ajustes vuelven cuando eliges otro tema.",
+      "custom_tokens": {
+        "title": "Personalizar colores",
+        "description": "Sobrescribe tokens de color del tema activo.",
+        "reset_all": "Restablecer todo",
+        "reset_one": "Restablecer color",
+        "reset_variant": "Restablecer colores ({mode})",
+        "groups": {
+          "accent": "Acento",
+          "surfaces": "Superficies",
+          "text": "Texto",
+          "status": "Bordes y estado"
+        },
+        "tokens": {
+          "primary": "Acento principal",
+          "selection": "Selección",
+          "unread": "Indicador de no leído",
+          "background": "Fondo",
+          "sidebar": "Barra lateral",
+          "card": "Tarjetas y menús",
+          "foreground": "Texto principal",
+          "muted_foreground": "Texto secundario",
+          "border": "Bordes",
+          "input": "Bordes de campos",
+          "destructive": "Error",
+          "success": "Éxito",
+          "warning": "Aviso",
+          "info": "Información"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicaciones",
@@ -6616,6 +6645,11 @@
     "read_failed": "No se pudo leer el mensaje. Vuelve a intentarlo.",
     "images_dropped": "{count, plural, one {No se pudo cargar una imagen y se ha omitido.} other {No se pudieron cargar # imágenes y se han omitido.}}",
     "too_large_to_sync": "Esta plantilla supera los 8 KB que el servidor guarda por plantilla, así que solo se quedará en este navegador."
+  },
+  "color_picker": {
+    "hue": "Tono",
+    "saturation": "Saturación",
+    "brightness": "Brillo"
   },
   "flag_colors": {
     "menu": "Color del destacado",

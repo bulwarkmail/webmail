@@ -1886,7 +1886,36 @@
         "writing": "skrivandet",
         "keys": "tangentbordsgenvägarna"
       },
-      "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema."
+      "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Appar",
@@ -6021,6 +6050,11 @@
     "read_failed": "Det gick inte att läsa meddelandet. Försök igen.",
     "images_dropped": "{count, plural, one {En bild kunde inte läsas in och utelämnades.} other {# bilder kunde inte läsas in och utelämnades.}}",
     "too_large_to_sync": "Mallen är större än de 8 KB som servern sparar per mall, så den finns bara kvar i den här webbläsaren."
+  },
+  "color_picker": {
+    "hue": "Nyans",
+    "saturation": "Mättnad",
+    "brightness": "Ljusstyrka"
   },
   "flag_colors": {
     "menu": "Stjärnfärg",

@@ -1880,7 +1880,36 @@
         "writing": "písanie",
         "keys": "klávesové skratky"
       },
-      "changes_much": "Zmení aj usporiadanie okna, zoznamu správ a klávesových skratiek. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív."
+      "changes_much": "Zmení aj usporiadanie okna, zoznamu správ a klávesových skratiek. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikácie",
@@ -6015,6 +6044,11 @@
     "read_failed": "Správu sa nepodarilo prečítať. Skúste to znova.",
     "images_dropped": "{count, plural, one {Jeden obrázok sa nepodarilo načítať a bol vynechaný.} few {# obrázky sa nepodarilo načítať a boli vynechané.} other {# obrázkov sa nepodarilo načítať a boli vynechané.}}",
     "too_large_to_sync": "Táto šablóna je väčšia ako 8 KB, ktoré server ukladá na jednu šablónu, takže zostane iba v tomto prehliadači."
+  },
+  "color_picker": {
+    "hue": "Odtieň",
+    "saturation": "Sýtosť",
+    "brightness": "Jas"
   },
   "flag_colors": {
     "menu": "Farba hviezdičky",

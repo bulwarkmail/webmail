@@ -9,14 +9,13 @@ import { useConnectionState } from "@/hooks/use-connection-state";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { cn } from "@/lib/cn";
 import {
-  chooseKeywordId,
   getParentKeywordId,
   hasChildKeywords,
   isKeywordNameTaken,
   MAX_KEYWORD_ID_LENGTH,
   type KeywordNode,
 } from "@/lib/keyword-nesting";
-import { saveTagEdit } from "@/lib/rename-tag";
+import { personalTagId, saveTagEdit } from "@/lib/rename-tag";
 import { useAuthStore } from "@/stores/auth-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { getKeywordVisibility, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, type KeywordDefinition, type KeywordVisibility } from "@/stores/settings-keywords";
@@ -76,7 +75,7 @@ export function SidebarTagsSection({
   const validateRename = (target: KeywordDefinition, name: string): string | null => {
     const parentId = getParentKeywordId(target.id);
     if (isKeywordNameTaken(emailKeywords, parentId, name, target.id)) return tKeywords("name_exists");
-    const nextId = chooseKeywordId(parentId, name, emailKeywords.map((k) => k.id), target.id, target.label);
+    const nextId = personalTagId(client, parentId, name, emailKeywords.map((k) => k.id), target);
     if (nextId.length > MAX_KEYWORD_ID_LENGTH && nextId !== target.id) {
       return tKeywords("too_long", { max: MAX_KEYWORD_ID_LENGTH });
     }
@@ -85,7 +84,7 @@ export function SidebarTagsSection({
 
   const commitRename = async (target: KeywordDefinition, name: string): Promise<{ error: string | null; nextId: string }> => {
     const parentId = getParentKeywordId(target.id);
-    const nextId = chooseKeywordId(parentId, name, emailKeywords.map((k) => k.id), target.id, target.label);
+    const nextId = personalTagId(client, parentId, name, emailKeywords.map((k) => k.id), target);
     const next: KeywordDefinition = { ...target, id: nextId, label: name };
     const result = await saveTagEdit(client, target.id, next);
     if (result.migrationFailed) return { error: tKeywords("migration_error"), nextId: target.id };

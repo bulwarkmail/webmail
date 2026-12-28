@@ -1877,7 +1877,36 @@
         "writing": "rakstīšana",
         "keys": "īsinājumtaustiņi"
       },
-      "changes_much": "Pārkārto arī logu, ziņojumu sarakstu un īsinājumtaustiņus. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu."
+      "changes_much": "Pārkārto arī logu, ziņojumu sarakstu un īsinājumtaustiņus. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Lietotnes",
@@ -6609,6 +6638,11 @@
     "read_failed": "Neizdevās nolasīt vēstuli. Mēģiniet vēlreiz.",
     "images_dropped": "{count, plural, one {# attēlu neizdevās ielādēt, un tas tika izlaists.} other {# attēlus neizdevās ielādēt, un tie tika izlaisti.}}",
     "too_large_to_sync": "Šī veidne ir lielāka par 8 KB, ko serveris glabā vienai veidnei, tāpēc tā paliks tikai šajā pārlūkā."
+  },
+  "color_picker": {
+    "hue": "Tonis",
+    "saturation": "Piesātinājums",
+    "brightness": "Spilgtums"
   },
   "flag_colors": {
     "menu": "Zvaigznītes krāsa",

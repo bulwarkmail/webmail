@@ -1885,7 +1885,36 @@
         "writing": "pisanje",
         "keys": "bližnjice na tipkovnici"
       },
-      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo."
+      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikacije",
@@ -6020,6 +6049,11 @@
     "read_failed": "Sporočila ni bilo mogoče prebrati. Poskusite znova.",
     "images_dropped": "{count, plural, one {# slike ni bilo mogoče naložiti in je izpuščena.} two {# slik ni bilo mogoče naložiti in sta izpuščeni.} few {# slik ni bilo mogoče naložiti in so izpuščene.} other {# slik ni bilo mogoče naložiti in so izpuščene.}}",
     "too_large_to_sync": "Ta predloga je večja od 8 KB, kolikor strežnik hrani na predlogo, zato bo ostala samo v tem brskalniku."
+  },
+  "color_picker": {
+    "hue": "Odtenek",
+    "saturation": "Nasičenost",
+    "brightness": "Svetlost"
   },
   "flag_colors": {
     "menu": "Barva zvezdice",

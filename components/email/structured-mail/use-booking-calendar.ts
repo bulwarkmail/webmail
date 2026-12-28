@@ -14,7 +14,7 @@ import {
   bookingEventPatch,
   bookingEventSlots,
   eventNeedsUpdate,
-  liveCardUidCounts,
+  bookingUidCounts,
   senderDomainOf,
   type BookingEventLabels,
   type BookingEventSlot,
@@ -175,13 +175,11 @@ export function useBookingCalendar(
       : t('description.added_from', { domain })),
   }), [t]);
 
-  // The other cards of this mail: two live cards sharing a uid offer nothing,
-  // while one live card keeps its slot and blanks cancelled cards with that uid.
   const mailCards = useContext(MailCardsContext);
   const slots = useMemo(() => {
     if (!senderDomain) return [];
-    const liveCardUids = liveCardUidCounts(mailCards, senderDomain);
-    return bookingEventSlots(booking, { senderDomain, mailSubjectOrProvider: subject, labels, liveCardUids });
+    const uidCounts = bookingUidCounts(mailCards, senderDomain);
+    return bookingEventSlots(booking, { senderDomain, mailSubjectOrProvider: subject, labels, uidCounts });
   }, [booking, senderDomain, subject, labels, mailCards]);
   const uidKey = slots.map((s) => s.uid).join(' ');
 

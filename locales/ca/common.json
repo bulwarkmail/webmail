@@ -1881,7 +1881,36 @@
         "writing": "la redacció",
         "keys": "les dreceres de teclat"
       },
-      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema."
+      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicacions",
@@ -6016,6 +6045,11 @@
     "read_failed": "No s'ha pogut llegir el missatge. Torna-ho a provar.",
     "images_dropped": "{count, plural, one {No s'ha pogut carregar una imatge i s'ha deixat fora.} other {No s'han pogut carregar # imatges i s'han deixat fora.}}",
     "too_large_to_sync": "Aquesta plantilla supera els 8 kB que el servidor desa per plantilla, així que només es quedarà en aquest navegador."
+  },
+  "color_picker": {
+    "hue": "To",
+    "saturation": "Saturació",
+    "brightness": "Brillantor"
   },
   "flag_colors": {
     "menu": "Color de l'estrella",

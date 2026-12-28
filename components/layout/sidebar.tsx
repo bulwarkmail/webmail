@@ -313,10 +313,10 @@ function SidebarImpl({
     ? activeAccountEntry.email || activeAccountEntry.username
     : "";
   const hasGroupInboxes = useMemo(() => mailboxes.some(m => m.isShared), [mailboxes]);
-  // Pro shell treats the unified mailbox as a core part of the multi-account
-  // UI, so it ignores the user-facing `enableUnifiedMailbox` toggle. With a
-  // single account we still surface unified when the user has opted into
-  // merging group/shared inboxes — otherwise the counts would just duplicate
+  // Pro shell treats the merged folders of several logins as a core part of
+  // its UI, so for those it ignores the user-facing `enableUnifiedMailbox`
+  // toggle. With a single login the section needs the toggle and something to
+  // merge, such as group inboxes. Otherwise the counts would just duplicate
   // the one inbox.
   // Only show the section when mail-app will actually populate it: cross-account
   // needs the admin gate + user toggle (`crossAccountActive`, which already
@@ -330,8 +330,8 @@ function SidebarImpl({
     : [];
   const anyCrossViewEnabled = showCrossUnread || showCrossStarred || showCrossAll || customNames.length > 0;
   const showUnified =
-    (multiAccountMode || enableUnifiedMailbox) &&
-    (crossAccountActive || (includeGroupInUnified && hasGroupInboxes) || anyCrossViewEnabled);
+    (multiAccountMode && crossAccountActive) ||
+    (enableUnifiedMailbox && (crossAccountActive || (includeGroupInUnified && hasGroupInboxes) || anyCrossViewEnabled));
   const { unifiedCounts } = useEmailStore(useShallow((state) => ({ unifiedCounts: state.unifiedCounts })));
   // The default layout's "All accounts", a choice of the account menu: while
   // one of its folders is open the sidebar lists the merged folders in place

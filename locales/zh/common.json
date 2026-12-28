@@ -1877,7 +1877,36 @@
         "writing": "撰写方式",
         "keys": "键盘快捷键"
       },
-      "changes_much": "同时重新排布窗口、邮件列表和键盘快捷键。换用其他主题后，您自己的设置会恢复。"
+      "changes_much": "同时重新排布窗口、邮件列表和键盘快捷键。换用其他主题后，您自己的设置会恢复。",
+      "custom_tokens": {
+        "title": "自定义颜色",
+        "description": "为当前主题覆盖单个颜色令牌。",
+        "reset_all": "全部重置",
+        "reset_one": "重置颜色",
+        "reset_variant": "重置{mode}颜色",
+        "groups": {
+          "accent": "强调色",
+          "surfaces": "界面层级",
+          "text": "文字",
+          "status": "边框与状态"
+        },
+        "tokens": {
+          "primary": "主强调色",
+          "selection": "选中状态",
+          "unread": "未读标记",
+          "background": "背景",
+          "sidebar": "侧边栏",
+          "card": "卡片与菜单",
+          "foreground": "主文字",
+          "muted_foreground": "次要文字",
+          "border": "边框",
+          "input": "输入框边框",
+          "destructive": "错误",
+          "success": "成功",
+          "warning": "警告",
+          "info": "提示"
+        }
+      }
     },
     "tab_groups": {
       "apps": "应用",
@@ -6609,6 +6638,11 @@
     "read_failed": "无法读取邮件。请重试。",
     "images_dropped": "{count, plural, other {有 # 张图片无法加载，已略去。}}",
     "too_large_to_sync": "此模板超过了服务器为每个模板保存的 8 KB 上限，因此只会保留在此浏览器中。"
+  },
+  "color_picker": {
+    "hue": "色相",
+    "saturation": "饱和度",
+    "brightness": "明度"
   },
   "flag_colors": {
     "menu": "星标颜色",
