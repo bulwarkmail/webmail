@@ -1269,6 +1269,7 @@
     "received_claim": "A feladó besorolása: {name}"
   },
   "email_composer": {
+    "signed_text_only": "A válasz csak az aláírt szöveget idézi.",
     "minimize": "Kis méret",
     "maximize": "Teljes képernyő",
     "restore": "Visszaállítás",

@@ -1269,6 +1269,7 @@
     "received_claim": "Klasyfikacja nadawcy: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpowiedź cytuje tylko podpisany tekst.",
     "minimize": "Minimalizuj",
     "maximize": "Pełny ekran",
     "restore": "Przywróć",

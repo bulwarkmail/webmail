@@ -1269,6 +1269,7 @@
     "received_claim": "تصنيف المرسل: {name}"
   },
   "email_composer": {
+    "signed_text_only": "يقتبس الرد النص الموقّع فقط.",
     "minimize": "تصغير",
     "maximize": "ملء الشاشة",
     "restore": "استعادة",

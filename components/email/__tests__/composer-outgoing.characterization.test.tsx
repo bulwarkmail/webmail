@@ -725,6 +725,20 @@ describe('draft save timing', () => {
     return draftClient();
   }
 
+  it('gives a new compose tab a draft to reopen before the normal debounce', async () => {
+    const save = unsignedDraft();
+    const onOpenDraft = vi.fn();
+    render(<EmailComposer onOpenDraft={onOpenDraft} />);
+    change('First words');
+    await tick(100);
+    expect(onOpenDraft).toHaveBeenCalledWith(expect.objectContaining({ draftId: 'draft-new' }));
+    change('More words');
+    await tick(100);
+    expect(save).toHaveBeenCalledTimes(1);
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
   it('saves the identity picked during debounce and tells the plugin and next host the same identity', async () => {
     const save = unsignedDraft();
     const onSaveState = vi.fn();

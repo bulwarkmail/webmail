@@ -1269,6 +1269,7 @@
     "received_claim": "发件人设置的密级：{name}"
   },
   "email_composer": {
+    "signed_text_only": "此回复仅引用已签名的正文。",
     "minimize": "最小化",
     "maximize": "全屏",
     "restore": "还原",

@@ -335,6 +335,7 @@ describe('applying a template to a reply (#911)', () => {
 
       await waitFor(() => expect(useTemplateStore.getState().templates).toHaveLength(1));
       expect(useTemplateStore.getState().templates[0]).toMatchObject({ name: 'Quick answer', subject, isHTML: true });
+      expect(useTemplateStore.getState().templates[0].body).not.toMatch(/data-signature|Cheers, Me/);
       expect(screen.queryByTestId('quick-save-template')).not.toBeInTheDocument();
       expect(toastSuccess.calls).toContainEqual(['template_saved']);
     });
@@ -347,6 +348,7 @@ describe('applying a template to a reply (#911)', () => {
 
       await waitFor(() => expect(savedForm.initialData).toMatchObject({ name: 'Quick answer' }));
       expect(savedForm.initialData!.body).toContain('<');
+      expect(savedForm.initialData!.body).not.toMatch(/data-signature|Cheers, Me/);
       expect(savedForm.initialData!.isHTML).toBe(true);
     });
 
@@ -356,6 +358,8 @@ describe('applying a template to a reply (#911)', () => {
       await waitFor(() => expect(document.querySelector('textarea')).toBeTruthy());
       const data = await openSaveAsTemplate();
       expect(data.isHTML).toBe(false);
+      expect(data.body).toContain('Original message');
+      expect(data.body).not.toContain('Cheers, Me');
     });
   });
 

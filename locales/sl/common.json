@@ -1269,6 +1269,7 @@
     "received_claim": "Oznaka pošiljatelja: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odgovor navaja samo podpisano besedilo.",
     "minimize": "Pomanjšaj",
     "maximize": "Celozaslonski način",
     "restore": "Obnovi",

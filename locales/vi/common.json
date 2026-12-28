@@ -1269,6 +1269,7 @@
     "received_claim": "Phân loại của người gửi: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Thư trả lời chỉ trích dẫn phần văn bản đã ký.",
     "minimize": "Thu nhỏ",
     "maximize": "Toàn màn hình",
     "restore": "Khôi phục",

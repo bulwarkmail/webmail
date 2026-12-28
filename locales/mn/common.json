@@ -1269,6 +1269,7 @@
     "received_claim": "Илгээгчийн зэрэглэл: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Хариултад зөвхөн гарын үсэгтэй бичвэрийг эшилнэ.",
     "minimize": "Багасгах",
     "maximize": "Бүтэн дэлгэц",
     "restore": "Сэргээх",

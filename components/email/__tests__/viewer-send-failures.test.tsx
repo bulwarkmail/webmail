@@ -701,7 +701,8 @@ describe('a quick reply typed and left without sending it', () => {
   const handOver = vi.fn<(body: string) => boolean>();
   beforeEach(() => {
     resetComposeFlushRegistry();
-    useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: () => ({ getAccountId: () => 'acc-a' }) } as never);
+    const client = { getAccountId: () => 'acc-a' };
+    useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: () => client } as never);
     save.mockReset().mockResolvedValue('draft-1');
     handOver.mockReset().mockReturnValue(true);
   });
@@ -719,6 +720,24 @@ describe('a quick reply typed and left without sending it', () => {
     window.dispatchEvent(event);
     return event.defaultPrevented;
   };
+
+  it('puts a refused save back only under the message it answers', async () => {
+    save.mockRejectedValueOnce(new Error('Drafts refused'));
+    const { show } = typed();
+    show(makeEmail({ id: 'e2' }));
+    await settle();
+    expect(box().value).toBe('');
+    show(makeEmail());
+    await waitFor(() => expect(box().value).toBe('Half a thought'));
+  });
+
+  it('restores a refused save when the reader mounts again in Strict Mode', async () => {
+    save.mockRejectedValueOnce(new Error('Drafts refused'));
+    typed().unmount();
+    await settle();
+    render(<EmailViewer email={makeEmail()} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={vi.fn()} onSaveQuickReplyDraft={save} />, { reactStrictMode: true });
+    await waitFor(() => expect(box().value).toBe('Half a thought'));
+  });
 
   it('is saved once as a draft reply to its own message, through its login', async () => {
     const { show, unmount } = typed();

@@ -21,6 +21,8 @@ export type ScheduledSubmissionMetadata = {
 };
 
 export type PendingUndoSend = {
+  /** The sender picked a time, even if it is only seconds away. */
+  scheduledByUser?: boolean;
   submissionId: string;
   emailId?: string;
   identityId?: string;

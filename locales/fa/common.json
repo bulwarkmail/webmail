@@ -1269,6 +1269,7 @@
     "received_claim": "طبقه‌بندی فرستنده: {name}"
   },
   "email_composer": {
+    "signed_text_only": "در پاسخ فقط متن امضاشده نقل‌قول می‌شود.",
     "minimize": "کوچک کردن",
     "maximize": "تمام‌صفحه",
     "restore": "بازگردانی",

@@ -1214,6 +1214,7 @@
     "received_claim": "הסיווג של השולח: {name}"
   },
   "email_composer": {
+    "signed_text_only": "התשובה מצטטת רק את הטקסט החתום.",
     "minimize": "מזעור",
     "maximize": "מסך מלא",
     "restore": "שחזור",

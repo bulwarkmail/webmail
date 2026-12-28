@@ -816,7 +816,9 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       return;
     }
 
-    // Set new timeout for auto-save (2 seconds after last change)
+    // A new compose tab needs a server id to survive a reload. Start its
+    // first save immediately. Later edits share the normal debounce.
+    const firstTabSave = !!session.onOpenDraft && !draftIdRef.current && !inflightSaveRef.current && !saveFailedRef.current;
     saveTimeoutRef.current = setTimeout(() => {
       // Clear the ref so handleSend can distinguish "save scheduled" from
       // "save in flight" - the former still needs flushing, the latter is
@@ -825,7 +827,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       // Plugin observers (AI assist, grammar, …) get a debounced snapshot here.
       onDraftChange();
       void saveDraftRef.current({ auto: true });
-    }, 2000);
+    }, firstTabSave ? 0 : 2000);
 
     // Cleanup on unmount
     return () => {
@@ -837,6 +839,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     toStr, ccStr, bccStr, subject, body, attachments, priority, selectedTagIds, classification, firstEditSeen,
     selectedIdentityId, subAddressTag, sender.fromEmail, sender.fromName,
     onDraftChange, isDirtyRef, saveCloseAttemptRef, saveTimeoutRef, saveDraftRef,
+    session.onOpenDraft, draftIdRef, inflightSaveRef, saveFailedRef,
   ]);
   const later = useTimeoutWhileMounted();
 

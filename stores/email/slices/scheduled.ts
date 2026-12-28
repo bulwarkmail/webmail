@@ -259,7 +259,10 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // The send in its Undo time outlives an account switch: Undo must cancel
         // the submission that exists now, also after one.
         if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
-          set({ pendingUndoSend: { ...pendingUndoSend, submissionId: result.emailSubmissionId || submissionId, sendAt: result.sendAt || delayedUntil } });
+          set({ pendingUndoSend: {
+            ...pendingUndoSend, scheduledByUser: true, countsBefore: undefined,
+            submissionId: result.emailSubmissionId || submissionId, sendAt: result.sendAt || delayedUntil,
+          } });
         }
         return result;
       } catch (error) {

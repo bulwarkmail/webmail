@@ -1,8 +1,13 @@
+import { undoDelaySeconds } from "@/lib/outgoing/undo-delay";
 import { SendUnconfirmedError } from "@/lib/jmap/email-submission";
 import { countsWithEarlierHold, type HeldSendCounts } from "@/lib/held-send";
 import { useAuthStore } from "@/stores/auth-store";
 import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+
+function scheduledByUser(delayedUntil: string | undefined) {
+  return !!delayedUntil && undoDelaySeconds(delayedUntil) === undefined;
+}
 
 export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'sendEmail' | 'sendRawEmail'> {
   return {
@@ -59,12 +64,12 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
                 emailId: result.emailId,
                 identityId,
                 sendAt: result.sendAt,
+                ...(scheduledByUser(delayedUntil) ? { scheduledByUser: true } : { countsBefore }),
                 isSmime: false,
                 submissionAccountId: result.submissionAccountId,
                 // Cross-account send: undo/send-now must talk to the account that
                 // holds the submission, not the active one (#461).
                 localAccountId: options?.localAccountId,
-                countsBefore,
               }
             : get().pendingUndoSend,
         });
@@ -105,6 +110,7 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
                 emailId: result.emailId,
                 identityId,
                 sendAt: result.sendAt,
+                ...(scheduledByUser(delayedUntil) ? { scheduledByUser: true } : {}),
                 isSmime: true,
                 submissionAccountId: result.submissionAccountId,
                 localAccountId: options?.localAccountId,
