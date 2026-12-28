@@ -2,7 +2,7 @@
 
 exports[`Sieve generator output > writes every action, with and without mailbox ids and the spam guard 1`] = `
 "/* @metadata:begin
-{"version":2,"rules":[{"id":"a0","name":"Rule a0","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"}],"stopProcessing":true},{"id":"a1","name":"Rule a1","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"copy","value":"Archive"}],"stopProcessing":false},{"id":"a2","name":"Rule a2","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"a@example.com","keepCopy":true}],"stopProcessing":true},{"id":"a3","name":"Rule a3","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"b@example.com"}],"stopProcessing":false},{"id":"a4","name":"Rule a4","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"mark_read"}],"stopProcessing":true},{"id":"a5","name":"Rule a5","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"star"}],"stopProcessing":false},{"id":"a6","name":"Rule a6","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"add_label","value":"red"}],"stopProcessing":true},{"id":"a7","name":"Rule a7","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"discard"}],"stopProcessing":false},{"id":"a8","name":"Rule a8","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"reject","value":"No \\"thanks\\""}],"stopProcessing":true},{"id":"a9","name":"Rule a9","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"keep"}],"stopProcessing":false},{"id":"a10","name":"Rule a10","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"stop"}],"stopProcessing":true},{"id":"multi","name":"Multi\\nline  name *\\/","enabled":true,"matchType":"any","conditions":[{"field":"from","comparator":"contains","value":"a \\"quoted\\" \\\\ value"},{"field":"from","comparator":"contains","value":["one","two*"]},{"field":"from","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"},{"type":"copy","value":"Archive"},{"type":"forward","value":"a@example.com","keepCopy":true},{"type":"forward","value":"b@example.com"},{"type":"mark_read"},{"type":"star"},{"type":"add_label","value":"red"},{"type":"discard"},{"type":"reject","value":"No \\"thanks\\""},{"type":"keep"},{"type":"stop"}],"stopProcessing":false},{"id":"spam","name":"Rule spam","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":"y"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false,"includeSpam":true},{"id":"period","name":"Rule period","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"forward","value":"c@example.com"}],"stopProcessing":false,"activeFrom":"2026-01-01T00:00:00Z","activeUntil":"2026-02-01T00:00:00Z"},{"id":"off","name":"Rule off","enabled":false,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"discard"}],"stopProcessing":false}]}
+{"version":2,"externalRulesChecked":true,"rules":[{"id":"a0","name":"Rule a0","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"}],"stopProcessing":true},{"id":"a1","name":"Rule a1","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"copy","value":"Archive"}],"stopProcessing":false},{"id":"a2","name":"Rule a2","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"a@example.com","keepCopy":true}],"stopProcessing":true},{"id":"a3","name":"Rule a3","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"b@example.com"}],"stopProcessing":false},{"id":"a4","name":"Rule a4","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"mark_read"}],"stopProcessing":true},{"id":"a5","name":"Rule a5","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"star"}],"stopProcessing":false},{"id":"a6","name":"Rule a6","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"add_label","value":"red"}],"stopProcessing":true},{"id":"a7","name":"Rule a7","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"discard"}],"stopProcessing":false},{"id":"a8","name":"Rule a8","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"reject","value":"No \\"thanks\\""}],"stopProcessing":true},{"id":"a9","name":"Rule a9","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"keep"}],"stopProcessing":false},{"id":"a10","name":"Rule a10","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"stop"}],"stopProcessing":true},{"id":"multi","name":"Multi\\nline  name *\\/","enabled":true,"matchType":"any","conditions":[{"field":"from","comparator":"contains","value":"a \\"quoted\\" \\\\ value"},{"field":"from","comparator":"contains","value":["one","two*"]},{"field":"from","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"},{"type":"copy","value":"Archive"},{"type":"forward","value":"a@example.com","keepCopy":true},{"type":"forward","value":"b@example.com"},{"type":"mark_read"},{"type":"star"},{"type":"add_label","value":"red"},{"type":"discard"},{"type":"reject","value":"No \\"thanks\\""},{"type":"keep"},{"type":"stop"}],"stopProcessing":false},{"id":"spam","name":"Rule spam","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":"y"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false,"includeSpam":true},{"id":"period","name":"Rule period","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"forward","value":"c@example.com"}],"stopProcessing":false,"activeFrom":"2026-01-01T00:00:00Z","activeUntil":"2026-02-01T00:00:00Z"},{"id":"off","name":"Rule off","enabled":false,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"discard"}],"stopProcessing":false}]}
 @metadata:end */
 
 require ["comparator-i;ascii-numeric", "copy", "date", "fileinto", "imap4flags", "mailbox", "mailboxid", "reject", "relational", "spamtestplus"];
@@ -96,7 +96,7 @@ if allof(anyof(currentdate :zone "+0000" :value "gt" "date" "2026-01-01", allof(
 
 exports[`Sieve generator output > writes every action, with and without mailbox ids and the spam guard 2`] = `
 "/* @metadata:begin
-{"version":2,"rules":[{"id":"a0","name":"Rule a0","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"}],"stopProcessing":true},{"id":"a1","name":"Rule a1","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"copy","value":"Archive"}],"stopProcessing":false},{"id":"a2","name":"Rule a2","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"a@example.com","keepCopy":true}],"stopProcessing":true},{"id":"a3","name":"Rule a3","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"b@example.com"}],"stopProcessing":false},{"id":"a4","name":"Rule a4","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"mark_read"}],"stopProcessing":true},{"id":"a5","name":"Rule a5","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"star"}],"stopProcessing":false},{"id":"a6","name":"Rule a6","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"add_label","value":"red"}],"stopProcessing":true},{"id":"a7","name":"Rule a7","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"discard"}],"stopProcessing":false},{"id":"a8","name":"Rule a8","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"reject","value":"No \\"thanks\\""}],"stopProcessing":true},{"id":"a9","name":"Rule a9","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"keep"}],"stopProcessing":false},{"id":"a10","name":"Rule a10","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"stop"}],"stopProcessing":true},{"id":"multi","name":"Multi\\nline  name *\\/","enabled":true,"matchType":"any","conditions":[{"field":"from","comparator":"contains","value":"a \\"quoted\\" \\\\ value"},{"field":"from","comparator":"contains","value":["one","two*"]},{"field":"from","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"},{"type":"copy","value":"Archive"},{"type":"forward","value":"a@example.com","keepCopy":true},{"type":"forward","value":"b@example.com"},{"type":"mark_read"},{"type":"star"},{"type":"add_label","value":"red"},{"type":"discard"},{"type":"reject","value":"No \\"thanks\\""},{"type":"keep"},{"type":"stop"}],"stopProcessing":false},{"id":"spam","name":"Rule spam","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":"y"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false,"includeSpam":true},{"id":"period","name":"Rule period","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"forward","value":"c@example.com"}],"stopProcessing":false,"activeFrom":"2026-01-01T00:00:00Z","activeUntil":"2026-02-01T00:00:00Z"},{"id":"off","name":"Rule off","enabled":false,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"discard"}],"stopProcessing":false}]}
+{"version":2,"externalRulesChecked":true,"rules":[{"id":"a0","name":"Rule a0","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"}],"stopProcessing":true},{"id":"a1","name":"Rule a1","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"copy","value":"Archive"}],"stopProcessing":false},{"id":"a2","name":"Rule a2","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"a@example.com","keepCopy":true}],"stopProcessing":true},{"id":"a3","name":"Rule a3","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"b@example.com"}],"stopProcessing":false},{"id":"a4","name":"Rule a4","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"mark_read"}],"stopProcessing":true},{"id":"a5","name":"Rule a5","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"star"}],"stopProcessing":false},{"id":"a6","name":"Rule a6","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"add_label","value":"red"}],"stopProcessing":true},{"id":"a7","name":"Rule a7","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"discard"}],"stopProcessing":false},{"id":"a8","name":"Rule a8","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"reject","value":"No \\"thanks\\""}],"stopProcessing":true},{"id":"a9","name":"Rule a9","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"keep"}],"stopProcessing":false},{"id":"a10","name":"Rule a10","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"stop"}],"stopProcessing":true},{"id":"multi","name":"Multi\\nline  name *\\/","enabled":true,"matchType":"any","conditions":[{"field":"from","comparator":"contains","value":"a \\"quoted\\" \\\\ value"},{"field":"from","comparator":"contains","value":["one","two*"]},{"field":"from","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"},{"type":"copy","value":"Archive"},{"type":"forward","value":"a@example.com","keepCopy":true},{"type":"forward","value":"b@example.com"},{"type":"mark_read"},{"type":"star"},{"type":"add_label","value":"red"},{"type":"discard"},{"type":"reject","value":"No \\"thanks\\""},{"type":"keep"},{"type":"stop"}],"stopProcessing":false},{"id":"spam","name":"Rule spam","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":"y"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false,"includeSpam":true},{"id":"period","name":"Rule period","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"forward","value":"c@example.com"}],"stopProcessing":false,"activeFrom":"2026-01-01T00:00:00Z","activeUntil":"2026-02-01T00:00:00Z"},{"id":"off","name":"Rule off","enabled":false,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"discard"}],"stopProcessing":false}]}
 @metadata:end */
 
 require ["copy", "date", "fileinto", "imap4flags", "reject", "relational"];
@@ -190,7 +190,7 @@ if allof(anyof(currentdate :zone "+0000" :value "gt" "date" "2026-01-01", allof(
 
 exports[`Sieve generator output > writes every action, with and without mailbox ids and the spam guard 3`] = `
 "/* @metadata:begin
-{"version":2,"rules":[{"id":"a0","name":"Rule a0","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"}],"stopProcessing":true},{"id":"a1","name":"Rule a1","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"copy","value":"Archive"}],"stopProcessing":false},{"id":"a2","name":"Rule a2","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"a@example.com","keepCopy":true}],"stopProcessing":true},{"id":"a3","name":"Rule a3","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"b@example.com"}],"stopProcessing":false},{"id":"a4","name":"Rule a4","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"mark_read"}],"stopProcessing":true},{"id":"a5","name":"Rule a5","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"star"}],"stopProcessing":false},{"id":"a6","name":"Rule a6","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"add_label","value":"red"}],"stopProcessing":true},{"id":"a7","name":"Rule a7","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"discard"}],"stopProcessing":false},{"id":"a8","name":"Rule a8","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"reject","value":"No \\"thanks\\""}],"stopProcessing":true},{"id":"a9","name":"Rule a9","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"keep"}],"stopProcessing":false},{"id":"a10","name":"Rule a10","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"stop"}],"stopProcessing":true},{"id":"multi","name":"Multi\\nline  name *\\/","enabled":true,"matchType":"any","conditions":[{"field":"from","comparator":"contains","value":"a \\"quoted\\" \\\\ value"},{"field":"from","comparator":"contains","value":["one","two*"]},{"field":"from","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"},{"type":"copy","value":"Archive"},{"type":"forward","value":"a@example.com","keepCopy":true},{"type":"forward","value":"b@example.com"},{"type":"mark_read"},{"type":"star"},{"type":"add_label","value":"red"},{"type":"discard"},{"type":"reject","value":"No \\"thanks\\""},{"type":"keep"},{"type":"stop"}],"stopProcessing":false},{"id":"spam","name":"Rule spam","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":"y"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false,"includeSpam":true},{"id":"period","name":"Rule period","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"forward","value":"c@example.com"}],"stopProcessing":false,"activeFrom":"2026-01-01T00:00:00Z","activeUntil":"2026-02-01T00:00:00Z"},{"id":"off","name":"Rule off","enabled":false,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"discard"}],"stopProcessing":false}]}
+{"version":2,"externalRulesChecked":true,"rules":[{"id":"a0","name":"Rule a0","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"}],"stopProcessing":true},{"id":"a1","name":"Rule a1","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"copy","value":"Archive"}],"stopProcessing":false},{"id":"a2","name":"Rule a2","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"a@example.com","keepCopy":true}],"stopProcessing":true},{"id":"a3","name":"Rule a3","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"forward","value":"b@example.com"}],"stopProcessing":false},{"id":"a4","name":"Rule a4","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"mark_read"}],"stopProcessing":true},{"id":"a5","name":"Rule a5","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"star"}],"stopProcessing":false},{"id":"a6","name":"Rule a6","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"add_label","value":"red"}],"stopProcessing":true},{"id":"a7","name":"Rule a7","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"discard"}],"stopProcessing":false},{"id":"a8","name":"Rule a8","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"reject","value":"No \\"thanks\\""}],"stopProcessing":true},{"id":"a9","name":"Rule a9","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"keep"}],"stopProcessing":false},{"id":"a10","name":"Rule a10","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"stop"}],"stopProcessing":true},{"id":"multi","name":"Multi\\nline  name *\\/","enabled":true,"matchType":"any","conditions":[{"field":"from","comparator":"contains","value":"a \\"quoted\\" \\\\ value"},{"field":"from","comparator":"contains","value":["one","two*"]},{"field":"from","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"move","value":"Inbox/News \\"x\\"","mailboxId":"m1"},{"type":"copy","value":"Archive"},{"type":"forward","value":"a@example.com","keepCopy":true},{"type":"forward","value":"b@example.com"},{"type":"mark_read"},{"type":"star"},{"type":"add_label","value":"red"},{"type":"discard"},{"type":"reject","value":"No \\"thanks\\""},{"type":"keep"},{"type":"stop"}],"stopProcessing":false},{"id":"spam","name":"Rule spam","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":"y"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false,"includeSpam":true},{"id":"period","name":"Rule period","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"forward","value":"c@example.com"}],"stopProcessing":false,"activeFrom":"2026-01-01T00:00:00Z","activeUntil":"2026-02-01T00:00:00Z"},{"id":"off","name":"Rule off","enabled":false,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"z"}],"actions":[{"type":"discard"}],"stopProcessing":false}]}
 @metadata:end */
 
 require ["copy", "date", "fileinto", "imap4flags", "reject", "relational"];
@@ -284,7 +284,7 @@ if allof(anyof(currentdate :zone "+0000" :value "gt" "date" "2026-01-01", allof(
 
 exports[`Sieve generator output > writes every condition 1`] = `
 "/* @metadata:begin
-{"version":2,"rules":[{"id":"c0","name":"Rule c0","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c1","name":"Rule c1","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c2","name":"Rule c2","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c3","name":"Rule c3","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c4","name":"Rule c4","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c5","name":"Rule c5","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c6","name":"Rule c6","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c7","name":"Rule c7","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c8","name":"Rule c8","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c9","name":"Rule c9","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c10","name":"Rule c10","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c11","name":"Rule c11","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c12","name":"Rule c12","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c13","name":"Rule c13","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c14","name":"Rule c14","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c15","name":"Rule c15","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c16","name":"Rule c16","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c17","name":"Rule c17","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c18","name":"Rule c18","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c19","name":"Rule c19","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c20","name":"Rule c20","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c21","name":"Rule c21","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c22","name":"Rule c22","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c23","name":"Rule c23","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c24","name":"Rule c24","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c25","name":"Rule c25","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c26","name":"Rule c26","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c27","name":"Rule c27","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c28","name":"Rule c28","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c29","name":"Rule c29","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c30","name":"Rule c30","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c31","name":"Rule c31","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c32","name":"Rule c32","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c33","name":"Rule c33","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c34","name":"Rule c34","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c35","name":"Rule c35","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c36","name":"Rule c36","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c37","name":"Rule c37","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c38","name":"Rule c38","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c39","name":"Rule c39","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c40","name":"Rule c40","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c41","name":"Rule c41","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c42","name":"Rule c42","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c43","name":"Rule c43","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c44","name":"Rule c44","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c45","name":"Rule c45","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c46","name":"Rule c46","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c47","name":"Rule c47","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c48","name":"Rule c48","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c49","name":"Rule c49","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c50","name":"Rule c50","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c51","name":"Rule c51","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c52","name":"Rule c52","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c53","name":"Rule c53","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c54","name":"Rule c54","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c55","name":"Rule c55","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c56","name":"Rule c56","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c57","name":"Rule c57","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c58","name":"Rule c58","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c59","name":"Rule c59","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c60","name":"Rule c60","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c61","name":"Rule c61","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c62","name":"Rule c62","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c63","name":"Rule c63","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c64","name":"Rule c64","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c65","name":"Rule c65","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c66","name":"Rule c66","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c67","name":"Rule c67","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c68","name":"Rule c68","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c69","name":"Rule c69","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c70","name":"Rule c70","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c71","name":"Rule c71","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c72","name":"Rule c72","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c73","name":"Rule c73","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c74","name":"Rule c74","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c75","name":"Rule c75","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c76","name":"Rule c76","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c77","name":"Rule c77","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c78","name":"Rule c78","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c79","name":"Rule c79","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c80","name":"Rule c80","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"contains","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c81","name":"Rule c81","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"contains","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c82","name":"Rule c82","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c83","name":"Rule c83","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"not_contains","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c84","name":"Rule c84","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"is","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c85","name":"Rule c85","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"is","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c86","name":"Rule c86","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"not_is","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c87","name":"Rule c87","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"not_is","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c88","name":"Rule c88","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c89","name":"Rule c89","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"starts_with","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c90","name":"Rule c90","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c91","name":"Rule c91","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"ends_with","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c92","name":"Rule c92","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"matches","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c93","name":"Rule c93","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"matches","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c94","name":"Rule c94","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"regex","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c95","name":"Rule c95","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"regex","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c96","name":"Rule c96","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"address_is","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c97","name":"Rule c97","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"address_is","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c98","name":"Rule c98","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c99","name":"Rule c99","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"domain_is","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c100","name":"Rule c100","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c101","name":"Rule c101","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c102","name":"Rule c102","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c103","name":"Rule c103","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c104","name":"Rule c104","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c105","name":"Rule c105","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c106","name":"Rule c106","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c107","name":"Rule c107","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c108","name":"Rule c108","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c109","name":"Rule c109","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c110","name":"Rule c110","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c111","name":"Rule c111","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c112","name":"Rule c112","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c113","name":"Rule c113","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c114","name":"Rule c114","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c115","name":"Rule c115","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c116","name":"Rule c116","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c117","name":"Rule c117","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c118","name":"Rule c118","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c119","name":"Rule c119","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c120","name":"Rule c120","enabled":true,"matchType":"all","conditions":[{"field":"size","comparator":"greater_than","value":"10M"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c121","name":"Rule c121","enabled":true,"matchType":"all","conditions":[{"field":"size","comparator":"less_than","value":"not a size"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c122","name":"Rule c122","enabled":true,"matchType":"all","conditions":[{"field":"attachment","comparator":"has_any","value":""}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c123","name":"Rule c123","enabled":true,"matchType":"all","conditions":[{"field":"attachment","comparator":"has_type","value":[".pdf","*.xml"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c124","name":"Rule c124","enabled":true,"matchType":"all","conditions":[{"field":"delivered_to","comparator":"address_is","value":"me@example.com"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c125","name":"Rule c125","enabled":true,"matchType":"all","conditions":[{"field":"delivered_to","comparator":"domain_is","value":"example.com"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c126","name":"Rule c126","enabled":true,"matchType":"all","conditions":[{"field":"delivered_to","comparator":"contains","value":"me"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c127","name":"Rule c127","enabled":true,"matchType":"all","conditions":[{"field":"all","comparator":"any","value":""}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c128","name":"Rule c128","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"contains","value":"x"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c129","name":"Rule c129","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"address_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c130","name":"Rule c130","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"address_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c131","name":"Rule c131","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"address_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c132","name":"Rule c132","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"address_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false}]}
+{"version":2,"externalRulesChecked":true,"rules":[{"id":"c0","name":"Rule c0","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c1","name":"Rule c1","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c2","name":"Rule c2","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c3","name":"Rule c3","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c4","name":"Rule c4","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c5","name":"Rule c5","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c6","name":"Rule c6","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c7","name":"Rule c7","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c8","name":"Rule c8","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c9","name":"Rule c9","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c10","name":"Rule c10","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c11","name":"Rule c11","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c12","name":"Rule c12","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c13","name":"Rule c13","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c14","name":"Rule c14","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c15","name":"Rule c15","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c16","name":"Rule c16","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c17","name":"Rule c17","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c18","name":"Rule c18","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c19","name":"Rule c19","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c20","name":"Rule c20","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c21","name":"Rule c21","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c22","name":"Rule c22","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c23","name":"Rule c23","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c24","name":"Rule c24","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c25","name":"Rule c25","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c26","name":"Rule c26","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c27","name":"Rule c27","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c28","name":"Rule c28","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c29","name":"Rule c29","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c30","name":"Rule c30","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c31","name":"Rule c31","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c32","name":"Rule c32","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c33","name":"Rule c33","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c34","name":"Rule c34","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c35","name":"Rule c35","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c36","name":"Rule c36","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c37","name":"Rule c37","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c38","name":"Rule c38","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c39","name":"Rule c39","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c40","name":"Rule c40","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c41","name":"Rule c41","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c42","name":"Rule c42","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c43","name":"Rule c43","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c44","name":"Rule c44","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c45","name":"Rule c45","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c46","name":"Rule c46","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c47","name":"Rule c47","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c48","name":"Rule c48","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c49","name":"Rule c49","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c50","name":"Rule c50","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c51","name":"Rule c51","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c52","name":"Rule c52","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c53","name":"Rule c53","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c54","name":"Rule c54","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c55","name":"Rule c55","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c56","name":"Rule c56","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c57","name":"Rule c57","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c58","name":"Rule c58","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c59","name":"Rule c59","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c60","name":"Rule c60","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c61","name":"Rule c61","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c62","name":"Rule c62","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c63","name":"Rule c63","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c64","name":"Rule c64","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c65","name":"Rule c65","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c66","name":"Rule c66","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c67","name":"Rule c67","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c68","name":"Rule c68","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c69","name":"Rule c69","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c70","name":"Rule c70","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c71","name":"Rule c71","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c72","name":"Rule c72","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c73","name":"Rule c73","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c74","name":"Rule c74","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c75","name":"Rule c75","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c76","name":"Rule c76","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c77","name":"Rule c77","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c78","name":"Rule c78","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c79","name":"Rule c79","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c80","name":"Rule c80","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"contains","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c81","name":"Rule c81","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"contains","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c82","name":"Rule c82","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c83","name":"Rule c83","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"not_contains","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c84","name":"Rule c84","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"is","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c85","name":"Rule c85","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"is","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c86","name":"Rule c86","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"not_is","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c87","name":"Rule c87","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"not_is","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c88","name":"Rule c88","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c89","name":"Rule c89","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"starts_with","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c90","name":"Rule c90","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c91","name":"Rule c91","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"ends_with","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c92","name":"Rule c92","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"matches","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c93","name":"Rule c93","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"matches","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c94","name":"Rule c94","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"regex","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c95","name":"Rule c95","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"regex","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c96","name":"Rule c96","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"address_is","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c97","name":"Rule c97","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"address_is","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c98","name":"Rule c98","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value","headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c99","name":"Rule c99","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"domain_is","value":["one","two*"],"headerName":"X-Custom"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c100","name":"Rule c100","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c101","name":"Rule c101","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c102","name":"Rule c102","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"not_contains","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c103","name":"Rule c103","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"not_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c104","name":"Rule c104","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c105","name":"Rule c105","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c106","name":"Rule c106","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"not_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c107","name":"Rule c107","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"not_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c108","name":"Rule c108","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"starts_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c109","name":"Rule c109","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"starts_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c110","name":"Rule c110","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"ends_with","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c111","name":"Rule c111","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"ends_with","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c112","name":"Rule c112","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"matches","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c113","name":"Rule c113","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"matches","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c114","name":"Rule c114","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"regex","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c115","name":"Rule c115","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"regex","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c116","name":"Rule c116","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"address_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c117","name":"Rule c117","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"address_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c118","name":"Rule c118","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"domain_is","value":"a \\"quoted\\" \\\\ value"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c119","name":"Rule c119","enabled":true,"matchType":"all","conditions":[{"field":"body","comparator":"domain_is","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c120","name":"Rule c120","enabled":true,"matchType":"all","conditions":[{"field":"size","comparator":"greater_than","value":"10M"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c121","name":"Rule c121","enabled":true,"matchType":"all","conditions":[{"field":"size","comparator":"less_than","value":"not a size"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c122","name":"Rule c122","enabled":true,"matchType":"all","conditions":[{"field":"attachment","comparator":"has_any","value":""}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c123","name":"Rule c123","enabled":true,"matchType":"all","conditions":[{"field":"attachment","comparator":"has_type","value":[".pdf","*.xml"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c124","name":"Rule c124","enabled":true,"matchType":"all","conditions":[{"field":"delivered_to","comparator":"address_is","value":"me@example.com"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c125","name":"Rule c125","enabled":true,"matchType":"all","conditions":[{"field":"delivered_to","comparator":"domain_is","value":"example.com"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c126","name":"Rule c126","enabled":true,"matchType":"all","conditions":[{"field":"delivered_to","comparator":"contains","value":"me"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c127","name":"Rule c127","enabled":true,"matchType":"all","conditions":[{"field":"all","comparator":"any","value":""}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c128","name":"Rule c128","enabled":true,"matchType":"all","conditions":[{"field":"header","comparator":"contains","value":"x"}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c129","name":"Rule c129","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"address_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c130","name":"Rule c130","enabled":true,"matchType":"all","conditions":[{"field":"to","comparator":"address_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c131","name":"Rule c131","enabled":true,"matchType":"all","conditions":[{"field":"cc","comparator":"address_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false},{"id":"c132","name":"Rule c132","enabled":true,"matchType":"all","conditions":[{"field":"subject","comparator":"address_contains","value":["one","two*"]}],"actions":[{"type":"mark_read"}],"stopProcessing":false}]}
 @metadata:end */
 
 require ["body", "envelope", "imap4flags", "mime", "regex"];
@@ -3716,7 +3716,7 @@ exports[`Sieve generator output > writes every condition 2`] = `
 
 exports[`Sieve generator output > writes the vacation parts 1`] = `
 "/* @metadata:begin
-{"version":1,"rules":[{"id":"r","name":"Rule r","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false}],"vacation":{"isEnabled":true,"subject":"Away \\"now\\"","textBody":"Back \\\\ soon"}}
+{"version":1,"externalRulesChecked":true,"rules":[{"id":"r","name":"Rule r","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false}],"vacation":{"isEnabled":true,"subject":"Away \\"now\\"","textBody":"Back \\\\ soon"}}
 @metadata:end */
 
 require ["comparator-i;ascii-numeric", "fileinto", "relational", "spamtestplus", "vacation"];
@@ -3733,7 +3733,7 @@ if allof(header :contains "From" "x", not spamtest :percent :value "ge" :compara
 
 exports[`Sieve generator output > writes the vacation parts 2`] = `
 "/* @metadata:begin
-{"version":2,"rules":[{"id":"r","name":"Rule r","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false}],"includeVacation":true,"vacationForward":{"enabled":true,"to":"fwd@example.com","keepCopy":false},"vacationAudience":{"only":"external","domains":["example.com","example.org"]}}
+{"version":2,"externalRulesChecked":true,"rules":[{"id":"r","name":"Rule r","enabled":true,"matchType":"all","conditions":[{"field":"from","comparator":"contains","value":"x"}],"actions":[{"type":"move","value":"X"}],"stopProcessing":false}],"includeVacation":true,"vacationForward":{"enabled":true,"to":"fwd@example.com","keepCopy":false},"vacationAudience":{"only":"external","domains":["example.com","example.org"]}}
 @metadata:end */
 
 require ["comparator-i;ascii-numeric", "envelope", "fileinto", "include", "relational", "spamtestplus", "variables"];
@@ -4127,7 +4127,7 @@ if header :value "ge" :comparator "i;ascii-numeric" "X-Priority" ["3"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[{"id":"bw-news","name":"Archive newsletters","enabled":true,"matchType":"any","conditions":[{"field":"header","comparator":"contains","value":"unsubscribe","headerName":"List-Unsubscribe"},{"field":"from","comparator":"contains","value":"newsletter@"}],"actions":[{"type":"move","value":"Newsletters"}],"stopProcessing":false},{"id":"bw-vip","name":"Flag VIP senders","enabled":true,"matchType":"any","conditions":[{"field":"from","comparator":"is","value":"ceo@company.com"},{"field":"from","comparator":"is","value":"board@company.com"}],"actions":[{"type":"star"},{"type":"mark_read"}],"stopProcessing":false}]}
+{"version":1,"externalRulesChecked":true,"rules":[{"id":"bw-news","name":"Archive newsletters","enabled":true,"matchType":"any","conditions":[{"field":"header","comparator":"contains","value":"unsubscribe","headerName":"List-Unsubscribe"},{"field":"from","comparator":"contains","value":"newsletter@"}],"actions":[{"type":"move","value":"Newsletters"}],"stopProcessing":false},{"id":"bw-vip","name":"Flag VIP senders","enabled":true,"matchType":"any","conditions":[{"field":"from","comparator":"is","value":"ceo@company.com"},{"field":"from","comparator":"is","value":"board@company.com"}],"actions":[{"type":"star"},{"type":"mark_read"}],"stopProcessing":false}]}
 @metadata:end */
 
 require ["body", "comparator-i;ascii-numeric", "copy", "fileinto", "imap4flags", "relational", "spamtestplus"];
@@ -4218,7 +4218,7 @@ fileinto
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4301,7 +4301,7 @@ if header :contains "Subject" "x" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -4337,7 +4337,7 @@ redirect :copy "archive@host.example";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["copy", "include"];
@@ -4405,7 +4405,7 @@ redirect :copy "archive@host.example";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4458,7 +4458,7 @@ redirect :copy "kollege@example.com";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4512,7 +4512,7 @@ redirect
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4571,7 +4571,7 @@ if not envelope :domain :is "from" ["example.com", "example.org"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4628,7 +4628,7 @@ if not envelope :domain :is "from" ["example.com", "example.org"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4694,7 +4694,7 @@ fileinto with subfolder paths
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4747,7 +4747,7 @@ fileinto "Archive";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4800,7 +4800,7 @@ fileinto "Inbox/Test/Test2";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4853,7 +4853,7 @@ fileinto :copy "Inbox/Backup/Important";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4906,7 +4906,7 @@ fileinto "Inbox/A/B/C/D";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -4972,7 +4972,7 @@ vacation support
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -5019,7 +5019,7 @@ exports[`Sieve script corpus > script 19 parses and writes back as before 1`] = 
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"Out of Office","textBody":"I am currently away."}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"Out of Office","textBody":"I am currently away."}}
 @metadata:end */
 
 require ["vacation"];
@@ -5055,7 +5055,7 @@ exports[`Sieve script corpus > script 20 parses and writes back as before 1`] = 
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"Away"}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"Away"}}
 @metadata:end */
 
 require ["vacation"];
@@ -5110,7 +5110,7 @@ vacation :subject "Out of Office"
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -5164,7 +5164,7 @@ fileinto "Archive"
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -5199,7 +5199,7 @@ exports[`Sieve script corpus > script 23 parses and writes back as before 1`] = 
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"OOO","textBody":"I am away."}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"OOO","textBody":"I am away."}}
 @metadata:end */
 
 require ["vacation"];
@@ -5235,7 +5235,7 @@ exports[`Sieve script corpus > script 24 parses and writes back as before 1`] = 
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"Away","textBody":"if you need help contact support."}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"Away","textBody":"if you need help contact support."}}
 @metadata:end */
 
 require ["vacation"];
@@ -5271,7 +5271,7 @@ exports[`Sieve script corpus > script 25 parses and writes back as before 1`] = 
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"Otherwise I will respond when I return."}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"Otherwise I will respond when I return."}}
 @metadata:end */
 
 require ["vacation"];
@@ -5386,7 +5386,7 @@ if header :contains "From" "boss@example.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto", "vacation"];
@@ -5459,7 +5459,7 @@ test";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["date", "relational", "vacation"];
@@ -5542,7 +5542,7 @@ if address :is "from" "x@example.org" { fileinto "X"; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -5597,7 +5597,7 @@ fileinto "Newsletters"
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -5680,7 +5680,7 @@ if header :contains "X-Spam" "yes" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -5737,7 +5737,7 @@ if header :contains "X-Spam" "yes" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -5790,7 +5790,7 @@ fileinto "Junk";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -5837,7 +5837,7 @@ exports[`Sieve script corpus > script 34 parses and writes back as before 1`] = 
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"away"}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"away"}}
 @metadata:end */
 
 require ["vacation"];
@@ -5873,7 +5873,7 @@ exports[`Sieve script corpus > script 35 parses and writes back as before 1`] = 
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"x"}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"x"}}
 @metadata:end */
 
 require ["vacation"];
@@ -5928,7 +5928,7 @@ redirect
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6011,7 +6011,7 @@ if address :is "From" "spam@acme.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6068,7 +6068,7 @@ if anyof(header :contains "Subject" "invoice", address :is "From" "bob@acme.com"
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6122,7 +6122,7 @@ if allof(address :is "From" ["anna@acme.com", "bob@acme.com"], header :contains 
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6175,7 +6175,7 @@ if true { keep; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6229,7 +6229,7 @@ if address :is "From" "anna@acme.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6283,7 +6283,7 @@ if address :is "From" ["anna@acme.com", "bob@example.org"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6337,7 +6337,7 @@ if address :domain :is "From" "acme.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6391,7 +6391,7 @@ if header :contains "Subject" "x" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6464,7 +6464,7 @@ if allof(address :is "From" "anna@acme.com", not spamtest :percent :value "ge" :
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6522,7 +6522,7 @@ if allof(address :is "From" "anna@acme.com", not spamtest :percent :value "ge" :
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6575,7 +6575,7 @@ fileinto :mailboxid "mb-news" "News";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6660,7 +6660,7 @@ if address :is "From" "spam@acme.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6718,7 +6718,7 @@ if address :is "From" "spam@acme.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6771,7 +6771,7 @@ fileinto :mailboxid "mb-junk" "Junk";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6825,7 +6825,7 @@ if header :contains "List-Id" "news.acme.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -6879,7 +6879,7 @@ if header :contains "From" "anna" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7076,7 +7076,7 @@ if address :is :domain "to" "example.org" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -7154,7 +7154,7 @@ if address :is "from" ["anna@acme.com", "bob@example.org"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7207,7 +7207,7 @@ fileinto "News";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7260,7 +7260,7 @@ fileinto "Acme";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7314,7 +7314,7 @@ if address :is :domain "to" "example.org" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7367,7 +7367,7 @@ fileinto "Example";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7474,7 +7474,7 @@ if address :is "subject" "anna" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7531,7 +7531,7 @@ if not address :is "from" "anna@acme.com" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7584,7 +7584,7 @@ if address :localpart :is "from" "anna" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7637,7 +7637,7 @@ if address :is "subject" "anna" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7691,7 +7691,7 @@ if envelope :is "to" "shop@example.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7757,7 +7757,7 @@ if envelope :domain :is "to" ["example.com", "example.org"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -7811,7 +7811,7 @@ if envelope :contains "to" "a\\"b\\\\c" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8061,7 +8061,7 @@ if envelope :all :contains "to" "+lists" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["envelope", "fileinto"];
@@ -8142,7 +8142,7 @@ if envelope :is "to" ["shop@example.com", "news@example.com"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8195,7 +8195,7 @@ fileinto "Shop";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8249,7 +8249,7 @@ if envelope :domain :is "To" "example.org" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8302,7 +8302,7 @@ fileinto "Org";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8356,7 +8356,7 @@ if envelope :is :domain "to" "example.net" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8409,7 +8409,7 @@ fileinto "Net";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8463,7 +8463,7 @@ if envelope :all :contains "to" "+lists" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8516,7 +8516,7 @@ fileinto "Lists";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8677,7 +8677,7 @@ if envelope :matches "to" "*@example.com" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8738,7 +8738,7 @@ if envelope :is "from" "anna@acme.com" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8791,7 +8791,7 @@ if not envelope :is "to" "shop@example.com" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8844,7 +8844,7 @@ if envelope :localpart :is "to" "shop" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8897,7 +8897,7 @@ if envelope :domain :contains "to" "example" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -8950,7 +8950,7 @@ if envelope :matches "to" "*@example.com" { discard; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -9038,7 +9038,7 @@ if header :contains "List-Id" "news" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -9128,7 +9128,7 @@ if header :contains "Subject" "invoice" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -9216,7 +9216,7 @@ if header :contains "From" "boss@corp.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -9313,7 +9313,7 @@ if anyof(header :contains "From" "a@x.com", header :contains "From" "b@x.com") {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -9393,7 +9393,7 @@ if not header :is "From" "spam@x.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -9457,7 +9457,7 @@ if header :value "ge" :comparator "i;ascii-numeric" "X-Priority" ["3"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["relational"];
@@ -9514,7 +9514,7 @@ if header :value
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -9598,7 +9598,7 @@ if header :is "Subject" "hi" { fileinto "A"; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["body", "fileinto", "imap4flags"];
@@ -9682,7 +9682,7 @@ if header :contains "List-Id" "x" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -9760,7 +9760,7 @@ if header :is "From" "x@y" { keep; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -9913,7 +9913,7 @@ if header :contains "Subject" "invoice" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto", "imap4flags"];
@@ -9989,7 +9989,7 @@ if header :contains "From" "weather@x.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10042,7 +10042,7 @@ fileinto "Weather";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10096,7 +10096,7 @@ if header :contains "From" "paypal.de" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10162,7 +10162,7 @@ if header :contains "Subject" "invoice" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10215,7 +10215,7 @@ fileinto "Finance";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10269,7 +10269,7 @@ vacation :subject "Away" text:
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10322,7 +10322,7 @@ redirect "attacker@example.com";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10401,7 +10401,7 @@ if header :contains "subject" "hand" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10458,7 +10458,7 @@ if allof(anyof(header :contains "From" ["autoscout24", "mobile.de"], header :mat
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10511,7 +10511,7 @@ fileinto :mailboxid "mb-1" "INBOX/Boersen";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10565,7 +10565,7 @@ if address :is "From" "chef@example.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10636,7 +10636,7 @@ exports[`Sieve script corpus > script 112 parses and writes back as before 1`] =
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"Weg","textBody":"Bin weg"}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"Weg","textBody":"Bin weg"}}
 @metadata:end */
 
 require ["vacation"];
@@ -10691,7 +10691,7 @@ if header :contains "subject" "hand" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10720,7 +10720,7 @@ exports[`Sieve script corpus > script 114 parses and writes back as before 1`] =
     "vacationScriptName": "vacation",
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"includeVacation":true}
+{"version":1,"externalRulesChecked":true,"rules":[],"includeVacation":true}
 @metadata:end */
 
 require ["include"];
@@ -10800,7 +10800,7 @@ redirect "attacker@evil.example";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10855,7 +10855,7 @@ if header :contains "From" "test@example.com"
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10908,7 +10908,7 @@ fileinto "Spam";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -10961,7 +10961,7 @@ fileinto :copy "Backup";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11014,7 +11014,7 @@ redirect "fwd@x.com";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11067,7 +11067,7 @@ fileinto "INBOX";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11124,7 +11124,7 @@ if true {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11180,7 +11180,7 @@ if allof(true, not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11234,7 +11234,7 @@ if allof(true, header :contains "Subject" "Rechnung") {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11288,7 +11288,7 @@ if anyof(header :contains "Subject" "Rechnung", true) {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11342,7 +11342,7 @@ if allof(anyof(header :contains "Subject" "Rechnung", true), not spamtest :perce
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11395,7 +11395,7 @@ fileinto :mailboxid "m42" "Work/Old";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11460,7 +11460,7 @@ fileinto :copy "Work";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11513,7 +11513,7 @@ redirect :copy "a@b.c";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11624,7 +11624,7 @@ if header :contains "From" "x" { fileinto :copy :mailboxid "m1" "A"; redirect :c
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11690,7 +11690,7 @@ vacation include
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11756,7 +11756,7 @@ if header
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11809,7 +11809,7 @@ fileinto "My \\"Folder\\"";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11862,7 +11862,7 @@ fileinto "Folder";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -11953,7 +11953,7 @@ if header :contains "From" "x" { fileinto "Y"; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -12093,7 +12093,7 @@ if header :contains "subject" "hand" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12175,7 +12175,7 @@ if header :contains "subject" "other" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12232,7 +12232,7 @@ if header :contains "subject" "hand"
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12297,7 +12297,7 @@ redirect "kollege@example.com";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12363,7 +12363,7 @@ if header :regex "Subject" "^Cron.*|^Anacron.*Job.*|.*mailman.*moderator.*reques
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12450,7 +12450,7 @@ if anyof(header :regex "Subject" "^Cron.*|^Anacron.*Job.*") {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto", "regex"];
@@ -12520,7 +12520,7 @@ if anyof(header :regex "Subject" "^Cron.*|^Anacron.*Job.*") {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12573,7 +12573,7 @@ fileinto "wartung";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12636,7 +12636,7 @@ if not header :regex "Subject" "^Cron" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto", "regex"];
@@ -12693,7 +12693,7 @@ if not header :regex "Subject" "^Cron" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12783,7 +12783,7 @@ vacation :mime
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12837,7 +12837,7 @@ vacation :days 3 :mime
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12896,7 +12896,7 @@ if true {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -12952,7 +12952,7 @@ if envelope :domain :is "from" ["example.com", "example.org"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13006,7 +13006,7 @@ vacation forwarding (generator)
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13060,7 +13060,7 @@ if true {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13114,7 +13114,7 @@ vacation forwarding (parser)
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13173,7 +13173,7 @@ if true {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13230,7 +13230,7 @@ redirect "x@example.com"
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13313,7 +13313,7 @@ if address :is "to" "team@example.com" {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13375,7 +13375,7 @@ exports[`Sieve script corpus > script 176 parses and writes back as before 1`] =
     },
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"I am away"}}
+{"version":1,"externalRulesChecked":true,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":"I am away"}}
 @metadata:end */
 
 require ["vacation"];
@@ -13453,7 +13453,7 @@ if address :is "from" "spam@example.net" { discard; stop; }",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 require ["fileinto"];
@@ -13508,7 +13508,7 @@ if not envelope :domain :is "from" ["example.com"] {
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13574,7 +13574,7 @@ vacation store with a narrowed auto-reply
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13640,7 +13640,7 @@ vacation store
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13693,7 +13693,7 @@ redirect "kollege@example.com";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13746,7 +13746,7 @@ redirect :copy "kollege@example.com";",
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 
@@ -13800,7 +13800,7 @@ vacation on a shared account (#1263)
     "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[]}
+{"version":1,"externalRulesChecked":true,"rules":[]}
 @metadata:end */
 
 

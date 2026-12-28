@@ -417,6 +417,7 @@ function buildMetadata(
 ): FilterMetadata {
   const metadata: FilterMetadata = {
     version: 1,
+    externalRulesChecked: true,
     rules: bulwarkRules.map(stripRuleForMetadata) as FilterRule[],
   };
   if (vacation?.isEnabled) {
