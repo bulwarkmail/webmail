@@ -94,6 +94,7 @@ interface FakeOptions {
   uploadSetting?: 'on' | 'refused';
   /** Refuse Email/import with this error. */
   importError?: SetError;
+  refuseEmailDestroy?: (id: string) => SetError | undefined;
 }
 
 function fakeStalwart(options: FakeOptions = {}) {
@@ -261,7 +262,9 @@ function fakeStalwart(options: FakeOptions = {}) {
           const destroyed: string[] = [];
           const notDestroyed: Record<string, SetError> = {};
           for (const id of args.destroy as string[]) {
-            if (emails.delete(id) || id.startsWith('draft-')) {
+            const refusal = options.refuseEmailDestroy?.(id);
+            if (refusal) notDestroyed[id] = refusal;
+            else if (emails.delete(id) || id.startsWith('draft-')) {
               destroyed.push(id);
               goneEmails.add(id);
             }
@@ -1953,6 +1956,28 @@ describe('the Sent copy under encryption at rest', () => {
     await pruneLater(server);
 
     expect(outcome(server)).toEqual({ submitted: 1, imported: 1, inSent: ['encrypted'], drafts: 0 });
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('removes marked duplicates before clearing the mark after a partial destroy', async () => {
+    let refuse = true;
+    const server = fakeStalwart({
+      encryptOnAppend: true,
+      refuseEmailDestroy: (id) => refuse && id === 'second' ? { type: 'serverFail' } : undefined,
+    });
+    sentMessage(server, 'moved');
+    for (const id of ['first', 'second']) {
+      sentMessage(server, id, { blobId: 'encrypted-' + id, size: 1000, keywords: { $seen: true, '$bulwark-filing-moved': true } });
+    }
+    server.add({ accountId: 'account-1', id: 'sent', emailId: 'moved', sendAt: utcDate(Date.now() - HOUR) });
+
+    await pruneLater(server);
+    expect(server.emails.has('moved')).toBe(false);
+    expect(sentCopies(server)).toHaveLength(2);
+    refuse = false;
+    await pruneLater(server);
+
+    expect(sentCopies(server).map(([id, email]) => [id, email.keywords])).toEqual([['first', { $seen: true }]]);
     expect(server.submissions.size).toBe(0);
   });
 

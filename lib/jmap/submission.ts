@@ -1719,6 +1719,15 @@ export class SubmissionSteps {
       kept.set(email.id, keep);
       for (const copy of [email, ...copies]) if (copy.id !== keep) destroy.add(copy.id);
     }
+    // A previous destroy may have removed the original but only some of
+    // its imports. Keep one marked copy until all the others are gone.
+    for (const id of got.notFound ?? []) {
+      const [first, ...duplicates] = before
+        .filter(copy => copy.keywords?.[filingKeyword(id)] && !copy.keywords[KEYWORD_DRAFT])
+        .map(copy => copy.id).sort();
+      if (first) kept.set(id, first);
+      for (const duplicate of duplicates) destroy.add(duplicate);
+    }
     if (destroy.size > 0) {
       const destroyed = await sendBatch(this.c.transport, [call('Email/set', { accountId, ifInState: emailState, destroy: [...destroy] })], undefined, { networkOnly: true });
       const answer = answerFor(destroyed, '0');
@@ -1737,11 +1746,6 @@ export class SubmissionSteps {
     const update: Record<string, Record<string, null>> = {};
     for (const [original, copy] of kept) {
       if (copy !== original) update[copy] = { [keywordPointer(filingKeyword(original))]: null };
-    }
-    for (const id of got.notFound ?? []) {
-      for (const copy of before) {
-        if (copy.keywords?.[filingKeyword(id)]) update[copy.id] = { [keywordPointer(filingKeyword(id))]: null };
-      }
     }
     if (Object.keys(update).length) {
       const cleared = await sendBatch(this.c.transport, [call('Email/set', { accountId, update })], undefined, { networkOnly: true });
