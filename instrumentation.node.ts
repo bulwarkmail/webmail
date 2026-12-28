@@ -158,6 +158,10 @@ Promise.resolve()
     if (!shared) setLocalBootState("done");
   })
   .then(async () => {
+    const { resolveFaviconUpstream } = await import("./lib/favicon-upstream");
+    if (!resolveFaviconUpstream(process.env.FAVICON_UPSTREAM_URL)) {
+      logger.warn("FAVICON_UPSTREAM_URL is not usable, so messages show no sender icons. Set an http(s) address with {domain} after the host, such as https://icons.example.com/{domain}.ico");
+    }
     // Anonymous telemetry, off by default. Admins turn it on in the admin UI
     // or with BULWARK_TELEMETRY=on; BULWARK_TELEMETRY=off or an empty
     // collector URL keeps it from sending.

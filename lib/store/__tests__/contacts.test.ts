@@ -389,6 +389,21 @@ describe('queued edits', () => {
     expect(server.account().cards.get(onServer[0].id)).toMatchObject({ note: 'later' });
   });
 
+  it('sends the required @type and version with a create', async () => {
+    const server = new FakeContacts();
+    const { engine } = await synced(server);
+    engine.setOnline(false);
+    const { created } = await call(engine, 'ContactCard/set', { create: { n: { name: { full: 'Typed' }, addressBookIds: { book1: true } } } });
+    expect(created.n).toBeDefined();
+
+    engine.setOnline(true);
+    await engine.requestSync();
+    const sets = setCalls(server);
+    expect(sets).toHaveLength(1);
+    const sent = Object.values(sets[0].create)[0] as Record<string, unknown>;
+    expect(sent).toMatchObject({ '@type': 'Card', version: '1.0', name: { full: 'Typed' } });
+  });
+
   it('never sends a card created and deleted while offline', async () => {
     const server = new FakeContacts();
     const { db, engine } = await synced(server);
