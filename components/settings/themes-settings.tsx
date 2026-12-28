@@ -8,8 +8,11 @@ import { useThemeStore } from '@/stores/theme-store';
 import { ThemePreview } from './theme-preview';
 import { ThemeCustomTokens } from './theme-custom-tokens';
 import { useChooseTheme } from './use-choose-theme';
-import { Check, Lock, ChevronDown, ChevronUp } from '@/components/icons';
+import { Check, Lock, ChevronDown, ChevronUp, Store } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { useStalwartAdmin } from '@/hooks/use-stalwart-admin';
+import { adminPath } from '@/lib/admin/admin-nav';
+import { openAdminConsole } from '@/lib/admin/open-console';
 
 /** Cards shown before "Show all": one row of the grid. */
 const COLLAPSED_THEME_COUNT = 3;
@@ -118,6 +121,7 @@ export function ThemesSettings() {
             />
           );
         })}
+        {!collapsed && !forcedThemeId && <MoreThemes />}
       </div>
       {arranging.map((theme) => <ThemeChanges key={theme.id} id={`${textId}-${theme.id}`} theme={theme} />)}
 
@@ -145,6 +149,27 @@ export function ThemesSettings() {
       <p className="text-xs text-muted-foreground mt-1 mb-3">{t('description')}</p>
       {grid}
     </div>
+  );
+}
+
+/** The last card: where more themes come from. An administrator goes there, everybody else asks one. */
+function MoreThemes() {
+  const t = useTranslations('settings.themes');
+  const isAdmin = useStalwartAdmin();
+  const card = (
+    <>
+      <span className="mb-2 grid aspect-[16/10] w-full place-items-center rounded-md border border-dashed border-border text-muted-foreground transition-colors group-hover:border-muted-foreground group-hover:text-foreground">
+        <Store className="size-6" aria-hidden="true" />
+      </span>
+      <span className="block text-sm font-medium text-foreground">{t('more')}</span>
+      <span className="block text-xs text-muted-foreground">{isAdmin ? t('more_open') : t('more_ask')}</span>
+    </>
+  );
+  if (!isAdmin) return <div data-testid="themes-more">{card}</div>;
+  return (
+    <button type="button" data-testid="themes-more" className="group block w-full text-start" onClick={() => openAdminConsole(`${adminPath('marketplace')}?type=theme`)}>
+      {card}
+    </button>
   );
 }
 

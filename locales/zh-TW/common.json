@@ -1870,6 +1870,9 @@
       "admin_enforced": "管理員強制",
       "show_all": "顯示全部 {count} 個主題",
       "show_fewer": "收合",
+      "more": "更多主題",
+      "more_open": "開啟市集",
+      "more_ask": "請聯絡管理員新增更多主題",
       "changes": "同時變更{parts}。改用其他主題後，您自己的設定會恢復。",
       "part": {
         "tabs": "分頁",

@@ -1870,6 +1870,9 @@
       "admin_enforced": "Imposto dall'amministratore",
       "show_all": "Mostra tutti i {count} temi",
       "show_fewer": "Mostra meno",
+      "more": "Altri temi",
+      "more_open": "Apri il marketplace",
+      "more_ask": "Chiedi al tuo amministratore di aggiungerne altri",
       "changes": "Modifica anche {parts}. Le tue impostazioni tornano quando scegli un altro tema.",
       "part": {
         "tabs": "le schede",

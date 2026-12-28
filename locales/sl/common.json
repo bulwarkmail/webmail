@@ -1875,6 +1875,9 @@
       "admin_enforced": "Določil skrbnik",
       "show_all": "Pokaži vse teme ({count})",
       "show_fewer": "Pokaži manj",
+      "more": "Več tem",
+      "more_open": "Odpri tržnico",
+      "more_ask": "Prosite skrbnika, naj doda še druge",
       "changes": "Spremeni tudi {parts}. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
       "part": {
         "tabs": "zavihke",

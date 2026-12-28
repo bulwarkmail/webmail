@@ -1866,6 +1866,9 @@
       "admin_enforced": "관리자가 지정함",
       "show_all": "테마 {count}개 모두 표시",
       "show_fewer": "간략히 보기",
+      "more": "더 많은 테마",
+      "more_open": "마켓플레이스 열기",
+      "more_ask": "관리자에게 테마 추가를 요청해 주세요",
       "changes": "{parts}도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다.",
       "part": {
         "tabs": "탭",

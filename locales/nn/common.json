@@ -1869,6 +1869,9 @@
       "admin_enforced": "Påtvinga av administrator",
       "show_all": "Vis alle {count} tema",
       "show_fewer": "Vis færre",
+      "more": "Fleire tema",
+      "more_open": "Opne marknadsplassen",
+      "more_ask": "Be administratoren din om å leggje til fleire",
       "changes": "Endrar òg {parts}. Dine eigne innstillingar kjem tilbake når du vel eit anna tema.",
       "part": {
         "tabs": "faner",

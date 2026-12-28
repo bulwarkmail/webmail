@@ -1876,6 +1876,9 @@
       "admin_enforced": "Påtvingat av administratören",
       "show_all": "Visa alla {count} teman",
       "show_fewer": "Visa färre",
+      "more": "Fler teman",
+      "more_open": "Öppna marknadsplatsen",
+      "more_ask": "Be din administratör att lägga till fler",
       "changes": "Ändrar även {parts}. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
       "part": {
         "tabs": "flikarna",

@@ -1871,6 +1871,9 @@
       "admin_enforced": "Imposat per l'administrador",
       "show_all": "Mostra els {count} temes",
       "show_fewer": "Mostra'n menys",
+      "more": "Més temes",
+      "more_open": "Obre el mercat",
+      "more_ask": "Demaneu al vostre administrador que n'afegeixi més",
       "changes": "També canvia {parts}. La vostra configuració torna quan trieu un altre tema.",
       "part": {
         "tabs": "les pestanyes",
