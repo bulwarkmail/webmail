@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { usePushAccount } from "@/hooks/use-push-account";
@@ -74,6 +74,7 @@ function PagePrompt({ session }: { session: PromptDecisions }) {
 
 function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAccount>; onDismiss: () => void }) {
   const { accountId, client, username, relayBaseUrl, pushNotifyInboxOnly } = account;
+  const headingId = useId();
   const tPush = useTranslations("settings.notifications.push");
   const tInstall = useTranslations("pwa_install");
   const appName = productName(useConfig().appName);
@@ -108,15 +109,18 @@ function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAc
   };
 
   return (
-    <div data-push-prompt-slot="" className="shrink-0 max-h-[30dvh] overflow-y-auto border-b border-border bg-background px-3 py-2 sm:px-4">
+    <div role="region" aria-labelledby={headingId} data-push-prompt-slot="" className="shrink-0 max-h-[30dvh] overflow-y-auto border-b border-border bg-background px-3 py-2 sm:px-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Bell className="size-5 shrink-0 text-muted-foreground max-md:hidden" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-medium">{tPush("title", { appName })}</h3>
+          <h2 id={headingId} className="text-sm font-medium">{tPush("title", { appName })}</h2>
           <p className="text-xs text-muted-foreground">{tPush("description")}</p>
           {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-1 max-md:order-last max-md:w-full">
+        <IconButton label={tPush("dismiss_aria")} onClick={onDismiss} disabled={isEnabling} className="md:hidden self-start text-muted-foreground">
+          <X />
+        </IconButton>
+        <div className="flex flex-wrap items-center gap-1 max-md:w-full">
           <Button type="button" size="sm" className="h-auto min-h-9 gap-2 py-1.5" onClick={() => void handleEnable()} disabled={isEnabling}>
             {isEnabling && <Spinner size="sm" className="text-current" />}
             {tPush("enable")}
@@ -128,7 +132,7 @@ function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAc
             {tInstall("dont_remind")}
           </Button>
         </div>
-        <IconButton label={tPush("dismiss_aria")} onClick={onDismiss} disabled={isEnabling} className="self-start text-muted-foreground">
+        <IconButton label={tPush("dismiss_aria")} onClick={onDismiss} disabled={isEnabling} className="hidden md:inline-flex self-start text-muted-foreground">
           <X />
         </IconButton>
       </div>

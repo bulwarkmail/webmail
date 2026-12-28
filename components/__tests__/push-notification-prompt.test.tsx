@@ -190,6 +190,13 @@ describe("PushNotificationPrompt", () => {
     expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
 
+  it("names the notification region and puts the phone dismiss button first", () => {
+    render(<Page />);
+    const region = screen.getByRole("region", { name: "title" });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("title");
+    expect(region.querySelector("button")).toHaveAccessibleName("dismiss_aria");
+  });
+
   it("offers onboarding when the current account has no push subscription", async () => {
     render(<Page />);
     await flushRenewal();
