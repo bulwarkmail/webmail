@@ -81,6 +81,9 @@ vi.mock('@/hooks/use-media-query', () => ({
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
 vi.mock('@/components/email/email-list', () => ({ EmailList: () => <div>message list</div> }));
+// Loaded ahead when the page is idle, which can come after the last test.
+vi.mock('@/components/email/thread-conversation-view', () => ({ ThreadConversationView: () => null }));
+vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () => null }));
 
 const { MailApp } = await import('../mail-app');
 
@@ -191,6 +194,29 @@ describe('a quick reply in its Undo window', () => {
     await waitFor(() => expect(useQuickReplyRestoreStore.getState().pending).toEqual({ emailId: 'm1', text: 'Thanks, see you there' }));
     expect(client.deleteEmail).toHaveBeenCalledWith('sent-1', undefined);
     expect(markEmailKeyword).not.toHaveBeenCalled();
+  });
+
+  it("doesn't put it under another account's message with the same id after a switch", async () => {
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'quick send' }));
+    const undo = await waitFor(() => {
+      const toast = useToastStore.getState().toasts.find((t) => t.action);
+      expect(toast).toBeTruthy();
+      return toast!;
+    });
+    const clientB = { ...client, deleteEmail: vi.fn() };
+    act(() => useAuthStore.setState({
+      client: clientB as never, activeAccountId: 'login-b',
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : clientB) as never,
+    }));
+    await act(async () => { undo.action!.onClick(); });
+    await waitFor(() => expect(cancelUndoSend).toHaveBeenCalled());
+    // The draft opens in the composer, and nothing is deleted.
+    expect(await screen.findByTestId('composer')).toBeInTheDocument();
+    expect(useQuickReplyRestoreStore.getState().pending).toBeNull();
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(clientB.deleteEmail).not.toHaveBeenCalled();
   });
 
   it('brings an undone reply back into the dock, as it was', async () => {

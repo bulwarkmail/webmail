@@ -384,7 +384,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const [composerMode, setComposerMode] = useState<'compose' | 'reply' | 'replyAll' | 'forward'>('compose');
   const [composerDraftText, setComposerDraftText] = useState("");
   // A notification's Reply, waiting for its message to be the open one.
-  const [pendingNotificationReply, setPendingNotificationReply] = useState<{ emailId: string; text: string } | null>(null);
+  const [pendingNotificationReply, setPendingNotificationReply] = useState<{ login: string | null; emailId: string; text: string } | null>(null);
   const [pendingDraft, setPendingDraft] = useState<ComposerDraftData | null>(null);
   const [composerSessionId, setComposerSessionId] = useState(0);
   // Mountain View draws the composer in a window, a card or the reading pane
@@ -2616,7 +2616,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           // A notification's Reply. The branch above may have skipped
           // selecting, and the reply has to wait for the message to be open.
           selectEmail(email);
-          setPendingNotificationReply({ emailId: email.id, text: opts?.replyText ?? await consumePendingReplyText(email.id) });
+          setPendingNotificationReply({ login: readerLoginOf(email), emailId: email.id, text: opts?.replyText ?? await consumePendingReplyText(email.id) });
         }
       } finally {
         setLoadingEmail(false);
@@ -3763,9 +3763,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const origin = held?.origin;
     if (!origin || !restored) return false;
     const openNow = useEmailStore.getState().selectedEmail;
+    // After a switch another account's message can have the id of the one replied to.
+    const isIt = (e: Email, emailId: string) => e.id === emailId && readerLoginOf(e) === (undoLogin ?? null);
     const reopen = async (emailId: string): Promise<boolean> => {
-      if (openNow?.id === emailId) return true;
-      const listed = useEmailStore.getState().emails.find((e) => e.id === emailId);
+      if (openNow && isIt(openNow, emailId)) return true;
+      const listed = useEmailStore.getState().emails.find((e) => isIt(e, emailId));
       if (!listed) return false;
       return (await handleEmailSelect(listed)) === 'opened';
     };
@@ -4000,6 +4002,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   useEffect(() => {
     if (!pendingNotificationReply || selectedEmail?.id !== pendingNotificationReply.emailId) return;
     setPendingNotificationReply(null);
+    // The account changed meanwhile, and another one's message has the same id.
+    if (readerLoginOf(useEmailStore.getState().selectedEmail) !== pendingNotificationReply.login) return;
     void pluginReplyRef.current.handleReply(pendingNotificationReply.text);
   }, [pendingNotificationReply, selectedEmail?.id]);
   const composerOpenRef = useRef(showComposer);
