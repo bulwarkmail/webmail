@@ -39,6 +39,9 @@ export const FIRST_SCREEN_MESSAGES: readonly string[] = [
   'remove_questions.delete_confirm_message', 'remove_questions.delete_confirm_title',
   'remove_questions.delete_message', 'remove_questions.delete_title',
   'settings.appearance.theme',
+  'settings.notifications.push.title', 'settings.notifications.push.description',
+  'settings.notifications.push.dismiss_aria', 'settings.notifications.push.enable',
+  'pwa_install.not_now', 'pwa_install.dont_remind',
   'sharing.no_match',
   // Team mailboxes: the mention notifier and the list's assign actions make their labels up front.
   'team_assign.change_failed', 'team_mailboxes.undo', 'team_push.mentioned_hidden', 'team_push.mentioned_you',
@@ -64,7 +67,10 @@ export function opensReader(pathname: string): boolean {
 
 /** The catalog paths the first screen of `pathname` draws. */
 export function firstScreenPaths(pathname: string): readonly string[] {
-  return opensReader(pathname) ? [...FIRST_SCREEN_MESSAGES, ...READER_FIRST_SCREEN_MESSAGES] : FIRST_SCREEN_MESSAGES;
+  if (!opensReader(pathname)) return FIRST_SCREEN_MESSAGES;
+  // A message link needs the reader and the notification question. Leave
+  // the sign-in form's server picker to the rest of the catalog.
+  return [...FIRST_SCREEN_MESSAGES.filter((path) => path !== 'uxs_login'), ...READER_FIRST_SCREEN_MESSAGES];
 }
 
 /** The surfaces whose server catalog is only the first screen's. */

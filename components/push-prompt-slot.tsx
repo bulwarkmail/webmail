@@ -1,28 +1,137 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { createListeners } from "@/lib/listeners";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { usePushAccount } from "@/hooks/use-push-account";
+import { Bell, X } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Spinner } from "@/components/ui/spinner";
+import { useSettingsStore } from "@/stores/settings-store";
+import { enableWebPush, isWebPushSupported, hasStoredPushSubscription } from "@/lib/web-push";
+import { webPushErrorKey } from "@/lib/web-push-errors";
+import { productName } from "@/lib/product-name";
+import { useConfig } from "@/hooks/use-config";
+import { useDevicePolicy } from "@/hooks/use-device-policy";
+import { isPWAInstallPromptVisible } from "@/components/pwa-install-prompt";
+import { hasStoredFlag, storeFlag } from "@/lib/stored-record";
 
-// The deferred host keeps subscriptions up to date across page changes.
-// Only its prompt belongs to the current page, above the workspace.
-const changes = createListeners();
-let slot: HTMLDivElement | null = null;
-const current = () => slot;
+function dismissedKey(accountId: string): string {
+  return `bulwark.push.onboarding.dismissed.v1.${accountId}`;
+}
 
-function mount(element: HTMLDivElement) {
-  slot = element;
-  changes.notify();
-  return () => {
-    if (slot !== element) return;
-    slot = null;
-    changes.notify();
-  };
+function isExcludedPath(pathname: string): boolean {
+  return /(^|\/)settings(?:\/|$)/.test(pathname)
+    || /(^|\/)setup(?:\/|$)/.test(pathname)
+    || /(^|\/)login(?:\/|$)/.test(pathname);
+}
+
+// Keep each account's first decision across page changes, including a
+// decision to wait for the next load when the full policy wasn't ready.
+interface PromptDecisions {
+  decisions: ReadonlyMap<string | null, boolean>;
+  remember: (id: string | null, show: boolean) => void;
+}
+
+const PromptSession = createContext<PromptDecisions | null>(null);
+
+export function PushPromptProvider({ children }: { children: ReactNode }) {
+  const [decisions, setDecisions] = useState<ReadonlyMap<string | null, boolean>>(() => new Map());
+  function remember(id: string | null, show: boolean) {
+    setDecisions((old) => old.get(id) === show ? old : new Map(old).set(id, show));
+  }
+  return <PromptSession.Provider value={{ decisions, remember }}>{children}</PromptSession.Provider>;
 }
 
 export function PushPromptSlot() {
-  return <div ref={mount} data-push-prompt-slot="" className="shrink-0 empty:hidden" />;
+  const session = useContext(PromptSession);
+  const pathname = usePathname();
+  if (!session || isExcludedPath(pathname ?? "")) return null;
+  return <PagePrompt session={session} />;
 }
 
-export function usePushPromptSlot() {
-  return useSyncExternalStore(changes.subscribe, current, () => null);
+function PagePrompt({ session }: { session: PromptDecisions }) {
+  const account = usePushAccount();
+  const { accountId, isAuthenticated, isDemoMode, policyReady, relayBaseUrl } = account;
+  const enabled = useSettingsStore((state) => state.emailNotificationsEnabled);
+  const { noNotificationPrompt } = useDevicePolicy();
+  // No account on the first frame means there was no decision in time.
+  const previous = session.decisions.get(accountId) ?? session.decisions.get(null);
+  const show = previous ?? Boolean(
+    accountId && isAuthenticated && !isDemoMode && policyReady && relayBaseUrl && enabled
+    && !noNotificationPrompt && !isPWAInstallPromptVisible() && isWebPushSupported()
+    && Notification.permission !== "denied" && !hasStoredFlag(dismissedKey(accountId))
+    && hasStoredPushSubscription(accountId) === false,
+  );
+  useLayoutEffect(() => {
+    if (previous === undefined) session.remember(accountId, show);
+  }, [session, previous, accountId, show]);
+
+  if (!show || !accountId || !isAuthenticated || isDemoMode) return null;
+  return <Question key={accountId} account={account} onDismiss={() => session.remember(accountId, false)} />;
+}
+
+function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAccount>; onDismiss: () => void }) {
+  const { accountId, client, username, relayBaseUrl, pushNotifyInboxOnly } = account;
+  const tPush = useTranslations("settings.notifications.push");
+  const tInstall = useTranslations("pwa_install");
+  const appName = productName(useConfig().appName);
+
+  const [isEnabling, setIsEnabling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const handleEnable = async () => {
+    if (!client) return;
+    setIsEnabling(true);
+    setError(null);
+    try {
+      await enableWebPush({
+        client,
+        relayBaseUrl,
+        accountLabel: username ?? undefined,
+        inboxOnly: pushNotifyInboxOnly,
+        mutes: useSettingsStore.getState().notificationMutes,
+      });
+      onDismiss();
+    } catch (err) {
+      // Readable text for what a user can act on.
+      const key = webPushErrorKey(err);
+      setError(key ? tPush(key) : err instanceof Error ? err.message : "Failed to enable push");
+    } finally {
+      setIsEnabling(false);
+    }
+  };
+
+  const handleDismissForever = () => {
+    if (accountId) storeFlag(dismissedKey(accountId), true);
+    onDismiss();
+  };
+
+  return (
+    <div data-push-prompt-slot="" className="shrink-0 max-h-[30dvh] overflow-y-auto border-b border-border bg-background px-3 py-2 sm:px-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Bell className="size-5 shrink-0 text-muted-foreground max-md:hidden" />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-medium">{tPush("title", { appName })}</h3>
+          <p className="text-xs text-muted-foreground">{tPush("description")}</p>
+          {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-1 max-md:order-last max-md:w-full">
+          <Button type="button" size="sm" className="h-auto min-h-9 gap-2 py-1.5" onClick={() => void handleEnable()} disabled={isEnabling}>
+            {isEnabling && <Spinner size="sm" className="text-current" />}
+            {tPush("enable")}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className="h-auto min-h-9 py-1.5 max-md:hidden" onClick={onDismiss} disabled={isEnabling}>
+            {tInstall("not_now")}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className="h-auto min-h-9 py-1.5 text-muted-foreground max-md:px-1 max-md:text-xs" onClick={handleDismissForever} disabled={isEnabling}>
+            {tInstall("dont_remind")}
+          </Button>
+        </div>
+        <IconButton label={tPush("dismiss_aria")} onClick={onDismiss} disabled={isEnabling} className="self-start text-muted-foreground">
+          <X />
+        </IconButton>
+      </div>
+    </div>
+  );
 }

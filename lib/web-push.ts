@@ -347,6 +347,16 @@ export class WebPushUnsupportedError extends Error {
   }
 }
 
+/** A saved opt-in survives a dropped browser subscription while renewal repairs it. */
+export function hasStoredPushSubscription(accountId: string): boolean | null {
+  try {
+    return localStorage.getItem(subscriptionIdKey(accountId)) !== null;
+  } catch {
+    // When storage is unavailable, skip onboarding for this load.
+    return null;
+  }
+}
+
 export function isWebPushSupported(): boolean {
   if (typeof window === 'undefined') return false;
   // No service worker is registered in the static Lite build (see
