@@ -75,6 +75,11 @@ describe('theme custom tokens', () => {
     expect(countCustomTokens(clean.dracula, 'light')).toBe(1);
   });
 
+  it('reads the same RGB channels after the CSS build shortens translucent colours to hex', () => {
+    expect(cssColorToHex('#3b82f640')).toBe(cssColorToHex('rgba(59, 130, 246, 0.25)'));
+    expect(cssColorToHex('#abc8')).toBe('#aabbcc');
+  });
+
   it('converts rgb strings to hex for color inputs', () => {
     expect(cssColorToHex('rgb(40, 42, 54)')).toBe('#282a36');
     expect(pickContrastingForeground('#ffffff')).toBe('#0f172a');
