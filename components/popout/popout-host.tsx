@@ -181,6 +181,7 @@ export function PopoutHost() {
           draft.attachments, draft.fromName, draft.htmlBody, draft.inReplyTo, draft.references, draft.options,
         );
         refreshList();
+        if (draft.quickReply) toast.success(tRef.current("email_composer.draft_saved"));
         return draftId;
       } catch (error) {
         // The text exists nowhere else now.

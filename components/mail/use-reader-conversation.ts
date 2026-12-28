@@ -164,7 +164,7 @@ export function useReaderConversation({
     return !sentEmailId || fresh.some((e) => e.id === sentEmailId);
   };
   const echoSentReply = (replied: Email | null | undefined, sent: {
-    emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string;
+    emailId?: string; scheduledSendAt?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string;
   }) => {
     if (!replied || !client || !readerConversationView) return;
     const open = emailStore.getState().selectedEmail;

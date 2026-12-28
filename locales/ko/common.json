@@ -1269,6 +1269,7 @@
     "received_claim": "보낸 사람이 지정한 보안 등급: {name}"
   },
   "email_composer": {
+    "signed_text_only": "답장에는 서명된 텍스트만 인용됩니다.",
     "minimize": "최소화",
     "maximize": "전체 화면",
     "restore": "복원",

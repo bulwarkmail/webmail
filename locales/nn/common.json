@@ -1269,6 +1269,7 @@
     "received_claim": "Merkelapp frå avsendaren: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret siterer berre den signerte teksten.",
     "minimize": "Minimer",
     "maximize": "Fullskjerm",
     "restore": "Gjenopprett",

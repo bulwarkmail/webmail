@@ -1269,6 +1269,7 @@
     "received_claim": "Afsenderens klassificering: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret citerer kun den signerede tekst.",
     "minimize": "Minimer",
     "maximize": "Fuld skærm",
     "restore": "Gendan",

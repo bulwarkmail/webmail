@@ -1269,6 +1269,7 @@
     "received_claim": "Gönderenin sınıflandırması: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Yanıtta yalnızca imzalı metin alıntılanır.",
     "minimize": "Simge durumuna küçült",
     "maximize": "Tam ekran",
     "restore": "Geri yükle",

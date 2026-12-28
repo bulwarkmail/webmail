@@ -1269,6 +1269,7 @@
     "received_claim": "寄件者設定的機密等級：{name}"
   },
   "email_composer": {
+    "signed_text_only": "這封回覆僅引用已簽署的內文。",
     "minimize": "最小化",
     "maximize": "全螢幕",
     "restore": "還原",

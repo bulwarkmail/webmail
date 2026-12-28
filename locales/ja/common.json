@@ -1269,6 +1269,7 @@
     "received_claim": "送信者が設定した機密区分: {name}"
   },
   "email_composer": {
+    "signed_text_only": "返信には署名された本文のみを引用します。",
     "minimize": "最小化",
     "maximize": "全画面表示",
     "restore": "元に戻す",

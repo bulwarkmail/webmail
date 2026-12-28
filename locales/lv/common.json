@@ -1269,6 +1269,7 @@
     "received_claim": "Sūtītāja klasifikācija: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Atbildē citēts tikai parakstītais teksts.",
     "minimize": "Minimizēt",
     "maximize": "Pilnekrāns",
     "restore": "Atjaunot",

@@ -1269,6 +1269,7 @@
     "received_claim": "Classificatie van de afzender: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Dit antwoord citeert alleen de ondertekende tekst.",
     "minimize": "Minimaliseren",
     "maximize": "Volledig scherm",
     "restore": "Herstellen",

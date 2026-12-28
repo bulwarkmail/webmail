@@ -1269,6 +1269,7 @@
     "received_claim": "Klasifikace odesílatele: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpověď cituje pouze podepsaný text.",
     "minimize": "Minimalizovat",
     "maximize": "Celá obrazovka",
     "restore": "Obnovit",

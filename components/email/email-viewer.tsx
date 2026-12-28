@@ -730,7 +730,7 @@ export function EmailViewer({
     onHandOverQuickReply: replyDraft ? undefined : onHandOverQuickReply, onOpenQuickReplyDraft,
   });
   const {
-    setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, boxRef: quickReplyBoxRef,
+    boxRef: quickReplyBoxRef,
   } = quickReply;
   // 'allow' = always, 'block' = never, 'ask' = the user decides per message.
   // By the message and not by the reader, which stays mounted from one to the
@@ -964,18 +964,6 @@ export function EmailViewer({
   useEffect(() => {
     setExternalLoadedFor(null);
   }, [quickReply.key, externalContentPolicy, setExternalLoadedFor]);
-
-  // The quick reply box belongs to the open message as it was when it
-  // opened (useQuickReply's key), not to its bare id: the same id in another
-  // account of the login (a shared mailbox, the unified inbox) is another
-  // message, and text typed under one must not be sendable under the other.
-  // A search or another folder browsed under the open message changes
-  // nothing. An Undo or a send that ends later puts its text back through
-  // the box itself (lib/quick-reply-boxes.ts).
-  useEffect(() => {
-    setQuickReplyText("");
-    setIsQuickReplyFocused(false);
-  }, [quickReply.key, setQuickReplyText, setIsQuickReplyFocused]);
 
   const { urls: cidBlobUrls, parts: cidBlobParts } = useCidBlobUrls(blobClient, blobAccountId, email?.id, email?.attachments, pluginRenderedAttachments);
 
@@ -1980,7 +1968,7 @@ export function EmailViewer({
       {/* Email Content Area. Mountain View reads the conversation on one plain
           sheet, so the reply buttons under the message sit on the page colour
           rather than on a tinted strip. */}
-      <div ref={readerScrollRef} data-reader-scroll={sourceFills ? undefined : ""} className={cn("flex-1 overflow-auto overscroll-contain", mvViewer || mvMobileViewer ? "bg-background" : "bg-muted/30", isMobile && !mvMobileViewer && "pb-[calc(3.25rem+env(safe-area-inset-bottom)/2)] sm:pb-0", readingCard && !sourceFills && "px-4")}>
+      <div ref={readerScrollRef} data-reader-scroll={sourceFills ? undefined : ""} className={cn("flex-1 overflow-auto overscroll-contain", mvViewer || mvMobileViewer ? "bg-background" : "bg-muted/30", isMobile && !isPaneScoped && !mvMobileViewer && "pb-[calc(3.25rem+env(safe-area-inset-bottom)/2)] sm:pb-0", readingCard && !sourceFills && "px-4")}>
       {/* The card takes its surface, border, corners and shadow from the
           theme. Inside it the page colour is the card colour, so the
           message's sections and the element hosting the mail body are
@@ -2412,9 +2400,8 @@ export function EmailViewer({
         <SaveToFilesDialog attachment={saveToFilesTarget} client={client} blobAccountId={blobAccountId} onClose={() => setSaveToFilesTarget(null)} />
       )}
 
+      {isMobile && !mvMobileViewer && !replyDocked && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
     </div>
-
-    {isMobile && !mvMobileViewer && !replyDocked && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
 
     <ReaderSelectionMenu menu={selectionMenu} />
     </>

@@ -135,6 +135,12 @@ describe('the server copy of a reply just sent', () => {
     expect(second.isScheduled).toBe(false);
   });
 
+  it('keeps the scheduled badge when a picked time is seconds away', () => {
+    const scheduled = sentEcho({ emailId: 'c', threadId: 't', to: [], subject: 'Re: x', text: 'Hi', scheduledSendAt: at(8000) });
+    expect(mergeEchoes([held], [scheduled], now)[0].isScheduled).toBe(true);
+    expect(scheduled.scheduledSendAt).toBe(at(8000));
+  });
+
   it('leaves a message really scheduled for later as it is', () => {
     const later = { id: 'd', isScheduled: true, scheduledSendAt: at(3 * 3600_000) } as Email;
     expect(mergeEchoes([later], [later], now)[0].isScheduled).toBe(true);

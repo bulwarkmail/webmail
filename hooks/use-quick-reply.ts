@@ -20,7 +20,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { sameAddress, shownSenderName } from "@/lib/sender-name";
 import { messageIdentity, messageKeyOf, type MessageIdentity } from "@/lib/message-identity";
-import { registerQuickReplyBox } from "@/lib/quick-reply-boxes";
+import { registerQuickReplyBox, takeQuickReply } from "@/lib/quick-reply-boxes";
 import { keepUnsentQuickReply, saveUnsentQuickReply, type UnsentQuickReplyLabels, type UnsentReason } from "@/lib/outgoing/unsent-quick-reply";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
@@ -212,6 +212,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     const { email: sentFor, save, openDraft, pluginIdentityId } = now;
     const login = now.identity?.login;
     return {
+      client: login ? loginClientOf(login) : undefined,
       save: async (text: string, replaces?: string) => {
         if (!save || !sentFor || !login) return null;
         const draftId = await save(text, { email: sentFor, login, ...(pluginIdentityId ? { identityId: pluginIdentityId } : {}), ...(replaces ? { draftId: replaces } : {}) });
@@ -301,7 +302,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       if (!from || !text.trim() || (!unsent && here?.sending) || isAppLockedNow() || kept.text === text) return;
       const { draft } = from;
       const saving = saveUnsentQuickReply({
-        text, reason: unsent?.reason ?? null, labels: from.labels,
+        key, client: draft.client, text, reason: unsent?.reason ?? null, labels: from.labels,
         ...(!unsent && here ? { left: here.left } : {}),
         save: () => saveKept(kept, text, (draftId) => draft.save(text, draftId)),
         // With the reader gone its page may be too, and nothing left to open the draft in.
@@ -312,10 +313,21 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       void saving.finally(stop);
     };
   }, [quickReplyKey]);
+  // A refused save belongs to the login, mailbox owner and message that
+  // were on screen when the reply was written.
+  const restoredKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (restoredKeyRef.current === quickReplyKey) return;
+    restoredKeyRef.current = quickReplyKey;
+    setQuickReplyText(takeQuickReply(hereRef.current?.draft.client, quickReplyKey));
+    setIsQuickReplyFocused(false);
+  }, [quickReplyKey, setQuickReplyText, setIsQuickReplyFocused]);
+
   // The box, for a send or an Undo that ends after the user moved on: it
   // finds the box of the message it answers here, if that is still open.
   useEffect(() => registerQuickReplyBox({
     key: () => shownKeyRef.current,
+    client: () => hereRef.current?.draft.client,
     text: () => quickReplyDraftRef.current.text,
     keep: (text, reason) => {
       unsentRef.current = { key: shownKeyRef.current, reason, draft: draftOf(shownRef.current), labels: shownRef.current.labels };
@@ -363,7 +375,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
         }
       } else if (goneRef.current || shownKeyRef.current !== key) {
         await keepUnsentQuickReply({
-          key, text, labels, reason: null, save,
+          key, client: draft.client, text, labels, reason: null, save,
           ...(draft.openDraft ? { openDraft: draft.openDraft } : {}),
         });
       }
@@ -372,7 +384,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       // In its box when that is still open, else a draft reply: never only
       // in memory (keepUnsentQuickReply).
       await keepUnsentQuickReply({
-        key, text, labels,
+        key, client: draft.client, text, labels,
         reason: { text: sendFailureMessage(error, tComposer, tNotes), mayHaveGone: sendMayHaveGone(error) },
         save,
         ...(draft.openDraft ? { openDraft: draft.openDraft } : {}),

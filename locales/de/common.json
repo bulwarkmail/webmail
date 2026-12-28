@@ -1269,6 +1269,7 @@
     "received_claim": "Einstufung des Absenders: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Die Antwort zitiert nur den signierten Text.",
     "minimize": "Minimieren",
     "maximize": "Vollbild",
     "restore": "Wiederherstellen",
