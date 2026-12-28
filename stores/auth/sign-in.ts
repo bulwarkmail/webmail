@@ -10,7 +10,7 @@ import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
 import { checkStoreOwner, clearEvicted, dropEvictedOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
 import { generateUUID } from '@/lib/uuid';
-import { nameLiteRefreshToken, retireLiteRefreshToken } from '@/lib/auth/lite-tokens';
+import { LoginCancelledError, endsLiteLogin, nameLiteRefreshToken, retireLiteRefreshToken } from '@/lib/auth/lite-tokens';
 import { readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, readParkedRemember, readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
@@ -99,7 +99,7 @@ async function exchangePassword({ serverUrl, username, password, totp, rememberM
     debug.warn('auth', 'Token login exchange failed, trying basic auth:', tokenRes.status, errorBody);
     return { accessToken: null, unavailable: tokenRes.status === 404 };
   } catch (err) {
-    if (err instanceof TokenLoginAnswer || err instanceof TooManyAttemptsError) throw err;
+    if (err instanceof TokenLoginAnswer || err instanceof TooManyAttemptsError || endsLiteLogin(err)) throw err;
     if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED' || err.message === STALWART_TOO_OLD)) throw err;
     if (totp) throw err;
     // Unreachable (a server without /api/auth rarely answers CORS).
@@ -183,7 +183,7 @@ function refuseSlotPastLast(slot: number): void {
  * to the account on screen) may already have put another account up, with
  * its client held: that one stays as it is.
  */
-function failedSignIn(get: AuthGet, error: string, reason: unknown): Partial<AuthState> {
+function failedSignIn(get: AuthGet, error: string | null, reason: unknown): Partial<AuthState> {
   const { activeAccountId, client } = get();
   const failure = { isLoading: false, error, signInRetryAt: signInRetryAt(reason) ?? null };
   if (activeAccountId && client && clients.get(activeAccountId) === client) return failure;
@@ -301,7 +301,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           const openClient = clients.get(accountId);
           if (open && openClient) void restoreSlotSignIn(open, openClient);
         }
-        set(failedSignIn(get, classifyLoginError(error), error));
+        set(failedSignIn(get, error instanceof LoginCancelledError ? null : classifyLoginError(error), error));
         return false;
       }
     },

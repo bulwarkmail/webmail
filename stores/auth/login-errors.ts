@@ -51,6 +51,7 @@ export class TokenLoginAnswer extends Error {}
 export function classifyLoginError(error: unknown): string {
   if (!(error instanceof Error)) return 'generic';
   if (signInRetryAt(error) !== undefined) return 'too_many_attempts';
+  if (error instanceof RequestTimeoutError) return 'connection_failed';
   const msg = error.message;
   for (const { key, matches } of ERROR_PATTERNS) {
     if (matches.some((pattern) => msg.includes(pattern))) return key;

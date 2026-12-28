@@ -3,6 +3,7 @@ import { IS_LITE_STALWART, getLiteInjectedClientId } from '@/lib/lite';
 import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
+import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import {
   STALWART_LOOPBACK_REDIRECT_URI,
   readStalwartLoginResponse,
@@ -709,6 +710,69 @@ export function clearLiteSlot(slot: number): void {
 // Sign-out waits for this, so an unresponsive endpoint must not hold it up.
 const REVOCATION_TIMEOUT_MS = 3000;
 
+/**
+ * A Lite sign-in talks to the mail server from the page, so a server that
+ * takes the connection and never answers would leave the form spinning.
+ * The same limit the server-side login uses, for each request of one sign-in.
+ */
+export const LITE_LOGIN_TIMEOUT_MS = 30_000;
+
+/** The user stopped the sign-in. */
+export class LoginCancelledError extends Error {
+  constructor() {
+    super('The sign-in was cancelled');
+    this.name = 'LoginCancelledError';
+  }
+}
+
+/** Cancel, or no answer in time: the sign-in ends there, and no other way in is tried. */
+export function endsLiteLogin(error: unknown): boolean {
+  return error instanceof LoginCancelledError || error instanceof RequestTimeoutError;
+}
+
+/** The password sign-ins that wait on the mail server, which Cancel can stop. */
+const waitingLogins = new Set<AbortController>();
+const waitingLoginWatchers = new Set<() => void>();
+
+export const liteLoginWaiting = (): boolean => waitingLogins.size > 0;
+
+/** Calls `onChange` whenever {@link liteLoginWaiting} may have changed, until the returned function is called. */
+export function watchLiteLogin(onChange: () => void): () => void {
+  waitingLoginWatchers.add(onChange);
+  return () => waitingLoginWatchers.delete(onChange);
+}
+
+/** Stops the Lite sign-in that is waiting on the mail server, if one is. */
+export function cancelLiteLogin(): void {
+  waitingLogins.forEach((login) => login.abort());
+}
+
+/**
+ * The request and its whole answer, stopped by `cancel` or by the deadline. A
+ * server can send the headers and then go silent, so the body is read here; one
+ * that breaks off counts as empty. The timer never outlives it.
+ */
+async function fetchWithinLogin(url: string, init: RequestInit, cancel?: AbortSignal): Promise<Response> {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  const timer = setTimeout(stop, LITE_LOGIN_TIMEOUT_MS);
+  cancel?.addEventListener('abort', stop);
+  if (cancel?.aborted) stop();
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const body = await response.arrayBuffer().catch(() => null);
+    if (!controller.signal.aborted) {
+      return new Response(body?.byteLength ? body : null, { status: response.status, headers: response.headers });
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) throw error;
+  } finally {
+    clearTimeout(timer);
+    cancel?.removeEventListener('abort', stop);
+  }
+  throw cancel?.aborted ? new LoginCancelledError() : new RequestTimeoutError(LITE_LOGIN_TIMEOUT_MS);
+}
+
 /** The revocation endpoint a Stalwart server advertises, if any. */
 async function discoverRevocationEndpoint(serverUrl: string): Promise<string | null> {
   for (const path of ['/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']) {
@@ -876,19 +940,20 @@ export function resetLiteRegisteredClients(): void {
   registeredClients.clear();
 }
 
-async function registerLiteClient(base: string): Promise<string | null> {
+async function registerLiteClient(base: string, signal?: AbortSignal): Promise<string | null> {
   try {
-    const response = await fetch(`${base}/auth/register`, {
+    const response = await fetchWithinLogin(`${base}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(stalwartClientRegistration()),
-    });
+    }, signal);
     if (!response.ok) return null;
     const body = (await response.json().catch(() => ({}))) as { client_id?: unknown };
     if (typeof body.client_id !== 'string' || !body.client_id) return null;
     registeredClients.set(base, body.client_id);
     return body.client_id;
-  } catch {
+  } catch (error) {
+    if (endsLiteLogin(error)) throw error;
     return null;
   }
 }
@@ -910,9 +975,10 @@ async function requestLiteLoginCode(
   params: { username: string; password: string; totp?: string },
   client: LiteLoginClient,
   challenge: string,
+  signal?: AbortSignal,
 ): Promise<StalwartLoginOutcome> {
   const state = generateState();
-  const loginResponse = await fetch(`${base}/api/auth`, {
+  const loginResponse = await fetchWithinLogin(`${base}/api/auth`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(stalwartLoginBody({
@@ -924,7 +990,7 @@ async function requestLiteLoginCode(
       codeChallenge: challenge,
       state,
     })),
-  });
+  }, signal);
 
   if (!loginResponse.ok) {
     if (await tokenLoginMissing(loginResponse)) {
@@ -942,19 +1008,20 @@ async function requestLiteLoginCode(
  * Whether the server's own discovery document shows a Stalwart older than
  * 1.0.3. Stalwart serves it to any origin.
  */
-async function liteServerTooOld(base: string): Promise<boolean> {
+async function liteServerTooOld(base: string, signal?: AbortSignal): Promise<boolean> {
   try {
-    const response = await fetch(`${base}/.well-known/oauth-authorization-server`, { method: 'GET' });
+    const response = await fetchWithinLogin(`${base}/.well-known/oauth-authorization-server`, { method: 'GET' }, signal);
     if (!response.ok) return false;
     return discoveredStalwartFloor(await response.json()) === 'too_old';
-  } catch {
+  } catch (error) {
+    if (endsLiteLogin(error)) throw error;
     return false;
   }
 }
 
 /** The login refused the request: a Stalwart too old for Bulwark says so. */
-async function refusedLogin(base: string, refusal: LiteLoginError): Promise<never> {
-  throw (await liteServerTooOld(base)) ? new LiteLoginError('server_too_old', 409) : refusal;
+async function refusedLogin(base: string, refusal: LiteLoginError, signal?: AbortSignal): Promise<never> {
+  throw (await liteServerTooOld(base, signal)) ? new LiteLoginError('server_too_old', 409) : refusal;
 }
 
 /**
@@ -970,6 +1037,20 @@ export async function liteTokenLogin(params: {
   totp?: string;
   redirectUri: string;
 }): Promise<LiteTokens> {
+  const login = new AbortController();
+  waitingLogins.add(login);
+  waitingLoginWatchers.forEach((onChange) => onChange());
+  try {
+    const tokens = await requestLiteTokens(params, login.signal);
+    if (login.signal.aborted) throw new LoginCancelledError();
+    return tokens;
+  } finally {
+    waitingLogins.delete(login);
+    waitingLoginWatchers.forEach((onChange) => onChange());
+  }
+}
+
+async function requestLiteTokens(params: Parameters<typeof liteTokenLogin>[0], signal: AbortSignal): Promise<LiteTokens> {
   const base = withoutTrailingSlashes(params.serverUrl);
   const explicitClientId = getLiteInjectedClientId();
   const registered = explicitClientId ? undefined : registeredClients.get(base);
@@ -979,14 +1060,14 @@ export async function liteTokenLogin(params: {
   const verifier = generateCodeVerifier();
   const challenge = await generateCodeChallenge(verifier);
 
-  const loginCode = (current: LiteLoginClient) => requestLiteLoginCode(base, params, current, challenge).catch((error: unknown) => (
-    error instanceof LiteLoginError && error.code === 'login_failed' && error.status !== 429 ? refusedLogin(base, error) : Promise.reject(error)
+  const loginCode = (current: LiteLoginClient) => requestLiteLoginCode(base, params, current, challenge, signal).catch((error: unknown) => (
+    error instanceof LiteLoginError && error.code === 'login_failed' && error.status !== 429 ? refusedLogin(base, error, signal) : Promise.reject(error)
   ));
   let login = await loginCode(client);
   // Stalwart 1.0 checks the client before the credentials, so the first
   // attempt costs no failed sign-in.
   if (login.kind === 'rejected' && login.error === 'invalid_client' && !explicitClientId && !registered) {
-    const clientId = await registerLiteClient(base);
+    const clientId = await registerLiteClient(base, signal);
     if (clientId) {
       client = { clientId, redirectUri: STALWART_LOOPBACK_REDIRECT_URI };
       login = await loginCode(client);
@@ -1000,13 +1081,13 @@ export async function liteTokenLogin(params: {
     case 'invalid_credentials':
       throw new LiteLoginError('invalid_credentials', 401);
     case 'rejected':
-      return refusedLogin(base, new LiteLoginError('login_failed', 400, [login.error, login.description].filter(Boolean).join(': ')));
+      return refusedLogin(base, new LiteLoginError('login_failed', 400, [login.error, login.description].filter(Boolean).join(': ')), signal);
     default:
       // An answer without its own case is no code: never the token exchange below.
       throw new LiteLoginError('login_failed', 400);
   }
 
-  const tokenResponse = await fetch(`${base}/auth/token`, {
+  const tokenResponse = await fetchWithinLogin(`${base}/auth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -1016,7 +1097,7 @@ export async function liteTokenLogin(params: {
       redirect_uri: client.redirectUri,
       code_verifier: verifier,
     }).toString(),
-  });
+  }, signal);
   const tokens = (await tokenResponse.json().catch(() => ({}))) as TokenResponse;
   if (!tokenResponse.ok || !tokens.access_token) {
     throw new LiteLoginError('token_exchange_failed', tokenResponse.status, tokens.error);
@@ -1043,7 +1124,7 @@ export async function liteExchangeAuthorizationCode(params: {
   redirectUri: string;
   clientId: string;
 }): Promise<LiteTokens> {
-  const response = await fetch(params.tokenEndpoint, {
+  const response = await fetchWithinLogin(params.tokenEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -1138,13 +1219,17 @@ export function probeLiteTokenLogin(serverUrl: string): Promise<boolean | null> 
   if (IS_LITE_STALWART && typeof window !== 'undefined' && base === window.location.origin) return Promise.resolve(true);
   let pending = probeCache.get(base);
   if (!pending) {
-    pending = fetch(`${base}/api/auth`, {
+    pending = fetchWithinLogin(`${base}/api/auth`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
     })
       .then(async (res) => !(await tokenLoginMissing(res)))
-      .catch(() => null);
+      // Not reached, or too slow this once: asked again the next time.
+      .catch(() => {
+        probeCache.delete(base);
+        return null;
+      });
     probeCache.set(base, pending);
   }
   return pending;
