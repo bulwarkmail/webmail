@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { UNIFIED_MAILBOX_IDS, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { unifiedEmptySummary, type UnifiedAccountClient } from "@/lib/unified-mailbox";
+import { jmapIdOf, unifiedEmptySummary, type UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { emptyFolderPrompt } from "@/lib/empty-folder-text";
@@ -24,6 +24,7 @@ import { emptyFolderMovesToTrash } from "@/stores/email/deletes";
 import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
+import type { MailboxMoveScope } from "@/stores/email/types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface FolderActionsOptions {
@@ -312,15 +313,31 @@ export function useFolderActions({
     }
     const previousParentId = source!.parentId ?? null;
     const loginId = useAuthStore.getState().activeAccountId;
+    const ownerAccountId = source!.isShared ? source!.accountId : undefined;
+    const jmapMailboxId = jmapIdOf(source!);
+    const previousParent = previousParentId ? folders.find((mb) => mb.id === previousParentId) : undefined;
+    const nextParent = newParentId ? folders.find((mb) => mb.id === newParentId) : undefined;
+    const moveScope: MailboxMoveScope = {
+      loginId,
+      ownerAccountId,
+      jmapMailboxId,
+      jmapParentId: nextParent ? jmapIdOf(nextParent) : null,
+    };
+    const undoScope: MailboxMoveScope = {
+      loginId,
+      ownerAccountId,
+      jmapMailboxId,
+      jmapParentId: previousParent ? jmapIdOf(previousParent) : null,
+    };
     try {
-      await moveMailbox(client, mailboxId, newParentId);
+      await moveMailbox(client, mailboxId, newParentId, undefined, moveScope);
     } catch (err) {
       toast.error(jmapErrorType(err) === 'alreadyExists'
         ? t('mailbox_context_menu.name_taken')
         : t('settings.folders.move_error'));
       return false;
     }
-    const target = newParentId ? folders.find((mb) => mb.id === newParentId) : null;
+    const target = nextParent ?? null;
     const destination = target
       ? localizeMailboxName(target.role, target.name, (k) => t(`sidebar.mailboxes.${k}`))
       : t('settings.folders.move_to_top_level');
@@ -328,12 +345,11 @@ export function useFolderActions({
     toastWithUndo(t('mail_list_extra.moved_to', { mailbox: destination }), {
       label: undo.undo,
       hint: undo.hint,
-      keys: [`mailbox-parent:${mailboxId}`],
+      keys: [`mailbox-parent:${loginId ?? ''}:${mailboxId}`],
       onClick: () => {
         void (async () => {
-          const undoClient = (loginId ? useAuthStore.getState().getClientForAccount(loginId) : undefined) ?? client;
           try {
-            await emailStore.getState().moveMailbox(undoClient, mailboxId, previousParentId);
+            await emailStore.getState().moveMailbox(client, mailboxId, previousParentId, undefined, undoScope);
             confirmUndone(undo.done);
           } catch {
             toast.error(undo.failed);

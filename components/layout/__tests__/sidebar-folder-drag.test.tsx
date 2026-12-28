@@ -208,6 +208,33 @@ describe('sidebar folder drag-and-drop and Move to menu (#2480)', () => {
     expect(row('work')).not.toHaveAttribute('draggable', 'true');
   });
 
+  it('ignores touch-initiated drags on hybrid fine-pointer devices', () => {
+    const onMoveFolder = vi.fn().mockResolvedValue(true);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" onMoveFolder={onMoveFolder} />);
+
+    const touchDown = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 20, clientY: 100 });
+    Object.defineProperty(touchDown, 'pointerType', { value: 'touch' });
+    fireEvent(row('work'), touchDown);
+    fireEvent(row('work'), new Event('pointercancel', { bubbles: true }));
+
+    const dt = makeDataTransfer();
+    dispatchDrag('dragstart', row('work'), dt, { clientX: 20, clientY: 100 });
+    expect(dt.getData(FOLDER_MOVE_DRAG_MIME)).toBe('');
+    dispatchDrag('dragover', row('personal'), dt, { clientX: 20, clientY: 160 });
+    dispatchDrag('drop', row('personal'), dt, { clientX: 20, clientY: 160 });
+    expect(onMoveFolder).not.toHaveBeenCalled();
+
+    // A mouse drag afterwards still works.
+    const mouseDown = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 20, clientY: 100 });
+    Object.defineProperty(mouseDown, 'pointerType', { value: 'mouse' });
+    fireEvent(row('work'), mouseDown);
+    const dt2 = makeDataTransfer();
+    dispatchDrag('dragstart', row('work'), dt2, { clientX: 20, clientY: 100 });
+    dispatchDrag('dragover', row('personal'), dt2, { clientX: 20, clientY: 160 });
+    dispatchDrag('drop', row('personal'), dt2, { clientX: 20, clientY: 160 });
+    expect(onMoveFolder).toHaveBeenCalledWith('work', 'personal');
+  });
+
   it('offers Move to… in the folder context menu without Trash or descendants', () => {
     const onMoveFolder = vi.fn().mockResolvedValue(true);
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" onMoveFolder={onMoveFolder} />);
@@ -220,5 +247,22 @@ describe('sidebar folder drag-and-drop and Move to menu (#2480)', () => {
 
     fireEvent.click(screen.getByTestId('folder-move-to:personal'));
     expect(onMoveFolder).toHaveBeenCalledWith('work', 'personal');
+  });
+
+  it('gives nested folders in Move to… distinct accessible names with their path', () => {
+    const withSameNames = [
+      ...mailboxes,
+      box('north', 'North'),
+      box('north-reports', 'Reports', { parentId: 'north' }),
+      box('south', 'South'),
+      box('south-reports', 'Reports', { parentId: 'south' }),
+    ];
+    render(<Sidebar mailboxes={withSameNames} selectedMailbox="inbox" onMoveFolder={vi.fn()} />);
+
+    fireEvent.contextMenu(row('work'), { clientX: 10, clientY: 10 });
+    fireEvent.click(screen.getByTestId('mailbox-move-to'));
+    expect(screen.getByRole('menuitem', { name: 'North / Reports' })).toHaveAttribute('data-testid', 'folder-move-to:north-reports');
+    expect(screen.getByRole('menuitem', { name: 'South / Reports' })).toHaveAttribute('data-testid', 'folder-move-to:south-reports');
+    expect(screen.queryAllByRole('menuitem', { name: 'Reports' })).toHaveLength(0);
   });
 });

@@ -108,4 +108,45 @@ describe('useFolderActions handleMoveFolder (#2480)', () => {
     expect(ok).toBe(false);
     expect(updateMailbox).not.toHaveBeenCalled();
   });
+
+  it('undoes a folder move in the login and account where it was made', async () => {
+    const otherMailboxes = [
+      box('inbox-b', 'Inbox', { role: 'inbox' }),
+      box('archive-custom', 'Bills', { parentId: 'inbox-b' }),
+    ];
+    const updateMailboxB = vi.fn().mockResolvedValue(undefined);
+    const clientB = makeClientDouble({
+      getAccountId: () => 'jmap-b',
+      updateMailbox: updateMailboxB,
+      getMailboxes: vi.fn(async () => otherMailboxes),
+    });
+    useAuthStore.setState({
+      activeAccountId: 'login-a',
+      client,
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? clientB : undefined),
+    } as never);
+    useEmailStore.setState({
+      accountMailboxes: { 'login-b': otherMailboxes },
+    } as never);
+
+    const { result } = renderActions();
+    await act(async () => {
+      await result.current.handleMoveFolder('archive-custom', 'personal');
+    });
+    expect(updateMailbox).toHaveBeenCalledWith('archive-custom', { parentId: 'personal' }, undefined);
+
+    // Open a folder in login-b before clicking Undo.
+    act(() => {
+      useEmailStore.getState().selectAccountMailbox('login-b', 'inbox-b');
+    });
+
+    const moveToast = useToastStore.getState().toasts.find((t) => t.action?.onClick);
+    expect(moveToast).toBeTruthy();
+
+    await act(async () => { moveToast!.action!.onClick(); });
+    await waitFor(() => expect(updateMailbox).toHaveBeenLastCalledWith('archive-custom', { parentId: null }, undefined));
+    expect(updateMailboxB).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().mailboxes.find((m) => m.id === 'archive-custom')?.parentId).toBeUndefined();
+    expect(useEmailStore.getState().accountMailboxes['login-b']?.find((m) => m.id === 'archive-custom')?.parentId).toBe('inbox-b');
+  });
 });

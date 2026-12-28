@@ -785,6 +785,7 @@ function SidebarImpl({
   const draggedFolderRef = useRef<Mailbox | null>(null);
   const dragPointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const dragThresholdCrossedRef = useRef(false);
+  const dragTouchGestureRef = useRef(false);
   const mailboxesRef = useRef(mailboxes);
   mailboxesRef.current = mailboxes;
   const folderDragEnabled = !!onMoveFolder && !isDrawer && !coarsePointer && !isCollapsed;
@@ -793,6 +794,7 @@ function SidebarImpl({
     draggedFolderRef.current = null;
     dragPointerDownRef.current = null;
     dragThresholdCrossedRef.current = false;
+    dragTouchGestureRef.current = false;
     setDraggedFolder(null);
     setMvRootDropOver(false);
   }, []);
@@ -813,19 +815,30 @@ function SidebarImpl({
     draggedFolder,
     mailboxes,
     recordPointerDown: (e) => {
+      if (e.pointerType === 'touch') {
+        dragTouchGestureRef.current = true;
+        dragPointerDownRef.current = null;
+        dragThresholdCrossedRef.current = false;
+        return;
+      }
+      if (e.pointerType) dragTouchGestureRef.current = false;
+      if (dragTouchGestureRef.current) return;
       if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
         dragPointerDownRef.current = { x: e.clientX, y: e.clientY };
         dragThresholdCrossedRef.current = false;
       }
     },
-    clearPointerDown: () => {
+    clearPointerDown: (resetTouch = false) => {
       if (!draggedFolderRef.current) {
         dragPointerDownRef.current = null;
         dragThresholdCrossedRef.current = false;
+        if (resetTouch) dragTouchGestureRef.current = false;
       }
     },
+    isTouchGesture: () => dragTouchGestureRef.current,
     movedPastThreshold,
     startFolderDrag: (mailbox, e) => {
+      if (dragTouchGestureRef.current) return;
       e.dataTransfer.setData(FOLDER_MOVE_DRAG_MIME, mailbox.id);
       e.dataTransfer.effectAllowed = 'copyMove';
       if (!dragPointerDownRef.current && Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX !== 0 || e.clientY !== 0)) {

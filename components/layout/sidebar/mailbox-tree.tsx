@@ -269,20 +269,28 @@ function MailboxTreeItemRow({
               if (tabDrag && e.button === 1) e.preventDefault();
               if (e.button === 0) folderDrag?.recordPointerDown(e);
             },
-            onMouseUp: () => folderDrag?.clearPointerDown(),
-            onPointerDown: (e: React.PointerEvent) => { if (e.button === 0) folderDrag?.recordPointerDown(e); },
-            onPointerUp: () => folderDrag?.clearPointerDown(),
-            onPointerCancel: () => folderDrag?.clearPointerDown(),
+            onMouseUp: () => folderDrag?.clearPointerDown(true),
+            onPointerDown: (e: React.PointerEvent) => {
+              if (e.pointerType === 'touch' || e.button === 0) folderDrag?.recordPointerDown(e);
+            },
+            onPointerUp: () => folderDrag?.clearPointerDown(true),
+            // Keep touch gesture marked across pointercancel when native drag takes over.
+            onPointerCancel: () => folderDrag?.clearPointerDown(false),
           } : {}),
           onDragStart: (e: React.DragEvent) => {
+            const touchDrag = folderMoveDrag && !!folderDrag?.isTouchGesture();
+            if (touchDrag && !tabDrag && !onRowDragStart) {
+              e.preventDefault();
+              return;
+            }
             if (tabDrag) {
               e.dataTransfer.setData(
                 MAILBOX_DRAG_MIME,
                 JSON.stringify({ mailboxId: node.id, name: label, accountId: dragAccountId }),
               );
-              e.dataTransfer.effectAllowed = folderMoveDrag ? 'copyMove' : 'copy';
+              e.dataTransfer.effectAllowed = folderMoveDrag && !touchDrag ? 'copyMove' : 'copy';
             }
-            if (folderMoveDrag) {
+            if (folderMoveDrag && !touchDrag) {
               folderDrag?.startFolderDrag(node, e);
             }
             onRowDragStart?.(e);

@@ -11,10 +11,12 @@ export interface FolderDragContextValue {
   draggedFolder: Mailbox | null;
   /** Active login's mailboxes for move validation. */
   mailboxes: Mailbox[];
-  /** Records the pointer position where a press started on a draggable folder row. */
-  recordPointerDown: (e: Pick<React.PointerEvent, "clientX" | "clientY">) => void;
+  /** Records the pointer position (and pointerType) where a press started on a draggable folder row. */
+  recordPointerDown: (e: Pick<React.PointerEvent, "clientX" | "clientY"> & { pointerType?: string }) => void;
   /** Clears a recorded press when the pointer is released without starting a drag. */
-  clearPointerDown: () => void;
+  clearPointerDown: (resetTouch?: boolean) => void;
+  /** True when the current gesture started from a touch pointer (excluded from folder dragging). */
+  isTouchGesture: () => boolean;
   /** True once the drag has moved past FOLDER_DRAG_THRESHOLD_PX (or had no pointerDown). */
   movedPastThreshold: (e: Pick<React.DragEvent, "clientX" | "clientY">) => boolean;
   /** Starts dragging `mailbox` to reparent it in the sidebar. */
