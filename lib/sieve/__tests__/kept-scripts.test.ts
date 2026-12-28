@@ -78,11 +78,14 @@ describe('a script that is only an auto-reply', () => {
       .toEqual({ isEnabled: true, subject: 'Away', textBody: 'Ticket #5; see you' });
   });
 
-  // The page would write these otherwise, so they stay as they are.
-  it.each([
-    'vacation # "note"\n :subject "Away" "See you";',
-    'vacation :subject "Away" text:\nBack; on Monday\n..\n.\n;',
-  ])('keeps one written another way', (statement) => {
+  it('keeps a quoted note without treating it as the subject or reply', () => {
+    const script = 'vacation # "note"\n :subject "Away" "See you";';
+    expect(vacationOf(script)).toEqual({ isEnabled: true, subject: 'Away', textBody: 'See you' });
+    expect(save(script)).toContain('# "note"');
+  });
+
+  it('keeps one written with a text literal', () => {
+    const statement = 'vacation :subject "Away" text:\nBack; on Monday\n..\n.\n;';
     const script = `require ["vacation"];\n${statement}\n`;
     expect(vacationOf(script)).toBeUndefined();
     expect(save(script)).toContain(statement);

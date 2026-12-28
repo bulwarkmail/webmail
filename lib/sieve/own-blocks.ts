@@ -43,18 +43,15 @@ export function statementOf(source: string): string {
   return source.slice(i);
 }
 
-/** Whether `statement` is what `lines`, as the generator returns them, say. */
-export function isWritten(statement: string, lines: string[] | null): boolean {
-  if (!lines) return false;
-  const own = sieveTokens(statement);
-  const written = sieveTokens(statementOf(lines.join('\n')));
-  return own.length === written.length && own.every((token, i) => token === written[i]);
-}
-
 export const isComment = (token: string) => token.startsWith('#') || token.startsWith('/*');
 
 /** White space and comments do not change what the statement does. */
 const statementKey = (source: string): string => sieveTokens(statementOf(source)).filter(t => !isComment(t)).join('\0');
+
+/** Whether the statement matches the lines the generator writes. */
+export function isWritten(statement: string, lines: string[] | null): boolean {
+  return lines !== null && statementKey(statement) === statementKey(lines.join('\n'));
+}
 
 /** The blocks that are what `version` wrote for one of `rules` each. */
 function rulesWritten(blocks: Map<FilterRule, string>, rules: FilterRule[], version: Version): Map<FilterRule, FilterRule> {
