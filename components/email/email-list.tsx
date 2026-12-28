@@ -34,7 +34,7 @@ import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list
 import { useChooseMoveFolder } from "./move-to-dialog";
 import { pointAnchorRect } from "@/components/ui/anchored-popover";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
-import { emptyFolderLabelKey, emptyFolderPrompt } from "@/lib/empty-folder-text";
+import { emptyFolderLabelKey, emptyFolderPrompt, emptyTrashTreeMessage } from "@/lib/empty-folder-text";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useAccountStore } from "@/stores/account-store";
@@ -1140,10 +1140,9 @@ export const EmailList = memo(function EmailList({
     const confirmed = await ask.confirm({
       at: listPlace(selectedMailbox),
       title: tRoot(prompt.title),
-      message: childrenInTrash.length ? tRoot('mailbox_context_menu.empty_tree', {
-        folders: tRoot('mailbox_context_menu.folder_count', { count: childrenInTrash.length }),
-        messages: tRoot('mail_list.messages', { count: childrenInTrash.reduce((sum, m) => sum + m.totalEmails, emptyCount) }),
-      }) : tRoot(prompt.message, prompt.values),
+      message: childrenInTrash.length
+        ? emptyTrashTreeMessage(tRoot, childrenInTrash.length, childrenInTrash.reduce((sum, m) => sum + m.totalEmails, emptyCount))
+        : tRoot(prompt.message, prompt.values),
       messageOnly: true,
       confirmText: tRoot(prompt.confirm),
       variant: "destructive",

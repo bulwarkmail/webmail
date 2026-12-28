@@ -410,6 +410,7 @@ it('routes Empty Trash from the unified toolbar through the unified confirmation
 
 it('never remaps a rule if the old child id is now used elsewhere', async () => {
   const { client, remove, undo, folders, events } = setup();
+  useEmailStore.setState({ selectedMailbox: 'tickets' });
   await remove();
   const update = client.updateMailbox.getMockImplementation()!;
   client.updateMailbox.mockImplementationOnce(async (...args) => {
@@ -420,4 +421,50 @@ it('never remaps a rule if the old child id is now used elsewhere', async () => 
   await undo();
   await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.type).toBe('error'));
   expect(events).toEqual(['other', 'bin', 'work']);
+  expect(useEmailStore.getState().selectedMailbox).toBe('inbox');
+});
+
+it.each([false, true])('rolls back only filters paused by the refused move (first folder restored elsewhere=%s)', async restored => {
+  const { client, remove, result, script, folders } = setup([...initial(), box('receipts')]);
+  const shared = rule('both', 'work/travel');
+  shared.actions.push({ type: 'move', mailboxId: 'receipts', value: 'receipts' });
+  script(generateScript([shared, rule('receipts', 'receipts')], undefined, { extensions }));
+  await remove();
+  const afterFirst = client.updateSieveScript.mock.calls[0][1];
+  client.updateMailbox.mockImplementationOnce(async () => {
+    if (restored) folders().find(m => m.id === 'travel')!.parentId = 'work';
+    throw Error('refused');
+  });
+  await act(async () => { await result.current.handleDeleteFolder('receipts'); });
+  expect(client.updateSieveScript.mock.calls.at(-1)?.[1]).toBe(afterFirst);
+  expect(useToastStore.getState().toasts.at(-1)?.title).toBe('settings.folders.move_error');
+});
+
+it('warns when managed includes the inactive filters script without activating it', async () => {
+  const { client, remove, confirm } = setup();
+  client.getSieveScripts.mockResolvedValue([
+    { id: 'm', name: 'managed', blobId: 'managed', isActive: true },
+    { id: 's', name: 'filters', blobId: 'filters', isActive: false },
+  ]);
+  client.getSieveScriptContent.mockImplementation(async (blob: string) => blob === 'managed'
+    ? 'require "include"; include "filters";' : 'require "fileinto"; fileinto "work/travel";');
+  await remove();
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('readonly_rules') }));
+  expect(client.updateSieveScript).not.toHaveBeenCalled();
+});
+
+it.each([true, false])('closes a shared search result only for its own folder (deleting shared=%s)', async shared => {
+  const { result, client } = setup();
+  const before = useEmailStore.getState();
+  const folder = { ...box('owner:travel'), name: 'travel', originalId: 'travel', isShared: true, accountId: 'owner' };
+  const reading = { id: 'm', sourceAccountId: 'owner', sourceClientAccountId: 'a', mailboxIds: { travel: true } };
+  useEmailStore.setState({ mailboxes: [...initial(), folder], searchQuery: 'trip', selectedEmail: reading as never,
+    refreshCurrentMailbox: vi.fn(async () => {}) });
+  try {
+    await act(async () => { await result.current.handleDeleteFolder(shared ? folder.id : 'travel'); });
+    expect(client.updateMailbox).toHaveBeenCalledOnce();
+    expect(useEmailStore.getState().selectedEmail).toEqual(shared ? null : reading);
+  } finally {
+    useEmailStore.setState(before);
+  }
 });

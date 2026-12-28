@@ -1,16 +1,15 @@
 "use client";
 
 import { FolderTreeChanged, trashChildren } from '@/lib/folder-trash';
-import { useDeleteFolder } from './use-delete-folder';
+import { isPlainFolder, useDeleteFolder } from './use-delete-folder';
 import { useShallow } from "zustand/react/shallow";
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { UNIFIED_MAILBOX_IDS, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapIdOf, unifiedEmptySummary, type UnifiedAccountClient } from "@/lib/unified-mailbox";
-import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import { emptyFolderPrompt } from "@/lib/empty-folder-text";
+import { emptyFolderPrompt, emptyTrashTreeMessage } from "@/lib/empty-folder-text";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { jmapErrorType } from "@/lib/jmap/core/errors";
@@ -176,12 +175,6 @@ export function useFolderActions({
     }
   };
 
-  /** The plain list of this folder is on screen: no search, no tag, no merged view. */
-  const showsPlain = (mailboxId: string) => {
-    const state = emailStore.getState();
-    return state.selectedMailbox === mailboxId && !state.searchQuery.trim() && isFilterEmpty(state.searchFilters)
-      && !state.isUnifiedView && !state.selectedKeyword;
-  };
   /** Opens a folder, for the line above its list to ask. Whether it is on screen; the messages may still load. */
   const bringUp = (mailboxId: string, onScreen: boolean) => {
     if (onScreen) showListOnPhone();
@@ -200,9 +193,9 @@ export function useFolderActions({
     // by its name too (#1785).
     const epoch = currentStoreEpoch();
     // The other login's folder can have the same id, and another number of messages.
-    const onScreen = showsPlain(mailboxId) && !(fromFolderList && isOtherLoginShown());
-    const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
     const storeState = emailStore.getState();
+    const onScreen = storeState.selectedMailbox === mailboxId && isPlainFolder(storeState) && !(fromFolderList && isOtherLoginShown());
+    const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
     const emptyCount = Math.max(
       mailbox.totalEmails ?? 0,
       onScreen ? storeState.totalEmails : 0,
@@ -218,10 +211,9 @@ export function useFolderActions({
     const confirmed = await ask.confirm({
       at: listPlace(mailboxId),
       title: t(prompt.title),
-      message: children.length ? t('mailbox_context_menu.empty_tree', {
-        folders: t('mailbox_context_menu.folder_count', { count: children.length }),
-        messages: t('mail_list.messages', { count: children.reduce((sum, m) => sum + m.totalEmails, emptyCount) }),
-      }) : t(prompt.message, prompt.values),
+      message: children.length
+        ? emptyTrashTreeMessage(t, children.length, children.reduce((sum, m) => sum + m.totalEmails, emptyCount))
+        : t(prompt.message, prompt.values),
       messageOnly: true,
       confirmText: t(prompt.confirm),
       variant: "destructive",
@@ -254,10 +246,7 @@ export function useFolderActions({
     if (opened && emailStore.getState().selectedMailbox !== viewId) return;
     const names = (list: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(list);
     const message = [
-      folders ? t('mailbox_context_menu.empty_tree', {
-        folders: t('mailbox_context_menu.folder_count', { count: folders }),
-        messages: t('mail_list.messages', { count }),
-      }) : t('mailbox_context_menu.empty_all_confirm_message', { count }),
+      folders ? emptyTrashTreeMessage(t, folders, count) : t('mailbox_context_menu.empty_all_confirm_message', { count }),
       shared.length > 0 ? t('mailbox_context_menu.empty_all_confirm_shared', { accounts: names(shared) }) : '',
       kept.length > 0 ? t('mailbox_context_menu.empty_all_confirm_kept', { accounts: names(kept) }) : '',
     ].filter(Boolean).join(' ');

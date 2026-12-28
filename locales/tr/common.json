@@ -4507,7 +4507,7 @@
     "filters_unavailable": "Filtreler burada denetlenemiyor.",
     "empty_tree": "Çöp kutusunun içeriği ({folders} ve {messages}) kalıcı olarak silinsin mi?",
     "quoted": "“{name}”",
-    "folder_count": "{count, plural, one {# klasörü} other {# klasörü}}",
+    "folder_count": "{count, plural, one {# klasör} other {# klasör}}",
     "tree_changed": "Klasör içeriği değişti. Kontrol edip tekrar deneyin.",
     "move_unknown": "Taşıma doğrulanamadı. Çöp kutusunu kontrol edin.",
     "delete_incomplete": "Silme tamamlanmadı. Kalan klasörleri kontrol edin.",

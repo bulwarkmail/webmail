@@ -71,7 +71,7 @@ export async function folderDelivery(client: IJMAPClient, accountId: string, fol
     return saved?.client === client ? saved.rules.filter(({ change }) =>
       change.accountId === accountId && change.scriptId === activeScriptId) : [];
   });
-  const resume: PendingRule[] = [];
+  const inherited: PendingRule[] = [];
   let incomplete = false;
   const names = new Set<string>();
   if (script && script.id === activeScriptId) {
@@ -85,7 +85,7 @@ export async function folderDelivery(client: IJMAPClient, accountId: string, fol
           if (rule.enabled) affected.push(rule);
           else {
             const saved = previous.find(p => p.rule.id === rule.id && identity(p.rule) === identity(rule));
-            if (saved) resume.push(saved);
+            if (saved) inherited.push(saved);
           }
         }
       }
@@ -102,9 +102,9 @@ export async function folderDelivery(client: IJMAPClient, accountId: string, fol
     if (managed) names.add(managed.name);
     for (const name of names) {
       const included = scripts.find(s => s.name === name);
-      if (!included || included.id === script?.id) continue;
+      if (!included || (included.id === script?.id && script.id === activeScriptId)) continue;
       try {
-        const text = await client.getSieveScriptContent(included.blobId, accountId);
+        const text = included.id === script?.id ? content : await client.getSieveScriptContent(included.blobId, accountId);
         if (mentions(text)) unchanged.add(name);
         for (const next of includedNames(text)) names.add(next);
       } catch {
@@ -128,6 +128,7 @@ export async function folderDelivery(client: IJMAPClient, accountId: string, fol
     throw new FiltersChangedError();
   }
 
+  const resume: PendingRule[] = [];
   return {
     disabled: affected.map(r => r.name || r.actions.find(matches)?.value || script!.name),
     unchanged: [...unchanged],
@@ -140,6 +141,8 @@ export async function folderDelivery(client: IJMAPClient, accountId: string, fol
       for (const rule of affected) resume.push({ rule, change, replacements: new Map() });
     },
     remember(undo: () => void) {
+      // Only a successful move shares Undo. Rollback restores just this move's rules.
+      resume.push(...inherited);
       if (resume.length) pending.set(undo, { client, rules: resume });
     },
     async restore(all: Mailbox[], changes = new Map<string, string>()) {

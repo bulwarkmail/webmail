@@ -6360,7 +6360,7 @@
     "filters_unavailable": "אי אפשר לבדוק את המסננים כאן.",
     "empty_tree": "למחוק לצמיתות את תוכן האשפה ({folders} ו־{messages})?",
     "quoted": "„{name}”",
-    "folder_count": "{count, plural, one {תיקיית אחת} two {שתי תיקיות} other {# תיקיות}}",
+    "folder_count": "{count, plural, one {תיקייה אחת} two {שתי תיקיות} other {# תיקיות}}",
     "tree_changed": "תוכן התיקייה השתנה. יש לבדוק אותו ולנסות שוב.",
     "move_unknown": "לא ניתן לאשר את ההעברה. יש לבדוק את האשפה.",
     "delete_incomplete": "המחיקה לא הושלמה. יש לבדוק אילו תיקיות נותרו.",

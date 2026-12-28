@@ -19,8 +19,13 @@ import { confirmUndone } from '@/lib/undo-deck';
 import { accountSupportsSieve } from '@/lib/filters/quick-rule-target';
 import { folderDelivery } from '@/lib/filters/folder-delivery';
 import { assertRemovable, assertSameTree, destroyFolders, FolderTreeChanged, folderTree, restoredIds, trashIds } from '@/lib/folder-trash';
+import type { EmailStore } from '@/stores/email/types';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { MailAsk } from '@/components/email/mail-ask';
+
+export function isPlainFolder(state: EmailStore) {
+  return !state.selectedKeyword && !state.isUnifiedView && !state.searchQuery.trim() && isFilterEmpty(state.searchFilters);
+}
 
 function availableName(name: string, trash: Mailbox, folders: Mailbox[]) {
   const taken = new Set(folders.filter(m => m.parentId === trash.id).map(m => m.name));
@@ -66,13 +71,10 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       }
       const state = store.getState();
       const activeClient = useAuthStore.getState().client;
-      if (activeClient && (state.isUnifiedView || state.selectedKeyword || state.searchQuery || !isFilterEmpty(state.searchFilters))) {
-        void state.refreshCurrentMailbox(activeClient);
-      }
+      if (activeClient && !isPlainFolder(state)) void state.refreshCurrentMailbox(activeClient);
       if (state.unifiedScope.length) {
         void buildUnifiedAccountClients(unifiedScopeOptions()).then(accounts => {
           if (currentStoreEpoch() !== epoch) return;
-          state.refreshCrossCounts(accounts);
           return state.refreshUnifiedCounts(accounts);
         }).catch(() => toast.error(t('errors.sidebar_error')));
       }
@@ -175,12 +177,12 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       const viewing = state.viewingAccountId ?? useAuthStore.getState().activeAccountId;
       const own = login === useAuthStore.getState().activeAccountId ? state.mailboxes : state.accountMailboxes[login ?? ''];
       const inboxId = own?.find(m => m.role === 'inbox' && !m.isShared)?.id;
-      const leave = login === viewing && tree.some(m => storeId(m.id) === selected) && !state.selectedKeyword && !state.isUnifiedView
-        && !state.searchQuery && isFilterEmpty(state.searchFilters);
+      const selectedFolder = login === viewing && isPlainFolder(state) ? tree.find(m => storeId(m.id) === selected) : undefined;
       const reading = state.selectedEmail;
-      if (leave && inboxId) open(inboxId);
+      if (selectedFolder && inboxId) open(inboxId);
       else if (reading && (reading.sourceClientAccountId ?? viewing) === login
-        && tree.some(m => reading.mailboxIds[storeId(m.id)])) state.selectEmail(null);
+        && (reading.sourceAccountId ?? source.getAccountId()) === (owner ?? source.getAccountId())
+        && tree.some(m => reading.mailboxIds[m.id])) state.selectEmail(null);
       await refresh();
       if (permanent || !bin) {
         toast.success(t('mailbox_context_menu.toast_folder_deleted'));
@@ -189,7 +191,7 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
 
       const restore = async () => {
         let restored = false;
-        let returnTo = selected;
+        let returnTo: string | undefined;
         try {
           if (!connected()) throw new Error('Disconnected');
           const all = await client.getMailboxes(accountId);
@@ -213,7 +215,7 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
           }
           restored = true;
           const changes = restoredIds(tree, back, after);
-          for (const [old, next] of changes) if (storeId(old) === selected) returnTo = storeId(next);
+          if (selectedFolder) returnTo = storeId(changes.get(selectedFolder.id) ?? selectedFolder.id);
           await delivery?.restore(after, changes);
           confirmUndone(undo.done);
         } catch {
@@ -221,9 +223,8 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
         } finally {
           await refresh();
           const now = store.getState();
-          if (restored && leave && inboxId && (now.viewingAccountId ?? useAuthStore.getState().activeAccountId) === login
-            && now.selectedMailbox === inboxId && !now.selectedKeyword && !now.isUnifiedView
-            && !now.searchQuery && isFilterEmpty(now.searchFilters)) open(returnTo);
+          if (returnTo && inboxId && (now.viewingAccountId ?? useAuthStore.getState().activeAccountId) === login
+            && now.selectedMailbox === inboxId && isPlainFolder(now)) open(returnTo);
         }
       };
       const onClick = () => { void restore(); };
@@ -235,7 +236,9 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       return true;
     } catch (error) {
       const reason = t(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : failure);
-      toast.error(disabled ? reason + ' ' + t('mailbox_context_menu.filters_off') : reason);
+      const separator = reason.endsWith('。') ? '' : reason.endsWith('.') || locale === 'th' ? ' '
+        : /^(ja|zh)/.test(locale) ? '。' : '. ';
+      toast.error(disabled ? reason + separator + t('mailbox_context_menu.filters_off') : reason);
       await refresh();
       return false;
     }

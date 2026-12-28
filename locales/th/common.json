@@ -1294,7 +1294,7 @@
     "filters_unavailable": "ตรวจสอบตัวกรองที่นี่ไม่ได้",
     "empty_tree": "ลบ {folders} และ {messages} ออกจากถังขยะอย่างถาวรไหม",
     "quoted": "“{name}”",
-    "folder_count": "{count, plural, other {โฟลเดอร์ # โฟลเดอร์}}",
+    "folder_count": "{count, plural, other {# โฟลเดอร์}}",
     "tree_changed": "เนื้อหาในโฟลเดอร์เปลี่ยนไป โปรดตรวจสอบแล้วลองอีกครั้ง",
     "move_unknown": "ยืนยันการย้ายไม่ได้ โปรดตรวจสอบถังขยะ",
     "delete_incomplete": "ลบไม่เสร็จ โปรดตรวจสอบโฟลเดอร์ที่เหลือ",
