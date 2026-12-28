@@ -23,7 +23,7 @@ const EXPORT_GLYPH: Record<string, string> = (() => {
   for (const m of src.matchAll(/^\s*Icon(\w+) as (\w+),/gm)) {
     out[m[2]] = toGlyph(m[1]);
   }
-  for (const m of src.matchAll(/^export const (\w+) = withFilled\('\1', Icon(\w+)\);/gm)) {
+  for (const m of src.matchAll(/^export const (\w+) = (?:\/\* @__PURE__ \*\/ )?withFilled\('\1', Icon(\w+)\);/gm)) {
     out[m[1]] = toGlyph(m[2]);
   }
   return out;
