@@ -1876,6 +1876,8 @@
       "more_browse": "Parcourir les thèmes",
       "more_open": "Ouvrir le catalogue",
       "more_ask": "Demandez à votre administrateur d'en ajouter",
+      "moved": "{name} se trouve maintenant dans le répertoire d'extensions. Il reviendra dès que votre administrateur l'aura ajouté.",
+      "moved_admin": "{name} se trouve maintenant dans le répertoire d'extensions. Il reviendra dès que vous l'aurez installé.",
       "changes": "Modifie aussi {parts}. Vos propres réglages reviennent quand vous choisissez un autre thème.",
       "part": {
         "tabs": "les onglets",

@@ -1874,6 +1874,8 @@
       "more_browse": "Prehliadať motívy",
       "more_open": "Otvoriť Marketplace",
       "more_ask": "Požiadajte správcu, aby pridal ďalšie",
+      "moved": "Motív {name} je teraz v katalógu rozšírení. Vráti sa, keď ho správca pridá.",
+      "moved_admin": "Motív {name} je teraz v katalógu rozšírení. Vráti sa, keď ho nainštalujete.",
       "changes": "Mení aj {parts}. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív.",
       "part": {
         "tabs": "karty",

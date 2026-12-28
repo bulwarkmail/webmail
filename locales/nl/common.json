@@ -1872,6 +1872,8 @@
       "more_browse": "Thema's bekijken",
       "more_open": "Marktplaats openen",
       "more_ask": "Vraag je beheerder om er meer toe te voegen",
+      "moved": "{name} staat nu in de add-onmap. Het komt terug zodra je beheerder het toevoegt.",
+      "moved_admin": "{name} staat nu in de add-onmap. Het komt terug zodra je het installeert.",
       "changes": "Wijzigt ook {parts}. Je eigen instellingen komen terug als je een ander thema kiest.",
       "part": {
         "tabs": "tabbladen",

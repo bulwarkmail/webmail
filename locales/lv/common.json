@@ -1871,6 +1871,8 @@
       "more_browse": "Pārlūkot tēmas",
       "more_open": "Atvērt katalogu",
       "more_ask": "Palūdziet administratoram pievienot vairāk",
+      "moved": "{name} tagad ir papildinājumu katalogā. Tā atgriezīsies, kad administrators to pievienos.",
+      "moved_admin": "{name} tagad ir papildinājumu katalogā. Tā atgriezīsies, kad to instalēsiet.",
       "changes": "Maina arī: {parts}. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu.",
       "part": {
         "tabs": "cilnes",

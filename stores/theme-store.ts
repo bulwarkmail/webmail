@@ -249,7 +249,8 @@ export const useThemeStore = create<ThemeState>()(
         if (!effectiveThemeId && !themeChoiceMade) {
           const policyState = usePolicyStore.getState();
           const tp = policyState.policy.themePolicy;
-          if (tp?.defaultThemeId) {
+          // One that isn't installed (yet) comes with applyThemePolicyDefault.
+          if (tp?.defaultThemeId && installedThemes.some((t) => t.id === tp.defaultThemeId)) {
             effectiveThemeId = tp.defaultThemeId;
           }
         }

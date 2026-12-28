@@ -1875,6 +1875,8 @@
       "more_browse": "Explora els temes",
       "more_open": "Obre el mercat",
       "more_ask": "Demaneu al vostre administrador que n'afegeixi més",
+      "moved": "{name} ara és al directori d'extensions. Tornarà quan el vostre administrador l'afegeixi.",
+      "moved_admin": "{name} ara és al directori d'extensions. Tornarà quan l'instal·leu.",
       "changes": "També canvia {parts}. La vostra configuració torna quan trieu un altre tema.",
       "part": {
         "tabs": "les pestanyes",

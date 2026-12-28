@@ -1873,6 +1873,8 @@
       "more_browse": "Bla gjennom tema",
       "more_open": "Opne marknadsplassen",
       "more_ask": "Be administratoren din om å leggje til fleire",
+      "moved": "{name} ligg no i tilleggskatalogen. Det kjem tilbake når administratoren din legg det til.",
+      "moved_admin": "{name} ligg no i tilleggskatalogen. Det kjem tilbake når du installerer det.",
       "changes": "Endrar òg {parts}. Dine eigne innstillingar kjem tilbake når du vel eit anna tema.",
       "part": {
         "tabs": "faner",

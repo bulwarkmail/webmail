@@ -1877,6 +1877,8 @@
       "more_browse": "Duyệt chủ đề",
       "more_open": "Mở chợ ứng dụng",
       "more_ask": "Hãy nhờ quản trị viên thêm",
+      "moved": "{name} hiện nằm trong danh mục tiện ích bổ sung. Chủ đề sẽ trở lại khi quản trị viên thêm vào.",
+      "moved_admin": "{name} hiện nằm trong danh mục tiện ích bổ sung. Chủ đề sẽ trở lại khi bạn cài đặt.",
       "changes": "Cũng thay đổi {parts}. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác.",
       "part": {
         "tabs": "tab",

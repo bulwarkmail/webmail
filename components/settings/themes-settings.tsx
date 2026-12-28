@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { InstalledTheme } from '@/lib/plugin-types';
+import { movedThemeName } from '@/lib/moved-themes';
 import { themeParts } from '@/lib/theme-layout';
 import { useThemeStore } from '@/stores/theme-store';
 import { ThemePreview } from './theme-preview';
@@ -26,7 +27,7 @@ import { usePolicyStore } from '@/stores/policy-store';
  */
 export function ThemesSettings() {
   const t = useTranslations('settings.themes');
-  const { installedThemes, activeThemeId, activateTheme } = useThemeStore();
+  const { installedThemes, activeThemeId, awaitedThemeId, activateTheme } = useThemeStore();
   const { isThemeDisabled, getThemePolicy, getForcedThemeId, isThemeForceEnabled } = usePolicyStore();
   const themePolicy = getThemePolicy();
   const forcedThemeId = getForcedThemeId(installedThemes.map((theme) => theme.id));
@@ -96,8 +97,11 @@ export function ThemesSettings() {
   const textId = useId();
   const arranging = shownCards.filter((theme) => theme && themeParts(theme.layout).length > 0) as InstalledTheme[];
 
+  const movedName = forcedThemeId || installedThemes.some((theme) => theme.id === awaitedThemeId) ? null : movedThemeName(awaitedThemeId);
+
   const grid = (
     <>
+      {movedName && awaitedThemeId && <MovedTheme id={awaitedThemeId} name={movedName} />}
       {forcedThemeId && (
         <p className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
           <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -151,6 +155,22 @@ export function ThemesSettings() {
       <p className="text-xs text-muted-foreground mt-1 mb-3">{t('description')}</p>
       {grid}
     </div>
+  );
+}
+
+/** Why the theme somebody had picked is gone, and how it comes back. */
+function MovedTheme({ id, name }: { id: string; name: string }) {
+  const t = useTranslations('settings.themes');
+  const isAdmin = useStalwartAdmin();
+  return (
+    <p data-testid="themes-moved" className="mb-3 text-sm text-foreground">
+      {isAdmin ? t('moved_admin', { name }) : t('moved', { name })}{' '}
+      {isAdmin && (
+        <button type="button" className="text-primary hover:underline" onClick={() => openAdminConsole(adminPath('marketplace', id))}>
+          {t('more_open')}
+        </button>
+      )}
+    </p>
   );
 }
 

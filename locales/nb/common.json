@@ -1872,6 +1872,8 @@
       "more_browse": "Bla gjennom temaer",
       "more_open": "Åpne markedsplassen",
       "more_ask": "Be administratoren din om å legge til flere",
+      "moved": "{name} ligger nå i tilleggskatalogen. Det kommer tilbake når administratoren din legger det til.",
+      "moved_admin": "{name} ligger nå i tilleggskatalogen. Det kommer tilbake når du installerer det.",
       "changes": "Endrer også {parts}. Dine egne innstillinger kommer tilbake når du velger et annet tema.",
       "part": {
         "tabs": "faner",

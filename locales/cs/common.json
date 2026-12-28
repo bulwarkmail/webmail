@@ -1872,6 +1872,8 @@
       "more_browse": "Procházet motivy",
       "more_open": "Otevřít katalog",
       "more_ask": "Požádejte správce, aby přidal další",
+      "moved": "Motiv {name} je teď v katalogu rozšíření. Vrátí se, jakmile ho správce přidá.",
+      "moved_admin": "Motiv {name} je teď v katalogu rozšíření. Vrátí se, jakmile ho nainstalujete.",
       "changes": "Mění také {parts}. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv.",
       "part": {
         "tabs": "karty",

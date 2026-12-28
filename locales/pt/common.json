@@ -1875,6 +1875,8 @@
       "more_browse": "Explorar temas",
       "more_open": "Abrir o marketplace",
       "more_ask": "Peça ao seu administrador para adicionar mais",
+      "moved": "O tema {name} está agora no diretório de extensões. Volta assim que o seu administrador o adicionar.",
+      "moved_admin": "O tema {name} está agora no diretório de extensões. Volta assim que o instalar.",
       "changes": "Também altera {parts}. Suas próprias configurações voltam quando você escolhe outro tema.",
       "part": {
         "tabs": "as abas",
