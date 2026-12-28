@@ -91,6 +91,7 @@ test.describe('Shared folder actions', () => {
       { timeout: 30000 },
     ).toMatchObject({ parentId: null });
     const rootId = (await jc.mailboxByName(rootName, teamAccountId))!.id;
+    const trashId = (await jc.mailboxByRole('trash', teamAccountId))!.id;
 
     await rootRow.click({ button: 'right' });
     await page.getByTestId('mailbox-new-subfolder').click();
@@ -123,19 +124,19 @@ test.describe('Shared folder actions', () => {
     await page.getByTestId('mailbox-delete').click();
     // A question that just appeared ignores the pointer for half a second.
     await page.waitForTimeout(600);
-    await page.getByRole('button', { name: 'Delete folder', exact: true }).click();
+    await page.getByRole('button', { name: 'Move to Trash', exact: true }).click();
     await expect(renamedRow).toHaveCount(0);
     await expect.poll(async () => await jc.mailboxByName(renamed, teamAccountId), { timeout: 30000 })
-      .toBeUndefined();
+      .toMatchObject({ parentId: trashId });
 
     await rootRow.click({ button: 'right' });
     await page.getByTestId('mailbox-delete').click();
     // A question that just appeared ignores the pointer for half a second.
     await page.waitForTimeout(600);
-    await page.getByRole('button', { name: 'Delete folder', exact: true }).click();
+    await page.getByRole('button', { name: 'Move to Trash', exact: true }).click();
     await expect(rootRow).toHaveCount(0);
     await expect.poll(async () => await jc.mailboxByName(rootName, teamAccountId), { timeout: 30000 })
-      .toBeUndefined();
+      .toMatchObject({ parentId: trashId });
   });
 
   test('mark read/unread in a shared folder updates its counter', async ({ page }) => {
