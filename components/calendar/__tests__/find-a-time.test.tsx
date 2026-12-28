@@ -134,6 +134,14 @@ describe('suggestTimes', () => {
     ]);
   });
 
+  it('returns unavailable when the organiser lookup is refused even if an attendee answered (#2218)', async () => {
+    const outcome = await suggestTimes(
+      fakeClient({ errors: { me: 'forbidden' }, periods: { bob: [busy('2026-11-02T09:00:00Z', '2026-11-02T10:00:00Z')] } }).client,
+      input([{ name: 'Bob', email: 'bob@example.org' }]),
+    );
+    expect(outcome.kind).toBe('unavailable');
+  });
+
   it('refuses a search that would go over the 100 calls a minute without asking', async () => {
     const { client, calls } = fakeClient({});
     const many: Principal[] = Array.from({ length: 120 }, (_, i) => ({ id: `p${i}`, type: 'individual' as const, name: `p${i}`, email: `p${i}@example.org` }));

@@ -20,6 +20,7 @@ import { envConfiguredFaviconUpstream } from '@/lib/favicon-upstream';
  * instead of answering it empty (lib/jmap/free-busy.ts, which is the browser's).
  */
 const REFUSES_HIDDEN_FREE_BUSY_SINCE = '1.3.2';
+const STABLE_VERSION = /^v?\d+\.\d+(?:\.\d+)?$/i;
 
 /**
  * Runtime configuration endpoint
@@ -62,11 +63,16 @@ export async function GET(request: NextRequest) {
   const autoPickByDomain = configManager.get<boolean>('jmapServerAutoPickByDomain', false);
   const jmapServers = boundServer ? [boundServer] : parseJmapServers(configManager.get<unknown>('jmapServers', []));
   const allowCustomJmapEndpoint = configManager.get<boolean>('allowCustomJmapEndpoint', false);
-  // STALWART_VERSION is one server's. Where people can sign in to others, it
-  // says nothing about theirs. Only the answer goes out, not the version.
-  const stalwartVersion = process.env.STALWART_VERSION?.trim();
+  // STALWART_VERSION is one server's, and setting it alone does not prove
+  // Calendar.shareFreeBusy is enabled (a shared group calendar still yields
+  // an empty list when sharing is off). Require both on a single server.
+  const stalwartVersion = process.env.STALWART_VERSION?.trim() ?? '';
+  const stalwartFreeBusySharing = /^(true|1|yes)$/i.test(process.env.STALWART_FREE_BUSY_SHARING?.trim() ?? '');
   const singleServer = !allowCustomJmapEndpoint && !boundServer && jmapServers.length === 0;
-  const refusesHiddenFreeBusy = singleServer && !!stalwartVersion && isVersionSatisfied(stalwartVersion, REFUSES_HIDDEN_FREE_BUSY_SINCE);
+  const refusesHiddenFreeBusy = singleServer
+    && stalwartFreeBusySharing
+    && STABLE_VERSION.test(stalwartVersion)
+    && isVersionSatisfied(stalwartVersion, REFUSES_HIDDEN_FREE_BUSY_SINCE);
 
   return NextResponse.json(
     {

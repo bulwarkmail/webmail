@@ -38,7 +38,7 @@ const MANAGED_ENV = [
   'JMAP_SERVERS', 'JMAP_SERVER_AUTO_PICK_BY_DOMAIN', 'SOURCE_CODE_URL', 'LOGIN_SHOW_REMEMBER_ME', 'BROWSER_SESSION_SIGN_IN',
   'ACCESSIBILITY_STATEMENT_URL', 'ACCESSIBILITY_FEEDBACK_URL', 'HELP_URL', 'EASY_READ_URL', 'SIGN_LANGUAGE_URL',
   'LOGIN_USERNAME_PLACEHOLDER', 'TRUSTED_AUTHSERV_IDS', 'OAUTH_RESOURCE', 'LOGIN_FORGOT_PASSWORD_URL',
-  'STALWART_VERSION', 'ALLOW_CUSTOM_JMAP_ENDPOINT', 'FAVICON_UPSTREAM_URL',
+  'STALWART_VERSION', 'STALWART_FREE_BUSY_SHARING', 'ALLOW_CUSTOM_JMAP_ENDPOINT', 'FAVICON_UPSTREAM_URL',
 ] as const;
 
 describe('config API route', () => {
@@ -124,12 +124,18 @@ describe('config API route', () => {
     expect((await getConfig()).customFaviconUpstream).toBe(false);
   });
 
-  it('says whether the one server refuses hidden free/busy, from its version (#2218)', async () => {
-    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
-    vi.stubEnv('STALWART_VERSION', '1.3.1');
+  it('says whether the one server refuses hidden free/busy only when version >= 1.3.2 and STALWART_FREE_BUSY_SHARING is set (#2218)', async () => {
     expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
     vi.stubEnv('STALWART_VERSION', '1.3.2');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_FREE_BUSY_SHARING', 'true');
     expect((await getConfig()).refusesHiddenFreeBusy).toBe(true);
+
+    vi.stubEnv('STALWART_VERSION', '1.3.1');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_VERSION', '1.3.2-rc1');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_VERSION', '1.3.2');
 
     // The version says nothing about another server people sign in to.
     vi.stubEnv('ALLOW_CUSTOM_JMAP_ENDPOINT', 'true');

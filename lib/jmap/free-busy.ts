@@ -76,8 +76,7 @@ interface LookupState {
   backoffUntil: number;
   /** When each call of the last minute went out, oldest first. */
   sent: number[];
-  /** Someone's free/busy was answered, someone's refused with `forbidden`. */
-  answered: boolean;
+  /** Someone's free/busy was refused with `forbidden`. */
   refused: boolean;
 }
 
@@ -86,7 +85,7 @@ const lookups = new WeakMap<IJMAPClient, LookupState>();
 function lookupStateOf(client: IJMAPClient): LookupState {
   let state = lookups.get(client);
   if (!state) {
-    state = { cache: new Map(), backoffUntil: 0, sent: [], answered: false, refused: false };
+    state = { cache: new Map(), backoffUntil: 0, sent: [], refused: false };
     lookups.set(client, state);
   }
   return state;
@@ -174,8 +173,7 @@ export async function lookUpAvailability(
 
   const settled = await Promise.all([...results].map(async ([id, result]) => [id, await result] as const));
   for (const [, answer] of settled) {
-    if (!("error" in answer)) state.answered = true;
-    else if (answer.error === "forbidden") state.refused = true;
+    if ("error" in answer && answer.error === "forbidden") state.refused = true;
   }
   return Object.fromEntries(settled);
 }
@@ -214,7 +212,8 @@ export async function refusesAllLookups(
 ): Promise<boolean> {
   const isForbidden = (answer: PrincipalAvailability | undefined) =>
     !!answer && "error" in answer && answer.error === "forbidden";
-  if (!Object.values(answers).some(isForbidden) || lookupStateOf(client).answered) return false;
+  if (isForbidden(answers[ownId])) return true;
+  if (!Object.values(answers).some(isForbidden)) return false;
   const own = answers[ownId] ?? (await lookUpAvailability(client, [ownId], start, end))[ownId];
   return isForbidden(own);
 }

@@ -10,6 +10,8 @@ import {
 } from '../jmap/free-busy';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { PrincipalAvailability } from '../jmap/types';
+import { getAvailabilities } from '../jmap/core/principals';
+import type { JmapTransport } from '../jmap/core/transport';
 
 const BUSY: PrincipalAvailability = { periods: [{ utcStart: '2026-09-01T10:30:00Z', utcEnd: '2026-09-01T11:30:00Z', busyStatus: 'confirmed' }] };
 const EMPTY: PrincipalAvailability = { periods: [] };
@@ -156,6 +158,32 @@ describe('lookUpAvailability', () => {
     const all = makeClient(() => ({ error: 'forbidden' }));
     const allAnswers = await lookUpAvailability(all.client, ['carol'], ...window);
     expect(await refusesAllLookups(all.client, allAnswers, 'me', ...window)).toBe(true);
+  });
+
+  it('treats a refused organiser lookup as unavailable even when another attendee answered (#2218)', async () => {
+    const window = [at('10:00:00'), at('11:00:00')] as const;
+    const { client } = makeClient((id) => (id === 'me' ? { error: 'forbidden' } : BUSY));
+    const answers = await lookUpAvailability(client, ['me', 'bob'], ...window);
+    expect(await refusesAllLookups(client, answers, 'me', ...window)).toBe(true);
+  });
+
+  it('rejects a Principal/getAvailability response missing or null list instead of treating it as empty (#2218)', async () => {
+    const transport = {
+      limits: () => ({ maxObjectsInGet: 500, maxObjectsInSet: 500, maxCallsInRequest: 16, maxSizeUpload: 50_000_000, maxConcurrentRequests: 4 }),
+      request: async () => ({
+        methodResponses: [
+          ['Principal/getAvailability', { accountId: 'me' }, '0'],
+          ['Principal/getAvailability', { accountId: 'me', list: null }, '1'],
+          ['Principal/getAvailability', { accountId: 'me', list: [] }, '2'],
+        ],
+      }),
+    } as unknown as JmapTransport;
+    const res = await getAvailabilities(transport, 'me', ['missing', 'nulled', 'ok'], at('10:00:00'), at('11:00:00'));
+    expect(res).toEqual({
+      missing: { error: 'serverFail' },
+      nulled: { error: 'serverFail' },
+      ok: { periods: [] },
+    });
   });
 
   it('keeps caches apart per client', async () => {
