@@ -1869,6 +1869,7 @@
       "show_all": "Vis alle {count} temaer",
       "show_fewer": "Vis færre",
       "more": "Flere temaer",
+      "more_browse": "Bla gjennom temaer",
       "more_open": "Åpne markedsplassen",
       "more_ask": "Be administratoren din om å legge til flere",
       "changes": "Endrer også {parts}. Dine egne innstillinger kommer tilbake når du velger et annet tema.",

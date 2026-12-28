@@ -1869,6 +1869,7 @@
       "show_all": "Kuva kõik {count} teemat",
       "show_fewer": "Kuva vähem",
       "more": "Rohkem teemasid",
+      "more_browse": "Sirvi teemasid",
       "more_open": "Ava turg",
       "more_ask": "Palu administraatoril teemasid lisada",
       "changes": "Muudab ka {parts}. Sinu enda seaded tulevad tagasi, kui valid teise teema.",
