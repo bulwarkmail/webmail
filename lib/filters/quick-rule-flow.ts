@@ -21,6 +21,7 @@ import {
   readAccountFilters,
   restoreAccountFilters,
   updateAccountFilters,
+  UnsureFiltersError,
   FiltersSaveVetoedError,
   type FiltersChange,
 } from './account-filters';
@@ -100,6 +101,10 @@ function reportWriteError(error: unknown, target: QuickRuleTarget, text: QuickRu
   if (error instanceof OpaqueFiltersError) {
     useQuickRuleStore.getState().setStatus(target.key, 'opaque');
     toast.error(text.menu('rules.opaque_hint'));
+    return;
+  }
+  if (error instanceof UnsureFiltersError) {
+    toast.error(text.filters('scripts_off'), text.filters('scripts_off_where'));
     return;
   }
   toast.error(text.notifications('filters_save_failed'), error instanceof Error ? error.message : undefined);
