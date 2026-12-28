@@ -40,7 +40,8 @@ export async function saveTagEdit(
   try {
     const migration = await client.migrateKeyword(oldJmapKeyword, newJmapKeyword);
     renameKeyword(oldId, next);
-    if (useEmailStore.getState().selectedKeyword === oldId) {
+    const emailState = useEmailStore.getState();
+    if (emailState.selectedKeyword === oldId && !emailState.selectedKeywordAccountId) {
       useEmailStore.setState({ selectedKeyword: next.id });
     }
     fetchTagCounts(client);
@@ -62,8 +63,9 @@ export async function saveTagEdit(
 
   if (rewroteFilters) {
     try {
-      await client.migrateKeyword(oldJmapKeyword, newJmapKeyword);
+      const sweep = await client.migrateKeyword(oldJmapKeyword, newJmapKeyword);
       fetchTagCounts(client);
+      if (sweep && sweep.refused > 0) outcome.partialMigration = true;
     } catch (error) {
       console.error("Failed to sweep up mail tagged during the rename:", error);
       outcome.sweepFailed = true;

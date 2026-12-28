@@ -158,7 +158,11 @@ function TagItemRow({
           onClose={rename.onClose}
           icon={tagIcon}
           indent={sidebarIconStart(node.depth)}
-          returnFocusTo={() => document.querySelector<HTMLElement>(`[data-rail-key="${CSS.escape(`tag:${focusIdRef.current}`)}"] > button`)}
+          returnFocusTo={() => document.querySelector<HTMLElement>(
+            `[data-tour="keyword-tags"] [data-rail-key="${CSS.escape(`tag:${focusIdRef.current}`)}"] > button`,
+          ) ?? Array.from(document.querySelectorAll<HTMLElement>(
+            `[data-rail-key="${CSS.escape(`tag:${focusIdRef.current}`)}"] > button`,
+          )).find((el) => !el.closest('[data-testid="shared-account-tags"]'))}
           testId="tag-name-field"
         />
       ) : (
