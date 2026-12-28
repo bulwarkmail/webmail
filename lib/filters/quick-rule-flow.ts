@@ -91,7 +91,7 @@ export function ensureFiltersStatus(target: QuickRuleTarget): void {
   if (cached && (cached.status === 'loading' || Date.now() - cached.at < STATUS_TTL_MS)) return;
   quick.setStatus(target.key, 'loading');
   readAccountFilters(target.client, target.sieveAccountId)
-    .then(f => useQuickRuleStore.getState().setStatus(target.key, f.parsed.isOpaque ? 'opaque' : 'ready'))
+    .then(f => useQuickRuleStore.getState().setStatus(target.key, f.unsure ? 'unsure' : f.parsed.isOpaque ? 'opaque' : 'ready'))
     .catch(() => useQuickRuleStore.getState().setStatus(target.key, 'error'));
 }
 
@@ -277,8 +277,8 @@ export async function openRuleWithSenders(
     toast.error(text.menu('rules.load_failed'), error instanceof Error ? error.message : undefined);
     return;
   }
-  if (filters.parsed.isOpaque) {
-    reportWriteError(new OpaqueFiltersError(), target, text);
+  if (filters.unsure || filters.parsed.isOpaque) {
+    reportWriteError(filters.unsure ? new UnsureFiltersError() : new OpaqueFiltersError(), target, text);
     return;
   }
   const current = filters.parsed.rules.find(rule => rule.id === ruleId);
@@ -322,8 +322,8 @@ export async function openRuleEditor(
   let rule = fallback;
   try {
     const filters = await readAccountFilters(target.client, target.sieveAccountId);
-    if (filters.parsed.isOpaque) {
-      reportWriteError(new OpaqueFiltersError(), target, text);
+    if (filters.unsure || filters.parsed.isOpaque) {
+      reportWriteError(filters.unsure ? new UnsureFiltersError() : new OpaqueFiltersError(), target, text);
       return;
     }
     rule = filters.parsed.rules.find(r => r.id === ruleId) ?? fallback;

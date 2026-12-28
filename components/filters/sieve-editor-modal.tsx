@@ -20,6 +20,8 @@ interface SieveEditorModalProps {
   conflict?: { script: string } | null;
   /** The user has seen the script of the conflict: what is saved next may replace it. */
   onCurrentShown?: () => void;
+  /** Null when the reply could not be checked and the save must wait. */
+  checkReply?: (content: string) => Promise<boolean | null>;
   onSave: (content: string) => void;
   onClose: () => void;
   onValidate: (content: string) => Promise<{ isValid: boolean; errors?: string[] }>;
@@ -29,6 +31,7 @@ export function SieveEditorModal({
   content,
   conflict = null,
   onCurrentShown,
+  checkReply,
   onSave,
   onClose,
   onValidate,
@@ -95,14 +98,22 @@ export function SieveEditorModal({
     }
   }, [script, onValidate, t]);
 
-  // The visual rules only go away when the saved script no longer carries
-  // them in a form the builder reads; only then does Save ask, once.
+  const [checking, setChecking] = useState(false);
   const startsWithVisualRules = useMemo(() => hasVisualRules(content), [content]);
   const handleSave = useCallback(async () => {
-    if (startsWithVisualRules && !hasVisualRules(script)) {
+    const overwrite = startsWithVisualRules && !hasVisualRules(script);
+    let stopsReply = false;
+    if (checkReply) {
+      setChecking(true);
+      const stops = await checkReply(script);
+      setChecking(false);
+      if (stops === null || textareaRef.current?.value !== script.replace(/\r\n?/g, "\n")) return;
+      stopsReply = stops;
+    }
+    if (overwrite || stopsReply) {
       const ok = await askInRow({
-        title: t("overwrite_title"),
-        message: t("overwrite_message"),
+        title: overwrite ? t("overwrite_title") : undefined,
+        message: [overwrite && t("overwrite_message"), stopsReply && t("reply_off")].filter(Boolean).join(" "),
         confirmText: t("save"),
         cancelText: tSettings("keep_editing"),
         variant: "destructive",
@@ -110,7 +121,7 @@ export function SieveEditorModal({
       if (!ok) return;
     }
     onSave(script);
-  }, [startsWithVisualRules, script, askInRow, t, tSettings, onSave]);
+  }, [startsWithVisualRules, script, checkReply, askInRow, t, tSettings, onSave]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Tab") {
@@ -154,7 +165,7 @@ export function SieveEditorModal({
           <Button variant="outline" onClick={() => void requestClose()}>
             {t("cancel")}
           </Button>
-          <Button onClick={() => void handleSave()} disabled={!script.trim()}>
+          <Button onClick={() => void handleSave()} disabled={checking || !script.trim()}>
             {t("save")}
           </Button>
         </>,

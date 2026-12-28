@@ -2,15 +2,15 @@ import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
-import type { SieveCapabilities } from '@/lib/jmap/core/sieve';
-import { parseScript } from '@/lib/sieve/parser';
+import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
+import { parseScript, type ParseResult } from '@/lib/sieve/parser';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
   supportsSpamGuard, VACATION_SCRIPT_NAME,
 } from '@/lib/sieve/generator';
 import {
-  FiltersChangedError, FiltersNotLoadedError, OpaqueFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff,
+  FiltersChangedError, FiltersNotLoadedError, OpaqueFiltersError, UnsureFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff,
   filterRuleToView, isScriptUnchanged, isVacationAudienceIdle, type KnownScript,
   readAccountFilters, renderFiltersScript, runsServerReply, supportsInclude, vacationScriptToInclude, writeFiltersScript,
   writeReadFilters,
@@ -94,7 +94,7 @@ interface FilterStore {
    * The scripts to pick from while none is on and nothing tells which one ran
    * (pickFiltersScript); empty otherwise. A save switches the shown one on.
    */
-  scriptChoice: { id: string; name: string }[];
+  scriptChoice: Pick<SieveScript, 'id' | 'name'>[];
 
   setSupported: (supported: boolean) => void;
   fetchFilters: (client: IJMAPClient, accountId?: string, options?: { background?: boolean }) => Promise<void>;
@@ -230,14 +230,15 @@ export async function readFiltersIfChanged(client: IJMAPClient): Promise<void> {
 }
 
 /** What the filter view holds for a parsed script, on load and after a raw save. */
-function stateFromScript(result: ReturnType<typeof parseScript>, vacationActive: boolean) {
+function stateFromScript(result: ParseResult, vacationActive: boolean, content: string, capabilities: SieveCapabilities | null) {
   if (result.isOpaque) {
     return {
       isOpaque: true,
       rules: [] as FilterRule[],
       vacationSettings: result.vacation || null,
       externalRequires: result.externalRequires,
-      includeVacation: false,
+      // A reset to visual rules keeps the reply, whether it ran alone or by include.
+      includeVacation: vacationActive || (supportsInclude(capabilities) && runsServerReply(content)),
       vacationForward: null,
       vacationAudience: null,
       vacationAudienceIdle: false,
@@ -352,7 +353,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           ? allScripts.filter(s => !isServerVacationScript(s.name)).map(({ id, name }) => ({ id, name }))
           : [],
         vacationScriptName: vacationScriptToInclude(allScripts, result),
-        ...stateFromScript(result, vacationActive),
+        ...stateFromScript(result, vacationActive, content, capabilities),
         vacationAudienceIdle: audienceIdle,
       });
     } catch (error) {
@@ -374,6 +375,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       rules: [],
       rawScript: '',
       activeScriptId: null,
+      scriptChoice: [],
       isOpaque: false,
       vacationSettings: null,
       externalRequires: [],
@@ -384,7 +386,6 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       vacationAudienceIdle: false,
       serverRules: '',
       pluginSections: [],
-      scriptChoice: [],
     });
     await get().fetchFilters(client, accountId);
   },
@@ -473,7 +474,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
         // A script saved from the raw editor is read the way a page load
         // reads it: one the builder understands shows its rules again.
         const result = parseScript(written.content);
-        setHere({ isSaving: false, rawScript: written.content, ...stateFromScript(result, false) });
+        setHere({ isSaving: false, rawScript: written.content, ...stateFromScript(result, false, written.content, sieveCapabilities) });
       } else {
         // The sections as written now, so the next save keeps these and
         // not the ones this save replaced.
@@ -650,15 +651,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
   setRawScript: (content) => set({ rawScript: content }),
 
-  // An auto-reply the server keeps in a script of its own goes on: the new
-  // script includes it, whether the one before did or it ran by itself.
-  resetToVisualBuilder: () => set(({ serverScript, rawScript, sieveCapabilities }) => ({
-    isOpaque: false,
-    rawScript: '',
-    rules: [],
-    externalRequires: [],
-    includeVacation: supportsInclude(sieveCapabilities) && (!!serverScript?.vacationActive || runsServerReply(rawScript)),
-  })),
+  resetToVisualBuilder: () => set({ isOpaque: false, rawScript: '', rules: [], externalRequires: [] }),
 
   clearState: () => {
     fetchGeneration++;
@@ -802,7 +795,7 @@ export async function readVacationFilters(client: IJMAPClient, accountId?: strin
   const sieveAccountId = accountId || client.getSieveAccountId();
   const capabilities = client.getSieveCapabilities(sieveAccountId);
   const { scripts, vacationScript, target, parsed, unsure } = await loadManagedScript(client, sieveAccountId);
-  const filtersUsable = supportsInclude(capabilities) && !(target && !parsed);
+  const filtersUsable = !unsure && supportsInclude(capabilities) && !(target && !parsed);
   const forward = parsed?.vacationForward ?? null;
   const audience = parsed?.vacationAudience ?? null;
   const included = target?.isActive && parsed?.includeVacation ? parsed.vacationScriptName ?? VACATION_SCRIPT_NAME : null;
@@ -903,6 +896,10 @@ export async function syncVacationWithFilters(
     : requestedAudience;
   const changed = !sameForward(storedForward, nextForward) || !sameAudience(storedAudience, nextAudience);
 
+  if (unsure) {
+    if (changed) throw new UnsureFiltersError();
+    return;
+  }
   if (changed) {
     // The card only offers these where they can be stored and run.
     if (opaque) throw new OpaqueFiltersError();
@@ -918,7 +915,7 @@ export async function syncVacationWithFilters(
   const forwarding = !!nextForward?.enabled;
   // The host's server rules run only from an active filters script.
   const serverRules = !!parsed?.serverRules;
-  const hasRules = rules.length > 0 && !unsure;
+  const hasRules = rules.length > 0;
   // The script as it stands has its include inside the test for the stored
   // audience, or outside it, where it runs for every sender.
   const includes = !!parsed?.includeVacation;

@@ -3,7 +3,7 @@ import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
 import { pickFiltersScript } from '@/lib/filters/pick-script';
 import type { ParseResult } from '@/lib/sieve/parser';
-import { includedNames, includedScripts, scriptActions } from '@/lib/sieve/script-actions';
+import { includedNames, scriptActions } from '@/lib/sieve/script-actions';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
   VACATION_SCRIPT_NAME,
@@ -205,26 +205,34 @@ export function runsServerReply(content: string): boolean {
   return includedNames(content).some(isServerVacationScript);
 }
 
-/**
- * Whether the auto-reply that answers now would stop once `content` is the
- * active script: the server keeps the reply in a script of its own, and
- * `content` neither includes that one nor has a reply itself.
- */
+/** Whether switching to this script stops a reply in the active script or one it includes. */
 export async function replyStopsWith(client: IJMAPClient, accountId: string, content: string): Promise<boolean> {
   const scripts = await client.getSieveScripts(accountId, { fresh: true });
   const active = scripts.find(s => s.isActive);
-  if (!active || !scripts.some(s => isServerVacationScript(s.name))) return false;
-  const texts = new Map(await Promise.all(scripts.map(async (s) =>
-    [s.name, await client.getSieveScriptContent(s.blobId, accountId)] as const)));
-  const runs = isServerVacationScript(active.name)
-    ? active.name
-    : [...includedScripts(texts.get(active.name)!, texts).keys()].find(isServerVacationScript);
-  if (!runs) return false;
-  const goesOn = [...includedScripts(content, texts).keys()].some(isServerVacationScript) ||
-    scriptActions(content, texts).some((action) => action.type === 'reply');
-  if (goesOn) return false;
-  // "managed" runs the server's own rules too, also while nobody is answered.
-  return !isManagedScriptName(runs) || !(await autoReplyIsOff(client, accountId));
+  if (!active) return false;
+
+  // Read only scripts reached by an include. One that is idle may be unreadable.
+  const texts = new Map<string, string>();
+  let managedOff: Promise<boolean> | undefined;
+  const replies = async (source: string, root?: string) => {
+    if (scriptActions(source).some(action => action.type === 'reply')) return true;
+    const names = new Set(root ? [root] : includedNames(source));
+    for (const name of names) {
+      const script = scripts.find(s => s.name === name);
+      if (!script) continue;
+      if (isServerVacationScript(name)) {
+        // "managed" can run just the server's own rules.
+        if (!isManagedScriptName(name) || !await (managedOff ??= autoReplyIsOff(client, accountId))) return true;
+        continue;
+      }
+      const text = texts.get(name) ?? await client.getSieveScriptContent(script.blobId, accountId);
+      texts.set(name, text);
+      if (scriptActions(text).some(action => action.type === 'reply')) return true;
+      for (const included of includedNames(text)) names.add(included);
+    }
+    return false;
+  };
+  return await replies('', active.name) && !await replies(content);
 }
 
 /**
