@@ -220,8 +220,8 @@ describe('writing participants', () => {
     });
 
     describe.each([['an update', true], ['a new event', false]])('of %s', (_label, update) => {
-      const written = (guest: Fields) => {
-        const { participants } = normalizeCalendarEventLike(event({ boss: GIVEN.boss, g: person('g@ext.test', guest) }, BOSS), 'server');
+      const written = (guest: Fields, boss: Fields = GIVEN.boss) => {
+        const { participants } = normalizeCalendarEventLike(event({ boss, g: person('g@ext.test', guest) }, BOSS), 'server');
         const patch: Record<string, unknown> = { participants: buildParticipantMap({ name: '', email: 'boss@ext.test' }, [{ name: '', email: 'g@ext.test' }], participants) };
         writeParticipantRoles(patch, update);
         return patch.participants as Record<string, Fields>;
@@ -236,6 +236,13 @@ describe('writing participants', () => {
         expect(JSON.stringify(g)).not.toMatch(/owner/i);
         expect(g.roles).toEqual({ attendee: true });
         expect(boss.isOwner).toBe(true);
+      });
+
+      // Up to 1.3 such a mark only lies there, but 1.4 counts it after the upgrade.
+      it("takes a guest's isOwner away that the server goes by `roles` without", () => {
+        const { boss, g } = written({ roles: { attendee: true }, isOwner: true }, person('boss@ext.test', { roles: { owner: true } }));
+        expect(JSON.stringify(g)).not.toMatch(/owner/i);
+        expect(boss.roles).toMatchObject({ owner: true });
       });
 
       // Stalwart sends it to the other guests with the next change (1.0.3 to 1.4.0).
