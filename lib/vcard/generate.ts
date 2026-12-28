@@ -154,11 +154,15 @@ const EXTENDED_ADDRESS_KINDS = new Set(["apartment", "room", "floor", "building"
 
 function addressLines(contact: ContactCard, groups: LabelGroups): string[] {
   const lines: string[] = [];
-  for (const addr of Object.values(contact.addresses ?? {})) {
+  const addresses = Object.values(contact.addresses ?? {});
+  const multi = addresses.length > 1;
+  for (const addr of addresses) {
     const type = contextToType(addr.contexts);
     const adrParams: string[] = [];
     if (type) adrParams.push(`TYPE=${type}`);
     if (addr.countryCode) adrParams.push(`CC=${paramValue(addr.countryCode)}`);
+    if (multi && addr.coordinates) adrParams.push(`GEO=${paramValue(toGeoUri(addr.coordinates))}`);
+    if (multi && addr.timeZone) adrParams.push(`TZ=${paramValue(addr.timeZone)}`);
     const full = addr.full || addr.fullAddress;
     if (full) adrParams.push(`LABEL=${paramValue(full.replace(/\r\n?/g, "\n"))}`);
     if (addr.pref) adrParams.push(`PREF=${addr.pref}`);
@@ -329,13 +333,13 @@ function mediaLines(contact: ContactCard): string[] {
 
 function geoAndTimeZoneLines(contact: ContactCard): string[] {
   const lines: string[] = [];
-  for (const addr of Object.values(contact.addresses ?? {})) {
-    if (addr.coordinates) {
-      lines.push(`GEO:${toGeoUri(addr.coordinates)}`);
-    }
-    if (addr.timeZone) {
-      lines.push(`TZ:${addr.timeZone}`);
-    }
+  const first = Object.values(contact.addresses ?? {})[0];
+  if (!first) return lines;
+  if (first.coordinates) {
+    lines.push(`GEO:${toGeoUri(first.coordinates)}`);
+  }
+  if (first.timeZone) {
+    lines.push(`TZ:${first.timeZone}`);
   }
   return lines;
 }

@@ -1554,6 +1554,27 @@ describe("addresses, labels and line breaks (issue #2521)", () => {
     expect(note("NOTE:a=", " b")).toBe("a=b");
     expect(note("NOTE:a=", " b=", " c")).toBe("a=b=c");
   });
+
+  it("keeps each address's time zone and coordinates when a card has two addresses", () => {
+    const read = reread(card({
+      addresses: {
+        a0: { locality: "Berlin", coordinates: "52.5,13.4", timeZone: "Europe/Berlin" },
+        a1: { locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" },
+      },
+    }));
+    expect(read.addresses?.a0).toMatchObject({ locality: "Berlin", coordinates: "52.5,13.4", timeZone: "Europe/Berlin" });
+    expect(read.addresses?.a1).toMatchObject({ locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" });
+
+    const secondOnly = reread(card({
+      addresses: {
+        a0: { locality: "Berlin" },
+        a1: { locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" },
+      },
+    }));
+    expect(secondOnly.addresses?.a0?.coordinates).toBeUndefined();
+    expect(secondOnly.addresses?.a0?.timeZone).toBeUndefined();
+    expect(secondOnly.addresses?.a1).toMatchObject({ locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" });
+  });
 });
 
 describe("cards without a name of their own (issue #2578)", () => {

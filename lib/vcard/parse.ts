@@ -393,9 +393,15 @@ const ADDRESS_PROPERTIES: Record<string, PropertyHandler> = {
       card.addresses.a0 = { fullAddress: val, contexts: typeToContext(params.TYPE) };
     }
   },
-  // Store GEO and TZ on the first address, or create one
-  GEO: ({ card }, { val }) => { firstAddress(card).coordinates = val; },
-  TZ: ({ card }, { val }) => { firstAddress(card).timeZone = val; },
+  // Store top-level GEO and TZ on the first address when ADR did not carry them.
+  GEO: ({ card }, { val }) => {
+    const addr = firstAddress(card);
+    if (!addr.coordinates) addr.coordinates = val;
+  },
+  TZ: ({ card }, { val }) => {
+    const addr = firstAddress(card);
+    if (!addr.timeZone) addr.timeZone = val;
+  },
 };
 
 function addPersonalInfo({ card }: CardDraft, { propName, val, params }: PropertyValue): void {
