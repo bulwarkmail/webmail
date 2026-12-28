@@ -1639,7 +1639,17 @@ export class SubmissionSteps {
    * records then stay for the next prune, which skips originals already gone.
    */
   async #fileSentCopies(emailIds: string[], accountId: string): Promise<Map<string, string>> {
-    return whileNoOtherPageFiles(accountId, () => this.#fileSentCopiesNow(emailIds, accountId));
+    return whileNoOtherPageFiles(accountId, async () => {
+      // Another device can finish filing between the lookup and either
+      // write. Start again from the server's copies if the mailbox changed.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await this.#fileSentCopiesNow(emailIds, accountId);
+        } catch (error) {
+          if (jmapErrorType(error) !== 'stateMismatch' || attempt >= 3) throw error;
+        }
+      }
+    });
   }
   async #fileSentCopiesNow(emailIds: string[], accountId: string): Promise<Map<string, string>> {
     const kept = new Map<string, string>();
@@ -1671,10 +1681,14 @@ export class SubmissionSteps {
       return { email, mailboxIds, copies, filed: copies.some((copy) => copy.size !== email.size) };
     });
 
+    // A blob can still be imported after the original is gone. Check the
+    // Email state at both writes, before making a copy or removing any.
+    let emailState = got.state;
     const toImport = sent.filter(({ filed }) => !filed);
     if (toImport.length > 0) {
       const imported = await sendBatch(this.c.transport, [call('Email/import', {
         accountId,
+        ifInState: emailState,
         emails: Object.fromEntries(toImport.map(({ email, mailboxIds }, i) => [`sent${i}`, {
           blobId: email.blobId,
           mailboxIds,
@@ -1687,6 +1701,7 @@ export class SubmissionSteps {
       })], undefined, { networkOnly: true });
       const result = resultOf(answerFor(imported, '0'), 'Email/import');
       if (!result) throw jmapError('Email/import failed', methodErrorOf(answerFor(imported, '0')));
+      emailState = result.newState;
       // Include any copies another device made meanwhile.
       const after = readCopies(await sendBatch(this.c.transport, copyLookup, undefined, { networkOnly: true }));
       toImport.forEach((item, i) => {
@@ -1705,7 +1720,7 @@ export class SubmissionSteps {
       for (const copy of [email, ...copies]) if (copy.id !== keep) destroy.add(copy.id);
     }
     if (destroy.size > 0) {
-      const destroyed = await sendBatch(this.c.transport, [call('Email/set', { accountId, destroy: [...destroy] })], undefined, { networkOnly: true });
+      const destroyed = await sendBatch(this.c.transport, [call('Email/set', { accountId, ifInState: emailState, destroy: [...destroy] })], undefined, { networkOnly: true });
       const answer = answerFor(destroyed, '0');
       // notFound: another device filing the same message destroyed it first.
       const result = resultOf(answer, 'Email/set');

@@ -112,6 +112,7 @@ function fakeStalwart(options: FakeOptions = {}) {
   const goneEmails = new Set<string>();
   const requests: MethodCall[][] = [];
   let next = 1;
+  let emailState = 0;
 
   const newId = (prefix: string) => `${prefix}-${next++}`;
 
@@ -172,11 +173,15 @@ function fakeStalwart(options: FakeOptions = {}) {
     }
     const accountId = args.accountId as string;
 
+    if (name === 'Email/import' || name === 'Email/set') {
+      if (args.ifInState && args.ifInState !== String(emailState)) return [['error', { type: 'stateMismatch' }, callId]];
+      emailState++;
+    }
     if (name === 'Email/query' && args.filter) {
       const { conditions } = args.filter as { conditions: Array<{ hasKeyword: string }> };
       const ids = [...emails].filter(([, email]) => email.accountId === accountId
         && conditions.some(({ hasKeyword }) => email.keywords?.[hasKeyword])).map(([id]) => id);
-      return [[name, { accountId, ids }, callId]];
+      return [[name, { accountId, queryState: String(emailState), ids }, callId]];
     }
 
     switch (name) {
@@ -188,7 +193,7 @@ function fakeStalwart(options: FakeOptions = {}) {
       case 'Identity/get':
         return [[name, { accountId, list: [{ id: 'identity-1', email: 'user@example.com', mayDelete: false }] }, callId]];
       case 'Email/get':
-        return [[name, { accountId, list: ((args.ids as string[] | undefined) ?? []).filter((id) => !goneEmails.has(id)).map((id) => {
+        return [[name, { accountId, state: String(emailState), list: ((args.ids as string[] | undefined) ?? []).filter((id) => !goneEmails.has(id)).map((id) => {
           const stored = emails.get(id);
           return {
             id, threadId: stored?.threadId ?? 'thread-1', mailboxIds: stored?.mailboxIds ?? { 'mb-drafts': true }, keywords: stored?.keywords ?? {},
@@ -221,6 +226,7 @@ function fakeStalwart(options: FakeOptions = {}) {
         }
         return [[name, {
           accountId,
+          newState: String(emailState),
           ...(Object.keys(created).length ? { created } : {}),
           ...(Object.keys(notCreated).length ? { notCreated } : {}),
         }, callId]];
@@ -1673,6 +1679,28 @@ describe('the Sent copy under encryption at rest', () => {
     expect(server.submissions.size).toBe(0);
   });
 
+  it('keeps one copy when another device finishes filing before our import arrives', async () => {
+    const server = fakeStalwart({ encryptOnAppend: true });
+    sentMessage(server, 'moved');
+    server.add({ accountId: 'account-1', id: 'sent', emailId: 'moved', sendAt: utcDate(Date.now() - HOUR) });
+    const request = vi.mocked(fetch).getMockImplementation()!;
+    let delayed = false;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const { methodCalls } = JSON.parse(init!.body as string) as { methodCalls: MethodCall[] };
+      if (!delayed && methodCalls.some(([method]) => method === 'Email/import')) {
+        delayed = true;
+        await createClient().pruneEmailSubmissions({ force: true });
+      }
+      return request(url, init);
+    });
+
+    await createClient().pruneEmailSubmissions({ force: true });
+
+    expect(delayed).toBe(true);
+    expect(outcome(server)).toMatchObject({ submitted: 0, inSent: ['encrypted'], drafts: 0 });
+    expect(server.submissions.size).toBe(0);
+  });
+
   it('drops the copy a page imported before it closed, at the next prune, on Stalwart 1.0', async () => {
     const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
     sentMessage(server, 'moved');
@@ -1750,6 +1778,7 @@ describe('the Sent copy under encryption at rest', () => {
 
     expect(server.calls('Email/import')).toEqual([{
       accountId: 'account-1',
+      ifInState: expect.any(String),
       emails: { sent0: { blobId: 'blob-lost', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true, '$bulwark-filing-lost': true }, receivedAt: undefined } },
     }]);
     expect(server.emails.has('lost')).toBe(false);
@@ -1767,6 +1796,7 @@ describe('the Sent copy under encryption at rest', () => {
     expect(server.calls('EmailSubmission/set').find((args) => args.create)?.onSuccessUpdateEmail).toBeDefined();
     expect(server.calls('Email/import').at(-1)).toEqual({
       accountId: 'account-1',
+      ifInState: expect.any(String),
       emails: { sent0: { blobId: 'blob-raw', mailboxIds: { 'mb-sent': true }, keywords: expect.objectContaining({ $seen: true }), receivedAt: undefined } },
     });
     expect(sentCopies(server).map(([id, email]) => [id, email.blobId])).toEqual([[result.emailId, `encrypted-${result.emailId}`]]);
