@@ -88,6 +88,17 @@ describe('User policy page: locks', () => {
 
     expect(edited.restrictions.showPreview).toEqual({ locked: true, value: false });
   });
+
+  it('locks the Tabs layout on or off (#2619)', () => {
+    show(LockedSettingsSection);
+    const tabs = row(section('restrictions'), 'Tabs');
+    fireEvent.click(within(tabs).getByRole('checkbox', { name: /Lock/ }));
+    expect(edited.restrictions.proInterface).toEqual({ locked: true, value: false });
+    const value = within(tabs).getByRole('switch', { name: 'Value users get for Tabs' });
+    fireEvent.click(value);
+
+    expect(edited.restrictions.proInterface).toEqual({ locked: true, value: true });
+  });
 });
 
 describe('User policy page: defaults', () => {
@@ -127,5 +138,13 @@ describe('User policy page: defaults', () => {
 
     expect(edited.defaults).toEqual({ fontSize: 'large' });
     expect(edited.scopes?.[0].policy.defaults).toEqual({ fontSize: 'huge' });
+  });
+
+  it('presets the Tabs layout as the default (#2619)', () => {
+    show(PolicyDefaultsSection);
+    const appearance = screen.getByTestId('defaults-Appearance');
+    fireEvent.click(within(row(appearance, 'Tabs')).getByRole('switch'));
+
+    expect(edited.defaults).toEqual({ proInterface: true });
   });
 });

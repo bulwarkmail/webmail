@@ -2060,7 +2060,9 @@ async function bootSlot(payload: SlotInit): Promise<void> {
       const ro = new ResizeObserver(() => report(el));
       ro.observe(el);
       return () => ro.disconnect();
-    }, []);
+      // A new one each time the frame is taken back: browsers skip parked
+      // frames, so the old one would keep quiet about content as tall as before.
+    }, [view.seq]);
     // An inline slot is measured at its natural width (max-content), not the
     // iframe's: in a toolbar row the iframe starts out narrow, and content
     // that wraps to fit it reports a narrow width back, so it never grew.
@@ -2141,7 +2143,9 @@ async function handleInit(payload: InitPayload): Promise<void> {
       // Loaded only in frames on the plugin origin, with the verifier behind it.
       const { assertBundleSigned } = await import('./frame-bundle-check');
       const key = document.querySelector(`meta[name="${BUNDLE_KEY_META}"]`)?.getAttribute('content');
-      await assertBundleSigned(payload.code, payload.codeSignatures, key, { id: payload.pluginId, version: payload.manifest.version });
+      await assertBundleSigned(payload.code, payload.codeSignatures, key, {
+        id: payload.pluginId, version: payload.manifest.version, signingKeysPinned: payload.signingKeysPinned,
+      });
     }
     if (payload.mode === 'background') {
       await bootBackground(payload);

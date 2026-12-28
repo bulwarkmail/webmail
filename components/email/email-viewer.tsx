@@ -61,8 +61,10 @@ import { QuickReplyBox } from "./quick-reply-box";
 import { ReplyDraftRow, type ReplyDraft } from "./reply-draft-row";
 import { DraftBanner, PartlySignedNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply, type QuickReplyExtras } from "@/hooks/use-quick-reply";
-import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { deliveryAddresses, findReplyIdentityId } from "@/lib/reply-identity";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
+import { ownIdentitiesFor, withoutOpenMailbox } from "@/lib/group-reply-addresses";
 import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { rememberBodyHeight, rememberedBodyHeight } from "@/lib/reader-body-height";
@@ -129,7 +131,7 @@ import { useIsPaneScoped, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
 import { useDeleteDestroys } from "@/hooks/use-delete-destroys";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { trashRestoreTarget } from "@/lib/trash-restore-target";
@@ -642,6 +644,10 @@ export function EmailViewer({
     if (!scid) return client;
     return useAuthStore.getState().getClientForAccount(scid) ?? (scid === activeAccountId ? client : null);
   }, [isUnifiedView, email?.sourceClientAccountId, client, activeAccountId]);
+  // Reply all keeps a group identity of the user in To/Cc (#2514).
+  const replyLogin = blobSource?.clientAccountId ?? email?.sourceClientAccountId;
+  const replyOwnAddresses = ownReplyAddresses(ownIdentitiesFor(replyLogin, identities).map((identity) => identity.email), [currentUserEmail]);
+  const replyGroupAddresses = useGroupReplyAddresses(client, activeAccountId, replyOwnAddresses);
   // Where the open message is: what the host says (a Pro tab, a message
   // window, the Mail tab's reader), else its stamps or the login browsed.
   // What the reader sends or notes for the message (a read receipt and its
@@ -719,10 +725,9 @@ export function EmailViewer({
   const [externalLoadedFor, setExternalLoadedFor] = useQuietState<string | null>(null);
   // The quick reply under the message: its text, the identity it goes out
   // from, sending, and its draft when the user is signed out.
-  const quickReplySharedEmail = useMemo(
-    () => resolveSharedMailboxEmail(mailboxes, { selectedMailbox, ownerAccountId: blobSource?.accountId, email }),
-    [mailboxes, selectedMailbox, blobSource?.accountId, email],
-  );
+  const quickReplySharedEmail = useEmailStore((state) => (email
+    ? sharedMailboxEmailOf(state, email, { clientAccountId: blobSource?.clientAccountId })
+    : undefined));
   const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply,
     // A reply found after typing started belongs to the full editor. Never
     // replace it with the box's text or save another draft alongside it.
@@ -1735,7 +1740,7 @@ export function EmailViewer({
     teamNote: teamNoteAllowed ? () => requestNoteField(teamOfEmail!.ref.key, email.id) : undefined,
   });
   // The buttons in the header are few: Reply all is one of them where it reaches somebody besides the sender.
-  const replyAllReaches = headerButtons && !!email && replyAllReachesMore({ ...email, replyToAddresses: email.replyTo }, ownReplyAddresses(identities.map((identity) => identity.email), [currentUserEmail]));
+  const replyAllReaches = headerButtons && !!email && replyAllReachesMore({ ...email, replyToAddresses: email.replyTo }, replyOwnAddresses, withoutOpenMailbox(replyGroupAddresses, quickReplySharedEmail));
   const toolbarProps: ReaderToolbarProps = {
     t, tActions, tP3, tWindows, tSidebar, email, barActions: headerButtons && !replyAllReaches ? { ...barActions, replies: barActions.replies.filter(({ key }) => key !== 'reply_all') } : barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,
     interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, mvPosition, onBack, onNavigatePrev, onNavigateNext, listSteps,

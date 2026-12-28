@@ -226,3 +226,32 @@ describe('quick reply from the active login', () => {
     expect(useToastStore.getState().toasts.map(t => t.title)).toContain('Remove the project name.');
   });
 });
+
+// #2525: the open team folder says nothing about a message of the own inbox.
+describe('a quick reply to a message of the own inbox while the team folder is open', () => {
+  const TEAM = 'team@example.org';
+  const team = { ...mailbox('tt:a', 'inbox', 'tt'), originalId: 'a', isShared: true, accountName: TEAM } as Mailbox;
+  const toMeCcTeam = { ...message, to: [{ email: 'a@example.org' }], cc: [{ email: TEAM }] } as Email;
+  beforeEach(() => {
+    useIdentityStore.setState({ identities: [{ id: 'id-a', email: 'a@example.org', name: 'A' }, { id: 'id-team', email: TEAM, name: 'Team' }] as never });
+    useEmailStore.setState({ viewingAccountId: null, accountMailboxes: {}, mailboxes: [...own, team], selectedMailbox: 'tt:a' });
+  });
+  afterEach(() => useIdentityStore.setState({ identities: [] }));
+
+  it('goes out from the own address when a search over all folders found the message', async () => {
+    const hit = { ...toMeCcTeam, sourceClientAccountId: 'login-a', sourceAccountId: 'ee' };
+    useEmailStore.setState({ emails: [hit], selectedEmail: hit, searchQuery: 'payroll' });
+    await quickReply('Thanks');
+    expect(sendEmail.mock.calls[0][7]).toBe('a@example.org');
+  });
+
+  it('is kept as a draft from the own address when the team folder was opened after it was typed', async () => {
+    const createDraft = vi.fn(async (...args: unknown[]) => `draft-${args.length}`);
+    Object.assign(active, { createDraft });
+    render(<MailApp />);
+    await screen.findByText('reader', {}, { timeout: 5000 });
+    const save = reader.props?.onSaveQuickReplyDraft as (body: string, extra: object) => Promise<string>;
+    await act(async () => { await save('Half a reply', { email: toMeCcTeam, login: 'login-a' }); });
+    expect(createDraft.mock.calls[0][6]).toBe('a@example.org');
+  });
+});

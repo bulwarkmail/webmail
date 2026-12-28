@@ -22,6 +22,10 @@ ENV NEXT_PUBLIC_LOCALE_PREFIX=$NEXT_PUBLIC_LOCALE_PREFIX
 # build time because next-intl wires it into client-side routing too.
 ARG NEXT_PUBLIC_DEFAULT_LOCALE=
 ENV NEXT_PUBLIC_DEFAULT_LOCALE=$NEXT_PUBLIC_DEFAULT_LOCALE
+# Optional: plugin signing public keys the browser trusts instead of the
+# server's (lib/plugin-sandbox/pinned-signing-keys.ts). Baked in at build time.
+ARG NEXT_PUBLIC_PLUGIN_SIGNING_KEYS=
+ENV NEXT_PUBLIC_PLUGIN_SIGNING_KEYS=$NEXT_PUBLIC_PLUGIN_SIGNING_KEYS
 # Commit SHA shown in the About screen. .dockerignore excludes .git, so
 # `git rev-parse` inside the build can't find it - CI must pass it in.
 ARG GIT_COMMIT=unknown
