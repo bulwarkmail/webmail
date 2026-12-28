@@ -8,6 +8,7 @@ import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { SETTINGS_COLLECTION, settingsId } from '@/lib/settings-sync';
 import { separateDiskStore, type SeparateDiskStore } from './helpers/separate-disk-store';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // Synced settings with a shared store (#1066): every replica reads and
 // writes the one store, never its own disk.
@@ -19,11 +20,12 @@ vi.mock('@/lib/auth/session-secret', () => ({
 vi.mock('@/lib/logger', () => ({
   logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
 }));
+const policy = vi.hoisted(() => ({ restrictions: {} as Record<string, unknown> }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
     ensureLoaded: async () => {},
     get: (key: string, fallback: unknown) => (key === 'settingsSyncEnabled' ? true : fallback),
-    getPolicy: () => ({ restrictions: {} }),
+    getPolicy: () => policy,
   },
 }));
 
@@ -34,14 +36,7 @@ vi.mock('@/lib/stalwart/credential-liveness', async (original) => ({
 }));
 
 const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const SERVER = 'https://mail.example.org';
 const USER = 'alice@example.org';
@@ -62,11 +57,7 @@ beforeEach(async () => {
   onReplica('a');
   jar.clear();
   const { setStalwartAuthContextInStore } = await import('@/lib/stalwart/auth-context');
-  setStalwartAuthContextInStore({
-    get: (n: string) => (jar.has(n) ? { name: n, value: jar.get(n)! } : undefined),
-    set: (n: string, v: string) => { jar.set(n, v); },
-    delete: (n: string) => { jar.delete(n); },
-  } as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER });
+  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER });
 });
 
 afterEach(() => {
@@ -112,6 +103,18 @@ describe('settings with a shared store', () => {
     expect((await res.json()).settings).toEqual({ theme: 'dark' });
   });
 
+  it('keeps notifications "until closed" under an admin minimum, and drops a shorter time', async () => {
+    policy.restrictions = { toastDuration: { min: 20 } };
+    try {
+      await push({ toastDuration: 0 });
+      expect((await (await fetchSettings()).json()).settings).toEqual({ toastDuration: 0 });
+      await push({ toastDuration: 10 });
+      expect((await (await fetchSettings()).json()).settings).not.toMatchObject({ toastDuration: 10 });
+    } finally {
+      policy.restrictions = {};
+    }
+  });
+
   it('deletes them for every replica', async () => {
     await push({ theme: 'dark' });
     onReplica('b');
@@ -136,7 +139,7 @@ describe('settings with a shared store', () => {
     expect((await (await fetchSettings()).json()).settings).toEqual({ theme: 'light' });
 
     // In the store, not on this replica's disk.
-    const aside = readdirSync(path.join(store.root, 'settings')).filter((f) => f.startsWith(`${id}.unreadable-`));
+    const aside = readdirSync(path.join(store.root, 'docs', 'settings')).filter((f) => f.startsWith(`${id}.unreadable-`));
     expect(aside).toHaveLength(1);
     const asideId = aside[0].slice(0, -'.enc'.length);
     expect((await store.collection('settings', SETTINGS_COLLECTION).get(asideId))?.data.equals(garbage)).toBe(true);

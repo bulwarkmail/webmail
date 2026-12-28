@@ -1,5 +1,5 @@
 import { forgetAppLockAtSignOut } from '@/lib/app-lock/sign-out';
-import { SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker } from '@/lib/app-update';
 import { fileStorage } from '@/lib/plugin-storage';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import { clearAllCheckpoints } from '@/lib/mail-import/checkpoints';
@@ -8,6 +8,11 @@ import { sweepPrivateExports } from '@/lib/mail-export/sinks';
 import { shownNotifications } from '@/lib/notifications/shown';
 import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
+import { deleteDatabase } from '@/lib/idb';
+import { removeKeys } from '@/lib/browser-storage';
+import { LOCAL_TRACES, removeSessionTraces } from '@/lib/mail-traces';
+import { forgetMailViewShape } from '@/lib/boot-skeleton/hints';
+import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
 
 /**
  * What a full sign-out removes from this browser beyond the stores that
@@ -25,7 +30,10 @@ import { purgeStoreFiles } from '@/lib/store/client/purge';
  * suggestions.
  */
 const SIGNED_OUT_STORAGE_KEYS = [
-  'email-snapshot',
+  // Which account signed in to each cookie slot (lib/auth/slot-sign-ins.ts): their ids are addresses.
+  SLOT_SIGN_INS_KEY,
+  // What the app lock takes as well.
+  ...LOCAL_TRACES,
   'identity-storage',
   'contact-storage',
   'calendar-storage',
@@ -33,20 +41,21 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'calendar-kept-view',
   'calendar-notification-storage',
   'calendar-alert-claims',
-  // Open tabs name messages and their subjects.
+  // Open tabs name messages, folders and searches.
   'pro-tabs',
   'search-history-storage',
   'files-favorites',
   'files-recent-files',
   'files-favorites-by-login',
   'files-recent-files-by-login',
+  'files-migrated-by-login',
   // Files on this computer's Recent activity (lib/files-sync/activity-store.ts): file names.
   'bulwark-files-activity',
   // Where messages were before they went to Trash (lib/trash-origin.ts): ids.
   'bulwark.trashOrigin.v1',
   'bulwark.trashOrigin.v2',
-  'files-last-parent-id',
-  'files-path-stack',
+  // The folders opened last (lib/folder-modes.ts): ids.
+  'bulwark.foldersRecent.v1',
   // Names of the people the user gave access to (Settings > Sharing).
   'bulwark-delegate-names',
   // The bell's list (stores/notification-center-store.ts): file names, what plugins wrote.
@@ -56,8 +65,6 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // provider's answer no tab took yet.
   'plugin-oauth-states',
   'plugin-oauth-callback',
-  // Colours of the account's calendars a plugin's sidebar agenda showed.
-  'plugin-sidebar-calendar-colors',
   // The global search's last scope and when sender icons were last refreshed.
   'global-search',
   'favicon-refresh',
@@ -72,16 +79,17 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // Which accounts' data waits for a new sign-in, and until when.
   'bulwark-offline-evicted',
   'bulwark-offline-evicted-owners',
+  // Whose each store is: as long as one waits, the next sign-in under its address is compared with it.
   'bulwark-offline-owners',
+  // Which of those records are from before mount paths were noted: accounts as well.
+  'bulwark-offline-owners-origin-only',
   'bulwark-store-opened',
   // What each account chose to keep, and what's known about its store.
   'bulwark-offline-scope',
   'bulwark-offline-health',
-  // Which opened messages passed the sender check (lib/receipt-answers.ts): their logins, accounts and blob ids.
-  'bulwark-receipt-checked',
 ];
 
-const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
+const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-offline-owners-origin-only', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
 
 /**
  * What's the accounts' but isn't the local store's: a wipe of one account that leaves others
@@ -98,13 +106,17 @@ export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:'];
 
 /**
  * This tab's sessionStorage, which outlives the navigation to the login page: a
- * mailto or webcal link waiting to be applied after the next sign-in, a plugin
- * provider's answer, and an event made from a message on its way to the calendar
- * (lib/event-from-mail.ts). `redirect_after_login` stays: the app's own sign-out at an
+ * mailto or webcal link waiting to be applied after the next sign-in and a plugin
+ * provider's answer. The rest is in lib/mail-traces.ts. `redirect_after_login` stays: the app's own sign-out at an
  * expired session writes it right before, so that signing in again comes back to
- * the same page. Rescued drafts go through their own module (clearRescuedDrafts).
+ * the same page. So does `bulwark-offline-lost`: the sign-in page says once which unsent
+ * messages the sign-out deleted (lib/offline/lost.ts). Rescued drafts go through their own module (clearRescuedDrafts).
  */
-const SIGNED_OUT_SESSION_KEYS = ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft'];
+const SIGNED_OUT_SESSION_KEYS = [
+  'bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback',
+  // Which reply answered which message (lib/outgoing/held-answers.ts).
+  'bulwark.heldAnswers',
+];
 
 const SIGNED_OUT_SIGNAL = 'bulwark:signed-out';
 export { SIGNED_OUT_SIGNAL as SIGNED_OUT_KEY };
@@ -172,12 +184,26 @@ export async function runBeforeSignOut(accountId: string, options: SignOutCleanu
 
 /** What this tab holds for the next page or sign-in, which can carry a message's text. */
 export function clearSessionHandoffs(): void {
+  removeSessionTraces();
   for (const key of SIGNED_OUT_SESSION_KEYS) {
     try {
       window.sessionStorage.removeItem(key);
     } catch {
       /* storage unavailable */
     }
+  }
+}
+
+/**
+ * Everyone signed out in another window: that one's clean-up can't reach what this window
+ * keeps for itself, and this window may have written its tab list again since.
+ */
+export function forgetOpenTabs(): void {
+  clearSessionHandoffs();
+  try {
+    window.localStorage.removeItem('pro-tabs');
+  } catch {
+    /* storage unavailable */
   }
 }
 
@@ -192,7 +218,8 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
       /* storage unavailable */
     }
   }
-  removeByPrefix(window.localStorage, SIGNED_OUT_STORAGE_PREFIXES);
+  removeKeys((key) => SIGNED_OUT_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix)));
+  forgetMailViewShape();
   clearSessionHandoffs();
   // Text a closing pop-out couldn't save: the next sign-in in this tab would be offered it.
   clearRescuedDrafts();
@@ -201,11 +228,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   void fileStorage.clearFiles().catch(() => {});
   // Company calendar events (lib/company-calendars.ts), also when the
   // calendar was never opened in this tab.
-  try {
-    window.indexedDB?.deleteDatabase('bulwark-company-calendars');
-  } catch {
-    /* storage unavailable */
-  }
+  void deleteDatabase('bulwark-company-calendars');
   // Where mail imports stopped: file names and folders of the accounts.
   void clearAllCheckpoints().catch(() => {});
   // Mail exports written to the browser's private files and not deleted yet.
@@ -215,11 +238,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   // database of older versions, in case it wasn't moved yet.
   if (!options.keepLocalStore) {
     void purgeStoreFiles().catch(() => {});
-    try {
-      window.indexedDB?.deleteDatabase('bulwark-offline');
-    } catch {
-      /* storage unavailable */
-    }
+    void deleteDatabase('bulwark-offline');
     forgetOfflineShell();
   }
   // With no store left, the app lock has nothing to guard, and a next person shouldn't meet it.
@@ -239,23 +258,9 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   }
 }
 
-function removeByPrefix(storage: Storage, prefixes: readonly string[]): void {
-  try {
-    const doomed: string[] = [];
-    for (let index = 0; index < storage.length; index += 1) {
-      const key = storage.key(index);
-      if (key && prefixes.some((prefix) => key.startsWith(prefix))) doomed.push(key);
-    }
-    for (const key of doomed) storage.removeItem(key);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
 /** Senders, subjects and event titles can sit on screen, and in the system's list, long after the sign-out. */
 export async function closeShownNotifications(): Promise<void> {
-  if (typeof navigator === 'undefined' || typeof navigator.serviceWorker?.getRegistration !== 'function') return;
-  const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => undefined);
+  const registration = await appServiceWorker();
   if (!registration?.getNotifications) return;
   for (const notification of await shownNotifications(registration) ?? []) notification.close();
 }

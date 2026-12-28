@@ -11,9 +11,10 @@
  * scopes matched means more held back, the safe direction.
  */
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { configManager } from './config-manager';
-import { ALL_DEVICE_LIMITS, DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
+import { DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
 import { resolvePolicy, type PolicySubject } from './policy-scopes';
 import type { SettingsPolicy } from './types';
 import { reportedAddress } from '@/lib/auth/account-address';
@@ -33,11 +34,7 @@ const TTL_MS = 5 * 60 * 1000;
 const CACHE_KEY = Symbol.for('bulwark.serverDeviceSubjects');
 
 // One cache per process, not per bundle copy.
-function cache(): Map<string, { at: number; subject: Promise<PolicySubject | null> }> {
-  const g = globalThis as typeof globalThis & { [CACHE_KEY]?: Map<string, { at: number; subject: Promise<PolicySubject | null> }> };
-  g[CACHE_KEY] ??= new Map();
-  return g[CACHE_KEY];
-}
+const cache = () => processState<Map<string, { at: number; subject: Promise<PolicySubject | null> }>>(CACHE_KEY, () => new Map());
 
 /** The subject from the login's session; null when the session couldn't be read. */
 async function readSubject(creds: DeviceCreds): Promise<PolicySubject | null> {
@@ -85,9 +82,6 @@ export function strictestOfAllScopes(policy: SettingsPolicy): ServerDevicePolicy
   return out;
 }
 
-/** For a gate that can't even read the policy. */
-export { ALL_DEVICE_LIMITS };
-
 /**
  * The device policy that applies to this login. When its session can't be
  * read (a server error, an expired token in an old office editor link),
@@ -122,9 +116,4 @@ export function wopiDeviceInfo(devices: ServerDevicePolicy, username: string, no
   }
   if (devices.watermark) out.WatermarkText = `${username} · ${now.toISOString().slice(0, 10)}`;
   return out;
-}
-
-/** For tests. */
-export function clearServerDeviceSubjects(): void {
-  cache().clear();
 }

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { setClientLookup } from './client-registry';
+import { setActiveClientLookup, setClientLookup } from './client-registry';
 import { useAccountStore } from './account-store';
 import { usePolicyStore } from './policy-store';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
@@ -9,8 +9,13 @@ import { planForRefusedAccounts } from '@/lib/desktop/refused-accounts';
 import { clearDesktopCrashFiles, clearKeystoreGrants, noteDesktopCertificateAccount } from '@/lib/desktop/keystore-grants';
 import { freshLoginDone } from '@/lib/app-lock/sign-out';
 import { isAppLockOn } from '@/lib/app-lock/state';
-import { onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
+import { onSlotRefused } from '@/lib/auth/slot-account';
+import { onSignInGoneElsewhere } from '@/lib/auth/slot-sign-ins';
+import { forgetOpenTabs, onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
 import { authHooks } from '@/lib/plugin-hooks';
+import { cancelAllDialogs } from '@/lib/plugin-sandbox/host-dialog';
+import { cancelConsents } from '@/lib/plugin-sandbox/consent';
+import { cancelConnect } from '@/lib/plugin-sandbox/connect-dialog';
 import { isPopoutWindow, mainWindowStorage } from '@/lib/popout/window-role';
 import type { AuthState } from './auth/types';
 import { clients } from './auth/connected-clients';
@@ -22,7 +27,9 @@ import { demoActions } from './auth/demo-session';
 import { tokenRefreshActions } from './auth/token-refresh';
 import { signOutActions } from './auth/sign-out';
 import { accountSwitchActions } from './auth/account-switch';
+import { leaveLostSlot, leaveSignedOutElsewhere } from './auth/signed-out-elsewhere';
 import { startUpActions } from './auth/start-up';
+import { followLoginNews } from './auth/refused-password';
 import { sharedSessionActions } from './auth/shared-session';
 import { identityActions } from './auth/identities';
 
@@ -37,6 +44,7 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
       error: null,
+      signInRetryAt: null,
       isRateLimited: false,
       rateLimitUntil: null,
       serverUrl: null,
@@ -97,6 +105,7 @@ export const useAuthStore = create<AuthState>()(
 // Expose getClientForAccount to the calendar/contact stores via a small
 // shared registry - see [[stores/client-registry]] for rationale.
 setClientLookup((accountId) => useAuthStore.getState().getClientForAccount(accountId));
+setActiveClientLookup(() => useAuthStore.getState().client);
 
 // A page somebody is signed in to holds to the strict device rules when it can't
 // get the organisation's policy; the sign-in page and the demo don't.
@@ -199,14 +208,20 @@ useAuthStore.subscribe((state) => {
   }
 });
 
+if (typeof window !== 'undefined') followLoginNews(useAuthStore.setState, useAuthStore.getState);
+
 // Another tab signed everyone out: this one's cookies and account list are
 // gone too, so leave for the login page instead of showing stale mail.
 if (typeof window !== 'undefined') {
   onSignedOutElsewhere(() => {
     // A pop-out saves its typing first (components/popout/popout-shell.tsx).
     if (isPopoutWindow()) return;
+    forgetOpenTabs();
     if (useAuthStore.getState().isAuthenticated) navigateToLogin();
   });
+  // One account only, seen as it happens or by an answer of this app's server.
+  onSignInGoneElsewhere((accountId) => { void leaveSignedOutElsewhere(useAuthStore.setState, useAuthStore.getState, accountId); });
+  onSlotRefused((slot) => { void leaveLostSlot(useAuthStore.setState, useAuthStore.getState, slot); });
 }
 
 // Plugins hear when a session becomes usable (after start-up or a sign-in)
@@ -218,7 +233,13 @@ useAuthStore.subscribe((state, prev) => {
   if (state.activeAccountId !== prev.activeAccountId) noteDesktopCertificateAccount(state.activeAccountId);
   // Whenever the account in use goes, not only at a sign-out: an expired or refused session
   // ends with no account, and the next person at this computer has to be asked.
-  if (prev.activeAccountId && state.activeAccountId !== prev.activeAccountId) clearKeystoreGrants();
+  if (prev.activeAccountId && state.activeAccountId !== prev.activeAccountId) {
+    clearKeystoreGrants();
+    // What plugins asked was about that account; an answer now would act on another one.
+    cancelAllDialogs();
+    cancelConsents();
+    cancelConnect();
+  }
   if (state.activeAccountId && prev.activeAccountId && state.activeAccountId !== prev.activeAccountId) {
     clearDesktopCrashFiles();
     void authHooks.onAccountSwitch.emit({ accountId: state.activeAccountId, previousAccountId: prev.activeAccountId });

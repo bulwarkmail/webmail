@@ -1,7 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { ThreadListItem } from '../thread-list-item';
-import { ListColumnsHeader } from '../list-columns';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
 import { useEmailStore } from '@/stores/email-store';
@@ -52,7 +51,7 @@ function renderEmails(emails: Email[], isExpanded = false) {
   );
 }
 
-const sizeCells = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-list-size]')).map((el) => el.textContent);
+const cells = (c: HTMLElement, id: string) => Array.from(c.querySelectorAll(`[data-cell="${id}"]`)).map((el) => el.textContent);
 
 describe('message list rows under the bottom reading pane (#262)', () => {
   beforeEach(() => {
@@ -97,66 +96,76 @@ describe('message list rows under the bottom reading pane (#262)', () => {
     expect(container.querySelector('p')).not.toBeNull();
   });
 
-  describe('as columns', () => {
+  describe('as a table', () => {
     beforeEach(() => {
-      useSettingsStore.setState({ listColumns: true });
+      useSettingsStore.setState({ listColumns: true, tableColumns: [{ id: 'subject' }, { id: 'correspondent' }, { id: 'total' }, { id: 'size' }] });
     });
 
-    it('shows the size of a message', () => {
+    it.each(['split', 'horizontal', 'wide', 'focus'] as const)('has a cell for each column in the %s layout', (mailLayout) => {
+      useSettingsStore.setState({ mailLayout });
       const { container } = renderEmails([makeEmail()]);
-      expect(sizeCells(container)).toEqual(['2 KB']);
+      expect(Array.from(container.querySelectorAll('[role="gridcell"][data-cell]')).map((el) => el.getAttribute('data-cell'))).toEqual(['subject', 'correspondent', 'total', 'size']);
+      expect(cells(container, 'size')).toEqual(['2 KB']);
     });
 
     it('shows a folded conversation as one row with names, count and total size', () => {
       const { container } = renderEmails(conversation());
-      const from = container.querySelector('[data-list-from]') as HTMLElement;
-      expect(from).not.toBeNull();
-      expect(from.textContent).toContain('Alice');
-      expect(from.textContent).toContain('Bob');
-      expect(within(from).getByText('(2)')).toBeInTheDocument();
-      expect(sizeCells(container)).toEqual(['4 KB']);
+      expect(cells(container, 'correspondent')[0]).toMatch(/Alice.*Bob|Bob.*Alice/);
+      expect(cells(container, 'total')).toEqual(['2']);
+      expect(cells(container, 'size')).toEqual(['4 KB']);
       expect(screen.queryAllByTestId('thread-email-row')).toHaveLength(0);
     });
 
-    it('lists each message of an unfolded conversation under it with its own sender and size', () => {
+    it('lists the other messages of an unfolded conversation under it with their own sender and size', () => {
       const { container } = renderEmails(conversation(), true);
-      const rows = screen.getAllByTestId('thread-email-row');
-      expect(rows).toHaveLength(2);
-      const senders = rows.map((row) => row.textContent);
-      expect(senders.some((s) => s?.includes('Alice') && !s.includes('Bob'))).toBe(true);
-      expect(senders.some((s) => s?.includes('Bob') && !s.includes('Alice'))).toBe(true);
-      expect(sizeCells(container).sort()).toEqual(['1 KB', '3 KB', '4 KB']);
+      expect(screen.getAllByTestId('thread-email-row')).toHaveLength(1);
+      expect(cells(container, 'correspondent')[1]).toBe('Alice');
+      expect(cells(container, 'size')).toEqual(['4 KB', '1 KB']);
     });
 
-    it('leaves the split layout alone', () => {
-      useSettingsStore.setState({ mailLayout: 'split' });
-      const { container } = renderEmails([makeEmail()]);
-      expect(sizeCells(container)).toEqual([]);
-    });
-
-    it('leaves Mountain View rows alone', () => {
+    it('leaves Mountain View rows and phones alone', () => {
       useSettingsStore.setState({ interfaceLayout: 'mountain-view' });
-      const { container } = renderEmails([makeEmail()]);
-      expect(sizeCells(container)).toEqual([]);
-    });
-
-    it('also applies to the focused list', () => {
-      useSettingsStore.setState({ mailLayout: 'focus' });
-      const { container } = renderEmails([makeEmail()]);
-      expect(sizeCells(container)).toEqual(['2 KB']);
+      expect(cells(renderEmails([makeEmail()]).container, 'size')).toEqual([]);
+      useSettingsStore.setState({ interfaceLayout: 'default' });
+      useUIStore.setState({ isMobile: true });
+      expect(cells(renderEmails([makeEmail()]).container, 'size')).toEqual([]);
     });
   });
-});
 
-describe('ListColumnsHeader', () => {
-  it('titles the columns', () => {
-    render(<ListColumnsHeader density="regular" selecting={false} showRecipient={false} />);
-    const header = screen.getByTestId('list-columns-header');
-    expect(header.textContent).toBe('fromsubjectdatesize');
+  describe('as cards', () => {
+    it('has two or three lines, and the replies of a conversation unfold it', () => {
+      useSettingsStore.setState({ mailLayout: 'split', cardLines: 3 });
+      const onToggleExpand = vi.fn();
+      const [thread] = groupEmailsByThread(conversation());
+      const { container } = render(<ThreadListItem thread={thread} isExpanded={false} onToggleExpand={onToggleExpand} onEmailSelect={() => {}} />);
+      expect(container.querySelectorAll('[data-card-line]')).toHaveLength(3);
+      fireEvent.click(container.querySelector('[data-card-replies]')!);
+      expect(onToggleExpand).toHaveBeenCalledTimes(1);
+      useSettingsStore.setState({ cardLines: 2 });
+      expect(renderEmails([makeEmail()]).container.querySelectorAll('[data-card-line]')).toHaveLength(2);
+      useSettingsStore.setState({ cardLines: 0 });
+    });
   });
 
-  it('heads the first column with the recipient in Sent and Drafts', () => {
-    render(<ListColumnsHeader density="regular" selecting={false} showRecipient />);
-    expect(screen.getByTestId('list-columns-header').textContent).toBe('tosubjectdatesize');
+  // `desktopClicks`: the way Thunderbird and Outlook select.
+  describe('clicks as in a desktop mail program', () => {
+    beforeEach(() => useSettingsStore.setState({ desktopClicks: true }));
+    afterEach(() => useSettingsStore.setState({ desktopClicks: false }));
+
+    it('open the row alone and untick the others, and Ctrl starts from the open message', () => {
+      const open = vi.fn();
+      const other = makeEmail({ id: 'open', threadId: 'open' });
+      useEmailStore.setState({ emails: [other, makeEmail()], selectedEmail: other, selectedEmailKeys: new Set() });
+      const [thread] = groupEmailsByThread([makeEmail()]);
+      render(<ThreadListItem thread={thread} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={open} />);
+      const row = screen.getByTestId('email-list-item');
+      fireEvent.click(row, { ctrlKey: true });
+      expect([...useEmailStore.getState().selectedEmailKeys].sort()).toEqual(['email-1', 'open']);
+      expect(open).not.toHaveBeenCalled();
+      fireEvent.click(row);
+      expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
+      expect(open).toHaveBeenCalledTimes(1);
+      useEmailStore.setState({ selectedEmail: null, emails: [] });
+    });
   });
 });

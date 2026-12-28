@@ -16,13 +16,6 @@ const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/recover-delet
 const ARCHIVING_PATH = 'Data Retention > Archiving';
 const ARCHIVING_SETTING = 'archiveDeletedItemsFor';
 
-/** The part of the translator describeDays needs. */
-type DaysT = (key: 'days_count' | 'all_kept', values?: { count: number }) => string;
-
-function describeDays(t: DaysT, days: number): string {
-  return days > 0 ? t('days_count', { count: days }) : t('all_kept');
-}
-
 /** Organisation > Sharing > Deleted items: how far back users can recover deleted mail, and whether they can. */
 export function RecoverySection({ draft }: { draft: OrgPolicyDraft }) {
   const t = useTranslations('admin.org.recovery');
@@ -68,7 +61,7 @@ export function RecoverySection({ draft }: { draft: OrgPolicyDraft }) {
             <span className="w-16 text-sm text-muted-foreground">{t('days_unit')}</span>
           </div>
           <p className="text-xs text-muted-foreground">{t('empty_hint')}</p>
-          <InheritNote draft={draft} own={own} everyone={describeDays(t, everyone)} onReset={() => draft.clearOrgValue('recovery', 'days')} />
+          <InheritNote draft={draft} own={own} everyone={everyone > 0 ? t('days_count', { count: everyone }) : t('all_kept')} onReset={() => draft.clearOrgValue('recovery', 'days')} />
         </div>
       </SettingItem>
 

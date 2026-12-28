@@ -1,4 +1,4 @@
-import { fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
@@ -56,6 +56,18 @@ describe('WelcomeBanner tips', () => {
   });
 });
 
+describe('WelcomeBanner and the first run of the desktop app', () => {
+  it('waits until its questions are answered', async () => {
+    const { useFirstRunStore } = await import('@/lib/desktop/first-run');
+    useSettingsStore.setState({ onboardingCompleted: false });
+    useFirstRunStore.setState({ phase: 'asking' });
+    render(<WelcomeBanner />);
+    expect(screen.queryByRole('complementary')).toBeNull();
+    act(() => useFirstRunStore.setState({ phase: 'over' }));
+    expect(screen.getByRole('complementary')).toBeInTheDocument();
+  });
+});
+
 describe('WelcomeBanner and Escape', () => {
   beforeEach(() => {
     useSettingsStore.setState({ onboardingCompleted: false });
@@ -91,12 +103,6 @@ describe('WelcomeBanner once per device', () => {
     useSettingsStore.setState({ onboardingCompleted: false, showOnboardingOnNewDevices: false });
     const { result } = renderHook(() => useWelcomeBannerDue());
     expect(result.current).toBe(false);
-  });
-
-  it('shows on a device that has not seen them', () => {
-    useSettingsStore.setState({ onboardingCompleted: false, showOnboardingOnNewDevices: false });
-    render(<WelcomeBanner />);
-    expect(screen.getByRole('complementary')).toBeInTheDocument();
   });
 
   it('names only the apps the policy keeps on (#1562)', () => {

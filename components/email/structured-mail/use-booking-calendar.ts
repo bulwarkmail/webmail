@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useRouter } from '@/i18n/navigation';
 import { useCalendarErrorMessage } from '@/hooks/use-calendar-error-message';
 import { canCreateEventsIn } from '@/lib/calendar-editability';
+import { takesEvents } from '@/lib/calendar-targets';
 import { getEventStartDate } from '@/lib/calendar-utils';
 import type { Calendar, CalendarEvent, Email } from '@/lib/jmap/types';
 import {
@@ -13,8 +14,8 @@ import {
   bookingEventPatch,
   bookingEventSlots,
   eventNeedsUpdate,
+  liveCardUidCounts,
   senderDomainOf,
-  sharedCardUids,
   type BookingEventLabels,
   type BookingEventSlot,
 } from '@/lib/structured-mail/calendar';
@@ -81,7 +82,7 @@ export function bookingTargetCalendars(
   const own = calendars.filter((c) =>
     !c.isShared
     && (!c.localAccountId || c.localAccountId === activeLocalAccountId)
-    && !c.isTasksOnly
+    && takesEvents(c, calendars, isSubscriptionCalendar)
     && canCreateEventsIn(c, isSubscriptionCalendar));
   const defaultCalendar = own.find((c) => c.isDefault);
   return defaultCalendar ? [defaultCalendar, ...own.filter((c) => c !== defaultCalendar)] : own;
@@ -119,8 +120,8 @@ function planFor(slots: BookingEventSlot[], existingOf: (uid: string) => Calenda
  * login that received it.
  */
 export function useBookingCalendar(
-  booking: StructuredCard | null | undefined,
-  email: Pick<Email, 'from' | 'subject' | 'sourceClientAccountId'> | null | undefined,
+  booking: StructuredCard,
+  email: Pick<Email, 'from' | 'subject' | 'sourceClientAccountId'>,
 ): BookingCalendar {
   const t = useTranslations('structured_mail_calendar');
   const describeError = useCalendarErrorMessage();
@@ -130,7 +131,7 @@ export function useBookingCalendar(
   // The message's login: its stamp (a unified row, a Pro tab), else the login
   // browsed in the sidebar.
   const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
-  const messageLogin = email?.sourceClientAccountId ?? viewingAccountId ?? null;
+  const messageLogin = email.sourceClientAccountId ?? viewingAccountId ?? null;
   const otherLogin = useAuthStore((s) => !!messageLogin && messageLogin !== s.activeAccountId
     && s.getClientForAccount?.(messageLogin) !== s.client);
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled('calendarEnabled'));
@@ -155,8 +156,8 @@ export function useBookingCalendar(
   const [notice, setNotice] = useState<BookingCalendar['notice']>(null);
   const [refresh, setRefresh] = useState(0);
 
-  const senderDomain = senderDomainOf(email?.from?.[0]?.email);
-  const subject = email?.subject;
+  const senderDomain = senderDomainOf(email.from?.[0]?.email);
+  const subject = email.subject;
   const labels = useMemo<Partial<BookingEventLabels>>(() => ({
     reference: (reference) => t('description.reference', { reference }),
     passengers: (names) => t('description.passengers', { names }),
@@ -174,16 +175,17 @@ export function useBookingCalendar(
       : t('description.added_from', { domain })),
   }), [t]);
 
-  // The other cards of this mail: cards that share a uid get no event.
+  // The other cards of this mail: two live cards sharing a uid offer nothing,
+  // while one live card keeps its slot and blanks cancelled cards with that uid.
   const mailCards = useContext(MailCardsContext);
   const slots = useMemo(() => {
-    if (!booking || !senderDomain) return [];
-    const sharedUids = sharedCardUids(mailCards, senderDomain);
-    return bookingEventSlots(booking, { senderDomain, mailSubjectOrProvider: subject, labels, sharedUids });
+    if (!senderDomain) return [];
+    const liveCardUids = liveCardUidCounts(mailCards, senderDomain);
+    return bookingEventSlots(booking, { senderDomain, mailSubjectOrProvider: subject, labels, liveCardUids });
   }, [booking, senderDomain, subject, labels, mailCards]);
   const uidKey = slots.map((s) => s.uid).join(' ');
 
-  const endsAt = booking && booking.kind !== 'shipment' ? bookingEndsAt(booking) : null;
+  const endsAt = booking.kind !== 'shipment' ? bookingEndsAt(booking) : null;
   const over = endsAt === null || endsAt < Date.now();
   const active = Boolean(client) && supportsCalendar && calendarEnabled && !over && slots.length > 0 && !otherLogin;
 

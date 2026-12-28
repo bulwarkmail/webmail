@@ -1,4 +1,4 @@
-import { getLuminance, parseColor } from '@/lib/color-transform';
+import { cardNameFromText } from '@/lib/contacts/card-name';
 import { isCollectedAddressesBook } from '@/lib/contacts/collected-addresses';
 import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -27,14 +27,6 @@ export const SHARED_ICON_COLORS = [
   '#0891b2',
   '#475569',
 ] as const;
-
-/** White or black foreground icon color, whichever has higher contrast against `backgroundColor`. */
-export function iconForegroundColor(backgroundColor: string): '#ffffff' | '#000000' {
-  const rgb = parseColor(backgroundColor);
-  if (!rgb) return '#ffffff';
-  const l = getLuminance(rgb.r, rgb.g, rgb.b);
-  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
-}
 
 export function resolveSharedAccountContactEmail({
   accountName,
@@ -67,20 +59,7 @@ export function resolveSharedAccountContactName({
 }
 
 export function buildSharedAccountContactName(displayName: string): ContactCard['name'] {
-  const trimmed = displayName.trim();
-  const space = trimmed.indexOf(' ');
-  const components: NonNullable<ContactCard['name']>['components'] =
-    space > 0
-      ? [
-          { kind: 'given', value: trimmed.slice(0, space) },
-          { kind: 'surname', value: trimmed.slice(space + 1).trim() },
-        ]
-      : [{ kind: 'given', value: trimmed }];
-  return {
-    components,
-    isOrdered: true,
-    full: trimmed,
-  };
+  return cardNameFromText(displayName);
 }
 
 function contactMatchesEmail(contact: ContactCard, lowerEmail: string): boolean {

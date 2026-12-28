@@ -94,28 +94,26 @@ describe('the buttons of a notification', () => {
     return { ...loaded, click, openWindow, fetch, posts };
   }
 
-  const pushFor = (preview: Record<string, unknown>) => async (w: ReturnType<typeof worker>) => {
-    await w.dispatch('push', { data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] }) } });
-    return preview;
-  };
+  const push = (w: ReturnType<typeof worker>) =>
+    w.dispatch('push', { data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] }) } });
 
-  const previewOf = (unreadTotal: number) => JSON.stringify({
-    unreadTotal,
+  const PREVIEW = JSON.stringify({
+    unreadTotal: 1,
     slot: 2,
     login: 'fp',
     email: { id: 'e1', threadId: 't1', subject: 'Hello', from: [{ name: 'Bob' }] },
   });
 
   describe('the buttons a notification gets', () => {
-    const buttonsFor = async (opts: { prefs?: unknown; max?: number | null; inline?: boolean; unreadTotal?: number; onScreen?: string[] }) => {
+    const buttonsFor = async (opts: { prefs?: unknown; max?: number | null; inline?: boolean; onScreen?: string[] }) => {
       const w = worker({
         caches: await cachesWith(opts.prefs),
         max: opts.max,
         inline: opts.inline,
-        fetch: async () => new Response(previewOf(opts.unreadTotal ?? 1), { status: 200 }),
+        fetch: async () => new Response(PREVIEW, { status: 200 }),
         ...(opts.onScreen ? { notifications: [{ data: { ids: opts.onScreen } }] } : {}),
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(1);
       return w.shown[0].options.actions as Array<Record<string, unknown>> | undefined;
     };
@@ -159,7 +157,7 @@ describe('the buttons of a notification', () => {
         caches: await cachesWith(PREFS),
         fetch: async () => new Response(JSON.stringify({ unreadTotal: 1, slot: 2, email: { id: 'e1', threadId: 't1' } }), { status: 200 }),
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown[0].options.actions).toBeUndefined();
     });
 
@@ -173,12 +171,12 @@ describe('the buttons of a notification', () => {
     it('still shows the notification when the browser refuses the buttons', async () => {
       const w = worker({
         caches: await cachesWith(PREFS),
-        fetch: async () => new Response(previewOf(1), { status: 200 }),
+        fetch: async () => new Response(PREVIEW, { status: 200 }),
         showNotification: async (_title, options) => {
           if (options.actions) throw new TypeError('bad action');
         },
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(2);
       expect(w.shown[1].options.actions).toBeUndefined();
       expect(w.shown[1].options.data).toMatchObject({ emailId: 'e1', login: 'fp' });
@@ -190,7 +188,7 @@ describe('the buttons of a notification', () => {
       const cache = await caches.open(PUSH_CACHE);
       await cache.put(`${ORIGIN}/__push-state/notified/a`, new Response(JSON.stringify({ ids: ['e1'] })));
       const w = worker({ caches, notifications: [existing] });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(1);
       expect((w.shown[0].options.actions as unknown[]).length).toBe(3);
     });
@@ -461,6 +459,24 @@ describe('the buttons of a notification', () => {
       const w = worker({ caches: await cachesWith(), clients: [] });
       await expect(w.dispatch('sync', { tag: 'bulwark-outbox' })).resolves.toBeUndefined();
     });
+  });
+});
+
+describe('the tab a mail link goes to', () => {
+  it.each(['/mail', '/de/mail', '/zh-TW/mail'])('is the one with the inbox, at %s', async (path) => {
+    const tab = (id: string) => ({ id, url: `https://mail.example.com/${id}`, focus: vi.fn(async () => {}), postMessage: vi.fn() });
+    const settings = tab('settings');
+    const inbox = tab('inbox');
+    const worker = loadWorker({ buildId: 'b', caches: new FakeCaches(), clients: [settings, inbox], openWindow: vi.fn(async () => null) });
+    const ready = (source: unknown, at: string) =>
+      worker.dispatch('message', { source, data: { type: 'mailto-client-ready', path: at, clientId: at } });
+    await ready(settings, '/settings');
+    await ready(inbox, path);
+
+    await worker.dispatch('message', { source: { id: 'link' }, data: { type: 'open-mailto-in-client', id: '1', value: 'mailto:a@example.com' } });
+
+    expect(inbox.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'mailto-request' }));
+    expect(settings.postMessage).not.toHaveBeenCalled();
   });
 });
 

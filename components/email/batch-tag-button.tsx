@@ -19,8 +19,6 @@ export function BatchTagButton({
   active,
   disabled,
   scope = null,
-  testId = "batch-tag",
-  showLabel = false,
 }: {
   title: string;
   /** Tags every selected message carries. */
@@ -33,10 +31,6 @@ export function BatchTagButton({
   disabled?: boolean;
   /** The account of the whole selection (commonTagScope); null: the user's own tags. */
   scope?: TagScope | null;
-  /** The reading pane's copy has its own (mail-10). */
-  testId?: string;
-  /** Name the button in words beside the icon, as the reading pane does (mail-p2-15). */
-  showLabel?: boolean;
 }) {
   const menu = useContextMenu<null>();
   const isOpen = menu.contextMenu.isOpen && active;
@@ -45,15 +39,13 @@ export function BatchTagButton({
     <>
       <IconButton
         label={title}
-        data-testid={testId}
+        data-testid="batch-tag"
         onClick={(event) => (isOpen ? menu.closeContextMenu() : menu.openContextMenuFrom(event.currentTarget, null, "start"))}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         disabled={disabled}
-        {...(showLabel ? { size: "sm" as const, title: "", className: "gap-1.5" } : {})}
       >
         <Tag />
-        {showLabel && <span data-selection-label="">{title}</span>}
       </IconButton>
       <ContextMenu ref={menu.menuRef} isOpen={isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu} label={title}>
         <div data-testid="batch-tag-picker" className="w-56 max-w-[18rem]">

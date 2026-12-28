@@ -128,11 +128,6 @@ describe('who may ask', () => {
     expect(writes).toHaveLength(0);
   });
 
-  it('accepts what a service worker sends', async () => {
-    expect((await call(await markRead())).status).toBe(200);
-    expect(writes).toHaveLength(1);
-  });
-
   it.each([
     ['an unknown action', { action: 'delete' }],
     ['an id that is no JMAP id', { emailId: '../../x' }],

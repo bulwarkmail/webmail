@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
-import { ENT, ENT_PASSWORD, adminContext, contextOptions, deliver, requireEntEnv, shot, userPage } from './helpers/ent';
+import { ENT, ENT_PASSWORD, adminContext, contextOptions, deliver, enableOffline, requireEntEnv, shot, userPage } from './helpers/ent';
 import { JMAP_URL } from './helpers/config';
 
 /**
@@ -57,15 +57,6 @@ async function theDevice(admin: BrowserContext, email: string): Promise<Device> 
 async function adminWipe(admin: BrowserContext, id: string): Promise<void> {
   const res = await admin.request.post('/api/admin/devices', { data: { action: 'wipe', id } });
   expect(res.ok()).toBe(true);
-}
-
-async function enableOffline(page: Page): Promise<void> {
-  await page.goto('/settings/backup/offline');
-  const toggle = page.getByTestId('offline-switch');
-  await expect(toggle).toBeVisible({ timeout: 30_000 });
-  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('offline-status')).toContainText('updated', { timeout: 180_000 });
 }
 
 async function toMail(page: Page, subject: string): Promise<void> {

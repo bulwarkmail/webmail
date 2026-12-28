@@ -1,7 +1,7 @@
 "use client";
 
 import { EventDateTime } from "./event-date-time";
-import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect, type ReactNode } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   X, MapPin, Video, Users, Repeat, Bell, AlignLeft,
-  Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save, Tag,
+  Pencil, Trash2, Copy, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save, Tag,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
@@ -26,10 +26,12 @@ import { canUserRsvp, getEventEditability, type EditabilityContext } from "@/lib
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
-import { findMeetingLink, meetingLinkText, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
+import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
+import { ClampedText } from "@/components/ui/clamped-text";
+import { NotToldYet } from "./not-told-yet";
 import { useSettingsStore } from "@/stores/settings-store";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginEventActions } from "@/components/calendar/plugin-event-actions";
@@ -38,12 +40,14 @@ import { ParticipantStatusBadge } from "./rsvp-buttons";
 import { AnswerBars, useAnswerView } from "./answer-bars";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
 import { isEditableEventTarget, shortcutKey } from "@/lib/keyboard";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { eventAttachments } from "@/lib/calendar-attachments";
 import { EventAttachmentsRow, useEventAttachmentDownload } from "./event-attachments";
+import { hostOrText } from "@/lib/http-url";
 
 interface EventDetailPopoverProps {
   event: CalendarEvent;
@@ -51,13 +55,13 @@ interface EventDetailPopoverProps {
   anchorRect: DOMRect;
   onEdit: () => void;
   onDelete: () => void;
-  onDuplicate: () => void;
   /** Opens the event's full action menu (export, copy, ...) at the click. */
-  onMore?: (e: React.MouseEvent) => void;
+  onMore: (e: React.MouseEvent) => void;
   /** Prints the event on a sheet of its own. */
   onPrint?: () => void;
   onClose: () => void;
-  onSaveNote: (note: string) => void;
+  /** Resolves to whether the note was saved; the text stays in the field when it wasn't. */
+  onSaveNote: (note: string) => Promise<boolean>;
   /** Without a target: the user's own answer on this event. */
   onRsvp?: (status: CalendarParticipant["participationStatus"], target?: AnswerTarget) => void;
   onMouseEnter?: () => void;
@@ -71,6 +75,8 @@ interface EventDetailPopoverProps {
    * focus, and gives it back to the event when it closes.
    */
   pinned?: boolean;
+  /** Asked in place of the note and the answers, before the event is deleted. */
+  question?: ReactNode;
 }
 
 const POPOVER_WIDTH = 360;
@@ -133,24 +139,10 @@ export function computePosition(
  */
 function EventDescription({ text, showMore, showLess }: { text: string; showMore: string; showLess: string }) {
   const shown = useMemo(() => text.replace(/\n[ \t]*(\n[ \t]*)+\n/g, "\n\n"), [text]);
-  const ref = useRef<HTMLParagraphElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [overflows, setOverflows] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el && !expanded) setOverflows(el.scrollHeight > el.clientHeight + 1);
-  }, [shown, expanded]);
   return (
-    <div className="min-w-0 flex-1">
-      <p ref={ref} dir="auto" className={cn("text-sm text-muted-foreground whitespace-pre-line break-words", !expanded && "line-clamp-8")}>
-        <LinkifiedText text={shown} />
-      </p>
-      {(overflows || expanded) && (
-        <button type="button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} className="mt-1 text-xs font-medium text-primary hover:underline">
-          {expanded ? showLess : showMore}
-        </button>
-      )}
-    </div>
+    <ClampedText clamp="line-clamp-8" className="text-sm text-muted-foreground" showMore={showMore} showLess={showLess}>
+      <LinkifiedText text={shown} />
+    </ClampedText>
   );
 }
 
@@ -185,12 +177,14 @@ function EventParticipantList({
   organizerRole,
   optionalRole,
   moreLabel,
+  showMore,
   showLess,
 }: {
   participants: ReturnType<typeof getParticipantList>;
   organizerRole: string;
   optionalRole: string;
   moreLabel: (count: number) => string;
+  showMore: string;
   showLess: string;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -203,7 +197,8 @@ function EventParticipantList({
         className={cn("mt-1 space-y-0.5", expanded && hidden > 0 && "max-h-48 overflow-y-auto pe-1")}
       >
         {shown.map((p) => (
-          <li key={p.id} className="flex items-center justify-between gap-2 text-xs">
+          <li key={p.id} className="text-xs">
+            <div className="flex items-center justify-between gap-2">
             <span dir="auto" className="truncate text-foreground" title={p.email}>
               {p.name || p.email}
               {p.isOrganizer && (
@@ -213,7 +208,9 @@ function EventParticipantList({
                 <span className="text-muted-foreground ms-1">({optionalRole})</span>
               )}
             </span>
-            <ParticipantStatusBadge status={p.status} className="text-[0.625rem]" />
+            <ParticipantStatusBadge status={p.status} className="text-3xs" />
+            </div>
+            {p.comment && <ClampedText clamp="line-clamp-3" className="text-muted-foreground" showMore={showMore} showLess={showLess}>{p.comment}</ClampedText>}
           </li>
         ))}
       </ul>
@@ -231,7 +228,7 @@ function EventParticipantList({
   );
 }
 
-function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
+export function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
   if (!event.recurrenceRules?.length) return null;
   return buildRecurrenceSummary(event.recurrenceRules[0], t, locale);
 }
@@ -250,7 +247,6 @@ function EventDetailCard({
   anchorRect,
   onEdit,
   onDelete,
-  onDuplicate,
   onMore,
   onPrint,
   onClose,
@@ -263,6 +259,7 @@ function EventDetailCard({
   timeFormat = "24h",
   isMobile,
   pinned = false,
+  question,
 }: EventDetailPopoverProps) {
   const shownName = useCollectionNames();
   const t = useTranslations("calendar");
@@ -271,7 +268,6 @@ function EventDetailCard({
   const tEvent = useTranslations("ux_pim_event");
   const locale = useLocale();
   const popoverRef = useRef<HTMLDivElement>(null);
-  const noteInputRef = useRef<HTMLTextAreaElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const [ready, setReady] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -397,7 +393,7 @@ function EventDetailCard({
     const attempt = () => {
       const active = document.activeElement;
       if (node.contains(active) || active !== from) return;
-      const first = node.querySelector<HTMLElement>("button");
+      const first = node.querySelector<HTMLElement>("[data-question-start], [data-inline-question] button") ?? node.querySelector<HTMLElement>("button");
       first?.focus({ preventScroll: true });
       if (first && document.activeElement !== first && ++tries < 30) frame = requestAnimationFrame(attempt);
     };
@@ -405,9 +401,12 @@ function EventDetailCard({
     return () => cancelAnimationFrame(frame);
   }, [pinned, placed]);
 
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      if (question) return;
       if (isEditableEventTarget(e)) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (isSingleKeyShortcutOff(e)) return;
@@ -418,25 +417,30 @@ function EventDetailCard({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose, onEdit, noteExpanded, canEditBody]);
+  }, [ownsKeyboard, onClose, onEdit, noteExpanded, canEditBody, question]);
 
   useOutsidePress(true, [popoverRef], (e) => {
     const target = e.target as Element | null;
     const el = target instanceof Element ? target : (target as unknown as Node | null)?.parentElement ?? null;
     if (el?.closest?.('[role="menu"]')) return;
+    // The event it belongs to: the click that follows closes the card, or keeps the one the pointer opened.
+    if (el?.closest?.<HTMLElement>('[data-event-id]')?.dataset.eventId === event.id) return;
     onClose();
   }, { defer: true });
 
 
+  const savingNoteRef = useRef(false);
   const handleSaveNote = useCallback(async () => {
     const trimmed = noteText.trim();
-    if (!trimmed) return;
+    if (!trimmed || savingNoteRef.current) return;
+    savingNoteRef.current = true;
     setIsSavingNote(true);
     try {
-      onSaveNote(trimmed);
+      if (!(await onSaveNote(trimmed))) return;
       setNoteText("");
       setNoteExpanded(false);
     } finally {
+      savingNoteRef.current = false;
       setIsSavingNote(false);
     }
   }, [noteText, onSaveNote]);
@@ -517,12 +521,12 @@ function EventDetailCard({
           </IconButton>
         )}
         <IconButton
-          onClick={onMore ?? onDuplicate}
+          onClick={onMore}
           className={HEADER_BUTTON}
-          label={onMore ? t("toolbar.more") : t("events.duplicate")}
-          aria-haspopup={onMore ? "menu" : undefined}
+          label={t("toolbar.more")}
+          aria-haspopup="menu"
         >
-          {onMore ? <MoreVertical className="w-4 h-4" /> : <CopyPlus className="w-4 h-4" />}
+          <MoreVertical className="w-4 h-4" />
         </IconButton>
         <IconButton
           onClick={onClose}
@@ -548,12 +552,12 @@ function EventDetailCard({
             <bdi>{event.title || t("events.no_title")}</bdi>
           </h3>
           {event.status === "tentative" && (
-            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[0.625rem] font-medium bg-warning/15 text-amber-600 dark:text-amber-400">
+            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-3xs font-medium bg-warning/15 text-amber-600 dark:text-amber-400">
               {t("detail.tentative")}
             </span>
           )}
           {event.status === "cancelled" && (
-            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[0.625rem] font-medium bg-destructive/10 text-red-600 dark:text-red-400 line-through">
+            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-3xs font-medium bg-destructive/10 text-red-600 dark:text-red-400 line-through">
               {t("detail.cancelled")}
             </span>
           )}
@@ -570,6 +574,8 @@ function EventDetailCard({
           formatEventDate, formatDateRangeLabel,
         }} />
 
+        <NotToldYet event={event} userEmails={currentUserEmails} />
+
         {/* Location */}
         {locationName && (
           <div className="flex items-start gap-2.5">
@@ -584,11 +590,7 @@ function EventDetailCard({
               dir="auto"
               title={locationName}
             >
-              {/^https?:\/\//i.test(locationName)
-                ? (() => {
-                  try { return new URL(locationName).hostname; } catch { return locationName; }
-                })()
-                : locationName}
+              {/^https?:\/\//i.test(locationName) ? hostOrText(locationName) : locationName}
             </a>
             <button
               type="button"
@@ -615,7 +617,7 @@ function EventDetailCard({
               className="text-sm text-primary hover:underline truncate"
               title={virtualLocation}
             >
-              {meetingLinkText(virtualLocation)}
+              {hostOrText(virtualLocation)}
             </a>
           </div>
         )}
@@ -638,6 +640,7 @@ function EventDetailCard({
                 organizerRole={t("participants.organizer_role")}
                 optionalRole={t("participants.optional_role")}
                 moreLabel={(count) => t("events.more", { count })}
+                showMore={t("events.show_more")}
                 showLess={t("events.show_less")}
               />
             </div>
@@ -682,16 +685,16 @@ function EventDetailCard({
       </div>
 
       {/* Quick Note */}
-      {canEditBody && (
+      {canEditBody && !question && (
         <div className="px-4 py-2 border-t border-border">
           {noteExpanded ? (
             <div className="space-y-2">
               <textarea
                 aria-label={t("detail.add_note")}
-                ref={noteInputRef}
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 onKeyDown={handleNoteKeyDown}
+                readOnly={isSavingNote}
                 placeholder={t("detail.add_note")}
                 rows={2}
                 autoFocus
@@ -731,7 +734,7 @@ function EventDetailCard({
       )}
 
       {/* RSVP bars: the user's own, and "Answer for <owner>" in a calendar shared with them. */}
-      {onRsvp && (
+      {onRsvp && !question && (
         <AnswerBars
           view={answerView}
           size="xs"
@@ -740,6 +743,7 @@ function EventDetailCard({
         />
       )}
 
+      {question}
     </div>
   );
 

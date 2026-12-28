@@ -1,4 +1,5 @@
 import { isOpenableLinkHref } from '@/lib/email-links';
+import { generateUUID } from '@/lib/uuid';
 
 /**
  * The open-link page: where a message link goes in a browser that skips the
@@ -36,11 +37,6 @@ export type LinkGateOutcome =
   | { kind: 'open'; href: string }
   | { kind: 'not-opened' };
 
-function newId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
 /**
  * Ask the tabs of this origin about `token`. `onUpdate` gets 'checking'
  * once a tab holds it, then 'open' with the address or 'not-opened'. With
@@ -56,7 +52,7 @@ export function requestLinkGate(
     onUpdate({ kind: 'not-opened' });
     return () => {};
   }
-  const id = newId();
+  const id = generateUUID();
   const channel = new BroadcastChannel(LINK_GATE_CHANNEL);
   let acked = false;
   let done = false;

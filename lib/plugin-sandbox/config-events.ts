@@ -13,6 +13,7 @@
 // same store, so it doesn't matter which one answers. A change a plugin makes
 // itself (admin.setConfig in this tab) goes out at once.
 
+import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '../browser-navigation';
 import { forEachInstance } from './host-bridge';
@@ -28,19 +29,57 @@ let goneWatch: { known: () => string[]; onGone: (ids: string[]) => void; onStopp
 let subscribed = false;
 let checking: Promise<void> | null = null;
 
-/** The plugin's settings any user may read (as plugin.getConfig). */
-export async function readPublicConfig(pluginId: string): Promise<Record<string, unknown>> {
-  const res = await apiFetch(`/api/admin/plugins/${encodeURIComponent(pluginId)}/config?public=1`);
-  if (!res.ok) return {};
-  return res.json();
+function askPublicConfig(pluginId: string): Promise<Response> {
+  return apiFetch(`/api/admin/plugins/${encodeURIComponent(pluginId)}/config?public=1`);
 }
 
-/** Push the plugin's current settings to every frame of it, when one listens. */
-export async function pushConfig(pluginId: string): Promise<void> {
-  if (!watched.has(pluginId)) return;
-  const config = await readPublicConfig(pluginId).catch(() => null);
-  if (!config) return;
+/** The settings in an answer. Throws when there are none in it, such as a proxy's own page. */
+async function settingsIn(res: Response): Promise<Record<string, unknown>> {
+  if (!res.ok) throw new Error(`The plugin's settings could not be read: the server answered with HTTP ${res.status}. Try again.`);
+  const config: unknown = await res.json().catch(() => null);
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+    throw new Error("The plugin's settings could not be read: the server did not answer with settings. Try again.");
+  }
+  return config as Record<string, unknown>;
+}
+
+/**
+ * Whether the plugin has no settings on the server: one the server doesn't
+ * have (the user installed it), or any in the demo, which has no session
+ * there. The route's own 404 is JSON; a proxy's page says nothing about the
+ * plugin.
+ */
+async function hasNoSettings(res: Response): Promise<boolean> {
+  if (res.status === 401) return useAuthStore.getState().isDemoMode;
+  if (res.status !== 404) return false;
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof body?.error === 'string';
+}
+
+/**
+ * The plugin's admin settings without its secrets (any user may read them),
+ * also when this browser holds an admin session: the route hands an admin
+ * every field, and a plugin read the Safe Browsing key that way. Secrets go only to the server
+ * proxy (api.proxy), never into a plugin frame.
+ *
+ * Throws when the server didn't give them: a plugin that took them for empty
+ * would drop the administrator's rules.
+ */
+export async function readPublicConfig(pluginId: string): Promise<Record<string, unknown>> {
+  const res = await askPublicConfig(pluginId);
+  return await hasNoSettings(res) ? {} : settingsIn(res);
+}
+
+/**
+ * Push the plugin's current settings to every frame of it, when one listens.
+ * False when the server didn't give them: the frames keep what they have.
+ */
+export async function pushConfig(pluginId: string): Promise<boolean> {
+  if (!watched.has(pluginId)) return true;
+  const config = await askPublicConfig(pluginId).then(settingsIn).catch(() => null);
+  if (!config) return false;
   forEachInstance(pluginId, (instance) => instance.sendConfigChange(config));
+  return true;
 }
 
 async function fetchRevisions(known: string[]): Promise<{ plugins: Record<string, { config?: string }>; gone: string[]; stopped: string[] } | null> {
@@ -69,10 +108,16 @@ export function checkConfigRevisions(): Promise<void> {
     for (const [pluginId, seen] of watched) {
       const revision = typeof plugins[pluginId]?.config === 'string' ? plugins[pluginId].config as string : null;
       if (revision === seen) continue;
-      watched.set(pluginId, revision);
       // The first answer only sets the baseline: the plugin read its
       // settings when it started.
-      if (seen !== null && revision !== null) pushes.push(pushConfig(pluginId));
+      if (seen === null || revision === null) {
+        watched.set(pluginId, revision);
+        continue;
+      }
+      // Seen once the settings arrived, so a failed read is tried again at the next check.
+      pushes.push(pushConfig(pluginId).then((delivered) => {
+        if (delivered && watched.has(pluginId)) watched.set(pluginId, revision);
+      }));
     }
     await Promise.all(pushes);
     if (answer.gone.length) goneWatch?.onGone(answer.gone);

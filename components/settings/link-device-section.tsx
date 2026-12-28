@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAccountSecurityStore } from '@/stores/account-security-store';
 import { useAccountStore } from '@/stores/account-store';
+import { SLOT_HEADER } from '@/lib/auth/slot-account';
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
 import { clearPairReauthDone, pairReauthDone, parkPairReauthResume } from '@/lib/auth/parked-sign-in';
 import { useConfig } from '@/hooks/use-config';
 import { SectionTitle } from './security-section-parts';
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 
 type LinkDevicePhase = 'idle' | 'password' | 'code' | 'redeemed' | 'expired';
 
@@ -64,7 +66,7 @@ export function LinkDeviceSection() {
   const [statusId, setStatusId] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState(0);
   const [remaining, setRemaining] = useState(0);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy: copyText, reset: resetCopied } = useCopyToClipboard();
 
   const fieldId = useId();
   const passwordInputRef = useRef<HTMLInputElement>(null);
@@ -75,7 +77,6 @@ export function LinkDeviceSection() {
   // Bumped by every create request and by cancel: a response that is no
   // longer the latest request is dropped.
   const requestRef = useRef(0);
-  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showTotp = otpEnabled || totpRequested;
 
@@ -83,7 +84,6 @@ export function LinkDeviceSection() {
     aliveRef.current = true;
     return () => {
       aliveRef.current = false;
-      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
     };
   }, []);
 
@@ -208,7 +208,8 @@ export function LinkDeviceSection() {
       }
       const res = await apiFetch('/api/auth/pair/create', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // The header adds the account, which the slot has to hold (lib/auth/slot-account.ts).
+        headers: { 'Content-Type': 'application/json', [SLOT_HEADER]: String(slot) },
         credentials: 'include',
         body: JSON.stringify(body),
       });
@@ -304,7 +305,7 @@ export function LinkDeviceSection() {
       setStatusId(typeof data.status_id === 'string' && data.status_id ? data.status_id : null);
       setExpiresAt(Date.now() + expiresIn * 1000);
       setRemaining(expiresIn);
-      setCopied(false);
+      resetCopied();
       setPhase('code');
     } catch {
       if (isCurrent()) fail(t('link_device.error'));
@@ -317,7 +318,7 @@ export function LinkDeviceSection() {
         }
       }
     }
-  }, [t, tLoginError, locale, startReauth, clearCredentials, providerOnly]);
+  }, [t, tLoginError, locale, startReauth, clearCredentials, providerOnly, resetCopied]);
 
   // Auto-resume after returning from the IdP re-auth round-trip. Runs once on
   // mount; the ref keeps it off `create`'s identity. The flag stays until the
@@ -345,24 +346,10 @@ export function LinkDeviceSection() {
     setPhase('idle');
   };
 
-  const handleCopyLink = () => {
+  const handleCopyLink = async () => {
     if (!signInLink) return;
-    const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-    if (!clipboard) {
-      // No clipboard API (e.g. plain http): select it for a manual copy.
-      linkInputRef.current?.select();
-      return;
-    }
-    clipboard.writeText(signInLink).then(() => {
-      if (!aliveRef.current) return;
-      setCopied(true);
-      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
-      copiedTimerRef.current = setTimeout(() => {
-        if (aliveRef.current) setCopied(false);
-      }, 2000);
-    }).catch(() => {
-      linkInputRef.current?.select();
-    });
+    // No clipboard API (e.g. plain http), or refused: select it for a manual copy.
+    if (!(await copyText(signInLink))) linkInputRef.current?.select();
   };
 
   const messageNode = message && (
@@ -476,13 +463,13 @@ export function LinkDeviceSection() {
               onFocus={(e) => e.currentTarget.select()}
               className="py-2 px-3 block w-full bg-background border border-border rounded-md text-xs font-mono text-foreground focus:border-ring"
             />
-            <Button type="button" variant="outline" size="sm" onClick={handleCopyLink}>
+            <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyLink()}>
               {copied ? <Check className="w-3 h-3 me-1" /> : <Copy className="w-3 h-3 me-1" />}
               <span aria-live="polite">{copied ? t('link_device.copied') : t('link_device.copy_link')}</span>
             </Button>
-            <p className="text-[0.6875rem] text-muted-foreground">{t('link_device.copy_hint')}</p>
+            <p className="text-2xs text-muted-foreground">{t('link_device.copy_hint')}</p>
           </div>
-          <p className="text-[0.6875rem] text-muted-foreground text-center">
+          <p className="text-2xs text-muted-foreground text-center">
             {t('link_device.expires_in', { seconds: remaining })}
           </p>
         </div>

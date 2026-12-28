@@ -15,27 +15,13 @@ import { ensureArchiveMailbox } from '@/stores/email/archive';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { SEARCH_SCOPE_ALL_FOLDERS } from '@/lib/search-scope-folders';
 import { LIST_HOOK_BUDGET_MS } from '@/stores/email/scheduled';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ExternalSearchResult } from '@/lib/plugin-types';
+import { freshStores } from './helpers/fresh-stores';
 
 // The plugin hooks the email store calls: sync, open and close, lists, folders, organizing, search and selection.
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
-}
 
 describe('plugin sync hooks', () => {
   beforeAll(freshStores);
@@ -114,10 +100,6 @@ describe('plugin sync hooks', () => {
     it('reports each message created in the Inbox, and not drafts, other folders or moves', async () => {
       // A baseline other tests have not advanced yet.
       useEmailStore.setState({ emailListSync: { state: 's0', accountId: 'me', mailboxId: 'inbox' } });
-      vi.mocked(client.getEmailChanges!).mockResolvedValue({
-        oldState: 's0', newState: 's1', hasMoreChanges: false,
-        created: ['arrived', 'draft', 'sent'], updated: ['movedIn'], destroyed: [], updatedProperties: null,
-      });
       const received = vi.fn();
       emailHooks.onNewEmailReceived.register('t', received);
 
@@ -409,6 +391,31 @@ describe('open email', () => {
       expect(closed).toEqual(['a']);
       expect(opened).toEqual(['c:body text']);
     });
+  });
+});
+
+describe('a plugin that asks for the list to be drawn again', () => {
+  beforeAll(freshStores);
+  afterEach(() => clearAllHooks());
+
+  it('does not bring back the messages of the folder left meanwhile', async () => {
+    const row = (id: string) => ({ id, threadId: id, keywords: {}, mailboxIds: {} }) as unknown as Email;
+    let answer!: () => void;
+    const asked = new Promise<void>((resolve) => { answer = resolve; });
+    const seen = vi.fn();
+    emailHooks.onEmailsFetched.register('t', async (emails: Email[]) => {
+      seen(emails.map((e) => e.id));
+      if (emails[0]?.id === 'inbox-1') await asked;
+      return emails.map((e) => ({ ...e, subject: 'drawn again' }));
+    });
+    useEmailStore.setState({ emails: [row('inbox-1')] });
+    window.dispatchEvent(new CustomEvent('plugin:rerender-fetched-emails'));
+    await vi.waitFor(() => expect(seen).toHaveBeenCalledWith(['inbox-1']));
+
+    useEmailStore.setState({ emails: [row('archive-1')] });
+    answer();
+
+    await vi.waitFor(() => expect(useEmailStore.getState().emails).toEqual([expect.objectContaining({ id: 'archive-1', subject: 'drawn again' })]));
   });
 });
 
@@ -1298,6 +1305,36 @@ describe('plugin organize hooks', () => {
   });
 });
 
+/** Signs in a login whose searches find `rows`, with its Inbox open. */
+function searchLogin(rows: Email[] = []): IJMAPClient {
+  const client = {
+    getAccountId: () => 'me',
+    searchEmails: vi.fn().mockResolvedValue({ emails: rows, hasMore: false, total: rows.length }),
+    advancedSearchEmails: vi.fn().mockResolvedValue({ emails: rows, hasMore: false, total: rows.length }),
+    getSomeEmails: vi.fn().mockResolvedValue([]),
+  } as unknown as IJMAPClient;
+  useAuthStore.setState({ activeAccountId: 'acct', getClientForAccount: () => client as never } as never);
+  useSettingsStore.setState({ emailsPerPage: 50 } as never);
+  useEmailStore.setState({
+    mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', isShared: false } as Mailbox],
+    accountMailboxes: {},
+    viewingAccountId: null,
+    selectedMailbox: 'inbox',
+    searchMailboxId: 'inbox',
+    selectedKeyword: null,
+    isUnifiedView: false,
+    unifiedRole: null,
+    crossView: null,
+    searchQuery: '',
+    searchFilters: { ...DEFAULT_SEARCH_FILTERS },
+    searchAbortController: null,
+    externalSearchResults: [],
+    externalSearchPending: [],
+    emails: [],
+  });
+  return client;
+}
+
 describe('plugin search hooks', () => {
   beforeAll(freshStores);
 
@@ -1307,28 +1344,7 @@ describe('plugin search hooks', () => {
 
   beforeEach(() => {
     clearAllHooks();
-    client = {
-      getAccountId: () => 'me',
-      searchEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
-      advancedSearchEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
-      getSomeEmails: vi.fn().mockResolvedValue([]),
-    } as unknown as IJMAPClient;
-    useAuthStore.setState({ activeAccountId: 'acct', getClientForAccount: () => client as never } as never);
-    useSettingsStore.setState({ emailsPerPage: 50 } as never);
-    useEmailStore.setState({
-      mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', isShared: false } as Mailbox],
-      accountMailboxes: {},
-      viewingAccountId: null,
-      selectedMailbox: 'inbox',
-      searchMailboxId: 'inbox',
-      selectedKeyword: null,
-      isUnifiedView: false,
-      unifiedRole: null,
-      crossView: null,
-      searchQuery: '',
-      searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-      searchAbortController: null,
-    });
+    client = searchLogin();
   });
 
   afterEach(() => {
@@ -1432,50 +1448,20 @@ describe('plugin search results', () => {
     receivedAt: '2026-10-01T00:00:00Z', from: [], to: [], preview: '', size: 1, hasAttachment: false,
   } as Email);
 
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    const promise = new Promise<T>((r) => { resolve = r; });
-    return { promise, resolve };
-  }
-
   const entry = (key: string): ExternalSearchResult => ({ key, title: `Title ${key}`, snippet: 'text', source: 'CRM' });
 
   let client: IJMAPClient;
 
   beforeEach(() => {
     clearAllHooks();
-    client = {
-      getAccountId: () => 'me',
-      searchEmails: vi.fn().mockResolvedValue({ emails: [hit('e1')], hasMore: false, total: 1 }),
-      advancedSearchEmails: vi.fn().mockResolvedValue({ emails: [hit('e1')], hasMore: false, total: 1 }),
-      getSomeEmails: vi.fn().mockResolvedValue([]),
-    } as unknown as IJMAPClient;
-    useAuthStore.setState({ activeAccountId: 'acct', getClientForAccount: () => client as never } as never);
-    useSettingsStore.setState({ emailsPerPage: 50 } as never);
-    useEmailStore.setState({
-      mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', isShared: false } as Mailbox],
-      accountMailboxes: {},
-      viewingAccountId: null,
-      selectedMailbox: 'inbox',
-      searchMailboxId: 'inbox',
-      selectedKeyword: null,
-      isUnifiedView: false,
-      unifiedRole: null,
-      crossView: null,
-      searchQuery: '',
-      searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-      searchAbortController: null,
-      externalSearchResults: [],
-      externalSearchPending: [],
-      emails: [],
-    });
+    client = searchLogin([hit('e1')]);
   });
 
   afterEach(() => clearAllHooks());
 
   describe('onProvideSearchResults', () => {
     it('lists the messages before a slow plugin answers, then shows its entries with the plugin', async () => {
-      const answer = deferred<ExternalSearchResult[]>();
+      const answer = Promise.withResolvers<ExternalSearchResult[]>();
       const handler = vi.fn(() => answer.promise);
       emailHooks.onProvideSearchResults.register('crm', handler);
 
@@ -1501,8 +1487,8 @@ describe('plugin search results', () => {
     });
 
     it('drops the answer to a search that was replaced', async () => {
-      const first = deferred<ExternalSearchResult[]>();
-      const second = deferred<ExternalSearchResult[]>();
+      const first = Promise.withResolvers<ExternalSearchResult[]>();
+      const second = Promise.withResolvers<ExternalSearchResult[]>();
       const answers = [first, second];
       emailHooks.onProvideSearchResults.register('crm', () => answers.shift()!.promise);
 
@@ -1529,7 +1515,7 @@ describe('plugin search results', () => {
     });
 
     it('does the same on the advanced search', async () => {
-      const answer = deferred<ExternalSearchResult[]>();
+      const answer = Promise.withResolvers<ExternalSearchResult[]>();
       emailHooks.onProvideSearchResults.register('crm', () => answer.promise);
       useEmailStore.setState({ searchQuery: 'resolution', searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob@x.test' } });
 
@@ -1542,8 +1528,8 @@ describe('plugin search results', () => {
     });
 
     it('keeps the plugins it still waits for as pending, and shows each one\'s entries as soon as it answers', async () => {
-      const slow = deferred<ExternalSearchResult[]>();
-      const fast = deferred<ExternalSearchResult[]>();
+      const slow = Promise.withResolvers<ExternalSearchResult[]>();
+      const fast = Promise.withResolvers<ExternalSearchResult[]>();
       emailHooks.onProvideSearchResults.register('slow', () => slow.promise);
       emailHooks.onProvideSearchResults.register('fast', () => fast.promise);
 
@@ -1561,13 +1547,15 @@ describe('plugin search results', () => {
     });
 
     it('waits for no one without plugins', async () => {
+      // Left by an earlier search, whose plugin was turned off before it answered.
+      useEmailStore.setState({ externalSearchPending: ['crm'] });
       await useEmailStore.getState().searchEmails(client, 'resolution');
 
       expect(useEmailStore.getState().externalSearchPending).toEqual([]);
     });
 
     it('waits no more for the plugins of a search that failed', async () => {
-      const answer = deferred<ExternalSearchResult[]>();
+      const answer = Promise.withResolvers<ExternalSearchResult[]>();
       emailHooks.onProvideSearchResults.register('crm', () => answer.promise);
       vi.mocked(client.searchEmails).mockRejectedValueOnce(new Error('boom'));
 

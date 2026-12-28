@@ -42,8 +42,6 @@ export interface FitOptions {
   enabled?: boolean;
   /** Iframes at least this wide are left at 1:1. */
   viewportMax?: number;
-  /** Lower bound on the scale factor. */
-  minScale?: number;
   /**
    * The reading width is "About 80 characters": the body is held to that
    * column (mailFrameCss), and a layout wider than it is let out.
@@ -54,12 +52,12 @@ export interface FitOptions {
 /**
  * The factor a body of `contentWidth` must be scaled by to fit `viewportWidth`,
  * or 1 when it should be left alone (already fits, not a narrow viewport, or
- * would have to shrink past `minScale`).
+ * would have to shrink past FIT_MIN_SCALE).
  */
 export function computeFitScale(
   contentWidth: number,
   viewportWidth: number,
-  { viewportMax = FIT_VIEWPORT_MAX, minScale = FIT_MIN_SCALE }: FitOptions = {},
+  { viewportMax = FIT_VIEWPORT_MAX }: FitOptions = {},
 ): number {
   if (!(contentWidth > 0) || !(viewportWidth > 0)) return 1;
   if (viewportWidth > viewportMax) return 1;
@@ -67,7 +65,7 @@ export function computeFitScale(
   // hair over clientWidth on content that visually fits.
   if (contentWidth <= viewportWidth + 1) return 1;
   const scale = viewportWidth / contentWidth;
-  return scale < minScale ? 1 : scale;
+  return scale < FIT_MIN_SCALE ? 1 : scale;
 }
 
 /** Undo a fit, leaving the body laid out at the iframe's own width. */
@@ -193,14 +191,16 @@ export function fitEmailBodyWidth(doc: Document, options: FitOptions = {}): numb
   // covers the body's own padding) doesn't add that padding a second time on
   // every pass and creep wider - which scales the mail down further than it
   // needs to be and leaves a gap down the side.
-  body.style.boxSizing = 'border-box';
+  // Important, as are the width and the transform below: a page that holds
+  // parts of the app's own locks them against the mail's styles.
+  body.style.setProperty('box-sizing', 'border-box', 'important');
 
   // Widening the body to its content width can reveal more width: percentage-
   // sized children re-lay out against the new containing block, and a table
   // with `width: 100%` next to a fixed-width sibling grows with it. Settle over
   // a couple of passes rather than scaling against a stale measurement.
   for (let pass = 0; pass < 3; pass++) {
-    body.style.width = `${content}px`;
+    body.style.setProperty('width', `${content}px`, 'important');
     const grown = measureContentWidth(doc);
     if (grown <= content + 1) break;
     content = grown;
@@ -216,6 +216,6 @@ export function fitEmailBodyWidth(doc: Document, options: FitOptions = {}): numb
   // edge the reader's eye starts from.
   const rtl = doc.defaultView?.getComputedStyle(body)?.direction === 'rtl';
   body.style.transformOrigin = rtl ? 'top right' : 'top left';
-  body.style.transform = `scale(${scale})`;
+  body.style.setProperty('transform', `scale(${scale})`, 'important');
   return scale;
 }

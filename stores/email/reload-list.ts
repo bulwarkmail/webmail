@@ -1,8 +1,8 @@
 import { useAuthStore } from "@/stores/auth-store";
-import { emailState } from "@/stores/email/store-handle";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { crossViewId, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import type { StoreGet } from "@/stores/email/types";
 
 export interface ReloadListOptions {
   background?: boolean;
@@ -14,10 +14,10 @@ export interface ReloadListOptions {
  * search/filters, unified/cross view, or selected folder). Fetches mailboxes
  * first when the initial folder load has not succeeded yet.
  */
-export function reloadCurrentEmailList(client: IJMAPClient, opts?: ReloadListOptions): void {
+export function reloadCurrentEmailList(get: StoreGet, client: IJMAPClient, opts?: ReloadListOptions): void {
   const fetchOpts = opts?.background !== undefined ? { background: opts.background } : undefined;
   const dispatch = () => {
-    const next = emailState();
+    const next = get();
     if (opts?.isScheduledView || next.isScheduledView) {
       void next.fetchScheduledEmails(client);
     } else if (!isFilterEmpty(next.searchFilters)) {
@@ -33,11 +33,11 @@ export function reloadCurrentEmailList(client: IJMAPClient, opts?: ReloadListOpt
     }
   };
 
-  const state = emailState();
+  const state = get();
   if (state.mailboxes.length === 0 && !opts?.isScheduledView && !state.isScheduledView && !state.isUnifiedView) {
     void state.fetchMailboxes(client).then(() => {
       if (useAuthStore.getState().client !== client) return;
-      if (emailState().mailboxes.length === 0) return;
+      if (get().mailboxes.length === 0) return;
       dispatch();
     });
     return;

@@ -10,15 +10,7 @@ vi.mock('@/hooks/use-document-title', () => ({ useDocumentTitle: () => {} }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 // Admin texts come from the catalog (admin.*): render them in English. The
 // locale stays German for the address the SSO sign-in goes to.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'de',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => ({ ...(await (await import('@/lib/__tests__/helpers/next-intl')).english()), useLocale: () => 'de' }));
 const slots = vi.hoisted(() => ({ current: [] as number[] }));
 vi.mock('@/lib/auth/active-account-slot', () => ({ getAccountSlotsActiveFirst: () => slots.current }));
 vi.mock('@/lib/browser-navigation', () => ({

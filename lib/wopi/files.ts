@@ -1,4 +1,5 @@
-import { postJmap, fetchJmapSession, rebaseApiUrl, type JmapInvocation } from '@/lib/stalwart/jmap-api';
+import { fetchJmapSession, type JmapInvocation } from '@/lib/stalwart/jmap-api';
+import { postJmapToServer } from '@/lib/stalwart/server-jmap';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { uploadDeadline } from '@/lib/stalwart/transfer-deadline';
 import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
@@ -36,20 +37,7 @@ export const WOPI_FILE_NODE_PROPERTIES = [
 
 async function callJmap(ctx: WopiJmapContext, methodCalls: unknown[]): Promise<JmapInvocation[]> {
   const body = JSON.stringify({ using: USING, methodCalls });
-  const options = { trusted: ctx.trusted };
-  const directUrl = `${ctx.serverUrl}/jmap/`;
-  let response = await postJmap(directUrl, ctx.authHeader, body, options);
-
-  if (response.status === 404) {
-    // Same recovery as the JMAP passthrough (#627): resolve the session's
-    // advertised apiUrl rebased onto the reachable host and retry once.
-    const session = await fetchJmapSession(ctx.serverUrl, ctx.authHeader, options);
-    const apiUrl = rebaseApiUrl(session, ctx.serverUrl);
-    if (apiUrl && apiUrl !== directUrl) {
-      response = await postJmap(apiUrl, ctx.authHeader, body, options);
-    }
-  }
-
+  const response = await postJmapToServer(ctx.serverUrl, ctx.authHeader, body, { trusted: ctx.trusted });
   if (!response.ok) {
     throw new Error(`JMAP request failed (${response.status})`);
   }

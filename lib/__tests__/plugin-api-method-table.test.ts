@@ -9,11 +9,15 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 vi.mock('@/lib/plugin-sandbox/host-api-input', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../plugin-sandbox/host-api-input')>();
+  const withinRate = (kind: string, pluginId: string) => {
+    rateKinds.set(pluginId, [...(rateKinds.get(pluginId) ?? []), kind]);
+    return pluginId.startsWith('setup');
+  };
   return {
     ...actual,
-    withinRate: (kind: string, pluginId: string) => {
-      rateKinds.set(pluginId, [...(rateKinds.get(pluginId) ?? []), kind]);
-      return pluginId.startsWith('setup');
+    withinRate,
+    assertWithinRate: (method: string, kind: string, pluginId: string, max: number, what: string) => {
+      if (!withinRate(kind, pluginId)) throw new Error(`${method}: at most ${max} ${what}`);
     },
   };
 });
@@ -63,6 +67,7 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'calendar.updateEvent': ['calendar:write', false, 'calendar-write'],
   'compose.open': ['compose:open', false, 'compose'],
   'compose.reply': ['compose:open', false, 'compose'],
+  'composer.addFileLinks': ['compose:write', false, 'composer-edit'],
   'composer.attach': ['email:blob-write', false, 'composer-edit'],
   'composer.getBody': ['compose:read', false, null],
   'composer.getCheckText': [null, false, 'composer-check'],
@@ -236,6 +241,7 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'ui.showNotice': ['ui:notices', false, null],
   'ui.unregisterPrintTheme': [null, false, null],
   'upfiles.get': ['email:blob-read', false, null],
+  'upfiles.progress': ['email:blob-write', false, null],
   'upfiles.save': ['email:blob-write', true, null],
   'user.findPeople': ['directory:read', false, 'directory'],
   'user.getAccounts': ['account:read', false, null],
@@ -294,6 +300,7 @@ const ARGS: Record<string, unknown[]> = {
   'composer.replaceSelection': ['c1', { text: 'x' }],
   'composer.replaceBody': ['c1', { text: 'x' }],
   'composer.setSubject': ['c1', 'x'],
+  'composer.addFileLinks': ['c1', [{ name: 'a.txt', url: 'https://cloud.example/a' }]],
   'composer.attach': ['c1', { blobId: 'b1', name: 'a.txt', type: 'text/plain', size: 1 }],
   'composer.registerChecker': [CHECKER],
   'composer.updateChecker': ['k1', { label: 'Other' }],

@@ -2,16 +2,12 @@
 // host draws the header itself, like Folders and Tags; without a title it
 // shows the plugin's name.
 
+import { createListeners } from '../listeners';
+
 export const MAX_SECTION_TITLE = 40;
 
 const titles = new Map<string, string>();
-const listeners = new Set<() => void>();
-
-function changed(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
+const listeners = createListeners();
 
 /** Check and store a title; throws with a message the plugin sees. */
 export function setSectionTitle(pluginId: string, value: unknown): void {
@@ -21,7 +17,7 @@ export function setSectionTitle(pluginId: string, value: unknown): void {
   if (title.length > MAX_SECTION_TITLE) throw new Error(`ui.setSectionTitle: at most ${MAX_SECTION_TITLE} characters`);
   if (title) titles.set(pluginId, title);
   else titles.delete(pluginId);
-  changed();
+  listeners.notify();
 }
 
 export function sectionTitle(pluginId: string): string | undefined {
@@ -29,10 +25,7 @@ export function sectionTitle(pluginId: string): string | undefined {
 }
 
 export function clearSectionTitle(pluginId: string): void {
-  if (titles.delete(pluginId)) changed();
+  if (titles.delete(pluginId)) listeners.notify();
 }
 
-export function subscribeSectionTitles(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeSectionTitles = listeners.subscribe;

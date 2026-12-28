@@ -242,7 +242,7 @@ function WeekDates({ layout }: { layout: WeekGridLayout }) {
             aria-pressed={!compact}
             aria-label={tCal("week_all_days")}
             title={tCal("week_all_days")}
-            className={cn("rounded-xs px-1 text-[0.625rem] font-medium hover:bg-muted hover:text-foreground", compact ? "text-muted-foreground" : "bg-muted text-foreground")}
+            className={cn("rounded-xs px-1 text-3xs font-medium hover:bg-muted hover:text-foreground", compact ? "text-muted-foreground" : "bg-muted text-foreground")}
           >
             {tCal("week_days_short", { count: columnsPerWeek })}
           </button>
@@ -270,7 +270,7 @@ function WeekDates({ layout }: { layout: WeekGridLayout }) {
               className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 border-e border-border last:border-e-0"
             >
               <div className={cn(
-                "text-[0.6875rem] font-medium first-letter:uppercase",
+                "text-2xs font-medium first-letter:uppercase",
                 todayCol ? "text-primary" : "text-muted-foreground",
               )}>
                 {intlFormatter.dateTime(day, { weekday: "short" })}
@@ -343,7 +343,7 @@ function WeekAllDayRow({ layout }: { layout: WeekGridLayout }) {
     <div className="flex border-b border-border" role="row">
       <div
         role="rowheader"
-        className={cn(gutterClass, "text-[0.625rem] text-muted-foreground p-1 text-end flex flex-col justify-between")}
+        className={cn(gutterClass, "text-3xs text-muted-foreground p-1 text-end flex flex-col justify-between")}
         style={{ height: allDayHeight }}
       >
         {/* A long single word ("Ganztägig") must stay inside the narrow gutter of a phone. */}
@@ -354,7 +354,7 @@ function WeekAllDayRow({ layout }: { layout: WeekGridLayout }) {
             aria-label={isAllDayExpanded ? t("events.show_less") : t("events.show_more")}
             aria-expanded={isAllDayExpanded}
             onClick={() => setIsAllDayExpanded((prev) => !prev)}
-            className="self-end mt-auto text-[0.625rem] text-muted-foreground hover:text-foreground flex items-center gap-0.5 rounded px-1 py-0.5 hover:bg-muted transition-colors cursor-pointer"
+            className="self-end mt-auto text-3xs text-muted-foreground hover:text-foreground flex items-center gap-0.5 rounded px-1 py-0.5 hover:bg-muted transition-colors cursor-pointer"
             title={isAllDayExpanded ? t("events.show_less") : t("events.show_more")}
           >
             {isAllDayExpanded ? (

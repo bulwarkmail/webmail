@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { isAppLocked } from "@/lib/desktop/app-lock-state";
-import { contentHiddenFor, startMailNotifications, type MailNotificationLabels, type MailNotifications } from "@/lib/desktop/mail-notifications";
+import { startMailNotifications, type MailNotificationLabels, type MailNotifications } from "@/lib/desktop/mail-notifications";
 import { startOsSummary, type OsSummaryHandle } from "@/lib/desktop/os-summary";
 import { startPowerWatch } from "@/lib/desktop/power";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";

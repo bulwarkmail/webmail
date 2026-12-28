@@ -158,7 +158,7 @@ describe('mail that came out of an imported file', () => {
     expect(getInvitationTrustAssessment(event, stored({ $imported: true }), 'request').level).not.toBe('trusted');
 
     // A file can carry a message of the user's own domain without any results header.
-    const colleague = { from: [{ email: 'colleague@example.org' }], keywords: { $imported: true } } as unknown as Email;
+    const colleague = { from: [{ email: 'colleague@example.org' }], keywords: { $imported: true }, handedInHere: true } as unknown as Email;
     const meeting = {
       participants: { org: { '@type': 'Participant', email: 'colleague@example.org', roles: { owner: true } } },
     } as unknown as Partial<CalendarEvent>;
@@ -174,7 +174,7 @@ describe('mail that came out of an imported file', () => {
       participants: { org: { '@type': 'Participant', email: 'service@bigbank.example', roles: { owner: true } } },
     } as unknown as Partial<CalendarEvent>;
     expect(getInvitationTrustAssessment(event, stored({ $seen: true }), 'request').level).toBe('trusted');
-    const colleague = { from: [{ email: 'colleague@example.org' }], keywords: {} } as unknown as Email;
+    const colleague = { from: [{ email: 'colleague@example.org' }], keywords: {}, handedInHere: true } as unknown as Email;
     expect(brandIndicatorDomain(colleague, ['example.org'])).toBe('example.org');
   });
 });

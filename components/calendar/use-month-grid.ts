@@ -1,5 +1,6 @@
 "use client";
 
+import { isDraggedItem } from "@/lib/drag-origin";
 import { useMemo, useState, useCallback, useEffect, useRef, useLayoutEffect, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { format, parseISO, eachDayOfInterval, addDays, isSameDay, startOfDay } from "date-fns";
@@ -34,7 +35,6 @@ export interface CalendarMonthViewProps extends CalendarGridProps {
   onCreateRange?: (start: Date, end: Date) => void;
   /** Open a day in the day view (its date number, or its "N more" link). */
   onOpenDay?: (date: Date) => void;
-  firstDayOfWeek?: number;
   /**
    * The event created last: it gets its week's top row, so a full day can't
    * hide it behind "+n more" (pim-p3-3).
@@ -378,6 +378,10 @@ export function useMonthDrop(
       const data = JSON.parse(json);
       const originalStart = parseISO(data.originalStart);
       const event = useCalendarStore.getState().events.find(e => e.id === data.eventId);
+      if (!isDraggedItem(e.dataTransfer, event)) {
+        toast.error(t("notifications.event_move_error"));
+        return;
+      }
       const isAllDay = event?.showWithoutTime;
       const newStart = new Date(day);
       newStart.setHours(originalStart.getHours(), originalStart.getMinutes(), originalStart.getSeconds(), 0);

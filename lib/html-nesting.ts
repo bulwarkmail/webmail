@@ -52,7 +52,7 @@ const REFERENCES: Record<string, string> = {
 /** Any of them, a number, or one of the old ones, which are also read without their `;`. */
 const REFERENCE = new RegExp(`&(?:#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?|(${Object.keys(REFERENCES).join('|')});|(quot|QUOT|amp|AMP|lt|LT|gt|GT))`, 'g');
 
-function decodeReferences(text: string, inAttribute: boolean): string {
+export function decodeReferences(text: string, inAttribute: boolean): string {
   if (!text.includes('&')) return text;
   return text.replace(REFERENCE, (match: string, hex: string | undefined, dec: string | undefined, name: string | undefined, bare: string | undefined, at: number) => {
     if (name) return REFERENCES[name];

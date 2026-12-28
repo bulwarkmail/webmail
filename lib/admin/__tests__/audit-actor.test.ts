@@ -20,7 +20,7 @@ vi.mock('next/headers', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import { auditLog, readAuditLog } from '../audit';
-import { adminActor, createAdminSession, currentAdminActor, verifyAdminSession } from '../session';
+import { adminActor, createAdminSession, currentAdminActor, decodeSession } from '../session';
 import { formatAuditActor } from '../audit-format';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 
@@ -46,25 +46,25 @@ afterEach(async () => {
 
 describe('the admin session names who opened it', () => {
   it('keeps the account and the route it came in by', () => {
-    const payload = verifyAdminSession(createAdminSession(0, { slot: 2, name: 'alice@example.com', via: 'group' }));
+    const payload = decodeSession(createAdminSession(0, { slot: 2, name: 'alice@example.com', via: 'group' }), false);
     expect(payload).toMatchObject({ slot: 2, name: 'alice@example.com', via: 'group' });
     expect(adminActor(payload!)).toEqual({ via: 'group', name: 'alice@example.com' });
   });
 
   it('names no one for the admin password', () => {
-    const payload = verifyAdminSession(createAdminSession(0));
+    const payload = decodeSession(createAdminSession(0), false);
     expect(payload).not.toHaveProperty('name');
     expect(adminActor(payload!)).toEqual({ via: 'password' });
   });
 
   it('does not call a mail login without a recorded route the admin password', () => {
     // A session a mail login opened before sessions carried a name.
-    const payload = verifyAdminSession(createAdminSession(0, { slot: 0 }));
+    const payload = decodeSession(createAdminSession(0, { slot: 0 }), false);
     expect(adminActor(payload!)).toBeUndefined();
   });
 
   it('trims the name and cuts one that is too long', () => {
-    const payload = verifyAdminSession(createAdminSession(0, { slot: 0, name: `  ${'a'.repeat(400)}  `, via: 'superuser' }));
+    const payload = decodeSession(createAdminSession(0, { slot: 0, name: `  ${'a'.repeat(400)}  `, via: 'superuser' }), false);
     expect(payload!.name).toBe('a'.repeat(256));
   });
 

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { PROVIDERS, REAL_PROVIDER_DOMAINS, correctedRecipientDomain } from '../recipient-domain-typos';
+import { PROVIDERS, correctedRecipientDomain } from '../recipient-domain-typos';
+
+/**
+ * Domains that take mail in their own right, near the ones PROVIDERS corrects.
+ */
+const REAL_PROVIDER_DOMAINS: readonly string[] = [
+  'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.co.uk', 'hotmail.de', 'hotmail.fr',
+  'outlook.com', 'outlook.co', 'outlook.de', 'outlook.fr', 'live.com', 'live.de', 'live.co.uk', 'msn.com',
+  'yahoo.com', 'yahoo.co.uk', 'yahoo.co.jp', 'yahoo.de', 'ymail.com', 'icloud.com', 'me.com', 'mac.com',
+  'aol.com', 'aol.de', 'gmx.de', 'gmx.net', 'gmx.com', 'gmx.at', 'gmx.ch', 'web.de', 't-online.de',
+  'mail.com', 'mail.de', 'proton.me', 'protonmail.com', 'posteo.de', 'mailbox.org', 'freenet.de',
+];
 
 describe('correctedRecipientDomain', () => {
   it('corrects a misspelt provider domain and keeps the local part as typed', () => {

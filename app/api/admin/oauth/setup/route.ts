@@ -11,11 +11,11 @@ import { auditLog } from '@/lib/admin/audit';
 import { logger } from '@/lib/logger';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
-import { getPostLogoutRedirectUri } from '@/lib/oauth/end-session';
+import { getPostLogoutRedirectUri, isLoopbackHost } from '@/lib/oauth/end-session';
 import {
   LOGIN_BUDGET_RETRY_AFTER_SECONDS,
   reserveAdminSignInAttempt,
-  type BudgetRefund,
+  type BudgetAttempt,
 } from '@/lib/auth/verify-budget';
 import { locales as ALL_LOCALES } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
@@ -135,7 +135,7 @@ async function adminCredentialServer(session: StalwartCredentials | null): Promi
   if (session?.trusted) {
     const servers = configuredJmapServers();
     const resolved = resolveTrustedJmapUrl(session.serverUrl, configured, servers);
-    if (resolved) return resolved.trim().replace(/\/+$/, '');
+    if (resolved) return resolved;
   }
   return configured ? configured.trim().replace(/\/+$/, '') : null;
 }
@@ -155,9 +155,9 @@ function adminCredentialHeader(username: string, secret: string): string {
 }
 
 /** The callback URIs the sign-in sends, one per locale. */
-function buildRedirectUris(origin: string, localeList: readonly string[]): Record<string, true> {
+function buildRedirectUris(origin: string): Record<string, true> {
   const out: Record<string, true> = {};
-  for (const loc of localeList) {
+  for (const loc of ALL_LOCALES) {
     out[oauthCallbackUri(origin, loc)] = true;
   }
   return out;
@@ -183,10 +183,6 @@ async function discoverIssuer(serverUrl: string): Promise<string | null> {
   }
 }
 
-function isLoopbackHost(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
-}
-
 /**
  * Where Stalwart sends the browser after an SSO sign-out: the login page.
  * Without a locale, so it works in every NEXT_PUBLIC_LOCALE_PREFIX mode.
@@ -202,7 +198,6 @@ function buildPostLogoutRedirectUri(origin: string): string | null {
 interface SetupRequestBody {
   origin?: string;
   issuerUrl?: string;
-  locales?: string[];
   oauthOnly?: boolean;
   /**
    * Allow the clients Stalwart's `full` scope. Off by
@@ -416,12 +411,6 @@ export const POST = noStore(async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const localeList = Array.isArray(body.locales) && body.locales.length > 0
-      ? body.locales.filter(l => typeof l === 'string' && /^[a-z]{2,5}(-[A-Za-z0-9]+)*$/.test(l))
-      : Array.from(ALL_LOCALES);
-    if (localeList.length === 0) {
-      return NextResponse.json({ error: 'No valid locales supplied.' }, { status: 400 });
-    }
     const oauthOnly = body.oauthOnly === true;
     const fullAccess = body.fullAccess === true;
 
@@ -468,10 +457,10 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     // Each try of the admin's sign-in is a login at Stalwart from this
     // server's address, so wrong ones are limited per client.
-    let refundSignIn: BudgetRefund | null = null;
+    let signInAttempt: BudgetAttempt | null = null;
     if (creds.typedIn) {
-      refundSignIn = await reserveAdminSignInAttempt(ip);
-      if (!refundSignIn) {
+      signInAttempt = await reserveAdminSignInAttempt(ip);
+      if (!signInAttempt) {
         return NextResponse.json(
           { error: TOO_MANY_SIGN_INS, needsAdminCredential: true },
           { status: 429, headers: { 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) } },
@@ -479,9 +468,16 @@ export const POST = noStore(async function POST(request: NextRequest) {
       }
     }
 
-    const account = await getStalwartAccount(creds);
+    let account: JmapSessionAccount;
+    try {
+      account = await getStalwartAccount(creds);
+    } catch (error) {
+      await signInAttempt?.fail();
+      throw error;
+    }
     // Stalwart took the sign-in: only refused ones use up the budget.
-    if (account.ok) await refundSignIn?.();
+    if (account.ok) await signInAttempt?.refund();
+    else await signInAttempt?.fail();
     if (!account.ok) {
       if (adminSecret && (account.status === 401 || account.status === 403)) {
         return NextResponse.json({ error: CREDENTIAL_REFUSED, needsAdminCredential: true }, { status: 403 });
@@ -523,7 +519,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const existingIds = (queryEntry[1].ids as string[] | undefined) ?? [];
 
     const secret = randomBytes(32).toString('base64url');
-    const redirectUris = buildRedirectUris(origin, localeList);
+    const redirectUris = buildRedirectUris(origin);
     // Sign-out ends on the login page instead of Stalwart's "You have been
     // signed out" page. A post-logout redirect the admin set already keeps
     // working: an update replaces the client's whole list.
@@ -637,13 +633,11 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
     // Ask for the Stalwart scopes the client now allows, and none it doesn't.
     // An explicit scope list replaces the extra scopes, so they go there.
-    if (access.request.length > 0) {
-      const explicit = configManager.get<string>('oauthScopes', '');
-      if (explicit) {
-        updates.oauthScopes = withStalwartScopes(explicit, access.request);
-      } else {
-        updates.oauthExtraScopes = withStalwartScopes(configManager.get<string>('oauthExtraScopes', ''), access.request);
-      }
+    const explicit = configManager.get<string>('oauthScopes', '');
+    if (explicit) {
+      updates.oauthScopes = withStalwartScopes(explicit, access.request);
+    } else {
+      updates.oauthExtraScopes = withStalwartScopes(configManager.get<string>('oauthExtraScopes', ''), access.request);
     }
     try {
       await configManager.setAdminConfig(updates);
@@ -674,7 +668,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       clientId: CLIENT_ID,
       origin,
       issuer: issuerUrl,
-      redirectUriCount: localeList.length,
+      redirectUriCount: ALL_LOCALES.length,
       oauthOnly,
       mobileClient,
       stalwartScopes: access.request,
@@ -689,7 +683,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       clientId: CLIENT_ID,
       origin,
       issuer: issuerUrl,
-      locales: localeList.length,
+      locales: ALL_LOCALES.length,
       mobileClient,
       stalwartScopes: access.request,
     });
@@ -700,7 +694,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       clientId: CLIENT_ID,
       origin,
       issuerUrl,
-      redirectUriCount: localeList.length,
+      redirectUriCount: ALL_LOCALES.length,
       mobileClient,
       mobileClientId: MOBILE_CLIENT_ID,
       mobileRedirectUri: MOBILE_REDIRECT_URI,

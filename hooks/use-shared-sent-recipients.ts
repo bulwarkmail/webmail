@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { whenIdle } from '@/lib/when-idle';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useContactStore } from '@/stores/contact-store';
@@ -32,11 +33,6 @@ export function useSharedSentRecipients(client: IJMAPClient | null, mailboxes: M
         await loadSharedRecentRecipients?.(client, parseSharedSentFoldersKey(foldersKey));
       })();
     };
-    if (typeof window.requestIdleCallback === 'function') {
-      const handle = window.requestIdleCallback(run, { timeout: 5000 });
-      return () => window.cancelIdleCallback(handle);
-    }
-    const timer = window.setTimeout(run, 1000);
-    return () => window.clearTimeout(timer);
+    return whenIdle(run, { timeout: 5000, otherwise: 1000 });
   }, [client, enabled, foldersKey, sentMailboxId, loadRecentRecipients, loadSharedRecentRecipients]);
 }

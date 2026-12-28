@@ -7,6 +7,7 @@ import { dispatchApiCall } from '@/lib/plugin-sandbox/host-api';
 import {
   allKeywordBadges, checkKeywordBadges, rememberedKeywordBadgesOf, resetKeywordBadges, settleRememberedKeywordBadges, showRememberedKeywordBadgesOf,
 } from '@/lib/plugin-sandbox/keyword-badges';
+import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
 import { renderHooks } from '@/lib/plugin-hooks';
 import { PluginRowBadges } from '../plugin-row-badges';
 import { useAccountStore } from '@/stores/account-store';
@@ -71,6 +72,20 @@ describe('keyword badges', () => {
     expect(() => checkKeywordBadges(Array.from({ length: 21 }, (_, i) => ({ keyword: `$k${i}`, label: 'x' })))).toThrow(/at most/);
     const [b] = checkKeywordBadges([{ keyword: '$a', label: 'A\u0007B', tone: 'red', color: '#f00', icon: '<svg/>', title: 't' }]);
     expect(b).toEqual({ keyword: '$a', label: 'A B', tone: 'neutral', title: 't' });
+  });
+
+  it('drops badges first given long after the start once the plugin stops', async () => {
+    const p = plugin('einv');
+    setKnownPlugins([p]);
+    try {
+      activate(p);
+      await dispatchApiCall(p, 'ui.setKeywordBadges', [BADGES]);
+      expect(allKeywordBadges()).toHaveLength(2);
+      deregisterActive('einv');
+      expect(allKeywordBadges()).toHaveLength(0);
+    } finally {
+      setKnownPlugins([]);
+    }
   });
 
   it('draws the last load\'s badges before the plugin runs, and drops them when it doesn\'t start', async () => {

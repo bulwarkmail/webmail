@@ -24,8 +24,8 @@ import type {
   TransportBooking,
   TransportLeg,
 } from './types';
+import { dayNumber } from './validate';
 
-const DAY = 86_400_000;
 const UID_DOMAIN = 'structured.bulwark';
 
 // ---------------------------------------------------------------------------
@@ -217,16 +217,11 @@ function spanBetween(start: Instant, end: Instant): number | null {
   return ms >= 0 ? ms : null;
 }
 
-function dayNumber(date: string): number | null {
-  const ms = Date.parse(`${date}T00:00:00Z`);
-  return Number.isFinite(ms) ? Math.round(ms / DAY) : null;
-}
-
 /** An all-day span from `first` to `last`, both days included. */
 function allDaySpan(first: string, last: string): { start: string; duration: string } | null {
   const a = dayNumber(first);
   const b = dayNumber(last);
-  if (a === null || b === null || b < a) return null;
+  if (a === undefined || b === undefined || b < a) return null;
   return { start: `${first}T00:00:00`, duration: `P${b - a + 1}D` };
 }
 
@@ -376,11 +371,13 @@ export interface BookingEventOptions {
   /** Translated description lines; English by default. */
   labels?: Partial<BookingEventLabels>;
   /**
-   * Uids that two or more cards of the same mail produce (sharedCardUids).
-   * One uid holds one event, so slots with these uids offer nothing, like
-   * transport legs of one card that share a uid.
+   * How many live cards of the same mail produce each uid (`liveCardUidCounts`).
+   * Two or more live cards sharing a uid offer nothing (neither adding nor
+   * removing), like transport legs of one card that share a uid. With one live
+   * card, that card keeps its slot and cancelled cards with the same uid are
+   * blanked so a reschedule mail still offers Update.
    */
-  sharedUids?: ReadonlySet<string>;
+  liveCardUids?: ReadonlyMap<string, number>;
 }
 
 /** One event the booking wants in the calendar, or, for a cancelled leg, one it wants gone. */
@@ -456,10 +453,15 @@ function legEvent(booking: TransportBooking, leg: TransportLeg, uid: string, tai
 
 function slotsOf(booking: Booking, options: BookingEventOptions): BookingEventSlot[] {
   const slots = slotsFor(booking, options);
-  const { sharedUids } = options;
-  if (!sharedUids || sharedUids.size === 0) return slots;
-  // Another card of the mail has the same uid: neither can have its own event, so offer nothing for them.
-  return slots.map((slot) => (sharedUids.has(slot.uid) ? { uid: slot.uid, cancelled: false, event: null } : slot));
+  const { liveCardUids } = options;
+  if (!liveCardUids || liveCardUids.size === 0) return slots;
+  return slots.map((slot) => {
+    const live = liveCardUids.get(slot.uid) ?? 0;
+    if (live >= 2 || (live === 1 && slot.cancelled)) {
+      return { uid: slot.uid, cancelled: false, event: null };
+    }
+    return slot;
+  });
 }
 
 function slotsFor(booking: Booking, options: BookingEventOptions): BookingEventSlot[] {
@@ -582,36 +584,28 @@ export function bookingEventSlots(card: StructuredCard, options: BookingEventOpt
 }
 
 /**
- * The uids that two or more cards of one mail produce: the same order and
- * name on different days (a two-day festival ticket) gives each day the same
- * uid, since with a reference the date is not part of it. One uid holds one
- * event, so pass the result as `sharedUids` and those slots offer nothing.
- * Only the cards of one mail count: a later mail that lists one of the days
- * must still find its event.
+ * Counts how many live cards of one mail produce each uid.
+ * - Two or more live cards with the same uid (a two-day festival ticket under
+ *   one order and name) cannot each have an event: pass the map as
+ *   `liveCardUids` so those slots offer nothing.
+ * - One live card with the same uid as a cancelled card (a reschedule mail
+ *   listing the cancelled old date and confirmed new date) keeps its event and
+ *   blanks the cancelled card so the mail still offers Update.
+ * Only the cards of one mail count: a later mail that lists one day still
+ * finds its event.
  */
-export function sharedCardUids(cards: readonly StructuredCard[], senderDomain: string): Set<string> {
-  const seen = new Set<string>();
-  const shared = new Set<string>();
+export function liveCardUidCounts(cards: readonly StructuredCard[], senderDomain: string): Map<string, number> {
+  const counts = new Map<string, number>();
   for (const card of cards) {
-    for (const uid of new Set(bookingEventSlots(card, { senderDomain }).map((slot) => slot.uid))) {
-      if (seen.has(uid)) shared.add(uid);
-      else seen.add(uid);
-    }
+    const uids = new Set(
+      bookingEventSlots(card, { senderDomain })
+        .filter((slot) => !slot.cancelled && slot.event !== null)
+        .map((slot) => slot.uid),
+    );
+    for (const uid of uids) counts.set(uid, (counts.get(uid) ?? 0) + 1);
   }
-  return shared;
+  return counts;
 }
-
-/**
- * The events to add for a booking: one per live leg, or one for the stay,
- * car, event or table. Cancelled legs give none. No calendarIds (the caller
- * picks the calendar), no participants, never scheduling messages.
- */
-export function bookingToEvents(booking: Booking, options: BookingEventOptions): Partial<CalendarEvent>[] {
-  return slotsOf(booking, options)
-    .filter((slot) => !slot.cancelled && slot.event)
-    .map((slot) => slot.event as Partial<CalendarEvent>);
-}
-
 // ---------------------------------------------------------------------------
 // comparing with what the calendar holds
 

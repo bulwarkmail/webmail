@@ -24,6 +24,12 @@ vi.mock('@/hooks/use-device-policy', async (load) => ({
     noPrint: noExport.noPrint,
   }),
 }));
+// Remote content held back until the server's settings are known, or by them.
+const heldBack = vi.hoisted(() => ({ value: false }));
+vi.mock('@/hooks/use-third-party-mode', async (load) => ({
+  ...await load<typeof import('@/hooks/use-third-party-mode')>(),
+  useRemoteContentHeldBack: () => heldBack.value,
+}));
 vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ activeTour: null, startTour: vi.fn(), endTour: vi.fn(), registerStep: vi.fn() }),
 }));
@@ -99,6 +105,7 @@ afterEach(() => {
   noExport.value = false;
   noExport.noPrint = false;
   noExport.exportOnlyFor = null;
+  heldBack.value = false;
   useSettingsStore.setState({ mailViewMode: 'html' });
   act(() => { window.dispatchEvent(new Event('afterprint')); });
   delete (HTMLElement.prototype as unknown as { checkVisibility?: unknown }).checkVisibility;
@@ -124,6 +131,19 @@ describe('printing the whole conversation from Mountain View', () => {
     );
     return { ...view, onMarkConversationEmailRead };
   }
+
+  // The open message being plain text says nothing about the others' pictures.
+  it('keeps the others\' pictures held back when the open message is plain text', async () => {
+    heldBack.value = true;
+    useSettingsStore.setState({ externalContentPolicy: 'allow' });
+    const older = mail(1, 'First body', { htmlBody: [{ partId: '1', type: 'text/html' }] as Email['htmlBody'], textBody: [], bodyValues: { '1': { value: '<p>x</p><img src="https://t.example/p.gif">', isTruncated: false } } });
+    renderConversation(vi.fn().mockResolvedValue([newest(), older]));
+    const { popup, html } = capturePopup();
+    fireEvent.click(screen.getByRole('button', { name: 'print_all' }));
+    await waitFor(() => expect(popup.print).toHaveBeenCalledTimes(1));
+    expect(html()).toContain("img-src data: blob:;");
+    useSettingsStore.setState({ externalContentPolicy: 'ask' });
+  });
 
   it('prints all bodies once in conversation order, including a folded message', async () => {
     const getThreadEmails = vi.fn().mockResolvedValue([newest(), mail(1, 'First body')]);
@@ -276,14 +296,17 @@ describe('viewing the source of one conversation message (#1833)', () => {
       fireEvent.click(within(card).getByRole('button', { name: 'more_actions' }));
       fireEvent.click(screen.getByText('view_source'));
       expect(await screen.findByTestId('email-source')).toHaveTextContent('First body');
+      // In that message's place alone, with no dialog.
+      expect(card).toContainElement(screen.getByTestId('email-source'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(fetchBlob).toHaveBeenCalledExactlyOnceWith('b1', 'message.eml', 'message/rfc822', 'shared-owner');
       expect(activeFetch).not.toHaveBeenCalled();
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'export_email' }));
+      fireEvent.click(within(card).getByRole('button', { name: 'export_email' }));
       await waitFor(() => expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(
         'b1', expect.stringMatching(/\.eml$/), 'message/rfc822', 'shared-owner', { kind: 'export' },
       ));
-      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByTestId('email-source')).not.toBeInTheDocument();
       expect(card).toBeInTheDocument();
     } finally {
       useAuthStore.setState({ client: oldClient });

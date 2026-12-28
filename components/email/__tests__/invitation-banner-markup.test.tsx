@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
+import { makeEmail } from './helpers/invitation-mocks';
 import type { Email } from '@/lib/jmap/types';
 
 // Dates in the markup are formatted in the machine's zone and, for "today"
@@ -24,144 +25,9 @@ afterAll(() => {
 // and a file that can't be read. Pinned so it stays as it is when the code
 // that draws it moves.
 
-const mocks = vi.hoisted(() => {
-  const pushMock = vi.fn();
-  const clientMock = {
-    parseCalendarEvents: vi.fn(),
-    getAccountId: vi.fn(() => 'mail-account'),
-    getCalendarsAccountId: vi.fn(() => 'calendar-account'),
-    getCalendarEvent: vi.fn(),
-    queryCalendarEvents: vi.fn(async (): Promise<unknown[]> => []),
-    // Who owns a shared or group account (Principal/get).
-    getAccountOwners: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, id === 'team'
-      ? { id, type: 'group', name: 'team@example.com', email: 'team@example.com' }
-      : { id, type: 'individual', name: id + '@example.com', email: id + '@example.com' }]))),
-  };
+const mocks = await vi.hoisted(async () => (await import('./helpers/invitation-mocks')).invitationMocks());
 
-  const sourceClientMock = {
-    parseCalendarEvents: vi.fn(),
-    fetchBlob: vi.fn(),
-    getAccountId: vi.fn(() => 'source-mail-account'),
-    getCalendarsAccountId: vi.fn(() => 'source-calendar-account'),
-  };
-
-  const authState = {
-    client: clientMock,
-    primaryIdentity: { email: 'user@example.com' },
-    identities: [{ email: 'user@example.com' }] as Array<{ email: string }>,
-    getClientForAccount: vi.fn((id: string) => (id === 'login-b' ? sourceClientMock : undefined)),
-  };
-
-  const emailState = {
-    viewingAccountId: null as string | null,
-    selectedMailbox: 'inbox',
-    mailboxes: [] as Array<Record<string, unknown>>,
-    accountMailboxes: {} as Record<string, Array<Record<string, unknown>>>,
-  };
-
-  const settingsState = {
-    calendarInvitationParsingEnabled: true,
-  };
-
-  const calendarState = {
-    calendars: [{ id: 'cal-1', name: 'Primary', color: '#2563eb', isDefault: true }],
-    supportsCalendar: true,
-    importEvents: vi.fn(),
-    rsvpEvent: vi.fn(),
-    updateEvent: vi.fn(),
-    deleteEvent: vi.fn(),
-    events: [] as Array<Record<string, unknown>>,
-    setSelectedDate: vi.fn(),
-  };
-
-  const useCalendarStoreMock = ((selector?: (state: typeof calendarState) => unknown) => (
-    typeof selector === 'function' ? selector(calendarState) : calendarState
-  )) as {
-    (selector?: (state: typeof calendarState) => unknown): unknown;
-    getState: () => typeof calendarState;
-    setState: (updater: Partial<typeof calendarState> | ((state: typeof calendarState) => Partial<typeof calendarState> | typeof calendarState)) => void;
-  };
-
-  useCalendarStoreMock.getState = () => calendarState;
-  useCalendarStoreMock.setState = (updater) => {
-    const nextState = typeof updater === 'function' ? updater(calendarState) : updater;
-    Object.assign(calendarState, nextState);
-  };
-
-  // The organisation's domains for the message's account (external-sender-chip).
-  const internalMail = { domains: [] as string[], askedFor: [] as Array<string | null | undefined> };
-
-  return {
-    pushMock,
-    clientMock,
-    sourceClientMock,
-    internalMail,
-    authState,
-    emailState,
-    settingsState,
-    calendarState,
-    useCalendarStoreMock,
-  };
-});
-
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, string>) => {
-    const strings: Record<string, string> = {
-      loading: 'Loading event details…',
-      title: 'Calendar Invitation',
-      organizer: 'Organized by {name}',
-      attendees: 'attendees',
-      add_to_calendar: 'Add to calendar',
-      added: 'Added to calendar',
-      rsvp_sent: 'Response sent',
-      already_in_calendar: 'Already in your calendar',
-      your_response: 'Your response: {status}',
-      response_accepted: 'Accepted',
-      response_needed: 'Needs response',
-      actor_response_info: '{name} responded {status}.',
-      actor_sent_info: 'Sent by {name}.',
-      actor_counter_info: '{name} proposed changes to this event.',
-      actor_refresh_info: '{name} asked for the latest event details.',
-      actor_declined_counter_info: '{name} declined the counter proposal.',
-      actor_note: 'Note: {comment}',
-      actor_unknown: 'Someone',
-      sender_mismatch_unverified_info: 'This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}, and the message could not be verified.',
-      attendee_mismatch_unverified_info: 'This response was sent from {sender}, while the attendee answering in the calendar data is {attendee}, and the message could not be verified.',
-      action_failed: 'Could not complete that calendar action.',
-      proposal_applied: 'Proposed changes applied.',
-      proposed_changes: 'Proposed changes',
-      change_title: 'Title',
-      change_time: 'Time',
-      change_location: 'Location',
-      change_description: 'Description',
-      change_empty: 'None',
-      change_from_to: '{before} -> {after}',
-      apply_proposal: 'Apply proposed changes',
-      review_proposal: 'Review proposal',
-      review_request: 'Review request',
-      view_in_calendar: 'View in calendar',
-      organizer_role: 'You organize this event',
-      accept: 'Accept',
-      maybe: 'Maybe',
-      decline: 'Decline',
-      select_calendar: 'Select calendar',
-      participant_limit: 'The server allows at most {max} participants per event.',
-      answered_accepted: 'You accepted on {date}.',
-    };
-
-    let message = strings[key] ?? key;
-    if (values) {
-      for (const [name, value] of Object.entries(values)) {
-        message = message.replace(`{${name}}`, String(value));
-      }
-    }
-    return message;
-  },
-  useLocale: () => 'en-US',
-  useFormatter: () => ({
-    dateTime: (date: Date) => date.toISOString(),
-  }),
-}));
+vi.mock('next-intl', async () => (await import('./helpers/invitation-mocks')).invitationTexts());
 
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ push: mocks.pushMock }),
@@ -171,12 +37,7 @@ vi.mock('@/stores/auth-store', () => ({
   useAuthStore: (selector: (state: typeof mocks.authState) => unknown) => selector(mocks.authState),
 }));
 
-vi.mock('@/components/email/external-sender-chip', () => ({
-  useInternalMailDomains: (accountId?: string | null) => {
-    mocks.internalMail.askedFor.push(accountId);
-    return mocks.internalMail.domains;
-  },
-}));
+vi.mock('@/components/email/external-sender-chip', () => ({ useInternalMailDomains: () => [] }));
 
 vi.mock('@/stores/email-store', () => ({
   useEmailStore: (selector: (state: typeof mocks.emailState) => unknown) => selector(mocks.emailState),
@@ -189,28 +50,6 @@ vi.mock('@/stores/settings-store', () => ({
 vi.mock('@/stores/calendar-store', () => ({
   useCalendarStore: mocks.useCalendarStoreMock,
 }));
-
-function makeEmail(overrides: Partial<Email> = {}): Email {
-  return {
-    id: 'email-1',
-    threadId: 'thread-1',
-    mailboxIds: { inbox: true },
-    keywords: {},
-    size: 512,
-    receivedAt: '2026-03-16T10:00:00Z',
-    hasAttachment: true,
-    attachments: [
-      {
-        partId: '1',
-        blobId: 'blob-1',
-        size: 256,
-        type: 'text/calendar; method=REQUEST',
-        name: 'invite.ics',
-      },
-    ],
-    ...overrides,
-  };
-}
 
 
 /** The markup without the icons' paths. */

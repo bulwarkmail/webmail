@@ -18,6 +18,7 @@
 // when the store is down every function rejects with StoreUnavailableError
 // and the step-up is refused.
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { getStore, isSharedMode } from '@/lib/shared-store';
 
@@ -34,11 +35,7 @@ interface Entry {
   dayStart: number;
 }
 
-function store(): Map<string, Entry> {
-  const g = globalThis as typeof globalThis & { [STORE_KEY]?: Map<string, Entry> };
-  if (!g[STORE_KEY]) g[STORE_KEY] = new Map();
-  return g[STORE_KEY];
-}
+const store = () => processState<Map<string, Entry>>(STORE_KEY, () => new Map());
 
 /** The limiter key for an account: its server and login name. */
 export function pairAttemptKey(serverUrl: string, accountName: string): string {
@@ -72,23 +69,6 @@ function sharedLimits(key: string) {
 
 // ─── API ───────────────────────────────────────────────────────────────────
 
-export async function isPairStepUpLocked(key: string, now = Date.now()): Promise<boolean> {
-  if (isSharedMode()) {
-    const limits = sharedLimits(key);
-    const counts = await Promise.all(limits.map((limit) => getStore().counters.get(limit.key, now)));
-    return limits.some((limit, i) => (counts[i]?.count ?? 0) >= limit.max);
-  }
-  return isLockedLocal(key, now);
-}
-
-export async function recordPairStepUpFailure(key: string, now = Date.now()): Promise<void> {
-  if (isSharedMode()) {
-    await getStore().counters.reserve(sharedLimits(key).map((limit) => ({ ...limit, max: Infinity })), now);
-    return;
-  }
-  recordFailureLocal(key, now);
-}
-
 function isLockedLocal(key: string, now: number): boolean {
   const entry = live(key, now);
   return !!entry && (entry.failures >= MAX_FAILURES || entry.daily >= MAX_DAILY_FAILURES);
@@ -108,22 +88,15 @@ function recordFailureLocal(key: string, now: number): void {
   }
 }
 
-/**
- * Start a step-up: false when the account is locked out, otherwise the
- * attempt is counted as a failure until {@link settlePairStepUp} says better.
- */
-export async function beginPairStepUp(key: string, now = Date.now()): Promise<boolean> {
-  return (await reservePairStepUp(key, now)) !== null;
-}
-
 /** A counted step-up attempt: which windows it was counted in (shared store). */
 export interface PairStepUpTicket {
   resetAts?: number[];
 }
 
 /**
- * {@link beginPairStepUp}, returning the attempt (null when locked out), so
- * {@link settlePairStepUp} gives it back only to the windows it was counted in.
+ * Start a step-up: null when the account is locked out, otherwise the attempt,
+ * counted as a failure until {@link settlePairStepUp} says better and gives it
+ * back only to the windows it was counted in.
  */
 export async function reservePairStepUp(key: string, now = Date.now()): Promise<PairStepUpTicket | null> {
   if (isSharedMode()) {
@@ -140,7 +113,7 @@ export async function reservePairStepUp(key: string, now = Date.now()): Promise<
 }
 
 /**
- * Finish a step-up begun with {@link beginPairStepUp}: a success clears the
+ * Finish a step-up begun with {@link reservePairStepUp}: a success clears the
  * count, a wrong credential keeps its failure, anything else (the server was
  * unreachable, pairing is unavailable) gives the attempt back.
  */

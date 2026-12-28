@@ -15,7 +15,7 @@ import { useRouter } from '@/i18n/navigation';
 
 import { useCalendarStore } from '@/stores/calendar-store';
 
-import type { Email } from '@/lib/jmap/types';
+import type { CalendarEvent, Email } from '@/lib/jmap/types';
 import {
   getInvitationActorSummary,
   getInvitationTrustAssessment,
@@ -41,11 +41,20 @@ import { buildRecurrenceSummary } from '@/components/calendar/recurrence-editor'
 import { emailKeyFor } from '@/lib/thread-utils';
 import { getActorMessage, getBannerInfo, getBannerTitle, getParticipationLabel, getTrustMessage, getViewActionLabel } from './invitation-banner-labels';
 import { ReaderNotice } from './reader-banners';
+import { onNotTold } from '@/lib/jmap/not-told';
 import { loadOwnInvitationCopy, loadSharedInvitationCopy } from './invitation-copies';
 import { renderInvitationActions, renderInvitationDetails, renderInvitationError, renderInvitationLoading } from './invitation-banner-parts';
 import { buildInvitationChangeItems, buildProposalPatch, cancellationTargets, counterTarget } from './invitation-proposal';
 import { useInvitationAccounts } from "./use-invitation-accounts";
 import { useInvitationState } from "./use-invitation-state";
+import { useStoredVersion } from './use-stored-version';
+import { useInvitationUpdate } from "./use-invitation-update";
+import { useGuestAnswer } from './use-guest-answer';
+import { answerLines, takeOverGuestAnswer } from '@/lib/guest-answer';
+import { applyInvitationUpdate, copyOf, isMailGone } from '@/lib/invitation-update';
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 
 interface CalendarInvitationBannerProps {
   email: Email;
@@ -65,6 +74,7 @@ export function CalendarInvitationBanner({ email, onForward }: CalendarInvitatio
 function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerProps) {
   const shownName = useCollectionNames();
   const t = useTranslations('email_viewer.calendar_invitation');
+  const tUpdate = useTranslations('invitation_update');
   const tEvent = useTranslations('ux_pim_event');
   const tCalendar = useTranslations('calendar');
   const tSeries = useTranslations('ux_p2_pim_calx');
@@ -82,27 +92,15 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   } = useInvitationAccounts({ email });
 
   const {
-    supportsCalendar, calendars, state, setState, parsedEvent, rsvpStatus, setRsvpStatus, answeredAt, setAnsweredAt,
+    supportsCalendar, calendars, state, setState, isLookingUp, parsedEvent, rsvpStatus, setRsvpStatus, answeredAt, setAnsweredAt,
     actionNotice, setActionNotice, replierAdded, setReplierAdded, actionError, setActionError, isProcessing,
     setIsProcessing, showCalendarPicker, setShowCalendarPicker, pickerPosition, setPickerPosition, pickerTriggerRef,
     selectedCalendarId, isCollapsed, setIsCollapsed, parseError, cancelRemoval, setCancelRemoval, cancelTargets,
-    setCancelTargets, seriesMaster, attachment, method, isCancellation,
+    setCancelTargets, seriesMaster, setSeriesMaster, attachment, method, isCancellation,
   } = useInvitationState({
     email, activeLocalAccountId, allCalendars, blobAccountId, calendarInvitationParsingEnabled, client,
     loadSharedCopyRef, otherLogin, parseClient, sharedMailAccount, storeSupportsCalendar,
   });
-
-  if (!attachment || !calendarInvitationParsingEnabled) return null;
-
-  const summary = parsedEvent ? formatEventSummary(parsedEvent) : null;
-  const isResponseOnly = method === 'reply' || method === 'refresh' || method === 'counter' || method === 'declinecounter';
-  const showDetails = !isCollapsed;
-  const allowsRsvp = method === 'request';
-  const allowsImport = method === 'request' || method === 'publish' || method === 'add' || method === 'unknown';
-
-  const loadSharedCopy = (uid: string) => loadSharedInvitationCopy(client, sharedMailAccount, uid);
-  loadSharedCopyRef.current = loadSharedCopy;
-  const loadOwnCopy = (uid: string) => loadOwnInvitationCopy(client, uid);
 
   // The copy in the account the message belongs to. For the user's own
   // mailbox that is their own calendar: a calendar shared with them by
@@ -111,17 +109,64 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   // whichever address it picks; the duplicate attendees and wrong senders of
   // #634). None for a message of another login: the store's copy with that
   // uid is the active login's.
-  const storedCopy = parsedEvent?.uid && !otherLogin
-    ? storeEvents.find((e) => e.uid === parsedEvent.uid && (sharedMailAccount ? e.accountId === sharedMailAccount : !e.isShared))
-    : null;
-  const existingEvent = seriesMaster ?? storedCopy;
+  const storedCopies = parsedEvent?.uid && !otherLogin
+    ? storeEvents.filter((e) => e.uid === parsedEvent.uid && (sharedMailAccount ? e.accountId === sharedMailAccount : !e.isShared))
+    : [];
+  // Where single days of a series are kept on their own, the day this is about.
+  const takesUpdates = !!client?.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  const storedCopy = parsedEvent && takesUpdates
+    ? copyOf(storedCopies, parsedEvent)
+    : storedCopies[0] ?? null;
+  // The day an invitation to one day of a series is about, and the event itself
+  // where the calendar lists only days of it. Undefined until it is known.
+  const { storedVersion, noSuchDay } = useStoredVersion(
+    client, storedCopies, method === 'request' && (parsedEvent?.recurrenceId || takesUpdates) ? parsedEvent : null,
+  );
+  const existingEvent = seriesMaster ?? storedVersion ?? storedCopy;
+  const { update, markTaken, checkAgain } = useInvitationUpdate({
+    client,
+    blobId: attachment?.blobId,
+    stored: method === 'request' && !sharedMailAccount ? existingEvent : null,
+  });
+  // A guest's answer to an event of the user's own.
+  const { answer: guestAnswer, setReport: setAnswerReport, checkAgain: checkAnswerAgain } = useGuestAnswer(
+    client, method === 'reply' && !sharedMailAccount && !otherLogin ? attachment?.blobId : undefined,
+  );
+  const isNewer = update === 'newer';
+  const allowsImport = method === 'request' || method === 'publish' || method === 'add' || method === 'unknown';
+  // Until it is known what the message is to the calendar, an answer could go
+  // to the old version or to another day.
+  const isChecking = (isLookingUp && allowsImport) || update === 'checking' || guestAnswer === 'checking' || (method === 'request' && !!parsedEvent && storedVersion === undefined);
+  // The calendar has an older version, or only other days of the series. One
+  // more day can't go next to those: the server shows one day of a series at
+  // most when the series isn't there.
+  const otherDayOnly = update === 'otherDays' && !!parsedEvent?.recurrenceId;
+  const takesOver = isNewer || (update === 'otherDays' && !otherDayOnly);
+  // The series is in the calendar without this day, and the message doesn't
+  // bring it back. After a check that failed it might: then an answer asks again.
+  const isDayGone = noSuchDay && !takesOver && !isChecking && update !== 'failed';
+  const { dialogProps: updateDialogProps, confirm: confirmUpdate } = useConfirmDialog();
+
+  if (!attachment || !calendarInvitationParsingEnabled) return null;
+
+  const summary = parsedEvent ? formatEventSummary(parsedEvent) : null;
+  const isResponseOnly = method === 'reply' || method === 'refresh' || method === 'counter' || method === 'declinecounter';
+  const showDetails = !isCollapsed;
+  const allowsRsvp = method === 'request';
+
+  const loadSharedCopy = (uid: string) => loadSharedInvitationCopy(client, sharedMailAccount, uid);
+  loadSharedCopyRef.current = loadSharedCopy;
+  const loadOwnCopy = () => loadOwnInvitationCopy(client, parsedEvent ?? {});
+
   const isSeries = isSeriesInvitation(parsedEvent);
   const seriesRule = isSeries && parsedEvent?.recurrenceRules?.[0]
     ? buildRecurrenceSummary(parsedEvent.recurrenceRules[0], tCalendar, locale)
     : null;
 
-  const currentUserParticipant = existingEvent
-    ? findParticipantByEmails(existingEvent, actingEmails)
+  // The answer to one day is that day's own: the series' says nothing about it.
+  const answeredCopy = parsedEvent?.recurrenceId && method === 'request' ? storedVersion ?? null : existingEvent;
+  const currentUserParticipant = answeredCopy
+    ? findParticipantByEmails(answeredCopy, actingEmails)
     : null;
 
   const fallbackParsedParticipant = !currentUserParticipant && parsedEvent
@@ -151,7 +196,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     ? invitationAnsweredAt(
       rsvpStatus ? answeredAt : null,
       myParticipant.participant,
-      currentUserParticipant ? existingEvent?.updated : null,
+      currentUserParticipant ? answeredCopy?.updated : null,
     )
     : null;
   const answeredKey = myParticipant && supportsCalendar ? invitationAnsweredKey(method, currentRsvp, !!answeredDate) : null;
@@ -164,7 +209,12 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     : null;
   // A message of another login: what the invitation is, as usual; the actions
   // row says why there are none.
-  const bannerInfo = answeredInfo ?? getBannerInfo(t, method, userIsOrganizer, supportsCalendar || otherLogin);
+  const answerReport = guestAnswer && typeof guestAnswer === 'object' ? guestAnswer : null;
+  const saysMoreOnAnswer = guestAnswer === 'checking' || guestAnswer === 'failed' || guestAnswer === 'gone'
+    || (!!answerReport && answerLines(answerReport).some(({ text }) => text));
+  const bannerInfo = saysMoreOnAnswer ? null : isDayGone ? tUpdate('day_gone') : isNewer ? tUpdate('newer_info')
+    : update === 'otherDays' ? tUpdate(otherDayOnly ? 'other_day_info' : 'other_days_info')
+      : answeredInfo ?? getBannerInfo(t, method, userIsOrganizer, supportsCalendar || otherLogin, !!client?.hasAccountCapability('urn:stalwart:jmap'));
   // "You declined Nov 3": the weeks answered no on their own, by their date.
   const declinedOccurrences = seriesMaster && method === 'request' && !rsvpStatus
     ? seriesAnswers(seriesMaster, actingEmails).declined
@@ -183,7 +233,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const trustAssessment = parsedEvent && !userIsSender ? getInvitationTrustAssessment(parsedEvent, email, method, identityEmails, internalMailDomains) : null;
   const trustMessage = trustAssessment ? getTrustMessage(t, trustAssessment) : null;
   const participationLabel = getParticipationLabel(t, currentRsvp);
-  const actorSummary = parsedEvent ? getInvitationActorSummary(parsedEvent, method) : null;
+  const actorSummary = parsedEvent ? getInvitationActorSummary(parsedEvent, method, senderAddress) : null;
   const actorName = actorSummary?.name || actorSummary?.email || t('actor_unknown');
   const actorStatus = getParticipationLabel(t, actorSummary?.participationStatus ?? null);
   // "Sent by Ben" two lines under "Organized by Ben" says nothing new (pim-p3-17).
@@ -197,8 +247,23 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   // For REQUEST method, allow RSVP even if we can't find the user in participants:
   // the email was sent TO the user, so they are an attendee. handleRsvp handles
   // the import-then-find-participant flow for this case.
+  // Answering takes over what the message brings first, so it needs what that
+  // needs: the answer would go to the old version, or to another day.
+  const canUpdate = takesOver && trustAssessment?.level !== 'warning';
+  const guestName = answerReport?.guest?.name || answerReport?.guest?.email || actorName;
+  const guestAnswers = answerReport ? answerLines(answerReport).map(({ answer, text }) => {
+    const said = getActorMessage(t, 'reply', guestName, getParticipationLabel(t, answer.status));
+    return {
+      said: answer.recurrenceId ? `${occurrenceDate(answer.recurrenceId)}: ${said}` : said,
+      comment: answer.comment,
+      // The warning about the sender names both addresses already.
+      text: text && !(text === 'answer_not_from_guest' && trustMessage) ? tUpdate(text, { name: guestName }) : null,
+    };
+  }) : [];
+  const canTakeAnswer = !!answerReport?.answers.some((answer) => answer.outcome === 'newer') && trustAssessment?.level !== 'warning';
   const canRespond = supportsCalendar && allowsRsvp && !isResponseOnly && !userIsOrganizer
-    && (Boolean(myParticipant) || method === 'request');
+    && (Boolean(myParticipant) || method === 'request')
+    && (!takesOver || canUpdate) && !otherDayOnly && !isDayGone;
   // A counter proposal applies to the occurrence it names, or to the meeting itself.
   const proposalTarget = method === 'counter' && parsedEvent ? counterTarget(storeEvents, parsedEvent) : existingEvent;
   const proposalPatch = proposalTarget && parsedEvent ? buildProposalPatch(proposalTarget, parsedEvent) : null;
@@ -251,6 +316,62 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     return hydratedEvent;
   };
 
+  /**
+   * Puts the organizer's version over the copy in the calendar. When nothing
+   * confirms the sender the user is asked first: the message may change the
+   * event, and only they can know whether it is the organizer's. Null when
+   * they don't want it.
+   */
+  const takeOver = async (): Promise<CalendarEvent | null> => {
+    if (!client || !parsedEvent?.uid) return null;
+    if (trustAssessment?.level !== 'trusted' && !(await confirmUpdate({
+      title: tUpdate('newer_confirm_title'),
+      message: tUpdate('newer_confirm'),
+      confirmText: tUpdate('update_event'),
+    }))) return null;
+    setIsProcessing(true);
+    const taken = await applyInvitationUpdate(client, attachment.blobId, parsedEvent, activeLocalAccountId, update === 'otherDays');
+    if (isSeries) setSeriesMaster(taken);
+    setRsvpStatus(null);
+    markTaken();
+    return taken;
+  };
+
+  const handleUpdate = async () => {
+    if (isProcessing) return;
+    setActionNotice(null);
+    setActionError(null);
+    try {
+      if (await takeOver()) setActionNotice(tCalendar('notifications.event_updated'));
+    } catch (err) {
+      console.error('[CalendarInvitation] update failed:', err);
+      setActionError(isMailGone(err) ? tUpdate('mail_gone') : describeError(err, t('action_failed')));
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  /** Writes the guest's answer into the event; asked first when nothing confirms that it is theirs. */
+  const handleTakeAnswer = async () => {
+    if (!client || !parsedEvent || isProcessing) return;
+    setActionNotice(null);
+    setActionError(null);
+    try {
+      if (trustAssessment?.level !== 'trusted' && !(await confirmUpdate({
+        title: tUpdate('newer_confirm_title'),
+        message: tUpdate('answer_confirm'),
+        confirmText: tUpdate('update_event'),
+      }))) return;
+      setIsProcessing(true);
+      setAnswerReport(await takeOverGuestAnswer(client, attachment.blobId, parsedEvent, activeLocalAccountId));
+    } catch (err) {
+      console.error('[CalendarInvitation] taking an answer over failed:', err);
+      setActionError(isMailGone(err) ? tUpdate('mail_gone') : describeError(err, t('action_failed')));
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const handleRsvp = async (status: 'accepted' | 'tentative' | 'declined') => {
     if (!client || !parsedEvent || isProcessing) return;
     // An invitation of a shared or group mailbox goes into that account's calendar.
@@ -259,31 +380,46 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       : selectedCalendarId || calendars.find((c) => c.isDefault)?.id || calendars[0]?.id;
     setActionNotice(null);
     setActionError(null);
-    setIsProcessing(true);
+    // Nobody heard of an answer when the server says so (the meeting is over, say).
+    let sent = true;
+    const stopListening = onNotTold(() => { sent = false; });
     try {
+      if (update === 'failed' || update === 'gone') {
+        setIsProcessing(true);
+        const outcome = await checkAgain();
+        // Another version after all: the banner shows it now, before it is answered.
+        if (outcome === 'newer' || outcome === 'otherDays') return;
+        if (outcome === 'failed') { setActionError(t('action_failed')); return; }
+        if (outcome === 'gone') { setActionError(tUpdate('mail_gone')); return; }
+        if (noSuchDay) return;
+      }
+      const taken = takesOver ? await takeOver() : null;
+      if (takesOver && !taken) return;
+      const stored = taken ?? existingEvent;
+      setIsProcessing(true);
       const outcome = await answerInvitation({
         client,
         store: { rsvpEvent, updateEvent, importEvents, events: () => useCalendarStore.getState().events },
         parsedEvent,
-        existingEvent,
-        myParticipant,
+        existingEvent: stored,
+        myParticipant: (taken && findParticipantByEmails(taken, actingEmails)) ?? myParticipant,
         actingEmails,
         calendarId: calId,
         sharedMailAccount,
         answerOptions,
         // Not listed (a forwarded invitation): join with the address it came to.
         joinAs: otherLogin ? undefined : joinAddress(email, [primaryIdentity, ...ownIdentities].filter((i) => i != null)),
-        resolveExisting: () => (existingEvent
+        resolveExisting: () => (taken ? Promise.resolve(taken) : existingEvent
           ? resolveExistingEventForRsvp()
           : parsedEvent.uid ? loadSharedCopy(parsedEvent.uid) : Promise.resolve(null)),
         // The copy just added, when the calendar hasn't loaded its dates.
-        findImported: (uid) => (sharedMailAccount ? loadSharedCopy(uid) : loadOwnCopy(uid)),
+        findImported: (uid) => (sharedMailAccount ? loadSharedCopy(uid) : loadOwnCopy()),
       }, status);
       // 'stopped': a plugin stopped it and said why; keep the old answer.
       if (outcome === 'answered') {
         setRsvpStatus(status);
         setAnsweredAt(new Date());
-        setActionNotice(t('rsvp_sent'));
+        if (sent) setActionNotice(t('rsvp_sent'));
         setState('parsed');
       } else if (outcome === 'added') {
         setActionNotice(t('added'));
@@ -293,14 +429,15 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       }
     } catch (err) {
       console.error('[CalendarInvitation] RSVP failed:', err);
-      setActionError(describeError(err, t('action_failed')));
+      setActionError(isMailGone(err) ? tUpdate('mail_gone') : describeError(err, t('action_failed')));
     } finally {
+      stopListening();
       setIsProcessing(false);
     }
   };
 
   const handleViewInCalendar = () => {
-    const target = existingEvent?.start ? existingEvent : parsedEvent;
+    const target = existingEvent?.start && !isDayGone ? existingEvent : parsedEvent;
     if (target?.start) {
       const parsedDate = getEventStartDate({
         start: target.start,
@@ -348,9 +485,20 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     hour12: timeFormat === '12h',
   });
 
-  const proposedChanges = method === 'counter' && proposalTarget && parsedEvent
-    ? buildInvitationChangeItems(t, proposalTarget, parsedEvent, formatSchedule)
-    : [];
+  // A newer version of one day of a series is compared with that day.
+  const updateTarget = isNewer && parsedEvent ? (parsedEvent.recurrenceId ? storedVersion ?? null : existingEvent) : null;
+  const proposedChanges = method === 'counter' && proposalTarget
+    ? buildInvitationChangeItems(t, tCalendar('form.meeting_link'), proposalTarget, proposalPatch, formatSchedule)
+    : updateTarget
+      ? buildInvitationChangeItems(t, tCalendar('form.meeting_link'), updateTarget, buildProposalPatch(updateTarget, parsedEvent, true), formatSchedule)
+      : [];
+  // An event that became a series, one with another rhythm, or a single one again.
+  if (updateTarget && !parsedEvent?.recurrenceId) {
+    const ruleOf = (event: Partial<CalendarEvent> | null) =>
+      (event?.recurrenceRules?.[0] ? buildRecurrenceSummary(event.recurrenceRules[0], tCalendar, locale) : null) ?? t('change_empty');
+    const [before, after] = [ruleOf(updateTarget), ruleOf(parsedEvent)];
+    if (before !== after) proposedChanges.push({ label: tCalendar('print.repeats'), before, after });
+  }
   const canApplyProposal = Boolean(
     client
     && proposalTarget?.id
@@ -431,9 +579,9 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   if (state === 'error') return renderInvitationError(t, parseError);
 
   const hasStatusPills = Boolean(
-    existingEvent
+    (existingEvent && !saysMoreOnAnswer && !isDayGone)
     || userIsOrganizer
-    || (participationLabel && myParticipant)
+    || (participationLabel && myParticipant && !saysMoreOnAnswer && !isDayGone)
     || userIsOptional
     || actionNotice
     || (parsedEvent?.status && parsedEvent.status !== 'confirmed')
@@ -443,7 +591,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   // them. Only for an answer that is theirs, checked like any reply.
   const replier = client && supportsCalendar && !sharedMailAccount && !otherLogin
     && trustAssessment?.level === 'trusted' && !existingEvent?.recurrenceId && !replierAdded
-    ? uninvitedReplier(existingEvent, parsedEvent, method, identityEmails)
+    ? uninvitedReplier(existingEvent, parsedEvent, method, identityEmails, senderAddress)
     : null;
 
   const handleAddReplier = async () => {
@@ -475,6 +623,9 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const showActionsRow = showDetails && (
     canForward
     || replier
+    || canUpdate
+    || canTakeAnswer
+    || guestAnswer === 'failed'
     || canRespond
     || (supportsCalendar && !existingEvent && allowsImport && !isResponseOnly && !isCancellation)
     || canApplyProposal
@@ -521,54 +672,55 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       )}
       <div className="space-y-2">
         {/* Title + collapse. Without a title the banner's own title is the line. */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
+        <div>
+          <div className="flex items-start justify-between gap-2">
             <h3 className={cn(
-              "text-sm font-semibold leading-snug break-words",
+              "min-w-0 flex-1 text-sm font-semibold leading-snug break-words",
               isCancellation ? "line-through text-muted-foreground" : "text-foreground",
             )}>
               {summary?.title || bannerTitle}
             </h3>
-            {/* What kind of message it is, folded away too. */}
-            {summary?.title && <div className="text-xs text-muted-foreground">{bannerTitle}</div>}
-          </div>
 
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* A reply or proposal carries the event's sequence too: it is no update (#1755). */}
-            {!isResponseOnly && parsedEvent?.sequence != null && parsedEvent.sequence > 0 && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[0.625rem] font-medium text-muted-foreground whitespace-nowrap">
-                {t('event_updated', { sequence: parsedEvent.sequence })}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsCollapsed((prev) => !prev);
-              }}
-              aria-expanded={!isCollapsed}
-              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors"
-            >
-              {isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-              {isCollapsed ? t('expand') : t('collapse')}
-            </button>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              {/* A reply or proposal carries the event's sequence too: it is no update (#1755). */}
+              {!isResponseOnly && !takesOver && parsedEvent?.sequence != null && parsedEvent.sequence > 0 && (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground whitespace-nowrap">
+                  {t('event_updated', { sequence: parsedEvent.sequence })}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsCollapsed((prev) => !prev);
+                }}
+                aria-expanded={!isCollapsed}
+                className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors"
+              >
+                {isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+                {isCollapsed ? t('expand') : t('collapse')}
+              </button>
+            </div>
           </div>
+          {/* What kind of message it is, folded away too. */}
+          {summary?.title && <div className="text-xs text-muted-foreground">{bannerTitle}</div>}
         </div>
 
         {renderInvitationDetails({
           actionError, actionNotice, actorMessage, actorSummary, bannerInfo, cancelNotice, cancellationOutdated,
-          currentRsvp, declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent,
-          participationLabel, proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries,
-          trustAssessment, trustMessage, userIsOptional, userIsOrganizer,
+          currentRsvp, declinedInfo, existingEvent: isDayGone ? null : existingEvent, formatSchedule, guestAnswer, guestAnswers, hasStatusPills, saysMoreOnAnswer, myParticipant: isDayGone ? null : myParticipant, parsedEvent,
+          participationLabel, proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, tUpdate,
+          trustAssessment, trustMessage, updateState: update, userIsOptional, userIsOrganizer,
         })}
         {renderInvitationActions({
-          allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp,
-          existingEvent, handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp,
+          allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, canUpdate: canUpdate || canTakeAnswer, checkAnswerAgain: guestAnswer === 'failed' ? checkAnswerAgain : null, isChecking,
+          currentRsvp: takesOver ? null : currentRsvp, handleUpdate: canTakeAnswer ? handleTakeAnswer : handleUpdate, existingEvent, handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp,
           handleViewInCalendar, isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin,
           parsedEvent, pickerPosition, pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker,
-          showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries,
+          showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries, tUpdate,
           viewActionLabel,
         })}
+        <ConfirmDialog {...updateDialogProps} />
       </div>
     </ReaderNotice>
   );

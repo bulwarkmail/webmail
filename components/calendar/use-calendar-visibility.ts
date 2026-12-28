@@ -47,9 +47,7 @@ export function useCalendarVisibility(
   const searchableEvents = useMemo(() => [...events, ...birthdayEvents], [events, birthdayEvents]);
   const searchResults = useCalendarEventSearch(searchQuery, client, searchableEvents);
 
-  const birthdayCalendarName = (() => {
-    try { return t('birthday_calendar'); } catch { return 'Birthdays'; }
-  })();
+  const birthdayCalendarName = t('birthday_calendar');
 
   // Each shared calendar in the viewer's local colour. Two accounts' default
   // calendars come in one blue: the second gets a colour of its own (pim-p2-3).

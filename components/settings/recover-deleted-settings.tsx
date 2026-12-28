@@ -198,8 +198,8 @@ export function RecoverDeletedSettings() {
                 </label>
                 <div className="ms-auto flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => void load()} disabled={restoring} aria-label={t("refresh")}>
-                    <RefreshCw className="h-4 w-4 sm:me-2" />
-                    <span className="hidden sm:inline">{t("refresh")}</span>
+                    <RefreshCw className="h-4 w-4 @lg:me-2" />
+                    <span className="hidden @lg:inline">{t("refresh")}</span>
                   </Button>
                   {/* Never `disabled`: the button keeps focus through a restore. */}
                   <Button
@@ -231,9 +231,9 @@ export function RecoverDeletedSettings() {
                         disabled={restoring}
                       />
                       <label htmlFor={checkboxId} className="min-w-0 flex-1 cursor-pointer">
-                        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
+                        <div className="flex flex-col gap-0.5 @lg:flex-row @lg:items-baseline @lg:gap-3">
                           <span className="truncate text-sm font-medium" title={item.fromEmail || undefined}>{sender}</span>
-                          {item.receivedAt && <span className="shrink-0 text-xs text-muted-foreground sm:ms-auto">{dateOf(item.receivedAt)}</span>}
+                          {item.receivedAt && <span className="shrink-0 text-xs text-muted-foreground @lg:ms-auto">{dateOf(item.receivedAt)}</span>}
                         </div>
                         <div className="truncate text-sm">{item.subject || t("no_subject")}</div>
                         <div className="text-xs text-muted-foreground">{t("deleted_on", { date: dateOf(item.archivedAt) })}</div>

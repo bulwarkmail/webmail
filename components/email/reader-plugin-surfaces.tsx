@@ -38,14 +38,12 @@ export function AttachmentPluginMenu({
   email,
   attachment,
   className,
-  iconClassName = "w-4 h-4",
 }: {
   emailId: string | undefined;
   /** The message, so the click names its account when it isn't the user's own (a team or shared mailbox). */
   email?: Parameters<typeof useMessageActionTarget>[0];
   attachment: AttachmentMenuTarget;
   className?: string;
-  iconClassName?: string;
 }) {
   const t = useTranslations("email_viewer");
   const actions = usePluginActions("attachment-menu", { mimeType: attachment.type });
@@ -73,7 +71,7 @@ export function AttachmentPluginMenu({
         data-attachment-plugin-menu=""
         onClick={(e) => openContextMenu(e, true)}
       >
-        <MoreVertical className={cn(iconClassName, "text-foreground")} />
+        <MoreVertical className="w-4 h-4 text-foreground" />
       </button>
       <ContextMenu ref={menuRef} isOpen={contextMenu.isOpen} position={contextMenu.position} onClose={closeContextMenu}>
         <PluginActions

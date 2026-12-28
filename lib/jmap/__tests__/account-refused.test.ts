@@ -1,20 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../client';
 import { AccountUnavailableError } from '../core/errors';
+import { SERVER, echo, json, problem, session } from './helpers/login-server';
 
 // Stalwart answers every request of an account deleted while signed in with a
 // 403 problem document. A burst of them got the user's address banned by
 // CrowdSec (#1539), so after the first one the client sends nothing more.
 
-const SERVER = 'https://mail.example.test';
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const problem = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/problem+json' } });
 const refused = () => problem({ type: 'about:blank', status: 403, title: 'Forbidden', detail: 'You do not have enough permissions to access this resource.' }, 403);
-const session = () => json({
-  apiUrl: `${SERVER}/jmap`, downloadUrl: `${SERVER}/d/{accountId}/{blobId}/{name}`, uploadUrl: `${SERVER}/u/{accountId}`, eventSourceUrl: '', username: 'alice',
-  capabilities: { 'urn:ietf:params:jmap:core': {} }, accounts: { a: { name: 'alice', isPersonal: true, accountCapabilities: {} } }, primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a' },
-});
-const echo = () => json({ methodResponses: [['Core/echo', { ping: 'pong' }, '0']], sessionState: 's' });
 
 let answers: { api: () => Response; session: () => Response };
 let fetchMock: ReturnType<typeof vi.fn>;

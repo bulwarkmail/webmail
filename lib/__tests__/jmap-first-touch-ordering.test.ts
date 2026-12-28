@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
+import { jmapSession, jsonResponse } from './helpers/jmap-server';
 
 /**
  * #907: Stalwart lazily creates an account's default calendar / address book on
@@ -11,40 +12,15 @@ import { JMAPClient } from '../jmap/client';
  * leaving unrelated requests (Mailbox/get) unaffected.
  */
 
-function makeSession() {
-  return {
-    capabilities: {
-      'urn:ietf:params:jmap:core': {},
-      'urn:ietf:params:jmap:mail': {},
-      'urn:ietf:params:jmap:calendars': {},
-      'urn:ietf:params:jmap:contacts': {},
-    },
-    accounts: {
-      'acct-1': {
-        name: 'test',
-        isPersonal: true,
-        accountCapabilities: {
-          'urn:ietf:params:jmap:mail': {},
-          'urn:ietf:params:jmap:calendars': {},
-          'urn:ietf:params:jmap:contacts': {},
-        },
-      },
-    },
-    primaryAccounts: {
-      'urn:ietf:params:jmap:mail': 'acct-1',
-      'urn:ietf:params:jmap:calendars': 'acct-1',
-      'urn:ietf:params:jmap:contacts': 'acct-1',
-    },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
-}
+const COLLECTIONS = {
+  'urn:ietf:params:jmap:mail': {},
+  'urn:ietf:params:jmap:calendars': {},
+  'urn:ietf:params:jmap:contacts': {},
+};
+const SESSION = jmapSession(COLLECTIONS, {
+  capabilities: { 'urn:ietf:params:jmap:core': {}, ...COLLECTIONS },
+  primaryAccounts: Object.fromEntries(Object.keys(COLLECTIONS).map((capability) => [capability, 'acct-1'])),
+});
 
 interface Pending {
   methods: string[];
@@ -67,7 +43,7 @@ describe('JMAPClient first-touch ordering (#907)', () => {
   });
 
   async function connectedClient(): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
+    fetchSpy.mockResolvedValueOnce(jsonResponse(SESSION));
     const client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
     await client.connect();
     // The calendar and contacts calls load on first use (lib/jmap/client.ts);

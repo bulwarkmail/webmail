@@ -8,12 +8,15 @@
  *                  { type: "pull", count }
  *   worker → page  { type: "opened", total }
  *                  { type: "item", item, fraction }   (item.mime is transferred)
- *                  { type: "done" } | { type: "error", code, message }
+ *                  { type: "done" } | { type: "error", code, message, again }
+ *
+ * The code "file" means the file itself couldn't be read: the message at hand is not
+ * handed over, so a later try gets it whole. `again` says that may pass by itself.
  */
 
 import { PSTFile } from "pst-extractor";
 import { Buffer } from "buffer";
-import { rangeBacking, registerPstFile } from "./shims/fs";
+import { rangeBacking, readFailure, registerPstFile } from "./shims/fs";
 import { walkPst, type PstItem } from "./items";
 import { errorMessage } from "@/lib/error-message";
 
@@ -37,6 +40,11 @@ function errorCode(error: unknown): string {
   return "unreadable";
 }
 
+function stopOnReadFailure(): void {
+  const failed = readFailure();
+  if (failed) throw failed;
+}
+
 scope.onmessage = (event: MessageEvent) => {
   const data = event.data as { type: string; file?: File; range?: { url: string; size: number }; skipBefore?: number; skipAlso?: number[]; maxMessageBytes?: number; count?: number };
   try {
@@ -46,12 +54,14 @@ scope.onmessage = (event: MessageEvent) => {
       const walk = walkPst(pst, { skipBefore: data.skipBefore ?? 0, skipAlso: new Set(data.skipAlso ?? []), maxMessageBytes: data.maxMessageBytes ?? Number.POSITIVE_INFINITY });
       items = walk.items;
       total = walk.total;
+      stopOnReadFailure();
       scope.postMessage({ type: "opened", total });
       return;
     }
     if (data.type === "pull" && items) {
       for (let n = 0; n < (data.count ?? 1); n++) {
         const next = items.next();
+        stopOnReadFailure();
         if (next.done) {
           items = null;
           pst?.close();
@@ -68,14 +78,11 @@ scope.onmessage = (event: MessageEvent) => {
           scope.postMessage({ type: "item", item, fraction });
         }
       }
-      return;
-    }
-    if (data.type === "close") {
-      items = null;
-      pst?.close();
-      pst = null;
     }
   } catch (error) {
-    scope.postMessage({ type: "error", code: errorCode(error), message: errorMessage(error) });
+    items = null;
+    const failed = readFailure();
+    if (failed) scope.postMessage({ type: "error", code: "file", message: failed.message, again: failed.again });
+    else scope.postMessage({ type: "error", code: errorCode(error), message: errorMessage(error) });
   }
 };

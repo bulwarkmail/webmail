@@ -29,7 +29,7 @@ export function emptyFolderPrompt(
       title: label,
       message: mailbox.role === "trash" ? "mail_p2_folders.empty_trash_confirm" : "mail_p2_folders.empty_spam_confirm",
       values: { count: mailbox.totalEmails ?? 0 },
-      confirm: label,
+      confirm: "mail_p2_folders.empty_folder_delete",
     };
   }
   if (folderName) {

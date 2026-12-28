@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({ toast }));
@@ -12,15 +11,10 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { PLUGIN_STORAGE_QUOTA_BYTES } from '../plugin-sandbox/host-api-storage';
 import { BLOCKED_DOWNLOAD_EXTENSIONS, safeDownloadName } from '../plugin-sandbox/host-api-ui';
-import { doGetPublicKeyFromWKD, getWkdHash } from '../plugin-sandbox/host-api-crypto';
+import { doGetPublicKeyFromWKD } from '../plugin-sandbox/host-api-crypto';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-  return {
-    id: 'limits', name: 'Limits', version: '1.0.0', author: '', description: '', type: 'hook',
-    permissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
-    ...overrides,
-  };
-}
+const plugin = (permissions: string[] = []) => makePlugin('limits', permissions);
 
 beforeEach(() => {
   localStorage.clear();
@@ -47,16 +41,17 @@ describe('plugin storage quota', () => {
 });
 
 describe('ui.downloadFile', () => {
-  const p = plugin({ permissions: ['ui:download-file'], grantedPermissions: ['ui:download-file'] });
+  const p = plugin(['ui:download-file']);
 
   it.each([
     ['invoice.pdf.exe', 'application/pdf'],
     ['page.html', 'text/plain'],
     ['report.txt', 'text/html'],
     ['logo.svg', 'image/svg+xml'],
+    [`${'a'.repeat(130)}.exe`, 'application/pdf'],
     // Cut to 120 characters, the name would end on ".exe." and Windows saves it as ".exe".
-    [`${'a'.repeat(115)}.exe.pdf`, 'application/pdf'],
-    [`${'a'.repeat(114)}.exe .pdf`, 'application/pdf'],
+    [`${'a'.repeat(115)}.exe.${'b'.repeat(30)}`, 'application/pdf'],
+    [`${'a'.repeat(114)}.exe .${'b'.repeat(30)}`, 'application/pdf'],
   ])('refuses %s (%s)', async (filename, contentType) => {
     await expect(dispatchApiCall(p, 'ui.downloadFile', [{ content: 'x', filename, contentType }]))
       .rejects.toThrow(/can't be downloaded/);
@@ -86,6 +81,11 @@ describe('ui.downloadFile', () => {
     expect(safeDownloadName(' report.pdf. ')).toBe('report.pdf');
     expect(safeDownloadName('....')).toBe('download');
   });
+
+  it('shortens a long name and keeps its extension', () => {
+    expect(safeDownloadName(`${'a'.repeat(130)}.pdf`)).toBe(`${'a'.repeat(116)}.pdf`);
+    expect(safeDownloadName(`${'a'.repeat(115)}.exe.pdf`)).toBe(`${'a'.repeat(115)}.pdf`);
+  });
 });
 
 describe('toasts', () => {
@@ -95,7 +95,7 @@ describe('toasts', () => {
   });
 
   it('shortens very long messages', async () => {
-    await dispatchApiCall(plugin({ id: 'long' }), 'toast.error', ['x'.repeat(5000)]);
+    await dispatchApiCall(makePlugin('long'), 'toast.error', ['x'.repeat(5000)]);
     expect((toast.error.mock.calls[0][0] as string).length).toBeLessThanOrEqual(300);
   });
 });
@@ -104,12 +104,13 @@ describe('admin config writes', () => {
   it('tells the plugin when the server refused the write', async () => {
     // A 403 used to look like success.
     fetchMock.mockResolvedValue(new Response('{}', { status: 403 }));
-    const p = plugin({ permissions: ['admin:config'], grantedPermissions: ['admin:config'] });
+    const p = plugin(['admin:config']);
     await expect(dispatchApiCall(p, 'admin.setConfig', ['k', 'v'])).rejects.toThrow(/only an administrator/);
   });
 });
 
 describe('WKD lookup', () => {
+  // draft-koch-openpgp-webkey-service: the hash of "Joe.Doe"
   const HASH = 'iy9q119eutrkn8s1mk4r39qejnbu3n5q';
   const sent = () => fetchMock.mock.calls.map(([path, init]) => ({
     path,
@@ -151,10 +152,31 @@ describe('WKD lookup', () => {
   });
 });
 
-describe('WKD hash', () => {
-  it('matches the RFC example (Joe.Doe)', async () => {
-    // draft-koch-openpgp-webkey-service: "Joe.Doe" → iy9q119eutrkn8s1mk4r39qejnbu3n5q
-    expect(await getWkdHash('Joe.Doe')).toBe('iy9q119eutrkn8s1mk4r39qejnbu3n5q');
+describe('api.crypto reads', () => {
+  const p = plugin(['crypto:full']);
+  const ask = (method: string) => dispatchApiCall(p, method, [], { privileged: true });
+
+  it('answers with what the server has at the first question, and fails when the request did', async () => {
+    const { useAccountSecurityStore } = await import('@/stores/account-security-store');
+    const { fetchPublicKeys, fetchCryptoInfo } = useAccountSecurityStore.getState();
+    const publicKeys = [{ id: 'k1' }] as never;
+    const encryptionConfig = { type: 'Enabled', publicKeyId: 'k1', encryptOnAppend: false, allowSpamTraining: false } as const;
+    try {
+      useAccountSecurityStore.setState({
+        fetchPublicKeys: async () => { useAccountSecurityStore.setState({ publicKeys, error: null }); },
+        fetchCryptoInfo: async () => { useAccountSecurityStore.setState({ encryptionConfig, error: null }); },
+      });
+      expect(await ask('crypto.getPublicKeys')).toEqual(publicKeys);
+      expect(await ask('crypto.getEncryptionAtRest')).toEqual(encryptionConfig);
+
+      const failing = async () => { useAccountSecurityStore.setState({ error: 'Server unreachable' }); };
+      useAccountSecurityStore.setState({ fetchPublicKeys: failing, fetchCryptoInfo: failing });
+      await expect(ask('crypto.getPublicKeys')).rejects.toThrow(/Server unreachable/);
+      await expect(ask('crypto.getEncryptionAtRest')).rejects.toThrow(/Server unreachable/);
+    } finally {
+      useAccountSecurityStore.setState({ fetchPublicKeys, fetchCryptoInfo });
+      useAccountSecurityStore.getState().clearState();
+    }
   });
 });
 

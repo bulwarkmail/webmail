@@ -12,21 +12,6 @@ import type { MessagePriority } from '@/lib/message-priority';
 import { splitMailbox } from '@/lib/rfc5322-mailbox';
 import { generateUUID } from '@/lib/uuid';
 
-import {
-  ScheduleTooLateError,
-  STALWART_ADVERTISED_MAX_DELAYED_SEND,
-  STALWART_DEFAULT_MAX_HOLD,
-  parseHoldLimit,
-  type SubmissionCapability,
-} from './submission-limits';
-export {
-  ScheduleTooLateError,
-  STALWART_ADVERTISED_MAX_DELAYED_SEND,
-  STALWART_DEFAULT_MAX_HOLD,
-  parseHoldLimit,
-  type SubmissionCapability,
-};
-
 /**
  * The server refused a new EmailSubmission with `overQuota`, and removing the
  * records that can no longer be cancelled did not make room. Stalwart 1.0
@@ -322,10 +307,7 @@ export function isSmimeEmail(email: Pick<Email, 'bodyStructure' | 'attachments'>
 export function generateMessageId(fromEmail: string): string {
   const at = fromEmail.lastIndexOf('@');
   const domain = at > 0 ? fromEmail.slice(at + 1) : 'localhost';
-  // FTM fix (2026-08-22): crypto.randomUUID() only exists in SECURE contexts (https/localhost).
-  // On a plain-http LAN origin it is undefined, so this line threw AFTER the draft was saved and
-  // BEFORE EmailSubmission/set — send silently failed with drafts piling up. generateUUID() from
-  // lib/uuid falls back to crypto.getRandomValues, which insecure contexts do provide.
+  // crypto.randomUUID is undefined on a plain-http origin.
   return `${Date.now().toString(36)}.${generateUUID()}@${domain}`;
 }
 

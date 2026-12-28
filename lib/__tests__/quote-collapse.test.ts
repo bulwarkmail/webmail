@@ -173,6 +173,12 @@ describe('setupQuoteCollapse', () => {
     expect(document.querySelector<HTMLElement>('div[dir="ltr"]')!).toBeVisible();
   });
 
+  it('collapses an iPhone Mail reply with a hidden tracking image after the quotes', () => {
+    document.body.innerHTML = '<div>Works for me.</div><blockquote type="cite">On 30 Oct 2026, John wrote:</blockquote><blockquote type="cite">Shall we meet on Friday?</blockquote><img src="https://example.com/t.gif" style="display:none">';
+    expect(setupQuoteCollapse(document, labels)).toBe(true);
+    for (const quote of document.querySelectorAll('blockquote')) expect(display(quote)).toBe('none');
+  });
+
   it('collapses from the header block of an Outlook for Windows reply (#1476)', () => {
     document.body.innerHTML = `<div class="WordSection1"><p class="MsoNormal">Done, see attached.</p><div><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm"><p class="MsoNormal"><b>From:</b> John<br><b>Sent:</b> Friday</p></div></div><p class="MsoNormal">Can you send the file?</p></div>`;
     expect(setupQuoteCollapse(document, labels)).toBe(true);
@@ -205,7 +211,6 @@ describe('setupQuoteCollapse', () => {
     expect(document.body.lastElementChild).toBeVisible();
     expect(checkbox().checked).toBe(true);
     expect(shownLabel()).toBe(labels.hide);
-    expect(shownLabel()).toBe(labels.hide);
   });
 
   it.each([
@@ -233,13 +238,11 @@ describe('setupQuoteCollapse', () => {
     expect(document.getElementById('after')).toBeVisible();
     expect(checkbox().checked).toBe(false);
     expect(shownLabel()).toBe(labels.show);
-    expect(shownLabel()).toBe(labels.show);
     expect(quote.innerHTML).toBe(content);
 
     button.click();
     expect(quote).toBeVisible();
     expect(checkbox().checked).toBe(true);
-    expect(shownLabel()).toBe(labels.hide);
     expect(shownLabel()).toBe(labels.hide);
     expect(quote.innerHTML).toBe(content);
   });
@@ -682,5 +685,23 @@ describe('stripPlainTextQuotes', () => {
     // A heading between dashes is not a forward header without the header lines after it.
     const headings = 'Plan for the week\n\n--- Agenda ---\n9:00 Welcome\n\n----- Day 2 -----\nTopic: review\nRoom: B';
     expect(stripPlainTextQuotes(headings)).toBe(headings);
+  });
+});
+
+// Finding the quote and folding it take time in step with the mail's size.
+describe('a body with thousands of quotes', () => {
+  const cites = (n: number) => `<p>hi</p>${'<blockquote type="cite">q</blockquote>'.repeat(n)}`;
+
+  it('leaves them open', () => {
+    document.body.innerHTML = cites(5001);
+    expect(setupQuoteCollapse(document, { show: 'show', hide: 'hide' })).toBe(false);
+  });
+
+  it('asks no node where it stands to tell whether a reply follows', () => {
+    document.body.innerHTML = `<p>hi</p>${'<p>x</p>'.repeat(50)}<blockquote type="cite">q</blockquote>`;
+    const asked = vi.spyOn(Node.prototype, 'compareDocumentPosition');
+    expect(setupQuoteCollapse(document, { show: 'show', hide: 'hide' })).toBe(true);
+    expect(asked.mock.calls.length).toBeLessThan(10);
+    asked.mockRestore();
   });
 });

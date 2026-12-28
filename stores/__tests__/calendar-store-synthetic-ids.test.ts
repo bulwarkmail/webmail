@@ -48,6 +48,7 @@ function fakeClient(overrides: Partial<Record<keyof IJMAPClient, unknown>> = {})
   queryAllCalendarEvents: ReturnType<typeof vi.fn>;
 } {
   return {
+    hasCapability: () => false,
     getCalendarsAccountId: vi.fn(() => 'own'),
     updateCalendarEvent: vi.fn().mockResolvedValue(undefined),
     deleteCalendarEvent: vi.fn().mockResolvedValue(undefined),
@@ -114,6 +115,17 @@ describe('updateEvent on an expanded occurrence', () => {
     expect(stored.utcStart).toBe('2026-09-08T09:00:00.000Z');
   });
 
+  // The distance between 10:00 in Berlin and 11:00 in UTC is three hours, not one.
+  it('moves the UTC times by the instant when the new start is in another zone', async () => {
+    useCalendarStore.setState({ events: [occurrence()] });
+
+    await useCalendarStore.getState().updateEvent(fakeClient(), 'maaaaab', { start: '2026-09-08T11:00:00', timeZone: 'Etc/UTC' });
+
+    expect(useCalendarStore.getState().events[0]).toMatchObject({
+      utcStart: '2026-09-08T11:00:00.000Z', utcEnd: '2026-09-08T12:00:00.000Z',
+    });
+  });
+
   it('falls back to a recurrence override on the base event when the server rejects synthetic ids', async () => {
     const client = fakeClient();
     client.updateCalendarEvent.mockRejectedValueOnce(new Error(UNSUPPORTED));
@@ -150,24 +162,6 @@ describe('updateEvent on an expanded occurrence', () => {
     expect(useCalendarStore.getState().error).toBeNull();
   });
 
-  it('targets the base event for the single occurrence of a non-recurring event', async () => {
-    const client = fakeClient();
-    useCalendarStore.setState({ events: [occurrence({ id: 'eaaaaad', originalId: 'eaaaaad', baseEventId: 'd', recurrenceId: null, recurrenceRules: null })] });
-
-    await useCalendarStore.getState().updateEvent(client, 'eaaaaad', { title: 'One off, renamed' });
-
-    expect(client.updateCalendarEvent).toHaveBeenCalledWith('d', { title: 'One off, renamed' }, undefined, undefined);
-  });
-
-  it('routes a base event addressed through an occurrence to that occurrence’s account', async () => {
-    const client = fakeClient();
-    useCalendarStore.setState({ events: [occurrence({ id: 'acct2:maaaaab', originalId: 'maaaaab', accountId: 'acct2', isShared: true })] });
-
-    await useCalendarStore.getState().updateEvent(client, 'acct2:b', { title: 'Whole series' });
-
-    expect(client.updateCalendarEvent).toHaveBeenCalledWith('b', { title: 'Whole series' }, undefined, 'acct2');
-  });
-
   it('reloads the visible range silently after the change, since synthetic ids reshuffle', async () => {
     const client = fakeClient();
     client.queryAllCalendarEvents.mockResolvedValue([occurrence()]);
@@ -196,18 +190,6 @@ describe('updateEvent on an expanded occurrence', () => {
     expect(client.queryAllCalendarEvents).toHaveBeenCalledTimes(2);
   });
 
-  // A change of every occurrence that raises their SEQUENCE sends it (see
-  // withRaisedSequences in lib/recurrence-scope-edit.ts).
-  it('keeps the sequence of a change to the whole series when asked to', async () => {
-    const client = fakeClient();
-    client.queryAllCalendarEvents.mockResolvedValue([occurrence()]);
-    await useCalendarStore.getState().fetchEvents(client, RANGE[0], RANGE[1]);
-
-    await useCalendarStore.getState().updateEvent(client, 'b', { title: 'Whole series', sequence: 3 }, true, { keepSequence: true });
-
-    expect(client.updateCalendarEvent).toHaveBeenCalledWith('b', { title: 'Whole series', sequence: 3 }, true, undefined, { keepSequence: true });
-  });
-
   it('does not reload after changing an ordinary event', async () => {
     const client = fakeClient();
     const plain = occurrence({ id: 'x', originalId: 'x', baseEventId: 'x', recurrenceId: null, recurrenceRules: null });
@@ -225,12 +207,12 @@ describe('updateEvent on an expanded occurrence', () => {
 // server holds it right before the write (fromCurrent, see
 // withRaisedSequences): a copy read earlier may be older. The read goes
 // where the write goes.
-describe.each<['stored by 0.16' | 'current']>([['stored by 0.16'], ['current']])('a change built on the series read right before it, overrides %s', (version) => {
+describe('a change built on the series read right before it', () => {
   // The series as the server holds it: Stalwart leaves the SEQUENCE out of an
-  // override while it is the series'; one stored by 0.16 still carries it.
+  // override while it is the series'.
   const current = (sequence: number) => ({
     ...occurrence(), id: 'b', originalId: 'b', recurrenceId: null, recurrenceIdTimeZone: null, sequence,
-    recurrenceOverrides: { '2026-09-09T10:00:00': version === 'current' ? { title: 'Moved' } : { title: 'Moved', sequence } },
+    recurrenceOverrides: { '2026-09-09T10:00:00': { title: 'Moved' } },
   }) as CalendarEvent;
   const raise = (event: CalendarEvent) => ({ title: 'Whole series', sequence: (event.sequence ?? 0) + 1 });
 
@@ -741,15 +723,12 @@ describe('an event over the participant limit', () => {
 // was stored and never shown ("Event updated", the default still there). The
 // series now stops using the defaults first, keeping the alerts it shows as
 // its own; then the occurrence's alerts go out.
-describe.each<['stored by 0.16' | 'current']>([['stored by 0.16'], ['current']])('changing the alerts of one occurrence of a series on default alerts, series %s', (version) => {
+describe('changing the alerts of one occurrence of a series on default alerts', () => {
   const alert = (offset: string) => ({
     '@type': 'Alert', trigger: { '@type': 'OffsetTrigger', offset, relativeTo: 'start' }, action: 'display',
   }) as unknown as NonNullable<CalendarEvent['alerts']>[string];
-  // What the series shows: the calendar's default under its id, or the copy
-  // 0.16 made of it when it stored the series.
-  const shown: Record<string, ReturnType<typeof alert>> = version === 'current'
-    ? { 'default-15': alert('-PT15M') }
-    : { a1: alert('-PT15M') };
+  // What the series shows: the calendar's default under its id.
+  const shown = { 'default-15': alert('-PT15M') };
   // What the editor sends (buildAlertsPatch): the changed alert under an id
   // of its own, and the defaults off.
   const EDIT = { alerts: { alert1: alert('-PT1H') }, useDefaultAlerts: false } as Partial<CalendarEvent>;
@@ -920,14 +899,41 @@ describe('importEvents and the server refusing an event', () => {
     expect(useCalendarStore.getState().error).toBeNull();
   });
 
-  it('still counts for the import dialog, and keeps its error for it', async () => {
-    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Personal' } as never] });
+  it('still counts for the import dialog, and keeps its error for it past the reload', async () => {
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Personal' } as never], dateRange: { start: '2026-10-01T00:00:00', end: '2026-11-01T00:00:00' } });
+    const onRefused = vi.fn();
 
     const count = await useCalendarStore.getState()
-      .importEvents(refusing(), [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal');
+      .importEvents(refusing(), [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
 
     expect(count).toBe(0);
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, LIMIT.description, false);
     expect(useCalendarStore.getState().error).toBe(`1 event(s) could not be imported: ${LIMIT.description}`);
+  });
+
+  it('adds an event without a UID once, however often its file is imported', async () => {
+    const event = { title: 'All hands', start: '2026-10-12T10:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin' };
+    // As the server keeps it: a UID of its own, the time written another way.
+    const stored = [
+      { ...event, id: 'e1', uid: 'made-by-the-server', calendarIds: { cal: true }, duration: 'PT60M' },
+      { ...event, id: 'e2', uid: 'x', calendarIds: { other: true }, title: 'Review' },
+    ];
+    const client = fakeClient({ getCalendarEvents: vi.fn().mockResolvedValue(stored), batchCreateCalendarEvents: vi.fn(async (list: unknown[]) => ({ created: list, failed: [], notCreated: {} })) });
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Personal' } as never], dateRange: null });
+    const later = { ...event, start: '2026-10-13T10:00:00' };
+    const longer = { ...event, duration: 'PT2H' };
+    const review = { ...event, title: 'Review' };
+    expect(await useCalendarStore.getState().importEvents(client, [event, later, longer, review], 'cal')).toBe(3);
+    expect(vi.mocked(client.batchCreateCalendarEvents).mock.calls[0][0].map((e: { title?: string; start?: string; duration?: string }) => [e.title, e.start, e.duration]))
+      .toEqual([['All hands', later.start, 'PT1H'], ['All hands', event.start, 'PT2H'], ['Review', event.start, 'PT1H']]);
+  });
+
+  it('tells apart events that got no answer', async () => {
+    const onRefused = vi.fn();
+    const client = refusing();
+    vi.mocked(client.batchCreateCalendarEvents).mockRejectedValue(new TypeError('Failed to fetch'));
+    await useCalendarStore.getState().importEvents(client, [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, 'Failed to fetch', true);
   });
 });
 

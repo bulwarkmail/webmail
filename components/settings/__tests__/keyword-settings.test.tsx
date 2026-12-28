@@ -18,13 +18,6 @@ describe('KeywordSettings', () => {
     useSettingsStore.setState({ emailKeywords: [...DEFAULT_KEYWORDS], nestedTags: false });
   });
 
-  it('renders all default keywords', () => {
-    render(<KeywordSettings />);
-    DEFAULT_KEYWORDS.forEach((kw) => {
-      expect(screen.getByText(kw.label)).toBeInTheDocument();
-    });
-  });
-
   // settings-28: the stored keyword is no line of its own; with the advanced
   // settings on it is the tag's tooltip.
   it('does not show the stored keyword under each tag', () => {

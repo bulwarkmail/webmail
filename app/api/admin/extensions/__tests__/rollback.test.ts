@@ -64,10 +64,8 @@ describe('POST /api/admin/extensions/[kind]/[id]/rollback', () => {
     expect(audit).toEqual([['plugin.rollback', { id: 'demo', from: '1.1.0', to: '1.0.0' }]]);
 
     // The version that was replaced is now the one that can be gone back to.
-    const { GET } = await import('../[kind]/[id]/history/route');
-    const history = await (await GET(new NextRequest('http://localhost/x'), { params: Promise.resolve({ kind: 'plugin', id: 'demo' }) })).json();
-    expect(history.current.version).toBe('1.0.0');
-    expect(history.history.map((e: { version: string }) => e.version)).toEqual(['1.1.0']);
+    const { listHistory } = await import('@/lib/admin/extension-history');
+    expect((await listHistory('plugin', 'demo')).map((e) => e.version)).toEqual(['1.1.0']);
   });
 
   it('answers 404 when no copy of that version is kept', async () => {

@@ -18,7 +18,7 @@ interface Props {
   bcc: Recipient[];
   missingLabel: boolean;
   /** Puts `fixed` in place of the recipient `address` (a misspelt provider domain). */
-  onFixAddress?: (address: string, fixed: string) => void;
+  onFixAddress: (address: string, fixed: string) => void;
 }
 
 export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingLabel, onFixAddress }: Props) {
@@ -74,7 +74,7 @@ export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingL
   if (!warnings.length && !missingLabel && !typos.length) return null;
   return (
     <div role="status" aria-live="polite" aria-atomic="true" data-testid="composer-mailtips"
-      className="space-y-1 py-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      className="space-y-1 ps-[4.5rem] md:ps-[5.5rem] pe-4 py-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
       {warnings.length > 0 && (
         <p>
           <strong className="text-foreground">{t('external_mail.sender_label')}</strong>{' '}
@@ -85,11 +85,9 @@ export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingL
       )}
       {typos.map(([address, fixed]) => (
         <p key={address}>
-          {onFixAddress ? (
-            <button type="button" className="text-primary underline underline-offset-2 [overflow-wrap:anywhere]" onClick={() => onFixAddress(address, fixed)}>
-              {t('email_composer.domain_typo_hint', { address: fixed })}
-            </button>
-          ) : t('email_composer.domain_typo_hint', { address: fixed })}
+          <button type="button" className="text-primary underline underline-offset-2 [overflow-wrap:anywhere]" onClick={() => onFixAddress(address, fixed)}>
+            {t('email_composer.domain_typo_hint', { address: fixed })}
+          </button>
         </p>
       ))}
       {missingLabel && <p>{t('classification.required_toast')}</p>}

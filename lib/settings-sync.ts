@@ -69,10 +69,6 @@ function decryptSettings(data: Buffer): Settings | null {
   }
 }
 
-export async function saveUserSettings(username: string, serverUrl: string, settings: Settings): Promise<void> {
-  await collection().put(settingsId(username, serverUrl), encryptSettings(settings));
-}
-
 /**
  * The user's stored settings, or null when none are stored. Settings that
  * don't decrypt (written with another session secret) read as none too; the

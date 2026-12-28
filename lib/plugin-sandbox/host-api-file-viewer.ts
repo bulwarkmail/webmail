@@ -12,7 +12,7 @@
 // same preview, in the app's window.
 
 import type { InstalledPlugin } from '../plugin-types';
-import { MAX_PLUGIN_FETCH_BYTES, readObject, readString, withinRate } from './host-api-input';
+import { MAX_PLUGIN_FETCH_BYTES, readObject, readString, assertWithinRate } from './host-api-input';
 import { showPluginFile } from './file-viewer';
 
 /** At most this big, like a file a plugin fetches or reads (25 MiB). */
@@ -110,9 +110,7 @@ export async function doUiOpenFile(plugin: InstalledPlugin, input: unknown): Pro
   const method = 'ui.openFile';
   const file = readObject(input, method, 'file', ['content', 'filename', 'contentType']);
   const { blob, name } = await readViewerFile(method, { content: file.content, filename: file.filename, contentType: file.contentType });
-  if (!withinRate(method, plugin.id, MAX_OPEN_FILES_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${MAX_OPEN_FILES_PER_MINUTE} files a minute`);
-  }
+  assertWithinRate(method, method, plugin.id, MAX_OPEN_FILES_PER_MINUTE, 'files a minute');
   if (!showPluginFile({ pluginId: plugin.id, name, blob, print: false })) {
     throw new Error(`${method}: there is no file preview in this window`);
   }

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { EmbeddedContext } from '@/hooks/use-is-embedded';
+import { takeHandedOffComposeDraft, useProTabStore } from '@/stores/pro-tab-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -14,27 +16,26 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 // message it answers, which stays on screen above it, as in Gmail and Outlook.
 // With Replies under the message off it takes the pane, as a new message does.
 
-const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
-const stub = vi.hoisted(() => ({ requestClose: null as null | ((afterClose?: () => void) => void) }));
+const stub = vi.hoisted(() => ({
+  openInTab: null as null | (() => { handOver: (state: unknown) => Promise<boolean> } | null),
+}));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({
   Sidebar: ({ onCompose }: { onCompose: () => void }) => <button onClick={onCompose}>stub compose</button>,
 }));
-// The composer hands its draft to the host as it unmounts, and offers the
-// host its close when the test says so.
+// The composer hands its draft to the host as it unmounts.
 vi.mock('@/components/email/email-composer', async () => {
   const { useEffect } = await import('react');
   return {
-    EmailComposer: ({ onSaveState, requestCloseRef, replyTo }: {
+    EmailComposer: ({ onSaveState, replyTo, openInTab }: {
+      openInTab?: never;
       onSaveState: (data: Record<string, unknown>) => void;
-      requestCloseRef?: { current: unknown };
       replyTo?: { quoteHeaderHtml?: string };
     }) => {
+      stub.openInTab = openInTab ?? null;
       useEffect(() => {
-        if (requestCloseRef && stub.requestClose) requestCloseRef.current = stub.requestClose;
         return () => {
-          if (requestCloseRef) requestCloseRef.current = null;
           onSaveState({ subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' });
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,9 +44,7 @@ vi.mock('@/components/email/email-composer', async () => {
     },
   };
 });
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: ({ onReply, onForward, replyComposerOpen }: { onReply: () => void; onForward: () => void; replyComposerOpen?: boolean }) => (
     <div data-testid="viewer" data-reply-open={replyComposerOpen ? 'yes' : 'no'}>
@@ -72,16 +71,12 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => device.current,
+  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
-vi.mock('@/components/email/email-list', () => ({
-  EmailList: ({ onEmailSelect }: { onEmailSelect: (email: { id: string }) => void }) => (
-    <button onClick={() => void onEmailSelect({ id: 'other-mail' })}>stub other mail</button>
-  ),
-}));
+vi.mock('@/components/email/email-list', () => ({ EmailList: () => null }));
 
 
 const { MailApp } = await import('../mail-app');
@@ -95,8 +90,6 @@ const MESSAGE = {
 } as never;
 
 beforeEach(() => {
-  device.current = { isMobile: false, isTablet: false, isDesktop: true };
-  stub.requestClose = null;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
@@ -129,6 +122,45 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   useToastStore.getState().clearToasts();
+});
+
+describe("a reply in Pro's Mail tab", () => {
+  const composeTabs = () => useProTabStore.getState().tabs.filter((tab) => tab.kind === 'compose');
+  const inPro = () => render(<EmbeddedContext.Provider value><MailApp /></EmbeddedContext.Provider>);
+  beforeEach(() => useProTabStore.setState({
+    tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }],
+    activeTabId: 'home-mail', activeSplitTabId: null, focusedPaneId: 'main', tabHistory: ['home-mail'], closedTabs: [],
+  }));
+
+  it('docks under the message as well, and Open in tab moves it out', async () => {
+    inPro();
+    fireEvent.click(await screen.findByText('stub reply'));
+    const composer = await screen.findByText('stub composer');
+    expect(composer.closest('[data-reply-dock]')).not.toBeNull();
+    expect(composeTabs()).toHaveLength(0);
+    await act(async () => { await stub.openInTab!()!.handOver({ subject: 'Re: Plans', mode: 'reply' }); });
+    expect(composeTabs()).toMatchObject([{ title: 'Re: Plans', composeData: { sourceEmailId: 'm1', initialData: { subject: 'Re: Plans' } } }]);
+  });
+
+  it('opens a new message in a tab, and a reply too with Replies under the message off', async () => {
+    useSettingsStore.setState({ replyUnderMessage: false } as never);
+    inPro();
+    fireEvent.click(await screen.findByText('stub reply'));
+    await waitFor(() => expect(composeTabs()).toHaveLength(1));
+    expect(screen.queryByText('stub composer')).toBeNull();
+    fireEvent.click(screen.getByText('stub compose'));
+    await waitFor(() => expect(composeTabs()).toHaveLength(2));
+  });
+
+  // The window narrows: the standard page takes the reply over from the tab (takeHandedOffComposeDraft).
+  it('goes on in the standard page when the shell gives way to it', async () => {
+    const view = inPro();
+    fireEvent.click(await screen.findByText('stub reply'));
+    await screen.findByText('stub composer');
+    view.unmount();
+    expect(takeHandedOffComposeDraft()).toMatchObject({ draft: { subject: 'Parked', draftId: 'draft-7' }, sourceEmailId: 'm1' });
+    expect(composeTabs()).toHaveLength(0);
+  });
 });
 
 describe('a reply in the standard layout', () => {

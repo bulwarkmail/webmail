@@ -1,24 +1,20 @@
-import React, { Suspense, lazy } from 'react';
+import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ComposerDraftData } from '@/components/email/email-composer';
 import type { Mailbox } from '@/lib/jmap/types';
+import { clearRescuedDrafts, keepRescuedDraft, takeRescuedDraft } from '@/lib/popout/rescued-drafts';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { usePluginStore } from '@/stores/plugin-store';
-import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { stubAppStart } from './helpers/app-start';
 
 // compose-24: after Send the composer stayed on screen, greyed and without a
 // word, until the server answered. It closes at once now, "Sending…" and then
 // "Sent · View" say what happens, and a send that fails brings the text back.
-vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
-  const Component = lazy(async () => ({ default: await load() }));
-  return function Dynamic(props: Record<string, unknown>) {
-    return <Suspense fallback={null}><Component {...props} /></Suspense>;
-  };
-} }));
+vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: ({ onSend, onSendFailed, initialData }: {
     onSend?: (data: unknown) => Promise<void>;
@@ -43,9 +39,7 @@ vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
 vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
-vi.mock('@/components/layout/mobile-header', () => ({
-  MobileHeader: ({ onOpenSearch }: { onOpenSearch?: () => void }) => <button onClick={onOpenSearch}>stub open search</button>,
-}));
+vi.mock('@/components/layout/mobile-header', () => ({ MobileHeader: () => null }));
 vi.mock('@/components/email/message-list-tabs', () => ({ useMessageListPanelProps: (id: string) => ({ id }), MessageListTabs: () => null }));
 vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
 vi.mock('@/components/tour/tour-provider', () => ({ useTour: () => ({ activeTour: null, registerStep: vi.fn() }) }));
@@ -71,10 +65,7 @@ const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox;
 const sendEmail = vi.fn();
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
-  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  stubAppStart();
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'me@example.com',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
@@ -100,6 +91,7 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  clearRescuedDrafts();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -142,6 +134,27 @@ describe('sending', () => {
     expect(await screen.findByText('stub subject: Hi', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(toastTitled('compose_send.sending')).toBeUndefined();
     expect(toastTitled('compose_send.sent')).toBeUndefined();
+  });
+
+  it('leaves text waiting under Continue draft there, sent or refused', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const waiting = { subject: 'Waiting', body: 'Not saved yet', to: '', cc: '', bcc: '', mode: 'compose', draftId: null } as unknown as ComposerDraftData;
+    let answer: { sent: (result: unknown) => void; refused: (error: Error) => void } = { sent: () => {}, refused: () => {} };
+    sendEmail.mockImplementation(() => new Promise((sent, refused) => { answer = { sent, refused }; }));
+    await openComposer();
+    act(() => keepRescuedDraft(waiting));
+    fireEvent.click(screen.getByText('stub send'));
+    expect(await screen.findByText('Waiting')).toBeInTheDocument();
+    await act(async () => { answer.sent({ scheduled: false, emailId: 'sent-1' }); });
+    await waitFor(() => expect(toastTitled('compose_send.sent')).toBeDefined());
+    expect(screen.getByText('Waiting')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.compose' }));
+    fireEvent.click(await screen.findByText('stub send'));
+    expect(await screen.findByText('Waiting')).toBeInTheDocument();
+    await act(async () => { answer.refused(new Error('refused')); });
+    expect(await screen.findByText('stub subject: Hi')).toBeInTheDocument();
+    expect(takeRescuedDraft()).toMatchObject({ subject: 'Waiting' });
   });
 
   it('leaves a delayed send to the undo toast', async () => {

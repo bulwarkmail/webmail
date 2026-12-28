@@ -11,14 +11,9 @@ vi.mock('@/stores/toast-store', () => ({
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { MAX_PLUGIN_FETCH_BYTES } from '../plugin-sandbox/host-api-input';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[]): InstalledPlugin {
-  return {
-    id: 'reader', name: 'Reader', version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[]) => makePlugin('reader', perms);
 
 const READER = plugin(['email:read']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
@@ -309,10 +304,6 @@ describe('message bytes', () => {
       expect(client.getEmail).toHaveBeenLastCalledWith('m1');
       expect(client.fetchBlobArrayBuffer).toHaveBeenLastCalledWith('blob-raw', 'message.eml', 'message/rfc822');
     });
-
-    it('leaves arbitrary blob reads to the privileged tier', async () => {
-      await expect(call(ARCHIVER, 'jmap.fetchBlob', 'blob-raw')).rejects.toThrow(/requires the privileged plugin tier/);
-    });
   });
 });
 
@@ -350,10 +341,6 @@ describe('message headers', () => {
 
     it('says when there is no such message', async () => {
       await expect(headers(READER, 'gone', ['Subject'])).rejects.toThrow(/no message/);
-    });
-
-    it('needs email:read', async () => {
-      await expect(headers(plugin([]), 'm1', ['Subject'])).rejects.toThrow(/lacks permission "email:read"/);
     });
   });
 

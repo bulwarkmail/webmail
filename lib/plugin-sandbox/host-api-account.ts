@@ -10,7 +10,6 @@
 // account id names them in the directory and in keywords other members see.
 
 import type { IJMAPClient } from '../jmap/client-interface';
-import type { Identity } from '../jmap/types';
 import type { InstalledPlugin } from '../plugin-types';
 import type { ApiMethods } from './api-method';
 import { useAuthStore } from '@/stores/auth-store';
@@ -23,6 +22,8 @@ import { directoryScopeFor, inDirectoryScope, principalAddress } from '@/lib/dir
 import { isValidMetadataKey, MetadataTooLargeError, metadataValueBytes } from '../jmap/bulwark-metadata';
 import { confirmGroups, mailAccountKind, type MailAccountKind } from './account-kind';
 import { readObject, readString, sessionClient, withinRate } from './host-api-input';
+import { frontMailView } from '@/stores/email/front-view';
+import { mapFor } from '@/lib/map-for';
 
 export interface PluginSelfView {
   /** The user's own JMAP account id, which Stalwart also uses as their principal id. */
@@ -82,7 +83,7 @@ export async function doUserGetMailAccounts(): Promise<PluginMailAccountView[]> 
   const client = sessionClient('user.getMailAccounts');
   await confirmGroups(client);
   const own = client.getAccountId();
-  const open = resolveEmailBlobContext({}, client);
+  const open = resolveEmailBlobContext(frontMailView().getState, {}, client);
   const openId = open.client === client ? open.accountId || own : null;
   return mailAccountIds(client).map((accountId) => {
     const info = client.getAccountInfo?.(accountId);
@@ -129,34 +130,29 @@ const directoryLoads = new WeakMap<object, Map<string, Promise<DirectoryCache>>>
 async function loadDirectory(client: IJMAPClient, accountId: string): Promise<DirectoryCache> {
   const cached = directories.get(client)?.get(accountId);
   if (cached && Date.now() - cached.at < DIRECTORY_TTL_MS) return cached;
-  let loads = directoryLoads.get(client);
-  if (!loads) {
-    loads = new Map();
-    directoryLoads.set(client, loads);
-  }
+  const loads = mapFor(directoryLoads, client);
   const running = loads.get(accountId);
   if (running) return running;
-  const inFlight = loads;
   const load = (async () => {
     let complete = false;
     let principals: Array<{ id: string; type?: string; name?: string; description?: string | null; email?: string | null }> = [];
     if (client.supportsPrincipals()) {
-      if (typeof client.listPrincipals === 'function') {
-        const listing = await client.listPrincipals(accountId);
-        complete = listing.status === 'ok';
-        principals = listing.principals;
-      } else {
-        principals = await client.getPrincipals(accountId);
-        complete = true;
-      }
+      const listing = await client.listPrincipals(accountId);
+      complete = listing.status === 'ok';
+      principals = listing.principals;
     }
     // The admin policy's directory rules apply here as in the app's own lists
     // (loadScopedPrincipalDirectory): a list they can't be applied to comes
     // back empty and incomplete, and isn't kept for the next lookup.
+    // One narrowed without all of the account's domains isn't kept either.
     let scoped = true;
     try {
       const scope = await directoryScopeFor(client, principals);
       if (scope) principals = principals.filter((p) => inDirectoryScope(principalAddress(p), scope));
+      if (scope?.incomplete) {
+        complete = false;
+        scoped = false;
+      }
     } catch {
       principals = [];
       complete = false;
@@ -173,15 +169,10 @@ async function loadDirectory(client: IJMAPClient, accountId: string): Promise<Di
       })),
     };
     if (!scoped) return entry;
-    let byAccount = directories.get(client);
-    if (!byAccount) {
-      byAccount = new Map();
-      directories.set(client, byAccount);
-    }
-    byAccount.set(accountId, entry);
+    mapFor(directories, client).set(accountId, entry);
     return entry;
-  })().finally(() => { inFlight.delete(accountId); });
-  inFlight.set(accountId, load);
+  })().finally(() => { loads.delete(accountId); });
+  loads.set(accountId, load);
   return load;
 }
 
@@ -313,14 +304,6 @@ function doUserGetAccounts(): AccountResponse[] {
   return accounts;
 }
 
-function doUserGetIdentities(): Identity[] {
-  return useIdentityStore.getState().identities;
-}
-
-async function doUserLogout(): Promise<void>{
-  return useAuthStore.getState().logout();
-}
-
 /**
  * "Return to my account" for a plugin's impersonation banner (#1538): the
  * same POST /api/auth/impersonate/return as the core strip, falling back to
@@ -349,8 +332,8 @@ export const ACCOUNT_METHODS: ApiMethods = {
   // A plugin's own value in a mail account's shared Inbox metadata.
   'accountData.get': { permission: 'email:read', run: (plugin, args) => doAccountDataGet(plugin, args[0]) },
   'accountData.set': { permission: 'email:write', run: (plugin, args) => doAccountDataSet(plugin, args[0], args[1]) },
-  'user.getIdentities': { permission: 'identity:read', run: () => doUserGetIdentities() },
-  'user.logout': { permission: 'auth:emit', run: () => doUserLogout() },
+  'user.getIdentities': { permission: 'identity:read', run: () => useIdentityStore.getState().identities },
+  'user.logout': { permission: 'auth:emit', run: () => useAuthStore.getState().logout() },
   // Only in an impersonated session; see doUserReturnToOwnAccount.
   'user.returnToOwnAccount': { permission: 'auth:impersonation-return', run: () => doUserReturnToOwnAccount() },
 };

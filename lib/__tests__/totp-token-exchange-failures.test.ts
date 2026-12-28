@@ -52,6 +52,16 @@ describe('totp-token-exchange failures', () => {
     expect(written).toEqual([]);
   });
 
+  it('passes on a 429 of the mail server with its Retry-After', async () => {
+    stalwartPasswordLogin.mockResolvedValue({ ok: false, error: 'login_rejected', status: 429, retryAfter: '900' });
+    const { POST } = await import('@/app/api/auth/totp-token-exchange/route');
+    const res = await POST(login());
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toBe('900');
+    expect(await res.json()).toEqual({ error: 'too_many_attempts' });
+    expect(written).toEqual([]);
+  });
+
   it('fails closed on an error it has no answer of its own for', async () => {
     stalwartPasswordLogin.mockResolvedValue({ ok: false, error: 'something_new' });
     const { POST } = await import('@/app/api/auth/totp-token-exchange/route');

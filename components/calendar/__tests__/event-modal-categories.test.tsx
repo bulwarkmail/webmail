@@ -1,8 +1,9 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { EventModal } from '../event-modal';
 import { useCalendarStore } from '@/stores/calendar-store';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { savedData } from './helpers/event-editor';
 
 // Categories on an event (#1820): the editor shows and writes event.keywords,
 // and leaves them out of a save that did not change them, so the categories
@@ -21,12 +22,6 @@ const event = {
   participants: null, alerts: null, recurrenceRules: null, freeBusyStatus: 'busy', privacy: 'public',
   keywords: { Privat: true, '': true },
 } as unknown as CalendarEvent;
-
-async function savedData(onSave: ReturnType<typeof vi.fn>): Promise<Partial<CalendarEvent>> {
-  fireEvent.click(screen.getByText('form.save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  return onSave.mock.calls[0][0];
-}
 
 const field = () => screen.getByLabelText('categories');
 

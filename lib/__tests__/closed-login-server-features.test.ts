@@ -226,13 +226,49 @@ describe('a login at a server the user typed', () => {
     writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ setupComplete: true, jmapServerUrl: MAIL, allowCustomJmapEndpoint: true }));
   });
 
-  it('gets Everyone\'s part of the policy, and nothing of the domain and groups that server names', async () => {
+  it('gets what a visitor gets of the policy, and no plugins and no company calendar', async () => {
     await signedIn(0, 'boss@two.example', basic('boss@two.example'), 'https://own.example');
     const answer = await policy();
-    expect(answer.headers.get('x-bulwark-policy-scope')).toBeNull();
-    expect(answer.headers.get('x-bulwark-policy-domains')).toBe('');
+    expect(answer.headers.get('x-bulwark-policy-scope')).toBe('public');
     expect((await answer.json()).scopes).toEqual([]);
+    expect((await plugins()).status).toBe(401);
     expect((await teamCalendar()).status).toBe(404);
+    expect((await calendar()).status).toBe(404);
+  });
+
+  const pluginConfig = async () => (await import('@/app/api/admin/plugins/[id]/config/route'))
+    .GET(request('/api/admin/plugins/tool/config'), { params: Promise.resolve({ id: 'tool' }) });
+  const registerDevice = async (slot = 0) => (await (await import('@/app/api/devices/route'))
+    .POST(request('/api/devices', 'POST', { platform: 'web' }, { 'X-JMAP-Cookie-Slot': String(slot) }))).json();
+  const translator = async () => (await (await translate()).json()).provider;
+  beforeEach(() => {
+    vi.stubEnv('LIBRETRANSLATE_URL', 'https://translate.example');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('gets no stored credential, plugin settings, approval queue, translation or device row on its own', async () => {
+    await signedIn(0, 'boss@two.example', basic('boss@two.example'), 'https://own.example');
+    expect((await proxy()).status).toBe(403);
+    expect((await secrets()).status).toBe(403);
+    expect((await pluginConfig()).status).toBe(401);
+    expect((await approval()).status).toBe(401);
+    expect(await translator()).toBeNull();
+    expect((await registerDevice()).id).toBeUndefined();
+  });
+
+  it('gets them, and the company calendars, beside a login at the configured server while it is the active one', async () => {
+    accepted.add(basic('user@two.example'));
+    await signedIn(0, 'boss@two.example', basic('boss@two.example'), 'https://own.example');
+    await signedIn(1, 'user@two.example', basic('user@two.example'));
+    expect((await proxy()).status).toBe(200);
+    expect((await secrets()).status).toBe(200);
+    expect((await pluginConfig()).status).toBe(404); // let in; no plugin of that id is installed
+    expect((await approval()).status).toBe(200);
+    expect(await translator()).toBe('libretranslate');
+    await signedIn(2, 'user@two.example', basic('user@two.example'));
+    expect((await registerDevice(2)).id).toBeTruthy();
     expect((await calendar()).status).toBe(200);
   });
 

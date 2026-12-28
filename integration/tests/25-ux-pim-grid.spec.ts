@@ -1,8 +1,9 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { addDays, format } from 'date-fns';
 import { contextOptions } from './helpers/ent';
+import { defaultCalendar, calendarObjects, destroyCalendarObjects } from './helpers/calendar-objects';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login } from './helpers/app';
 
 /**
  * Usability fix pim-9: invitations the user hasn't answered look different
@@ -32,28 +33,7 @@ type Obj = Record<string, unknown> & {
   recurrenceOverrides?: Record<string, Record<string, unknown>> | null;
 };
 
-async function defaultCalendar(c: JmapClient): Promise<string> {
-  const r = await c.request([['Calendar/get', { accountId: c.accountId, properties: ['id', 'name', 'isDefault'] }, '0']], [CORE, CAL]);
-  const list = r.methodResponses[0][1].list as Array<{ id: string; isDefault?: boolean }>;
-  return (list.find((cal) => cal.isDefault) ?? list[0]).id;
-}
-
-async function objects(c: JmapClient, prefix: string): Promise<Obj[]> {
-  const r = await c.request([
-    ['CalendarEvent/query', { accountId: c.accountId, limit: 1000 }, 'q'],
-    ['CalendarEvent/get', {
-      accountId: c.accountId,
-      '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' },
-      properties: ['id', 'title', 'start', 'participants', 'recurrenceOverrides'],
-    }, 'g'],
-  ], [CORE, CAL]);
-  return (r.methodResponses[1][1].list as Obj[]).filter((o) => typeof o.title === 'string' && o.title.startsWith(prefix));
-}
-
-async function destroyAll(c: JmapClient, prefix: string): Promise<void> {
-  const ids = (await objects(c, prefix)).map((o) => o.id);
-  if (ids.length) await c.request([['CalendarEvent/set', { accountId: c.accountId, destroy: ids }, '0']], [CORE, CAL]);
-}
+const objects = (c: JmapClient, prefix: string) => calendarObjects<Obj>(c, prefix, ['start', 'participants', 'recurrenceOverrides']);
 
 async function destroyMails(c: JmapClient, word: string): Promise<void> {
   const r = await c.request([['Email/query', { accountId: c.accountId, filter: { subject: word }, limit: 100 }, 'q']], [CORE, MAIL]);
@@ -87,16 +67,6 @@ async function invite(b: JmapClient, a: JmapClient, title: string, start: string
   await expect.poll(async () => (await objects(a, title)).length, { timeout: 120000 }).toBeGreaterThan(0);
 }
 
-async function login(page: Page, email: string): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', email);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type="submit"]');
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
-}
-
 /** The card of `title` on screen: the week view also renders the weeks beside it. */
 async function cardOnScreen(page: Page, title: string): Promise<Locator> {
   const cards = page.locator(`button[aria-label^="${title},"]`);
@@ -118,8 +88,8 @@ test.describe('Answering invitations from the grid (pim-9)', () => {
   test.afterAll(async () => {
     const a = await JmapClient.connect(A, PASSWORD);
     const b = await JmapClient.connect(B, PASSWORD);
-    await destroyAll(b, prefix);
-    await destroyAll(a, prefix);
+    await destroyCalendarObjects(b, prefix);
+    await destroyCalendarObjects(a, prefix);
     await destroyMails(a, prefix);
     await destroyMails(b, prefix);
   });
@@ -137,7 +107,7 @@ test.describe('Answering invitations from the grid (pim-9)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ, viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
 
     // Month: outlined, with the marker.
     await page.goto(`/calendar/month/${when}`);
@@ -192,7 +162,7 @@ test.describe('Answering invitations from the grid (pim-9)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ, viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto(`/calendar/day/${second}`);
     let card!: Locator;
     await expect(async () => {
@@ -204,8 +174,7 @@ test.describe('Answering invitations from the grid (pim-9)', () => {
     await expect(page.getByRole('menuitem', { name: 'Accept' })).toBeVisible();
     await page.getByRole('menuitem', { name: 'Maybe' }).click();
     const ask = page.getByRole('dialog', { name: 'Respond to recurring event' });
-    await ask.getByRole('radio', { name: 'This event only' }).check();
-    await ask.getByRole('button', { name: 'Respond', exact: true }).click();
+    await ask.getByRole('button', { name: 'This event only' }).click();
     await expect(ask).toBeHidden({ timeout: 30000 });
 
     // The server: "maybe" on that occurrence, the series still unanswered.

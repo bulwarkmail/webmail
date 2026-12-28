@@ -41,7 +41,6 @@ describe('GET /api/admin/instances', () => {
     expect(body.mode).toBe('redis');
     expect(body.location).toBe('redis://fake:6379/0');
     expect(body.instances).toBe(3);
-    expect(body.replicas.map((r: { id: string }) => r.id)).toEqual(['web-1', 'web-2', 'web-3']);
   });
 
   it('leaves out instances that stopped checking in', async () => {

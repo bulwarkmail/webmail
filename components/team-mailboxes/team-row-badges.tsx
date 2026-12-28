@@ -4,7 +4,6 @@ import { memo } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Email } from '@/lib/jmap/types';
 import { MessageSquare } from '@/components/icons';
-import { cn } from '@/lib/cn';
 import { noteKeyFor } from '@/lib/team-mailboxes/note-format';
 import { rowNotesInfo, useTeamMailboxStore } from '@/stores/team-mailbox-store';
 import { useTeamPeople } from '@/hooks/use-team-people';
@@ -19,16 +18,15 @@ type RowEmail = Pick<Email, 'id' | 'threadId' | 'messageId' | 'keywords' | 'sour
  * conversation, with a dot while one of them is new to the user. Nothing
  * outside team mailboxes.
  */
-export const TeamRowBadges = memo(function TeamRowBadges({ email, className }: { email: RowEmail; className?: string }) {
+export const TeamRowBadges = memo(function TeamRowBadges({ email }: { email: RowEmail }) {
   const context = useTeamOf(email);
   if (!context) return null;
-  return <TeamRowBadgesInner email={email} context={context} className={className} />;
+  return <TeamRowBadgesInner email={email} context={context} />;
 });
 
-function TeamRowBadgesInner({ email, context, className }: {
+function TeamRowBadgesInner({ email, context }: {
   email: RowEmail;
   context: NonNullable<ReturnType<typeof useTeamOf>>;
-  className?: string;
 }) {
   const t = useTranslations('team_mailboxes');
   const team = useTeamState(context.ref.key);
@@ -43,7 +41,7 @@ function TeamRowBadgesInner({ email, context, className }: {
       <DoneMark keywords={email.keywords} className="ms-1.5 shrink-0 align-middle" />
       {info.count > 0 && (
         <span
-          className={cn('ms-1.5 inline-flex shrink-0 items-center gap-0.5 align-middle text-xs text-muted-foreground', className)}
+          className="ms-1.5 inline-flex shrink-0 items-center gap-0.5 align-middle text-xs text-muted-foreground"
           title={label}
           aria-label={label}
           role="img"

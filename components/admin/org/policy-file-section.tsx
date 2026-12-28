@@ -54,14 +54,15 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
   const [busy, setBusy] = useState(false);
 
   async function exportFile() {
-    const res = await apiFetch('/api/admin/policy/file');
-    if (!res.ok) {
+    try {
+      const res = await apiFetch('/api/admin/policy/file');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'bulwark-policy.json';
+      downloadBlob(blob, name);
+    } catch {
       draft.setMessage({ type: 'error', text: t('export_failed') });
-      return;
     }
-    const blob = await res.blob();
-    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'bulwark-policy.json';
-    downloadBlob(blob, name);
   }
 
   async function pick(file: File) {
@@ -75,6 +76,8 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
         return;
       }
       setPending({ name: file.name, text, summary: data.summary });
+    } catch {
+      draft.setMessage({ type: 'error', text: t('read_failed') });
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
@@ -94,6 +97,8 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
       setPending(null);
       await draft.reload();
       draft.setMessage({ type: 'success', text: t('imported', { name: pending.name }) });
+    } catch {
+      draft.setMessage({ type: 'error', text: t('import_failed') });
     } finally {
       setBusy(false);
     }

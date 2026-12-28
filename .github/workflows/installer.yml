@@ -24,19 +24,14 @@ name: "CI: Installer"
 on:
   push:
     branches: [main]
-    paths:
+    paths: &paths
       - deploy/agent/**
       - deploy/install.sh
       - deploy/proxmox.sh
       - deploy/test/**
       - .github/workflows/installer.yml
   pull_request:
-    paths:
-      - deploy/agent/**
-      - deploy/install.sh
-      - deploy/proxmox.sh
-      - deploy/test/**
-      - .github/workflows/installer.yml
+    paths: *paths
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:

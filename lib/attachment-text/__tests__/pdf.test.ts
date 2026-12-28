@@ -1,28 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pdfText, setPdfLoader, type PdfLib } from '@/lib/attachment-text/pdf';
+import { pdfText, setPdfLoader } from '@/lib/attachment-text/pdf';
 import { extractText } from '@/lib/attachment-text';
-
-// pdf.js is stood in for: each page is a list of text lines.
-
-const calls = { pages: 0, sources: [] as unknown[], destroyed: 0 };
-
-function fakePdf(pages: string[][], { hang = false } = {}): PdfLib {
-  return {
-    getDocument: (src) => {
-      calls.sources.push(src);
-      return {
-        promise: hang ? new Promise(() => {}) : Promise.resolve({
-          numPages: pages.length,
-          getPage: async (n: number) => {
-            calls.pages++;
-            return { getTextContent: async () => ({ items: pages[n - 1].map((str, i, all) => ({ str, hasEOL: i < all.length - 1 })) }) };
-          },
-        }),
-        destroy: async () => { calls.destroyed++; },
-      };
-    },
-  };
-}
+import { calls, fakePdf } from './helpers/fake-pdf';
 
 const pdf = new TextEncoder().encode('%PDF-1.4');
 

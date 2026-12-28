@@ -1,23 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeCaches } from './sw-harness';
 
 // The page mirrors the notification sound setting into the service worker's
 // Cache store, where sw.js reads it before showing a push notification (#1289).
 
 describe('writeLoginQuiet', () => {
   it('keeps one answer per login', async () => {
-    const stored = new Map<string, string>();
-    vi.stubGlobal('caches', {
-      open: async () => ({
-        match: async (key: string) => (stored.has(key) ? new Response(stored.get(key)) : undefined),
-        put: async (key: string, res: Response) => { stored.set(key, await res.text()); },
-      }),
-    });
+    const caches = new FakeCaches();
+    vi.stubGlobal('caches', caches);
     const { writeLoginQuiet } = await import('../push-preferences');
     await writeLoginQuiet('a@example.org', true);
     await writeLoginQuiet('b@example.org', false);
     await writeLoginQuiet('a@example.org', true);
-    const value = JSON.parse(stored.get(`${window.location.origin}/__push-state/quiet-logins`) ?? 'null');
-    expect(value).toEqual({ 'a@example.org': true, 'b@example.org': false });
+    const stored = await caches.match(`${window.location.origin}/__push-state/quiet-logins`);
+    expect(await stored?.json()).toEqual({ 'a@example.org': true, 'b@example.org': false });
     vi.unstubAllGlobals();
   });
 });

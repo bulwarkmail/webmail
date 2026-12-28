@@ -50,16 +50,18 @@ const usage = `Usage: bulwark <command> [--json]
 
   status                          what runs, what is available, the last run
   check                           ask the version server now, then show the status
-  update [--version X] [--force]  install the newest release now (or X)
+  update [X] [--force]            install the newest release now (or version X)
   rollback [--restore-data]       go back to the previous version
   restart                         start the webmail again without dropping requests
+  rollback --mail-proxy [--restore-data], restart --mail-proxy
+                                  the same for the mail proxy (IMAP servers)
   reboot                          reboot the machine now
   channel [stable|beta|off]       show or set the update channel
   window [HH:MM-HH:MM] [--timezone Z]
                                   show or set the maintenance window
   set <security-immediately|os-updates|os-reboot> <on|off>
   backup [list|create|restore <id>|prune]
-  logs [--run <id>] [-f]          the log of the last run (or of <id>)
+  logs [<id>] [-f]                the log of the last run (or of <id>)
   history                         the last 50 runs
   version                         the agent's version
   setup [flags]                   install, repair or upgrade (bulwark setup --help)
@@ -100,6 +102,9 @@ type opts struct {
 	flags map[string]string
 }
 
+// onOffFlags are on when given; =true and =false say it explicitly.
+var onOffFlags = map[string]bool{"--force": true, "--restore-data": true, "-f": true, "--follow": true, "--mail-proxy": true}
+
 // parse splits flags from arguments. Flags with values: --version,
 // --run, --timezone, --root.
 func parse(args []string) (opts, error) {
@@ -112,6 +117,16 @@ func parse(args []string) (opts, error) {
 			o.json = true
 		case strings.HasPrefix(a, "-") && a != "-":
 			name, val, has := strings.Cut(a, "=")
+			if onOffFlags[name] && has {
+				switch val {
+				case "true":
+				case "false":
+					delete(o.flags, name)
+					continue
+				default:
+					return o, usageError{fmt.Sprintf("%s is true or false, not %q", name, val)}
+				}
+			}
 			if withValue[name] && !has {
 				if i+1 >= len(args) {
 					return o, usageError{name + " needs a value"}
@@ -132,6 +147,19 @@ func parse(args []string) (opts, error) {
 }
 
 func (o opts) has(f string) bool { _, ok := o.flags[f]; return ok }
+
+// argAsFlag takes a single argument as the flag's value, so that
+// `bulwark update 1.24.1` means --version 1.24.1.
+func (o opts) argAsFlag(rest []string, flag, usage string) error {
+	if len(rest) == 0 {
+		return nil
+	}
+	if len(rest) > 1 || o.has(flag) {
+		return usageError{usage}
+	}
+	o.flags[flag] = rest[0]
+	return nil
+}
 
 // Main runs the command line and returns the exit status.
 func Main(env Env, args []string) int {
@@ -158,8 +186,8 @@ func Main(env Env, args []string) int {
 	p := layout.Paths{Root: o.root}
 	cmd, rest := o.args[0], o.args[1:]
 	known := map[string]map[string]bool{
-		"status": {}, "check": {}, "update": {"--version": true, "--force": true}, "rollback": {"--restore-data": true},
-		"restart": {}, "reboot": {}, "channel": {}, "window": {"--timezone": true}, "set": {}, "backup": {},
+		"status": {}, "check": {}, "update": {"--version": true, "--force": true}, "rollback": {"--restore-data": true, "--mail-proxy": true},
+		"restart": {"--mail-proxy": true}, "reboot": {}, "channel": {}, "window": {"--timezone": true}, "set": {}, "backup": {},
 		"logs": {"--run": true, "-f": true, "--follow": true}, "history": {}, "version": {}, "agent": {},
 		"selfcheck": {}, "guard": {}, "help": {},
 	}
@@ -171,6 +199,19 @@ func Main(env Env, args []string) int {
 		if !allowed[f] {
 			return fail(env, o, nil, usageError{fmt.Sprintf("%s does not take %s", cmd, f)})
 		}
+	}
+	switch cmd {
+	case "update":
+		err = o.argAsFlag(rest, "--version", "usage: bulwark update [--version X] [--force]")
+	case "logs":
+		err = o.argAsFlag(rest, "--run", "usage: bulwark logs [--run <id>] [-f]")
+	case "rollback":
+		if len(rest) > 0 {
+			err = usageError{"rollback always goes to the previous version and takes no arguments; `bulwark update --version X` installs another one"}
+		}
+	}
+	if err != nil {
+		return fail(env, o, nil, err)
 	}
 	switch cmd {
 	case "help":
@@ -225,7 +266,7 @@ type errorOut struct {
 
 func done(env Env, o opts, data any, human string) int {
 	if o.json {
-		writeJSON(env.Stdout, output{OK: true, Data: data})
+		api.WriteJSON(env.Stdout, output{OK: true, Data: data})
 		return 0
 	}
 	if human != "" {
@@ -249,17 +290,11 @@ func fail(env Env, o opts, data any, err error) int {
 		code = codes.InvalidValue
 	}
 	if o.json {
-		writeJSON(env.Stdout, output{Error: &errorOut{Code: code, Message: err.Error()}, Data: data})
+		api.WriteJSON(env.Stdout, output{Error: &errorOut{Code: code, Message: err.Error()}, Data: data})
 		return status
 	}
 	fmt.Fprintf(env.Stderr, "bulwark: %s\n", plain.Lines(explain(code, err)))
 	return status
-}
-
-func writeJSON(w io.Writer, v any) {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	enc.Encode(v)
 }
 
 // explain adds how to fix it where the code alone doesn't say.
@@ -276,8 +311,6 @@ func explain(c codes.Code, err error) string {
 		return msg + "\nThe image's signature does not match a Bulwark release; it was not installed."
 	case codes.OlderBuild:
 		return msg + "\n`bulwark update --version X --force` installs it anyway."
-	case codes.Busy:
-		return msg
 	}
 	if errors.Is(err, api.ErrNoAgent) || os.Geteuid() != 0 && strings.Contains(msg, "permission denied") {
 		if os.Geteuid() != 0 {
@@ -316,7 +349,12 @@ func remote(env Env, o opts, p layout.Paths, cmd string, rest []string) int {
 			return fail(env, o, nil, usageError{"--force needs --version"})
 		}
 	case "rollback":
-		req.RestoreData = o.has("--restore-data")
+		req.RestoreData, req.MailProxy = o.has("--restore-data"), o.has("--mail-proxy")
+	case "restart":
+		if len(rest) > 0 {
+			return fail(env, o, nil, usageError{"usage: bulwark restart [--mail-proxy]"})
+		}
+		req.MailProxy = o.has("--mail-proxy")
 	case "channel":
 		if len(rest) > 1 {
 			return fail(env, o, nil, usageError{"usage: bulwark channel [stable|beta|off]"})
@@ -490,6 +528,7 @@ func statusText(s control.Status, now time.Time) string {
 	if s.Previous != nil {
 		fmt.Fprintf(&b, "Rollback goes to %s\n", s.Previous.Version)
 	}
+	b.WriteString(mailProxyText(s.MailProxy, loc))
 	switch a := s.Available; {
 	case a == nil:
 		b.WriteString("No update available\n")
@@ -541,6 +580,31 @@ func statusText(s control.Status, now time.Time) string {
 		b.WriteString("Test mode: /etc/bulwark/dev.json is present\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// mailProxyText are the status lines of the mail proxy, "" without one.
+func mailProxyText(m *control.MailProxy, loc *time.Location) string {
+	if m == nil {
+		return ""
+	}
+	if m.Version == "" {
+		return "Mail proxy: not installed yet, run `bulwark setup`\n"
+	}
+	health := "healthy"
+	if !m.Healthy {
+		health = "not answering (docker logs " + layout.ContainerMailProxy + ")"
+	}
+	s := fmt.Sprintf("Mail proxy %s since %s, %s\n", m.Version, when(m.Since, loc), health)
+	if m.Previous != "" {
+		s += fmt.Sprintf("Mail proxy rollback goes to %s (bulwark rollback --mail-proxy)\n", m.Previous)
+	}
+	if m.Available != "" {
+		s += fmt.Sprintf("Mail proxy %s available, installs in the window\n", m.Available)
+	}
+	if r := m.Last; r != nil && r.Result != control.ResultOK {
+		s += fmt.Sprintf("Last mail proxy run: %s\n", runLine(*r))
+	}
+	return s
 }
 
 // logs prints a run's log, optionally following it.

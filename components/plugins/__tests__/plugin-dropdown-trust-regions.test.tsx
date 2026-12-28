@@ -10,50 +10,24 @@
 // position (left, width, top or bottom, max-height), which is the most it can cover.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
-const plugins = new Map<string, InstalledPlugin>();
-vi.mock('@/lib/plugin-sandbox/registry', () => ({
-  get: (id: string) => {
-    const plugin = plugins.get(id);
-    return plugin && {
-      plugin, code: '', tier: 'untrusted',
-      background: { evaluateShouldShow: async () => true },
-      slotOffers: [{ name: 'reader-header', hasShouldShow: false, order: 100 }],
-    };
-  },
-}));
-
-type SlotOptions = { plugin: InstalledPlugin; slot: string; hostContainer: HTMLElement; onFloatingDropdown: (msg: Record<string, unknown>) => void; onResize: (h: number) => void };
-type FakeInstance = { sendFloatingDropdownEvent: ReturnType<typeof vi.fn> };
-const createSlotInstance = vi.fn((opts: SlotOptions) => {
-  opts.hostContainer.appendChild(document.createElement('iframe'));
-  return { destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), sendFloatingDropdownEvent: vi.fn(), initPromise: Promise.resolve() };
-});
-vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({ createSlotInstance: (opts: SlotOptions) => createSlotInstance(opts) }));
+vi.mock('@/lib/plugin-sandbox/registry', async () => (await import('./helpers/frame-rig')).registry());
+vi.mock('@/lib/plugin-sandbox/host-bridge', async () => (await import('./helpers/frame-rig')).hostBridge());
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginIframeSlot, placeFloatingDropdown, minListHeight } from '@/components/plugins/plugin-iframe-slot';
 import { usePluginStore } from '@/stores/plugin-store';
+import { type Box, domRect, listBox, overlaps, placedBox } from './helpers/boxes';
+import { createSlotInstance, plugins, type FakeInstance } from './helpers/frame-rig';
 
 /** The one attribute that marks a part of the app as never covered. */
 const AVOID = 'data-plugin-list-avoid';
 
-type Box = { left: number; top: number; right: number; bottom: number };
 const VIEW = { width: 1400, height: 900 };
-function overlaps(a: Box, b: Box): boolean {
-  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-}
-function placedBox(p: { left: number; width: number; top?: number; bottom?: number; maxHeight: number }): Box {
-  const top = p.top ?? VIEW.height - p.bottom! - p.maxHeight;
-  return { left: p.left, top, right: p.left + p.width, bottom: top + p.maxHeight };
-}
 
 describe('placing a list clear of the parts it must not cover', () => {
   // A reader-header frame across the reader, from y 165 to 199, an anchor at its bottom as wide as it.
@@ -66,7 +40,7 @@ describe('placing a list clear of the parts it must not cover', () => {
     const place = placeFloatingDropdown(anchor, frame, frame, VIEW, { avoid: [subject, sender], minHeight: minListHeight(3) })!;
     expect(place).not.toBeNull();
     expect(place.top).toBeUndefined();
-    for (const b of [subject, sender]) expect(overlaps(placedBox(place), b)).toBe(false);
+    for (const b of [subject, sender]) expect(overlaps(placedBox(place, VIEW.height), b)).toBe(false);
   });
 
   it('is shortened to end above a trust part, and is not drawn when fewer than two options fit', () => {
@@ -96,7 +70,7 @@ describe('placing a list clear of the parts it must not cover', () => {
     expect(place).not.toBeNull();
     expect(place.left).toBeGreaterThanOrEqual(card.right);
     expect(place.left + place.width).toBeLessThanOrEqual(wide.right);
-    expect(overlaps(placedBox(place), card)).toBe(false);
+    expect(overlaps(placedBox(place, VIEW.height), card)).toBe(false);
   });
 
   it('needs room for two options, or one for a list of one', () => {
@@ -118,13 +92,13 @@ describe('the list of a reader frame in the page', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       const id = (this as HTMLElement).dataset?.box;
       const b = this.tagName === 'IFRAME' || this.matches('[data-plugin-iframe-slot]') ? FRAME : (id && boxes.get(id)) || { left: 0, top: 0, right: 0, bottom: 0 };
-      return { ...b, x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, toJSON: () => b } as DOMRect;
+      return domRect(b);
     });
   });
   afterEach(() => vi.restoreAllMocks());
 
   /** The reader: the frame, then the subject and the sender line under it; the user is in the frame. */
-  async function reader(parts: Record<string, Box>, marked = true) {
+  async function reader(parts: Record<string, Box>, marked = true, around: (slot: ReactNode) => ReactNode = (slot) => slot) {
     for (const [id, b] of Object.entries(parts)) boxes.set(id, b);
     const p: InstalledPlugin = {
       id: 'helper', name: 'Helpful plugin', version: '1.0.0', author: '', description: '', type: 'ui-extension',
@@ -137,7 +111,7 @@ describe('the list of a reader frame in the page', () => {
     const view = render(
       <>
         <button>elsewhere</button>
-        <PluginIframeSlot pluginId="helper" slot="reader-header" extraProps={{}} />
+        {around(<PluginIframeSlot pluginId="helper" slot="reader-header" extraProps={{}} />)}
         {Object.keys(parts).map((id) => <div key={id} data-box={id} data-testid={id} {...attr}>{id}</div>)}
       </>,
     );
@@ -154,11 +128,7 @@ describe('the list of a reader frame in the page', () => {
       selectedValues: [], highlightedIndex: -1,
     }));
     const list = () => document.querySelector<HTMLElement>('[role="listbox"][id^="plugin-dropdown-"]');
-    const listBox = (): Box => {
-      const s = list()!.style;
-      return placedBox({ left: parseFloat(s.left), width: parseFloat(s.width), top: s.top ? parseFloat(s.top) : undefined, bottom: s.bottom ? parseFloat(s.bottom) : undefined, maxHeight: parseFloat(s.maxHeight) });
-    };
-    return { view, open, list, listBox, instance };
+    return { view, open, list, listBox: () => listBox(list()!, VIEW.height), instance };
   }
 
   const subject: Box = { left: 696, top: 199, right: 1400, bottom: 260 };
@@ -192,36 +162,13 @@ describe('the list of a reader frame in the page', () => {
 
   it('ignores marked parts behind the backdrop of the plugin\'s own modal dialog, and keeps clear of them around a popover dialog', async () => {
     const parts = { subject, sender, topBand: { left: 0, top: 0, right: 1400, bottom: 160 } };
-    for (const [id, b] of Object.entries(parts)) boxes.set(id, b);
-    const p: InstalledPlugin = {
-      id: 'helper', name: 'Helpful plugin', version: '1.0.0', author: '', description: '', type: 'ui-extension',
-      permissions: ['ui:email-banner'], grantedPermissions: ['ui:email-banner'], entrypoint: 'index.js',
-      enabled: true, status: 'running', settings: {},
-    };
-    plugins.set(p.id, p);
-    usePluginStore.setState({ plugins: [p] } as never);
     const listFor = async (popover: boolean) => {
       createSlotInstance.mockClear();
-      const view = render(
-        <>
-          <button>elsewhere</button>
-          {Object.keys(parts).map((id) => <div key={id} data-box={id} {...{ [AVOID]: '' }}>{id}</div>)}
-          <div data-plugin-dialog-layer="" {...(popover ? { 'data-plugin-dialog-popover': '' } : {})}>
-            <PluginIframeSlot pluginId="helper" slot="reader-header" extraProps={{}} />
-          </div>
-        </>,
-      );
-      await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
-      const opts = createSlotInstance.mock.calls[0][0];
-      act(() => opts.onResize(34));
-      const iframe = view.container.querySelector<HTMLIFrameElement>('iframe')!;
-      iframe.tabIndex = 0;
-      act(() => { view.getByRole('button', { name: 'elsewhere' }).focus(); iframe.focus(); });
-      act(() => opts.onFloatingDropdown({
-        type: 'floating-dropdown-open', id: 'd1', rect: { left: 0, top: 32, bottom: 34, width: 704, height: 2 },
-        options: [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }], selectedValues: [], highlightedIndex: -1,
-      }));
-      const drawn = !!document.querySelector('[role="listbox"][id^="plugin-dropdown-"]');
+      const { view, open, list } = await reader(parts, true, (slot) => (
+        <div data-plugin-dialog-layer="" {...(popover ? { 'data-plugin-dialog-popover': '' } : {})}>{slot}</div>
+      ));
+      open('d1');
+      const drawn = !!list();
       view.unmount();
       return drawn;
     };

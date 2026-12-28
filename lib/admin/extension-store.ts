@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { getStore, type CollectionOptions, type DocCollection } from '@/lib/shared-store';
-import { ADMIN_STATE_COLLECTION, isStoreUnavailable } from './admin-store';
+import { isStoreUnavailableError, getStore, type CollectionOptions, type DocCollection } from '@/lib/shared-store';
+import { ADMIN_STATE_COLLECTION } from './admin-store';
 import { getConfigDir, getStateDir } from './paths';
 
 /**
@@ -66,12 +66,22 @@ export const directoryKeyringsOptions: CollectionOptions = {
   local: { dir: () => getStateDir(), mode: 0o600 },
 };
 
+/** A document's text, null when it is missing or can't be read; a store outage throws. */
+export async function readDocText(docs: DocCollection, id: string): Promise<string | null> {
+  try {
+    return (await docs.get(id))?.data.toString('utf-8') ?? null;
+  } catch (error) {
+    if (isStoreUnavailableError(error)) throw error;
+    return null;
+  }
+}
+
 /** Delete a document; only a store outage counts as a failure (a document that is gone already is fine). */
 export async function deleteDocIfThere(docs: DocCollection, id: string): Promise<void> {
   try {
     await docs.delete(id);
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
   }
 }
 

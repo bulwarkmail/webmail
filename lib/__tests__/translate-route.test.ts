@@ -173,18 +173,32 @@ describe('translate route provider and limits', () => {
 
   it('says on GET which provider it uses and its languages', async () => {
     const { GET } = await import('@/app/api/translate/route');
-    const { resetTranslateLanguageCache } = await import('@/lib/translate-language-cache');
-    resetTranslateLanguageCache();
-    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
+    process.env.LIBRETRANSLATE_URL = 'https://languages.corp.example';
     fetchSpy.mockResolvedValue(Response.json([{ code: 'de' }, { code: 'en' }]));
 
     const res = (await GET(mockRequest(undefined) as Parameters<typeof GET>[0])) as unknown as { json: () => Promise<Record<string, unknown>> };
 
     expect(await res.json()).toEqual({ provider: 'libretranslate', languages: ['de', 'en'] });
-    expect(String(fetchSpy.mock.calls[0][0])).toBe('https://translate.corp.example/languages');
+    expect(String(fetchSpy.mock.calls[0][0])).toBe('https://languages.corp.example/languages');
 
     process.env.TRANSLATION_PROVIDER = 'off';
     const off = (await GET(mockRequest(undefined) as Parameters<typeof GET>[0])) as unknown as { json: () => Promise<Record<string, unknown>> };
     expect(await off.json()).toEqual({ provider: null, languages: [] });
+  });
+
+  it.each([
+    ['zh-Hant', ['en', 'zh-Hans', 'zh-Hant'], 'zh-Hant'],
+    ['zh-TW', ['en', 'zh-Hans', 'zh-Hant'], 'zh-Hant'],
+    ['pt-BR', ['en', 'pt', 'pt-BR'], 'pt-BR'],
+    ['de-CH', ['en', 'de'], 'de'],
+  ])('asks for %s as a LibreTranslate with %j lists it', async (target, listed, sent) => {
+    process.env.LIBRETRANSLATE_URL = `https://${target.toLowerCase()}.corp.example`;
+    fetchSpy.mockImplementation(async (url: unknown) => (String(url).endsWith('/languages')
+      ? Response.json(listed.map((code) => ({ code })))
+      : Response.json({ translatedText: 'x' })));
+
+    expect((await callRoute({ text: 'Hello', target })).status).toBe(200);
+    const [, init] = fetchSpy.mock.calls.find((c: unknown[]) => String(c[0]).endsWith('/translate'))!;
+    expect(JSON.parse(String((init as RequestInit).body)).target).toBe(sent);
   });
 });

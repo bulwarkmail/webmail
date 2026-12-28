@@ -29,7 +29,7 @@ export const QUOTED_HTML_MARKER = "data-quoted-html";
 const QUOTED_REMOTE_ALLOWED_ATTR = "data-quoted-remote";
 
 // Atom blocks typing must never replace just because they were left selected.
-const ATOM_BLOCKS = new Set(["quotedHtml", "signatureBlock"]);
+const ATOM_BLOCKS = new Set(["quotedHtml", "signatureBlock", "linkedFiles"]);
 
 /**
  * Replacing the editor's content throws the caret to where the old selection
@@ -293,7 +293,7 @@ export const QuotedHtml = TiptapNode.create({
           const pos = getPos();
           if (pos == null) return;
           const current = readBack();
-          if (current === node.attrs.html) return;
+          if (current === editor.state.doc.nodeAt(pos)?.attrs.html) return;
           renderedHtml = current;
           editor.view.dispatch(
             editor.view.state.tr

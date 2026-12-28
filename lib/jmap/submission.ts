@@ -32,10 +32,13 @@ import { outgoingKeywordMap } from "@/lib/outgoing/outgoing-keywords";
 import { draftLabelProperty } from "@/lib/classification/labels";
 import { draftSignatureProperty } from "@/lib/compose/draft-signature";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
+import { inlineSignatureImages } from "@/lib/data-images";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
-import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
+import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
+import { STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, ScheduleTooLateError, type SubmissionCapability, parseHoldLimit } from "./submission-limits";
 import { mailboxIdsReplacement } from "./mailbox-wire";
+import { utcDate } from '@/lib/utc-date';
 
 /** A submission request's answer, or what its failure means for the send (submissionFailure). */
 async function submitting(request: Promise<JmapResponse>): Promise<JmapResponse> {
@@ -72,10 +75,6 @@ export class SubmissionSteps {
   private submissionRoomRecheckAt = new Map<string, number>();
   /** Identities per candidate account for resolveSendAccountId, briefly cached. */
   private sendIdentitiesCache: { key: string; identitiesByAccount: Array<[string, Identity[]]>; expires: number } | null = null;
-  /** The account that holds the submissions of mail in `accountId`. */
-  submissionAccountFor(accountId?: string): string {
-    return this.getSubmissionAccountId(accountId);
-  }
   async createDraft(
     to: string[],
     subject: string,
@@ -450,6 +449,17 @@ export class SubmissionSteps {
     Object.assign(emailCreate, messagePriorityHeaders(options?.priority));
     Object.assign(emailCreate, withLabelHeaders(customHeaderProperties(options?.headers), options?.labelHeaders));
 
+    // Signature images, for every surface that sends. Here, so they go into
+    // the sending account right before the message that needs them, and the
+    // organisation's rules on attached files don't count a logo. A copy
+    // already on the server has them.
+    if (htmlBody && !options?.existingCopyId) {
+      const source = htmlBody;
+      const inlined = await this.#beforeSubmission(() => inlineSignatureImages(source, (file) => this.c.api.uploadBlob(file, { accountId: targetAccountId, noHold: true })));
+      htmlBody = inlined.html;
+      if (inlined.parts.length) attachments = [...(attachments ?? []), ...inlined.parts];
+    }
+
     // Images the HTML shows by cid: go into a multipart/related beside it,
     // or recipients don't see them (#1451).
     const sendStructure = relatedBodyStructure(htmlBody, attachments);
@@ -799,11 +809,10 @@ export class SubmissionSteps {
     originalSubject?: string;
     originalRecipient?: string;
     automatic?: boolean;
-    accountId?: string;
     subject?: string;
     humanText?: string;
   }): Promise<void> {
-    const targetAccountId = params.accountId || this.c.accountId;
+    const targetAccountId = this.c.accountId;
     const { buildMdnMessage } = await import("@/lib/mdn");
     const raw = buildMdnMessage(params);
 
@@ -1082,13 +1091,6 @@ export class SubmissionSteps {
     const submissionAccountId = this.getSubmissionAccountId(accountId);
     return this.c.session?.accounts?.[submissionAccountId]?.accountCapabilities?.['urn:ietf:params:jmap:submission'] as SubmissionCapability | undefined;
   }
-  /**
-   * Whether the submission account advertises an SMTP extension (RFC 8621
-   * §1.3 `submissionExtensions`), e.g. "DSN" or "REQUIRETLS".
-   */
-  supportsSubmissionExtension(extension: string, accountId?: string): boolean {
-    return this.#hasSubmissionExtension(this.#getSubmissionCapability(accountId)?.submissionExtensions, extension);
-  }
   #hasSubmissionExtension(submissionExtensions: unknown, extension: string): boolean {
     const target = extension.toUpperCase();
     if (Array.isArray(submissionExtensions)) {
@@ -1100,12 +1102,6 @@ export class SubmissionSteps {
     }
     return false;
   }
-  /**
-   * Import a raw MIME message blob into the account. Pass `accountId` to
-   * target a delegated account the caller has rights on (e.g. importing into
-   * a shared mailbox owned by another user). When omitted, falls back to the
-   * client's own primary account.
-   */
   async copyEmailAcrossAccounts(
     emailId: string,
     fromAccountId: string,
@@ -1152,6 +1148,12 @@ export class SubmissionSteps {
     mail.assertEmailSetSucceeded(destroyResponse, "remove the moved email from its old account");
     return id;
   }
+  /**
+   * Import a raw MIME message blob into the account. Pass `accountId` to
+   * target a delegated account the caller has rights on (e.g. importing into
+   * a shared mailbox owned by another user). When omitted, falls back to the
+   * client's own primary account.
+   */
   async importRawEmail(
     blob: Blob,
     mailboxIds: Record<string, boolean>,
@@ -2028,7 +2030,7 @@ export class SubmissionSteps {
    */
   async #findPrunableSubmissions(accountId: string, now: number): Promise<string[]> {
     const pageSize = Math.min(500, this.c.api.getMaxObjectsInGet());
-    const before = new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const before = utcDate(new Date(now));
     const prunable: string[] = [];
     let position = 0;
     for (let page = 0; page < SUBMISSION_SCAN_MAX_PAGES; page++) {

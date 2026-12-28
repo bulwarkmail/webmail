@@ -6,7 +6,7 @@
  * so the UI shows nothing new there.
  */
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -29,6 +29,8 @@ import {
   type PendingNote,
   type TeamState,
 } from '@/stores/team-mailbox-store';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
+import type { StoreGet } from '@/stores/email/types';
 
 type Stamped = Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'> | null | undefined;
 
@@ -41,9 +43,9 @@ export interface TeamContext {
  * The login and account a message is read through. Never throws: a badge or
  * a button must not take a list row or the reader down.
  */
-function safeContext(email: NonNullable<Stamped>, authClient: IJMAPClient | null): { client: IJMAPClient | null; accountId?: string; clientAccountId?: string } | null {
+function safeContext(get: StoreGet, email: NonNullable<Stamped>, authClient: IJMAPClient | null): { client: IJMAPClient | null; accountId?: string; clientAccountId?: string } | null {
   try {
-    return resolveEmailBlobContext(email, authClient);
+    return resolveEmailBlobContext(get, email, authClient);
   } catch {
     return null;
   }
@@ -51,6 +53,7 @@ function safeContext(email: NonNullable<Stamped>, authClient: IJMAPClient | null
 
 /** The team mailbox a message belongs to (login + account), or null. Starts loading its notes. */
 export function useTeamOf(email: Stamped): TeamContext | null {
+  const emailStore = useEmailStoreApi();
   const authClient = useAuthStore((s) => s.client);
   const rawPolicy = usePolicyStore((s) => s.rawPolicy);
   const groupsRevision = useConfirmedGroups((s) => s.revision);
@@ -61,7 +64,7 @@ export function useTeamOf(email: Stamped): TeamContext | null {
   const owner = email?.sourceAccountId ?? '';
   const resolved = useMemo(() => {
     void selectedMailbox; void viewingAccountId;
-    return email ? safeContext(email, authClient) : null;
+    return email ? safeContext(emailStore.getState, email, authClient) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the stamps, not the object
   }, [source, owner, !!email, authClient, selectedMailbox, viewingAccountId]);
   const context = useMemo(() => {
@@ -189,18 +192,4 @@ export function requestNoteField(teamKey: string, emailId: string): void {
 
 export function requestNoteFocus(teamKey: string, emailId: string, noteId: string): void {
   useNoteFieldRequest.setState({ teamKey, emailId, noteId, at: Date.now() });
-}
-
-function subscribeOnline(callback: () => void): () => void {
-  window.addEventListener('online', callback);
-  window.addEventListener('offline', callback);
-  return () => {
-    window.removeEventListener('online', callback);
-    window.removeEventListener('offline', callback);
-  };
-}
-
-/** Whether the browser says it is online. */
-export function useOnline(): boolean {
-  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }

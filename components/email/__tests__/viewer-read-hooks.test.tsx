@@ -4,6 +4,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { emailHooks, clearAllHooks } from '@/lib/plugin-hooks';
 import { composerHandle } from '@/lib/plugin-sandbox/composer-registry';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
+import './helpers/noop-resize-observer';
 
 // mail-read hooks fired by the reading pane: onEmailContentRender once the
 // body is on screen and onThreadExpand for the conversation cards. (The link
@@ -19,13 +20,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 const { ThreadConversationView } = await import('../thread-conversation-view');
@@ -45,9 +39,6 @@ const textEmail = (id = 'e1') => ({
 const viewer = (email: Email, extra: Record<string, unknown> = {}) => (
   <EmailViewer email={email} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" {...extra} />
 );
-
-/** Runs the reader's 300 ms "loading is slow" timer (fake timers on). */
-const slowLoad = () => act(() => { vi.advanceTimersByTime(300); });
 
 beforeEach(() => clearAllHooks());
 afterEach(() => { cleanup(); act(() => { resetActions(); setActionDispatcher(null); }); });
@@ -95,18 +86,11 @@ describe('generic quick-reply composer actions', () => {
     expect(input).toHaveValue('First replacement third');
   });
 
-  it('unregisters the handle when quick reply is hidden by a slow load', async () => {
+  it('unregisters the handle when quick reply is hidden while a body loads', async () => {
     const { id, view } = await quickComposer();
-    vi.useFakeTimers();
-    try {
-      view.rerender(viewer(textEmail(), { isLoading: true }));
-      expect(screen.getByRole('textbox')).toBeInTheDocument();
-      slowLoad();
-      expect(screen.queryByRole('textbox')).toBeNull();
-      expect(composerHandle(id)).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+    view.rerender(viewer({ ...textEmail(), bodyValues: undefined } as Email, { isLoading: true }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(composerHandle(id)).toBeNull();
   });
 
   it('gives a new message its own capability instead of reusing the previous id', async () => {
@@ -122,22 +106,18 @@ describe('generic quick-reply composer actions', () => {
 });
 
 describe('switching messages', () => {
-  it('keeps the loaded message on screen while the next one loads, until loading is slow', async () => {
+  it('keeps the loaded message on screen while the next one loads, however long that takes', async () => {
     const view = render(viewer(textEmail()));
     expect(await screen.findByText('Hello there')).toBeInTheDocument();
     vi.useFakeTimers();
     try {
       view.rerender(viewer(textEmail(), { isLoading: true }));
-      // No skeleton for a quick load: the body and the quick reply stay.
+      act(() => { vi.advanceTimersByTime(5000); });
       expect(screen.getByText('Hello there')).toBeInTheDocument();
       expect(screen.getByRole('textbox')).toBeInTheDocument();
-      slowLoad();
-      expect(screen.queryByText('Hello there')).toBeNull();
     } finally {
       vi.useRealTimers();
     }
-    view.rerender(viewer(textEmail('e2')));
-    expect(await screen.findByText('Hello there')).toBeInTheDocument();
   });
 });
 

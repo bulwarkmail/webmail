@@ -1,5 +1,6 @@
 import type { Email } from './jmap/types';
-import { subjectPrefixStripper } from './subject-prefix';
+import { baseSubject } from './subject-prefix';
+import { isRecord } from '@/lib/is-record';
 
 /**
  * Configurable message-list ordering (#718).
@@ -85,10 +86,6 @@ export interface JMAPEmailComparator {
 
 export const DEFAULT_COMPARATOR: JMAPEmailComparator = { property: 'receivedAt', isAscending: false };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * Coerces an untrusted value (persisted state, a synced settings blob, a file
  * import) into a valid level list: unknown criteria and directions are dropped,
@@ -121,7 +118,7 @@ export function sanitizeSortLevels(value: unknown): SortLevel[] {
 }
 
 /** The JMAP keyword a boolean level sorts on, or null for value criteria. */
-export function levelKeyword(level: SortLevel): string | null {
+function levelKeyword(level: SortLevel): string | null {
   switch (level.criterion) {
     case 'unread': return '$seen';
     case 'starred': return '$flagged';
@@ -219,15 +216,6 @@ function addressSortValue(email: Email): string {
   const first = email.from?.[0];
   if (!first) return '';
   return (first.name || first.email || '').toLowerCase();
-}
-
-const withoutPrefixes = subjectPrefixStripper('re|fwd?|aw|wg|sv|vs|tr');
-
-/** RFC 5256 §2.1 base subject, approximated: strip reply/forward prefixes. */
-function baseSubject(subject: string | undefined): string {
-  return withoutPrefixes(subject ?? '')
-    .trim()
-    .toLowerCase();
 }
 
 function time(value: string | undefined): number {

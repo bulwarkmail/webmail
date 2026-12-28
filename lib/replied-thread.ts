@@ -1,8 +1,10 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { Email } from '@/lib/jmap/types';
 import { threadKeyFor } from '@/lib/thread-utils';
-import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type EmailWriteSource } from '@/stores/email/types';
+import type { StoreGet, StoreSet } from '@/stores/email/types';
+import { sourceStamps } from '@/lib/source-stamps';
 
 /**
  * After a reply went out: reads the answered message's conversation again
@@ -20,13 +22,13 @@ import { type EmailWriteSource } from '@/stores/email/types';
  * browsed) and account, and not at all while that login has no client.
  */
 export async function refreshRepliedThread(
-  emailId: string,
+  get: StoreGet, set: StoreSet, emailId: string,
   source: EmailWriteSource | null | undefined,
   passedClient: IJMAPClient | null,
 ): Promise<void> {
-  const state = useEmailStore.getState();
+  const state = get();
   const rows = state.emails.filter((row) => row.id === emailId);
-  const placeOf = (row: (typeof rows)[number]) => resolveEmailBlobContext(row, passedClient);
+  const placeOf = (row: (typeof rows)[number]) => resolveEmailBlobContext(get, row, passedClient);
   const row = source?.clientAccountId
     ? rows.find((candidate) => {
         const place = placeOf(candidate);
@@ -38,20 +40,19 @@ export async function refreshRepliedThread(
 
   const place = placeOf(row);
   if (!place.client) return;
-  const fetched = await place.client.getThreadEmails(row.threadId, place.accountId ?? place.client.getAccountId());
+  // The reply is sent already: when this fails, the conversation stays as listed.
+  const fetched = await place.client.getThreadEmails(row.threadId, place.accountId ?? place.client.getAccountId())
+    .catch((error: unknown): Email[] => {
+      console.error('Failed to read the answered conversation again:', error);
+      return [];
+    });
   if (fetched.length === 0) return;
   // The conversation's messages carry the row's stamps, as fetchThreadEmails
   // gives them: what is done to one of them in the expanded conversation
   // (a tag, Report spam, a move) routes by them, and Email/get returns none.
   // A row of a folder of one account has none, and its messages get none.
-  const fullEmails = fetched.map((email) => ({
-    ...email,
-    accountId: row.accountId,
-    accountLabel: row.accountLabel,
-    sourceClientAccountId: row.sourceClientAccountId,
-    sourceAccountId: row.sourceAccountId,
-  }));
-  useEmailStore.setState((current) => {
+  const fullEmails = fetched.map((email) => ({ ...email, ...sourceStamps(row) }));
+  set((current) => {
     const cache = new Map(current.threadEmailsCache);
     cache.set(threadKeyFor(row), fullEmails);
     return { threadEmailsCache: cache };

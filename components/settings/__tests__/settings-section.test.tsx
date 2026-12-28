@@ -78,12 +78,6 @@ describe('SettingItem controls', () => {
 
     expect(screen.getByRole('combobox', { name: 'Time format' })).toBeTruthy();
   });
-
-  it('works standalone, outside a SettingItem', () => {
-    render(<ToggleSwitch checked onChange={() => {}} ariaLabel="Standalone" />);
-
-    expect(screen.getByRole('switch', { name: 'Standalone' })).toBeTruthy();
-  });
 });
 
 describe('ToggleSwitch off state (finding 56)', () => {

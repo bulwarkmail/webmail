@@ -83,7 +83,7 @@ export interface OrderedIdentities {
  * touching the identity store: a sign-in that replaces another account works
  * out its name from them before that account's state is set aside.
  */
-export function orderIdentities(rawIdentities: Identity[], username: string): OrderedIdentities {
+export function orderIdentities(rawIdentities: Identity[], username: string, accountId?: string): OrderedIdentities {
   // The synced per-account default sender identity (#507) is keyed by
   // AccountEntry.id and re-applied by applyPreferredIdentity() once
   // loadFromServer resolves (the accountId isn't known here). At load time we
@@ -92,7 +92,7 @@ export function orderIdentities(rawIdentities: Identity[], username: string): Or
   // only for the account it was chosen for, and dropped for any other.
   const login = username.trim().toLowerCase();
   let preferredPrimaryId = useIdentityStore.getState().preferredPrimaryId;
-  const dropLocalPreferred = !!preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.username.trim().toLowerCase() === login);
+  const dropLocalPreferred = !!preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.id === accountId || a.username.trim().toLowerCase() === login);
   if (dropLocalPreferred) preferredPrimaryId = null;
 
   const identities = sortIdentities(rawIdentities, username);
@@ -127,19 +127,6 @@ export function identityFields(): Pick<AuthState, 'identities' | 'primaryIdentit
 }
 
 /**
- * Re-apply the per-account default sender identity once synced settings are
- * available (issue #507). The choice is stored server-side in the settings
- * store (`preferredIdentityIds`, keyed by AccountEntry.id), so it can only be
- * applied after `loadFromServer` resolves. It reorders the account's identities
- * so the preferred one is primary - the composer defaults its `From` to
- * identities[0]. No-op when nothing is configured for the account.
- *
- * Also performs the one-time migration of the pre-#507 browser-local default
- * (identity-storage) into the synced per-account map, keyed by accountId.
- *
- * @param accountId The account to apply for; defaults to the active account.
- */
-/**
  * Load the account's synced settings and turn syncing back on for it. Every
  * path that makes an account active after sync was switched off for the
  * previous one must run this, or later edits are never saved to the server.
@@ -167,10 +154,18 @@ export function resumeSettingsSync(
   }).catch(() => false);
 }
 
-export function applyPreferredIdentity(set: AuthSet, accountId?: string | null): void {
-  const targetId = accountId ?? useAccountStore.getState().activeAccountId;
-  if (!targetId) return;
-
+/**
+ * Re-apply the per-account default sender identity once synced settings are
+ * available (issue #507). The choice is stored server-side in the settings
+ * store (`preferredIdentityIds`, keyed by AccountEntry.id), so it can only be
+ * applied after `loadFromServer` resolves. It reorders the account's identities
+ * so the preferred one is primary - the composer defaults its `From` to
+ * identities[0]. No-op when nothing is configured for the account.
+ *
+ * Also performs the one-time migration of the pre-#507 browser-local default
+ * (identity-storage) into the synced per-account map, keyed by accountId.
+ */
+export function applyPreferredIdentity(set: AuthSet, targetId: string): void {
   const idStore = useIdentityStore.getState();
   // Only touch the live identity store when it currently holds this account's
   // identities (true for the active account). Switching snapshots/restores the

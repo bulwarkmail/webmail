@@ -5,7 +5,8 @@ import { usePolicyStore } from './policy-store';
 import type { EmailTemplate } from '@/lib/template-types';
 import { apiFetch } from '@/lib/browser-navigation';
 import { settingsHooks } from '@/lib/plugin-hooks';
-import { generateAccountId } from '@/lib/account-utils';
+import { accountIdFor } from '@/lib/account-utils';
+import { useAccountStore } from './account-store';
 import { subscriptionOwnerFor } from '@/lib/calendar-subscription-sync';
 import {
   emptyLocalStamps,
@@ -16,20 +17,21 @@ import {
 import { onPluginSyncChange, setPluginSyncAccount } from '@/lib/plugin-sandbox/synced-prefs';
 import { nextStamp } from '@/lib/settings-metadata-sync';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { writeStoredRecord } from '@/lib/stored-record';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
-import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner } from './settings-owner';
+import { ownSettings } from './settings-layer';
+import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner, type SettingsLoadOutcome } from './settings-owner';
 import {
   CROSS_ACCOUNT_VIEW_KEYS,
   DEFAULT_SETTINGS,
   DEVICE_LOCAL_SETTING_KEYS,
   builtInDefault,
-  hasOwn,
-  isPlainRecord,
   type GetSettings,
   type SetSettings,
   type SettingsActionDeps,
   type SettingsState,
 } from './settings-state';
+import { isRecord } from '@/lib/is-record';
 
 type SettingsStoreApi = Pick<StoreApi<SettingsState>, 'getState' | 'setState' | 'subscribe'> & {
   persist: { hasHydrated: () => boolean };
@@ -179,13 +181,7 @@ function readSeenSettingStamps(): Record<string, number> {
 }
 
 function writeSeenSettingStamps(seen: Record<string, number>): void {
-  try {
-    if (typeof window === 'undefined') return;
-    if (Object.keys(seen).length > 0) window.localStorage.setItem(SETTINGS_SEEN_KEY, JSON.stringify(seen));
-    else window.localStorage.removeItem(SETTINGS_SEEN_KEY);
-  } catch {
-    /* storage unavailable */
-  }
+  writeStoredRecord(SETTINGS_SEEN_KEY, seen);
 }
 
 /** Note account stamps this browser saw but didn't take; drop the ones a taken stamp has passed. */
@@ -216,9 +212,11 @@ export function withUnstampedWrites<T>(write: () => T): T {
   }
 }
 
+const accountIdOf = (username: string, serverUrl: string) => accountIdFor(useAccountStore.getState().accounts, username, serverUrl);
+
 /** The account the settings are pushed to, while sync is on. */
 export function syncedAccountId(): string | undefined {
-  return syncUsername && syncServerUrl ? generateAccountId(syncUsername, syncServerUrl) : undefined;
+  return syncUsername && syncServerUrl ? accountIdOf(syncUsername, syncServerUrl) : undefined;
 }
 
 // --- Settings in the account's metadata ----------------------------------------
@@ -294,7 +292,7 @@ const SYNC_DEBOUNCE_MS = 2000;
 
 /** The picked theme in a settings blob; null when the blob doesn't carry one. */
 export function readThemePick(settings: unknown): { activeThemeId: string | null; themeChoiceMade: boolean } | null {
-  if (!isPlainRecord(settings) || typeof settings.themeChoiceMade !== 'boolean') return null;
+  if (!isRecord(settings) || typeof settings.themeChoiceMade !== 'boolean') return null;
   const id = settings.activeThemeId;
   return {
     activeThemeId: typeof id === 'string' && id.length > 0 && id.length <= 200 ? id : null,
@@ -399,7 +397,7 @@ function templateStateKey(templates: unknown, deletedTemplateIds: unknown): stri
         .map((t) => `${t.id}@${String(t.updatedAt)}`)
         .sort()
     : [];
-  const tombstones = isPlainRecord(deletedTemplateIds) ? Object.keys(deletedTemplateIds).sort() : [];
+  const tombstones = isRecord(deletedTemplateIds) ? Object.keys(deletedTemplateIds).sort() : [];
   return JSON.stringify([list, tombstones]);
 }
 
@@ -493,12 +491,16 @@ async function syncSettingsJob(job: SettingsSyncJob, retries = 1, opts?: { keepa
     syncWarn('Settings sync could not reach the server; the changes stay marked to send:', error);
     return;
   }
+  // An account switched to meanwhile keeps syncing: the answer is not about it.
+  const stopSync = () => {
+    if (syncUsername === job.username && syncServerUrl === job.serverUrl) syncEnabled = false;
+  };
   if (res.status === 404) {
     syncWarn('Settings sync endpoint returned 404, disabling sync');
-    syncEnabled = false;
+    stopSync();
   } else if (res.status === 403) {
     syncWarn('Settings sync rejected (identity mismatch), disabling sync');
-    syncEnabled = false;
+    stopSync();
   } else if (res.status >= 500 && retries > 0) {
     const body = await res.json().catch(() => ({}));
     syncWarn('Settings sync got server error:', body.error || `status ${res.status}`, '- retrying...');
@@ -525,6 +527,8 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
   const resetSyncedState = (opts?: { keepCrossAccountViews?: boolean; keepSavedSearches?: boolean }) => {
     const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const key of DEVICE_LOCAL_SETTING_KEYS) delete defaults[key];
+    // What this person changed under a theme isn't the next one's.
+    defaults.themeOverrides = {};
     if (opts?.keepCrossAccountViews) for (const key of CROSS_ACCOUNT_VIEW_KEYS) delete defaults[key];
     if (opts?.keepSavedSearches) delete defaults.savedSearches;
     // What the visitor set on the sign-in page stays, and counts as a
@@ -532,7 +536,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     const keptChoices = signedOutChoices();
     for (const key of keptChoices) delete defaults[key];
     // Settings left as they are keep their "chosen by the user" mark.
-    defaults.explicitSettings = get().explicitSettings.filter((key) => !hasOwn(defaults, key));
+    defaults.explicitSettings = get().explicitSettings.filter((key) => !Object.hasOwn(defaults, key));
     const wasLoading = isLoadingFromServer;
     isLoadingFromServer = true;
     try {
@@ -555,7 +559,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
   return {
     // Settings sync methods
     enableSync: (username: string, serverUrl: string) => {
-      const accountId = generateAccountId(username, serverUrl);
+      const accountId = accountIdOf(username, serverUrl);
       if (blockedSyncAccountId === accountId) {
         syncWarn('Settings sync stays off for', username, '- its settings could not be loaded');
         return;
@@ -588,7 +592,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     },
 
     loadFromServer: async (username: string, serverUrl: string) => {
-      const accountId = generateAccountId(username, serverUrl);
+      const accountId = accountIdOf(username, serverUrl);
       const turn = ++loadTurn;
       const superseded = () => turn !== loadTurn;
       // Whose settings are here is asked when the answer is applied: another
@@ -620,6 +624,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         return false;
       };
       blockedSyncAccountId = null;
+      let outcome: SettingsLoadOutcome = 'failed';
       try {
         syncLog('Loading settings from server for', username);
         pushAfterLoad = false;
@@ -637,7 +642,6 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         const { settings } = await res.json();
         // With several logins on this device, the views spanning them stay
         // as the device has them (see CROSS_ACCOUNT_VIEW_KEYS).
-        const { useAccountStore } = await import('./account-store');
         const keepCrossAccountViews = useAccountStore.getState().accounts.length > 1;
         if (superseded()) {
           syncLog('The settings of', username, 'came too late and are not used');
@@ -645,6 +649,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         }
         if (!settings) {
           syncLog('No server settings found yet');
+          outcome = 'none';
           takeOver(keepCrossAccountViews);
           forgetSignedOutChoices();
           pushAfterLoad = localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null);
@@ -665,6 +670,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           // Changes kept over the server copy go up now.
           pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings);
           syncLog('Settings loaded from server successfully');
+          outcome = 'copy';
           void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
           // The per-account preferred sender identity (#507) is re-applied by
           // applyPreferredIdentity() in auth-store, invoked from the
@@ -679,7 +685,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         isLoadingFromServer = false;
         return failWithoutForeignState();
       } finally {
-        if (!superseded()) settleSettingsLoad(accountId);
+        if (!superseded()) settleSettingsLoad(accountId, outcome);
       }
     },
 
@@ -749,8 +755,11 @@ export function startSettingsSync(store: SettingsStoreApi): void {
   ) as (keyof SettingsState)[];
   const STAMPED_KEY_SET = new Set<string>(STAMPED_KEYS);
   const stampsPaused =() => isLoadingFromServer || unstampedWrites > 0;
-  store.subscribe((state, prev) => {
+  store.subscribe((shown, before) => {
     if (stampsPaused() || !store.persist.hasHydrated()) return;
+    // What a theme lays over the settings is no change of them.
+    const state = ownSettings(shown);
+    const prev = ownSettings(before);
     // A setting the admin pins keeps the pinned value: a reset or an import
     // changing it for a moment is not the user's change.
     const locked = (key: string) => usePolicyStore.getState().isSettingLocked(key);
@@ -874,7 +883,7 @@ export function startSettingsSync(store: SettingsStoreApi): void {
   // And when a plugin's on/off, settings or synced storage change (#1327).
   setPluginSyncAccount(() => {
     const target = settingsSyncTarget();
-    return target ? generateAccountId(target.username, target.serverUrl) : null;
+    return target ? accountIdOf(target.username, target.serverUrl) : null;
   });
   onPluginSyncChange(() => {
     if (store.getState().settingsSyncDisabled) return;

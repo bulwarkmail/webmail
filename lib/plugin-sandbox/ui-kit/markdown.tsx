@@ -9,20 +9,22 @@
 // What it reads: paragraphs (single line breaks kept), # headings, - * + and
 // 1. lists (one level of nesting by indentation), > quotes, ``` code blocks,
 // --- rules, **bold**, *italic*, ~~struck~~, `code`, [text](url), <url> and
-// bare web addresses.
+// bare web addresses. A link whose text is not its address is followed by
+// the host it leads to.
 
 import * as React from 'react';
+import { stripBidiControls } from '@/lib/bidi';
 import { cn } from '@/lib/cn';
 import { openKitLink } from './floating-dropdown-bridge';
 import { isOpenableHref } from './kit-shared';
-import { inlineTokens } from './markdown-inline';
+import { inlineTokens, type InlineToken } from './markdown-inline';
 
 type Block =
   | { type: 'p'; text: string }
   | { type: 'h'; level: number; text: string }
   | { type: 'code'; text: string; lang?: string }
   | { type: 'quote'; blocks: Block[] }
-  | { type: 'list'; ordered: boolean; start: number; items: { text: string; children?: Block }[] }
+  | { type: 'list'; ordered: boolean; start: number; items: { text: string; children?: Block[] }[] }
   | { type: 'hr' };
 
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
@@ -73,16 +75,25 @@ export function parseBlocks(source: string, depth = 0): Block[] {
       const ordered = /\d/.test(first[2]);
       const baseIndent = first[1].length;
       const items: { text: string; nested: string[] }[] = [];
+      // The code block open under an item: its lines keep their own indentation, and empty ones belong to it.
+      let code: { mark: string; indent: RegExp } | null = null;
       while (i < lines.length) {
         const m = LIST_ITEM.exec(lines[i]);
-        if (m && m[1].length <= baseIndent + 1 && /\d/.test(m[2]) === ordered) {
+        if (code) {
+          const text = lines[i++].replace(code.indent, '');
+          items[items.length - 1].nested.push(text);
+          if (text.trim() === code.mark) code = null;
+        } else if (m && m[1].length <= baseIndent + 1 && /\d/.test(m[2]) === ordered) {
           items.push({ text: m[3], nested: [] });
           i++;
         } else if (items.length && lines[i].trim() && /^\s+/.test(lines[i])) {
           // Indented: a nested list or the item's next line.
           const last = items[items.length - 1];
-          if (LIST_ITEM.test(lines[i]) || last.nested.length) last.nested.push(lines[i].replace(/^\s{1,4}/, ''));
-          else last.text += '\n' + lines[i].trim();
+          const opens = /^(```|~~~)\s*[\w+-]*$/.exec(lines[i].trim());
+          if (LIST_ITEM.test(lines[i]) || last.nested.length || opens) {
+            last.nested.push(lines[i].replace(/^\s{1,4}/, ''));
+            if (opens) code = { mark: opens[1], indent: new RegExp(`^\\s{0,${Math.min(4, lines[i].search(/\S/))}}`) };
+          } else last.text += '\n' + lines[i].trim();
           i++;
         } else break;
       }
@@ -93,8 +104,7 @@ export function parseBlocks(source: string, depth = 0): Block[] {
         items: items.map((it) => {
           if (it.nested.length === 0) return { text: it.text };
           if (depth >= MAX_NESTING) return { text: [it.text, ...it.nested].join('\n') };
-          const nested = parseBlocks(it.nested.join('\n'), depth + 1).find((b) => b.type === 'list');
-          return nested ? { text: it.text, children: nested } : { text: it.text };
+          return { text: it.text, children: parseBlocks(it.nested.join('\n'), depth + 1) };
         }),
       });
       continue;
@@ -108,38 +118,81 @@ export function parseBlocks(source: string, depth = 0): Block[] {
 }
 
 
-function KitMdLink({ href, children }: { href: string; children: React.ReactNode }) {
+/** What inline text reads as, without its marks. */
+function plainText(tokens: InlineToken[]): string {
+  return tokens.map((token) => {
+    if (token.kind === 'break') return ' ';
+    if (token.kind === 'text' || token.kind === 'code' || token.kind === 'url') return token.text;
+    return plainText(inlineTokens(token.text));
+  }).join('');
+}
+
+const bareAddress = (value: string) => value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+/**
+ * The host to show after a link, or '' when its text is the address itself
+ * and that address reads as what it is: no user name in front of the host,
+ * no letters from other alphabets in it.
+ */
+function hostToShow(label: string, href: string): string {
+  const url = new URL(href);
+  const misleading = url.username !== '' || url.password !== ''
+    || url.hostname.split('.').some((part) => part.startsWith('xn--'));
+  return misleading || bareAddress(label) !== bareAddress(href) ? url.host : '';
+}
+
+/**
+ * A link, isolated so that the direction of the text around it can't reorder
+ * it. `after` is the text that follows: a plugin that already writes the
+ * host there, isolated left to right, doesn't get it a second time.
+ */
+function KitMdLink({ href, label, after, children }: { href: string; label: string; after: string; children: React.ReactNode }) {
   if (!isOpenableHref(href)) return <>{children}</>;
+  const host = hostToShow(label, href);
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={href}
-      onClick={(e) => { e.preventDefault(); openKitLink(href); }}
-      className="text-primary underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]"
-    >
-      {children}
-    </a>
+    <bdi>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={href}
+        onClick={(e) => { e.preventDefault(); openKitLink(href); }}
+        className="text-primary underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]"
+      >
+        {children}
+      </a>
+      {host && !after.startsWith(` \u2066(${host})\u2069`) && (
+        <> <bdi dir="ltr" className="text-muted-foreground [overflow-wrap:anywhere]">({host})</bdi></>
+      )}
+    </bdi>
   );
 }
 
 /** Inline text with its marks as React elements. Exported for tests. */
 export function renderInline(text: string, keyBase = 'i', inLink = false): React.ReactNode[] {
   let n = 0;
-  return inlineTokens(text).map((token) => {
+  const tokens = inlineTokens(text);
+  return tokens.map((token, i) => {
     if (token.kind === 'text') return token.text;
+    const next = tokens[i + 1];
+    const after = next?.kind === 'text' ? next.text : '';
     const key = `${keyBase}-${n++}`;
     switch (token.kind) {
       case 'code':
         return <code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.8125rem]">{token.text}</code>;
-      // No link inside a link: its text keeps only its marks.
-      case 'link':
+      // No link inside a link: its text keeps only its marks. A link's text
+      // drops the characters that change the direction it is read in.
+      case 'link': {
+        const label = stripBidiControls(token.text);
+        const inner = renderInline(label, key, true);
         return inLink
-          ? <React.Fragment key={key}>{renderInline(token.text, key, true)}</React.Fragment>
-          : <KitMdLink key={key} href={token.href}>{renderInline(token.text, key, true)}</KitMdLink>;
-      case 'url':
-        return inLink ? token.text : <KitMdLink key={key} href={token.text}>{token.text}</KitMdLink>;
+          ? <React.Fragment key={key}>{inner}</React.Fragment>
+          : <KitMdLink key={key} href={token.href} label={plainText(inlineTokens(label))} after={after}>{inner}</KitMdLink>;
+      }
+      case 'url': {
+        const shown = stripBidiControls(token.text);
+        return inLink ? shown : <KitMdLink key={key} href={token.text} label={shown} after={after}>{shown}</KitMdLink>;
+      }
       case 'bold':
         return <strong key={key} className="font-semibold">{renderInline(token.text, key, inLink)}</strong>;
       case 'strike':
@@ -174,7 +227,7 @@ function BlockView({ block, k }: { block: Block; k: string }) {
           {block.items.map((item, i) => (
             <li key={i} className="break-words">
               {renderInline(item.text, `${k}-${i}`)}
-              {item.children && <div className="mt-1"><BlockView block={item.children} k={`${k}-${i}-c`} /></div>}
+              {item.children && <div className="mt-1 space-y-1">{item.children.map((child, c) => <BlockView key={c} block={child} k={`${k}-${i}-c${c}`} />)}</div>}
             </li>
           ))}
         </Tag>

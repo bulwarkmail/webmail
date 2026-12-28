@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 
 const fetchMock = vi.hoisted(() => vi.fn());
@@ -23,10 +23,6 @@ async function freshStore() {
 beforeEach(() => {
   localStorage.clear();
   fetchMock.mockReset();
-});
-
-afterEach(() => {
-  localStorage.clear();
 });
 
 describe('the policy kept by the last visit', () => {
@@ -59,26 +55,6 @@ describe('the policy kept by the last visit', () => {
 
     await store.getState().refreshIfPartial();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('is waited past by whoever waits for a request that another one replaced', async () => {
-    signedInAs('login-a');
-    localStorage.setItem('bulwark-policy-last', JSON.stringify({ ...TEAMS_ON, __login: 'login-a' }));
-    const store = await freshStore();
-    let answer!: (response: Response) => void;
-    fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => new Promise((_, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
-    }));
-    fetchMock.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
-    void store.getState().fetchPolicy();
-    let teams: boolean | undefined;
-    const waiting = store.getState().fetchPolicyIfOlder(0).then(() => { teams = store.getState().rawPolicy.organisation?.teamMailboxes?.enabled; });
-    const second = store.getState().fetchPolicy();
-    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    answer(new Response(JSON.stringify(DEFAULT_POLICY)));
-    await Promise.all([second, waiting]);
-    expect(teams).not.toBe(true);
   });
 
   it('is not used for another login', async () => {

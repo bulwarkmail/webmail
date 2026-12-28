@@ -198,6 +198,13 @@ describe('POST /api/fetch-ical', () => {
     expect(secondInit.headers.Authorization).toBeUndefined();
   });
 
+  it('sends a password with a percent sign as it was typed', async () => {
+    guardedFetch.mockResolvedValueOnce(ics());
+    const res = await POST(makeReq({ url: 'https://user:50%off@calendar.example.com/feed.ics' }));
+    expect(res.status).toBe(200);
+    expect(guardedFetch.mock.calls[0][1].headers.Authorization).toBe(`Basic ${Buffer.from('user:50%off').toString('base64')}`);
+  });
+
   it('maps a non-2xx upstream to 502', async () => {
     guardedFetch.mockResolvedValueOnce(ics(404));
     const res = (await POST(makeReq({ url: 'https://calendar.example.com/missing.ics' }))) as unknown as RouteResponse;

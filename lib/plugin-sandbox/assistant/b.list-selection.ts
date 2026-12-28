@@ -9,6 +9,7 @@ import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ListSelectionView } from './b.types';
+import { frontMailView } from '@/stores/email/front-view';
 
 /** Most messages the prop names; `total` still counts them all. */
 export const MAX_LIST_SELECTION = 50;
@@ -27,7 +28,7 @@ export function listSelectionOf(state: SelectionState, client: IJMAPClient | nul
   const emails: ListSelectionView['emails'] = [];
   for (const email of resolveSelectedEmails(state)) {
     if (emails.length >= MAX_LIST_SELECTION) break;
-    const owner = client ? resolveEmailBlobContext(email, client) : null;
+    const owner = client ? resolveEmailBlobContext(frontMailView().getState, email, client) : null;
     if (owner && owner.client !== client) continue;
     const accountId = owner?.accountId ?? email.sourceAccountId ?? client?.getAccountId();
     emails.push({ id: email.id, ...(accountId ? { accountId } : {}) });

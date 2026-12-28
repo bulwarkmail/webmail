@@ -9,8 +9,8 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
 import { internalServerError } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 1024;
 // Per address: a whole office can sit behind one, checking in as it starts up.
 const PER_MINUTE = 300;
@@ -23,26 +23,26 @@ const PER_MINUTE = 300;
  *
  * With `drop`: the account signed out here, with its data, so the row goes too.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
 
   const limit = await getStore().counters.reserve([
     { key: `device-checkin:${addressLimitKey(getClientIP(request))}`, max: PER_MINUTE, windowMs: 60_000 },
   ]).catch(() => ({ ok: true }));
-  if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
+  if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429 });
 
   try {
     const text = await request.text();
-    if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413, headers: NO_STORE });
+    if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413 });
     let body: Record<string, unknown>;
     try {
       body = JSON.parse(text) as Record<string, unknown>;
     } catch {
-      return NextResponse.json({ error: 'bad request' }, { status: 400, headers: NO_STORE });
+      return NextResponse.json({ error: 'bad request' }, { status: 400 });
     }
     if (typeof body?.id !== 'string' || !DEVICE_ID_RE.test(body.id) || typeof body.secret !== 'string' || !DEVICE_SECRET_RE.test(body.secret)) {
-      return NextResponse.json({ error: 'unknown_device' }, { status: 404, headers: NO_STORE });
+      return NextResponse.json({ error: 'unknown_device' }, { status: 404 });
     }
     const write = (device: DeviceView, reason: WipeReason, unsentDeleted: number | 'unknown') => auditLog(AUDIT_DEVICE_WIPE_CONFIRM, {
       device: device.id,
@@ -56,24 +56,24 @@ export async function POST(request: NextRequest) {
 
     if (body.drop === true) {
       const dropped = await dropDevice(body.id, body.secret);
-      if (!dropped) return NextResponse.json({ error: 'unknown_device' }, { status: 404, headers: NO_STORE });
+      if (!dropped) return NextResponse.json({ error: 'unknown_device' }, { status: 404 });
       if (dropped.confirmed) await write(dropped.confirmed, 'user', 'unknown');
-      return NextResponse.json({ ok: true }, { headers: NO_STORE });
+      return NextResponse.json({ ok: true });
     }
 
-    if (!WIPE_REASONS.includes(body.reason as WipeReason)) return NextResponse.json({ error: 'bad request' }, { status: 400, headers: NO_STORE });
+    if (!WIPE_REASONS.includes(body.reason as WipeReason)) return NextResponse.json({ error: 'bad request' }, { status: 400 });
     const reason = body.reason as WipeReason;
     const unsent = typeof body.unsent === 'number' && Number.isFinite(body.unsent) && body.unsent >= 0 ? Math.floor(body.unsent) : 'unknown';
 
     const answer = await confirmDeviceWipe(body.id, body.secret, reason);
-    if (!answer) return NextResponse.json({ error: 'unknown_device' }, { status: 404, headers: NO_STORE });
-    if (answer === 'no_wipe_asked') return NextResponse.json({ error: 'no_wipe_asked' }, { status: 409, headers: NO_STORE });
+    if (!answer) return NextResponse.json({ error: 'unknown_device' }, { status: 404 });
+    if (answer === 'no_wipe_asked') return NextResponse.json({ error: 'no_wipe_asked' }, { status: 409 });
     if (answer.changed) await write(answer.device, reason, unsent);
-    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    return NextResponse.json({ ok: true });
   } catch (error) {
     if (isStoreUnavailable(error)) {
-      return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { ...NO_STORE, 'Retry-After': '30' } });
+      return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { 'Retry-After': '30' } });
     }
-    return internalServerError('device wipe confirmation', error, { headers: NO_STORE });
+    return internalServerError('device wipe confirmation', error);
   }
-}
+});

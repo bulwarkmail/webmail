@@ -46,6 +46,16 @@ describe('htmlToPlainText', () => {
     expect(htmlToPlainText('  <p>  Hello   world  </p>  ')).toBe('Hello world');
   });
 
+  it('adds no space where formatting starts or ends inside a word or before a comma', () => {
+    expect(htmlToPlainText('<p>of<b>fer</b></p><p>Hello <b>Ann</b>, <i>all</i> <u>good</u>?</p>')).toBe('offer\nHello Ann, all good?');
+    expect(htmlToPlainText('<p>See<a href="https://example.com"> our site </a>(<a href="https://b.example">b</a>).</p>'))
+      .toBe('See our site <https://example.com> (b <https://b.example>).');
+  });
+
+  it('keeps table cells apart', () => {
+    expect(htmlToPlainText('<table><tr><td>Tea</td><td><b>2</b> EUR</td></tr><tr><th>Milk</th>\n<td>1</td></tr></table>')).toBe('Tea 2 EUR\nMilk 1');
+  });
+
   it('caps consecutive blank lines at one', () => {
     expect(htmlToPlainText('<p>A</p><br><br><br><p>B</p>', { paragraphSpacing: true })).toBe(
       'A\n\nB'

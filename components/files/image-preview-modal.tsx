@@ -46,8 +46,11 @@ export function ImagePreviewModal({ name, onClose, onDownload, getImageUrl, file
 
     getImageUrl(name)
       .then((url) => {
+        if (cancelled) {
+          if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+          return;
+        }
         revoke = url;
-        if (cancelled) return;
         setImageUrl(url);
         setLoading(false);
       })

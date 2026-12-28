@@ -2,7 +2,7 @@
  * Dark mode for HTML email bodies rendered in a viewer iframe.
  */
 
-import createEmailDarkModeEngine, { type Rgba } from './email-dark-mode-engine';
+import createEmailDarkModeEngine, { type EmailDarkModeEngineOptions, type Rgba } from './email-dark-mode-engine';
 
 export type { Rgba };
 
@@ -75,26 +75,11 @@ export const {
   flipFilterMatrix,
 } = engine;
 
-export interface EmailDarkModeOptions {
-  /**
-   * The user allowed remote content for this message. Only then may a remote
-   * image be fetched a second time (with CORS) to look at its pixels.
-   */
-  remoteContentAllowed?: boolean;
-  canvas?: Rgba;
-  /**
-   * The mail's own dark styles are switched on (resolveColorSchemeMedia). The
-   * dark fills right on its page are then its dark page, and stay one colour
-   * with the dark tables inside them.
-   */
-  ownDarkStyles?: boolean;
-}
-
 /**
  * Converts a rendered email document to dark colours in place. Call once,
  * after the document has parsed (styles applied).
  */
-export function applyEmailDarkMode(doc: Document, options: EmailDarkModeOptions = {}): void {
+export function applyEmailDarkMode(doc: Document, options: EmailDarkModeEngineOptions = {}): void {
   void engine.apply(doc, options);
   copyAsSent(doc);
 }

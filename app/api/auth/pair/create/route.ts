@@ -21,6 +21,7 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import { internalServerError } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
+import { parseHttpUrl } from '@/lib/http-url';
 
 // Desktop side of "Link mobile app". Returns a one-time pairing code for the
 // QR; the phone redeems it at /api/auth/pair/redeem.
@@ -50,14 +51,8 @@ function parseSlot(raw: unknown): number {
  */
 function resolveWebmailBase(raw: unknown, request: NextRequest): string | null {
   if (typeof raw !== 'string' || !raw || raw.length > 2048) return null;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  if (url.username || url.password || url.search || url.hash) return null;
+  const url = parseHttpUrl(raw);
+  if (!url || url.username || url.password || url.search || url.hash) return null;
   const origin = request.headers.get('origin');
   if (origin) {
     if (url.origin !== origin) return null;

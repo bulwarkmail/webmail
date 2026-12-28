@@ -6,8 +6,8 @@ import { dialogSurfacesAvailable, openDialogSurface, type DialogSurface } from "
 
 /**
  * The dialog window the tree below is drawn in, or null over the page. Menus and popovers
- * inside a dialog portal into its window (usePortalRoot), and a dialog opened from a
- * dialog hangs its window on that one.
+ * inside a dialog portal into its window, and a dialog opened from a dialog hangs its
+ * window on that one.
  */
 export const DialogSurfaceContext = createContext<DialogSurface | null>(null);
 
@@ -16,13 +16,6 @@ export const InDialogContext = createContext(false);
 
 export function useDialogSurfaceContext(): DialogSurface | null {
   return useContext(DialogSurfaceContext);
-}
-
-/** Where a portal goes: the body of the dialog window it is drawn in, else the page's. */
-export function usePortalRoot(): HTMLElement | null {
-  const surface = useContext(DialogSurfaceContext);
-  if (surface) return surface.doc.body;
-  return typeof document === "undefined" ? null : document.body;
 }
 
 const noChanges = () => () => {};

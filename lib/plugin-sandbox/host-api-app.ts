@@ -6,8 +6,7 @@
 
 import { loadEnglishMessages } from '@/i18n/english-catalog';
 import { LOCALE_LOADERS } from '@/components/providers/intl-provider';
-import { detectBrowserLocale } from '@/i18n/detect-locale';
-import { useLocaleStore } from '@/stores/locale-store';
+import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -18,12 +17,13 @@ import { productName } from '@/lib/product-name';
 import { IS_LITE } from '@/lib/lite';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import {
-  getByPath, settingsSubResults, settingsTabLabelKey, tabKeywords, tabSearchEntries, type SettingsSearchTab,
+  settingsSubResults, settingsTabLabelKey, tabKeywords, tabSearchEntries, type SettingsSearchTab,
 } from '@/lib/settings-search';
 import { currentSessionLimits } from '@/lib/session-policy/limits';
 import { settingForPlugins } from '@/lib/hover-actions';
 import type { AppInfoView, AppSettingsView, SettingsSearchResult } from '../plugin-types';
 import type { ApiMethods } from './api-method';
+import { getByPath } from '@/lib/get-by-path';
 
 type Messages = Record<string, unknown>;
 
@@ -79,7 +79,7 @@ export async function doAppSearchSettings(query: unknown, options?: unknown): Pr
   const rawLimit = (options as { limit?: unknown } | undefined)?.limit;
   const limit = typeof rawLimit === 'number' && Number.isFinite(rawLimit) ? Math.min(MAX_RESULTS, Math.max(1, Math.floor(rawLimit))) : 8;
 
-  const locale = useLocaleStore.getState().locale || detectBrowserLocale('en');
+  const locale = getEffectiveLocale();
   const local = await messagesFor(locale);
   const english = await loadEnglishMessages();
   // One config read for both: an unreachable /api/config keeps the defaults.
@@ -189,13 +189,10 @@ export function doAppGetSettings(): AppSettingsView {
   out.sessionTimeout = limits
     ? limits.idle?.minutes ?? 0
     : usePolicyStore.getState().getOrganisation().session.idleMinutes;
-  const theme = (useThemeStore.getState() as unknown as { theme?: unknown }).theme;
-  if (typeof theme === 'string') out.theme = theme;
-  const locale = useLocaleStore.getState().locale;
-  if (locale) out.language = locale;
+  out.theme = useThemeStore.getState().theme;
+  out.language = getEffectiveLocale();
   // Settings > Calendar > Default view (the calendar store's viewMode).
-  const calendarView = useCalendarStore.getState().viewMode;
-  if (typeof calendarView === 'string') out.calendarView = calendarView;
+  out.calendarView = useCalendarStore.getState().viewMode;
   return out;
 }
 

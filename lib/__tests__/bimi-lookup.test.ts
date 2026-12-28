@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { X509Certificate } from 'node:crypto';
 import path from 'node:path';
-import { createBimiResolver, normalizeBimiDomain } from '@/lib/bimi/lookup';
+import { createBimiResolver } from '@/lib/bimi/lookup';
+import { publicDomain } from '@/lib/security/public-domain';
 
 const LOGO = '<svg version="1.2" baseProfile="tiny-ps" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>Brand</title><rect width="10" height="10" fill="#c00"/></svg>';
 const fixtures = path.join(__dirname, 'fixtures', 'bimi');
@@ -205,7 +206,7 @@ describe('BIMI resolver', () => {
   it('refuses names it must not look up', async () => {
     const { resolver, resolveTxt } = setup({});
     for (const name of ['localhost', 'printer.local', 'nas.lan', 'x', '10.0.0.1.in-addr.arpa', 'a..b', 'brand.org/x']) {
-      expect(normalizeBimiDomain(name)).toBeNull();
+      expect(publicDomain(name)).toBeNull();
       expect(await resolver.resolve(name)).toBeNull();
     }
     expect(resolveTxt).not.toHaveBeenCalled();

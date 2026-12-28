@@ -117,6 +117,15 @@ describe('admin writes on a read-only config (#1249)', () => {
     expect((await listApprovals()).map(e => e.status)).toEqual(['pending']);
   });
 
+  it('POST /api/admin/plugin-approvals says when the request is gone', async () => {
+    readOnly = false;
+    const res = await decidePluginApproval(req('/api/admin/plugin-approvals', 'POST', {
+      pluginId: 'demo-plugin', bundleHash: 'fedcba9876543210', decision: 'denied',
+    }));
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toContain('no longer exists');
+  });
+
   it('still saves when the config is writable', async () => {
     readOnly = false;
     const res = await patchConfig(req('/api/admin/config', 'PATCH', { appName: 'Writable' }));

@@ -6,7 +6,7 @@ import Text from '@tiptap/extension-text';
 import type { Editor as ReactEditor } from '@tiptap/react';
 
 import { QuotedHtml, buildQuotedHtmlBlock, serializeEditorContent } from '../quoted-html';
-import { parkRemoteResources, restoreRemoteResources } from '@/lib/email-external-resources';
+import { parkRemoteResources } from '@/lib/email-external-resources';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { decodeRemoteUrl } from '@/lib/remote-content-proxy';
@@ -62,18 +62,6 @@ describe('quoted island layout containment', () => {
 });
 
 describe('parkRemoteResources', () => {
-  it('parks every external reference and restores it exactly', () => {
-    const { html, parked } = parkRemoteResources(QUOTE);
-    expect(parked).toBe(true);
-    expect(html).not.toMatch(/\s(src|background)="https:/);
-    expect(html).not.toMatch(/ style="[^"]*t\.example/);
-    const restored = restoreRemoteResources(html);
-    expect(restored).toContain('src="https://t.example/pixel.gif"');
-    expect(restored).toContain('background="https://t.example/bg.gif"');
-    expect(restored).toContain('url(https://t.example/cell.gif)');
-    expect(restored).not.toContain('data-bulwark-remote');
-  });
-
   it('leaves HTML without remote references untouched', () => {
     const html = '<p>plain <img src="data:image/png;base64,AAAA"></p>';
     expect(parkRemoteResources(html)).toEqual({ html, parked: false });
@@ -104,6 +92,20 @@ describe('QuotedHtml node view', () => {
     expect(sent).toContain('Hi (redacted)');
     expect(sent).toContain('src="https://t.example/pixel.gif"');
     expect(sent).not.toContain('data-bulwark-remote');
+  });
+
+  it('sends the quote as on screen after an edit is taken back', async () => {
+    const quote = '<p>Hello</p>';
+    editor = mount(buildQuotedHtmlBlock(quote));
+    const inner = shadowInner(editor);
+    const edit = async (text: string) => {
+      inner.querySelector('p')!.textContent = text;
+      inner.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      return serializeEditorContent(editor as unknown as ReactEditor);
+    };
+    expect(await edit('Hellox')).toContain('Hellox');
+    expect(await edit('Hello')).toContain(quote);
   });
 
   it('shows remote resources for a trusted sender or under the allow policy', () => {

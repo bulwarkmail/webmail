@@ -3,8 +3,8 @@
 
 import type { InstalledPlugin, MessageListTabsConfig } from '../plugin-types';
 import { WRITE_RATES, type ApiMethods } from './api-method';
-import { useEmailStore } from '@/stores/email-store';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
+import { frontMailView } from '@/stores/email/front-view';
+import { tabIdFor, tabIdFrom, useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, normalizePluginFilter, type PluginListedEmail } from '../jmap/search-utils';
 import { readId, readObject, requireClient } from './host-api-input';
 import { assertMayRegisterTabs, tabCountsFor, tabsFor } from './tab-access';
@@ -18,7 +18,7 @@ import { displayName } from './plugin-display';
  * store ids).
  */
 function resolveSelectedMailboxForQuery(): { jmapMailboxId: string; accountId?: string } | null {
-  const { selectedMailbox, mailboxes } = useEmailStore.getState();
+  const { selectedMailbox, mailboxes } = frontMailView().getState();
   if (!selectedMailbox) return null;
   const mailbox = mailboxes.find((mb) => mb.id === selectedMailbox);
   if (!mailbox) return null;
@@ -36,13 +36,13 @@ async function doTabsRefreshCounts(): Promise<Record<string, number>> {
   return useMessageListTabsStore.getState().tabCounts;
 }
 
-async function doTabsCategorize(emailIds: unknown, tabId: unknown): Promise<boolean> {
+async function doTabsCategorize(plugin: InstalledPlugin, emailIds: unknown, tabId: unknown): Promise<boolean> {
   if (!Array.isArray(emailIds) || emailIds.some((id) => typeof id !== 'string')) {
     throw new Error('tabs.categorize: emailIds must be a string array');
   }
   if (typeof tabId !== 'string') throw new Error('tabs.categorize: tabId must be a string');
   const client = requireClient();
-  const moved = await useMessageListTabsStore.getState().categorizeEmails(client, emailIds as string[], tabId);
+  const moved = await useMessageListTabsStore.getState().categorizeEmails(client, emailIds as string[], tabIdFrom(plugin.id, tabId));
   if (moved) void doTabsRefreshCounts().catch(() => { /* counts refresh is best-effort */ });
   return moved;
 }
@@ -50,6 +50,22 @@ async function doTabsCategorize(emailIds: unknown, tabId: unknown): Promise<bool
 // ─── Message-list search ──────────────────────────────────────
 
 const MAX_SEARCH_LABEL_LENGTH = 64;
+
+type PluginFilter = NonNullable<typeof DEFAULT_SEARCH_FILTERS.pluginFilter>;
+
+/** Puts a plugin's search in place of the current one, under its label or the plugin's name. */
+async function showSearch(plugin: InstalledPlugin, rawLabel: string | undefined, search: Pick<PluginFilter, 'filter' | 'emails'>): Promise<void> {
+  const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
+
+  const client = requireClient();
+  const store = frontMailView().getState();
+  store.setSearchQuery('');
+  store.setSearchFilters({
+    ...DEFAULT_SEARCH_FILTERS,
+    pluginFilter: { pluginId: plugin.id, label, ...search },
+  });
+  await store.advancedSearch(client);
+}
 
 /**
  * Run a plugin's JMAP Email filter as the message-list search (#1024). It
@@ -63,16 +79,7 @@ async function doSearchRun(plugin: InstalledPlugin, query: unknown, options: unk
   if (rawLabel !== undefined && typeof rawLabel !== 'string') {
     throw new Error('search.run: label must be a string');
   }
-  const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
-
-  const client = requireClient();
-  const store = useEmailStore.getState();
-  store.setSearchQuery('');
-  store.setSearchFilters({
-    ...DEFAULT_SEARCH_FILTERS,
-    pluginFilter: { pluginId: plugin.id, label, filter },
-  });
-  await store.advancedSearch(client);
+  await showSearch(plugin, rawLabel, { filter });
 }
 
 /** Most messages a plugin may put in the list at once (#954): a list a person reads. */
@@ -103,16 +110,7 @@ async function doSearchShowMessages(plugin: InstalledPlugin, emails: unknown, op
   }
   const rawLabel = readObject(options, method, 'options', ['label'], true).label;
   if (rawLabel !== undefined && typeof rawLabel !== 'string') throw new Error(`${method}: label must be a string`);
-  const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
-
-  const client = requireClient();
-  const store = useEmailStore.getState();
-  store.setSearchQuery('');
-  store.setSearchFilters({
-    ...DEFAULT_SEARCH_FILTERS,
-    pluginFilter: { pluginId: plugin.id, label, filter: {}, emails: listed },
-  });
-  await store.advancedSearch(client);
+  await showSearch(plugin, rawLabel, { filter: {}, emails: listed });
 }
 
 /**
@@ -123,13 +121,13 @@ async function doSearchShowMessages(plugin: InstalledPlugin, emails: unknown, op
  * whether it ended one.
  */
 async function doSearchClear(plugin: InstalledPlugin): Promise<boolean> {
-  const store = useEmailStore.getState();
+  const store = frontMailView().getState();
   if (store.searchFilters.pluginFilter?.pluginId !== plugin.id) return false;
   const client = requireClient();
   store.setSearchFilters({ pluginFilter: null });
-  const rest = useEmailStore.getState();
+  const rest = frontMailView().getState();
   if (!rest.searchQuery.trim() && isFilterEmpty(rest.searchFilters)) rest.clearSearchFilters();
-  await useEmailStore.getState().advancedSearch(client);
+  await frontMailView().getState().advancedSearch(client);
   return true;
 }
 
@@ -152,7 +150,7 @@ export const MESSAGE_LIST_METHODS: ApiMethods = {
     permission: 'ui:message-list-tabs',
     run: (plugin) => {
       const { tabs, activeTabId, tabCounts } = useMessageListTabsStore.getState();
-      return { tabs: tabsFor(plugin, tabs), activeTabId, tabCounts: tabCountsFor(plugin, tabCounts, tabs) };
+      return { tabs: tabsFor(plugin, tabs), activeTabId: activeTabId && tabIdFor(plugin.id, activeTabId), tabCounts: tabCountsFor(plugin, tabCounts, tabs) };
     },
   },
   'tabs.refreshCounts': {
@@ -165,7 +163,7 @@ export const MESSAGE_LIST_METHODS: ApiMethods = {
   },
   // categorize rewrites message keywords, so it needs the write permission
   // (a tabs-only plugin can still render tabs without it).
-  'tabs.categorize': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (_plugin, args) => doTabsCategorize(args[0], args[1]) },
+  'tabs.categorize': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (plugin, args) => doTabsCategorize(plugin, args[0], args[1]) },
   // The plugin never sees the results, but it decides which messages the
   // list shows.
   'search.run': { permission: 'email:read', run: (plugin, args) => doSearchRun(plugin, args[0], args[1]) },

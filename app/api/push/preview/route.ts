@@ -376,7 +376,6 @@ export async function GET(request: NextRequest) {
     const basePath = request.nextUrl.basePath;
 
     let target: ResolvedTarget | null = null;
-    let authHeader: string;
     if (requestedAccountId) {
       const resolved = await resolveTargetForAccount(request, requestedAccountId, request.nextUrl.searchParams.get('login'), forwarded, basePath);
       if (!resolved) {
@@ -388,7 +387,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Account is in more than one signed-in login' }, { status: 409 });
       }
       target = resolved;
-      authHeader = target.authHeader;
     } else {
       const creds = await getStalwartCredentials(request);
       if (!creds) return notAuthenticated();
@@ -396,10 +394,9 @@ export async function GET(request: NextRequest) {
       if (!target) {
         return NextResponse.json({ error: 'JMAP session failed' }, { status: 502 });
       }
-      authHeader = target.authHeader;
     }
 
-    const { apiUrl, accountId, trusted } = target;
+    const { apiUrl, accountId, authHeader, trusted } = target;
 
     const inboxRes = await fetchJmapServer(apiUrl, {
       method: 'POST',

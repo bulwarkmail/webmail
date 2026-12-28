@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUILTIN_THEMES } from '../builtin-themes';
-import { parseColor, getLuminance } from '../color-transform';
+import { parseColor } from '../color-transform';
 import { flatFieldsCSS, flatFieldsSkin } from '../theme-flat-fields';
+import { contrastRatio, cssTokens } from './helpers/theme-colors';
 
 // The skins of the built-in themes, read through the page's own cascade.
 
@@ -21,23 +22,13 @@ afterEach(() => {
 
 const onyx = BUILTIN_THEMES.find((theme) => theme.id === 'builtin-onyx')!;
 
-function block(selector: ':root' | '.dark'): Record<string, string> {
-  const m = new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(onyx.css)!;
-  const out: Record<string, string> = {};
-  for (const [, k, v] of m[1].matchAll(/(--[\w-]+):\s*([^;]+);/g)) out[k] = v.trim();
-  return out;
-}
+const modes = [['light', cssTokens(onyx.css, ':root')], ['dark', cssTokens(onyx.css, '.dark')]] as const;
 
-const modes = [['light', block(':root')], ['dark', block('.dark')]] as const;
-
-function ratio(fg: string, bg: string): number {
-  const lum = (hex: string) => {
-    const c = parseColor(hex)!;
-    return getLuminance(c.r, c.g, c.b);
-  };
-  const [a, b] = [lum(fg), lum(bg)];
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
+const rgb = (hex: string) => {
+  const c = parseColor(hex)!;
+  return [c.r, c.g, c.b] as const;
+};
+const ratio = (fg: string, bg: string) => contrastRatio(rgb(fg), rgb(bg));
 
 describe('Onyx colours', () => {
   it('sets every colour its skin draws with, in both modes', () => {
@@ -61,18 +52,15 @@ describe('Onyx colours', () => {
   });
 });
 
-const lightTokens = block(':root');
-const asRgb = (hex: string) => {
-  const c = parseColor(hex)!;
-  return `rgb(${c.r}, ${c.g}, ${c.b})`;
-};
+const lightTokens = cssTokens(onyx.css, ':root');
+const asRgb = (hex: string) => `rgb(${rgb(hex).join(', ')})`;
 const ONYX_RAISED = asRgb(lightTokens['--color-onyx-raised']);
 const ONYX_READ = asRgb(lightTokens['--color-onyx-read']);
 
-function mount(html: string, skin = 'builtin-onyx') {
+function mount(html: string, skin = 'builtin-onyx', theme = onyx) {
   document.body.setAttribute('data-theme-skin', skin);
   const style = document.createElement('style');
-  style.textContent = `${onyx.css}\n${onyx.skin!}`;
+  style.textContent = `${theme.css}\n${theme.skin!}`;
   document.head.appendChild(style);
   document.body.innerHTML = html;
 }
@@ -172,11 +160,7 @@ function auroraRow({ unread, className, skin = 'builtin-aurora-glass', attrs = '
   skin?: string;
   attrs?: string;
 }) {
-  document.body.setAttribute('data-theme-skin', skin);
-  const style = document.createElement('style');
-  style.textContent = `${aurora.css}\n${aurora.skin!}`;
-  document.head.appendChild(style);
-  document.body.innerHTML = `<div id="row" data-menu-row="" data-unread="${unread}" class="${className}" ${attrs}></div>`;
+  mount(`<div id="row" data-menu-row="" data-unread="${unread}" class="${className}" ${attrs}></div>`, skin, aurora);
   const computed = getComputedStyle(document.getElementById('row')!);
   return { image: computed.backgroundImage, color: computed.backgroundColor };
 }

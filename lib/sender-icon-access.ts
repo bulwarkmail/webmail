@@ -70,6 +70,17 @@ const RUNNING_WINDOW_MS = 5 * 60_000;
 export const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 /**
+ * 1x1 transparent PNG. Returned with HTTP 200 (instead of 404) when no icon
+ * exists for a domain, so the browser's <img> tag loads it cleanly without
+ * spamming the DevTools console with red 404 errors. avatar.tsx checks
+ * `naturalWidth <= 1` in onLoad and falls back to initials.
+ */
+export const TRANSPARENT_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=',
+  'base64',
+);
+
+/**
  * What an <img> of the mail view gets when nothing could be looked up now: a
  * transparent picture 1 wide and 2 high. "No icon" is the 1x1 one, which the
  * browser remembers for a week; an <img> sees no status or header, only the

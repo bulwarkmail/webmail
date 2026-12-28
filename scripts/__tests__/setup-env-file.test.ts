@@ -28,7 +28,7 @@ function bash(): string {
 const HARNESS = String.raw`
 set -euo pipefail
 SETUP="$1"; shift
-FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe refuse_unsafe_node screen_deployment show_docker_run"
+FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe node_is_too_old refuse_unsafe_node screen_deployment show_docker_run spinner run_step note_written cleanup in_source_dir run_deployment"
 eval "$(tr -d '\r' < "$SETUP" | awk -v names="$FUNCTIONS" '
   BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) want[a[i] "() {"] = 1 }
   /^CFG_APP_NAME=/ { defaults = 1 }
@@ -39,6 +39,8 @@ eval "$(tr -d '\r' < "$SETUP" | awk -v names="$FUNCTIONS" '
 BOLD= DIM= RESET= RED= GREEN= YELLOW= CYAN= OK= FAIL= WARN=
 show_cursor() { :; }; hide_cursor() { :; }
 DRY_RUN=false
+WRITTEN=""
+clear_screen() { :; }
 
 # write <env file> <method>, with "CFG_NAME<tab>value" lines on stdin. (On
 # stdin, because Git's bash on Windows drops a lone ' from its arguments.)
@@ -65,6 +67,13 @@ port() {
   SCRIPT_DIR="$1"; CFG_PORT="$2"
   update_docker_compose_port
 }
+# build <what npm run build exits with>: the Node.js method in an empty folder, with a stand-in for npm.
+build() {
+  BUILD_STATUS="$1"; CFG_DEPLOY_METHOD=node; SCRIPT_DIR=.
+  env() { shift; "$@"; }
+  npm() { [[ "$1" == install ]] || { echo "build output"; return "$BUILD_STATUS"; }; }
+  run_deployment
+}
 # docker_run <port>: the command for the Docker method
 docker_run() { CFG_PORT="$1"; show_docker_run; }
 # deployment <what node --version prints> <menu choices...>: the deployment screen; prints the method it kept.
@@ -75,6 +84,11 @@ deployment() {
   menu_select() { MENU_RESULT="\${CHOICES[0]}"; CHOICES=("\${CHOICES[@]:1}"); }
   screen_deployment </dev/null || true
   printf '\nMETHOD=%s LEFT=%s\n' "$CFG_DEPLOY_METHOD" "\${#CHOICES[@]}"
+}
+# interrupt [env file]: Ctrl+C, after .env.local was written when a file is given.
+interrupt() {
+  if [[ $# -gt 0 ]]; then ENV_FILE="$1"; write_env_file; fi
+  cleanup
 }
 "$@"
 `.replace(/\\\$\{/g, '${');
@@ -306,6 +320,48 @@ describe('setup.sh port in docker-compose.yml', SLOW, () => {
     expect(compose).not.toContain('- "127.0.0.1:3000:3000"');
     expect(readdirSync(d)).toEqual(['docker-compose.yml']);
   });
+
+  it('moves a port it set before, also back to 3000, and keeps the address', () => {
+    const d = scratch();
+    const file = path.join(d, 'docker-compose.yml');
+    writeFileSync(file, 'ports:\n  - "127.0.0.1:8080:3000"\n');
+    run(['port', posix(d), '9090']);
+    expect(readFileSync(file, 'utf8')).toBe('ports:\n  - "127.0.0.1:9090:3000"\n');
+    run(['port', posix(d), '3000']);
+    expect(readFileSync(file, 'utf8')).toBe('ports:\n  - "127.0.0.1:3000:3000"\n');
+  });
+
+  it('says so when it finds no port to change', () => {
+    const d = scratch();
+    writeFileSync(path.join(d, 'docker-compose.yml'), 'ports:\n  - "${PORT}:3000"\n');
+    expect(run(['port', posix(d), '9090']).out).toContain('Could not set port 9090');
+  });
+});
+
+describe('setup.sh build', SLOW, () => {
+  it('stops with the output when a step fails', () => {
+    const { code, out } = run(['build', '3']);
+    expect(code, out).toBe(1);
+    expect(out).toContain('build output');
+    expect(out).toContain('Building Next.js application failed');
+    expect(out).not.toContain('Build complete!');
+  });
+
+  it('says so when every step worked', () => {
+    const { code, out } = run(['build', '0']);
+    expect(code, out).toBe(0);
+    expect(out).toContain('Build complete!');
+  });
+});
+
+describe('setup.sh interrupted', SLOW, () => {
+  it('says that nothing changed only while nothing was written', () => {
+    expect(run(['interrupt']).out).toContain('No changes were made');
+    const file = posix(path.join(scratch(), '.env.local'));
+    const { out } = run(['interrupt', file]);
+    expect(out).not.toContain('No changes were made');
+    expect(out).toContain(`Already written:\n\n    ${file}\n`);
+  });
 });
 
 describe('setup.sh docker run command', SLOW, () => {
@@ -330,7 +386,13 @@ describe('setup.sh Node.js check', SLOW, () => {
     expect(res.out).toContain('METHOD=docker LEFT=0\n');
   });
 
-  it.each(['v20.19.0', 'v22.21.1', 'v24.14.1', 'v26.15.1', 'v26.16.0'])('takes %s', (version) => {
+  it.each(['v18.20.4', 'v20.8.1'])('refuses %s, which is too old for the build', (version) => {
+    const res = run(['deployment', version, '0', '1']);
+    expect(res.out).toContain(`Node.js ${version} is too old`);
+    expect(res.out).toContain('METHOD=docker LEFT=0\n');
+  });
+
+  it.each(['v20.9.0', 'v20.19.0', 'v22.21.1', 'v24.14.1', 'v26.15.1', 'v26.16.0'])('takes %s', (version) => {
     const res = run(['deployment', version, '0', '1']);
     expect(res.out).not.toContain("can't run the webmail");
     expect(res.out).toContain('METHOD=node LEFT=1\n');

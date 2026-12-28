@@ -8,37 +8,48 @@ import { CalendarWeekView } from "@/components/calendar/calendar-week-view";
 import { CalendarDayView } from "@/components/calendar/calendar-day-view";
 import { CalendarAgendaView } from "@/components/calendar/calendar-agenda-view";
 import { CalendarTeamView } from "@/components/calendar/calendar-team-view";
-import { TaskListView, defaultTaskList } from "@/components/calendar/task-list-view";
+import { useCalendarPlaceMenu } from "@/components/calendar/calendar-place-menu";
+import { TaskChipMenuContext } from "@/components/calendar/task-chip";
+import { TaskListView, defaultTaskList, useTaskMenu, type TaskMenuActions } from "@/components/calendar/task-list-view";
 import { CalendarLoadErrorNotice } from "@/components/calendar/calendar-load-error-notice";
 import { TaskToolbar } from "@/components/calendar/task-toolbar";
 import { PluginTaskView } from "@/components/plugins/plugin-task-view";
 import { TASKS_LOAD_ERROR } from "@/stores/task-store";
 import { CalendarOwnersContext } from "@/hooks/use-reply-emails";
+import { questionAt } from "@/components/calendar/calendar-dialogs";
 import { CalendarSearchResults } from "@/components/calendar/calendar-search";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
 import { isTeamView } from "@/lib/team-availability";
+
+/** What a task's menu does, for the list and for the chips in the grids. */
+function taskMenuActions(page: CalendarPage, onDeleteTask: TaskMenuActions["onDeleteTask"]): TaskMenuActions {
+  const { handleToggleTaskComplete, handleSetTaskDue, handleMoveTask } = page.tasks;
+  return {
+    onSelectTask: page.openEditors.openEditTaskModal,
+    onToggleComplete: handleToggleTaskComplete,
+    onDeleteTask,
+    onSetDue: handleSetTaskDue,
+    moveLists: page.create.writableTaskCalendars,
+    onMoveTask: handleMoveTask,
+    onAddSubtask: page.openEditors.openCreateSubtaskModal,
+  };
+}
 
 function CalendarTaskList({ page }: { page: CalendarPage }) {
   const { tasksSurface, t, describeError, isMobile, client } = page.shell;
   const { selectedCalendarIds, taskStore, fetchTasksFn } = page.data;
   const { activeLocalAccountId } = page.identity;
-  const { openCreateSubtaskModal, openEditTaskModal } = page.openEditors;
-  const { handleToggleTaskComplete, handleDeleteTaskWithUndo, handleSetTaskDue, handleMoveTask } = page.tasks;
+  const placeMenu = useCalendarPlaceMenu(page, "tasks");
   const { writableTaskCalendars } = page.create;
   const { displayCalendars, pluginTaskView, listedTaskIds } = page.visible;
+  const { deleteAsk } = page.editors;
   const taskList = (
     <TaskListView
       tasks={taskStore.tasks}
       calendars={displayCalendars}
       filter={taskStore.filter}
-      onSelectTask={openEditTaskModal}
-      onToggleComplete={handleToggleTaskComplete}
-      selectedTaskId={taskStore.selectedTaskId}
-      onDeleteTask={(task) => { void handleDeleteTaskWithUndo(task); }}
-      onSetDue={handleSetTaskDue}
-      moveLists={writableTaskCalendars}
-      onMoveTask={handleMoveTask}
-      onAddSubtask={openCreateSubtaskModal}
+      {...taskMenuActions(page, page.tasks.askDeleteTaskInRow)}
+      asking={deleteAsk?.at === "row" ? { taskId: deleteAsk.task.id, question: questionAt(page, "task", "row", "px-4"), onGone: () => page.editors.setDeleteAsk((ask) => (ask?.at === "row" ? null : ask)) } : null}
       onQuickCreate={(title, due) => {
         // Into the first task-only list, else the default calendar,
         // else the first the user may write to (pim-8).
@@ -54,7 +65,8 @@ function CalendarTaskList({ page }: { page: CalendarPage }) {
     />
   );
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full" {...placeMenu.area}>
+      {placeMenu.menu}
       {taskStore.error === TASKS_LOAD_ERROR && (
         <CalendarLoadErrorNotice what="tasks" onRetry={() => { if (client) void fetchTasksFn(client); }} />
       )}
@@ -92,7 +104,7 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
   const { handleSelectDate, handleOpenDay } = page.navigation;
   const { openCreateModal, openEditTaskModal } = page.openEditors;
   const { handleToggleTaskComplete } = page.tasks;
-  const { handleSelectEvent, handleContextMenuEvent, handleContextMenuEmpty, handleHoverEvent,
+  const { handleClickEvent, handleContextMenuEvent, handleContextMenuEmpty, handleHoverEvent,
     handleHoverLeave } = page.details;
   const { revealAt } = page.save;
   const { handleGridCreate, handleGridCreateAllDay, canCreateEvents, handleGridCreateDays,
@@ -108,7 +120,7 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
         calendars={allCalendars}
         timeFormat={timeFormat}
         currentUserEmails={currentUserEmails}
-        onSelectEvent={handleSelectEvent}
+        onSelectEvent={handleClickEvent}
         onContextMenuEvent={handleContextMenuEvent}
         onClearSearch={() => { setSearchQuery(""); searchInputRef.current?.focus(); }}
       />
@@ -118,7 +130,7 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
     ...scrollViewProps,
     events: visibleEvents,
     calendars: allCalendars,
-    onSelectEvent: handleSelectEvent,
+    onSelectEvent: handleClickEvent,
     onHoverEvent: handleHoverEvent,
     onHoverLeave: handleHoverLeave,
     onContextMenuEvent: handleContextMenuEvent,
@@ -148,7 +160,6 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
           onOpenDay={handleOpenDay}
           onCreateAllDay={canCreateEvents ? handleGridCreateAllDay : undefined}
           onCreateRange={canCreateEvents ? handleGridCreateDays : undefined}
-          firstDayOfWeek={firstDayOfWeek}
           recentEventId={justSaved?.id ?? null}
           highlightEventId={justSaved?.marked ? justSaved.id : null}
         />
@@ -172,6 +183,7 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
           {...shared}
           timeFormat={timeFormat}
           onCreateEvent={() => openCreateModal()}
+          onContextMenuEmpty={handleContextMenuEmpty}
           layout={isMobile ? "phone" : "list"}
           weekStartsOn={weekStartsOn}
           onPickDay={jumpTo}
@@ -190,6 +202,7 @@ export function CalendarView({ page }: { page: CalendarPage }) {
   const { tasksSurface, t, tSidebar } = page.shell;
   const { events, isLoading, isLoadingEvents, eventsLoadError, calendars } = page.data;
   const { normalizedViewMode } = page.mode;
+  const taskMenu = useTaskMenu(page.data.taskStore.tasks, taskMenuActions(page, page.tasks.askDeleteTaskFromGrid));
   const { retryEventsLoad } = page.loading;
   const { accountOwners } = page.answers;
   // The calendars are loading: the view's grid in the skeleton's shapes,
@@ -208,8 +221,11 @@ export function CalendarView({ page }: { page: CalendarPage }) {
       )}
       {/* Shared calendars draw their owner's answers (#1760). */}
       <CalendarOwnersContext.Provider value={accountOwners}>
-        <CalendarViewContent page={page} />
+        <TaskChipMenuContext.Provider value={taskMenu.task}>
+          <CalendarViewContent page={page} />
+        </TaskChipMenuContext.Provider>
       </CalendarOwnersContext.Provider>
+      {taskMenu.menu}
       {/* The first events: the grid is drawn already and they fill in on
           it, so this is said rather than shown (a dimmed grid with a
           spinner flashed between the skeleton and the events). */}

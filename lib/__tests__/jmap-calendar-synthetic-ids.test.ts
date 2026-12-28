@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { SYNTHETIC_ID_PROBE } from '../recurrence-instances';
+import { jsonResponse } from './helpers/jmap-server';
+import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 
 // CalendarEvent/query?expandRecurrences=true hands out one synthetic id per
 // occurrence. Stalwart accepts those ids in CalendarEvent/set from 0.16.20
@@ -9,24 +11,6 @@ import { SYNTHETIC_ID_PROBE } from '../recurrence-instances';
 // `invalidProperties` before) and only asks for server-side expansion when
 // the ids are usable, then pulls the series' recurrence rule / overrides
 // from the base events so an occurrence looks like the client-expanded ones.
-
-function makeSession() {
-  return {
-    capabilities: { 'urn:ietf:params:jmap:core': {}, 'urn:ietf:params:jmap:calendars': {} },
-    accounts: {
-      'acct-1': { name: 'test', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
-    },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1', 'urn:ietf:params:jmap:calendars': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: '',
-  };
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
-}
 
 const RANGE = { after: '2026-09-01T00:00:00', before: '2026-09-30T00:00:00' };
 
@@ -69,7 +53,7 @@ describe('server-side recurrence expansion with synthetic ids', () => {
     serverSupportsSyntheticIds = true;
     probeFails = false;
     fetchSpy = vi.spyOn(globalThis, 'fetch');
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
+    fetchSpy.mockResolvedValueOnce(jsonResponse(stalwartCalendarSession('1.0')));
     client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
     await client.connect();
     fetchSpy.mockReset();

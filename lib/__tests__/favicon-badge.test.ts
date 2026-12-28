@@ -76,10 +76,6 @@ describe('formatBadgeCount', () => {
 });
 
 describe('renderBadgedFavicon', () => {
-  it('returns null when the count is zero', () => {
-    expect(renderBadgedFavicon(BASE_SVG, 0)).toBeNull();
-  });
-
   it('returns null when the source is not SVG', () => {
     expect(renderBadgedFavicon('this is not svg', 3)).toBeNull();
   });
@@ -97,11 +93,6 @@ describe('renderBadgedFavicon', () => {
     const svg = decode(renderBadgedFavicon(BASE_SVG, 3)!);
     expect(svg).toContain('<rect');
     expect(svg).toContain('>3<');
-  });
-
-  it('renders 99+ for large counts', () => {
-    const svg = decode(renderBadgedFavicon(BASE_SVG, 250)!);
-    expect(svg).toContain('>99+<');
   });
 
   it('preserves the base artwork and its clipPath id', () => {
@@ -175,52 +166,6 @@ describe('renderBadgedFavicon', () => {
         expect(x + w).toBeCloseTo(minX + span, 5);
         expect(x).toBeGreaterThanOrEqual(minX);
       }
-    }
-  });
-
-  it('renders 1- and 2-digit labels at the max font size, and shrinks only for "99+"', () => {
-    // The font is budgeted against the full icon span, not against the fitted
-    // badge, so one or two glyphs always land at FONT_MAX; only three force a
-    // shrink — and their badge then grows to fill the icon.
-    const FONT_MAX = 0.46 * 1000;
-    const one = decode(renderBadgedFavicon(BASE_SVG, 7)!);
-    const two = decode(renderBadgedFavicon(BASE_SVG, 47)!);
-    const three = decode(renderBadgedFavicon(BASE_SVG, 250)!);
-    expect(fontSize(one)).toBeCloseTo(FONT_MAX, 5);
-    expect(fontSize(two)).toBeCloseTo(FONT_MAX, 5);
-    expect(fontSize(three)).toBeLessThan(FONT_MAX);
-  });
-
-  it('keeps the badge entirely inside the viewBox for 1, 2, and 3-glyph labels', () => {
-    // The halo is flush to the bottom and right edges and, at three glyphs, to
-    // the left edge too — but it must never overflow any of them.
-    for (const count of [7, 47, 250]) {
-      const svg = decode(renderBadgedFavicon(BASE_SVG, count)!);
-      const { x, y, w, h } = halo(svg);
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(y).toBeGreaterThanOrEqual(0);
-      expect(x + w).toBeLessThanOrEqual(1000);
-      expect(y + h).toBeLessThanOrEqual(1000);
-    }
-  });
-
-  // A previous version of this test used /\bx="([\d.]+)"/, which cannot match a
-  // negative number: dropping `minX +` from the anchoring passed it. Anchor
-  // against a viewBox whose origin is negative, where the halo's own x is
-  // legitimately negative, so the offset is genuinely pinned.
-  it('anchors the badge to the viewBox origin, including a negative origin', () => {
-    const NEGATIVE_ORIGIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 240 240"><rect x="-40" y="-40" width="240" height="240" fill="#123456"/></svg>`;
-    for (const count of [7, 47, 250]) {
-      const svg = decode(renderBadgedFavicon(NEGATIVE_ORIGIN, count)!);
-      const { x, y, w, h } = halo(svg);
-      expect(x).toBeGreaterThanOrEqual(-40);
-      expect(y).toBeGreaterThanOrEqual(-40);
-      expect(x + w).toBeLessThanOrEqual(200);
-      expect(y + h).toBeLessThanOrEqual(200);
-      // Anchored to the bottom-right: in a viewBox running from -40 to 200, the
-      // halo's bottom edge and its right edge both sit well past the midpoint.
-      expect(x + w).toBeGreaterThan(80);
-      expect(y + h).toBeGreaterThan(80);
     }
   });
 

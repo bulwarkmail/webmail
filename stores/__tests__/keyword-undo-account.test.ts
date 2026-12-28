@@ -44,9 +44,9 @@ describe('Undo of a keyword change', () => {
   async function star(folder: string): Promise<void> {
     const message = mail(folder);
     useEmailStore.setState({ selectedMailbox: folder, emails: [message], selectedEmail: null });
-    const points = keywordRestorePoints([message], ['$flagged']);
+    const points = keywordRestorePoints(useEmailStore.getState, [message], ['$flagged']);
     await useEmailStore.getState().patchEmailKeywords(first, 'same', { $flagged: true }, points[0].key);
-    recordQuietUndo('Starred', undoKeywordAction(first, points, labels));
+    recordQuietUndo('Starred', undoKeywordAction(useEmailStore.getState, first, points, labels));
   }
   const undone = () => vi.waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Undone'));
 

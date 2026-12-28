@@ -4,19 +4,19 @@ import { AccountSecuritySettings } from '../account-security-settings';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAccountSecurityStore } from '@/stores/account-security-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { useSettingsStore } from '@/stores/settings-store';
 
 // settings-12: "Email client setup" showed only a "JMAP username", which no
 // Thunderbird or Outlook asks for. The section now lists the IMAP, SMTP,
 // CalDAV and CardDAV settings the server's autoconfig names, with Copy
-// buttons; the rarely needed app password fields wait behind "More options";
-// the two-step switch carries no "Disabled" word beside it.
+// buttons; the rarely needed app password fields wait behind "More options".
 
 vi.mock('next-intl', () => {
   const t = Object.assign(
     (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key),
     { raw: (key: string) => key, rich: (key: string) => key, has: () => true },
   );
-  return { useTranslations: () => t, useLocale: () => 'en' };
+  return { useTranslations: () => t, useLocale: () => 'en', useFormatter: () => ({ dateTime: String }) };
 });
 
 vi.mock('@/hooks/use-config', () => ({
@@ -95,6 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  useSettingsStore.getState().resetToDefaults();
 });
 
 describe('Use your mail in other apps', () => {
@@ -127,6 +128,17 @@ describe('Use your mail in other apps', () => {
     expect(screen.getByDisplayValue('me@example.com')).toBeInTheDocument();
   });
 
+  it('selects a value the browser refuses to copy, for a copy by hand', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
+    fetchMock.mockResolvedValue(new Response('', { status: 404 }));
+    signIn();
+    render(<AccountSecuritySettings />);
+    const field = await screen.findByDisplayValue<HTMLInputElement>('me@example.com');
+    field.setSelectionRange(0, 0);
+    fireEvent.click(screen.getByRole('button', { name: /^copy_label/ }));
+    await waitFor(() => expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]));
+  });
+
   it('keeps expiry and allowed addresses behind More options', async () => {
     fetchMock.mockResolvedValue(new Response('', { status: 404 }));
     signIn();
@@ -142,11 +154,21 @@ describe('Use your mail in other apps', () => {
     expect(screen.getByText('app_passwords.allowed_ips_label')).toBeInTheDocument();
   });
 
-  it('shows no "Disabled" word next to the two-step switch', async () => {
+  it('lets an app password work through the end of the chosen day in the user\'s time zone', async () => {
     fetchMock.mockResolvedValue(new Response('', { status: 404 }));
+    const createAppPassword = vi.fn().mockResolvedValue({ id: 'p1', secret: 's' });
+    useAccountSecurityStore.setState({ createAppPassword } as never);
+    useSettingsStore.setState({ timeZone: 'America/New_York' });
     signIn();
     render(<AccountSecuritySettings />);
-    await waitFor(() => expect(screen.getByTestId('mail-apps-not-found')).toBeInTheDocument());
-    expect(screen.queryByText('totp.inactive')).toBeNull();
+    fireEvent.click(screen.getAllByText('app_passwords.new')[0]);
+    fireEvent.change(screen.getByLabelText('app_passwords.name_label'), { target: { value: 'Phone' } });
+    fireEvent.click(screen.getByRole('button', { name: /more_options/ }));
+    const expiry = screen.getByLabelText('app_passwords.expires_label');
+    fireEvent.change(expiry, { target: { value: '2026-12-30' } });
+    fireEvent.blur(expiry);
+    fireEvent.click(screen.getByRole('button', { name: 'app_passwords.create' }));
+    await waitFor(() => expect(createAppPassword).toHaveBeenCalledTimes(1));
+    expect(createAppPassword.mock.calls[0][0].expiresAt).toBe('2026-12-31T04:59:59.000Z');
   });
 });

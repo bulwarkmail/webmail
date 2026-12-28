@@ -128,8 +128,7 @@ describe('/api/bimi for the mobile app, without a session', () => {
 
 // The mail view is always signed in. A browser page without any session is refused before the
 // first lookup, and the refusal is nothing a shared cache may keep as the answer for signed-in
-// users. (bimi-favicon-from-plugin-frame.test.ts in app/api/bimi/__tests__ asks the same for a
-// cross-site request from a plugin frame.)
+// users.
 describe('sender icon routes for a browser page without a session', () => {
   const page = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' };
 

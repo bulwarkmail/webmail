@@ -19,7 +19,9 @@ export type Block =
   | { t: 'code'; v: string };
 
 const MAX_LENGTH = 20_000;
-const INLINE = /`([^`\n]+)`|\*\*(.+?)\*\*|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+// A link's address ends before the next "](": one that ran on to the end of the
+// text would read all of it again for every link that is never closed.
+const INLINE = /`([^`\n]+)`|\*\*(.+?)\*\*|\[([^[\]\n]+)\]\(((?:[^)\s\]]|\](?!\())+)\)/g;
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
@@ -36,7 +38,18 @@ export function parseInline(text: string): Inline[] {
   return out;
 }
 
-const ITEM = /^\s{0,3}([-*+]|\d{1,3}[.)])\s+(.*)$/;
+// Only the marks: a pattern that also matched the gap after them and the text
+// would try every way to split a long run of spaces.
+const HEADING = /^\s{0,3}#{1,6}(?=\s)/;
+const ITEM = /^\s{0,3}([-*+]|\d{1,3}[.)])(?=\s)/;
+
+/** A heading's text without the closing marks ("## Fixed ##"). */
+function headingText(rest: string): string {
+  const text = rest.trim();
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '#') end--;
+  return text.slice(0, end).trimEnd();
+}
 
 export function parseChangelog(markdown: string): Block[] {
   const lines = markdown.slice(0, MAX_LENGTH).replace(/\r\n?/g, '\n').split('\n');
@@ -61,14 +74,14 @@ export function parseChangelog(markdown: string): Block[] {
       continue;
     }
     if (!line.trim()) { flush(); continue; }
-    const heading = line.match(/^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/);
-    if (heading) { flush(); blocks.push({ t: 'heading', c: parseInline(heading[1]) }); continue; }
+    const heading = line.match(HEADING);
+    if (heading) { flush(); blocks.push({ t: 'heading', c: parseInline(headingText(line.slice(heading[0].length))) }); continue; }
     const item = line.match(ITEM);
     if (item) {
       const ordered = /\d/.test(item[1]);
       if (para.length || (list && list.ordered !== ordered)) flush();
       list ??= { ordered, items: [] };
-      list.items.push(item[2]);
+      list.items.push(line.slice(item[0].length).trimStart());
       continue;
     }
     // An indented line goes on with the list item above it.

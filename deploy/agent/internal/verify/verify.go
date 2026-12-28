@@ -189,6 +189,25 @@ func (v *Verifier) ResolveDigest(ctx context.Context, ref string) (string, error
 	return desc.Digest.String(), nil
 }
 
+// ImageVersion is the version label of repo@digest. Anyone who can push the
+// image can write it, so it only counts together with ImageProvenance for the
+// tag of that version.
+func (v *Verifier) ImageVersion(ctx context.Context, repo, digest string) (string, error) {
+	ref, err := name.NewDigest(repo+"@"+digest, name.StrictValidation)
+	if err != nil {
+		return "", codes.Wrap(codes.PullFailed, err)
+	}
+	img, err := remote.Image(ref, append([]remote.Option{remote.WithContext(ctx)}, v.Remote...)...)
+	if err != nil {
+		return "", codes.Wrap(codes.PullFailed, fmt.Errorf("read %s: %w", ref, err))
+	}
+	cfg, err := img.ConfigFile()
+	if err != nil {
+		return "", codes.Wrap(codes.PullFailed, fmt.Errorf("read %s: %w", ref, err))
+	}
+	return strings.TrimPrefix(cfg.Config.Labels["org.opencontainers.image.version"], "v"), nil
+}
+
 // VerifyImage checks that repo@digest has a build provenance attestation
 // pushed next to it that verifies for id. repo has no tag
 // ("ghcr.io/bulwarkmail/webmail"); digest is "sha256:<hex>".

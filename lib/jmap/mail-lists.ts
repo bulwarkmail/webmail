@@ -11,10 +11,11 @@ import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
 import { type JmapMethodResponse } from "./core/protocol";
-import { answerAt, assertQuerySucceeded, methodErrorMessage, methodErrorOf, resultOf } from "./core/calls";
+import { answerAt, assertQuerySucceeded, methodErrorMessage, methodErrorOf, requireResult, resultOf } from "./core/calls";
 import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type KeywordSortPolarity, type SortLevel } from "@/lib/message-list-order";
-import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults } from "@/lib/email-headers";
-import { addBodyMediaToAttachments } from "./body-media-attachments";
+import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, parseSpamAI, parseSpamLLM, parseSpamScore, spamHeaderOnReceipt } from "@/lib/email-headers";
+import { bodyTextState, hasSeveralBodyParts } from "@/lib/body-parts";
+import { addBodyMediaToAttachments, needsHtmlForPictures } from "./body-media-attachments";
 import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 
 /**
@@ -87,9 +88,29 @@ export class MailListSteps {
         bodyProperties: [...LIST_ATTACHMENT_BODY_PROPERTIES],
       }, { onError: 'throw', message: "Email/get for list attachments failed" });
       const list = getResult.list || [];
+      await this.#readHtmlForPictures(list, targetAccountId);
       for (const email of list) result.set(email.id, addBodyMediaToAttachments(email).attachments ?? []);
     }
     return result;
+  }
+  /** Adds the HTML of the few messages where it decides which pictures are files. Without it those are left out. */
+  async #readHtmlForPictures(list: Array<Pick<Email, "id" | "textBody" | "htmlBody" | "bodyValues">>, accountId: string): Promise<void> {
+    const open = new Map(list.filter(needsHtmlForPictures).map((email) => [email.id, email]));
+    if (open.size === 0) return;
+    try {
+      const answer = await mail.getEmailObjects<Pick<Email, "id" | "bodyValues">, null>(this.c.transport, accountId, [...open.keys()], {
+        properties: ["id", "bodyValues"],
+        fetchHTMLBodyValues: true,
+        maxBodyValueBytes: 256000,
+      }, { onError: 'empty', empty: null });
+      for (const { id, bodyValues } of answer?.list ?? []) {
+        // A reference may stand in what was cut off.
+        const email = open.get(id);
+        if (email && bodyValues && !Object.values(bodyValues).some((value) => value.isTruncated)) email.bodyValues = bodyValues;
+      }
+    } catch (error) {
+      debug.warn('email', 'Could not read the HTML of messages with pictures:', error);
+    }
   }
   /** Whether this server reads keyword sort the other way. Null until the client has probed it. */
   keywordSortInverted(accountId?: string): boolean | null {
@@ -502,25 +523,20 @@ export class MailListSteps {
     // its own Received and Authentication-Results lines say earns it nothing.
     if (email.headers) await this.#parseEmailHeaders(email, true);
     email.authenticationResultsOnReceipt = false;
+    email.handedInHere = false;
     return email;
   }
-  // ---- Offline mode (#523, lib/offline/sync.ts) ----
-
   // The 256000-byte body cap keeps list/thread fetches fast for the common
   // case, but truncation lands mid-tag on large HTML bodies (e.g. a data:image
   // src cut in half), which drops the whole element and can render blank. Only
   // the parts actually shown to the user are checked — fetchAllBodyValues also
   // returns truncated text from attachment parts, which must not trigger a
-  // refetch. See #884.
+  // refetch. See #884. In a body of several parts, one the server sent no text
+  // for is asked for again as well.
   #hasTruncatedDisplayedBody(email: Email): boolean {
-    const bodyValues = email.bodyValues;
-    if (!bodyValues) return false;
-    const htmlPartId = email.htmlBody?.[0]?.partId;
-    const textPartId = email.textBody?.[0]?.partId;
-    return Boolean(
-      (htmlPartId && bodyValues[htmlPartId]?.isTruncated) ||
-      (textPartId && bodyValues[textPartId]?.isTruncated)
-    );
+    if (!email.bodyValues) return false;
+    const { truncated, missing } = bodyTextState(email);
+    return truncated || (missing && hasSeveralBodyParts(email));
   }
   async refetchTruncatedBodyValues(emails: Email[], accountId: string): Promise<void> {
     const truncated = emails.filter((email) => this.#hasTruncatedDisplayedBody(email));
@@ -551,8 +567,6 @@ export class MailListSteps {
     }
   }
   async #parseEmailHeaders(email: Email, fromFile = false): Promise<void> {
-    const { parseSpamScore, parseSpamLLM, parseSpamAI, spamHeaderOnReceipt } = await import('@/lib/email-headers');
-
     let headersRecord: Record<string, string | string[]>;
     let orderedHeaders: JMAPEmailHeader[] | undefined;
     if (Array.isArray(email.headers)) {
@@ -665,6 +679,7 @@ export class MailListSteps {
           sort: [{ property: "receivedAt", isAscending: false }],
           position,
           limit: requested,
+          calculateTotal: true,
         }),
         call("Email/get", {
           accountId: targetAccountId,
@@ -677,15 +692,17 @@ export class MailListSteps {
       if (getName !== "Email/get" || !getResult) {
         throw new Error(methodErrorMessage(response, 'Failed to get emails'));
       }
-      const ids = (answerAt(response)?.[1]?.ids ?? []) as string[];
+      const { ids = [], total } = (answerAt(response)?.[1] ?? {}) as { ids?: string[]; total?: number };
       for (const email of (getResult.list || []) as Array<Record<string, unknown>>) {
         const id = email.id as string;
         if (seen.has(id)) continue;
         seen.add(id);
         list.push(email);
       }
-      if (ids.length < requested) break;
       position += ids.length;
+      // A server may answer with fewer ids than asked for: a short page ends
+      // the list only when no total says more is left.
+      if (ids.length === 0 || (typeof total === 'number' ? position >= total : ids.length < requested)) break;
     }
     return list;
   }
@@ -778,7 +795,8 @@ export class MailListSteps {
         for (const r of [...(email.to || []), ...(email.cc || [])]) {
           if (!r.email) continue;
           const key = r.email.toLowerCase().trim();
-          if (!key || byEmail.has(key)) continue;
+          // `.invalid` stands in for an address an import didn't have (lib/mail-import/pst/extract.ts).
+          if (!key || key.endsWith(".invalid") || byEmail.has(key)) continue;
           // The query matched *some* recipient of the message; keep only the
           // addresses that actually match, not every co-recipient.
           if (key.includes(lower) || (r.name && r.name.toLowerCase().includes(lower))) {
@@ -810,84 +828,76 @@ export class MailListSteps {
       return [];
     }
   }
+  /** The messages of a conversation, newest first. Throws when they can't be read: empty means there are none. */
   async getThreadEmails(threadId: string, accountId?: string, options?: { newest?: number }): Promise<Email[]> {
-    try {
-      const targetAccountId = accountId || this.c.accountId;
-      const emailArgs = {
-        accountId: targetAccountId,
-        properties: [
-          ...EMAIL_LIST_PROPERTIES,
-          "textBody", "htmlBody", "bodyValues",
-          "attachments", "blobId", "sentAt", "bcc", "replyTo",
-          "messageId", "inReplyTo", "references", "headers", "bodyStructure",
-        ],
-        fetchTextBodyValues: true,
-        fetchHTMLBodyValues: true,
-        fetchAllBodyValues: true,
-        maxBodyValueBytes: 256000,
-      };
-      let emails: Email[] | null = null;
-      let thread: Thread | null = null;
+    const targetAccountId = accountId || this.c.accountId;
+    const emailArgs = {
+      accountId: targetAccountId,
+      properties: [
+        ...EMAIL_LIST_PROPERTIES,
+        "textBody", "htmlBody", "bodyValues",
+        "attachments", "blobId", "sentAt", "bcc", "replyTo",
+        "messageId", "inReplyTo", "references", "headers", "bodyStructure",
+      ],
+      fetchTextBodyValues: true,
+      fetchHTMLBodyValues: true,
+      fetchAllBodyValues: true,
+      maxBodyValueBytes: 256000,
+    };
+    let emails: Email[] | null = null;
+    let thread: Thread | null = null;
 
-      if (options?.newest === undefined) {
-        const response = await sendBatch(this.c.transport, [
-          call("Thread/get", { accountId: targetAccountId, ids: [threadId] }, "0"),
-          call("Email/get", {
-            ...emailArgs,
-            "#ids": { resultOf: "0", name: "Thread/get", path: "/list/*/emailIds" },
-          }, "1"),
-        ]);
-        const [tMethod, tResult] = answerAt(response, 0) ?? [];
-        if (tMethod === "Thread/get") {
-          thread = ((tResult as { list?: Thread[] })?.list?.[0]) ?? null;
-        }
-        if (!thread?.emailIds?.length) {
-          return [];
-        }
-        const [eMethod, eResult] = answerAt(response, 1) ?? [];
-        if (eMethod === "Email/get") {
-          emails = applyListAuthenticationResults(((eResult as { list?: Email[] })?.list) || []);
-        }
-      } else {
-        thread = await this.getThread(threadId, accountId);
-        if (!thread?.emailIds?.length) {
-          return [];
-        }
+    if (options?.newest === undefined) {
+      const response = await sendBatch(this.c.transport, [
+        call("Thread/get", { accountId: targetAccountId, ids: [threadId] }, "0"),
+        call("Email/get", {
+          ...emailArgs,
+          "#ids": { resultOf: "0", name: "Thread/get", path: "/list/*/emailIds" },
+        }, "1"),
+      ]);
+      const threads = requireResult(response, "Thread/get", "Failed to get thread emails");
+      thread = (threads as { list?: Thread[] }).list?.[0] ?? null;
+      if (!thread?.emailIds?.length) {
+        return [];
       }
-
-      if (emails === null) {
-        // Thread/get lists a thread's messages oldest first (RFC 8621 3.1).
-        const ids = options?.newest !== undefined && options.newest > 0 ? thread.emailIds.slice(-options.newest) : thread.emailIds;
-        emails = [];
-        for (const batchIds of batched(ids, this.c.api.getMaxObjectsInGet())) {
-          const emailResult = await mail.getEmailObjects<Email, null>(this.c.transport, targetAccountId, batchIds, emailArgs, { onError: "empty", empty: null });
-          if (emailResult) {
-            emails.push(...applyListAuthenticationResults(emailResult.list || []));
-          }
-        }
+      const [eMethod, eResult] = answerAt(response, 1) ?? [];
+      if (eMethod === "Email/get") {
+        emails = applyListAuthenticationResults(((eResult as { list?: Email[] })?.list) || []);
       }
-
-      if (emails.length > 0) {
-        // One batched refetch for the whole thread rather than per-message,
-        // to avoid an N+1 request pattern on threads with several oversized
-        // messages (#884).
-        await this.refetchTruncatedBodyValues(emails, targetAccountId);
-        for (const email of emails) addBodyMediaToAttachments(email);
-
-        if (accountId && accountId !== this.c.accountId) {
-          namespaceMailboxIds(emails, accountId);
-        }
-
-        return emails.sort((a: Email, b: Email) =>
-          new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()
-        );
+    } else {
+      thread = (await mail.getThreads(this.c.transport, targetAccountId, [threadId], { onError: 'throw', message: "Failed to get thread emails" }))[0] ?? null;
+      if (!thread?.emailIds?.length) {
+        return [];
       }
-
-      return [];
-    } catch (error) {
-      console.error('Failed to get thread emails:', error);
-      return [];
     }
+
+    if (emails === null) {
+      // Thread/get lists a thread's messages oldest first (RFC 8621 3.1).
+      const ids = options?.newest !== undefined && options.newest > 0 ? thread.emailIds.slice(-options.newest) : thread.emailIds;
+      emails = [];
+      for (const batchIds of batched(ids, this.c.api.getMaxObjectsInGet())) {
+        const emailResult = await mail.getEmailObjects<Email>(this.c.transport, targetAccountId, batchIds, emailArgs, { onError: "throw", message: "Failed to get thread emails" });
+        emails.push(...applyListAuthenticationResults(emailResult.list || []));
+      }
+    }
+
+    if (emails.length > 0) {
+      // One batched refetch for the whole thread rather than per-message,
+      // to avoid an N+1 request pattern on threads with several oversized
+      // messages (#884).
+      await this.refetchTruncatedBodyValues(emails, targetAccountId);
+      for (const email of emails) addBodyMediaToAttachments(email);
+
+      if (accountId && accountId !== this.c.accountId) {
+        namespaceMailboxIds(emails, accountId);
+      }
+
+      return emails.sort((a: Email, b: Email) =>
+        new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()
+      );
+    }
+
+    return [];
   }
   /**
    * Whether a sender or subject sorted list of the account keeps the order

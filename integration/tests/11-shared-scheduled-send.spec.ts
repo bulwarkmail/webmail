@@ -24,10 +24,7 @@ const member = ACCOUNTS[GROUP.team.memberOf];
 const { team } = GROUP;
 
 /** Six hours out: comfortably inside Stalwart's maxDelayedSend (30 days). */
-function sendAtSoon(): { iso: string; holdFor: number } {
-  const holdFor = 6 * 60 * 60;
-  return { iso: new Date(Date.now() + holdFor * 1000).toISOString(), holdFor };
-}
+const HOLD_FOR = 6 * 60 * 60;
 
 async function scheduleFromShared(client: JmapClient, subject: string) {
   const sharedAccountId = client.accountIdByName(team.email);
@@ -42,7 +39,6 @@ async function scheduleFromShared(client: JmapClient, subject: string) {
   const draftsId = (mailboxRes.methodResponses[0][1].list as Array<{ id: string; role: string | null }>)
     .find((m) => m.role === 'drafts')!.id;
 
-  const { holdFor } = sendAtSoon();
   const res = await client.request([
     ['Email/set', {
       accountId: sharedAccountId,
@@ -65,7 +61,7 @@ async function scheduleFromShared(client: JmapClient, subject: string) {
           emailId: '#e1',
           identityId,
           envelope: {
-            mailFrom: { email: team.email, parameters: { HOLDFOR: String(holdFor) } },
+            mailFrom: { email: team.email, parameters: { HOLDFOR: String(HOLD_FOR) } },
             rcptTo: [{ email: ACCOUNTS.bob.email }],
           },
         },

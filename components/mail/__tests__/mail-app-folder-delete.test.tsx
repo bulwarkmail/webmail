@@ -50,7 +50,10 @@ vi.mock('@/hooks/use-media-query', async (importOriginal) => ({
   useIsDesktop: () => true,
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
-vi.mock('@/components/email/email-list', () => ({ EmailList: () => <div>message list</div> }));
+vi.mock('@/components/email/email-list', async () => {
+  const { AskPlace, listPlace } = await import('@/components/email/mail-ask');
+  return { EmailList: () => <div><AskPlace at={listPlace(useEmailStore((s) => s.selectedMailbox))} />message list</div> };
+});
 
 vi.mock('@/hooks/use-mailbox-drop', () => ({ useMailboxDrop: () => ({ dropHandlers: {}, isValidDropTarget: false, isInvalidDropTarget: false }) }));
 vi.mock('@/hooks/use-tag-drop', () => ({ useTagDrop: () => ({ dropHandlers: {}, isValidDropTarget: false }) }));
@@ -114,13 +117,14 @@ async function openDelete(id: string) {
   const item = await screen.findByTestId('mailbox-delete');
   expect(item).not.toBeDisabled();
   fireEvent.click(item);
-  await screen.findByRole('alertdialog', { name: 'mailbox_context_menu.delete_confirm_title' });
+  await screen.findByRole('group', { name: 'mailbox_context_menu.delete_confirm_message' });
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 }
 async function confirmDelete(id: string, previousRequests = 0) {
   await openDelete(id);
   expect(network).toHaveBeenCalledTimes(previousRequests);
   fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.delete_folder' }));
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'mailbox_context_menu.delete_confirm_message' })).toBeNull());
   await waitFor(() => expect(network).toHaveBeenCalledTimes(previousRequests + 1));
 }
 function response(method: string, result: Record<string, unknown>) {
@@ -208,14 +212,10 @@ it.each([false, true])('method refusal preserves folder and selection and allows
   expect(deleted).not.toHaveBeenCalled();
   await resolveSuccess(shared);
   expect(network).toHaveBeenCalledTimes(2);
-  expect(toastTitles().filter(t => t[0] === 'success')).toEqual([['success', 'mailbox_context_menu.toast_folder_deleted']]);
-});
-it.each([false, true])('successful deletion removes only the confirmed target (shared=%s)', async shared => {
-  const id = targetId(shared);
-  await renderMail(id); await confirmDelete(id); expectPending(id); expectRequest(shared);
-  await resolveSuccess(shared);
-  expect(toastTitles()).toEqual([['success', 'mailbox_context_menu.toast_folder_deleted']]);
-  expect(network).toHaveBeenCalledTimes(1);
+  expect(toastTitles()).toEqual([
+    ['error', 'mailbox_context_menu.toast_error_delete'],
+    ['success', 'mailbox_context_menu.toast_folder_deleted'],
+  ]);
 });
 it('keeps the specialized mailboxHasChild refusal handling', async () => {
   await renderMail('projects'); await confirmDelete('projects');
@@ -227,4 +227,55 @@ it('keeps the specialized mailboxHasChild refusal handling', async () => {
   expect(useEmailStore.getState().error).toBe('Server child restriction');
   expect(toastTitles()).toEqual([['error', 'mailbox_context_menu.toast_error_delete_has_children']]);
   expect(deleted).not.toHaveBeenCalled();
+});
+
+const withFolders = (change: (boxes: Mailbox[]) => Mailbox[]) => useEmailStore.setState({ mailboxes: change(initialBoxes()) } as never);
+
+it('says once how many messages go with the folder, and deletes them together', async () => {
+  withFolders((boxes) => boxes.map((mb) => (mb.id === 'projects' ? { ...mb, totalEmails: 12 } : mb)));
+  await renderMail('inbox');
+  fireEvent.contextMenu(row('projects')!, { clientX: 20, clientY: 20 });
+  fireEvent.click(await screen.findByTestId('mailbox-delete'));
+  await screen.findByRole('group', { name: 'mailbox_context_menu.delete_with_contents_message' });
+  fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.delete_with_contents_confirm' }));
+  await waitFor(() => expect(client.deleteMailbox).toHaveBeenCalledExactlyOnceWith('projects', undefined, { removeEmails: true }));
+});
+it('says that a folder has subfolders instead of asking', async () => {
+  withFolders((boxes) => [...boxes, box('sub', 'Sub', { accountId: 'own', parentId: 'projects' })]);
+  await renderMail('inbox');
+  fireEvent.contextMenu(row('projects')!, { clientX: 20, clientY: 20 });
+  fireEvent.click(await screen.findByTestId('mailbox-delete'));
+  await waitFor(() => expect(toastTitles()).toEqual([['error', 'mailbox_context_menu.toast_error_delete_has_children']]));
+  expect(document.querySelector('[data-inline-question]')).toBeNull();
+  expect(client.deleteMailbox).not.toHaveBeenCalled();
+});
+it('empties a folder from its menu by opening it and asking above its list', async () => {
+  withFolders((boxes) => boxes.map((mb) => (mb.id === 'other' ? { ...mb, totalEmails: 4 } : mb)));
+  const emptyMailbox = vi.fn().mockResolvedValue(true);
+  useEmailStore.setState({ emptyMailbox } as never);
+  await renderMail('inbox');
+  fireEvent.contextMenu(row('other')!, { clientX: 20, clientY: 20 });
+  fireEvent.click(await screen.findByTestId('mailbox-empty-folder'));
+  const question = await screen.findByRole('group', { name: 'mail_p2_folders.empty_folder_confirm_trash' });
+  expect(useEmailStore.getState().selectedMailbox).toBe('other');
+  expect(question.closest('nav')).toBeNull();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_folder_move' }));
+  await waitFor(() => expect(emptyMailbox).toHaveBeenCalledExactlyOnceWith(client, 'other'));
+});
+it('names a new subfolder in its unfolded parent', async () => {
+  const createMailbox = vi.fn().mockResolvedValue(true);
+  useEmailStore.setState({ createMailbox } as never);
+  withFolders((boxes) => [...boxes, box('sub', 'Sub', { accountId: 'own', parentId: 'projects' })]);
+  localStorage.setItem('expandedMailboxes', '[]');
+  await renderMail('inbox');
+  expect(row('sub')).toBeUndefined();
+  fireEvent.contextMenu(row('projects')!, { clientX: 20, clientY: 20 });
+  fireEvent.click(await screen.findByTestId('mailbox-new-subfolder'));
+  const field = await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_in' });
+  expect(row('sub')).toBeTruthy();
+  fireEvent.change(field, { target: { value: 'Invoices' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  await waitFor(() => expect(createMailbox).toHaveBeenCalledExactlyOnceWith(client, 'Invoices', 'projects'));
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'mailbox_context_menu.name_in' })).toBeNull());
 });

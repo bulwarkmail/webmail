@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Calendar, CalendarEvent, Email } from '@/lib/jmap/types';
 import type { EventBooking, StructuredCard } from '@/lib/structured-mail';
-import { bookingEventUid, bookingToEvents } from '@/lib/structured-mail/calendar';
+import { bookingEventSlots, bookingEventUid } from '@/lib/structured-mail/calendar';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -14,9 +14,12 @@ const NOW = new Date('2026-11-01T12:00:00Z');
 const DOMAIN = 'tickets.example.com';
 const EMAIL = { from: [{ email: `orders@${DOMAIN}` }], subject: 'Your tickets ORD-7731' } as unknown as Email;
 
-function festivalDay(date: string): EventBooking {
+const bookingToEvents = (...args: Parameters<typeof bookingEventSlots>) =>
+  bookingEventSlots(...args).filter((slot) => !slot.cancelled && slot.event).map((slot) => slot.event as Partial<CalendarEvent>);
+
+function festivalDay(date: string, status: EventBooking['status'] = 'confirmed'): EventBooking {
   return {
-    key: '', kind: 'event', reference: 'ORD-7731', status: 'confirmed', passengers: [], links: {}, source: 'json-ld',
+    key: '', kind: 'event', reference: 'ORD-7731', status, passengers: [], links: {}, source: 'json-ld',
     name: 'Summer Festival',
     start: { date, time: '18:00:00', offsetMinutes: 120, utc: `${date}T16:00:00Z`, zone: 'Europe/Berlin' },
     tickets: [],
@@ -114,5 +117,16 @@ describe('useBookingCalendar: two same-named event days in one mail', () => {
 
   it('still offers Add for a day that is alone in its mail', async () => {
     expect((await settledFor(day2, [day2])).status).toBe('add');
+  });
+
+  it('offers Update for the new date and hides the cancelled old date in a reschedule mail', async () => {
+    const oldCancelled = festivalDay('2026-12-10', 'cancelled');
+    const newConfirmed = festivalDay('2026-12-15', 'confirmed');
+    const rescheduleMail: StructuredCard[] = [oldCancelled, newConfirmed];
+    const [storedOld] = bookingToEvents(day1, { senderDomain: DOMAIN });
+    calendarHolds([stored(storedOld, 'ev-day-1')]);
+
+    expect((await settledFor(oldCancelled, rescheduleMail)).status).toBe('hidden');
+    expect((await settledFor(newConfirmed, rescheduleMail)).status).toBe('update');
   });
 });

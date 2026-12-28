@@ -12,6 +12,12 @@ function findListRow(rows: ListRow[], key: string): number {
   return own !== -1 ? own : rows.findIndex((row) => row.members.includes(key));
 }
 
+/** The row of a message on its own: in an unfolded conversation the newest one shares its key with the conversation's row above it. */
+function findMessageRow(rows: ListRow[], key: string): number {
+  const own = rows.findLastIndex((row) => row.key === key);
+  return own !== -1 ? own : findListRow(rows, key);
+}
+
 /** The list row beginOpenEmail put in the viewer, until its message arrives. */
 let openingRow: Email | null = null;
 
@@ -75,14 +81,22 @@ export function openAnnouncementPending(emailId: string): boolean {
   return pendingOpen?.emailId === emailId;
 }
 
-export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'selectEmail' | 'beginOpenEmail' | 'finishOpenEmail' | 'abandonOpenEmail' | 'toggleEmailSelection' | 'setListRows' | 'selectRangeEmails' | 'extendSelection' | 'selectAllEmails' | 'clearSelection'> {
+/**
+ * The message the list marks and "next" steps from: the one on its way, else the open one.
+ * Whatever put another message in the reader meanwhile (a folder, a delete) ends the first.
+ */
+export function pickedEmail({ opening, selectedEmail }: Pick<EmailStore, 'opening' | 'selectedEmail'>): Email | null {
+  return opening && selectedEmail && emailKeyFor(selectedEmail) === opening.over ? opening.email : selectedEmail;
+}
+
+export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'selectEmail' | 'beginOpenEmail' | 'holdForOpenEmail' | 'finishOpenEmail' | 'abandonOpenEmail' | 'toggleEmailSelection' | 'setListRows' | 'selectRangeEmails' | 'extendSelection' | 'selectAllEmails' | 'clearSelection'> {
   return {
     // Plugins hear onEmailOpen / onEmailClose from announceOpenEmail, which
     // follows selectedEmail (the subscription at the end of this file).
     selectEmail: (email) => {
       selectingEmail = true;
       try {
-        set({ selectedEmail: email, lastSelectedEmailKey: email ? emailKeyFor(email) : get().lastSelectedEmailKey });
+        set({ selectedEmail: email, opening: null, lastSelectedEmailKey: email ? emailKeyFor(email) : get().lastSelectedEmailKey });
       } finally {
         selectingEmail = false;
       }
@@ -90,18 +104,24 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     beginOpenEmail: (row) => {
       openingRow = row;
-      set({ selectedEmail: row, lastSelectedEmailKey: emailKeyFor(row), isLoadingEmail: true });
+      set({ selectedEmail: row, opening: null, lastSelectedEmailKey: emailKeyFor(row), isLoadingEmail: true });
+    },
+
+    holdForOpenEmail: (row) => {
+      const shown = get().selectedEmail;
+      openingRow = null;
+      set({ opening: shown ? { email: row, over: emailKeyFor(shown) } : null, lastSelectedEmailKey: emailKeyFor(row), isLoadingEmail: true });
     },
 
     finishOpenEmail: (email) => {
       openingRow = null;
-      set({ selectedEmail: email, lastSelectedEmailKey: emailKeyFor(email), isLoadingEmail: false });
+      set({ selectedEmail: email, opening: null, lastSelectedEmailKey: emailKeyFor(email), isLoadingEmail: false });
     },
 
     abandonOpenEmail: (previous) => {
       openingRow = null;
       // beginOpenEmail announced the close of `previous`; it is open again.
-      set({ selectedEmail: previous, isLoadingEmail: false });
+      set({ selectedEmail: previous, opening: null, isLoadingEmail: false });
     },
 
     toggleEmailSelection: (email) => {
@@ -118,14 +138,15 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     setListRows: (rows, emails) => set({ listRows: rows, listRowsEmails: rows ? emails : null }),
 
-    selectRangeEmails: (target) => {
+    selectRangeEmails: (target, messageRow = false) => {
       const { emails, lastSelectedEmailKey, selectedEmailKeys, listRows } = get();
       const anchorKey = lastSelectedEmailKey || (emails[0] && emailKeyFor(emails[0]));
       if (!anchorKey) return;
       const targetKeyForRows = emailKeyFor(target);
       if (listRows && listRows.length > 0) {
-        const anchorRow = findListRow(listRows, anchorKey);
-        const targetRow = findListRow(listRows, targetKeyForRows);
+        const find = messageRow ? findMessageRow : findListRow;
+        const anchorRow = find(listRows, anchorKey);
+        const targetRow = find(listRows, targetKeyForRows);
         if (anchorRow !== -1 && targetRow !== -1) {
           const newSelection = new Set(selectedEmailKeys);
           for (let i = Math.min(anchorRow, targetRow); i <= Math.max(anchorRow, targetRow); i++) {

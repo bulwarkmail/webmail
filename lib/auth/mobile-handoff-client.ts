@@ -28,13 +28,16 @@ export async function requestMobileHandoffCodeUrl(opts: {
   }
 }
 
+/** `retryAfter`: the answer's Retry-After, as sent. */
+interface DesktopSignInRefusal { error: string; retryAfter?: string | null }
+
 /** The desktop app's sign-in, before its question: is this password right? Nothing is kept. */
 export async function checkDesktopSignIn(opts: {
   serverUrl: string;
   serverId?: string;
   username: string;
   password: string;
-}): Promise<{ ok: true } | { error: string }> {
+}): Promise<{ ok: true } | DesktopSignInRefusal> {
   try {
     const res = await apiFetch('/api/auth/desktop-handoff/check', {
       method: 'POST',
@@ -43,7 +46,7 @@ export async function checkDesktopSignIn(opts: {
     });
     if (res.ok) return { ok: true };
     const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
-    return { error: typeof data?.error === 'string' ? data.error : 'login_failed' };
+    return { error: typeof data?.error === 'string' ? data.error : 'login_failed', retryAfter: res.headers.get('Retry-After') };
   } catch {
     return { error: 'network_error' };
   }
@@ -72,7 +75,7 @@ export async function parkDesktopSignIn(opts: {
   password: string;
   totp?: string;
   redirectUri: string;
-}): Promise<{ code: string } | { error: string }> {
+}): Promise<{ code: string } | DesktopSignInRefusal> {
   try {
     const res = await apiFetch('/api/auth/desktop-handoff/park', {
       method: 'POST',
@@ -90,7 +93,7 @@ export async function parkDesktopSignIn(opts: {
     });
     const data = (await res.json().catch(() => null)) as { code?: unknown; error?: unknown } | null;
     if (res.ok && typeof data?.code === 'string' && data.code) return { code: data.code };
-    return { error: typeof data?.error === 'string' ? data.error : 'login_failed' };
+    return { error: typeof data?.error === 'string' ? data.error : 'login_failed', retryAfter: res.headers.get('Retry-After') };
   } catch {
     return { error: 'network_error' };
   }

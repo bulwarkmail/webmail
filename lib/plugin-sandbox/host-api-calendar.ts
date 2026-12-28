@@ -22,6 +22,8 @@ import { useTaskStore } from '@/stores/task-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore } from '@/stores/account-store';
+import { chosenSharedCalendar } from '@/stores/collection-defaults';
+import { eventTargets, preferredTarget } from '@/lib/calendar-targets';
 import { useContactStore } from '@/stores/contact-store';
 import { resolveBirthdayLogin } from '@/lib/birthday-address-books';
 import {
@@ -37,15 +39,18 @@ import { expandRecurringEvents } from '../recurrence-expansion';
 import { buildParticipantMap } from '../calendar-participants';
 import { locationsWithName } from '../calendar-event-normalization';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { formatIsoInTimeZone } from '@/lib/calendar-utils';
 import { parseAlertOffset, withOwnAlertIds } from '../calendar-alerts';
 import { plainDescriptionFields } from '../calendar-description';
 import { patchPath } from '../jmap/patch-object';
 import { isValidEmail } from '../validation';
-import { getEffectiveTimeZone } from '../timezone';
+import { getEffectiveTimeZone, isValidTimeZone } from '../timezone';
 import { generateUUID } from '../uuid';
 import {
-  isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient,
+  readBoolean, readId, readInteger, readObject, readString, sessionClient,
 } from './host-api-input';
+import { utcDate } from '@/lib/utc-date';
+import { isRecord } from '@/lib/is-record';
 
 /** Longest range calendar.getEvents covers in one call. */
 export const MAX_PLUGIN_EVENT_RANGE_DAYS = 366;
@@ -104,11 +109,7 @@ function wallMs(when: WhenParts): number {
 
 function readTimeZone(value: unknown, method: string): string {
   const zone = readString(value, method, 'timeZone', 64, { min: 1 });
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-  } catch {
-    throw new Error(`${method}: timeZone "${zone}" is not a known time zone`);
-  }
+  if (!isValidTimeZone(zone)) throw new Error(`${method}: timeZone "${zone}" is not a known time zone`);
   return zone;
 }
 
@@ -218,6 +219,13 @@ function calendarToView(calendar: Calendar): CalendarView {
   };
 }
 
+/** Where the event form would put a new event, but for the calendar picked there last. */
+function defaultEventCalendar(calendars: Calendar[]): Calendar | undefined {
+  const login = useAccountStore.getState().activeAccountId;
+  const targets = eventTargets(calendars, useCalendarStore.getState().isSubscriptionCalendar);
+  return chosenSharedCalendar(targets, login) ?? preferredTarget(targets, login);
+}
+
 async function pickCalendar(
   client: IJMAPClient,
   method: string,
@@ -232,7 +240,7 @@ async function pickCalendar(
   }
   const choice = forTasks
     ? calendars.find((c) => c.isTasksOnly) ?? calendars.find((c) => c.isDefault) ?? calendars[0]
-    : calendars.find((c) => c.isDefault && !c.isTasksOnly) ?? calendars.find((c) => !c.isTasksOnly);
+    : defaultEventCalendar(calendars);
   if (!choice) throw new Error(`${method}: there is no calendar to put it in`);
   return choice.id;
 }
@@ -241,7 +249,8 @@ async function birthdayCalendarName(): Promise<string> {
   try {
     const locale = getEffectiveLocale();
     const msgs = await messagesFor(locale);
-    if (typeof msgs?.birthday_calendar === 'string') return msgs.birthday_calendar;
+    const name = (msgs.calendar as Record<string, unknown> | undefined)?.birthday_calendar;
+    if (typeof name === 'string') return name;
   } catch {
     // fallback
   }
@@ -554,13 +563,22 @@ export async function doCalendarUpdateEvent(id: unknown, patch: unknown): Promis
     const wasAllDay = !!existing.showWithoutTime;
     const isAllDay = data.isAllDay === undefined ? wasAllDay : data.isAllDay;
     const keepLength = data.end === undefined && data.duration === undefined && isAllDay === wasAllDay;
-    Object.assign(updates, buildTiming(method, {
+    const inUtc = !isAllDay && typeof data.start === 'string' && data.start.endsWith('Z');
+    const timing = buildTiming(method, {
       start: data.start ?? (wasAllDay ? existing.start.slice(0, 10) : existing.start.slice(0, 19)),
       end: data.end,
-      duration: keepLength ? existing.duration : data.duration,
-      timeZone: data.timeZone !== undefined ? data.timeZone : (isAllDay ? undefined : existing.timeZone ?? undefined),
+      duration: data.duration,
+      timeZone: data.timeZone !== undefined ? data.timeZone : (isAllDay || inUtc ? undefined : existing.timeZone ?? undefined),
       isAllDay,
-    }));
+    });
+    // An unchanged length is taken over as it is, also none at all or more than a plugin may set.
+    if (keepLength) timing.duration = existing.duration || (wasAllDay ? 'P1D' : 'PT0S');
+    // An event moved to a time in UTC stays in its own time zone.
+    if (inUtc && data.timeZone === undefined && existing.timeZone) {
+      const timeZone = readTimeZone(existing.timeZone, method);
+      Object.assign(timing, { start: formatIsoInTimeZone(new Date(`${timing.start}Z`), timeZone), timeZone });
+    }
+    Object.assign(updates, timing);
   }
 
   await useCalendarStore.getState().updateEvent(client, eventId, updates, false);
@@ -622,10 +640,6 @@ function readInstant(value: unknown, method: string, field: string): string {
   return `${when.date}T${when.time}Z`;
 }
 
-function utcNow(): string {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
-
 /**
  * `{ key: value | null }` → its entries, each value read by `read`. A key
  * set must pass `keyOk`; a key removed (null) may be any key the task could
@@ -641,7 +655,7 @@ function readMapChange<T>(
   read: (value: unknown, field: string) => T,
 ): MapChange<T> {
   if (value === null) return null;
-  if (!isPlainRecord(value)) throw new Error(`${method}: ${field} must be an object keyed by id, or null`);
+  if (!isRecord(value)) throw new Error(`${method}: ${field} must be an object keyed by id, or null`);
   const entries = Object.entries(value);
   if (entries.length > max) throw new Error(`${method}: ${field} may name at most ${max} entries`);
   return entries.map(([key, entry]) => {
@@ -656,7 +670,7 @@ function readMapChange<T>(
 }
 
 function readTrigger(value: unknown, method: string, field: string): CalendarEventAlert['trigger'] {
-  if (isPlainRecord(value) && Object.hasOwn(value, 'at')) {
+  if (isRecord(value) && Object.hasOwn(value, 'at')) {
     const t = readObject(value, method, field, ['at']);
     return { '@type': 'AbsoluteTrigger', when: readInstant(t.at, method, `${field}.at`) };
   }
@@ -1044,7 +1058,7 @@ export async function doTasksAcknowledgeAlert(id: unknown, alertId: unknown, whe
   const method = 'tasks.acknowledgeAlert';
   const taskId = readId(id, method);
   const key = readId(alertId, method, 'alertId');
-  const acknowledged = when === undefined ? utcNow() : when === null ? null : readInstant(when, method, 'when');
+  const acknowledged = when === undefined ? utcDate(new Date()) : when === null ? null : readInstant(when, method, 'when');
   const client = sessionClient(method);
   await oneAtATime(taskId, async () => {
     const task = await withServerMaps(client, await requireTask(client, method, taskId));
