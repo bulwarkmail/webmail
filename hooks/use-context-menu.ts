@@ -5,6 +5,23 @@ import type { ContextMenuPosition } from "@/components/ui/context-menu";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { isDocumentRTL } from "@/i18n/direction";
 
+const ignoredScrolls = new WeakMap<EventTarget, number>();
+
+/**
+ * Marks the next `scroll` event dispatched by `target` as a programmatic
+ * layout adjustment that must not dismiss an open context menu (e.g. unfolding
+ * a folded sidebar rail while keeping the hovered row under the pointer).
+ */
+export function ignoreNextMenuCloseScroll(target: EventTarget): void {
+  const token = (ignoredScrolls.get(target) ?? 0) + 1;
+  ignoredScrolls.set(target, token);
+  const clear = () => {
+    if (ignoredScrolls.get(target) === token) ignoredScrolls.delete(target);
+  };
+  target.addEventListener("scroll", () => setTimeout(clear, 0), { once: true });
+  setTimeout(clear, 100);
+}
+
 interface ContextMenuState<T> {
   isOpen: boolean;
   position: ContextMenuPosition;
@@ -96,21 +113,10 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
   // Whether it is open, as last asked for: closing a closed menu sets nothing.
   const openRef = useRef(contextMenu.isOpen);
   openRef.current = contextMenu.isOpen;
-  // The element it is open from, where it sat when the menu opened, and the
-  // one whose press has just closed it: the click that press ends in would
-  // open the menu again.
+  // The element it is open from, and the one whose press has just closed it:
+  // the click that press ends in would open the menu again.
   const openedFromRef = useRef<HTMLElement | null>(null);
-  const openerPosRef = useRef<{ top: number; left: number } | null>(null);
   const pressedShutRef = useRef<HTMLElement | null>(null);
-
-  const noteOpener = (opener: HTMLElement | null) => {
-    if (!opener) {
-      openerPosRef.current = null;
-      return;
-    }
-    const rect = opener.getBoundingClientRect();
-    openerPosRef.current = { top: rect.top, left: rect.left };
-  };
 
   /** Whether opening from this element means closing: it is open from there, or this click's press closed it. */
   const closesFrom = useCallback((element: HTMLElement): boolean => {
@@ -147,7 +153,6 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
       : { x: e.clientX, y: e.clientY, trigger, fromPointer: true };
     // The row it's for stays marked while it's open (a ⋮ inside the row counts as the row).
     if (target) position.opener = target.closest<HTMLElement>("[data-menu-row]") ?? target;
-    noteOpener(position.opener ?? target);
 
     openRef.current = true;
     setContextMenu({
@@ -167,7 +172,6 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
     // Focus goes back to it, and the row it's in stays marked while the menu is open.
     position.trigger = focusReturnTarget(element);
     position.opener = element.closest<HTMLElement>("[data-menu-row]") ?? element;
-    noteOpener(position.opener);
     openRef.current = true;
     setContextMenu({ isOpen: true, position, data });
   }, [closeContextMenu, closesFrom]);
@@ -198,16 +202,8 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
       if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
         return;
       }
-      // Unfolding a folded sidebar adjusts scrollTop so the hovered row stays
-      // under the pointer; that scroll event arrives a frame later and must not
-      // close a menu opened on that row while the row itself has not moved.
-      const opener = openedFromRef.current;
-      const start = openerPosRef.current;
-      if (opener && start && opener.isConnected && e.target instanceof Element && e.target.contains(opener)) {
-        const rect = opener.getBoundingClientRect();
-        if ((rect.width > 0 || rect.height > 0) && Math.abs(rect.top - start.top) < 1 && Math.abs(rect.left - start.left) < 1) {
-          return;
-        }
+      if (e.target && ignoredScrolls.has(e.target)) {
+        return;
       }
       closeContextMenu();
     };
