@@ -11,6 +11,7 @@ function save(script: string): string {
     externalRequires: parsed.externalRequires,
     serverRules: parsed.serverRules,
     pluginSections: parsed.pluginSections,
+    comments: parsed.comments,
     extensions: ['fileinto'],
   });
 }
@@ -133,5 +134,61 @@ describe('statements above the rules Bulwark wrote', () => {
   it('are not dropped for a second server rules region below', () => {
     const region = (name: string) => `# --- Server rules (managed outside Bulwark) ---\ninclude :personal "${name}";\n# --- End of server rules ---\n`;
     expect(parseScript(`require ["include"];\n${region('one')}${own}\n${region('two')}`).isOpaque).toBe(true);
+  });
+});
+
+// What someone noted in the script by hand stays on a save (#2511).
+describe('comments that belong to no rule', () => {
+  const own = generateScript([{
+    id: '1', name: 'One', enabled: true, matchType: 'all', stopProcessing: false,
+    conditions: [{ field: 'subject', comparator: 'contains', value: 'hello' }],
+    actions: [{ type: 'mark_read' }],
+  }]);
+
+  it('keeps comments above require, behind require, and after the last rule', () => {
+    const script = [
+      '# Top note above require',
+      'require ["fileinto"]; # inline note behind require',
+      'require ["copy"];',
+      '',
+      '/* note of',
+      '   the rule */',
+      'if header :contains "from" "a" {',
+      '  fileinto "A";',
+      '}',
+      '',
+      '# Trailing note after last rule',
+      '',
+    ].join('\n');
+    const once = save(script);
+    expect(once.startsWith('# Top note above require\n\n# inline note behind require\n')).toBe(true);
+    expect(once).toContain('/* note of\n   the rule */\nif header');
+    expect(once.trimEnd().endsWith('}\n\n# Trailing note after last rule')).toBe(true);
+    expect(save(once)).toBe(once);
+    // They are notes, not rules: the list has the one rule.
+    expect(parseScript(once).rules).toHaveLength(1);
+  });
+
+  it.each([
+    ['nothing but comments', '# Filters of alice\n# none yet\n', ['# Filters of alice\n# none yet']],
+    ['only an auto-reply', '# mine\nrequire "vacation";\nvacation "Away";\n# until May\n', ['# mine', '# until May']],
+  ])('keeps those of a script with %s', (_what, script, notes) => {
+    const once = save(script);
+    for (const note of notes) expect(once).toContain(note);
+    expect(save(once)).toBe(once);
+  });
+
+  it('keeps those someone added to Bulwark\'s script, and writes its own once', () => {
+    const noted = `# on top\n${own.replace('# Rule: One', '# asked for by Bob\n# Rule: One')}\n# at the end\n`;
+    const once = save(noted);
+    for (const note of ['# on top', '# asked for by Bob', '# at the end', '# Rule: One']) {
+      expect(once.split(note)).toHaveLength(2);
+    }
+    expect(save(once)).toBe(once);
+  });
+
+  it('takes nothing but comments along', () => {
+    expect(parseScript(own).comments).toBeUndefined();
+    expect(save(own)).toBe(own);
   });
 });

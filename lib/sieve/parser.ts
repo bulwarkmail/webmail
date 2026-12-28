@@ -13,11 +13,11 @@ import { debug } from '@/lib/debug';
 import { isPeriodBoundary } from '@/lib/sieve/period';
 import { isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
-import { findOwnBlocks, isWritten } from '@/lib/sieve/own-blocks';
+import { findOwnBlocks, isWritten, statementOf } from '@/lib/sieve/own-blocks';
 import { vacationCommandLine } from '@/lib/sieve/generator';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
-import { skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
+import { lineAt, pastLine, skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
 import {
   ATTACHMENT_ANY_TEST_RE,
   ATTACHMENT_NAME_HEADERS,
@@ -57,6 +57,16 @@ export interface ParseResult {
    * lib/sieve/plugin-sections). Only set when the script has any.
    */
   pluginSections?: PluginSection[];
+  /** Comments that belong to no row. Only set when the script has any. */
+  comments?: ScriptComments;
+}
+
+/** Comments someone wrote in the script outside every rule of the list. */
+export interface ScriptComments {
+  /** Ahead of the first statement that does something. */
+  above: string;
+  /** Behind the last one, and those next to a rule the generator writes again. */
+  below: string;
 }
 
 const OPAQUE: ParseResult = { rules: [], isOpaque: true, externalRequires: [] };
@@ -128,7 +138,11 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
 
   const vacation = { isEnabled: true, subject, textBody: mimeBody ? mimeBody[1].trim() : reason };
   if (!isWritten(statements[0].statement, [vacationCommandLine(vacation)])) return null;
-  return { rules: [], isOpaque: false, vacation, externalRequires: [] };
+  const { blocks, trailing } = scanScript(content);
+  return {
+    rules: [], isOpaque: false, vacation, externalRequires: [],
+    ...commentsPart(blocks.map(leadingText), [trailing]),
+  };
 }
 
 /** The `:tag` arguments of a statement without comments, lower-cased. Strings are skipped. */
@@ -222,6 +236,11 @@ interface TopBlock {
 }
 
 function scanTopLevel(content: string): TopBlock[] {
+  return scanScript(content).blocks;
+}
+
+/** The top-level statements of `content`, and what stands behind the last one. */
+function scanScript(content: string): { blocks: TopBlock[]; trailing: string } {
   const blocks: TopBlock[] = [];
   let i = 0;
   let segmentStart = 0;
@@ -263,7 +282,36 @@ function scanTopLevel(content: string): TopBlock[] {
     }
   }
 
-  return blocks;
+  return { blocks, trailing: content.slice(segmentStart) };
+}
+
+/** What stands ahead of a block's statement. */
+const leadingText = (block: TopBlock): string => block.raw.slice(0, block.raw.length - block.statement.length);
+
+/** `parts` that are comments, with a blank line between them. */
+function joinComments(parts: string[]): string {
+  return parts.map((part) => part.trim()).filter((part) => part && !withoutComments(part).trim()).join('\n\n');
+}
+
+/** A comment line the generator writes itself. */
+const OWN_COMMENT_RE = /^[ \t]*#[ \t]*(?:Rule:|Vacation auto-reply[ \t]*$|Vacation forwarding[ \t]*$|--- External rules \(managed outside Bulwark\) ---)/i;
+
+/** `leading` of one of the generator's blocks without the comment lines it writes. */
+function withoutOwnComments(leading: string): string {
+  let out = '';
+  let from = 0;
+  for (const start of topLevelCommentLines(leading)) {
+    if (!OWN_COMMENT_RE.test(lineAt(leading, start))) continue;
+    out += leading.slice(from, start);
+    from = pastLine(leading, start);
+  }
+  return out + leading.slice(from);
+}
+
+/** The `comments` of a ParseResult. */
+function commentsPart(above: string[], below: string[]): { comments?: ScriptComments } {
+  const comments = { above: joinComments(above), below: joinComments(below) };
+  return comments.above || comments.below ? { comments } : {};
 }
 
 /** The capabilities the top-level `require` statements of `content` name. */
@@ -696,7 +744,7 @@ function parseIfBlockToRule(block: TopBlock, idPrefix: string, index: number): F
     }
   }
 
-  const leading = block.raw.slice(0, block.statement ? block.raw.length - block.statement.length : 0);
+  const leading = leadingText(block);
   const originLabel = detectOriginLabel(leading);
   const name = extractName(leading, `Rule ${index + 1}`);
 
@@ -715,7 +763,7 @@ function parseIfBlockToRule(block: TopBlock, idPrefix: string, index: number): F
 }
 
 function makeOpaqueRule(block: TopBlock, idPrefix: string, index: number): FilterRule {
-  const leading = block.raw.slice(0, block.raw.length - block.statement.length);
+  const leading = leadingText(block);
   const originLabel = detectOriginLabel(leading);
   const name = extractName(leading, `External rule ${index + 1}`);
   return {
@@ -806,8 +854,13 @@ function extractNextcloudRegions(content: string): {
 function parseExternalRules(
   content: string,
   idPrefix: string,
-): { rules: FilterRule[]; externalRequires: string[]; hasContent: boolean } {
-  const blocks = scanTopLevel(content);
+): {
+  rules: FilterRule[]; externalRequires: string[]; hasContent: boolean;
+  /** Comments ahead of a `require`, and behind the last statement. */
+  loose: { above: string[]; trailing: string };
+} {
+  const { blocks, trailing } = scanScript(content);
+  const above: string[] = [];
   const rules: FilterRule[] = [];
   const externalRequires: string[] = [];
   let index = 0;
@@ -817,6 +870,7 @@ function parseExternalRules(
       for (const tok of stringValues(block.statement)) {
         if (!externalRequires.includes(tok)) externalRequires.push(tok);
       }
+      above.push(leadingText(block));
       continue;
     }
 
@@ -832,7 +886,7 @@ function parseExternalRules(
     index++;
   }
 
-  return { rules, externalRequires, hasContent: blocks.length > 0 };
+  return { rules, externalRequires, hasContent: blocks.length > 0, loose: { above, trailing } };
 }
 
 /** The metadata block, if it is complete and valid, and the script after it. */
@@ -937,6 +991,14 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
     ...(serverRules ? { serverRules } : {}),
     ...sectionsPart([...above.sections, ...plugin.sections], above.requires),
+    ...commentsPart(
+      [...above.comments, ...external.loose.above],
+      [
+        ...[...own.own].map(({ rawBlock = '' }) =>
+          withoutOwnComments(rawBlock.slice(0, rawBlock.length - statementOf(rawBlock).length))),
+        external.loose.trailing,
+      ],
+    ),
   };
 }
 
@@ -947,15 +1009,17 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
  * Comments and `require` lines are none.
  */
 function readPreamble(preamble: string): {
-  sections: PluginSection[]; serverRules: string; requires: string[]; hasStatements: boolean;
+  sections: PluginSection[]; serverRules: string; requires: string[]; hasStatements: boolean; comments: string[];
 } {
   const plugin = extractPluginSections(preamble);
   const server = extractServerRules(plugin.cleaned);
+  const { blocks, trailing } = scanScript(server.cleaned);
   return {
     sections: plugin.sections,
     serverRules: server.serverRules,
     requires: requiredCapabilities(preamble),
-    hasStatements: scanTopLevel(server.cleaned).some((block) => block.kind !== 'require'),
+    hasStatements: blocks.some((block) => block.kind !== 'require'),
+    comments: [...blocks.map(leadingText), trailing],
   };
 }
 
@@ -994,6 +1058,9 @@ export function parseScript(content: string): ParseResult {
   const serverPart = {
     ...(server.serverRules ? { serverRules: server.serverRules } : {}),
     ...sectionsPart(plugin.sections, []),
+    ...(external.hasContent
+      ? commentsPart(external.loose.above, [external.loose.trailing])
+      : commentsPart([external.loose.trailing], [])),
   };
 
   const allRules = [...nextcloud.rules, ...external.rules];

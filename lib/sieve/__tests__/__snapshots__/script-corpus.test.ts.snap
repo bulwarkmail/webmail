@@ -9055,6 +9055,10 @@ if header :contains "List-Id" "news" {
 exports[`Sieve script corpus > script 86 parses and writes back as before 1`] = `
 {
   "parsed": {
+    "comments": {
+      "above": "",
+      "below": "# Nextcloud Mail - end",
+    },
     "externalRequires": [
       "fileinto",
     ],
@@ -9774,6 +9778,10 @@ if header :is "From" "x@y" { keep; }
 exports[`Sieve script corpus > script 95 parses and writes back as before 1`] = `
 {
   "parsed": {
+    "comments": {
+      "above": "",
+      "below": "# Nextcloud Mail - end",
+    },
     "externalRequires": [
       "fileinto",
       "imap4flags",

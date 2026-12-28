@@ -3,7 +3,7 @@ import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
-import { parseScript, type ParseResult } from '@/lib/sieve/parser';
+import { parseScript, type ParseResult, type ScriptComments } from '@/lib/sieve/parser';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
@@ -76,6 +76,8 @@ interface FilterStore {
   serverRules: string;
   /** Plugin sections the script had (lib/sieve/plugin-sections); carried through every save. */
   pluginSections: PluginSection[];
+  /** Comments of the script that belong to no rule; carried through every save. */
+  scriptComments: ScriptComments | null;
   selectedAccountId: string | null;
   /**
    * Whose filters the store holds, read to the end; null before the first
@@ -235,6 +237,7 @@ function stateFromScript(result: ReturnType<typeof parseScript>, vacationActive:
       vacationAudienceIdle: false,
       serverRules: '',
       pluginSections: [],
+      scriptComments: null,
     };
   }
   return {
@@ -248,6 +251,7 @@ function stateFromScript(result: ReturnType<typeof parseScript>, vacationActive:
     vacationAudienceIdle: !!result.vacationAudienceIdle,
     serverRules: result.serverRules ?? '',
     pluginSections: result.pluginSections ?? [],
+    scriptComments: result.comments ?? null,
   };
 }
 
@@ -270,6 +274,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   vacationAudienceIdle: false,
   serverRules: '',
   pluginSections: [],
+  scriptComments: null,
   selectedAccountId: null,
   loadedFrom: null,
   serverScript: null,
@@ -321,6 +326,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           vacationAudienceIdle: false,
           serverRules: '',
           pluginSections: [],
+          scriptComments: null,
         });
         return;
       }
@@ -374,6 +380,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       vacationAudienceIdle: false,
       serverRules: '',
       pluginSections: [],
+      scriptComments: null,
     });
     await get().fetchFilters(client, accountId);
   },
@@ -393,7 +400,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     const {
       isOpaque, rawScript, rules, activeScriptId, vacationSettings, externalRequires, includeVacation,
       vacationScriptName, vacationForward, vacationAudience, vacationAudienceIdle, selectedAccountId, sieveCapabilities,
-      serverRules, pluginSections, serverScript,
+      serverRules, pluginSections, scriptComments, serverScript,
     } = get();
     // What the server has to have for this save to go out.
     let known = serverScript;
@@ -427,6 +434,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           extensions: sieveCapabilities?.sieveExtensions,
           serverRules,
           pluginSections,
+          comments: scriptComments,
         });
       }
       if (before) {
@@ -634,7 +642,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
   setRawScript: (content) => set({ rawScript: content }),
 
-  resetToVisualBuilder: () => set({ isOpaque: false, rawScript: '', rules: [], externalRequires: [] }),
+  resetToVisualBuilder: () => set({ isOpaque: false, rawScript: '', rules: [], externalRequires: [], scriptComments: null }),
 
   clearState: () => {
     fetchGeneration++;
@@ -658,6 +666,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       vacationAudienceIdle: false,
       serverRules: '',
       pluginSections: [],
+      scriptComments: null,
       selectedAccountId: null,
       loadedFrom: null,
       serverScript: null,
@@ -996,6 +1005,7 @@ export async function syncVacationWithFilters(
       extensions: capabilities?.sieveExtensions,
       serverRules: parsed?.serverRules,
       pluginSections: parsed?.pluginSections,
+      comments: parsed?.comments,
     }),
     sieveAccountId,
   );

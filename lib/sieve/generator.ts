@@ -6,6 +6,7 @@ import { isValidVacationAudience, normalizeVacationAudience } from '@/lib/sieve/
 import { usesRegex } from '@/lib/sieve/regex';
 import { renderServerRules } from '@/lib/sieve/server-rules';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
+import type { ScriptComments } from '@/lib/sieve/parser';
 import {
   ATTACHMENT_ANY_TEST,
   ATTACHMENT_NAME_HEADERS,
@@ -358,6 +359,11 @@ export interface GenerateOptions {
    * (lib/filters/plugin-section-owners.ts).
    */
   pluginSections?: PluginSection[];
+  /**
+   * Comments of the script that belong to no rule (ParseResult.comments):
+   * written back above the metadata and behind the rules.
+   */
+  comments?: ScriptComments | null;
 }
 
 /** Name of the script a server builds for VacationResponse (RFC 9661). */
@@ -593,6 +599,7 @@ export function generateScript(
   const metadataJson = JSON.stringify(metadata).replace(/\*\//g, '*\\/');
   const lines: string[] = [];
 
+  if (options.comments?.above) lines.push(options.comments.above, '');
   lines.push(METADATA_BEGIN);
   lines.push(metadataJson);
   lines.push(METADATA_END);
@@ -667,6 +674,8 @@ export function generateScript(
     lines.push(EXTERNAL_RULES_HEADER);
     lines.push(externalBlocks.join('\n\n'));
   }
+
+  if (options.comments?.below) lines.push('', options.comments.below);
 
   for (const section of pluginSections) {
     lines.push('');
