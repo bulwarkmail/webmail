@@ -77,14 +77,10 @@ function readRoles(p: CalendarParticipant, isOwner: boolean): CalendarParticipan
   const marked = isMarkedOwner(p);
   if (p.role == null && marked === isOwner && !!p.roles?.owner === isOwner) return p;
   const { role, roles: before, ...rest } = p;
-  const roles = { ...before };
+  // In the order 1.3 has: plugins get the names in it.
+  const roles: Record<string, boolean> = { ...(role ? { [role]: true } : {}), ...before };
   delete roles.owner;
-  if (role) {
-    for (const place of PLACES) if (place !== role) delete roles[place];
-    // `required` goes without saying for an attendee.
-    if (role !== 'required' || !roles.attendee) roles[role] = true;
-  }
-  // Last, where 1.3 has it: plugins get the names in this order.
+  if (role) for (const place of PLACES) if (place !== role) delete roles[place];
   if (isOwner) roles.owner = true;
   const result = { ...rest, ...(Object.keys(roles).length > 0 ? { roles } : {}) } as CalendarParticipant;
   // The mark stays for the server, which goes by it (ownsEventOnServer).
@@ -186,8 +182,9 @@ function writeRoles<T>(value: T, toServerThatGaveIt: boolean): T {
     ...p,
     roles: { ...(isOwner ? { owner: true } : {}), ...roles },
     ...(isOwner ? { isOwner: true } : {}),
-    // Said for every attendee, so one who was optional is not any more.
-    ...(place || roles.attendee ? { role: place ?? 'required' } : {}),
+    // Not `required` for an attendee nobody said it of: it goes without saying,
+    // and 1.4 mails everybody about an ATTENDEE line that got a ROLE.
+    ...(place ? { role: place } : {}),
   } as T;
 }
 
