@@ -16,7 +16,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { folderListKey, rememberFolderList, rememberedFolderList } from "@/lib/folder-list-cache";
 import { openSectionRows, sectionFromUnreadRows, unreadSectionRowCount, withoutReached } from "@/lib/unread-first";
-import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
+import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions, withHitSource } from "@/stores/email/account-clients";
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { applyEmailDeltaNow, seedNewMailBaseline } from "@/stores/email/delta-sync";
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
@@ -435,11 +435,11 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
   const mailbox = mailboxesInView(get()).find(mb => mb.id === searchMailboxId);
   const jmapMailboxId = mailbox?.originalId || searchMailboxId;
   const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
-  if (hasFilters) {
-    const filter = buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds(), getEffectiveTimeZone());
-    return await effectiveClient.advancedSearchEmails(filter, accountId, emailsPerPage, emails.length);
-  }
-  return await effectiveClient.searchEmails(searchQuery, jmapMailboxId, accountId, emailsPerPage, emails.length);
+  const page = hasFilters
+    ? await effectiveClient.advancedSearchEmails(
+        buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds(), getEffectiveTimeZone()), accountId, emailsPerPage, emails.length)
+    : await effectiveClient.searchEmails(searchQuery, jmapMailboxId, accountId, emailsPerPage, emails.length);
+  return { ...page, emails: withHitSource(get, client, accountId, page.emails) };
 }
 
 /**

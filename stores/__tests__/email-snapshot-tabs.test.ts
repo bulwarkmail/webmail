@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { useAuthStore } from '../auth-store';
 import { useEmailStore } from '../email-store';
 
@@ -19,7 +20,7 @@ describe('the list kept for the next start', () => {
     vi.advanceTimersByTime(1500);
   });
   afterEach(() => {
-    useEmailStore.setState({ mailboxes: [], emails: [] });
+    useEmailStore.setState({ mailboxes: [], emails: [], searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS } });
     useAuthStore.setState({ activeAccountId: null });
     vi.useRealTimers();
   });
@@ -33,6 +34,16 @@ describe('the list kept for the next start', () => {
     useEmailStore.setState({ emails: rows('new mail', 'first') });
     vi.advanceTimersByTime(1500);
     expect(kept()).toMatchObject({ account: 'a@x', emails: [{ subject: 'first' }] });
+  });
+
+  it.each([
+    ['words', { searchQuery: 'invoice' }],
+    ['filters only', { searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'ann@example.org' } }],
+    ['a quick filter', { searchFilters: { ...DEFAULT_SEARCH_FILTERS, isUnread: true } }],
+  ])('stays as it is while a search with %s is on', (_with, search) => {
+    useEmailStore.setState({ ...search, emails: rows('hit') });
+    vi.advanceTimersByTime(1500);
+    expect(kept()?.emails.map((email) => email.subject)).toEqual(['first']);
   });
 
   it('stays as it is while a pop-out shows one message of the folder', () => {
