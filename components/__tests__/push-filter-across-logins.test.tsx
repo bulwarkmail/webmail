@@ -4,25 +4,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const alice = { getAccountId: () => "account-a" };
   const bob = { getAccountId: () => "account-b" };
+  const carol = { getAccountId: () => "account-c" };
   return {
     alice,
     bob,
+    carol,
     apiFetch: vi.fn(),
     resyncWebPush: vi.fn(),
     authState: {
       client: alice as { getAccountId: () => string },
+      activeAccountId: "alice",
       username: "alice@example.com",
       isAuthenticated: true,
       isDemoMode: false,
       connectedAccountsRevision: 0,
-      getAllConnectedClients: () => new Map([["alice", alice], ["bob", bob]]),
+      getAllConnectedClients: () => new Map([["alice", alice], ["bob", bob], ["carol", carol]]),
     },
   };
 });
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/en" }));
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
-vi.mock("@/hooks/use-config", () => ({ useConfig: () => ({ appName: "Webmail" }) }));
+vi.mock("@/hooks/use-config", () => ({ useConfig: () => ({ appName: "Webmail" }), getCachedConfig: () => null }));
 vi.mock("@/hooks/use-device-policy", () => ({
   useDevicePolicy: () => ({ noNotificationPrompt: true }),
   useStrictestDevices: () => ({ noInstallPrompt: false }),
@@ -47,32 +50,53 @@ import { useAccountStore } from "@/stores/account-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
 
-// Folders muted on this device, of both logins.
-const MUTED = { accounts: [], mailboxes: { "account-a/folder-1": true, "account-b/folder-2": true } };
+const NONE = { accounts: [], mailboxes: {} };
+// Alice's own: Inbox only, and one of her folders muted.
+const ALICE_MUTED = { accounts: [], mailboxes: { "account-a/folder-1": true } };
 
-// Bob's settings on the server, stored before he chose anything about push.
-function bobsSettings() {
-  mocks.apiFetch.mockImplementation(async () => new Response(
-    JSON.stringify({ settings: { pushNotifyInboxOnly: false, notificationMutes: { accounts: [], mailboxes: {} } } }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  ));
+// Each login's own copy on the server: Alice's Inbox only with a muted
+// folder, Bob's every folder with nothing muted. Carol has none here.
+function serverCopies() {
+  const copies: Record<string, unknown> = {
+    "alice@example.com": { pushNotifyInboxOnly: true, notificationMutes: ALICE_MUTED },
+    "bob@example.com": { pushNotifyInboxOnly: false, notificationMutes: NONE },
+  };
+  mocks.apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+    const user = (init?.headers as Record<string, string> | undefined)?.["x-settings-username"] ?? "";
+    return new Response(JSON.stringify({ settings: copies[user] ?? null }), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+}
+
+/** What the last renewal of each login sent. */
+function lastSent() {
+  const sent = new Map<unknown, Record<string, unknown>>();
+  for (const [params] of mocks.resyncWebPush.mock.calls) sent.set(params.client, params);
+  return sent;
 }
 
 describe("the push filter of a device with several logins", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
     localStorage.clear();
     Object.defineProperty(globalThis, "Notification", { configurable: true, value: { permission: "granted" } });
     mocks.resyncWebPush.mockReset().mockResolvedValue(false);
     mocks.authState.client = mocks.alice;
+    mocks.authState.activeAccountId = "alice";
     mocks.authState.username = "alice@example.com";
-    useAccountStore.setState({ accounts: [{ id: "alice", username: "alice@example.com" }, { id: "bob", username: "bob@example.com" }] as never });
-    usePolicyStore.setState({ loaded: true, partial: false, source: "server" });
+    useAccountStore.setState({
+      accounts: [
+        { id: "alice", username: "alice@example.com", serverUrl: "https://mail-a.example.com" },
+        { id: "bob", username: "bob@example.com", serverUrl: "https://mail-b.example.com" },
+        { id: "carol", username: "carol@example.com", serverUrl: "https://mail-c.example.com" },
+      ] as never,
+    });
+    usePolicyStore.setState({ loaded: true, partial: false, source: "server", subjectPending: false });
     useSettingsStore.getState().disableSync();
-    useSettingsStore.setState({ pushNotifyInboxOnly: true, notificationMutes: MUTED });
-    // The settings on screen are Alice's.
-    localStorage.setItem("settings-sync-owner", "alice@example.com@mail-a.example.com");
-    bobsSettings();
+    useSettingsStore.setState({ pushNotifyInboxOnly: false, notificationMutes: NONE });
+    localStorage.removeItem("settings-sync-stamps");
+    serverCopies();
+    // Alice is signed in: her own settings are on screen.
+    await useSettingsStore.getState().loadFromServer("alice@example.com", "https://mail-a.example.com");
   });
 
   afterEach(() => {
@@ -80,12 +104,20 @@ describe("the push filter of a device with several logins", () => {
     useAccountStore.setState({ accounts: [] });
   });
 
-  it("keeps Inbox only and the muted folders in both logins' filters after a switch to the other login", async () => {
+  it("sends each login its own Inbox only and muted folders, before and after a switch", async () => {
     const { rerender } = render(<PushNotificationPrompt />);
     await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
 
-    // Switching to Bob makes him active and loads his settings.
+    let sent = lastSent();
+    expect(sent.get(mocks.alice)).toMatchObject({ inboxOnly: true, mutes: ALICE_MUTED, keepServerFilter: false });
+    // Bob's and Carol's settings were not on screen here yet: their filters stay.
+    expect(sent.get(mocks.bob)).toMatchObject({ keepServerFilter: true });
+    expect(sent.get(mocks.carol)).toMatchObject({ keepServerFilter: true });
+
+    // Switching to Bob makes him active and loads his own settings.
+    mocks.resyncWebPush.mockClear();
     mocks.authState.client = mocks.bob;
+    mocks.authState.activeAccountId = "bob";
     mocks.authState.username = "bob@example.com";
     await act(async () => {
       await useSettingsStore.getState().loadFromServer("bob@example.com", "https://mail-b.example.com");
@@ -93,10 +125,10 @@ describe("the push filter of a device with several logins", () => {
     rerender(<PushNotificationPrompt />);
     await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
 
-    const written = mocks.resyncWebPush.mock.calls.map(([params]) => params);
-    // Both logins, before and after the switch.
-    expect(written.filter((p) => p.client === mocks.alice).length).toBeGreaterThanOrEqual(2);
-    expect(written.filter((p) => p.client === mocks.bob).length).toBeGreaterThanOrEqual(2);
-    for (const params of written) expect(params).toMatchObject({ inboxOnly: true, mutes: MUTED });
+    sent = lastSent();
+    // Alice keeps hers while Bob is active, and Bob gets his.
+    expect(sent.get(mocks.alice)).toMatchObject({ inboxOnly: true, mutes: ALICE_MUTED, keepServerFilter: false });
+    expect(sent.get(mocks.bob)).toMatchObject({ inboxOnly: false, mutes: NONE, keepServerFilter: false });
+    expect(sent.get(mocks.carol)).toMatchObject({ keepServerFilter: true });
   });
 });

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePushAccount } from "@/hooks/use-push-account";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { notificationFiltersChanged, pushFilterFor, startKeepingNotificationFilters, useNotificationFiltersKey } from "@/stores/login-notification-filters";
 import { resyncWebPush } from "@/lib/web-push";
 
 export const FILTER_RESYNC_DELAY_MS = 1_000;
@@ -12,6 +12,8 @@ export const FILTER_RESYNC_DELAY_MS = 1_000;
 interface ResyncTarget {
   client: NonNullable<ReturnType<typeof useAuthStore.getState>["client"]>;
   accountLabel?: string;
+  /** The login it belongs to (AccountEntry.id). */
+  loginId: string | null;
 }
 
 /**
@@ -27,32 +29,35 @@ function resyncTargets(
   activeClient: ResyncTarget["client"],
   activeLabel: string | undefined,
 ): ResyncTarget[] {
-  const targets: ResyncTarget[] = [{ client: activeClient, accountLabel: activeLabel }];
   const auth = useAuthStore.getState();
+  const targets: ResyncTarget[] = [{ client: activeClient, accountLabel: activeLabel, loginId: auth.activeAccountId ?? null }];
   const others = auth.getAllConnectedClients?.() ?? new Map();
   if (others.size === 0) return targets;
   const accounts = useAccountStore.getState().accounts;
   for (const [loginId, other] of others) {
     if (!other || other === activeClient) continue;
     const account = accounts.find((a) => a.id === loginId);
-    targets.push({ client: other, accountLabel: account?.username });
+    targets.push({ client: other, accountLabel: account?.username, loginId });
   }
   return targets;
 }
 
 // Only renewal waits for the deferred host. The page draws its own question.
 export function PushNotificationPrompt() {
-  const { client, username, isAuthenticated, isDemoMode, pushNotifyInboxOnly, policyReady, accountId, relayBaseUrl } = usePushAccount();
+  const { client, username, isAuthenticated, isDemoMode, policyReady, accountId, relayBaseUrl } = usePushAccount();
   // Bumped when the background logins finish connecting: the renewal below
   // re-runs then so it reaches them too.
   const connectedAccountsRevision = useAuthStore(
     (state) => state.connectedAccountsRevision,
   );
 
-  // Settings sync can return a new object with the same muted folders.
-  const notificationMutes = useSettingsStore((state) => state.notificationMutes);
-  const filterKey = JSON.stringify([pushNotifyInboxOnly, notificationMutes]);
+  // Every login's Inbox only and muted folders. Compared by content: settings
+  // sync can return a new object with the same muted folders.
+  const filterKey = useNotificationFiltersKey();
   const lastFilterKey = useRef<string | null>(filterKey);
+
+  // This host is on every page: it keeps what each login's filter is.
+  useEffect(() => { startKeepingNotificationFilters(); }, []);
 
   // Accounts that already have push on get their registration touched up in
   // the background once per page load: expiry refreshed and the server-side
@@ -65,21 +70,23 @@ export function PushNotificationPrompt() {
       // PushSubscription, and a parallel re-create would race on it.
       for (const target of resyncTargets(client, username ?? undefined)) {
         if (cancelled) return;
+        // Each login's own choices, not the active one's.
         await resyncWebPush({
           client: target.client,
           relayBaseUrl,
           accountLabel: target.accountLabel,
-          inboxOnly: pushNotifyInboxOnly,
-          mutes: useSettingsStore.getState().notificationMutes,
+          ...pushFilterFor(target.loginId),
           force,
         });
       }
     };
-    // Inbox only and mute changes must reach every login even after today's
-    // renewal. Coalesce clicks and restart an interrupted pass with the
-    // current logins and relay once the full policy is ready.
+    // A login's Inbox only and mute changes must reach its subscription even
+    // after today's renewal. Coalesce clicks and restart an interrupted pass
+    // with the current logins and relay once the full policy is ready.
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (lastFilterKey.current === filterKey) {
+    if (lastFilterKey.current !== null && !notificationFiltersChanged(lastFilterKey.current, filterKey)) {
+      // A login that connected brings its filter along: the renewal sends it.
+      lastFilterKey.current = filterKey;
       void resync();
     } else {
       lastFilterKey.current = null;
@@ -107,7 +114,7 @@ export function PushNotificationPrompt() {
       document.removeEventListener('visibilitychange', onVisible);
       navigator.serviceWorker?.removeEventListener('message', onSwMessage);
     };
-  }, [accountId, client, connectedAccountsRevision, filterKey, isAuthenticated, isDemoMode, policyReady, pushNotifyInboxOnly, relayBaseUrl, username]);
+  }, [accountId, client, connectedAccountsRevision, filterKey, isAuthenticated, isDemoMode, policyReady, relayBaseUrl, username]);
 
   return null;
 }

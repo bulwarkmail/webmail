@@ -162,12 +162,12 @@ export function isWritingLanguage(value: unknown): value is string {
 }
 
 /**
- * Settings that shape views and notifications spanning every logged-in
- * account. They are synced with the active account's settings like
- * everything else, but once a device holds several logins they are that
- * device's choice: switching to another account must not turn the merged
- * mailbox off just because that account's stored settings predate it. A
- * first login on a device still takes them from the server.
+ * Settings that shape views spanning every logged-in account. They are synced
+ * with the active account's settings like everything else, but once a device
+ * holds several logins they are that device's choice: switching to another
+ * account must not turn the merged mailbox off just because that account's
+ * stored settings predate it. A first login on a device still takes them from
+ * the server.
  */
 export const CROSS_ACCOUNT_VIEW_KEYS = new Set<string>([
   'enableUnifiedMailbox',
@@ -176,10 +176,6 @@ export const CROSS_ACCOUNT_VIEW_KEYS = new Set<string>([
   'enableCrossUnreadView',
   'enableCrossStarredView',
   'enableCrossAllView',
-  // The push filters of all logins here are written from these at once
-  // (PushNotificationPrompt), so they can't follow the active account.
-  'pushNotifyInboxOnly',
-  'notificationMutes',
 ]);
 
 export type HoverAction = 'delete' | 'star' | 'markRead' | 'archive' | 'tag' | 'spam';

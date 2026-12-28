@@ -647,3 +647,26 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
     return (get().policy.forceEnabledThemes || []).includes(themeId);
   },
 }));
+
+// A lookup that never ends must not keep a login's settings away for good.
+const SUBJECT_WAIT_MS = 10_000;
+
+/**
+ * Resolves once the policy is the one of the login now active: at once when
+ * it is, and at the latest after a while.
+ */
+export function policySubjectSettled(): Promise<void> {
+  if (!usePolicyStore.getState().subjectPending) return Promise.resolve();
+  return new Promise((resolve) => {
+    let stop = () => {};
+    const done = () => {
+      clearTimeout(timer);
+      stop();
+      resolve();
+    };
+    const timer = setTimeout(done, SUBJECT_WAIT_MS);
+    stop = usePolicyStore.subscribe((state) => {
+      if (!state.subjectPending) done();
+    });
+  });
+}

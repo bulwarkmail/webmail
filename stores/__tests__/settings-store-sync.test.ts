@@ -462,12 +462,7 @@ describe('importing a settings blob', () => {
 });
 
 // An account whose stored settings predate the merged mailbox.
-const STORED = {
-  enableUnifiedMailbox: false, unifiedCrossAccount: false, enableCrossAllView: false, sendDelaySeconds: 30,
-  pushNotifyInboxOnly: false, notificationMutes: { accounts: [], mailboxes: {} },
-};
-// Folders muted on this device, of both logins.
-const MUTED = { accounts: ['account-b'], mailboxes: { 'account-a/folder-1': true } };
+const STORED = { enableUnifiedMailbox: false, unifiedCrossAccount: false, enableCrossAllView: false, sendDelaySeconds: 30 };
 
 function serverAnswers(settings: Record<string, unknown>) {
   apiFetch.mockResolvedValue(new Response(JSON.stringify({ settings }), {
@@ -489,8 +484,6 @@ describe('views spanning every account across an account switch', () => {
       unifiedCrossAccount: true,
       enableCrossAllView: true,
       sendDelaySeconds: 0,
-      pushNotifyInboxOnly: true,
-      notificationMutes: MUTED,
     });
     // What an earlier load left, not changes made on this device.
     localStorage.removeItem('settings-sync-stamps');
@@ -510,32 +503,6 @@ describe('views spanning every account across an account switch', () => {
     expect(s.sendDelaySeconds).toBe(30);
   });
 
-  it('keeps the device\'s push filter when another of its logins loads its settings', async () => {
-    useAccountStore.setState({ accounts: [{ id: 'a' }, { id: 'b' }] as never });
-    serverAnswers(STORED);
-
-    await useSettingsStore.getState().loadFromServer('b@example.com', 'https://mail-b.example.com');
-
-    // Every login's push subscription is written from these, so b's must not replace them.
-    expect(useSettingsStore.getState().pushNotifyInboxOnly).toBe(true);
-    expect(useSettingsStore.getState().notificationMutes).toEqual(MUTED);
-  });
-
-  it('keeps them when the other login\'s settings cannot be read', async () => {
-    useAccountStore.setState({ accounts: [{ id: 'a' }, { id: 'b' }] as never });
-    window.localStorage.setItem('settings-sync-owner', 'a@example.com@mail-a.example.com');
-    apiFetch.mockRejectedValue(new Error('offline'));
-
-    await useSettingsStore.getState().loadFromServer('b@example.com', 'https://mail-b.example.com');
-
-    const s = useSettingsStore.getState();
-    expect(s.enableUnifiedMailbox).toBe(true);
-    expect(s.pushNotifyInboxOnly).toBe(true);
-    expect(s.notificationMutes).toEqual(MUTED);
-    // Account a's own settings are still not shown for b.
-    expect(s.sendDelaySeconds).toBe(5);
-  });
-
   it('keeps them when the switch starts from the other account\'s settings', async () => {
     useAccountStore.setState({ accounts: [{ id: 'a' }, { id: 'b' }] as never });
     // The settings on screen are account a's; b's copy does not name the views at all.
@@ -547,8 +514,6 @@ describe('views spanning every account across an account switch', () => {
     const s = useSettingsStore.getState();
     expect(s.enableUnifiedMailbox).toBe(true);
     expect(s.unifiedCrossAccount).toBe(true);
-    expect(s.pushNotifyInboxOnly).toBe(true);
-    expect(s.notificationMutes).toEqual(MUTED);
     expect(s.sendDelaySeconds).toBe(30);
   });
 
@@ -659,8 +624,6 @@ describe('views spanning every account across an account switch', () => {
 
     expect(useSettingsStore.getState().enableUnifiedMailbox).toBe(false);
     expect(useSettingsStore.getState().unifiedCrossAccount).toBe(false);
-    expect(useSettingsStore.getState().pushNotifyInboxOnly).toBe(false);
-    expect(useSettingsStore.getState().notificationMutes).toEqual({ accounts: [], mailboxes: {} });
   });
 });
 

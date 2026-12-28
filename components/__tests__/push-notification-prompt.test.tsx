@@ -60,6 +60,7 @@ vi.mock("next-intl", () => ({
 
 vi.mock("@/hooks/use-config", () => ({
   useConfig: () => ({ appName: mocks.appName }),
+  getCachedConfig: () => null,
 }));
 
 vi.mock("@/stores/auth-store", () => ({
@@ -382,6 +383,7 @@ describe("PushNotificationPrompt", () => {
       accountLabel: "alice@example.com",
       inboxOnly: false,
       mutes: { accounts: [], mailboxes: {} },
+      keepServerFilter: false,
     });
     expect(screen.queryByText("title")).not.toBeInTheDocument();
   });

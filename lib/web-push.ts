@@ -328,12 +328,17 @@ export interface EnableWebPushParams {
   forceRecreate?: boolean;
   // For a re-sync: stop if another tab turned push off while this waited its turn.
   onlyIfStillOn?: boolean;
-  // Scope OS push notifications to Inbox-only mail. Mirrors settings-store's
-  // pushNotifyInboxOnly. Required, not optional: it changes the server-side
-  // delivery filter, so every caller must decide explicitly.
+  // Scope OS push notifications to Inbox-only mail: the login's own
+  // pushNotifyInboxOnly (stores/login-notification-filters.ts). Required, not
+  // optional: it changes the server-side delivery filter, so every caller
+  // must decide explicitly.
   inboxOnly: boolean;
-  // Muted accounts and folders, settings-store's notificationMutes (#1169).
+  // The login's muted accounts and folders, its notificationMutes (#1169).
   mutes?: NotificationMutes;
+  // This device has not had the login's own settings on screen: its
+  // subscription keeps the delivery filter it has. Only a new subscription
+  // is built from inboxOnly and mutes.
+  keepServerFilter?: boolean;
 }
 
 export interface EnableWebPushResult {
@@ -782,16 +787,19 @@ async function enableWebPushForThisTab(
   // would read as off from then on.
   const existingSubs = await params.client.listPushSubscriptions();
   localStorage.removeItem(STALE_EMAIL_PUSH_REFUSED_PREFIX + accountId);
-  const emailPush = serverSupportsEmailPush(params.client)
-    ? await buildEmailPushConfig(params.client, params.inboxOnly, params.mutes)
-    : null;
   const subIdKey = subscriptionIdKey(accountId);
   const storedServerId = localStorage.getItem(subIdKey);
+  // By device too: Stalwart gives the id of an expired subscription to the next
+  // one, which may be another device's.
+  const match = storedServerId
+    ? existingSubs.find((s) => s.id === storedServerId && s.deviceClientId === deviceClientId)
+    : undefined;
+  const keptEmailPush = params.keepServerFilter ? match?.emailPush ?? null : null;
+  const emailPush = serverSupportsEmailPush(params.client)
+    ? keptEmailPush ?? await buildEmailPushConfig(params.client, params.inboxOnly, params.mutes)
+    : null;
   let replacedServerId: string | null = null;
   if (storedServerId) {
-    // By device too: Stalwart gives the id of an expired subscription to the next
-    // one, which may be another device's.
-    const match = existingSubs.find((s) => s.id === storedServerId && s.deviceClientId === deviceClientId);
     if (match) {
       // Made with EmailDelivery before the empty list was tried in this browser.
       const emptyTypesUntried = emailPush !== null
@@ -1130,9 +1138,10 @@ export interface ResyncWebPushParams {
   client: IJMAPClient;
   relayBaseUrl?: string;
   accountLabel?: string;
-  // Mirrors settings-store's pushNotifyInboxOnly - see EnableWebPushParams.
+  // The login's own - see EnableWebPushParams.
   inboxOnly: boolean;
   mutes?: NotificationMutes;
+  keepServerFilter?: boolean;
   // Skip the once-a-day limit: the filter itself changed (a folder was
   // muted) and has to reach the server now.
   force?: boolean;
@@ -1210,6 +1219,7 @@ async function runResync(accountId: string, params: ResyncWebPushParams): Promis
       accountLabel: params.accountLabel,
       inboxOnly: params.inboxOnly,
       mutes: params.mutes,
+      keepServerFilter: params.keepServerFilter,
     });
     lastResync.set(accountId, { at: Date.now(), ok: true });
     return true;
@@ -1276,8 +1286,8 @@ export interface BulkWebPushResult {
  */
 export async function enableWebPushForAccounts(
   targets: BulkWebPushTarget[],
-  // inboxOnly mirrors settings-store's pushNotifyInboxOnly, as for a single account.
-  options: { relayBaseUrl?: string; forceRecreate?: boolean; inboxOnly: boolean; mutes?: NotificationMutes },
+  // The filter of the targets' login, as for a single account.
+  options: { relayBaseUrl?: string; forceRecreate?: boolean; inboxOnly: boolean; mutes?: NotificationMutes; keepServerFilter?: boolean },
 ): Promise<BulkWebPushResult> {
   const result: BulkWebPushResult = { enabled: [], failed: [] };
   let browserRefusal: unknown;
@@ -1294,6 +1304,7 @@ export async function enableWebPushForAccounts(
         forceRecreate: options.forceRecreate,
         inboxOnly: options.inboxOnly,
         mutes: options.mutes,
+        keepServerFilter: options.keepServerFilter,
       });
       result.enabled.push(target.accountId);
     } catch (error) {

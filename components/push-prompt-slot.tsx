@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { useAuthStore } from "@/stores/auth-store";
+import { loginIdOfClient, pushFilterFor } from "@/stores/login-notification-filters";
 import { useSettingsStore } from "@/stores/settings-store";
 import { enableWebPush, isWebPushSupported, hasStoredPushSubscription, PUSH_REGISTRATION_CHANGE } from "@/lib/web-push";
 import { webPushErrorKey } from "@/lib/web-push-errors";
@@ -106,7 +107,7 @@ function PagePrompt({ session }: { session: PromptSession }) {
 function skipWatch() { return () => {}; }
 
 function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAccount>; onDismiss: () => void }) {
-  const { accountId, client, username, relayBaseUrl, pushNotifyInboxOnly } = account;
+  const { accountId, client, username, relayBaseUrl } = account;
   const headingId = useId();
   const tPush = useTranslations("settings.notifications.push");
   const tInstall = useTranslations("pwa_install");
@@ -123,8 +124,8 @@ function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAc
         client,
         relayBaseUrl,
         accountLabel: username ?? undefined,
-        inboxOnly: pushNotifyInboxOnly,
-        mutes: useSettingsStore.getState().notificationMutes,
+        // The login's own, not what is on screen while its settings load.
+        ...pushFilterFor(loginIdOfClient(client)),
       });
       onDismiss();
     } catch (err) {

@@ -22,6 +22,7 @@ vi.mock('@/stores/auth-store', () => ({
       activeAccountId: 'alice@one',
       client,
       getClientForAccount: (id: string) => others.get(id) ?? client,
+      getAllConnectedClients: () => new Map([['alice@one', client], ...others]),
     }),
   },
 }));
@@ -100,43 +101,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const NONE = { accounts: [], mailboxes: {} };
+const INBOX_ONLY = { inboxOnly: true, mutes: NONE };
+const EVERY_FOLDER = { inboxOnly: false, mutes: NONE };
+
 describe('which new messages notify', () => {
   it('a new unread message in the Inbox', async () => {
     const { notifyingMailbox } = await import('../new-mail');
-    expect(notifyingMailbox(email('a'), 'acc', 'acc', MAILBOXES)?.id).toBe('in');
+    expect(notifyingMailbox(email('a'), 'acc', 'acc', MAILBOXES, INBOX_ONLY)?.id).toBe('in');
   });
 
   it('nothing already read, a draft, or old mail coming back from an import', async () => {
     const { notifyingMailbox } = await import('../new-mail');
-    expect(notifyingMailbox(email('a', { keywords: { $seen: true } }), 'acc', 'acc', MAILBOXES)).toBeNull();
-    expect(notifyingMailbox(email('a', { keywords: { $draft: true } }), 'acc', 'acc', MAILBOXES)).toBeNull();
+    expect(notifyingMailbox(email('a', { keywords: { $seen: true } }), 'acc', 'acc', MAILBOXES, INBOX_ONLY)).toBeNull();
+    expect(notifyingMailbox(email('a', { keywords: { $draft: true } }), 'acc', 'acc', MAILBOXES, INBOX_ONLY)).toBeNull();
     const old = new Date(Date.now() - 3 * 86400_000).toISOString();
-    expect(notifyingMailbox(email('a', { receivedAt: old }), 'acc', 'acc', MAILBOXES)).toBeNull();
+    expect(notifyingMailbox(email('a', { receivedAt: old }), 'acc', 'acc', MAILBOXES, INBOX_ONLY)).toBeNull();
   });
 
   it('with Inbox only on, mail filed elsewhere stays silent; off, it notifies, but never Junk or Sent', async () => {
     const { notifyingMailbox } = await import('../new-mail');
-    const { useSettingsStore } = await import('@/stores/settings-store');
     const filed = email('a', { mailboxIds: { news: true } });
-    expect(notifyingMailbox(filed, 'acc', 'acc', MAILBOXES)).toBeNull();
-    useSettingsStore.setState({ pushNotifyInboxOnly: false });
-    expect(notifyingMailbox(filed, 'acc', 'acc', MAILBOXES)?.id).toBe('news');
-    expect(notifyingMailbox(email('b', { mailboxIds: { bad: true } }), 'acc', 'acc', MAILBOXES)).toBeNull();
-    expect(notifyingMailbox(email('c', { mailboxIds: { out: true } }), 'acc', 'acc', MAILBOXES)).toBeNull();
+    expect(notifyingMailbox(filed, 'acc', 'acc', MAILBOXES, INBOX_ONLY)).toBeNull();
+    expect(notifyingMailbox(filed, 'acc', 'acc', MAILBOXES, EVERY_FOLDER)?.id).toBe('news');
+    expect(notifyingMailbox(email('b', { mailboxIds: { bad: true } }), 'acc', 'acc', MAILBOXES, EVERY_FOLDER)).toBeNull();
+    expect(notifyingMailbox(email('c', { mailboxIds: { out: true } }), 'acc', 'acc', MAILBOXES, EVERY_FOLDER)).toBeNull();
   });
 
   it('never a team note, even unread in a folder that notifies', async () => {
     const { notifyingMailbox } = await import('../new-mail');
-    expect(notifyingMailbox(email('a', { keywords: { '$bulwark-note': true } }), 'acc', 'acc', MAILBOXES)).toBeNull();
+    expect(notifyingMailbox(email('a', { keywords: { '$bulwark-note': true } }), 'acc', 'acc', MAILBOXES, INBOX_ONLY)).toBeNull();
   });
 
   it('a muted folder or account stays silent', async () => {
     const { notifyingMailbox } = await import('../new-mail');
-    const { useSettingsStore } = await import('@/stores/settings-store');
-    useSettingsStore.setState({ notificationMutes: { accounts: [], mailboxes: { 'acc/in': true } } });
-    expect(notifyingMailbox(email('a'), 'acc', 'acc', MAILBOXES)).toBeNull();
-    useSettingsStore.setState({ notificationMutes: { accounts: ['acc'], mailboxes: {} } });
-    expect(notifyingMailbox(email('a'), 'acc', 'acc', MAILBOXES)).toBeNull();
+    expect(notifyingMailbox(email('a'), 'acc', 'acc', MAILBOXES, { inboxOnly: true, mutes: { accounts: [], mailboxes: { 'acc/in': true } } })).toBeNull();
+    expect(notifyingMailbox(email('a'), 'acc', 'acc', MAILBOXES, { inboxOnly: true, mutes: { accounts: ['acc'], mailboxes: {} } })).toBeNull();
   });
 });
 
@@ -159,6 +159,28 @@ describe('the watch', () => {
     expect(fake.getEmailChanges).toHaveBeenCalledWith('seeded', 'acc', 200);
     expect(seen).toEqual(['a']);
     watch.stop();
+  });
+
+  it('goes by the Inbox only of the login the mail came to, not the active one\'s', async () => {
+    const { startNewMailWatch } = await import('../new-mail');
+    const { useLoginNotificationFilters } = await import('@/stores/login-notification-filters');
+    // Alice is active, her copy is still loading. Each login's own, from when
+    // its settings were on screen: Alice's Inbox only, Bob's every folder.
+    localStorage.setItem('settings-sync-owner', 'alice@one');
+    client = fakeClient({ m: email('m', { mailboxIds: { news: true } }) });
+    const bob = fakeClient({ n: email('n', { mailboxIds: { news: true } }) });
+    others.set('bob@two', bob);
+    useLoginNotificationFilters.setState({ filters: { 'alice@one': INBOX_ONLY, 'bob@two': EVERY_FOLDER } });
+    const seen: string[] = [];
+    const watch = startNewMailWatch((mail) => seen.push(...mail.map((m) => m.email.id)));
+    watch.noteCreated(client, 'acc', ['m']);
+    watch.noteCreated(bob, 'acc', ['n']);
+    await flush();
+    expect(seen).toEqual(['n']);
+    watch.stop();
+    others.clear();
+    localStorage.removeItem('settings-sync-owner');
+    useLoginNotificationFilters.setState({ filters: {} });
   });
 
   it('tells a message once when the store and the push both report it', async () => {

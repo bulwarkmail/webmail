@@ -1,7 +1,7 @@
 import type { StoreApi } from 'zustand';
 import { syncedThemePick, useThemeStore } from './theme-store';
 import { useLocaleStore } from './locale-store';
-import { usePolicyStore } from './policy-store';
+import { policySubjectSettled, usePolicyStore } from './policy-store';
 import type { EmailTemplate } from '@/lib/template-types';
 import { apiFetch } from '@/lib/browser-navigation';
 import { settingsHooks } from '@/lib/plugin-hooks';
@@ -659,9 +659,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
       // the other account's settings or pushing them under this name.
       const failWithoutForeignState = () => {
         if (heldByOther()) {
-          // The settings spanning several logins stay as on a load that works.
-          const keepCrossAccountViews = useAccountStore.getState().accounts.length > 1;
-          resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true, keepFolderOwners: folderOwners(false) });
+          resetSyncedState({ keepSavedSearches: true, keepFolderOwners: folderOwners(false) });
           writeSettingsOwner(null);
           blockedSyncAccountId = accountId;
         }
@@ -685,6 +683,10 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           return superseded() ? false : failWithoutForeignState();
         }
         const { settings } = await res.json();
+        // At a switch the policy may still be the previous login's: its
+        // defaults and locks would go over this login's settings, and stay
+        // where this login chose the same setting itself.
+        await policySubjectSettled();
         // With several logins on this device, the views spanning them stay
         // as the device has them (see CROSS_ACCOUNT_VIEW_KEYS).
         const keepCrossAccountViews = useAccountStore.getState().accounts.length > 1;
