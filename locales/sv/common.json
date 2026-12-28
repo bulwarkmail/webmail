@@ -1891,32 +1891,32 @@
       },
       "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
       "custom_tokens": {
-        "title": "Customise colours",
-        "description": "Override individual colour tokens for the active theme.",
-        "reset_all": "Reset all",
-        "reset_one": "Reset colour",
-        "reset_variant": "Reset {mode} colours",
+        "title": "Anpassa färger",
+        "description": "Ändra enskilda färger i det aktiva temat.",
+        "reset_all": "Återställ alla",
+        "reset_one": "Återställ färg",
+        "reset_variant": "Återställ färger ({mode})",
         "groups": {
           "accent": "Accent",
-          "surfaces": "Surfaces",
+          "surfaces": "Ytor",
           "text": "Text",
-          "status": "Borders and status"
+          "status": "Kanter och status"
         },
         "tokens": {
-          "primary": "Primary accent",
-          "selection": "Selection",
-          "unread": "Unread indicator",
-          "background": "Background",
-          "sidebar": "Sidebar",
-          "card": "Cards and menus",
-          "foreground": "Primary text",
-          "muted_foreground": "Secondary text",
-          "border": "Borders",
-          "input": "Field borders",
-          "destructive": "Error",
-          "success": "Success",
-          "warning": "Warning",
-          "info": "Info"
+          "primary": "Primär accentfärg",
+          "selection": "Markering",
+          "unread": "Markering av olästa meddelanden",
+          "background": "Bakgrund",
+          "sidebar": "Sidofält",
+          "card": "Kort och menyer",
+          "foreground": "Primär text",
+          "muted_foreground": "Sekundär text",
+          "border": "Kanter",
+          "input": "Fältkanter",
+          "destructive": "Fel",
+          "success": "Lyckades",
+          "warning": "Varning",
+          "info": "Information"
         }
       }
     },

@@ -1886,32 +1886,32 @@
       },
       "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema.",
       "custom_tokens": {
-        "title": "Customise colours",
-        "description": "Override individual colour tokens for the active theme.",
-        "reset_all": "Reset all",
-        "reset_one": "Reset colour",
-        "reset_variant": "Reset {mode} colours",
+        "title": "Personalitza els colors",
+        "description": "Canvia colors concrets del tema actiu.",
+        "reset_all": "Restableix-ho tot",
+        "reset_one": "Restableix el color",
+        "reset_variant": "Restableix els colors ({mode})",
         "groups": {
-          "accent": "Accent",
-          "surfaces": "Surfaces",
+          "accent": "Ressaltat",
+          "surfaces": "Superfícies",
           "text": "Text",
-          "status": "Borders and status"
+          "status": "Vores i estat"
         },
         "tokens": {
-          "primary": "Primary accent",
-          "selection": "Selection",
-          "unread": "Unread indicator",
-          "background": "Background",
-          "sidebar": "Sidebar",
-          "card": "Cards and menus",
-          "foreground": "Primary text",
-          "muted_foreground": "Secondary text",
-          "border": "Borders",
-          "input": "Field borders",
+          "primary": "Color de ressaltat principal",
+          "selection": "Selecció",
+          "unread": "Indicador de missatges no llegits",
+          "background": "Fons",
+          "sidebar": "Barra lateral",
+          "card": "Targetes i menús",
+          "foreground": "Text principal",
+          "muted_foreground": "Text secundari",
+          "border": "Vores",
+          "input": "Vores dels camps",
           "destructive": "Error",
-          "success": "Success",
-          "warning": "Warning",
-          "info": "Info"
+          "success": "Èxit",
+          "warning": "Avís",
+          "info": "Informació"
         }
       }
     },
