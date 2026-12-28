@@ -255,6 +255,7 @@ export function renderMailReader(get: StoreGet, {
                 undoKeywordAction(get, client, points, undo),
               );
             }
+            // Staying on a message marked unread would mark it read again on view.
             if (!read && shown) leaveAfterUnread(shown);
           }
         }}

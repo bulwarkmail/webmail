@@ -334,6 +334,7 @@ export function useMailShortcuts({
         handleDelete(forGood);
       }
     },
+    /** `stay` true keeps the message open: a toggle key's second press turns it back. */
     onMarkAsUnread: async (stay?: unknown) => {
       if (isScheduledView) return;
       if (!client) return;

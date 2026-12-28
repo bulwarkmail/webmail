@@ -477,6 +477,33 @@ describe('Mark unread on the open message', () => {
     expect(opened).not.toContain('m2');
   });
 
+  it('goes to the message picked while the server was still answering, not one further', async () => {
+    let answer: () => void = () => {};
+    client.markAsRead = vi.fn(() => new Promise<void>((resolve) => { answer = resolve; }));
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub mark unread', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalled());
+    const rows = useEmailStore.getState().emails;
+    act(() => { useEmailStore.getState().holdForOpenEmail(rows[1]); });
+    await act(async () => { answer(); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(opened).not.toContain('m3');
+    expect(selectedId()).toBe('m1');
+  });
+
+  it('leaves a message being written alone when the answer comes after it was started', async () => {
+    let answer: () => void = () => {};
+    client.markAsRead = vi.fn(() => new Promise<void>((resolve) => { answer = resolve; }));
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub mark unread', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalled());
+    act(() => { fireEvent.keyDown(window, { key: 'c' }); });
+    await screen.findByText('stub composer');
+    await act(async () => { answer(); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(screen.getByText('stub composer')).toBeInTheDocument();
+  });
+
   it('unchecks the message it leaves, so the next one shows', async () => {
     useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(inbox()[0])]) } as never);
     await markUnread();
