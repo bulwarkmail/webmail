@@ -3,10 +3,9 @@
 // By default the browser takes the keys it checks plugin bundles with from
 // the server (/api/plugin-signing-pubkey), and the server signs bundles with
 // keys it keeps itself (lib/admin/plugin-signing.ts). Whoever can replace
-// those keys, the bundles and the plugin registry (an admin account, write
-// access to the admin data directory or the shared store) can then replace a
-// privileged plugin, which holds the user's private keys, without the browser
-// noticing.
+// those keys, the bundles and the plugin registry (write access to the admin
+// data directory or the shared store) can then replace a privileged plugin,
+// which holds the user's private keys, without the browser noticing.
 //
 // NEXT_PUBLIC_PLUGIN_SIGNING_KEYS pins the keys at build time instead. It is
 // a list of the base64 public keys the key document gives (its Ed25519
@@ -24,8 +23,14 @@
 // pin. A pin with no valid key refuses everything. Unset or blank, nothing
 // changes.
 //
-// The pin is as safe as the JavaScript that carries it: it keeps out anyone
-// who can change the server's data but not the code it serves.
+// What a pin helps against: somebody who can change the bundles, the plugin
+// registry or the key document, but can't use the signing keys or an admin
+// account. The server signs whatever an admin installs with its own key, so a
+// pin doesn't stop an admin account. It doesn't stop anybody who can read the
+// signing keys either, which by default lie in the admin config directory or
+// the shared store: keep both outside with PLUGIN_SIGNING_KEY_FILE and
+// PLUGIN_SIGNING_PQ_KEY_FILE. And it is as safe as the JavaScript that
+// carries it.
 
 import { equalBytes } from '@/lib/pqc/bytes';
 import { ALG_ED25519, ALG_MLDSA65_ED25519 } from '@/lib/pqc/ids';

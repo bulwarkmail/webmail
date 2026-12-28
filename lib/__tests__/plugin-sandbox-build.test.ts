@@ -92,6 +92,18 @@ describe('plugin sandbox build', () => {
     expect(code).toContain(JSON.stringify(pin));
   }, 120_000);
 
+  // Such a build would start no plugin at all, and only say so in the browser.
+  it('stops when the pin holds no valid key', async () => {
+    const outdir = await mkdtemp(path.join(tmpdir(), 'plugin-sandbox-'));
+    dirs.push(outdir);
+    vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', `not-a-key, ${Buffer.alloc(31).toString('base64')}`);
+    try {
+      await expect(buildPluginSandbox({ outdir })).rejects.toThrow('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS holds no valid key');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 120_000);
+
   it('takes the pin from a .env file, as the page does', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'plugin-sandbox-env-'));
     dirs.push(dir);

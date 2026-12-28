@@ -128,11 +128,23 @@ export function pinnedSigningKeysOfBuild({ dir = root, dev = false } = {}) {
   }
 }
 
+/** The pin to build in. One without a valid key would start no plugin, so the build stops. */
+function usablePinOfBuild(options) {
+  const pin = pinnedSigningKeysOfBuild(options);
+  const entries = pin.split(/[\s,]+/).filter(Boolean);
+  // An Ed25519 public key, or ML-DSA-65 and Ed25519 together.
+  if (entries.length > 0 && !entries.some((key) => [32, 1952 + 32].includes(Buffer.from(key, 'base64').length))) {
+    throw new Error('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS holds no valid key. Take the keys from /api/plugin-signing-pubkey of the running server, or leave it empty');
+  }
+  return pin;
+}
+
 /**
  * Build into `outdir` (emptied first). Resolves with the file names and
  * esbuild's metafile outputs.
  */
 export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true, dev = false } = {}) {
+  const pinnedKeys = usablePinOfBuild({ dev });
   // A rebuild under `next dev` keeps the old files: the manifest, written
   // last, switches frames over, and one loading meanwhile still finds its files.
   if (clean) await rm(outdir, { recursive: true, force: true });
@@ -156,7 +168,7 @@ export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true
     // (lib/plugin-sandbox/pinned-signing-keys.ts); there is no `process` there.
     define: {
       'process.env.NODE_ENV': '"production"',
-      'process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS': JSON.stringify(pinnedSigningKeysOfBuild({ dev })),
+      'process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS': JSON.stringify(pinnedKeys),
     },
     alias: { '@': root },
     loader: { '.css': 'empty' },
