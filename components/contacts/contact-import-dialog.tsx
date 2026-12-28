@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
 import { parseVCard } from "@/lib/vcard/parse";
 import { detectDuplicates } from "@/lib/vcard/duplicates";
+import { bareUid, remapImportedGroupMembers } from "@/lib/contacts/merge";
 import {
   CSV_TARGET_GROUPS, csvToContacts, isCsvFile, matchColumns, readCsv,
   type CsvColumn, type CsvTable, type CsvTarget,
@@ -263,10 +264,12 @@ export function ContactImportDialog({
       // Where the cards go it has to be known what is there already: an account that didn't
       // answer, or a try before this one that broke off, may have some of them.
       let found: Map<number, string> | null = null;
+      let existingPool = looked?.contacts ?? existingContacts;
       if (loadExisting && looked && (lost.current || !looked.answered(target))) {
         lookSeq.current += 1;
         const again = await loadExisting();
         found = takeLook(again);
+        existingPool = again.contacts;
         if (!again.answered(target)) {
           setError(isOffline() ? tLaunch("contacts_need_server") : t("import.not_loaded"));
           return;
@@ -275,8 +278,24 @@ export function ContactImportDialog({
       }
       const isThere = (idx: number) => !!found?.has(idx) && !duplicates.has(idx);
       const already = chosen.filter(({ idx }) => isThere(idx)).length;
-      const toImport = chosen.filter(({ idx }) => !updatesExisting(idx) && !isThere(idx)).map(({ card }) => card);
-      const toUpdate = chosen.filter(({ idx }) => updatesExisting(idx)).map(({ card, idx }) => ({ existingId: duplicates.get(idx)!, card }));
+      const toImportEntries = chosen.filter(({ idx }) => !updatesExisting(idx) && !isThere(idx));
+      const importingIndexes = new Set(toImportEntries.map(({ idx }) => idx));
+      const activeDupes = found ?? duplicates;
+      const cardsById = new Map<string, ContactCard>();
+      for (const card of parsed) cardsById.set(card.id, card);
+      for (const card of existingPool) cardsById.set(card.id, card);
+      const memberMap = new Map<string, string>();
+      for (const [idx, matchedId] of activeDupes) {
+        if (importingIndexes.has(idx)) continue;
+        const incoming = parsed[idx];
+        const matched = cardsById.get(matchedId);
+        if (!incoming?.uid || !matched) continue;
+        memberMap.set(bareUid(incoming.uid), matched.uid || matched.originalId || matched.id);
+      }
+      const toImport = toImportEntries.map(({ card }) => remapImportedGroupMembers(card, memberMap));
+      const toUpdate = chosen
+        .filter(({ idx }) => updatesExisting(idx))
+        .map(({ card, idx }) => ({ existingId: duplicates.get(idx)!, card: remapImportedGroupMembers(card, memberMap) }));
       let left: NotImported | undefined;
       const count = already + (toImport.length > 0 ? await onImport(toImport, target, (l) => { left = l; }) : 0)
         + (toUpdate.length > 0 && onUpdateExisting ? await onUpdateExisting(toUpdate) : 0);

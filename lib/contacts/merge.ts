@@ -292,3 +292,28 @@ export function planGroupMoves(
   }
   return moves;
 }
+
+/**
+ * Rewrites a group card's member keys when an imported member card was matched
+ * to an existing card under another uid (or to an earlier card in the same
+ * file) and is not imported as a new copy of its own.
+ */
+export function remapImportedGroupMembers(
+  card: ContactCard,
+  memberMap: ReadonlyMap<string, string>,
+): ContactCard {
+  if (card.kind !== 'group' || !card.members || memberMap.size === 0) return card;
+  let changed = false;
+  const members: Record<string, boolean> = {};
+  for (const [key, on] of Object.entries(card.members)) {
+    if (!on) continue;
+    const mapped = memberMap.get(bareUid(key));
+    if (mapped && bareUid(mapped) !== bareUid(key)) {
+      members[mapped] = true;
+      changed = true;
+    } else {
+      members[key] = true;
+    }
+  }
+  return changed ? { ...card, members } : card;
+}
