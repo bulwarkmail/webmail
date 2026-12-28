@@ -6,6 +6,8 @@
  * a long pause starts from it rather than from the page load.
  */
 
+import { readText, writeText } from '@/lib/browser-storage';
+
 const CHANNEL = 'bulwark-session-activity';
 export const LAST_ACTIVITY_KEY = 'bulwark-last-activity';
 
@@ -22,11 +24,7 @@ function parse(value: unknown): number | null {
 
 /** The last activity any tab recorded, or null. */
 export function readLastActivity(): number | null {
-  try {
-    return parse(window.localStorage.getItem(LAST_ACTIVITY_KEY));
-  } catch {
-    return null;
-  }
+  return parse(readText(LAST_ACTIVITY_KEY));
 }
 
 export function openActivityChannel(onActivity: (at: number) => void): ActivityChannel {
@@ -53,11 +51,7 @@ export function openActivityChannel(onActivity: (at: number) => void): ActivityC
 
   return {
     post(at) {
-      try {
-        window.localStorage.setItem(LAST_ACTIVITY_KEY, String(at));
-      } catch {
-        /* storage unavailable */
-      }
+      writeText(LAST_ACTIVITY_KEY, String(at));
       try {
         channel?.postMessage({ at });
       } catch {

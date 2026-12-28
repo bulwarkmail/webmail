@@ -9,8 +9,9 @@
  *   login's own, has no role, and is named "Team notes";
  * - folder lists leave it out where they are mapped (lib/jmap/client.ts),
  *   which covers every list, picker and count built from them;
- * - queries without a folder (search, tag views, unified views) add
- *   `hiddenFolderClause`, so its messages never show up in results.
+ * - queries without a folder (search, tag views, unified views) leave out its
+ *   ids and NOTE_KEYWORD (lib/unified-mailbox.ts), so its messages never show
+ *   up in results.
  *
  * The name is the marker on purpose: the folder must be found by any member,
  * on any server version, without metadata. A folder somebody made by hand
@@ -60,18 +61,6 @@ export function withoutHiddenFolders<T extends RawFolder & { isShared?: boolean 
 }
 
 /**
- * The condition that keeps notes out of a query without a folder. The
- * keyword part works before the folder ids are known; the folder part also
- * catches notes another client wrote without the keyword. `hiddenIds` are the
- * account's raw JMAP ids, never the store's `accountId:id` form.
- */
-export function hiddenFolderClause(hiddenIds: readonly string[] = []): Record<string, unknown> {
-  const keyword = { notKeyword: NOTE_KEYWORD };
-  if (hiddenIds.length === 0) return keyword;
-  return { operator: 'AND', conditions: [keyword, { inMailboxOtherThan: [...hiddenIds] }] };
-}
-
-/**
  * Remembers, per JMAP account, the raw ids of the folders that were left out
  * of the lists, so queries can exclude them after they are gone from every
  * list. One per client: ids repeat across accounts and logins.
@@ -95,13 +84,5 @@ export class HiddenFolderRegistry {
 
   ids(accountId: string): string[] {
     return [...(this.byAccount.get(accountId) ?? [])];
-  }
-
-  has(accountId: string, rawId: string): boolean {
-    return this.byAccount.get(accountId)?.has(rawId) ?? false;
-  }
-
-  clear(): void {
-    this.byAccount.clear();
   }
 }

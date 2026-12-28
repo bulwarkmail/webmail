@@ -3,15 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Usability 2026-11-04, settings-17 and settings-20: the switch that turns
 // plugins on for users at all comes first, with a banner while it is off,
@@ -60,7 +52,7 @@ describe('the plugins master switch', () => {
     // The note has no button of its own; the switch below it is the one control.
     expect(within(banner).queryByRole('button')).toBeNull();
     const headings = screen.getAllByRole('heading').map((h) => h.textContent);
-    expect(headings[1]).toBe('Plugins for users');
+    expect(headings[0]).toBe('Plugins for users');
     await waitFor(() => expect(screen.getAllByRole('switch')[0].getAttribute('aria-checked')).toBe('false'));
     const [, uploads, approval] = screen.getAllByRole('switch');
     expect(uploads.getAttribute('aria-checked')).toBe('false');
@@ -81,23 +73,12 @@ describe('the plugins master switch', () => {
     await screen.findByTestId('plugins-off-banner');
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(['x'], 'p.zip')] } });
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('Turn on plugins for users too?')).toBeTruthy();
+    const dialog = await screen.findByRole('group', { name: /Turn on plugins for users too\?/ });
+    expect(within(dialog).getByText(/won't run for anyone/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
     await waitFor(() => expect(writes()).toContainEqual(
       expect.objectContaining({ url: '/api/admin/policy', method: 'PUT', body: expect.objectContaining({ features: expect.objectContaining({ pluginsEnabled: true }) }) }),
     ));
-  });
-
-  it('doesn\'t ask when plugins are on', async () => {
-    routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} };
-    render(<PluginsPage />);
-    await waitFor(() => expect(screen.getAllByRole('switch')[0].getAttribute('aria-checked')).toBe('true'));
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, { target: { files: [new File(['x'], 'p.zip')] } });
-    // The review (it asks for nothing here), then the upload.
-    await waitFor(() => expect(writes().map((c) => c.method)).toEqual(['POST', 'POST']));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });
 

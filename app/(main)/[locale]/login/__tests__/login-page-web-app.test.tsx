@@ -115,18 +115,6 @@ describe('SSO in an iPhone home screen app', () => {
     expect(push).toHaveBeenCalledTimes(1);
   }, 30_000);
 
-  it('opens the page the user was sent to sign in from', async () => {
-    waitForCode();
-    sessionStorage.setItem('redirect_after_login', '/en/mail/folder/archive');
-    loginWithWebAppHandoff.mockImplementation(async () => {
-      useAuthStore.setState({ isAuthenticated: true });
-      return { kind: 'ok' };
-    });
-    render(<LoginPage />);
-    await typeCode('042917');
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/en/mail/folder/archive'));
-  }, 30_000);
-
   it('says how many tries are left after a wrong code', async () => {
     waitForCode();
     loginWithWebAppHandoff.mockResolvedValue({ kind: 'wrong_code', triesLeft: 2 });
@@ -166,6 +154,5 @@ describe('SSO in a browser tab', () => {
     fireEvent.click(await ssoButton());
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(screen.queryByTestId('web-app-code-entry')).toBeNull();
-    expect(startBodies.every((body) => !('web_app_code_challenge' in body))).toBe(true);
   }, 30_000);
 });

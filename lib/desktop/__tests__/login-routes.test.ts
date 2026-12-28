@@ -10,6 +10,7 @@ vi.mock('next/server', () => ({
     json: (data: unknown, init?: { status?: number }) => ({
       json: async () => data,
       status: init?.status ?? 200,
+      headers: new Headers(),
     }),
   },
 }));
@@ -88,7 +89,7 @@ beforeEach(() => {
   resolveJmapIdentity.mockReset();
   resolveJmapIdentity.mockImplementation(async (url: string) => ({ serverUrl: url, accountName: 'ent-alice@example.org' }));
   reserveLoginAttempt.mockReset();
-  reserveLoginAttempt.mockImplementation(async () => async () => {});
+  reserveLoginAttempt.mockImplementation(async () => ({ refund: async () => {}, fail: async () => {} }));
   (globalThis as unknown as Record<symbol, ReadonlySet<string>>)[TRUST_KEY] = new Set([LAN_SERVER]);
 });
 

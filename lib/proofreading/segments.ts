@@ -110,8 +110,3 @@ export function plainSegments(body: string, opts: PlainOwnOptions = {}): Segment
   push(own.length);
   return withIds(parts);
 }
-
-/** The text a segment list stands for, as readOwnContent gives it (less empty lines). */
-export function segmentsAsText(segments: Segment[]): string {
-  return segments.map((s) => s.text.split(OBJECT_CHAR).join('')).join('\n');
-}

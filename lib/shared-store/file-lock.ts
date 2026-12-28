@@ -16,6 +16,9 @@ import path from 'node:path';
  * rename of an entry can succeed, so of two writers taking over the same
  * lock exactly one wins. An empty folder is a lock that was being released
  * and counts as free.
+ *
+ * On a volume nobody can write to (config mounted read-only) there is no
+ * lock to take: the task runs, and its first write fails with the reason.
  */
 
 export const LOCK_SUFFIX = '.write-lock';
@@ -40,6 +43,11 @@ export interface HeldLock {
 
 function code(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException)?.code;
+}
+
+/** Whether this process can't write next to the file at all. On Windows EACCES and EPERM also come from another writer. */
+function isUnwritable(error: unknown): boolean {
+  return code(error) === 'EROFS' || (process.platform !== 'win32' && (code(error) === 'EACCES' || code(error) === 'EPERM'));
 }
 
 /** Put a folder holding `token` in place as the lock; false when one is there already. */
@@ -115,10 +123,18 @@ export async function withFileLock<T>(file: string, task: (lock: HeldLock) => Pr
   const token = randomBytes(8).toString('hex');
   const entry = path.join(lock, token);
   const started = Date.now();
-  for (let attempt = 0; !(await install(lock, token)) && !(await inspect(lock, token)); attempt++) {
+  let free: boolean;
+  try {
+    free = await install(lock, token);
+  } catch (error) {
+    if (!isUnwritable(error)) throw error;
+    return task({ async check() { throw error; } });
+  }
+  for (let attempt = 0; !free && !(await inspect(lock, token)); attempt++) {
     if (Date.now() - started > MAX_WAIT_MS) throw new Error(`Timed out waiting for the write lock on ${file}`);
     const delay = Math.min(50, 2 ** attempt) * (0.5 + Math.random());
     await new Promise((resolve) => setTimeout(resolve, delay));
+    free = await install(lock, token);
   }
 
   const since = Date.now();

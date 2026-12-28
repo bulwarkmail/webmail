@@ -20,9 +20,7 @@ export interface SharedAccountOrderInput {
 export function useSharedAccountOrder({
   activeAccountId, allSharedAccounts, sharedAccountMenuId, sharedAccounts,
 }: SharedAccountOrderInput) {
-  // Reordering the active login's shared accounts: dragging one onto another
-  // in its Shared section, or Move up / Move down in its menu. The order
-  // covers the hidden ones too, so they keep their place.
+  // The order covers the hidden ones too, so they keep their place.
   const moveSharedAccount = (draggedId: string, targetId: string) => {
     if (!activeAccountId) return;
     const { sharedMailAccountOrder: order, updateSetting } = useSettingsStore.getState();

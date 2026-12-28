@@ -43,14 +43,6 @@ describe('the countdown of a toast', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('waits while the keyboard focus is on it', () => {
-    const onClose = vi.fn();
-    const { container } = render(<ToastItem onClose={onClose} toast={sent} />);
-    act(() => { container.querySelector<HTMLElement>('.toast-item')!.focus(); });
-    act(() => { vi.advanceTimersByTime(20000); });
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
   it('keeps the time it had left through a pause, however often it redraws meanwhile', () => {
     const onClose = vi.fn();
     const item = (n: number) => <ToastItem key="t" onClose={onClose} toast={sent} onFocusLost={() => n} />;

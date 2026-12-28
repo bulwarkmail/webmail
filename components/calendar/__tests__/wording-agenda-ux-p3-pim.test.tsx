@@ -1,4 +1,4 @@
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createRef } from 'react';
 import en from '@/locales/en/common.json';
@@ -6,6 +6,7 @@ import de from '@/locales/de/common.json';
 import { EventContextMenu } from '../event-context-menu';
 import { CalendarAgendaView, agendaDayPart } from '../calendar-agenda-view';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { SilentIntersectionObserver } from './helpers/intersection-observer';
 
 // pim-p3-16 and the calendar part of pim-p3-17. The strings name their
 // namespace here, so a key from the wrong one shows.
@@ -18,8 +19,7 @@ vi.mock('@/hooks/use-display-date-formatter', () => ({
     dateTime: (d: Date, o?: Intl.DateTimeFormatOptions) => (o?.hour ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : d.toISOString().slice(0, 10)),
   }),
 }));
-class FakeIntersectionObserver { observe() {} disconnect() {} unobserve() {} }
-globalThis.IntersectionObserver = FakeIntersectionObserver as unknown as typeof IntersectionObserver;
+globalThis.IntersectionObserver = SilentIntersectionObserver as unknown as typeof IntersectionObserver;
 
 afterEach(cleanup);
 
@@ -72,6 +72,7 @@ describe('calendar wording (pim-p3-17)', () => {
         menuRef={createRef()}
       />,
     );
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.getByRole('menuitem', { name: 'ux_p3_pim_cal.print' })).toBeInTheDocument();
     expect((en as unknown as { ux_p3_pim_cal: { print: string } }).ux_p3_pim_cal.print).toBe('Print…');
   });

@@ -11,8 +11,7 @@ import { decryptArchive, encryptArchive, ARCHIVE_MIN_PASSWORD, type ArchiveOwner
 import { collectAccounts, fetchArchive, putArchive, removeArchive, restoreArchive } from '@/lib/account-archive-client';
 import { toUnicodeEmail } from '@/lib/idn';
 import { SettingsSection } from './settings-section';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 
 const KNOWN_ERRORS = ['mismatch', 'password_length', 'unlock_failed', 'owner_signin_required', 'https_required'];
 
@@ -32,6 +31,7 @@ export function restoreSummary(t: BackupT, tLoginError: BackupT, result: Awaited
     result.signInFailed ? t('sign_in_failed', { count: result.signInFailed }) : '',
     result.serverTooOld ? tLoginError('server_too_old') : '',
     result.skipped ? t('skipped', { count: result.skipped }) : '',
+    result.otherServer ? t('other_server', { count: result.otherServer }) : '',
   ].join(' ').trim();
 }
 
@@ -40,12 +40,16 @@ export function AccountArchiveSettings() {
   const t = useTranslations('settings.account.backup');
   const tLoginError = useTranslations('login.error');
   const tCommon = useTranslations('common');
+  const tErrors = useTranslations('errors');
   const id = useId();
   const username = useAuthStore(s => s.username);
   const serverUrl = useAuthStore(s => s.serverUrl);
   const passwordsAllowed = usePolicyStore(s => s.isFeatureEnabled('accountArchivePasswordsEnabled'));
   const { rememberMeEnabled } = useConfig();
   const [saved, setSaved] = useState<boolean | null>(null);
+  // Not loaded: whether a list is saved isn't known, so none can be replaced unseen.
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState<'save' | 'restore' | null>(null);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -53,17 +57,18 @@ export function AccountArchiveSettings() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const owner: ArchiveOwner | null = username && serverUrl ? { username, serverUrl } : null;
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
 
   useEffect(() => {
     setSaved(null);
+    setLoadError(null);
     if (!username || !serverUrl) return;
     let cancelled = false;
     fetchArchive({ username, serverUrl })
       .then(envelope => { if (!cancelled) setSaved(envelope !== null); })
-      .catch(() => { if (!cancelled) setSaved(false); });
+      .catch((error: unknown) => { if (!cancelled) setLoadError(error ?? true); });
     return () => { cancelled = true; };
-  }, [username, serverUrl]);
+  }, [username, serverUrl, attempt]);
 
   if (!owner) return null;
 
@@ -94,7 +99,8 @@ export function AccountArchiveSettings() {
     return restoreSummary(t, tLoginError, await restoreArchive(await decryptArchive(owner, envelope, password), rememberMeEnabled));
   });
   const remove = async () => {
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: 'delete',
       title: t('delete_confirm'),
       message: t('delete_message'),
       confirmText: tCommon('delete'),
@@ -106,15 +112,23 @@ export function AccountArchiveSettings() {
 
   return (
     <SettingsSection id="backup" advanced title={t('title')} description={t(passwordsAllowed ? 'description_passwords' : 'description')}>
-      <p className="text-sm text-muted-foreground">
-        {saved === null ? '…' : t(saved ? 'status_saved' : 'status_none', { account: toUnicodeEmail(owner.username) })}
-      </p>
+      {loadError ? (
+        <p role="alert" className="text-sm text-destructive">{archiveErrorText(t, loadError)}</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {saved === null ? '…' : t(saved ? 'status_saved' : 'status_none', { account: toUnicodeEmail(owner.username) })}
+        </p>
+      )}
       {mode === null ? (
+        <div>{ask.place('delete', (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={() => open('save')}>{t('save')}</Button>
+          {loadError
+            ? <Button type="button" size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>{tErrors('try_again')}</Button>
+            : saved !== null && <Button type="button" size="sm" onClick={() => open('save')}>{t('save')}</Button>}
           {saved && <Button type="button" size="sm" variant="outline" onClick={() => open('restore')}>{t('restore')}</Button>}
           {saved && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={remove}>{t('delete')}</Button>}
         </div>
+        ))}</div>
       ) : (
         <form
           className="space-y-3 max-w-md"
@@ -162,7 +176,7 @@ export function AccountArchiveSettings() {
           {message.text}
         </p>
       )}
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </SettingsSection>
   );
 }

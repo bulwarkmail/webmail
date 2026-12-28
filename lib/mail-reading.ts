@@ -22,6 +22,7 @@ import {
   type WordSpacing,
 } from '@/lib/accessibility-settings';
 import { MEASURE_RELEASED_ATTR } from '@/lib/email-fit-width';
+import { OWN_FONT, OWN_FONT_FALLBACK } from './own-body-parts';
 
 /** Size of body text in a message, in CSS px at 100 %: what mail used to be fixed at. */
 export const MAIL_BASE_FONT_PX = 14;
@@ -243,6 +244,21 @@ export function mailOverrideCss(o: MailOverride): string {
   return parts.join('\n');
 }
 
+/** The same font, size, colour and spacing for one element the app puts into the frame itself (lib/own-body-parts.ts). */
+export function mailOwnTextCss(o: MailOverride): string {
+  const size = `calc(${MAIL_BASE_FONT_PX}px * ${o.textFactor})`;
+  return [
+    // Not by its name, which the mail may have given a font of its own (OWN_FONT).
+    `font-family:"${OWN_FONT}",${OWN_FONT_FALLBACK}`,
+    `font-size:${o.minPx > 0 ? `max(${size}, ${o.minPx}px)` : size}`,
+    `line-height:${LINE_HEIGHT[o.lineSpacing]}`,
+    `color:${cssValue(o.foreground) || '#000'}`,
+    'background:transparent',
+    ...(LETTER_SPACING[o.letterSpacing] ? [`letter-spacing:${LETTER_SPACING[o.letterSpacing]}`] : []),
+    ...(o.wordSpacing === 'wide' ? ['word-spacing:0.16em'] : []),
+  ].join(';');
+}
+
 /**
  * CSS for the reading settings, appended to the mail document after the
  * mail's own content so it outranks the sender's <style> at equal weight.
@@ -251,6 +267,8 @@ export function mailOverrideCss(o: MailOverride): string {
 export function mailFrameCss(options: MailFrameCssOptions): string {
   const parts: string[] = [];
   if (options.fontFaceCss) parts.push(options.fontFaceCss);
+  // The same font once more for the app's own lines.
+  if (options.fontFaceCss && options.override) parts.push(options.fontFaceCss.replace(/font-family:[^;}]+/g, `font-family: "${OWN_FONT}"`));
   if (options.reduceMotion) parts.push(MAIL_REDUCED_MOTION_CSS);
   if (options.underlineLinks) parts.push('a[href]{text-decoration-line:underline!important}');
   if (options.comfortableWidth) parts.push(`body:not([${MEASURE_RELEASED_ATTR}]){max-width:${READING_MEASURE}!important;margin-inline:auto!important}`);

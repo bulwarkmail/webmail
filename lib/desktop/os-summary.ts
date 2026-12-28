@@ -6,6 +6,7 @@
  */
 
 import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { displayText } from '@/lib/bidi';
 import { contentHiddenFor } from '@/lib/desktop/mail-notifications';
 import type { DesktopOsSummary, DesktopOsTrayMessage } from '@/lib/desktop/types';
 import type { CalendarEvent, Email, Mailbox } from '@/lib/jmap/types';
@@ -14,6 +15,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { addStoreEventListener } from '@/lib/offline/store-events';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
+import { shownSenderName } from '@/lib/sender-name';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -59,7 +61,7 @@ export async function readSummary(locale: string | undefined, now = Date.now()):
   if (!auth.isAuthenticated || !client || !entry || contentHiddenFor(entry.id)) return EMPTY_SUMMARY;
 
   const ownInbox = (mailboxes: readonly Mailbox[]) => mailboxes.find((mailbox) => mailbox.role === 'inbox' && !mailbox.isShared);
-  // Only the mail view fills the email store: a window that started on Calendar has no folders there.
+  // A window that started on Calendar has no folders in the store for a moment (InboxCountsHost).
   const inbox = ownInbox(useEmailStore.getState().mailboxes) ?? ownInbox(await client.getAllMailboxes().catch(() => []));
   let unread: DesktopOsTrayMessage[] = [];
   let recent: DesktopOsTrayMessage[] = [];
@@ -69,8 +71,8 @@ export async function readSummary(locale: string | undefined, now = Date.now()):
     const row = (email: Email): DesktopOsTrayMessage => ({
       emailId: email.id,
       accountId,
-      sender: email.from?.[0]?.name || email.from?.[0]?.email || '',
-      subject: email.subject ?? '',
+      sender: shownSenderName(email.from?.[0]?.name, email.from?.[0]?.email) || email.from?.[0]?.email || '',
+      subject: displayText(email.subject),
       context: JSON.stringify({ emailId: email.id, threadId: email.threadId, accountId, slot: entry.cookieSlot, login }),
     });
     const [unreadList, recentList] = await Promise.all([
@@ -111,8 +113,9 @@ function touchesActiveMail(change: StateChange, client: IJMAPClient): boolean {
 /**
  * Keeps main's copy current: on new or changed mail of the login in front, when the
  * unread count moves, and now and then for the next event. Push and the local store are
- * listened to here, not only the email store: that one follows push only while the mail
- * view is mounted, and the main window can sit in the tray on Calendar for hours.
+ * listened to here, not only the email store: that one holds the counts on every page, but
+ * its messages follow push only while the mail view is mounted, and the main window can sit
+ * in the tray on Calendar for hours.
  */
 export function startOsSummary(locale: () => string | undefined): OsSummaryHandle {
   const os = getDesktopBridge()?.os;

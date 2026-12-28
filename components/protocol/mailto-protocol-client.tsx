@@ -7,18 +7,7 @@ import type { RailLabels } from "@/components/boot-skeleton/shell";
 import { parseMailto } from "@/lib/protocol-handlers/mailto";
 import { requestOpenMailtoInExistingClient, savePendingMailto } from "@/lib/protocol-handlers/session";
 import { useSettingsStore } from "@/stores/settings-store";
-
-async function focusExistingClient() {
-  if (!("serviceWorker" in navigator)) return;
-
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    const worker = navigator.serviceWorker.controller ?? registration.active;
-    worker?.postMessage({ type: "focus-existing-mailto-client" });
-  } catch {
-    // Focusing is a progressive enhancement; the composer handoff still works.
-  }
-}
+import { postToServiceWorker } from "@/lib/service-worker-message";
 
 interface MailtoProtocolClientProps {
   openingText: string;
@@ -48,7 +37,7 @@ export function MailtoProtocolClient({ openingText, labels }: MailtoProtocolClie
           if (cancelled) return;
 
           if (delivered) {
-            void focusExistingClient();
+            postToServiceWorker({ type: "focus-existing-mailto-client" });
             returnToSourcePage();
             return;
           }

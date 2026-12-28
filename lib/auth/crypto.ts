@@ -10,14 +10,46 @@ import { ENVELOPE_MIN_LENGTH, openEnvelope, sealEnvelope, sessionKey } from '@/l
  * resolved the credential to at sign-in, also when it equals `username`, so
  * a restored context keys per-user data on it as the sign-in did (a token
  * login may claim a bare local part); absent in cookies written before it
- * was kept, and in sign-ins that resolved none. `remember`: whether the
+ * was kept, and in sign-ins that resolved none. `address`: the account's
+ * address as the mail server reported it at sign-in, for the organisation's
+ * domain rules (StoredLogin in lib/auth/policy-address.ts). `remember`: whether the
  * sign-in asked to be remembered (the cookie's 30 days); absent in cookies
  * written before it was kept, which count as not remembered wherever the
  * cookie is written again.
  */
 export type SessionCredentials =
-  | { serverUrl: string; username: string; password: string; token?: undefined; signedInAt?: number; accountName?: string; remember?: boolean }
-  | { serverUrl: string; username: string; token: string; password?: undefined; signedInAt?: number; accountName?: string; remember?: boolean };
+  | { serverUrl: string; username: string; password: string; token?: undefined; signedInAt?: number; accountName?: string; address?: string; remember?: boolean }
+  | { serverUrl: string; username: string; token: string; password?: undefined; signedInAt?: number; accountName?: string; address?: string; remember?: boolean };
+
+/**
+ * What a remembered session is, in its `p` field, as encryptPayload's
+ * payloads restate theirs. Synced settings are sealed with the same key and
+ * without associated data either (lib/settings-sync.ts), and a user picks
+ * what they hold, so each says which it is and neither is read as the other.
+ * The field sits in the plaintext, so instances of older versions on the same
+ * store, which don't know it, read both as before.
+ */
+const SESSION_PURPOSE = 'mail-session';
+
+/** The fields a remembered session holds, with the type of each. */
+const SESSION_FIELDS: Readonly<Record<string, string>> = {
+  v: 'number', serverUrl: 'string', username: 'string', password: 'string', token: 'string',
+  signedInAt: 'number', accountName: 'string', remember: 'boolean',
+};
+
+/**
+ * Whether an opened value is a remembered session. One sealed before
+ * sessions named their purpose counts when it holds a session's own fields
+ * and nothing else.
+ */
+export function isSessionPayload(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const { p, ...fields } = value as Record<string, unknown>;
+  if (fields.v !== 1 || !fields.serverUrl || !fields.username) return false;
+  if (p !== undefined) return p === SESSION_PURPOSE;
+  return (!!fields.password || !!fields.token)
+    && Object.entries(fields).every(([name, field]) => Object.hasOwn(SESSION_FIELDS, name) && typeof field === SESSION_FIELDS[name]);
+}
 
 /** The Authorization header remembered credentials sign in with. */
 export function sessionAuthHeader(credentials: SessionCredentials): string {
@@ -32,12 +64,13 @@ export function encryptSession(
   signedInAt: number = Date.now(),
   accountName?: string,
   remember?: boolean,
+  address?: string,
 ): string {
   const key = sessionKey();
   const credential = typeof secret === 'string' ? { password: secret } : { token: secret.token };
-  const account = accountName ? { accountName } : {};
+  const account = { ...(accountName ? { accountName } : {}), ...(address !== undefined ? { address } : {}) };
   const remembered = remember !== undefined ? { remember } : {};
-  const payload = JSON.stringify({ v: 1, serverUrl, username, ...credential, signedInAt, ...account, ...remembered });
+  const payload = JSON.stringify({ v: 1, serverUrl, username, ...credential, signedInAt, ...account, ...remembered, p: SESSION_PURPOSE });
   return sealEnvelope(key, payload).toString('base64');
 }
 
@@ -47,15 +80,16 @@ export function decryptSession(token: string): SessionCredentials | null {
     const data = Buffer.from(token, 'base64');
     if (data.length < ENVELOPE_MIN_LENGTH) return null;
 
-    const parsed = JSON.parse(openEnvelope(key, data));
-
-    if (parsed.v !== 1 || !parsed.serverUrl || !parsed.username) return null;
+    const opened: unknown = JSON.parse(openEnvelope(key, data));
+    if (!isSessionPayload(opened)) return null;
+    const parsed = opened as { serverUrl: string; username: string } & Record<string, unknown>;
     const signedInAt = typeof parsed.signedInAt === 'number' && Number.isFinite(parsed.signedInAt) && parsed.signedInAt > 0
       ? { signedInAt: parsed.signedInAt as number }
       : {};
-    const account = typeof parsed.accountName === 'string' && parsed.accountName
-      ? { accountName: parsed.accountName as string }
-      : {};
+    const account = {
+      ...(typeof parsed.accountName === 'string' && parsed.accountName ? { accountName: parsed.accountName } : {}),
+      ...(typeof parsed.address === 'string' ? { address: parsed.address } : {}),
+    };
     const remembered = typeof parsed.remember === 'boolean' ? { remember: parsed.remember as boolean } : {};
     if (typeof parsed.password === 'string' && parsed.password) {
       return { serverUrl: parsed.serverUrl, username: parsed.username, password: parsed.password, ...signedInAt, ...account, ...remembered };

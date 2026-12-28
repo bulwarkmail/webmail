@@ -208,10 +208,6 @@ describe('CalDAV component sets', () => {
       });
     });
 
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it('queries CalDAV components only once during getAllCalendars across all accounts', async () => {
       const calendars = await client.getAllCalendars();
       expect(calendars.length).toBe(3);
@@ -271,7 +267,10 @@ describe('CalDAV component sets', () => {
 
       const calendars = await client.getAllCalendars();
       expect(querySpy).toHaveBeenCalledWith('cal-dual');
-      expect(calendars.find((c) => c.id === 'cal-dual')?.isTasksOnly).toBe(true);
+      const dual = calendars.find((c) => c.id === 'cal-dual');
+      expect(dual?.isTasksOnly).toBe(true);
+      // Only tasks so far, but it takes events.
+      expect(dual?.refusesEvents).toBeUndefined();
     });
   });
 
@@ -306,14 +305,10 @@ describe('CalDAV component sets', () => {
       );
     });
 
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it("classifies the login's own empty list as task-only, and no other account's list of the same name", async () => {
       const calendars = await client.getAllCalendars();
       const byId = Object.fromEntries(calendars.map((c) => [c.originalId ?? c.id, c]));
-      expect(byId['cal-acct-primary']).toMatchObject({ isTasksOnly: true });
+      expect(byId['cal-acct-primary']).toMatchObject({ isTasksOnly: true, refusesEvents: true });
       expect(byId['cal-acct-shared-1']?.isTasksOnly).not.toBe(true);
     });
   });

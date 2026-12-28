@@ -7,20 +7,17 @@ import { AlertCircle, Loader2 } from "@/components/icons";
 import { apiFetch } from "@/lib/browser-navigation";
 import { serverHostLabel } from "@/lib/auth/mail-server-address";
 
-/** Asks this app's server which mail server an address belongs to. Null when nothing was found. */
+/** Asks this app's server which mail server an address belongs to. Null when nothing was found; throws when it couldn't be asked. */
 export async function requestServerDiscovery(email: string): Promise<string | null> {
-  try {
-    const res = await apiFetch("/api/auth/discover-server", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    if (!res.ok) return null;
-    const body = (await res.json().catch(() => null)) as { serverUrl?: unknown } | null;
-    return typeof body?.serverUrl === "string" && body.serverUrl ? body.serverUrl : null;
-  } catch {
-    return null;
-  }
+  const res = await apiFetch("/api/auth/discover-server", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (res.status === 429 || res.status >= 500) throw new Error(`Server lookup answered ${res.status}`);
+  if (!res.ok) return null;
+  const body = (await res.json().catch(() => null)) as { serverUrl?: unknown } | null;
+  return typeof body?.serverUrl === "string" && body.serverUrl ? body.serverUrl : null;
 }
 
 export type ServerLookup = "idle" | "looking" | "found" | "failed";

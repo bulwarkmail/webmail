@@ -6,22 +6,15 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string, perms: string[]): InstalledPlugin {
-  return {
-    id, name: id, version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-const ASSISTANT = plugin('assistant', ['calendar:respond', 'calendar:write']);
+const ASSISTANT = makePlugin('assistant', ['calendar:respond', 'calendar:write']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 
 const alice = { email: 'alice@example.org', name: 'Alice', roles: { owner: true } };
@@ -36,7 +29,6 @@ let client: IJMAPClient;
 const store = { rsvpEvent: vi.fn(async () => true), importEvents: vi.fn(async () => 1), deleteEvent: vi.fn(async () => true), createEvent: vi.fn(async () => ({ id: 'again' })) };
 
 beforeEach(() => {
-  clearUndoTokens();
   for (const fn of Object.values(store)) fn.mockClear();
   parsed = {
     uid: 'u1', title: 'Team offsite', start: '2026-11-20T09:00:00',
@@ -77,7 +69,9 @@ describe('api.calendar.respond', () => {
     // The user's own invitation, sent from their own address.
     vi.mocked(client.getEmail).mockResolvedValueOnce({ ...invitation, from: [{ email: 'bob@example.org', name: 'Bob' }] } as never);
     parsed.participants = { p1: { ...alice, email: 'bob@example.org' } } as never;
+    parsed.organizerCalendarAddress = 'mailto:bob@example.org';
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/organises/);
+    parsed.organizerCalendarAddress = 'mailto:alice@example.org';
     // From forged as the user's own address, for someone else's event, not verified.
     vi.mocked(client.getEmail).mockResolvedValueOnce({ ...invitation, from: [{ email: 'bob@example.org', name: 'Bob' }] } as never);
     parsed.participants = { p1: alice, p2: bob } as never;
@@ -95,6 +89,51 @@ describe('api.calendar.respond', () => {
     expect(store.rsvpEvent).not.toHaveBeenCalled();
   });
 
+  describe('an invitation that is newer than the event in the calendar', () => {
+    const PASSES = { authenticationResults: { dmarc: { result: 'pass', domain: 'example.org' } }, authenticationResultsOnReceipt: true };
+    const stored = (sequence: number) => ({ id: 'e1', uid: 'u1', sequence, participants: { p1: alice, p2: bob } });
+    const order: string[] = [];
+    // Calls are counted per plugin.
+    const other = makePlugin('other-assistant', ['calendar:respond']);
+    beforeEach(() => {
+      order.length = 0;
+      let taken = false;
+      Object.assign(client, {
+        hasCapability: () => true,
+        queryCalendarEvents: vi.fn(async () => [stored(taken ? 1 : 0)]),
+        takeOverInvitation: vi.fn(async (_blobId: string, options?: { onlyCheck?: boolean }) => {
+          if (options?.onlyCheck) return 'newer';
+          order.push('update');
+          taken = true;
+          return 'updated';
+        }),
+      });
+      store.rsvpEvent.mockImplementation(async () => { order.push('answer'); return true; });
+    });
+
+    it('is put into the calendar before it is answered', async () => {
+      vi.mocked(client.getEmail).mockResolvedValue({ ...invitation, ...PASSES } as never);
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).resolves.toMatchObject({ status: 'accepted' });
+      expect(order).toEqual(['update', 'answer']);
+    });
+
+    it('is left to the reader when nothing confirms the sender, and when the server gave no answer', async () => {
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/another version/);
+      vi.mocked(client.getEmail).mockResolvedValue({ ...invitation, ...PASSES } as never);
+      vi.mocked(client.takeOverInvitation).mockRejectedValue(new Error('Failed to fetch'));
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/did not say whether/);
+      expect(order).toEqual([]);
+    });
+  });
+
+  it('leaves a guest\'s answer to the user, and writes nothing', async () => {
+    const takeOver = vi.fn(async () => null);
+    Object.assign(client, { hasCapability: () => true, takeOverGuestAnswer: takeOver, takeOverInvitation: takeOver });
+    vi.mocked(client.fetchBlob).mockResolvedValue(new Blob(['BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nEND:VCALENDAR']));
+    await expect(call(makePlugin('third-assistant', ['calendar:respond']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/not an invitation that asks for an answer/);
+    for (const write of [takeOver, store.rsvpEvent, store.importEvents]) expect(write).not.toHaveBeenCalled();
+  });
+
   it('answers a message the list names with the account of the user', async () => {
     // Search results carry their account, the user's own one included.
     useEmailStore.setState({ emails: [{ id: 'inv', sourceClientAccountId: 'login1', sourceAccountId: 'acc1' }] } as never);
@@ -107,7 +146,7 @@ describe('api.calendar.respond', () => {
     useAuthStore.setState({ getClientForAccount: () => client } as never);
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/other accounts/);
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'delegated')).rejects.toThrow(/status must be/);
-    await expect(call(plugin('cal', ['calendar:write']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/lacks permission "calendar:respond"/);
+    await expect(call(makePlugin('cal', ['calendar:write']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/lacks permission "calendar:respond"/);
     expect(store.rsvpEvent).not.toHaveBeenCalled();
   });
 });
@@ -117,7 +156,7 @@ describe('api.calendar.deleteEvent and undoDelete', () => {
     vi.mocked(client.getCalendarEvent).mockResolvedValue({ id: 'e1', uid: 'u9', title: 'Dentist', start: '2026-11-03T10:00:00', calendarIds: { cal1: true }, utcStart: 'x' } as never);
     const { undoToken } = await call(ASSISTANT, 'calendar.deleteEvent', 'e1') as { undoToken: string };
     expect(store.deleteEvent).toHaveBeenCalledWith(client, 'e1', false);
-    await expect(call(plugin('other', ['calendar:write']), 'calendar.undoDelete', undoToken)).rejects.toThrow(/can't be undone/);
+    await expect(call(makePlugin('other', ['calendar:write']), 'calendar.undoDelete', undoToken)).rejects.toThrow(/can't be undone/);
     expect(await call(ASSISTANT, 'calendar.undoDelete', undoToken)).toEqual({ id: 'again' });
     expect(store.createEvent).toHaveBeenCalledWith(client, { uid: 'u9', title: 'Dentist', start: '2026-11-03T10:00:00', calendarIds: { cal1: true } }, false);
   });
@@ -135,11 +174,7 @@ describe('api.calendar.deleteEvent and undoDelete', () => {
 // read. A plugin's location goes out with its name, and an existing
 // location keeps its other members.
 
-const WRITER: InstalledPlugin = {
-  id: 'writer', name: 'writer', version: '1.0.0', author: 'test', description: '',
-  type: 'hook', permissions: ['calendar:write'], grantedPermissions: ['calendar:write'], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-};
+const WRITER = makePlugin('writer', ['calendar:write']);
 
 describe('api.calendar.updateEvent location', () => {
   const updateEvent = vi.fn(async () => true);

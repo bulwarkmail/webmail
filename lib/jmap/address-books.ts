@@ -17,15 +17,6 @@ import { CONTACTS_CAPABILITY } from "./core/protocol";
 export class AddressBookSteps {
   constructor(private readonly c: ClientHost) {}
 
-  supportsContactBlobMedia(accountId?: string): boolean {
-    const id = accountId || this.c.api.getContactsAccountId();
-    if (this.c.contactBlobMediaRejected.has(id)) return false;
-    const blob = this.c.api.getAccountCapability("urn:ietf:params:jmap:blob", id) as { supportedTypeNames?: unknown } | undefined;
-    return Array.isArray(blob?.supportedTypeNames) && blob.supportedTypeNames.includes("ContactCard");
-  }
-  rejectContactBlobMedia(accountId?: string): void {
-    this.c.contactBlobMediaRejected.add(accountId || this.c.api.getContactsAccountId());
-  }
   #getContactCapableAccountIds(): string[] {
     return this.c.capableAccountIds(CONTACTS_CAPABILITY, this.c.api.getContactsAccountId());
   }
@@ -53,43 +44,38 @@ export class AddressBookSteps {
     let failure: unknown;
     const allBooks: AddressBook[] = [];
     const primaryId = this.c.api.getContactsAccountId();
-    try {
-      const accountIds = this.#getContactCapableAccountIds();
+    const accountIds = this.#getContactCapableAccountIds();
 
-      for (const accountId of accountIds) {
-        const isPrimary = accountId === primaryId;
-        const account = this.c.accounts[accountId];
+    for (const accountId of accountIds) {
+      const isPrimary = accountId === primaryId;
+      const account = this.c.accounts[accountId];
 
-        try {
-          // A refusal fails this account; no answer at all lists nothing for it.
-          const result = await contacts.getAddressBooks(transport, accountId, {
-            onError: 'throw', message: "AddressBook/get failed", serverReason: true, jmap: true, ifUnanswered: null,
-          });
-          if (result) {
-            const books = ((result.list || []) as AddressBook[]).map((book) => ({
-              ...book,
-              id: isPrimary ? book.id : scopedId(accountId, book.id),
-              originalId: book.id,
-              accountId,
-              accountName: account?.name || (isPrimary ? this.c.username : accountId),
-              isShared: !isPrimary,
-            }));
-            allBooks.push(...books);
-          }
-        } catch (error) {
-          // A shared account whose shares hold no contacts: nothing there.
-          if (!isPrimary && deniesAccountAccess(error)) continue;
-          console.error(`Failed to fetch address books for account ${accountId}:`, error);
-          failed.push(accountId);
-          failure ??= error;
+      try {
+        // A refusal fails this account; no answer at all lists nothing for it.
+        const result = await contacts.getAddressBooks(transport, accountId, {
+          onError: 'throw', message: "AddressBook/get failed", serverReason: true, jmap: true, ifUnanswered: null,
+        });
+        if (result) {
+          const books = ((result.list || []) as AddressBook[]).map((book) => ({
+            ...book,
+            id: isPrimary ? book.id : scopedId(accountId, book.id),
+            originalId: book.id,
+            accountId,
+            accountName: account?.name || (isPrimary ? this.c.username : accountId),
+            isShared: !isPrimary,
+          }));
+          allBooks.push(...books);
         }
+      } catch (error) {
+        // A shared account whose shares hold no contacts: nothing there.
+        if (!isPrimary && deniesAccountAccess(error)) continue;
+        console.error(`Failed to fetch address books for account ${accountId}:`, error);
+        failed.push(accountId);
+        failure ??= error;
       }
-
-      if (failed.length === 0) return allBooks;
-    } catch (error) {
-      console.error('Failed to fetch all address books:', error);
-      return this.getAddressBooks();
     }
+
+    if (failed.length === 0) return allBooks;
     throw new PartialAccountsError(allBooks, failed, primaryId, failure);
   }
   async createAddressBook(name: string): Promise<AddressBook> {
@@ -184,41 +170,35 @@ export class AddressBookSteps {
     const transport = options?.background ? this.c.backgroundTransport : this.c.transport;
     const failed: string[] = [];
     let failure: unknown;
-    let allContacts: ContactCard[] = [];
+    const allContacts: ContactCard[] = [];
     const primaryId = this.c.api.getContactsAccountId();
-    try {
-      allContacts = [];
-      const accountIds = this.#getContactCapableAccountIds();
+    const accountIds = this.#getContactCapableAccountIds();
 
-      for (const accountId of accountIds) {
-        const isPrimary = accountId === primaryId;
-        const account = this.c.accounts[accountId];
+    for (const accountId of accountIds) {
+      const isPrimary = accountId === primaryId;
+      const account = this.c.accounts[accountId];
 
-        try {
-          const rawContacts = await this.#fetchPaginatedContacts(accountId, undefined, transport, options?.batch);
-          const contacts = rawContacts.map((contact) => ({
-            ...contact,
-            id: isPrimary ? contact.id : scopedId(accountId, contact.id),
-            originalId: contact.id,
-            addressBookIds: isPrimary ? contact.addressBookIds : (contact.addressBookIds ? scopedKeys(contact.addressBookIds, accountId) : contact.addressBookIds),
-            accountId,
-            accountName: account?.name || (isPrimary ? this.c.username : accountId),
-            isShared: !isPrimary,
-          }));
-          allContacts.push(...contacts);
-        } catch (error) {
-          if (!isPrimary && deniesAccountAccess(error)) continue;
-          console.error(`Failed to fetch contacts for account ${accountId}:`, error);
-          failed.push(accountId);
-          failure ??= error;
-        }
+      try {
+        const rawContacts = await this.#fetchPaginatedContacts(accountId, undefined, transport, options?.batch);
+        const contacts = rawContacts.map((contact) => ({
+          ...contact,
+          id: isPrimary ? contact.id : scopedId(accountId, contact.id),
+          originalId: contact.id,
+          addressBookIds: isPrimary ? contact.addressBookIds : (contact.addressBookIds ? scopedKeys(contact.addressBookIds, accountId) : contact.addressBookIds),
+          accountId,
+          accountName: account?.name || (isPrimary ? this.c.username : accountId),
+          isShared: !isPrimary,
+        }));
+        allContacts.push(...contacts);
+      } catch (error) {
+        if (!isPrimary && deniesAccountAccess(error)) continue;
+        console.error(`Failed to fetch contacts for account ${accountId}:`, error);
+        failed.push(accountId);
+        failure ??= error;
       }
-
-      if (failed.length === 0) return allContacts;
-    } catch (error) {
-      console.error('Failed to fetch all contacts:', error);
-      return this.getContacts();
     }
+
+    if (failed.length === 0) return allContacts;
     throw new PartialAccountsError(allContacts, failed, primaryId, failure);
   }
   async getContact(contactId: string, accountId?: string): Promise<ContactCard | null> {
@@ -242,17 +222,15 @@ export class AddressBookSteps {
       }
     }
 
-    const contactData = contactToWire(contact, 'create');
+    const card = {
+      ...contactToWire(contact, 'create'),
+      //  Stalwart stores the card without one if omitted (#644)
+      uid: contact.uid || `urn:uuid:${generateUUID()}`,
+      addressBookIds,
+    };
 
     const result = await contacts.setContactCards(this.c.transport, accountId, {
-      create: {
-        "new-contact": {
-          ...contactData,
-          //  Stalwart stores the card without one if omitted (#644)
-          uid: contact.uid || `urn:uuid:${generateUUID()}`,
-          addressBookIds,
-        }
-      }
+      create: { "new-contact": card },
     }, { onError: 'throw', message: "Failed to create contact" });
 
     if (result.notCreated?.["new-contact"]) {
@@ -262,8 +240,10 @@ export class AddressBookSteps {
 
     const createdId = result.created?.["new-contact"]?.id;
     if (createdId) {
-      const created = await this.getContact(createdId, accountId);
-      if (created) return created;
+      // The card exists from here on: when it can't be read back, the sent one
+      // stands in, or trying again would create it twice.
+      return await this.getContact(createdId, accountId)
+        ?? contactFromWire({ ...card, ...result.created?.["new-contact"], id: createdId } as unknown as ContactCard);
     }
     throw new Error("Failed to create contact");
   }
@@ -288,39 +268,34 @@ export class AddressBookSteps {
     }
   }
   async searchContacts(query: string): Promise<ContactCard[]> {
-    try {
-      const allResults: ContactCard[] = [];
-      const primaryId = this.c.api.getContactsAccountId();
-      const accountIds = this.#getContactCapableAccountIds();
+    const allResults: ContactCard[] = [];
+    const primaryId = this.c.api.getContactsAccountId();
+    const accountIds = this.#getContactCapableAccountIds();
 
-      for (const accountId of accountIds) {
-        const isPrimary = accountId === primaryId;
-        const account = this.c.accounts[accountId];
+    for (const accountId of accountIds) {
+      const isPrimary = accountId === primaryId;
+      const account = this.c.accounts[accountId];
 
-        try {
-          // Same text rules as mail search (see splitSearchText).
-          const rawContacts = await contacts.searchContactCards(this.c.transport, accountId, textFilter(query), 50);
-          if (rawContacts) {
-            const found = rawContacts.map((card) => contactFromWire(card as unknown as ContactCard)).map((contact) => ({
-              ...contact,
-              id: isPrimary ? contact.id : scopedId(accountId, contact.id),
-              originalId: contact.id,
-              accountId,
-              accountName: account?.name || (isPrimary ? this.c.username : accountId),
-              isShared: !isPrimary,
-            }));
-            allResults.push(...found);
-          }
-        } catch (error) {
-          if (!isPrimary && deniesAccountAccess(error)) continue;
-          console.error(`Failed to search contacts for account ${accountId}:`, error);
+      try {
+        // Same text rules as mail search (see splitSearchText).
+        const rawContacts = await contacts.searchContactCards(this.c.transport, accountId, textFilter(query), 50);
+        if (rawContacts) {
+          const found = rawContacts.map((card) => contactFromWire(card as unknown as ContactCard)).map((contact) => ({
+            ...contact,
+            id: isPrimary ? contact.id : scopedId(accountId, contact.id),
+            originalId: contact.id,
+            accountId,
+            accountName: account?.name || (isPrimary ? this.c.username : accountId),
+            isShared: !isPrimary,
+          }));
+          allResults.push(...found);
         }
+      } catch (error) {
+        if (!isPrimary && deniesAccountAccess(error)) continue;
+        console.error(`Failed to search contacts for account ${accountId}:`, error);
       }
-
-      return allResults;
-    } catch (error) {
-      console.error('Failed to search contacts:', error);
-      return [];
     }
+
+    return allResults;
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_POLICY, type SettingsPolicy } from '../types';
-import { ALL_DEVICE_LIMITS, strictestOfAllScopes } from '../server-device-policy';
+import { ALL_DEVICE_LIMITS } from '../organisation-policy';
+import { strictestOfAllScopes } from '../server-device-policy';
 import { sanitizeOrganisationPartial } from '../organisation-policy';
 
 // The offline caps are numbers in a section that used to hold only booleans.

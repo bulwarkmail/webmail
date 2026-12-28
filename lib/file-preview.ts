@@ -1,3 +1,6 @@
+import { fileExtension } from './file-name-rules';
+import { blobToDataUri } from '@/lib/data-uri';
+
 export type FilePreviewKind = 'image' | 'html' | 'eml' | 'text' | 'markdown' | 'pdf' | 'audio' | 'video' | 'unsupported';
 
 const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico']);
@@ -6,8 +9,10 @@ const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'ogv', 'mov', 'm4v', 'avi', 'mk
 const TEXT_EXTENSIONS = new Set([
   'txt', 'text', 'log', 'csv', 'json', 'xml', 'css', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx',
   'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'env', 'sql', 'graphql', 'html', 'htm',
-  'md', 'markdown',
+  'md', 'markdown', 'py', 'rb', 'java', 'c', 'cpp', 'h', 'hpp', 'go', 'rs', 'sh', 'bash', 'zsh',
+  'vue', 'svelte', 'astro', 'php', 'pl', 'swift', 'kt', 'scala', 'r', 'lua', 'vim',
 ]);
+const TEXT_NAMES = new Set(['dockerfile', 'makefile', 'readme', 'license', 'changelog']);
 const TEXT_MIME_TYPES = new Set([
   'application/json',
   'application/ld+json',
@@ -21,13 +26,13 @@ function normalizeMimeType(type?: string): string {
   return type?.split(';')[0]?.trim().toLowerCase() || '';
 }
 
-function getExtension(name?: string): string {
-  const parts = name?.toLowerCase().split('.') || [];
-  return parts.length > 1 ? parts.pop() || '' : '';
+/** Whether a file is text (source code included) by its name alone. */
+export function isTextFileName(name?: string): boolean {
+  return TEXT_EXTENSIONS.has(fileExtension(name)) || TEXT_NAMES.has(name?.toLowerCase() ?? '');
 }
 
 export function getFilePreviewKind(name?: string, type?: string): FilePreviewKind {
-  const ext = getExtension(name);
+  const ext = fileExtension(name);
   const mimeType = normalizeMimeType(type);
 
   if (mimeType.startsWith('image/') || IMAGE_EXTENSIONS.has(ext)) {
@@ -60,7 +65,7 @@ export function getFilePreviewKind(name?: string, type?: string): FilePreviewKin
     return 'markdown';
   }
 
-  if (mimeType.startsWith('text/') || TEXT_MIME_TYPES.has(mimeType) || TEXT_EXTENSIONS.has(ext)) {
+  if (mimeType.startsWith('text/') || TEXT_MIME_TYPES.has(mimeType) || isTextFileName(name)) {
     return 'text';
   }
 
@@ -153,6 +158,42 @@ const DOWNLOAD_EXTENSIONS: Readonly<Record<(typeof INLINE_SAFE_MIME_TYPES)[numbe
   'application/pdf': 'pdf',
   'text/plain': 'txt',
 };
+
+/**
+ * The same for the usual document, archive and data types, which are never
+ * shown from a blob: URL. Only for the name of a download: nothing here is
+ * a file a system runs or a browser opens as a page (no script, no HTML or
+ * SVG, no shortcut, no document type with macros).
+ */
+const DOCUMENT_EXTENSIONS: ReadonlyMap<string, string> = new Map<string, string>([
+  ['application/msword', 'doc'],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
+  ['application/vnd.ms-excel', 'xls'],
+  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'],
+  ['application/vnd.ms-powerpoint', 'ppt'],
+  ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx'],
+  ['application/vnd.oasis.opendocument.text', 'odt'],
+  ['application/vnd.oasis.opendocument.spreadsheet', 'ods'],
+  ['application/vnd.oasis.opendocument.presentation', 'odp'],
+  ['application/rtf', 'rtf'],
+  ['text/rtf', 'rtf'],
+  ['application/epub+zip', 'epub'],
+  ['application/zip', 'zip'],
+  ['application/x-zip-compressed', 'zip'],
+  ['application/gzip', 'gz'],
+  ['application/x-gzip', 'gz'],
+  ['application/x-7z-compressed', '7z'],
+  ['application/vnd.rar', 'rar'],
+  ['application/x-rar-compressed', 'rar'],
+  ['application/x-tar', 'tar'],
+  ['message/rfc822', 'eml'],
+  ['text/calendar', 'ics'],
+  ['text/vcard', 'vcf'],
+  ['text/x-vcard', 'vcf'],
+  ['text/csv', 'csv'],
+  ['text/markdown', 'md'],
+  ['application/json', 'json'],
+]);
 
 /**
  * The types a Blob may carry when it gets a blob: URL, keyed by every
@@ -274,7 +315,7 @@ function inlineSafeType(type?: string): string | undefined {
   return listed === TEXT_PLAIN ? `${TEXT_PLAIN};charset=${textCharset(type ?? '')}` : listed;
 }
 
-function isSvgType(type?: string): boolean {
+export function isSvgType(type?: string): boolean {
   const essence = mimeEssence(type);
   return essence === SVG_MIME_TYPE || essence === 'image/svg';
 }
@@ -306,7 +347,7 @@ const RENDERABLE_FOR_KIND: Partial<Record<FilePreviewKind, (mimeType: string) =>
 export function previewBlobType(name: string | undefined, declaredType?: string, blobType?: string): string {
   const declared = inlineSafeType(declaredType);
   const served = inlineSafeType(blobType);
-  const fromName = EXT_TO_MIME[getExtension(name)];
+  const fromName = EXT_TO_MIME[fileExtension(name)];
   const kind = getFilePreviewKind(name, normalizeMimeType(declaredType) || normalizeMimeType(blobType));
   // Documents are previewed from their text (sanitised, in a srcdoc frame),
   // never from a blob: URL. Should one still be minted for them, it must be
@@ -371,7 +412,7 @@ const NAME_EXTENSION = /\.[^.\s]+$/;
  * The name a download of a Blob typed `type` is saved under. A name with an
  * extension stays as it is, whatever the type. A name without one gets the
  * extension DOWNLOAD_EXTENSIONS holds for the type when the type names one
- * type on INLINE_SAFE_TYPES (trailing dots and spaces go first: "invoice."
+ * type on INLINE_SAFE_TYPES, or the one in DOCUMENT_EXTENSIONS (trailing dots and spaces go first: "invoice."
  * becomes "invoice.pdf"); any other type adds nothing, and so does a name
  * that is only dots and spaces.
  */
@@ -382,8 +423,9 @@ export function downloadNameForType(name: string, type?: string): string {
   const stem = name.slice(0, end);
   if (!stem || NAME_EXTENSION.test(stem)) return name;
   const listed = inlineSafeType(type);
-  if (listed === undefined) return name;
-  const extension: string | undefined = DOWNLOAD_EXTENSIONS[listed.split(';', 1)[0] as keyof typeof DOWNLOAD_EXTENSIONS];
+  const extension: string | undefined = listed === undefined
+    ? DOCUMENT_EXTENSIONS.get(mimeEssence(type) ?? '')
+    : DOWNLOAD_EXTENSIONS[listed.split(';', 1)[0] as keyof typeof DOWNLOAD_EXTENSIONS];
   return extension ? `${stem}.${extension}` : name;
 }
 
@@ -398,12 +440,7 @@ export function downloadNameForType(name: string, type?: string): string {
 export async function imageBlobUrl(blob: Blob, type?: string): Promise<string> {
   const declared = type || blob.type;
   if (isSvgType(declared)) {
-    return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob.slice(0, blob.size, SVG_MIME_TYPE));
-    });
+    return blobToDataUri(blob, SVG_MIME_TYPE);
   }
   const inert = inertBlobType(declared);
   return URL.createObjectURL(blob.type === inert ? blob : blob.slice(0, blob.size, inert));
@@ -416,11 +453,5 @@ export async function imageBlobUrl(blob: Blob, type?: string): Promise<string> {
  */
 export function imageDataUrl(blob: Blob, type?: string): Promise<string> {
   const declared = type || blob.type;
-  const inert = isSvgType(declared) ? SVG_MIME_TYPE : inertBlobType(declared);
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob.type === inert ? blob : blob.slice(0, blob.size, inert));
-  });
+  return blobToDataUri(blob, isSvgType(declared) ? SVG_MIME_TYPE : inertBlobType(declared));
 }

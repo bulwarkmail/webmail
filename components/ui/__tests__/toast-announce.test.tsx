@@ -1,14 +1,8 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastContainer } from '../toast';
 import { toast, toastAnnouncement, useToastStore } from '@/stores/toast-store';
 import { LIVE_REGION_IDS, resetAnnouncerForTests } from '@/lib/announce';
-
-function Toasts() {
-  const toasts = useToastStore((s) => s.toasts);
-  const removeToast = useToastStore((s) => s.removeToast);
-  return <ToastContainer toasts={toasts} onClose={removeToast} />;
-}
+import { Toasts } from '@/lib/__tests__/helpers/toasts';
 
 const region = (kind: 'polite' | 'assertive') => document.getElementById(LIVE_REGION_IDS[kind]);
 const container = () => document.querySelector('[data-toast-container]') as HTMLElement;

@@ -13,12 +13,22 @@ import { exportSharedData } from "./lib/shared-store/export";
 import { logger, isJsonLogFormat } from "./lib/logger";
 import { installBodyBudget } from "./lib/security/request-body-budget";
 import { errorMessage } from "./lib/error-message";
+import { unsafeNodeVersion } from "./lib/node-version";
+import { envFlag, reportEnvSwitches } from "@/lib/env-flag";
+import { CONFIG_ENV_MAP } from "./lib/admin/types";
 
 const pkg = JSON.parse(
   readFileSync(`${process.cwd()}/package.json`, "utf-8")
 );
 const current: string = pkg.version ?? "0.0.0";
 logger.info(`Bulwark Webmail v${current}`, { version: current });
+const unsafeNode = unsafeNodeVersion();
+if (unsafeNode) {
+  logger.error(
+    `Node.js ${unsafeNode} has a serious security hole (CVE-2026-143945): a request from outside can crash this server or run code on it. ` +
+    "Update Node.js to 26.15.1 or later, or use Node.js 24, and restart Bulwark.",
+  );
+}
 
 // Prometheus metrics, only with METRICS_TOKEN(_FILE): count every request
 // from the first one on. https://bulwarkmail.org/docs/deployment/monitoring#metrics
@@ -46,9 +56,11 @@ async function loadAdmin(): Promise<void> {
   await initAdminPassword();
 }
 
+reportEnvSwitches(Object.values(CONFIG_ENV_MAP).flatMap((m) => (m.type === "boolean" && m.envVar ? [m.envVar] : [])));
+
 // SHARED_STORE_EXPORT=1 with REDIS_URL: write the store back into the data
 // dirs (the way back to one instance), then exit instead of serving.
-const exportOnly = shared && process.env.SHARED_STORE_EXPORT === "1";
+const exportOnly = shared && envFlag("SHARED_STORE_EXPORT") === true;
 
 async function exportAndExit(): Promise<never> {
   const store = getStore();
@@ -111,6 +123,12 @@ Promise.resolve()
         logger.warn("Failed to generate a session secret", { error: errorMessage(err) });
       }
     }
+    // App passwords made for phones that never picked them up: the module
+    // knows how to delete them, and the ones a restart interrupted go on.
+    void import("./lib/auth/pair-grant")
+      .then(() => import("./lib/auth/pairing-store"))
+      .then(({ resumePairingCleanup }) => resumePairingCleanup())
+      .catch((err) => logger.warn("Could not pick up the clean-up of unused app passwords", { error: errorMessage(err) }));
     // If we're in bootstrap state (no JMAP_SERVER_URL env and no
     // setupComplete in config.json), generate/refresh the setup token and
     // print it to the logs so the operator can complete the web wizard

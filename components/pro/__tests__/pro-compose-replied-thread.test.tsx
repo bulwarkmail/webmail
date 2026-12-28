@@ -19,7 +19,6 @@ vi.mock('@/components/error', () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
   ComposerErrorFallback: () => null,
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 
 import { useSettingsStore } from '@/stores/settings-store';
 import { threadKeyFor } from '@/lib/thread-utils';

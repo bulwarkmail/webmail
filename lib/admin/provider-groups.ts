@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
+import { cookies } from 'next/headers';
 import { configManager } from '@/lib/admin/config-manager';
 import { claimValues } from '@/lib/admin/admin-groups';
 import { findServerByUrl, normalizeUrl, parseJmapServers } from '@/lib/admin/jmap-servers';
+import { isProviderToken } from '@/lib/oauth/provider-token';
 import { configuredServer } from '@/lib/oauth/sign-in-servers';
 import { fetchUserinfo } from '@/lib/oauth/userinfo';
 
@@ -37,19 +39,26 @@ function providerServerId(serverUrl: string): string | null {
   return findServerByUrl(parseJmapServers(configManager.get<unknown>('jmapServers', [])), serverUrl)?.id ?? null;
 }
 
+/** Whether the provider this login's server signs in at issued its token. Any other credential is never sent there. */
+export async function holdsProviderToken(creds: { slot: number; serverUrl: string; authHeader: string }): Promise<boolean> {
+  return isProviderToken(await cookies(), creds, providerServerId(creds.serverUrl));
+}
+
 /**
  * The groups `claim` names in the provider's userinfo answer for this
  * sign-in. An empty list: the provider answered without that claim. Null: it
- * gave no answer at all (the sign-in holds no provider token, the provider
- * has no userinfo endpoint, or it refused the token).
+ * gave no answer at all (the sign-in holds no token of the provider's, see
+ * holdsProviderToken, the provider has no userinfo endpoint, or it refused
+ * the token).
  *
  * Call it only for a credential the mail server accepted on a server the
  * admin configured: the token is sent to that server's provider.
  */
 export async function providerGroups(
-  creds: { serverUrl: string; authHeader: string },
+  creds: { slot: number; serverUrl: string; authHeader: string },
   claim: string,
 ): Promise<string[] | null> {
+  if (!(await holdsProviderToken(creds))) return null;
   // Keyed on the credential itself, never on a name the caller claims.
   const credHash = createHash('sha256').update(creds.authHeader).digest('base64url');
   const key = `${normalizeUrl(creds.serverUrl)}\0${credHash}\0${claim}`;

@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 export const FOLDABLE_GROUPS = [
   { id: "history", buttons: 4, separators: 2 },
   { id: "align", buttons: 3, separators: 1 },
+  { id: "font", buttons: 1, separators: 0 },
   { id: "headings", buttons: 2, separators: 1 },
   { id: "table", buttons: 1, separators: 0 },
   { id: "blocks", buttons: 2, separators: 0 },
@@ -30,13 +31,11 @@ const FIXED_TOOLBAR = { buttons: 10, separators: 3 };
  * How many of FOLDABLE_GROUPS go behind "More formatting" for one row of
  * `width` px. 0 for a toolbar that isn't laid out (hidden, or not measured).
  */
-export function formattingFoldCount(width: number, sizes: { button: number; gap: number; separator: number; directionButton?: boolean; extraButtons?: number }): number {
+export function formattingFoldCount(width: number, sizes: { button: number; gap: number; separator: number; directionButton?: boolean }): number {
   if (!(width > 0)) return 0;
   const span = (buttons: number, separators: number) => buttons * (sizes.button + sizes.gap) + separators * (sizes.separator + sizes.gap);
   const groups = FOLDABLE_GROUPS.map((group) => span(group.buttons + (group.id === "align" && sizes.directionButton ? 1 : 0), group.separators));
-  // Extra buttons (plugins') stay in the row, after a separator of their own.
-  const extra = sizes.extraButtons ? span(sizes.extraButtons, 1) : 0;
-  let needed = span(FIXED_TOOLBAR.buttons, FIXED_TOOLBAR.separators) + extra + groups.reduce((sum, group) => sum + group, 0);
+  let needed = span(FIXED_TOOLBAR.buttons, FIXED_TOOLBAR.separators) + groups.reduce((sum, group) => sum + group, 0);
   // All of it fits without the More button.
   if (needed - (sizes.button + sizes.gap) <= width + 1) return 0;
   for (let count = 1; count <= groups.length; count++) {
@@ -63,7 +62,7 @@ export function formattingFold(width: number, sizes: { button: number; gap: numb
   for (let extras = extraButtons - 1; extras >= 1; extras--) {
     if (own + span(extras, 1) <= width + 1) return { groups: 0, extras };
   }
-  return { groups: formattingFoldCount(width, { ...sizes, extraButtons: 0 }), extras: 0 };
+  return { groups: formattingFoldCount(width, sizes), extras: 0 };
 }
 
 /** The toolbar's inner width and the sizes of what is in it, in px. */

@@ -249,6 +249,7 @@ describe('settings store notifications', () => {
       {
         "notices": [
           [
+            "birthdayAddressBooks",
             "calendarVisibility",
             "customUnifiedFolders",
             "explicitSettings",
@@ -260,6 +261,7 @@ describe('settings store notifications', () => {
             "proofreadingPlugins",
             "sendDelaySeconds",
             "showSharedMailAccounts",
+            "tableColumns",
           ],
           [
             "showSharedMailAccounts",

@@ -11,31 +11,17 @@ import type { JmapResponse } from './core/protocol';
  * Two reasons:
  *  1. It states the actual intent of a post-send / undo-send move: the message
  *     should belong to *exactly* the given mailbox(es).
- *  2. It avoids per-id JSON-Pointer tokens entirely. Stalwart (observed on
- *     0.15.5) rejects an `Email/set` PatchObject whose pointer token is a
- *     purely-numeric string — e.g. `mailboxIds/0` for a mailbox whose JMAP id is
- *     "0" — with `invalidProperties: "Invalid patch value"` (it treats the digits
- *     as a JSON-Pointer array index even though `mailboxIds` is a JSON object;
- *     cf. RFC 6901 §4, and RFC 8620 §1.2's warning against interop-hostile ids).
- *     That silently stranded already-delivered mail in Drafts for accounts whose
- *     Drafts/Sent mailbox id happened to be all digits (a full member of `0`,
- *     `1`, … `9`, `10`, … was verified rejected; ids containing a letter work).
- *     Stalwart fixed the parsing in 0.16.5 (stalwartlabs/stalwart@175f34ea,
- *     jmap-tools 0.1.5), but earlier deployments remain in the wild — and not
- *     emitting interop-hostile pointer tokens is the safer shape regardless.
+ *  2. It avoids per-id JSON-Pointer tokens entirely: a server may take a
+ *     purely-numeric token (`mailboxIds/0`) for an array index and refuse the
+ *     patch (RFC 6901 §4; RFC 8620 §1.2 warns against such ids).
  *
  * This is a *replacement*: it drops any other mailbox membership the message
  * had, so callers must know the complete target set. Do NOT also place a
  * `mailboxIds/<id>` pointer key in the same PatchObject — a pointer whose prefix
  * is another key in the object is illegal (RFC 8620 §5.3).
  */
-export function mailboxIdsReplacement(
-  mailboxId: string,
-  ...moreMailboxIds: string[]
-): { mailboxIds: Record<string, true> } {
-  const mailboxIds: Record<string, true> = { [mailboxId]: true };
-  for (const id of moreMailboxIds) mailboxIds[id] = true;
-  return { mailboxIds };
+export function mailboxIdsReplacement(mailboxId: string): { mailboxIds: Record<string, true> } {
+  return { mailboxIds: { [mailboxId]: true } };
 }
 
 // A Mailbox/get without ids over maxObjectsInGet: Stalwart answers

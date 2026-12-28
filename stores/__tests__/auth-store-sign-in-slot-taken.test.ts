@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfig } from '@/lib/__tests__/fixtures/config';
 
 // A "sign in again" for account T on slot s, while another tab removes T and
@@ -6,28 +6,19 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // sign-in stops before its token exchange when the slot is no longer T's,
 // and when the slot changes hands after the exchange, it is cleared and B
 // signs in again.
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string) {}
-    // The test's token is the account's address.
-    static withBearer(serverUrl: string, token: string) { return new JMAPClient(serverUrl, token); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: `id-${this.username}`, email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return `acct-${this.username}`; }
+const server = vi.hoisted(() => ({ onConnect: null as ((renew: () => Promise<string | null>) => Promise<void>) | null }));
+vi.mock('@/lib/jmap/client', async () => {
+  const { TokenLoginClient } = await import('./helpers/login-client');
+  class Client extends TokenLoginClient {
+    renew: () => Promise<string | null> = async () => null;
+    static withBearer(serverUrl: string, token: string, _username?: string, renew?: () => Promise<string | null>) {
+      const client = new this(serverUrl, token);
+      if (renew) client.renew = renew;
+      return client;
+    }
+    async connect() { await server.onConnect?.(this.renew); }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -36,6 +27,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
 import { requireAccountSignIn } from '@/stores/auth/account-eviction';
+import { waitForCredentialCleanup } from '@/stores/auth/slot-credentials';
 import { useIdentityStore } from '@/stores/identity-store';
 
 const SERVER = 'https://mail.example.com';
@@ -51,6 +43,7 @@ beforeEach(() => {
   requests = [];
   holdDeletes = null;
   onContextRequest = null;
+  server.onConnect = null;
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null });
   useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null, error: null });
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
@@ -163,4 +156,64 @@ it('signs out the account on screen whose slot this sign-in wrote to, shows the 
   expect(auth.isAuthenticated).toBe(true);
   expect(auth.client).toBe(auth.getClientForAccount(cId));
   expect(useIdentityStore.getState().identities.map((identity) => identity.email)).not.toContain(T);
+});
+
+const ADD_ACCOUNT = {
+  OAuth: () => useAuthStore.getState().loginWithOAuth(SERVER, 'fake-code', 'fake-verifier', `${SERVER}/callback`),
+  'server-side SSO': () => useAuthStore.getState().loginWithServerSso('fake-code', 'fake-state'),
+};
+
+it.each(Object.entries(ADD_ACCOUNT))('fails an account added through %s whose token the server refuses, and renews nobody else\'s', async (_kind, signIn) => {
+  const activeId = addAccount(B);
+  useAccountStore.setState({ activeAccountId: activeId });
+  useAuthStore.setState({ isAuthenticated: true, activeAccountId: activeId });
+  server.onConnect = async (renew) => {
+    if (await renew() === null) throw new Error('Invalid username or password');
+  };
+
+  expect(await signIn()).toBe(false);
+
+  expect(requests.filter((request) => request.startsWith('PUT /api/auth/token'))).toEqual([]);
+  expect(useAuthStore.getState().activeAccountId).toBe(activeId);
+  expect(useAccountStore.getState().accounts.map((account) => account.id)).toEqual([activeId]);
+});
+
+it('renews nothing for an account that isn\'t in the list yet', async () => {
+  addAccount(B);
+  expect(await useAuthStore.getState().refreshAccessToken({ accountId: 'new@example.com@mail.example.com' })).toBeNull();
+  expect(requests.filter((request) => request.startsWith('PUT /api/auth/token'))).toEqual([]);
+});
+
+describe('an account signed in with its password that signs in again through the provider, without a target', () => {
+  const again = {
+    OAuth: () => useAuthStore.getState().loginWithOAuth(SERVER, 'fake-code', 'fake-verifier', `${SERVER}/callback`),
+    'server-side SSO': () => useAuthStore.getState().loginWithServerSso('fake-code', 'fake-state'),
+  };
+  const deletes = () => requests.filter((request) => request.startsWith('DELETE'));
+
+  it.each(Object.entries(again))('leaves nothing in its earlier slot: %s', async (_name, signIn) => {
+    expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    requests = [];
+
+    expect(await signIn()).toBe(true);
+
+    expect(useAccountStore.getState().accounts).toMatchObject([{ username: T, cookieSlot: 1 }]);
+    // The provider may count the earlier tokens and the new ones as one session: they are not revoked there.
+    await vi.waitFor(() => expect(deletes().sort()).toEqual(['DELETE /api/auth/session?slot=0', 'DELETE /api/auth/token?slot=0&revoke=false']));
+  });
+
+  it('leaves its earlier slot alone when another tab gave it to another account', async () => {
+    expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    const stored = JSON.parse(localStorage.getItem('account-registry')!);
+    stored.state.accounts = [{ ...stored.state.accounts[0], id: `${B}@mail.example.com`, username: B, email: B }];
+    localStorage.setItem('account-registry', JSON.stringify(stored));
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id: `${B}@mail.example.com`, cookieSlot: 0, authMode: 'basic' }]));
+    requests = [];
+
+    expect(await again['server-side SSO']()).toBe(true);
+
+    expect(useAccountStore.getState().accounts).toMatchObject([{ username: T, cookieSlot: 1 }]);
+    await waitForCredentialCleanup(0);
+    expect(deletes()).toEqual([]);
+  });
 });

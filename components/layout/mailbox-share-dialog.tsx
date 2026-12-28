@@ -30,12 +30,11 @@ export function MailboxShareDialog({ client, mailbox, onClose }: MailboxShareDia
   // the owner's (un-namespaced) mailbox id.
   const accountId = mailbox.isShared ? mailbox.accountId : undefined;
   const jmapMailboxId = mailbox.originalId || mailbox.id;
+  // Whoever reads a team's Inbox reads its notes: their folder, which no list
+  // shows, gets every change of the Inbox's sharing along with it.
+  const isTeamInbox = mailbox.role === "inbox" && accountId !== undefined;
 
   const load = useCallback(async () => {
-    if (!client.getMailboxShareWith) {
-      setShareWith(null);
-      return;
-    }
     try {
       setShareWith(await client.getMailboxShareWith(jmapMailboxId, accountId));
     } catch (err) {
@@ -80,7 +79,10 @@ export function MailboxShareDialog({ client, mailbox, onClose }: MailboxShareDia
       ownAccountId={mailbox.accountId || client.getAccountId()}
       onShare={async (principalId, rights) => {
         if (!client.setMailboxShare) return;
-        await client.setMailboxShare(jmapMailboxId, principalId, rights as MailboxRights | null, accountId);
+        await client.setMailboxShare(
+          jmapMailboxId, principalId, rights as MailboxRights | null, accountId,
+          isTeamInbox ? client.hiddenMailboxIds(accountId) : [],
+        );
         await load();
       }}
       onClose={onClose}

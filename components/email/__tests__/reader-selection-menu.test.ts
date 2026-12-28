@@ -1,18 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uiHooks } from '@/lib/plugin-hooks';
 import { bodyMenuPoint, selectedTextIn, watchBodySelection, watchElementSelection } from '../reader-selection-menu';
+import { bodyFrame } from './helpers/body-frame';
 
 // Selected text inside a message body, for plugins. An HTML body is a
 // sandboxed iframe: its selection never reaches the page's selectionchange,
 // so the body document itself is watched.
-
-function bodyFrame(html: string) {
-  const iframe = document.createElement('iframe');
-  document.body.appendChild(iframe);
-  const doc = iframe.contentDocument!;
-  doc.body.innerHTML = html;
-  return { iframe, doc };
-}
 
 function selectAll(doc: Document, el: Element) {
   const range = doc.createRange();

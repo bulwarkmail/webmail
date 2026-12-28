@@ -19,7 +19,8 @@ import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
-import { warningNoteClass } from '@/components/admin/config-items';
+import { blockInputClass, labelClass, warningNoteClass } from '@/components/admin/config-items';
+import { moveItem } from '@/lib/move-item';
 
 type Labels = OrganisationPolicy['labels'];
 const KEYS = ['list', 'defaultId', 'required', 'extraHeader'] as const;
@@ -27,10 +28,6 @@ const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/classificatio
 /** Same cap as the sanitiser. */
 const MAX_LABELS = 50;
 
-const inputClass =
-  'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
-  'placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring';
-const labelClass = 'mb-1 block text-xs font-medium text-foreground';
 /** Header names, as written into the mail. */
 const MARKING_HEADER = 'SIO-Label';
 const SENSITIVITY_HEADER = 'Sensitivity';
@@ -99,7 +96,7 @@ function LabelEditor({ label, index, count, extraHeader, onChange, onMove, onRem
         <div className="grid grid-cols-1 gap-3 border-t border-border p-3 sm:grid-cols-2">
           <div>
             <label htmlFor={`${id}-name`} className={labelClass}>{t('name')}</label>
-            <input id={`${id}-name`} data-testid="org-label-name" className={inputClass} value={label.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
+            <input id={`${id}-name`} data-testid="org-label-name" className={blockInputClass} value={label.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
           </div>
           <div>
             <label htmlFor={`${id}-color`} className={labelClass}>{t('color')}</label>
@@ -110,23 +107,23 @@ function LabelEditor({ label, index, count, extraHeader, onChange, onMove, onRem
           </div>
           <div className="sm:col-span-2">
             <label htmlFor={`${id}-description`} className={labelClass}>{t('description_field')}</label>
-            <input id={`${id}-description`} className={inputClass} value={label.description} maxLength={1000} placeholder={t('description_placeholder')} onChange={(e) => set({ description: e.target.value })} />
+            <input id={`${id}-description`} className={blockInputClass} value={label.description} maxLength={1000} placeholder={t('description_placeholder')} onChange={(e) => set({ description: e.target.value })} />
           </div>
           <div>
             <label htmlFor={`${id}-marking`} className={labelClass}>{t('marking', { header: MARKING_HEADER })}</label>
-            <input id={`${id}-marking`} data-testid="org-label-marking" className={inputClass} value={label.marking} maxLength={200} placeholder={label.name.toUpperCase() || t('marking_placeholder')} onChange={(e) => set({ marking: e.target.value.replace(/["\\]/g, '') })} />
+            <input id={`${id}-marking`} data-testid="org-label-marking" className={blockInputClass} value={label.marking} maxLength={200} placeholder={label.name.toUpperCase() || t('marking_placeholder')} onChange={(e) => set({ marking: e.target.value.replace(/["\\]/g, '') })} />
             <p className="mt-1 text-xs text-muted-foreground">{t('marking_hint')}</p>
           </div>
           <div>
             <label htmlFor={`${id}-sensitivity`} className={labelClass}>{t('sensitivity', { header: SENSITIVITY_HEADER })}</label>
-            <select id={`${id}-sensitivity`} data-testid="org-label-sensitivity" className={inputClass} value={label.sensitivity} onChange={(e) => set({ sensitivity: e.target.value as LabelSensitivity })}>
+            <select id={`${id}-sensitivity`} data-testid="org-label-sensitivity" className={blockInputClass} value={label.sensitivity} onChange={(e) => set({ sensitivity: e.target.value as LabelSensitivity })}>
               {LABEL_SENSITIVITIES.map((value) => <option key={value} value={value}>{sensitivityName(value)}</option>)}
             </select>
             <p className="mt-1 text-xs text-muted-foreground">{t('sensitivity_hint')}</p>
           </div>
           <div>
             <label htmlFor={`${id}-prefix`} className={labelClass}>{t('prefix')}</label>
-            <input id={`${id}-prefix`} data-testid="org-label-prefix" className={inputClass} value={label.subjectPrefix} maxLength={60} placeholder={t('prefix_placeholder')} onChange={(e) => set({ subjectPrefix: e.target.value })} />
+            <input id={`${id}-prefix`} data-testid="org-label-prefix" className={blockInputClass} value={label.subjectPrefix} maxLength={60} placeholder={t('prefix_placeholder')} onChange={(e) => set({ subjectPrefix: e.target.value })} />
             <p className="mt-1 text-xs text-muted-foreground">{t('prefix_hint')}</p>
           </div>
           <SettingItem label={t('encryption')} description={t('encryption_hint')}>
@@ -135,7 +132,7 @@ function LabelEditor({ label, index, count, extraHeader, onChange, onMove, onRem
           {extraHeader && (
             <div>
               <label htmlFor={`${id}-extra`} className={labelClass}>{t('extra_value', { header: extraHeader })}</label>
-              <input id={`${id}-extra`} data-testid="org-label-extra" className={inputClass} value={label.extraHeaderValue} maxLength={500} onChange={(e) => set({ extraHeaderValue: e.target.value })} />
+              <input id={`${id}-extra`} data-testid="org-label-extra" className={blockInputClass} value={label.extraHeaderValue} maxLength={500} onChange={(e) => set({ extraHeaderValue: e.target.value })} />
             </div>
           )}
         </div>
@@ -190,12 +187,7 @@ export function LabelsSection({ draft }: { draft: OrgPolicyDraft }) {
   const add = () => setList([...list, { id: generateUUID().slice(0, 12), name: '', color: '#6b7280', description: '', marking: '', sensitivity: '', subjectPrefix: '', extraHeaderValue: '' }]);
   const change = (index: number, label: ClassificationLabel) => setList(list.map((l, i) => (i === index ? label : l)));
   const remove = (index: number) => setList(list.filter((_, i) => i !== index));
-  const move = (index: number, delta: -1 | 1) => {
-    const next = [...list];
-    const [item] = next.splice(index, 1);
-    next.splice(index + delta, 0, item);
-    setList(next);
-  };
+  const move = (index: number, delta: -1 | 1) => setList(moveItem(list, index, index + delta));
   const applyPreset = (presetId: string) => {
     const preset = LABEL_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
@@ -322,7 +314,7 @@ export function LabelsSection({ draft }: { draft: OrgPolicyDraft }) {
                     onChange={(e) => onHeader(e.target.value)}
                     aria-invalid={headerInvalid || undefined}
                     data-testid="org-labels-extra-header"
-                    className={cn(inputClass, 'sm:w-56', headerInvalid && 'border-red-500')}
+                    className={cn(blockInputClass, 'sm:w-56', headerInvalid && 'border-red-500')}
                   />
                   {headerInvalid && (
                     <p className="text-xs text-red-600 dark:text-red-400" role="alert">

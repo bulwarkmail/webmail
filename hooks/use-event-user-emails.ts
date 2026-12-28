@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { useAccountStore } from "@/stores/account-store";
-import { collectUserCalendarAddresses } from "@/lib/calendar-participants";
+import { uniqueAddresses } from "@/lib/rfc5322-mailbox";
 
 /**
  * The user's addresses for one event. With several logins in the calendar
@@ -20,7 +20,7 @@ export function eventUserEmails(
   if (!owner || owner === activeLocalAccountId) return activeEmails;
   const account = accounts.find((a) => a.id === owner);
   if (!account) return activeEmails;
-  const own = collectUserCalendarAddresses([account.email, account.username?.includes("@") ? account.username : null]);
+  const own = uniqueAddresses([account.email, account.username?.includes("@") ? account.username : null]);
   return own.length > 0 ? own : activeEmails;
 }
 

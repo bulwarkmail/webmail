@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { addYears, format } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { DateField } from "@/components/ui/date-field";
 import type { CalendarRecurrenceRule } from "@/lib/jmap/types";
 import { createRecurrenceRule } from "@/lib/recurrence-rule";
@@ -245,15 +245,10 @@ export function RecurrenceEditor({ rule, eventStart, onSave, onCancel }: Recurre
     <div className="mt-2 rounded-md border border-border bg-muted/20 p-3 space-y-3">
       <div className="flex items-center gap-2 text-sm">
         <span className="shrink-0">{t("recurrence.editor_every")}</span>
-        <Input
-          type="number"
+        <NumberInput
           min={1}
-          max={999}
           value={interval}
-          onChange={(e) => {
-            const n = parseInt(e.target.value, 10);
-            setIntervalValue(Number.isFinite(n) ? Math.max(1, n) : 1);
-          }}
+          onChange={setIntervalValue}
           className="w-16 shrink-0"
           aria-label={t("recurrence.editor_every")}
         />
@@ -318,15 +313,11 @@ export function RecurrenceEditor({ rule, eventStart, onSave, onCancel }: Recurre
             <option value="nth">{capitalize(t("recurrence.editor_on_the"))}</option>
           </select>
           {monthlyMode === "day" ? (
-            <Input
-              type="number"
+            <NumberInput
               min={1}
               max={31}
               value={monthDay}
-              onChange={(e) => {
-                const n = parseInt(e.target.value, 10);
-                setMonthDay(Number.isFinite(n) ? Math.min(31, Math.max(1, n)) : 1);
-              }}
+              onChange={setMonthDay}
               className="w-16 shrink-0"
               aria-label={t("recurrence.editor_on_day")}
             />
@@ -380,15 +371,10 @@ export function RecurrenceEditor({ rule, eventStart, onSave, onCancel }: Recurre
         )}
         {endsMode === "after" && (
           <>
-            <Input
-              type="number"
+            <NumberInput
               min={1}
-              max={999}
               value={count}
-              onChange={(e) => {
-                const n = parseInt(e.target.value, 10);
-                setCount(Number.isFinite(n) ? Math.max(1, n) : 1);
-              }}
+              onChange={setCount}
               className="w-16 shrink-0"
               aria-label={t("recurrence.editor_ends_after")}
             />

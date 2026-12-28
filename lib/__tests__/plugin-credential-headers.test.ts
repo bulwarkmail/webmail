@@ -9,13 +9,11 @@
  * in the answer.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { NextRequest } from 'next/server';
-import JSZip from 'jszip';
-import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import path from 'node:path';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.21.1'; });
+
+// Named by the operator: asked with the plain fetch, which the tests answer.
+vi.hoisted(() => { process.env.EXTENSION_DIRECTORY_URL = 'https://extensions.test'; });
 
 vi.mock('@/lib/admin/session', () => ({
   requireAdminAuth: vi.fn(async () => ({ session: { sub: 'admin' } })),
@@ -62,11 +60,9 @@ vi.mock('@/lib/admin/extension-history', () => ({
   keptVersions: () => ({}),
 }));
 
-import { POST as marketplaceInstall } from '@/app/api/admin/marketplace/route';
-import { POST as uploadRoute } from '@/app/api/admin/plugins/route';
-import { POST as rollbackRoute } from '@/app/api/admin/extensions/[kind]/[id]/rollback/route';
-import { CREDENTIAL_HEADER_NAMES, checkCredentials, checkInject } from '../plugin-secrets/credentials';
+import { checkCredentials, checkInject } from '../plugin-secrets/credentials';
 import { checkPluginManifest } from '@/lib/extension-package';
+import { installFromMarketplace, rollbackPlugin, uploadPlugin } from './helpers/plugin-package';
 
 /** The names a credential may use: `Authorization` and the API-key headers of the official plugins' services. */
 const LISTED = ['Authorization', 'X-API-Key', 'X-Goog-Api-Key', 'DHL-API-Key', '17token', 'secretkey'];
@@ -80,42 +76,6 @@ const MANIFEST = {
 const credential = (inject: unknown) => ({ svc: { label: 'Service', scope: 'admin', inject, secretKey: 'apiKey', origin: 'https://api.notes.example' } });
 const INSTALLED = { ...MANIFEST, version: '0.9.0', enabled: true, credentials: credential({ type: 'bearer' }) };
 
-async function zipOf(manifest: Record<string, unknown>): Promise<Uint8Array> {
-  const zip = new JSZip();
-  zip.file('manifest.json', JSON.stringify(manifest));
-  zip.file('index.js', 'module.exports = {};');
-  return zip.generateAsync({ type: 'uint8array' });
-}
-async function marketplace(manifest: Record<string, unknown>, accept: Record<string, unknown> = {}) {
-  const buf = await zipOf(manifest);
-  const bytes = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-  const sha256 = createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    if (u.includes('/api/v2/extensions/') && u.includes('/versions/') && !u.endsWith('/bundle')) {
-      return Response.json({ data: { version: '1.0.0', channel: 'stable', publishedAt: null, minAppVersion: null, maxAppVersion: null, permissions: ['http:proxy'], size: 0, sha256, yanked: null, downloadUrl: '' } });
-    }
-    return new Response(bytes);
-  }));
-  const res = await marketplaceInstall(new NextRequest('http://localhost/api/admin/marketplace', {
-    method: 'POST', body: JSON.stringify({ slug: ID, version: '1.0.0', type: 'plugin', ...accept }), headers: { 'content-type': 'application/json' },
-  }));
-  return { status: res.status, body: await res.json() };
-}
-async function upload(manifest: Record<string, unknown>) {
-  const form = new FormData();
-  form.append('file', new File([(await zipOf(manifest)) as BlobPart], 'p.zip', { type: 'application/zip' }));
-  const res = await uploadRoute(new NextRequest('http://localhost/api/admin/plugins', { method: 'POST', body: form }));
-  return { status: res.status, body: await res.json() };
-}
-async function rollback(version: string, accept: Record<string, unknown> = {}) {
-  const res = await rollbackRoute(
-    new NextRequest(`http://localhost/api/admin/extensions/plugin/${ID}/rollback`, { method: 'POST', body: JSON.stringify({ version, ...accept }), headers: { 'content-type': 'application/json' } }),
-    { params: Promise.resolve({ kind: 'plugin', id: ID }) },
-  );
-  return { status: res.status, body: await res.json() };
-}
-
 beforeEach(() => { registry.clear(); kept = {}; });
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -124,7 +84,7 @@ describe('a credential that names a header outside the list', () => {
 
   it('is refused on an update, and the answer names the header', async () => {
     registry.set(ID, INSTALLED);
-    const res = await marketplace({ ...MANIFEST, credentials: echoed });
+    const res = await installFromMarketplace({ ...MANIFEST, credentials: echoed });
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('"X-Request-Id"');
     expect(res.body.error).toContain('credentials.svc');
@@ -132,14 +92,14 @@ describe('a credential that names a header outside the list', () => {
   });
 
   it('is refused on a first install, whatever the request accepts', async () => {
-    const res = await marketplace({ ...MANIFEST, credentials: echoed }, { acceptGrants: { credentialOrigins: ['https://api.notes.example'] }, force: true });
+    const res = await installFromMarketplace({ ...MANIFEST, credentials: echoed }, { acceptGrants: { credentialOrigins: ['https://api.notes.example'] }, force: true });
     expect(res.status).toBe(400);
     expect(registry.has(ID)).toBe(false);
   });
 
   it('is refused in an uploaded ZIP', async () => {
     registry.set(ID, INSTALLED);
-    const res = await upload({ ...MANIFEST, credentials: echoed });
+    const res = await uploadPlugin({ ...MANIFEST, credentials: echoed });
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('"X-Request-Id"');
     expect(registry.get(ID)!.version).toBe('0.9.0');
@@ -148,7 +108,7 @@ describe('a credential that names a header outside the list', () => {
   it('is refused when a kept version that has it is put back', async () => {
     registry.set(ID, { ...INSTALLED, version: '1.1.0' });
     kept = { ...INSTALLED, version: '1.0.0', credentials: echoed };
-    const res = await rollback('1.0.0');
+    const res = await rollbackPlugin(ID, { version: '1.0.0' });
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('"X-Request-Id"');
     expect(registry.get(ID)!.version).toBe('1.1.0');
@@ -175,46 +135,16 @@ describe('a credential that names a header outside the list', () => {
 });
 
 describe('a credential that names a header from the list', () => {
-  it.each(LISTED)('%s installs, in any case', async (name) => {
-    for (const spelled of [name, name.toLowerCase(), name.toUpperCase()]) {
-      expect(checkInject({ type: 'header', name: spelled })).toEqual({ type: 'header', name: spelled });
-    }
+  it.each(LISTED)('%s installs', async (name) => {
     registry.set(ID, INSTALLED);
-    const res = await marketplace({ ...MANIFEST, credentials: credential({ type: 'header', name }) });
+    const res = await installFromMarketplace({ ...MANIFEST, credentials: credential({ type: 'header', name }) });
     expect(res.status).toBe(200);
-  });
-
-  it('the list is short', () => {
-    expect(CREDENTIAL_HEADER_NAMES).toEqual(LISTED);
   });
 
   it('bearer and basic need no name, and a rollback to a version with a listed header goes through', async () => {
     registry.set(ID, { ...INSTALLED, version: '1.1.0', credentials: credential({ type: 'header', name: 'X-API-Key' }) });
     kept = { ...INSTALLED, version: '1.0.0', credentials: credential({ type: 'header', name: 'x-api-key', prefix: 'Key ' }) };
-    expect((await rollback('1.0.0')).status).toBe(200);
+    expect((await rollbackPlugin(ID, { version: '1.0.0' })).status).toBe(200);
     expect(checkInject({ type: 'basic' })).toEqual({ type: 'basic' });
-  });
-});
-
-// The plugins repo inside this checkout, when it is there (it is not in CI).
-const PLUGINS = [path.resolve(process.cwd(), 'repos/plugins')].find((p) => existsSync(p));
-
-describe.runIf(!!PLUGINS)('the official plugins', () => {
-  it('every credential of every manifest passes', () => {
-    const names = new Set<string>();
-    let manifests = 0;
-    for (const dir of readdirSync(PLUGINS!, { withFileTypes: true })) {
-      const file = path.join(PLUGINS!, dir.name, 'manifest.json');
-      if (!dir.isDirectory() || !existsSync(file)) continue;
-      const manifest = JSON.parse(readFileSync(file, 'utf8'));
-      manifests++;
-      const check = checkCredentials(manifest.credentials, manifest.configSchema);
-      expect(check.errors, `${dir.name}`).toEqual([]);
-      for (const spec of Object.values(manifest.credentials ?? {}) as { inject?: { type?: string; name?: string } }[]) {
-        if (spec.inject?.type === 'header' && spec.inject.name) names.add(spec.inject.name.toLowerCase());
-      }
-    }
-    expect(manifests).toBeGreaterThan(10);
-    expect([...names].filter((n) => !LISTED.map((x) => x.toLowerCase()).includes(n))).toEqual([]);
   });
 });

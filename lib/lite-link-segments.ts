@@ -1,6 +1,8 @@
 import { locales } from '@/i18n/routing';
+import { decodeSegment } from '@/lib/decode-segment';
 import { LITE_PENDING_PATH_KEY } from '@/lib/lite';
 import type { AppSurface } from '@/lib/deep-links';
+import { readText, writeText } from '@/lib/browser-storage';
 
 /**
  * Deep-link segments for the static Lite build.
@@ -13,8 +15,9 @@ import type { AppSurface } from '@/lib/deep-links';
  *
  * Hosts without rewrite rules (GitHub Pages) answer such a URL with 404.html.
  * The not-found page parks the requested path in sessionStorage and jumps to
- * the surface root; `takePendingLitePath` hands it over once so the surface
- * still opens the linked item and restores the URL.
+ * the surface root; `peekPendingLitePath` hands it over, so the surface still
+ * opens the linked item and restores the URL, and `clearPendingLitePath`
+ * removes it.
  */
 
 const SURFACES: readonly AppSurface[] = ['mail', 'calendar', 'tasks', 'contacts', 'files', 'settings'];
@@ -24,14 +27,6 @@ function stripPrefix(pathname: string, prefix: string): string {
     return pathname.slice(prefix.length) || '/';
   }
   return pathname;
-}
-
-function decodeOnce(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
 }
 
 /** Splits a browser pathname into locale, surface and the remaining segments. */
@@ -49,7 +44,7 @@ export function parseLitePath(
   const head = parts[0];
   if (!head) return { locale, surface: 'mail', segments: [] };
   if ((SURFACES as readonly string[]).includes(head)) {
-    return { locale, surface: head as AppSurface, segments: parts.slice(1).map(decodeOnce) };
+    return { locale, surface: head as AppSurface, segments: parts.slice(1).map(decodeSegment) };
   }
   return { locale, surface: null, segments: [] };
 }
@@ -89,31 +84,11 @@ export function stashPendingLitePath(pathWithSearch: string): boolean {
  * must survive until `clearPendingLitePath` runs from a committed effect.
  */
 export function peekPendingLitePath(surface: AppSurface, prefix = ''): string | null {
-  try {
-    const pending = sessionStorage.getItem(LITE_PENDING_PATH_KEY);
-    if (!pending) return null;
-    const parsed = parseLitePath(pending, prefix);
-    return parsed.surface === surface ? pending : null;
-  } catch {
-    return null;
-  }
+  const pending = readText(LITE_PENDING_PATH_KEY, 'session');
+  return pending && parseLitePath(pending, prefix).surface === surface ? pending : null;
 }
 
 /** Removes the parked deep link once the surface has committed to it. */
 export function clearPendingLitePath(): void {
-  try {
-    sessionStorage.removeItem(LITE_PENDING_PATH_KEY);
-  } catch {
-    // ignore
-  }
-}
-
-/**
- * Consumes a parked deep link if it belongs to `surface` (peek + clear in one
- * step, for callers that run outside a React render).
- */
-export function takePendingLitePath(surface: AppSurface, prefix = ''): string | null {
-  const pending = peekPendingLitePath(surface, prefix);
-  if (pending) clearPendingLitePath();
-  return pending;
+  writeText(LITE_PENDING_PATH_KEY, null, 'session');
 }

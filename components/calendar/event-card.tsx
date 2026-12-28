@@ -1,5 +1,6 @@
 "use client";
 
+import { activeLogin, markDrag } from "@/lib/drag-origin";
 import { durationMinutes as eventMinutes } from "@/lib/calendar-duration";
 import { useCallback, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
@@ -21,6 +22,7 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { endEventDragGrab, startEventDragGrab } from "@/lib/calendar/event-drag-grab";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { EventPrivacyIcon, eventPrivacyLabel } from "./event-privacy-icon";
+import { setTextDragImage } from "@/lib/drag-image";
 
 interface EventCardProps {
   event: CalendarEvent;
@@ -131,21 +133,6 @@ export function eventFillClass(tinted: boolean, inactive: boolean): string | und
   return tinted && !inactive ? "start-bar" : undefined;
 }
 
-function createEventDragPreview(title: string, timeRange: string, color: string): HTMLElement {
-  const el = document.createElement("div");
-  el.style.cssText = `
-    position: fixed; top: -9999px; left: 0;
-    padding: 6px 12px; border-radius: 2px;
-    background: ${color}; color: ${readableTextOn(color)};
-    font-size: 12px; font-weight: 500;
-    max-width: 240px; white-space: nowrap; overflow: hidden;
-    text-overflow: ellipsis; pointer-events: none; z-index: 9999;
-  `;
-  el.textContent = `${title} \u2022 ${timeRange}`;
-  document.body.appendChild(el);
-  return el;
-}
-
 function useEventButton({ event, onClick, onContextMenu, onMouseEnter, onMouseLeave, draggable: isDraggable }: EventCardProps,
   color: string, timeString: string, durationMinutes: number, title: string, dragLabel: string,
 ) {
@@ -171,9 +158,12 @@ function useEventButton({ event, onClick, onContextMenu, onMouseEnter, onMouseLe
       durationMinutes,
     }));
     e.dataTransfer.setData("text/plain", title);
-    const preview = createEventDragPreview(title, timeString, color);
-    e.dataTransfer.setDragImage(preview, 0, 0);
-    requestAnimationFrame(() => preview.remove());
+    markDrag(e.dataTransfer, activeLogin());
+    setTextDragImage(e.dataTransfer, `${title} \u2022 ${timeString}`, `
+      padding: 6px 12px; border-radius: 2px; box-shadow: none;
+      background: ${color}; color: ${readableTextOn(color)};
+      font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis;
+    `);
     setIsBeingDragged(true);
   }, [event, color, title, durationMinutes, timeString]);
 
@@ -251,7 +241,7 @@ function replyMarker(
   );
   const markerClass = cn(
     "absolute z-[1] inline-flex items-center justify-center h-5 min-w-5 max-w-20 px-1 rounded-xs",
-    "text-[0.625rem] font-semibold leading-none truncate",
+    "text-3xs font-semibold leading-none truncate",
     // A block's title runs along its top: the marker sits at the bottom.
     variant === "block" ? (continuesAfter ? "bottom-0.5 end-4" : "bottom-0.5 end-0.5") : "top-1/2 -translate-y-1/2 end-0.5",
   );

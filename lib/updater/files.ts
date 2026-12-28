@@ -1,12 +1,13 @@
 import { constants } from 'node:fs';
-import { chmod, open, realpath, rename, unlink, writeFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
+import { open, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { isConfigReadOnly } from '@/lib/admin/paths';
 import { LOG_ID_PATTERN, parseHeartbeat, parseHistory, parseStatus } from './validate';
 import type {
   UpdaterAction, UpdaterHeartbeat, UpdaterOverview, UpdaterRun, UpdaterSettings, UpdaterStatus,
 } from './types';
+import { utcDate } from '@/lib/utc-date';
+import { writeJsonAtomic } from '@/lib/fs/atomic-json';
 
 /**
  * The webmail's side of the shared directory with the host's update agent
@@ -125,17 +126,7 @@ export async function readOverview(now = Date.now()): Promise<UpdaterOverview> {
 async function writeInFile(name: 'settings.json' | 'request.json', value: unknown): Promise<void> {
   const dir = updaterDir();
   if (!dir) throw new Error('BULWARK_UPDATER_DIR is not set');
-  const inDir = path.join(dir, 'in');
-  const tmp = path.join(inDir, `.${name}.${randomBytes(6).toString('hex')}.tmp`);
-  try {
-    await writeFile(tmp, `${JSON.stringify(value)}\n`, { mode: 0o644, flag: 'wx' });
-    // The mode passed to writeFile is masked by the umask; the agent reads as root either way, but say it.
-    await chmod(tmp, 0o644);
-    await rename(tmp, path.join(inDir, name));
-  } catch (error) {
-    await unlink(tmp).catch(() => {});
-    throw error;
-  }
+  await writeJsonAtomic(path.join(dir, 'in', name), value, 0o644);
 }
 
 /**
@@ -160,9 +151,31 @@ async function writtenSeq(name: 'settings.json' | 'request.json'): Promise<numbe
   }
 }
 
+/** How far above the last seq it took the agent accepts the next one. */
+const MAX_SEQ_STEP = 1000;
+
+/** The agent's number can't be followed by another one, so it takes nothing more from the webmail. */
+export class UpdaterSeqError extends Error {
+  constructor() {
+    super('The updater takes no more changes from the webmail until its counter starts again. Run sudo bulwark channel stable (or the channel you use) on the host, then try again.');
+    this.name = 'UpdaterSeqError';
+  }
+}
+
+/**
+ * The seq for the next file. One in the folder that is further ahead than the
+ * agent accepts was never taken and doesn't count.
+ */
+async function nextSeq(name: 'settings.json' | 'request.json', taken: number): Promise<number> {
+  const written = await writtenSeq(name);
+  const seq = (written > taken && written < taken + MAX_SEQ_STEP ? written : taken) + 1;
+  if (!Number.isSafeInteger(seq)) throw new UpdaterSeqError();
+  return seq;
+}
+
 /** Hands new settings to the agent; returns the seq it will report once it took them. */
 export async function writeSettings(settings: UpdaterSettings, status: UpdaterStatus): Promise<number> {
-  const seq = Math.max(status.settingsSeq, await writtenSeq('settings.json')) + 1;
+  const seq = await nextSeq('settings.json', status.settingsSeq);
   await writeInFile('settings.json', {
     schema: 1,
     seq,
@@ -178,11 +191,11 @@ export async function writeSettings(settings: UpdaterSettings, status: UpdaterSt
 
 /** Asks the agent to do `action`; returns the seq it will report once it took the request. */
 export async function writeRequest(action: UpdaterAction, status: UpdaterStatus, now = new Date()): Promise<number> {
-  const seq = Math.max(status.requestSeq, await writtenSeq('request.json')) + 1;
+  const seq = await nextSeq('request.json', status.requestSeq);
   await writeInFile('request.json', {
     schema: 1,
     seq,
-    at: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    at: utcDate(now),
     action,
   });
   return seq;

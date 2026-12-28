@@ -7,20 +7,12 @@ import { hiddenSharedMailIds, setSharedMailAccountHidden } from '@/lib/shared-ma
  * Keyed by login (AccountEntry.id), since identity ids are per server.
  */
 
-/** The reply-only identity ids of a login. */
-export function replyOnlyIdentityIds(
-  map: Record<string, string[]> | undefined,
-  loginId: string | null | undefined,
-): string[] {
-  return hiddenSharedMailIds(map, loginId);
-}
-
 export function isReplyOnlyIdentity(
   map: Record<string, string[]> | undefined,
   loginId: string | null | undefined,
   identityId: string,
 ): boolean {
-  return replyOnlyIdentityIds(map, loginId).includes(identityId);
+  return hiddenSharedMailIds(map, loginId).includes(identityId);
 }
 
 /** The map with one identity marked reply-only, or offered for new mail again. */

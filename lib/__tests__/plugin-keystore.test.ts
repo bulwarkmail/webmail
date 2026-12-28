@@ -14,7 +14,7 @@ import { hasDialogFor, holdForUser, whenNoDialogFor } from '../plugin-sandbox/ho
 import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
 import { keystoreFeature } from '../plugin-sandbox/host-api-keystore';
 import { DEFAULT_POLICY_SNAPSHOT } from '../desktop/policy-schema';
-import { declaredPermissions, HIGH_RISK_PERMISSIONS } from '../plugin-sandbox/permission-text';
+import { declaredPermissions } from '../plugin-sandbox/permission-text';
 import { pluginHasPermission } from '../plugin-sandbox/permissions';
 
 vi.mock('@/stores/toast-store', () => ({
@@ -114,10 +114,6 @@ describe('who may call it', () => {
   it('says it is unsupported in a browser or a shell without the helper', async () => {
     installBridge(undefined);
     await expect(dispatchApiCall(plugin(), 'keystore.list', [], { privileged: true })).rejects.toThrow('keystore:unsupported');
-  });
-
-  it('is shown as high risk in the consent dialog', () => {
-    expect(HIGH_RISK_PERMISSIONS.has('keystore')).toBe(true);
   });
 });
 

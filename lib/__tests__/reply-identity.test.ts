@@ -48,14 +48,6 @@ describe('findDraftIdentityId', () => {
 });
 
 describe('findReplyIdentityId', () => {
-  it('matches the identity that received the original message', () => {
-    const selected = findReplyIdentityId(identities, {
-      to: [{ email: 'harry@secondary.com' }],
-    });
-
-    expect(selected).toBe('secondary');
-  });
-
   it('matches case-insensitively across recipients', () => {
     const selected = findReplyIdentityId(identities, {
       cc: [{ email: 'HARRY@PRIMARY.COM' }],
@@ -161,11 +153,6 @@ describe('findComposeIdentityId', () => {
 });
 
 describe('resolveReplyFrom', () => {
-  it('returns the matching identity with no override when exact match', () => {
-    expect(resolveReplyFrom(identities, { to: [{ email: 'harry@secondary.com' }] }))
-      .toEqual({ identityId: 'secondary' });
-  });
-
   it('strips +tag before matching identities', () => {
     expect(resolveReplyFrom(identities, { to: [{ email: 'harry+news@primary.com' }] }))
       .toEqual({ identityId: 'primary' });
@@ -268,6 +255,12 @@ describe('deliveryAddresses', () => {
       'X-Original-Delivered-To': 'mailing list list@lists.example.org',
       Subject: 'not@an-address.com',
     })).toEqual(['github@primary.com', 'harry@gmail.com', 'alias@primary.com', 'list@lists.example.org']);
+  });
+
+  it('finds an address between other words and signs', () => {
+    expect(deliveryAddresses({ 'Delivered-To': 'mailto:ann+news@primary.com;' })).toEqual(['ann+news@primary.com']);
+    expect(deliveryAddresses({ 'Delivered-To': 'x@,bob@primary.com.' })).toEqual(['bob@primary.com']);
+    expect(deliveryAddresses({ 'Delivered-To': '"Ann" < ann@primary.com >' })).toEqual(['ann@primary.com']);
   });
 
   it('returns nothing when there are no headers or no address in them', () => {

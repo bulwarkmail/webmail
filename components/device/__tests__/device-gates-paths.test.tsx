@@ -16,23 +16,17 @@ import { dispatchApiCall } from '@/lib/plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '@/lib/plugin-sandbox/host-api-input';
 import { memorySink } from '@/lib/mail-export/sinks';
 import { useEmailDrag } from '@/hooks/use-email-drag';
-import { DEFAULT_POLICY } from '@/lib/admin/types';
-import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import type { Email } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useMailTransferStore } from '@/stores/mail-transfer-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useUIStore } from '@/stores/ui-store';
+import { setDevices } from './helpers/device-policy';
 
 // The other paths of the device policies (Organisation > Devices): the
 // plugin APIs, .eml previews, dragging messages out, the export file, and
 // the install prompt after the user dismissed Bulwark's own card.
-
-function setDevices(devices: Record<string, boolean>) {
-  const policy = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, ...devices } } };
-  usePolicyStore.setState({ policy, rawPolicy: policy, subject: null, loaded: true });
-}
 
 const initialPolicy = usePolicyStore.getState();
 const initialAuth = useAuthStore.getState();

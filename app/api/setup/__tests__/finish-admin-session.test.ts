@@ -25,10 +25,10 @@ let dir: string;
 let route: typeof import('../finish/route');
 let token: string;
 
-function finish(body: unknown): Promise<Response> {
+function finish(body: unknown, forwardedFor = '203.0.113.7'): Promise<Response> {
   return route.POST(new NextRequest('http://localhost:3000/api/setup/finish', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor },
     body: JSON.stringify(body),
   }));
 }
@@ -88,6 +88,27 @@ describe('POST /api/setup/finish signs the admin in', () => {
     // The session opened with the password the wizard set.
     const { verifyAdminPassword } = await import('@/lib/admin/password');
     expect(await verifyAdminPassword('correct horse battery')).toBe(true);
+  });
+
+  it('logs the client\'s address, as the sign-in line does', async () => {
+    await finish({ adminPassword: 'correct horse battery' }, '10.0.0.1, 203.0.113.7');
+    const lines = audit().trim().split('\n').map((line) => JSON.parse(line) as { action: string; ip: string });
+    expect(lines.map(({ action, ip }) => [action, ip])).toEqual([['setup.finish', '203.0.113.7'], ['admin.login', '203.0.113.7']]);
+  });
+
+  it('turns off what the mail proxy does not have, and only with it', async () => {
+    vi.stubEnv('LEGACY_PROXY_URL', 'http://legacy-proxy:8080');
+    const { configManager } = await import('@/lib/admin/config-manager');
+    const saved = () => [configManager.get('stalwartFeaturesEnabled', true), configManager.get('oauthEnabled', true)];
+    await configManager.setAdminConfig({ jmapInternalServerUrl: 'http://stalwart:8080', stalwartFeaturesEnabled: true, oauthEnabled: true });
+    expect((await finish({ adminPassword: 'correct horse battery' })).status).toBe(200);
+    expect(saved()).toEqual([true, true]);
+    await configManager.setAdminConfig({ jmapInternalServerUrl: 'http://legacy-proxy:8080', setupComplete: false });
+    const { ensureSetupToken } = await import('@/lib/setup/token');
+    const { SETUP_COOKIE } = await import('@/lib/setup/session');
+    jar.set(SETUP_COOKIE, await ensureSetupToken());
+    expect((await finish({ adminPassword: 'correct horse battery' })).status).toBe(200);
+    expect(saved()).toEqual([false, false]);
   });
 
   it('opens no session when the password is refused', async () => {

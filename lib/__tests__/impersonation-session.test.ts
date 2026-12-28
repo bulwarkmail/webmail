@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { createHmac, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,6 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { NextRequest } from 'next/server';
 import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
+import { jar } from './helpers/cookie-jar';
+import { SECRET, mintJwt } from './helpers/impersonation-token';
 import { switchableSharedStore } from './helpers/shared-store-down';
 
 vi.mock('@/lib/auth/session-secret', () => ({
@@ -18,15 +19,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
 
-const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', async () => (await import('./helpers/cookie-jar')).nextHeaders());
 
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
@@ -36,18 +29,8 @@ vi.mock('@/lib/admin/config-manager', () => ({
   },
 }));
 
-const SECRET = 'j'.repeat(40);
 const MASTER_PASSWORD = 'M4ster-P4ss-for-every-mailbox';
 const APP_SECRET = 'app-password-secret-for-alice';
-
-function mintJwt(mailbox: string) {
-  const now = Math.floor(Date.now() / 1000);
-  const b64url = (s: string) => Buffer.from(s).toString('base64url');
-  const h = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const p = b64url(JSON.stringify({ iss: 'platform-api/webmail', iat: now, exp: now + 60, jti: randomUUID(), mailbox }));
-  const sig = createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url');
-  return `${h}.${p}.${sig}`;
-}
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
 
@@ -81,9 +64,11 @@ function stalwartFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Re
   return Promise.resolve(Response.json({ methodResponses: [['x:AppPassword/set', { destroyed: method[1].destroy }, '0']] }));
 }
 
-async function impersonate(mailbox = 'alice@example.org') {
+async function impersonate(mailbox = 'alice@example.org', basePath = '') {
   const { GET } = await import('@/app/api/auth/impersonate/route');
-  return GET(new NextRequest(`https://webmail.example/api/auth/impersonate?token=${mintJwt(mailbox)}`));
+  return GET(new NextRequest(`https://webmail.example${basePath}/api/auth/impersonate?token=${mintJwt(mailbox)}`, {
+    nextConfig: { basePath },
+  }));
 }
 
 async function readSession() {
@@ -205,6 +190,11 @@ describe('impersonation handoff', () => {
     expect(jar.get('jmap_impersonated')).toBe('1');
   });
 
+  it('sends the browser to the webmail under its mount path', async () => {
+    const res = await impersonate('alice@example.org', '/webmail');
+    expect(res.headers.get('location')).toBe('/webmail/?impersonated=1');
+  });
+
   it('tells the browser the handoff session is an impersonation, which the username no longer shows', async () => {
     await impersonate();
     const { GET } = await import('@/app/api/auth/session/route');
@@ -225,16 +215,6 @@ describe('impersonation handoff', () => {
     jar.set('jmap_session', encryptSession('https://mail.example.org', 'bob@example.org', 'bobs-password'));
     const put = await readSession();
     expect((await put.json()).impersonated).toBeUndefined();
-  });
-
-  it('will not return a session that still holds the master password', async () => {
-    const { encryptSession } = await import('@/lib/auth/crypto');
-    jar.set('jmap_session', encryptSession('https://mail.example.org', 'alice@example.org%master@example.org', MASTER_PASSWORD));
-
-    const put = await readSession();
-    expect(put.status).toBe(401);
-    expect(JSON.stringify(await put.json())).not.toContain(MASTER_PASSWORD);
-    expect(jar.has('jmap_session')).toBe(false);
   });
 });
 

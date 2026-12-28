@@ -1,9 +1,10 @@
 /**
  * Keys that change mail on the server: archive, delete, read/unread, spam,
- * star. Offline with no mail kept on the device they can't run, and before
+ * star, tags. Offline with no mail kept on the device they can't run, and before
  * this they did nothing at all.
  */
-export const MAIL_CHANGE_SHORTCUTS = ['onArchive', 'onDelete', 'onMarkAsRead', 'onMarkAsUnread', 'onToggleSpam', 'onToggleStar'] as const;
+export const MAIL_CHANGE_SHORTCUTS = ['onArchive', 'onDelete', 'onMarkAsRead', 'onMarkAsUnread', 'onToggleSpam', 'onToggleStar',
+  'onDeleteForever', 'onToggleRead', 'onMarkSpam', 'onTag', 'onMarkConversationRead', 'onMarkFolderRead', 'onRenameFolder'] as const;
 
 type Handler = (...args: never[]) => unknown;
 

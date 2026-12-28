@@ -72,6 +72,18 @@ describe('health route', () => {
     ]);
   });
 
+  it('names the version this build is', async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_VERSION', '7.8.9');
+    vi.stubEnv('npm_package_version', undefined);
+    try {
+      const { GET } = await import('@/app/api/health/route');
+      const response = await GET({ nextUrl: new URL('http://localhost/api/health?detailed=true') } as never);
+      expect((await response.json()).version).toBe('7.8.9');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('keeps HEAD as a stable liveness probe', async () => {
     const { HEAD } = await import('@/app/api/health/route');
     const response = await HEAD();

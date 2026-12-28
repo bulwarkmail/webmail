@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import type { EmailViewerProps } from '../email-viewer';
+import './helpers/noop-resize-observer';
 
 // Dates in the markup are formatted in the machine's zone and, for "today"
 // or "this week", against the clock: both pinned to what the snapshots were
@@ -35,13 +36,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: ({ name }: { name: string }) => <div data-slot={name} /> }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 const { useSettingsStore } = await import('@/stores/settings-store');
@@ -250,5 +244,28 @@ describe('reader actions', () => {
     expect(h.onReply).toHaveBeenCalledWith();
     expect(h.onReplyAll).toHaveBeenCalledTimes(1);
     expect(h.onForward).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the buttons in the message header', () => {
+  beforeEach(() => useSettingsStore.setState({ toolbarPosition: 'header' }));
+
+  it('has the main actions there, in order, and the rest under More', () => {
+    const { h, container } = show();
+    const actions = [...container.querySelectorAll<HTMLElement>('[data-reader-header-actions] [data-reader-action]')];
+    expect(actions.map((el) => el.dataset.readerAction)).toEqual(['reply', 'reply_all', 'forward', 'archive', 'spam', 'delete', 'more']);
+    expect(container.querySelector('[data-viewer-top-toolbar]')).toBeNull();
+    fireEvent.click(actions[4]);
+    expect(h.onMarkAsSpam).toHaveBeenCalledTimes(1);
+    fireEvent.click(actions[6]);
+    const keys = [...document.querySelectorAll('[role="menu"] [data-testid]')].map((el) => el.getAttribute('data-testid'));
+    expect(keys).toEqual(expect.arrayContaining(['ctx-move-to', 'ctx-tag', 'ctx-mark-unread', 'ctx-print', 'ctx-open-window']));
+  });
+
+  it('gives a phone its toolbar on top', () => {
+    device.isMobile = true;
+    const { container } = show();
+    expect(container.querySelector('[data-viewer-top-toolbar]')).not.toBeNull();
+    expect(container.querySelector('[data-reader-header-actions]')).toBeNull();
   });
 });

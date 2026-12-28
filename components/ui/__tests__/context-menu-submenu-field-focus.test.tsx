@@ -92,7 +92,7 @@ describe('a submenu with a focused field, when another entry is hovered', () => 
     );
 
     openSubmenu('color');
-    const input = screen.getByTitle('Custom color').querySelector('input[type="color"]') as HTMLInputElement;
+    const input = screen.getByTitle('custom_color').querySelector('input[type="color"]') as HTMLInputElement;
     input.focus();
     hoverReply();
     await afterCloseDelay();

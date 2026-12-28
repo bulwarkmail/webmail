@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
+import { policyAddressOfClient } from '@/lib/admin/policy-subject';
 import { applyAdminFreeBusyShare } from '@/lib/free-busy-share';
 
 /**
@@ -24,7 +25,7 @@ export function FreeBusyAutoShare() {
     if (!isAuthenticated || !client || !loaded || !group) return;
     // The policy is resolved for the active account a moment after it
     // changes; wait for that rather than apply another account's group.
-    if (!subjectEmail || subjectEmail !== client.getUsername()?.trim().toLowerCase()) return;
+    if (!subjectEmail || subjectEmail !== policyAddressOfClient(client)) return;
     if (!client.supportsCalendars?.()) return;
     void applyAdminFreeBusyShare(client, group);
   }, [client, isAuthenticated, loaded, subjectEmail, group]);

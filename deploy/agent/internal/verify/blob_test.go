@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/sigstore/sigstore-go/pkg/root"
 
@@ -17,6 +18,7 @@ import (
 const (
 	dryRunDigest = "5d09582d71265a3d398129623abb17e6b949e217f8d7f053db77ee5aaf006e27"
 	dryRunCommit = "3baf7aa09190900f3d15501e8a08e373435009bc"
+	dryRunSigned = 1797879289 // the transparency log's time in the bundle
 )
 
 func offlineVerifier(t *testing.T) *Verifier {
@@ -51,6 +53,11 @@ func TestBlobIdentity(t *testing.T) {
 	withCommit.Commit = dryRunCommit
 	if err := v.VerifyBlob(bundle, digest, withCommit); err != nil {
 		t.Fatalf("the dry run's bundle must verify for its commit: %v", err)
+	}
+
+	_, prov, err := v.verifyBundle(bundle, digest, main, SLSAProvenanceV1)
+	if err != nil || prov.Commit != dryRunCommit || !prov.SignedAt.Equal(time.Unix(dryRunSigned, 0)) {
+		t.Fatalf("provenance %+v, %v; want commit %s signed at %s", prov, err, dryRunCommit, time.Unix(dryRunSigned, 0).UTC())
 	}
 
 	reject := map[string]Identity{}

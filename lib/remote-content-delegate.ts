@@ -1,6 +1,8 @@
 import { logger } from '@/lib/logger';
 import { readFileEnv } from '@/lib/read-file-env';
 import { encodeRemoteUrl } from '@/lib/remote-content-proxy';
+import { namesPublicHost } from '@/lib/security/url-guard';
+import { parseHttpUrl, withoutTrailingSlashes } from '@/lib/http-url';
 
 /**
  * A remote content proxy the operator runs, which /api/remote-content hands
@@ -36,15 +38,9 @@ export function resetDelegateWarningForTests(): void {
 /** An http(s) base URL without credentials, query or fragment, or null. */
 function parseBaseUrl(raw: string): string | null {
   if (/[?#]/.test(raw)) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-  if (parsed.username || parsed.password) return null;
-  return parsed.href.replace(/\/+$/, '');
+  const parsed = parseHttpUrl(raw);
+  if (!parsed || parsed.username || parsed.password) return null;
+  return withoutTrailingSlashes(parsed.href);
 }
 
 /**
@@ -75,7 +71,10 @@ export function remoteContentDelegate(): RemoteContentDelegate | null {
  * written again from the address, so one picture has one token at the proxy.
  * The proxy's address is operator configuration, not something a message
  * chose, so it skips the public-address guard: a proxy on a private network
- * is the usual case. A redirect is not followed.
+ * is the usual case. The picture's address is what a message chose: one that
+ * names an internal host is not handed on. What a public name resolves to,
+ * and where a picture redirects, only the proxy sees. A redirect of the
+ * proxy's own is not followed.
  */
 export async function fetchFromDelegate(
   delegate: RemoteContentDelegate,
@@ -83,6 +82,7 @@ export async function fetchFromDelegate(
   headers: Record<string, string>,
   signal: AbortSignal,
 ): Promise<Response | null> {
+  if (!namesPublicHost(url)) return null;
   const res = await fetch(`${delegate.url}/i/${encodeRemoteUrl(url)}`, {
     method: 'GET',
     redirect: 'manual',

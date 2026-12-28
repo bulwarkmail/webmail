@@ -41,7 +41,7 @@ const row = (mailboxId: string) =>
 describe('folder menu on touch', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    useAuthStore.setState({ activeAccountId: 'login-a', client: { getAccountId: () => 'me', getCapabilities: () => ({}) } } as never);
+    useAuthStore.setState({ activeAccountId: 'login-a', client: { getAccountId: () => 'me', getSieveAccountId: () => 'me', getCapabilities: () => ({}) } } as never);
     useSettingsStore.setState({ hideAccountSwitcher: true } as never);
   });
   afterEach(() => vi.useRealTimers());

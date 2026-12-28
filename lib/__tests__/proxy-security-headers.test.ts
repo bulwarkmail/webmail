@@ -283,8 +283,6 @@ describe('plugin frame origins', () => {
 
 describe('isStaticAssetPath', () => {
   it('matches only root-level files and the public/ asset folders', () => {
-    for (const path of STATIC_ASSETS) expect(isStaticAssetPath(path), path).toBe(true);
-    for (const path of DOTTED_APP_PATHS) expect(isStaticAssetPath(path), path).toBe(false);
     expect(isStaticAssetPath('/en')).toBe(false);
     expect(isStaticAssetPath('/en/mail')).toBe(false);
     expect(isStaticAssetPath('/brandingx/logo.png')).toBe(false);

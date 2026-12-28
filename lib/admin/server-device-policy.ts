@@ -8,15 +8,16 @@
  * Who the caller is comes from their own JMAP session, never from the
  * browser. For these gates every non-personal account in the session
  * counts as a group (a mailbox another person shared counts too): more
- * scopes matched means more held back, the safe direction. A session that
- * can't be read counts the login address alone.
+ * scopes matched means more held back, the safe direction.
  */
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { configManager } from './config-manager';
 import { DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
 import { resolvePolicy, type PolicySubject } from './policy-scopes';
 import type { SettingsPolicy } from './types';
+import { reportedAddress } from '@/lib/auth/account-address';
 import { fetchJmapSession } from '@/lib/stalwart/jmap-api';
 
 export type ServerDevicePolicy = OrganisationPolicy['devices'];
@@ -33,17 +34,13 @@ const TTL_MS = 5 * 60 * 1000;
 const CACHE_KEY = Symbol.for('bulwark.serverDeviceSubjects');
 
 // One cache per process, not per bundle copy.
-function cache(): Map<string, { at: number; subject: Promise<PolicySubject | null> }> {
-  const g = globalThis as typeof globalThis & { [CACHE_KEY]?: Map<string, { at: number; subject: Promise<PolicySubject | null> }> };
-  g[CACHE_KEY] ??= new Map();
-  return g[CACHE_KEY];
-}
+const cache = () => processState<Map<string, { at: number; subject: Promise<PolicySubject | null> }>>(CACHE_KEY, () => new Map());
 
 /** The subject from the login's session; null when the session couldn't be read. */
 async function readSubject(creds: DeviceCreds): Promise<PolicySubject | null> {
-  const email = (creds.accountName || creds.username || '').trim().toLowerCase();
   const session = await fetchJmapSession(creds.serverUrl, creds.authHeader, { trusted: creds.trusted }).catch(() => null);
   if (!session) return null;
+  const email = reportedAddress(session) || (creds.accountName || creds.username || '').trim().toLowerCase();
   const accounts = (session?.accounts ?? {}) as Record<string, { name?: string; isPersonal?: boolean }>;
   const groups = Object.values(accounts)
     .filter((account) => account?.isPersonal === false && typeof account.name === 'string' && account.name.includes('@'))
@@ -86,17 +83,6 @@ export function strictestOfAllScopes(policy: SettingsPolicy): ServerDevicePolicy
 }
 
 /**
- * Everything on, and each cap as low as it goes: when not even the policy can be
- * read. Except deleting a device's mail, which is no limit on anything the server does.
- */
-export const ALL_DEVICE_LIMITS: ServerDevicePolicy = {
-  ...Object.fromEntries(
-    Object.entries(DEFAULT_ORGANISATION_POLICY.devices).map(([key, off]) => [key, typeof off === 'number' ? 1 : true]),
-  ),
-  wipeOnForcedSignOut: false,
-} as ServerDevicePolicy;
-
-/**
  * The device policy that applies to this login. When its session can't be
  * read (a server error, an expired token in an old office editor link),
  * the strictest of every scope applies: a group scope's switch must not
@@ -130,9 +116,4 @@ export function wopiDeviceInfo(devices: ServerDevicePolicy, username: string, no
   }
   if (devices.watermark) out.WatermarkText = `${username} · ${now.toISOString().slice(0, 10)}`;
   return out;
-}
-
-/** For tests. */
-export function clearServerDeviceSubjects(): void {
-  cache().clear();
 }

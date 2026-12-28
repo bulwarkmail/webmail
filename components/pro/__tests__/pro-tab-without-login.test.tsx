@@ -95,7 +95,7 @@ describe('a Pro message tab that names no login', () => {
   it('with one login signed in opens that login\'s message, and the tab names the login from then on', async () => {
     render(<ProEmailTabBody tabId="t1" data={tabData()} />);
     await waitFor(() => expect(screen.getByText('A note')).toBeTruthy());
-    expect(clientA.getEmail).toHaveBeenCalledWith(ID, 'ee');
+    expect(clientA.getEmail).toHaveBeenCalledWith(ID, 'ee', { throwOnError: true });
     await waitFor(() => expect(tabData().clientAccountId).toBe(a));
   });
 

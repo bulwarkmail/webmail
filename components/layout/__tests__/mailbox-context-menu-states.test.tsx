@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -6,7 +6,7 @@ import type { Mailbox } from '@/lib/jmap/types';
 // for what needs the server.
 
 vi.mock('@/components/email/rules-menu', () => ({ FolderRulesSubMenu: () => null }));
-vi.mock('@/lib/offline/availability', () => ({ offlineAllowed: () => true }));
+vi.mock('@/lib/offline/availability', () => ({ keptCopyUsable: () => true }));
 
 const { MailboxContextMenu, unreadInTree } = await import('../mailbox-context-menu');
 const { useOfflineStore } = await import('@/lib/offline/state');
@@ -34,6 +34,7 @@ function renderMenu(mailbox: Mailbox, mailboxes: Mailbox[], hasChildren = false)
       onRefresh={vi.fn()}
     />,
   );
+  fireEvent.click(screen.getByTestId('ctx-more'));
 }
 
 const item = (name: string) => screen.getByRole('menuitem', { name }) as HTMLButtonElement;

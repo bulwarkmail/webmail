@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/browser-navigation";
 import { IS_LITE } from "@/lib/lite";
-import { signInAsStalwartAdmin } from "@/lib/admin/stalwart-sign-in";
+import { endAdminSession, signInAsStalwartAdmin } from "@/lib/admin/stalwart-sign-in";
 import { stalwartAdminAnswered, stalwartAdminAsked } from "@/lib/admin/stalwart-admin-settled";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -38,6 +38,9 @@ export function useStalwartAdmin(ask = true): boolean {
   // The login that answered "admin", and whether it signs this browser in to
   // the console by itself ("auto" mode).
   const admin = useRef<{ slot: number; autoLogin: boolean } | null>(null);
+  // Every login that answered "admin", by slot: the next one takes over when
+  // the first signs out.
+  const admins = useRef(new Map<number, boolean>());
 
   useEffect(() => {
     // No admin console in the static Lite build.
@@ -46,14 +49,19 @@ export function useStalwartAdmin(ask = true): boolean {
     // A login that signed out is asked again should it, or another login in
     // its slot, sign in.
     for (const slot of [...asked.current]) {
-      if (!slots.includes(slot)) asked.current.delete(slot);
+      if (slots.includes(slot)) continue;
+      asked.current.delete(slot);
+      admins.current.delete(slot);
     }
-    // The admin login signed out: no console button. In "auto" mode the
-    // console session came with that login, so it ends with it too.
+    // The admin login signed out: no console button, unless another login is
+    // an admin too. In "auto" mode the console session came with that login,
+    // so it ends with it, and the other login opens one of its own.
     if (admin.current && !slots.includes(admin.current.slot)) {
-      if (admin.current.autoLogin) apiFetch('/api/admin/auth', { method: 'DELETE' }).catch(() => {});
-      admin.current = null;
-      setIsStalwartAdmin(false);
+      const ended = admin.current.autoLogin ? endAdminSession().catch(() => {}) : Promise.resolve();
+      const [next] = admins.current;
+      admin.current = next ? { slot: next[0], autoLogin: next[1] } : null;
+      if (next?.[1]) void ended.then(() => signInAsStalwartAdmin(next[0])).catch(() => {});
+      setIsStalwartAdmin(!!next);
     }
     if (admin.current) return;
     if (askedAtRevision.current !== revision) {
@@ -71,9 +79,11 @@ export function useStalwartAdmin(ask = true): boolean {
       apiFetch('/api/admin/auth', { headers })
         .then(res => res.json())
         .then(data => {
-          if (!data.stalwartAdmin || admin.current) return;
+          if (!data.stalwartAdmin) return;
           // Signed out while the answer was on its way.
           if (!asked.current.has(slot)) return;
+          admins.current.set(slot, data.stalwartAutoLogin === true);
+          if (admin.current) return;
           saidAdmin = true;
           admin.current = { slot, autoLogin: data.stalwartAutoLogin === true };
           setIsStalwartAdmin(true);

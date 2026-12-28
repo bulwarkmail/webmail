@@ -52,7 +52,7 @@ beforeEach(() => {
   document.cookie = `${APP_FRAME_ORIGINS_COOKIE}=${encodeURIComponent('https://a.example.com')}; path=/`;
   useSettingsStore.setState({ sidebarApps: [asSetting(A)], keepAppsLoaded: false });
   usePolicyStore.setState({ loaded: true });
-  useSidebarAppFramesStore.setState({ frames: [], shown: null, badges: {}, hosts: [] });
+  useSidebarAppFramesStore.setState({ frames: [], shown: [], badges: {}, hosts: [] });
   opener = null;
 });
 

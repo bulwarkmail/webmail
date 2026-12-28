@@ -64,12 +64,13 @@ describe('andFilters', () => {
 });
 
 describe('isUnreadFirstView', () => {
-  const view = { interfaceLayout: 'mountain-view', mvInboxType: 'unread-first', mailboxRole: 'inbox', otherView: false } as const;
+  const view = { interfaceLayout: 'mountain-view', mvInboxType: 'unread-first', mailboxRole: 'inbox', otherView: false, pagedList: false } as const;
   it('is Mountain View\'s inbox with the inbox type set, and nothing else', () => {
     expect(isUnreadFirstView(view)).toBe(true);
     expect(isUnreadFirstView({ ...view, interfaceLayout: 'default' })).toBe(false);
     expect(isUnreadFirstView({ ...view, mvInboxType: 'default' })).toBe(false);
     expect(isUnreadFirstView({ ...view, mailboxRole: 'archive' })).toBe(false);
     expect(isUnreadFirstView({ ...view, otherView: true })).toBe(false);
+    expect(isUnreadFirstView({ ...view, pagedList: true })).toBe(false);
   });
 });

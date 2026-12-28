@@ -20,12 +20,12 @@ vi.mock('@/lib/admin/config-manager', () => ({
     get: (key: string, fallback: unknown) => config.values[key] ?? fallback,
   },
 }));
-vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: vi.fn() }));
+vi.mock('@/lib/stalwart/credentials', () => ({ getLiveStalwartCredentials: vi.fn() }));
 
 import { GET as status } from '@/app/api/wopi/status/route';
 import { GET as template } from '@/app/api/wopi/template/route';
 import { getBlankTemplate, getNewFileFormats, parseFormatList } from '@/lib/wopi/new-file';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import type { WopiActions } from '@/lib/wopi/discovery';
 
 const action = (name: string, ext: string) =>
@@ -55,7 +55,7 @@ const request = (url: string) => new NextRequest(`https://mail.example${url}`);
 beforeEach(() => {
   config.values = {};
   vi.stubGlobal('fetch', vi.fn());
-  (getStalwartCredentials as Mock).mockResolvedValue({ serverUrl: 'https://jmap.example', username: 'u', authHeader: 'Basic x' });
+  (getLiveStalwartCredentials as Mock).mockResolvedValue({ serverUrl: 'https://jmap.example', username: 'u', authHeader: 'Basic x' });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -130,7 +130,7 @@ describe('new file formats (#1393)', () => {
 
   it('serves nothing without a session or an editor', async () => {
     useEditor(COLLABORA);
-    (getStalwartCredentials as Mock).mockResolvedValueOnce(null);
+    (getLiveStalwartCredentials as Mock).mockResolvedValueOnce(null);
     expect((await template(request('/api/wopi/template?ext=docx'))).status).toBe(401);
 
     config.values.wopiClientUrl = '';

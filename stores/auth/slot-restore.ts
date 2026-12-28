@@ -1,5 +1,5 @@
 import { JMAPClient } from '@/lib/jmap/client';
-import type { AccountEntry } from '@/stores/account-store';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { IS_LITE } from '@/lib/lite';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { AuthSet, AuthGet } from './types';
@@ -7,6 +7,7 @@ import { syncStalwartAuthContext, clientForSession, type SlotCredential } from '
 import { holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { scheduleRefresh } from './refresh-schedule';
+import { isOtherAccountsSession } from './session-ownership';
 
 /** Bringing a login back from its slot's cookies, or from the device when the server is out of reach. */
 
@@ -20,14 +21,18 @@ export function clientForSlot(get: AuthGet, account: AccountEntry, credential: S
 /**
  * Connect a slot's client and keep it. The Stalwart context is written while
  * it connects, and an OAuth login's renewal is scheduled. The client is
- * returned only once it connected.
+ * returned only once it connected, and only when the session is the account's:
+ * a slot that holds another account's sign-in would open that one's mail
+ * under this one's name.
  */
 export async function connectSlotClient(
   set: AuthSet,
   get: AuthGet,
-  account: AccountEntry,
+  entry: AccountEntry,
   credential: SlotCredential,
 ): Promise<JMAPClient> {
+  // Reading the credential may have found the account in another slot.
+  const account = useAccountStore.getState().getAccountById(entry.id) ?? entry;
   const client = clientForSlot(get, account, credential);
   bindClientStatusHandlers(client, set, get, account.id);
   const contextSync = syncStalwartAuthContext(
@@ -37,6 +42,10 @@ export async function connectSlotClient(
     account.cookieSlot,
   );
   await client.connect();
+  if (await isOtherAccountsSession(client, account)) {
+    client.disconnect();
+    throw new Error(`Slot ${account.cookieSlot} holds another account's sign-in`);
+  }
   holdClient(account.id, client);
   if (credential.expiresIn !== undefined) {
     scheduleRefresh(credential.expiresIn, () => get().refreshAccessToken({ accountId: account.id }), account.id);

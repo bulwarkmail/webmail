@@ -6,7 +6,8 @@ import path from 'node:path';
 import { textFilter } from '@/lib/jmap/search-utils';
 import { DEFAULT_SCOPE, type StoreEvent } from '../area';
 import { contactsArea } from '../contacts';
-import { applyPatch, coversJson, mergePatches, sameJson } from '../contacts/patch';
+import { mergePatchObjects } from '@/lib/jmap/patch-object';
+import { applyPatch, coversJson, sameJson } from '../contacts/patch';
 import { AccountEngine } from '../engine/account-engine';
 import type { MethodCall, StoreSession } from '../engine/transport';
 import type { StorageAdapter } from '../storage';
@@ -318,10 +319,12 @@ describe('patches', () => {
   });
 
   it('merges: newer wins, a whole property replaces what is below it, a path goes into an older whole value', () => {
-    expect(mergePatches({ a: 1, b: 2 }, { b: 3 })).toEqual({ a: 1, b: 3 });
-    expect(mergePatches({ 'name/full': 'A', 'name/given': 'B' }, { name: { full: 'C' } })).toEqual({ name: { full: 'C' } });
-    expect(mergePatches({ name: { full: 'A', given: 'B' } }, { 'name/full': 'C' })).toEqual({ name: { full: 'C', given: 'B' } });
-    expect(mergePatches({ note: 'x' }, { note: null })).toEqual({ note: null });
+    expect(mergePatchObjects({ a: 1, b: 2 }, { b: 3 })).toEqual({ a: 1, b: 3 });
+    expect(mergePatchObjects({ 'name/full': 'A', 'name/given': 'B' }, { name: { full: 'C' } })).toEqual({ name: { full: 'C' } });
+    expect(mergePatchObjects({ name: { full: 'A', given: 'B' } }, { 'name/full': 'C' })).toEqual({ name: { full: 'C', given: 'B' } });
+    expect(mergePatchObjects({ note: 'x' }, { note: null })).toEqual({ note: null });
+    // Never both a path and what it is under (RFC 8620 5.3), also when the parent was removed.
+    expect(mergePatchObjects({ name: null }, { 'name/full': 'C' })).toEqual({ 'name/full': 'C' });
   });
 });
 
@@ -413,6 +416,36 @@ describe('queued edits', () => {
     await engine.requestSync();
     expect(server.account().cards.has(card.id)).toBe(false);
     expect(count(db, 'contact_card')).toBe(0);
+  });
+
+  it('says once what a flush sent and what met a conflict, also from a pass before it', async () => {
+    const server = new FakeContacts();
+    const [mine, theirs] = [server.addCard({ note: 'old' }), server.addCard({ note: 'old' })];
+    const { engine } = await synced(server);
+    engine.setOnline(false);
+    for (const { id } of [mine, theirs]) await call(engine, 'ContactCard/set', { update: { [id]: { note: 'mine' } } });
+    server.editCard(theirs.id, { note: 'theirs' });
+    engine.setOnline(true);
+    await engine.requestSync();
+    const flush = () => engine.areaCall('contacts.flush', undefined);
+    expect(await flush()).toEqual({ pending: 0, sent: 1, conflicts: 1 });
+    // Not dismissed, but announced.
+    expect(await engine.areaCall('contacts.conflicts', undefined)).toHaveLength(1);
+    expect(await flush()).toEqual({ pending: 0, sent: 0, conflicts: 0 });
+  });
+
+  it('keeps an edit for later when the server fails it for now', async () => {
+    const server = new FakeContacts();
+    const card = server.addCard({ note: 'old' });
+    const { engine } = await synced(server);
+    await call(engine, 'ContactCard/set', { update: { [card.id]: { note: 'mine' } } });
+    server.refuse.set(card.id, { type: 'serverPartialFail' });
+    await engine.requestSync();
+    await engine.requestSync();
+    server.refuse.clear();
+    await engine.requestSync();
+    expect(server.account().cards.get(card.id)).toMatchObject({ note: 'mine' });
+    expect(await engine.areaCall('contacts.conflicts', undefined)).toEqual([]);
   });
 
   it('keeps a queued delete hidden when a full sync brings the card again', async () => {

@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
 import { errorMessage } from '@/lib/error-message';
 
@@ -43,10 +44,7 @@ export function persistedScheduler(options: PersistedSchedulerOptions): Persiste
   const { timerKey, label, tick, storeSlot } = options;
   const key = Symbol.for(timerKey);
 
-  function timer(): TimerState {
-    const g = globalThis as typeof globalThis & { [key: symbol]: TimerState | undefined };
-    return (g[key] ??= { current: null, generation: 0 });
-  }
+  const timer = () => processState<TimerState>(key, () => ({ current: null, generation: 0 }));
 
   async function schedule(delayMs: number, generation: number): Promise<void> {
     const t = timer();

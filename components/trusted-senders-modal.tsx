@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { PaneSpinner, Spinner } from "@/components/ui/spinner";
 import { useSettingsStore } from "@/stores/settings-store";
+import { trustedSenderDomain } from "@/lib/trust-domain";
 import { useContactStore, useTrustedSendersInBook } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { toast } from "@/stores/toast-store";
@@ -74,8 +75,8 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
     return activeSenders.filter((email) => email.toLowerCase().includes(query));
   }, [activeSenders, searchQuery]);
 
-  // Show search only when 5+ senders
-  const showSearch = activeSenders.length >= 5;
+  // Show search only when 5+ senders, or while it filters the list
+  const showSearch = activeSenders.length >= 5 || searchQuery !== "";
 
   // Focus input when adding mode is enabled
   useEffect(() => {
@@ -94,8 +95,10 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
     }
   }, [isOpen]);
 
+  // A @domain entry is kept in the local settings list even when individual
+  // senders live in the JMAP address book, which holds addresses only (#2328).
   const addSender = async (email: string) => {
-    if (inBook && client) {
+    if (inBook && client && !email.startsWith("@")) {
       await addToTrustedSendersBook(client, email);
     } else {
       addTrustedSender(email);
@@ -105,12 +108,9 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
   const handleAddSender = async () => {
     const trimmedEmail = newEmail.trim().toLowerCase();
 
-    if (!trimmedEmail) {
-      setEmailError(t("invalid_email"));
-      return;
-    }
-
-    if (!looksLikeEmailAddress(trimmedEmail)) {
+    if (!(trimmedEmail.startsWith("@")
+      ? trustedSenderDomain(trimmedEmail) !== undefined
+      : looksLikeEmailAddress(trimmedEmail))) {
       setEmailError(t("invalid_email"));
       return;
     }
@@ -137,7 +137,7 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
   // with Undo that adds the address back.
   const handleRemoveSender = async (email: string) => {
     try {
-      if (inBook && client) {
+      if (inBook && client && !email.startsWith("@")) {
         await removeFromTrustedSendersBook(client, email);
       } else {
         removeTrustedSender(email);
@@ -163,7 +163,8 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
       <div className="flex gap-2">
         <input
           ref={inputRef}
-          type="email"
+          type="text"
+          inputMode="email"
           placeholder={t("add_placeholder")}
           aria-label={t("add_placeholder")}
           aria-invalid={!!emailError}
@@ -212,7 +213,6 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
         ? <div className="w-full pt-4"><OrgLockedNote /><p className="mt-1 text-xs text-muted-foreground">{tLock("trusted_senders_note")}</p></div>
         : !isLoading && (!isEmpty || isAdding) ? <div className="w-full pt-4">{addRow}</div> : undefined}
     >
-      {/* Search (only when 5+ senders) */}
       {showSearch && (
         <div className="px-6 py-3 border-b border-border">
           <div className="relative">

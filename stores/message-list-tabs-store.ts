@@ -19,6 +19,7 @@ import { keywordPointer } from '@/lib/jmap/patch-pointer';
 import { jmapErrorFailedIds } from '@/lib/jmap/core/errors';
 import { SERVER_SET_KEYWORDS } from '@/lib/jmap/server-keywords';
 import { normalizePluginFilter } from '@/lib/jmap/search-utils';
+import { emailKeyFor } from '@/lib/thread-utils';
 import { resolveKeywordActionContext } from '@/stores/email/routing';
 import { emailState, setEmailState } from '@/stores/email/store-handle';
 
@@ -38,10 +39,6 @@ const TAB_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
 // RFC 5788 keyword syntax, conservatively narrowed. Keywords are matched
 // case-insensitively by IMAP servers, so we lowercase on normalization.
 const KEYWORD_RE = /^\$[a-z0-9][a-z0-9_.-]{0,63}$/;
-
-function validateTabQuery(tabId: string, query: unknown): Record<string, unknown> {
-  return normalizePluginFilter(`tabs.set: tab "${tabId}" query`, query);
-}
 
 /**
  * Validate and normalize a plugin-supplied tabs config. Throws with a
@@ -65,7 +62,7 @@ export function validateTabsConfig(config: MessageListTabsConfig): MessageListTa
       throw new Error(`tabs.set: tab "${t.id}" needs a label (max 40 chars)`);
     }
 
-    const query = t.query !== undefined ? validateTabQuery(t.id, t.query) : undefined;
+    const query = t.query !== undefined ? normalizePluginFilter(`tabs.set: tab "${t.id}" query`, t.query) : undefined;
 
     let keyword: string | null | undefined = undefined;
     if (t.keyword !== null && t.keyword !== undefined) {
@@ -127,6 +124,50 @@ export function resolveTabFilter(tab: MessageListTab, allTabs: MessageListTab[])
   return others.length > 0 ? { operator: 'NOT', conditions: others } : null;
 }
 
+// ─── Tab ids ─────────────────────────────────────────────────
+
+// A tab is listed under the id its plugin gave it, unless a plugin that
+// registered earlier has one of that id: then as "<plugin>/<id>". A tab id
+// holds no slash itself (TAB_ID_RE).
+
+type Registrations = Record<string, MessageListTabsConfig>;
+
+const hasTab = (config: MessageListTabsConfig | undefined, id: string) => !!config?.tabs.some((t) => t.id === id);
+
+/** The plugin that has the plain id. */
+function plainOwner(registrations: Registrations, id: string): string | undefined {
+  return Object.keys(registrations).find((pluginId) => hasTab(registrations[pluginId], id));
+}
+
+function listedId(registrations: Registrations, pluginId: string, id: string): string {
+  return plainOwner(registrations, id) === pluginId ? id : `${pluginId}/${id}`;
+}
+
+/** The plugin and its own id behind a listed id. */
+function tabOf(registrations: Registrations, listed: string): { pluginId: string; id: string } | null {
+  const slash = listed.lastIndexOf('/');
+  if (slash >= 0) return { pluginId: listed.slice(0, slash), id: listed.slice(slash + 1) };
+  const pluginId = plainOwner(registrations, listed);
+  return pluginId === undefined ? null : { pluginId, id: listed };
+}
+
+/** A listed id as `pluginId` knows it: its own tabs by the ids it gave them, another's of the same id by its plugin. */
+export function tabIdFor(pluginId: string, listed: string): string {
+  const { registrations } = useMessageListTabsStore.getState();
+  const tab = tabOf(registrations, listed);
+  if (!tab) return listed;
+  if (tab.pluginId === pluginId) return tab.id;
+  return hasTab(registrations[pluginId], tab.id) ? `${tab.pluginId}/${tab.id}` : listed;
+}
+
+/** The listed id `pluginId` means by `id` (see tabIdFor). */
+export function tabIdFrom(pluginId: string, id: string): string {
+  const { registrations } = useMessageListTabsStore.getState();
+  if (hasTab(registrations[pluginId], id)) return listedId(registrations, pluginId, id);
+  const tab = tabOf(registrations, id);
+  return tab && hasTab(registrations[tab.pluginId], tab.id) ? listedId(registrations, tab.pluginId, tab.id) : id;
+}
+
 // ─── Store ───────────────────────────────────────────────────
 
 interface MessageListTabsStore {
@@ -139,7 +180,6 @@ interface MessageListTabsStore {
   activeTabId: string | null;
   /** tabId → unread count for the current mailbox. */
   tabCounts: Record<string, number>;
-  isCountsLoading: boolean;
 
   registerTabs: (pluginId: string, config: MessageListTabsConfig) => void;
   clearTabs: (pluginId: string) => void;
@@ -168,10 +208,10 @@ function mergeRegistrations(registrations: Record<string, MessageListTabsConfig>
   const tabs: MessageListTab[] = [];
   const roles = new Set<string>();
   let haveDefault = false;
-  const sorted = Object.values(registrations)
-    .flatMap((cfg) => {
+  const sorted = Object.entries(registrations)
+    .flatMap(([pluginId, cfg]) => {
       for (const r of cfg.mailboxRoles ?? ['inbox']) roles.add(r);
-      return cfg.tabs;
+      return cfg.tabs.map((tab) => ({ ...tab, id: listedId(registrations, pluginId, tab.id) }));
     })
     .sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
   for (const tab of sorted) {
@@ -186,7 +226,10 @@ function mergeRegistrations(registrations: Record<string, MessageListTabsConfig>
   return { tabs, mailboxRoles: [...roles] };
 }
 
-function pickActiveTab(tabs: MessageListTab[], prevActive: string | null): string | null {
+/** The chosen tab after the registrations changed from `before`, also when it is listed under another id now. */
+function pickActiveTab(tabs: MessageListTab[], chosen: string | null, before: Registrations, now: Registrations): string | null {
+  const tab = chosen === null ? null : tabOf(before, chosen);
+  const prevActive = tab ? listedId(now, tab.pluginId, tab.id) : chosen;
   if (tabs.some((t) => t.id === prevActive)) return prevActive;
   return (tabs.find(isDefaultTab) ?? tabs[0])?.id ?? null;
 }
@@ -197,13 +240,12 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
   mailboxRoles: [],
   activeTabId: null,
   tabCounts: {},
-  isCountsLoading: false,
 
   registerTabs: (pluginId, config) => {
     const validated = validateTabsConfig(config);
     const registrations = { ...get().registrations, [pluginId]: validated };
     const merged = mergeRegistrations(registrations);
-    set({ registrations, ...merged, activeTabId: pickActiveTab(merged.tabs, get().activeTabId) });
+    set({ registrations, ...merged, activeTabId: pickActiveTab(merged.tabs, get().activeTabId, get().registrations, registrations) });
     void messageListTabHooks.onTabsChange.emit(merged.tabs);
   },
 
@@ -215,7 +257,7 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
     set({
       registrations,
       ...merged,
-      activeTabId: pickActiveTab(merged.tabs, get().activeTabId),
+      activeTabId: pickActiveTab(merged.tabs, get().activeTabId, get().registrations, registrations),
       ...(merged.tabs.length === 0 ? { tabCounts: {} } : {}),
     });
     void messageListTabHooks.onTabsChange.emit(merged.tabs);
@@ -236,7 +278,7 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
   getCategoryFilter: (mailboxRole) => {
     const { tabs, activeTabId } = get();
     if (!get().isEnabledForRole(mailboxRole)) return null;
-    const active = tabs.find((t) => t.id === activeTabId) ?? tabs.find(isDefaultTab) ?? tabs[0];
+    const active = tabs.find((t) => t.id === activeTabId);
     if (!active) return null;
     return resolveTabFilter(active, tabs);
   },
@@ -244,18 +286,16 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
   refreshCounts: async (client, jmapMailboxId, accountId) => {
     const { tabs } = get();
     if (tabs.length === 0) return;
-    set({ isCountsLoading: true });
     try {
       const counts = await client.getCategoryUnreadCounts(
         jmapMailboxId,
         tabs.map((t) => ({ id: t.id, filter: resolveTabFilter(t, tabs) })),
         accountId,
       );
-      set({ tabCounts: counts, isCountsLoading: false });
+      set({ tabCounts: counts });
       void messageListTabHooks.onTabCountsRefresh.emit(counts);
     } catch (err) {
       console.error('Failed to refresh category tab counts:', err);
-      set({ isCountsLoading: false });
     }
   },
 
@@ -274,6 +314,12 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
     if (!keywordAdded && keywordsRemoved.length === 0) return false;
 
     const mail = emailState();
+    // A list over several accounts can hold two messages with one id, and an
+    // id is all a caller names here: never guess whose is meant.
+    for (const id of emailIds) {
+      const rows = new Set(mail.emails.filter((e) => e.id === id).map(emailKeyFor));
+      if (rows.size > 1) throw new Error(`tabs.categorize: "${id}" names messages of several accounts in the open list; open one of their folders first`);
+    }
     const affected = mail.emails.filter((e) => emailIds.includes(e.id));
     const senders = [...new Set(
       affected.flatMap((e) => (e.from ?? []).map((f) => f.email?.toLowerCase()).filter((x): x is string => !!x)),
@@ -296,7 +342,7 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
     // views).
     const groups = new Map<IJMAPClient, Map<string | undefined, string[]>>();
     for (const id of emailIds) {
-      const { client: writeClient, accountId } = resolveKeywordActionContext(id, client);
+      const { client: writeClient, accountId } = resolveKeywordActionContext(emailState, id, client);
       const byAccount = groups.get(writeClient) ?? new Map<string | undefined, string[]>();
       byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), id]);
       groups.set(writeClient, byAccount);

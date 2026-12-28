@@ -1,14 +1,7 @@
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
 import { textToHtmlLines } from '@/lib/html-escape';
 import { htmlToPlainText } from '@/lib/html-to-text';
-import { wantsSignatureSeparator } from '@/lib/signature-delimiter';
-import { hasMeaningfulHtmlBody } from '@/lib/meaningful-html';
-export { hasMeaningfulHtmlBody };
-
-type SignatureSource = {
-  textSignature?: string;
-  htmlSignature?: string;
-};
+import { wantsSignatureSeparator, type SignatureSource } from '@/lib/signature-delimiter';
 
 function normalizeSignatureLineBreaks(value: string): string {
   return value

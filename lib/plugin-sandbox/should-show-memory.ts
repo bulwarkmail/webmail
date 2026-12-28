@@ -10,6 +10,8 @@
 // stored, nothing about the message. Removed with the plugin (loader.ts
 // forgetSlotOffers).
 
+import { writeStoredJson } from '@/lib/stored-record';
+import { readBundleRecord } from './bundle-record';
 import { onForgetPluginAccount } from './storage-scope';
 
 const PREFIX = 'plugin-should-show:';
@@ -26,30 +28,23 @@ interface Record_ {
   answers: Record<string, string>;
 }
 
-function read(pluginId: string, hash: string): Record_ | null {
-  try {
-    const raw = localStorage.getItem(PREFIX + pluginId);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as Partial<Record_>;
-    if (rec.hash !== hash || !rec.answers || typeof rec.answers !== 'object') return null;
-    return { hash, answers: rec.answers };
-  } catch {
-    return null;
-  }
+const read = (pluginId: string, hash: string) => readBundleRecord<Record_>(() => localStorage.getItem(PREFIX + pluginId), { hash }, ({ answers }) =>
+  answers && typeof answers === 'object' ? { hash, answers: answers as Record_['answers'] } : null);
+
+function alwaysSaid(answer: 'y' | 'n', pluginId: string, hash: string | undefined, slot: string, kind: string): boolean {
+  if (!hash || typeof localStorage === 'undefined') return false;
+  const seen = read(pluginId, hash)?.answers[`${slot}|${kind}`];
+  return typeof seen === 'string' && seen.length >= SHOULD_SHOW_TRUSTED_AFTER && [...seen].every((a) => a === answer);
 }
 
 /** Whether the plugin said yes the last times (at least SHOULD_SHOW_TRUSTED_AFTER of them, all yes). */
 export function likelyShown(pluginId: string, hash: string | undefined, slot: string, kind: string): boolean {
-  if (!hash || typeof localStorage === 'undefined') return false;
-  const seen = read(pluginId, hash)?.answers[`${slot}|${kind}`];
-  return typeof seen === 'string' && seen.length >= SHOULD_SHOW_TRUSTED_AFTER && /^y+$/.test(seen);
+  return alwaysSaid('y', pluginId, hash, slot, kind);
 }
 
 /** Whether the plugin said no the last times (at least SHOULD_SHOW_TRUSTED_AFTER of them, all no). */
 export function likelyHidden(pluginId: string, hash: string | undefined, slot: string, kind: string): boolean {
-  if (!hash || typeof localStorage === 'undefined') return false;
-  const seen = read(pluginId, hash)?.answers[`${slot}|${kind}`];
-  return typeof seen === 'string' && seen.length >= SHOULD_SHOW_TRUSTED_AFTER && /^n+$/.test(seen);
+  return alwaysSaid('n', pluginId, hash, slot, kind);
 }
 
 /** Note what the plugin said. */
@@ -64,11 +59,7 @@ export function rememberShouldShow(pluginId: string, hash: string | undefined, s
   rec.answers[key] = next;
   const keys = Object.keys(rec.answers);
   for (const old of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) delete rec.answers[old];
-  try {
-    localStorage.setItem(PREFIX + pluginId, JSON.stringify(rec));
-  } catch {
-    // Storage blocked or full: the slot just waits for the answer.
-  }
+  writeStoredJson(PREFIX + pluginId, rec);
 }
 
 /** Forget a plugin's answers (it was removed). */

@@ -87,6 +87,8 @@ const HTML_TAG_RE = new RegExp(
   `<\\/?(?:(${HTML_BLOCK_TAG_NAMES})|(${HTML_INLINE_TAG_NAMES}))(?=[\\s/>]|$)(?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)`,
   'gi',
 );
+/** An unclosed tag with an attribute: markup, not a "<" in a sentence ("a<b before"). */
+const TAG_WITH_ATTRIBUTE_RE = /^<[a-z0-9]+\s+[^\s=<>"'/]+\s*=/i;
 const NAMED_ENTITIES: Record<string, string> = {
   nbsp: ' ',
   amp: '&',
@@ -97,15 +99,16 @@ const NAMED_ENTITIES: Record<string, string> = {
 };
 const HTML_ENTITY_RE = /&(#x[0-9a-f]+|#[0-9]+|nbsp|amp|lt|gt|quot|apos);/gi;
 
-function decodeHtmlEntities(text: string): string {
+/** The numeric entities and the six names above as characters; `&nbsp;` as a plain space. */
+export function decodeHtmlEntities(text: string): string {
   return text.replace(HTML_ENTITY_RE, (match, entity: string) => {
     if (entity.startsWith('#x') || entity.startsWith('#X')) {
       const code = Number.parseInt(entity.slice(2), 16);
-      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }
     if (entity.startsWith('#')) {
       const code = Number.parseInt(entity.slice(1), 10);
-      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }
     return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
   });
@@ -131,12 +134,14 @@ export function stripHtmlMarkup(text: string): string {
     hasMarkup = true;
     return ' ';
   });
-  out = out.replace(HTML_TAG_RE, (_match, blockTag: string | undefined) => {
+  out = out.replace(HTML_TAG_RE, (match, blockTag: string | undefined) => {
+    // Without a ">" it is a tag that was cut off only when it looks like one, or in a text that has others.
+    if (!match.endsWith('>') && !hasMarkup && !TAG_WITH_ATTRIBUTE_RE.test(match)) return match;
     hasMarkup = true;
     return blockTag ? ' ' : '';
   });
   if (!hasMarkup) return text;
-  return decodeHtmlEntities(out).replace(/\s+/g, ' ').trim();
+  return decodeHtmlEntities(out.replace(/&#(?:x0+|0+);/gi, '')).replace(/\s+/g, ' ').trim();
 }
 
 /** A message preview ready to show: no leading padding, HTML markup, style sheet or emphasis markers. */

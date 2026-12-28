@@ -1,3 +1,6 @@
+import { joinBytes } from "@/lib/bytes";
+import { utcDate } from "@/lib/utc-date";
+
 /**
  * A streaming mbox splitter that works on bytes, never on decoded text.
  *
@@ -10,7 +13,8 @@
  * - A `Content-Length` header (mboxcl, mboxcl2) is used only when the message
  *   it measures ends exactly where another message starts. Until then, `From `
  *   lines inside the body are held as possible separators; if the length turns
- *   out wrong, they split the message after all (Dovecot does the same).
+ *   out wrong, or longer than a message may be, they split the message after
+ *   all (Dovecot does the same).
  * - CRLF files work: an empty line is LF or CRLF, line endings are kept.
  *
  * Bytes are passed through untouched (8-bit bodies, signatures): only the
@@ -49,8 +53,8 @@ interface Segment {
   heldFrom?: { line: string; offset: number };
 }
 
-function startsWithFrom(line: Uint8Array, at: number): boolean {
-  if (line.length - at < FROM.length) return false;
+export function startsWithFrom(line: Uint8Array, at: number, end = line.length): boolean {
+  if (end - at < FROM.length) return false;
   for (let i = 0; i < FROM.length; i++) if (line[at + i] !== FROM[i]) return false;
   return true;
 }
@@ -85,6 +89,9 @@ export function isEnvelopeLine(text: string): boolean {
   return /^From \S+\s.*\b\d{1,2}:\d{2}(?::\d{2})?\s+(?:[+-]\d{4}\s+|[A-Z]{2,5}\s+)?\d{4}(?:\s+remote from \S+)?\s*$/.test(text);
 }
 
+/** A line longer than this is handed on in pieces instead of being kept until its end comes. */
+const LONG_LINE = 1 << 20;
+
 const CONTENT_LENGTH = /^content-length:[ \t]*(\d+)[ \t]*\r?$/im;
 
 export class MboxSplitter {
@@ -92,6 +99,9 @@ export class MboxSplitter {
   /** Bytes of the line not finished yet (the chunk ended inside it). */
   private carry: Uint8Array[] = [];
   private carryOffset = 0;
+  private carrySize = 0;
+  /** Inside a line longer than LONG_LINE, whose beginning is handed on already. */
+  private inLongLine = false;
   /** Offset of the next byte pushed. */
   private offset = 0;
 
@@ -122,9 +132,12 @@ export class MboxSplitter {
     for (let i = 0; i < chunk.length; i++) {
       if (chunk[i] !== LF) continue;
       const piece = chunk.subarray(start, i + 1);
-      if (this.carry.length > 0) {
+      if (this.inLongLine) {
+        this.longLine(piece);
+        this.inLongLine = false;
+      } else if (this.carry.length > 0) {
         this.carry.push(piece);
-        const line = concat(this.carry);
+        const line = joinBytes(this.carry);
         this.carry = [];
         this.line(line, this.carryOffset);
       } else {
@@ -133,8 +146,22 @@ export class MboxSplitter {
       start = i + 1;
     }
     if (start < chunk.length) {
-      if (this.carry.length === 0) this.carryOffset = this.offset + start;
-      this.carry.push(chunk.subarray(start));
+      const piece = chunk.subarray(start);
+      if (this.inLongLine) {
+        this.longLine(piece);
+      } else {
+        if (this.carry.length === 0) {
+          this.carryOffset = this.offset + start;
+          this.carrySize = 0;
+        }
+        this.carry.push(piece);
+        this.carrySize += piece.length;
+        if (this.carrySize > LONG_LINE) {
+          for (const part of this.carry) this.longLine(part);
+          this.carry = [];
+          this.inLongLine = true;
+        }
+      }
     }
     this.offset += chunk.length;
     return this.take();
@@ -143,7 +170,7 @@ export class MboxSplitter {
   /** The file ended. Returns the last messages. */
   end(): MboxMessage[] {
     if (this.carry.length > 0) {
-      const line = concat(this.carry);
+      const line = joinBytes(this.carry);
       this.carry = [];
       this.line(line, this.carryOffset);
     }
@@ -187,8 +214,10 @@ export class MboxSplitter {
         if (this.current?.holding) {
           // Inside the length Content-Length claims: keep it as a possible separator.
           this.flushPendingEmpty(true);
-          this.addSegment({ bytes: line, heldFrom: { line: text, offset } });
-          return;
+          if (this.current.holding) {
+            this.addSegment({ bytes: line, heldFrom: { line: text, offset } });
+            return;
+          }
         }
         this.pendingEmpty = null;
         this.finish();
@@ -214,6 +243,13 @@ export class MboxSplitter {
     this.addSegment({ bytes });
   }
 
+  /** A piece of a line too long to be an envelope line, an empty line or a header read here. */
+  private longLine(bytes: Uint8Array): void {
+    if (this.current === null) return;
+    this.flushPendingEmpty(false);
+    this.addSegment({ bytes });
+  }
+
   private flushPendingEmpty(held: boolean): void {
     if (!this.pendingEmpty) return;
     this.addSegment({ bytes: this.pendingEmpty.bytes, heldEmpty: held || undefined });
@@ -221,8 +257,20 @@ export class MboxSplitter {
   }
 
   private addSegment(segment: Segment): void {
-    const cur = this.current!;
+    let cur = this.current!;
     cur.size += segment.bytes.length;
+    if (cur.size > this.maxBytes && cur.holding) {
+      // More than a message may have, and still inside the length it claims:
+      // that length is not believed any further, so the messages held in it
+      // come out one by one.
+      cur.segments.push({ ...segment });
+      this.settleLength(false);
+      cur = this.current!;
+      if (cur.size <= this.maxBytes) return;
+      cur.tooLarge = true;
+      cur.segments = [];
+      return;
+    }
     if (cur.size > this.maxBytes) {
       cur.tooLarge = true;
       cur.segments = [];
@@ -247,7 +295,7 @@ export class MboxSplitter {
   private endHeaders(bodyStart: number): void {
     const cur = this.current!;
     cur.inBody = true;
-    const match = CONTENT_LENGTH.exec(latin1(concat(cur.headerBytes)));
+    const match = CONTENT_LENGTH.exec(latin1(joinBytes(cur.headerBytes)));
     cur.headerBytes = [];
     if (match) {
       cur.expectedEnd = bodyStart + Number(match[1]);
@@ -328,16 +376,6 @@ function mergeAdjacent(parts: Uint8Array[]): Uint8Array[] {
   return out;
 }
 
-function concat(parts: Uint8Array[]): Uint8Array {
-  if (parts.length === 1) return parts[0];
-  let n = 0;
-  for (const p of parts) n += p.length;
-  const out = new Uint8Array(n);
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
-
 /** The header block of a message (up to the first empty line, at most 64 KB), as Latin-1 text. */
 export function readHeaderBlock(parts: Uint8Array[], limit = 64 * 1024): string {
   const bytes: Uint8Array[] = [];
@@ -347,7 +385,7 @@ export function readHeaderBlock(parts: Uint8Array[], limit = 64 * 1024): string 
     n += p.length;
     if (n >= limit) break;
   }
-  const text = latin1(concat(bytes));
+  const text = latin1(joinBytes(bytes));
   const end = text.search(/\r?\n\r?\n/);
   return end === -1 ? text : text.slice(0, end);
 }
@@ -369,5 +407,5 @@ export function envelopeDate(fromLine: string): string | undefined {
     time -= sign * (Number(m[6].slice(1, 3)) * 60 + Number(m[6].slice(3))) * 60_000;
   }
   if (Number.isNaN(time)) return undefined;
-  return new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return utcDate(new Date(time));
 }

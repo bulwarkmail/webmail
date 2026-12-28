@@ -11,12 +11,11 @@ import { errorMessage } from '@/lib/error-message';
 
 const DIRECTORY_TYPES = new Set(['d', 'application/x-directory', 'text/directory', 'httpd/unix-directory', 'inode/directory']);
 
-// Legacy builds encoded the folder hierarchy into flat node names using a path
-// separator. Depending on the build / how the data was created (folder upload,
-// WebDAV) this is either a plain "/" or the Unicode DIVISION SLASH (U+2215) that
-// older webmail used to dodge Stalwart's "/" rejection. We accept both so the
-// one-time migration into the real parentId hierarchy can't miss data (#379).
-const LEGACY_PATH_SEPS = ['∕', '/', '⁄', '／'];
+// The path separators older builds wrote into flat node names, depending on the
+// build and how the data was created (folder upload, WebDAV): a plain "/", or
+// the DIVISION SLASH (U+2215) that dodged Stalwart's "/" rejection (#379).
+// Other slashes (U+2044, U+FF0F) are part of a name the user chose.
+const LEGACY_PATH_SEPS = ['∕', '/'];
 
 function lastLegacySepIndex(name: string): number {
   let idx = -1;
@@ -55,12 +54,54 @@ function splitSegments(name: string): string[] {
 // a directory-ish `type` and a blob. The server treats these as files, so
 // nothing can be parented under them - they must be replaced by real folders.
 function isLegacyDirMarker(n: FileNode): boolean {
-  return !isFolder(n) && isDirectoryType(n.type);
+  return !isFolder(n) && isDirectoryType(n.type) && !n.size;
+}
+
+// A marker set aside for its real folder carries its old name along, so a visit
+// that breaks off before the folder exists leaves something the next can use.
+const SET_ASIDE_PREFIX = '__bulwark_migrating__.';
+
+function setAsideName(marker: FileNode): string {
+  const short = `${SET_ASIDE_PREFIX}${marker.id}`;
+  const name = `${short}.${encodeURIComponent(marker.name)}`;
+  // Longer names than this are refused.
+  return name.length <= 255 ? name : short;
+}
+
+/** The node as it was named before a visit that broke off set it aside. */
+function withOldName(node: FileNode): FileNode {
+  const prefix = `${SET_ASIDE_PREFIX}${node.id}.`;
+  if (!node.name.startsWith(prefix)) return node;
+  const rest = node.name.slice(prefix.length);
+  try {
+    return { ...node, name: decodeURIComponent(rest) };
+  } catch {
+    // The listing decodes names that hold no encoded "/" already.
+    return { ...node, name: rest };
+  }
 }
 
 // Keying on the JSON-encoded segment array avoids separator-collisions between levels.
 function pathKey(segs: string[]): string {
   return JSON.stringify(segs);
+}
+
+/** The full path of each node: its parents' names and its own, each split where an old build encoded a path. */
+function fullPaths(nodes: FileNode[]): (node: FileNode) => string[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const known = new Map<string, string[]>();
+  const pathOf = (node: FileNode): string[] => {
+    const seen = known.get(node.id);
+    if (seen) return seen;
+    const own = splitSegments(node.name);
+    // Until its parents are read: a loop of parents ends here.
+    known.set(node.id, own);
+    const parent = node.parentId == null ? undefined : byId.get(node.parentId);
+    const path = parent ? [...pathOf(parent), ...own] : own;
+    known.set(node.id, path);
+    return path;
+  };
+  return pathOf;
 }
 
 type NodeMove = { name: string; parentId: string | null };
@@ -77,16 +118,23 @@ class FolderPlan {
   skipped = 0;
   createdDirs = 0;
   creationBroken = false;
-  // Real folders that already exist, indexed by the canonical path they
-  // represent, so we reuse them instead of creating duplicates.
+  // Real folders that already exist, indexed by their full path, so we reuse
+  // them instead of creating duplicates.
   private readonly existingDirByPath = new Map<string, FileNode>();
   private readonly dirIdByPath = new Map<string, string | null>([['', null]]);
 
-  constructor(private readonly client: IJMAPClient, allNodes: FileNode[]) {
+  constructor(
+    private readonly client: IJMAPClient,
+    allNodes: FileNode[],
+    private readonly pathOf: (node: FileNode) => string[],
+  ) {
     for (const n of allNodes) {
       if (!isFolder(n)) continue;
-      const segs = splitSegments(n.name);
-      if (segs.length > 0) this.existingDirByPath.set(pathKey(segs), n);
+      const segs = pathOf(n);
+      if (segs.length === 0) continue;
+      const key = pathKey(segs);
+      // A folder already in place wins over one that only has the path in its name.
+      if (!this.existingDirByPath.has(key) || lastLegacySepIndex(n.name) < 0) this.existingDirByPath.set(key, n);
     }
   }
 
@@ -122,18 +170,21 @@ class FolderPlan {
     return created.id;
   }
 
-  async placeDir(segs: string[], label: string): Promise<void> {
+  /** Whether the folder exists now. */
+  async placeDir(segs: string[], label: string): Promise<boolean> {
     try {
       await this.ensureDir(segs);
+      return true;
     } catch (err) {
       this.skipped++;
       if (!this.creationBroken) console.warn('[Files] migration: could not create folder', JSON.stringify(label), '→', errorMessage(err));
+      return false;
     }
   }
 
   async placeFile(node: FileNode): Promise<void> {
-    const segs = splitSegments(node.name);
-    if (segs.length === 0) { this.skipped++; return; }
+    if (splitSegments(node.name).length === 0) { this.skipped++; return; }
+    const segs = this.pathOf(node);
     try {
       const parentId = await this.ensureDir(segs.slice(0, -1));
       this.updates[node.id] = { name: segs[segs.length - 1], parentId };
@@ -152,13 +203,24 @@ async function setAsideMarkers(client: IJMAPClient, markers: FileNode[]): Promis
   const renamedMarkers: { id: string; name: string }[] = [];
   for (const m of markers) {
     try {
-      await client.updateFileNode(m.id, { name: `__bulwark_migrating__.${m.id}` });
+      await client.updateFileNode(m.id, { name: setAsideName(m) });
       renamedMarkers.push({ id: m.id, name: m.name });
     } catch (err) {
       console.warn('[Files] migration: could not set aside marker', JSON.stringify(m.name), '→', errorMessage(err));
     }
   }
   return renamedMarkers;
+}
+
+/** Gives markers that were set aside their old name back. */
+async function restoreMarkers(client: IJMAPClient, markers: { id: string; name: string }[]): Promise<void> {
+  for (const m of markers) {
+    try {
+      await client.updateFileNode(m.id, { name: m.name });
+    } catch (err) {
+      console.warn('[Files] migration: could not restore marker', JSON.stringify(m.name), '→', errorMessage(err));
+    }
+  }
 }
 
 /** Applies the moves in batches of 100; returns how many the server took and its first refusal. */
@@ -199,38 +261,47 @@ async function applyMoves(
   return { migrated, firstError };
 }
 
+export interface LegacyMigrationResult {
+  /** Whether anything changed on the server. */
+  changed: boolean;
+  /** Whether nothing is left to migrate. False: try again on the next visit. */
+  complete: boolean;
+}
+
 /**
- * Rebuilds the hierarchy of legacy flat nodes and folder markers. Returns
- * whether anything changed; `onProgress` follows the batched moves (null
- * when done). Nothing is deleted unless the real folders are in place.
+ * Rebuilds the hierarchy of legacy flat nodes and folder markers.
+ * `onProgress` follows the batched moves (null when done). Nothing is deleted
+ * unless the real folders are in place.
  */
 export async function migrateLegacyFlatNodes(
   client: IJMAPClient,
   onProgress: (progress: { current: number; total: number } | null) => void,
-): Promise<boolean> {
+): Promise<LegacyMigrationResult> {
   let allNodes: FileNode[];
   try {
-    allNodes = await client.listAllFileNodes();
+    allNodes = (await client.listAllFileNodes()).map(withOldName);
   } catch {
-    return false;
+    return { changed: false, complete: false };
   }
 
   const legacy = allNodes.filter(n => lastLegacySepIndex(n.name) >= 0);
   const markers = allNodes.filter(isLegacyDirMarker);
-  if (legacy.length === 0 && markers.length === 0) return false;
+  if (legacy.length === 0 && markers.length === 0) return { changed: false, complete: true };
 
-  const plan = new FolderPlan(client, allNodes);
+  const pathOf = fullPaths(allNodes);
+  const plan = new FolderPlan(client, allNodes, pathOf);
   const renamedMarkers = await setAsideMarkers(client, markers);
 
   // Recreate folders that existed only as markers, reparent any real folders
   // that still carry an encoded name, then reparent the content files.
+  const withoutFolder = new Set<string>();
   for (const m of markers) {
-    const segs = splitSegments(m.name);
-    if (segs.length > 0) await plan.placeDir(segs, m.name);
+    const segs = pathOf(m);
+    if (segs.length > 0 && !await plan.placeDir(segs, m.name)) withoutFolder.add(m.id);
   }
   for (const node of legacy) {
     if (!isFolder(node) || isLegacyDirMarker(node)) continue;
-    const segs = splitSegments(node.name);
+    const segs = pathOf(node);
     if (segs.length > 0) await plan.placeDir(segs, node.name);
   }
   for (const node of legacy) {
@@ -243,22 +314,23 @@ export async function migrateLegacyFlatNodes(
   if (plan.creationBroken) {
     console.error('[Files] migration aborted: the server did not return real folders ' +
       '(createFileDirectory produced blob-backed nodes). Restoring markers; nothing was deleted.');
-    for (const m of renamedMarkers) {
-      try { await client.updateFileNode(m.id, { name: m.name }); } catch { /* best effort */ }
-    }
+    await restoreMarkers(client, renamedMarkers);
     onProgress(null);
-    return false;
+    return { changed: false, complete: false };
   }
 
   const { migrated, firstError } = await applyMoves(client, plan.updates, onProgress);
 
-  // The real hierarchy is now in place, so the set-aside marker files are empty
-  // and safe to delete. Done last, on purpose: until here nothing irreversible
-  // has happened.
+  // A marker whose folder could not be made is all there is of it: it stays,
+  // under its old name, for the next visit. The others are empty and their
+  // folders exist, so they are deleted. Done last, on purpose: until here
+  // nothing irreversible has happened.
+  await restoreMarkers(client, renamedMarkers.filter(m => withoutFolder.has(m.id)));
+  const replacedMarkers = renamedMarkers.filter(m => !withoutFolder.has(m.id));
   let removedMarkers = 0;
-  if (renamedMarkers.length > 0) {
+  if (replacedMarkers.length > 0) {
     try {
-      const { destroyed } = await client.destroyFileNodes(renamedMarkers.map(m => m.id));
+      const { destroyed } = await client.destroyFileNodes(replacedMarkers.map(m => m.id));
       removedMarkers = destroyed.length;
     } catch (err) {
       console.warn('[Files] migration: could not remove emptied markers →', errorMessage(err));
@@ -274,5 +346,8 @@ export async function migrateLegacyFlatNodes(
     console.info(`[Files] migration reparented ${migrated} file(s), created ${createdDirs} folder(s), ` +
       `removed ${removedMarkers} legacy marker(s) (skipped ${skipped}).`);
   }
-  return didWork;
+  return {
+    changed: didWork,
+    complete: skipped === 0 && migrated === Object.keys(plan.updates).length && removedMarkers === markers.length,
+  };
 }

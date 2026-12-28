@@ -620,6 +620,7 @@ test.describe('what a window must not lose', () => {
     await expect(row(page, subject)).toBeVisible({ timeout: 60_000 });
     const message = await openPopout(page, async () => {
       await row(page, subject).click({ button: 'right' });
+      await page.getByTestId('ctx-more').click();
       await page.getByTestId('ctx-open-window').click();
     });
     await expect(message.locator('[data-popout-window="message"][data-popout-status="ready"]')).toBeVisible({ timeout: 60_000 });

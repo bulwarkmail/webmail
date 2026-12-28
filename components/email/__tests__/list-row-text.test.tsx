@@ -26,30 +26,30 @@ vi.mock('@/stores/auth-store', () => {
 const settingsAtStart = useSettingsStore.getState();
 afterEach(() => { useSettingsStore.setState(settingsAtStart, true); });
 
+const PREVIEW = 'Hi Robin, thanks for the quick reply. I went through the points again.';
+
+const makeEmail = (overrides: Partial<Email> = {}): Email => ({
+  id: 'email-1',
+  threadId: 'thread-1',
+  mailboxIds: { inbox: true },
+  keywords: { $seen: true },
+  size: 1000,
+  receivedAt: '2024-01-15T10:00:00Z',
+  from: [{ name: 'Alice', email: 'alice@example.com' }],
+  subject: 'Test Subject',
+  preview: PREVIEW,
+  hasAttachment: false,
+  ...overrides,
+});
+
+function renderRow(emails: Email[]) {
+  const [thread] = groupEmailsByThread(emails);
+  return render(
+    <ThreadListItem thread={thread} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} />,
+  );
+}
+
 describe('preview lines', () => {
-  const PREVIEW = 'Hi Robin, thanks for the quick reply. I went through the points again.';
-
-  const makeEmail = (overrides: Partial<Email> = {}): Email => ({
-    id: 'email-1',
-    threadId: 'thread-1',
-    mailboxIds: { inbox: true },
-    keywords: { $seen: true },
-    size: 1000,
-    receivedAt: '2024-01-15T10:00:00Z',
-    from: [{ name: 'Alice', email: 'alice@example.com' }],
-    subject: 'Test Subject',
-    preview: PREVIEW,
-    hasAttachment: false,
-    ...overrides,
-  });
-
-  function renderRow(emails: Email[]) {
-    const [thread] = groupEmailsByThread(emails);
-    return render(
-      <ThreadListItem thread={thread} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} />,
-    );
-  }
-
   beforeEach(() => {
     useUIStore.setState({ isMobile: false, isCompact: false, isDesktop: true });
     useSettingsStore.setState({
@@ -85,26 +85,6 @@ describe('preview lines', () => {
 });
 
 describe('the time', () => {
-  const makeEmail = (overrides: Partial<Email> = {}): Email => ({
-    id: 'email-1',
-    threadId: 'thread-1',
-    mailboxIds: { inbox: true },
-    keywords: { $seen: true },
-    size: 1000,
-    receivedAt: '2024-01-15T10:00:00Z',
-    from: [{ name: 'Alice', email: 'alice@example.com' }],
-    subject: 'Test Subject',
-    hasAttachment: false,
-    ...overrides,
-  });
-
-  function renderRow(emails: Email[]) {
-    const [thread] = groupEmailsByThread(emails);
-    return render(
-      <ThreadListItem thread={thread} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} />,
-    );
-  }
-
   beforeEach(() => {
     useUIStore.setState({ isMobile: false, isCompact: false, isDesktop: true });
     useSettingsStore.setState({

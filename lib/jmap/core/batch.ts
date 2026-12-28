@@ -2,7 +2,7 @@
  * A batch preserves call ids, back-references and implicit responses. In
  * particular EmailSubmission/set can also answer with an Email/set.
  */
-import type { JmapCalendar, JmapCalendarEvent, JmapCalendarEventNotification, JmapCalendarParticipantIdentity } from './calendars';
+import type { InvitationTakeOver, JmapCalendar, JmapCalendarEvent, JmapCalendarEventNotification, JmapCalendarParticipantIdentity } from './calendars';
 import type { JmapAddressBook } from './contacts';
 import type { JmapFileNode } from './files';
 import type { SieveScript } from './sieve';
@@ -33,12 +33,14 @@ interface Objects {
   SearchSnippet: { emailId: string; subject: string | null; preview: string | null };
   ShareNotification: JmapShareNotification;
   Thread: JmapThread;
+  'x:AccountSettings': { id: string; encryptionAtRest?: { '@type'?: string; encryptOnAppend?: boolean } };
   'x:ArchivedItem': { id: string };
 }
 
 interface SpecialResults {
   'Blob/copy': { copied: Record<string, string> | null; notCopied: Record<string, JmapErrorInfo> | null };
   'CalendarEvent/parse': ParseResult<JmapCalendarEvent | JmapCalendarEvent[]>;
+  'CalendarEvent/takeOver': { outcome?: InvitationTakeOver };
   'Core/echo': Record<string, unknown>;
   'Email/copy': SetResult<JmapEmail>;
   'Email/import': SetResult<JmapEmail>;

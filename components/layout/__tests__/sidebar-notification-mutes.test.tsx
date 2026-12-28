@@ -37,6 +37,7 @@ const mailboxes: Mailbox[] = [
 function client(emailPush: boolean) {
   return {
     getAccountId: () => 'me',
+    getSieveAccountId: () => 'me',
     getCapabilities: () => (emailPush ? { 'urn:ietf:params:jmap:emailpush': {} } : {}),
   };
 }
@@ -63,6 +64,7 @@ describe('Sidebar notification mutes (#1169)', () => {
     expect(row('renovate').querySelector('[data-testid="folder-muted"]')).toBeNull();
 
     fireEvent.contextMenu(row('renovate'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-mute'));
 
     expect(mutes().mailboxes).toEqual({ 'me/renovate': true });
@@ -70,6 +72,7 @@ describe('Sidebar notification mutes (#1169)', () => {
     expect(row('inbox').querySelector('[data-testid="folder-muted"]')).toBeNull();
 
     fireEvent.contextMenu(row('renovate'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-mute'));
     expect(mutes().mailboxes).toEqual({});
   });
@@ -88,6 +91,7 @@ describe('Sidebar notification mutes (#1169)', () => {
 
     // The folder's own setting wins over the muted account, keyed by the server id.
     fireEvent.contextMenu(row('g1:g1-inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-mute'));
     expect(mutes().mailboxes).toEqual({ 'g1/g1-inbox': false });
     expect(row('g1:g1-inbox').querySelector('[data-testid="folder-muted"]')).toBeNull();

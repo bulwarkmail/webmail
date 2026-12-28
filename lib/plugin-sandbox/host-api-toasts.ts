@@ -9,6 +9,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { oneLine } from './host-api-notify';
 import { displayName } from './plugin-display';
 import { actedRecently } from './user-actions';
+import { cutText } from '../cut-text';
 
 const MAX_TOAST_LENGTH = 300;
 /** Longest plugin name a toast shows; the line is cut on screen too. */
@@ -19,20 +20,16 @@ const MAX_PROGRESS_TOASTS = 5;
 const recentToasts = new Map<string, number[]>();
 const progressToasts = new Map<string, { pluginId: string; signal: AbortSignal; release: () => void }>();
 
-function cut(text: string, max: number): string {
-  return text.length > max ? text.slice(0, max - 1) + '…' : text;
-}
-
 /** The plugin's text as one line, without direction marks, cut to the toast's length. */
 function toastText(value: unknown): string {
-  return cut(oneLine(String(value ?? '').slice(0, MAX_TOAST_LENGTH * 4)), MAX_TOAST_LENGTH);
+  return cutText(oneLine(String(value ?? '').slice(0, MAX_TOAST_LENGTH * 4)), MAX_TOAST_LENGTH);
 }
 
 type ToastPlugin = Pick<InstalledPlugin, 'id' | 'name'>;
 
 /** Whose toast it is, for the toast's source line and the bell. */
 function sourceOf(plugin: ToastPlugin): { pluginId: string; pluginName: string } {
-  return { pluginId: plugin.id, pluginName: cut(oneLine(String(displayName(plugin) ?? '')), MAX_SOURCE_NAME) || plugin.id };
+  return { pluginId: plugin.id, pluginName: cutText(oneLine(String(displayName(plugin) ?? '')), MAX_SOURCE_NAME) || plugin.id };
 }
 
 /** A plugin may show a few toasts; past that they are dropped, not queued.

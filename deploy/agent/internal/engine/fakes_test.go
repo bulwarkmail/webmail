@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -49,8 +50,7 @@ type behaviour struct {
 
 type fakeContainer struct {
 	docker.Container
-	digest  string
-	started time.Time
+	digest string
 }
 
 type fakeDocker struct {
@@ -61,6 +61,10 @@ type fakeDocker struct {
 	volumes    map[string]map[string]string // volume -> file -> content
 	imports    int
 	pulls      []string
+	logs       string // what the containers print
+	// Where a symbolic link the image has as BUILD_ID, or below static, points.
+	buildIDLink string
+	staticLink  string
 }
 
 func newFakeDocker(c *fakeClock) *fakeDocker {
@@ -69,18 +73,13 @@ func newFakeDocker(c *fakeClock) *fakeDocker {
 }
 
 func digestOf(ref string) string {
-	for i := len(ref) - 1; i >= 0; i-- {
-		if ref[i] == '@' {
-			return ref[i+1:]
-		}
-	}
-	return ref
+	return ref[strings.LastIndexByte(ref, '@')+1:]
 }
 
 // tick applies dieAfter.
 func (d *fakeDocker) tick(c *fakeContainer) {
 	b := d.images[c.digest]
-	if c.Running && b.dieAfter > 0 && d.clock.Now().Sub(c.started) >= b.dieAfter {
+	if c.Running && b.dieAfter > 0 && d.clock.Now().Sub(c.StartedAt) >= b.dieAfter {
 		c.Running = false
 		c.Status = "exited"
 	}
@@ -106,10 +105,13 @@ func (d *fakeDocker) Pull(ctx context.Context, ref string) error {
 
 func (d *fakeDocker) start(c *fakeContainer) {
 	c.Running, c.Status = true, "running"
-	c.started = d.clock.Now()
-	c.StartedAt = c.started
+	c.StartedAt = d.clock.Now()
 	if w := d.images[c.digest].write; w != "" {
-		d.volumes["bulwark-data"]["settings/user.json"] = w
+		if c.Name == layout.ContainerMailProxy {
+			d.volumes[layout.MailProxyVolume]["proxy.db"] = w
+		} else {
+			d.volumes["bulwark-data"]["settings/user.json"] = w
+		}
 	}
 }
 
@@ -122,6 +124,16 @@ func (d *fakeDocker) Run(ctx context.Context, spec docker.RunSpec) error {
 	c := &fakeContainer{Container: docker.Container{Name: spec.Name, Exists: true, Labels: spec.Labels}, digest: digestOf(spec.Image)}
 	d.containers[spec.Name] = c
 	d.start(c)
+	return nil
+}
+
+func (d *fakeDocker) Create(ctx context.Context, name, image string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if _, ok := d.containers[name]; ok {
+		return errors.New("name in use")
+	}
+	d.containers[name] = &fakeContainer{Container: docker.Container{Name: name, Exists: true, Status: "created"}, digest: digestOf(image)}
 	return nil
 }
 
@@ -155,7 +167,7 @@ func (d *fakeDocker) Remove(ctx context.Context, name string) error {
 }
 
 func (d *fakeDocker) Logs(ctx context.Context, name string, tail int) (string, error) {
-	return "log line", nil
+	return d.logs, nil
 }
 
 func (d *fakeDocker) CopyFrom(ctx context.Context, name, src, dst string) error {
@@ -165,11 +177,26 @@ func (d *fakeDocker) CopyFrom(ctx context.Context, name, src, dst string) error 
 	if !ok {
 		return errors.New("no such container")
 	}
+	// A running webmail could have changed its own files.
+	if !c.StartedAt.IsZero() {
+		return errors.New("copied from a container that ran")
+	}
 	if filepath.Base(src) == "BUILD_ID" {
+		if d.buildIDLink != "" {
+			return os.Symlink(d.buildIDLink, dst)
+		}
 		return os.WriteFile(dst, []byte("build-"+c.digest[len(c.digest)-4:]), 0o644)
 	}
 	if err := os.MkdirAll(filepath.Join(dst, "chunks"), 0o755); err != nil {
 		return err
+	}
+	if d.staticLink != "" {
+		if err := os.Symlink(d.staticLink, filepath.Join(dst, "chunks", "link.js")); err != nil {
+			return err
+		}
+		if err := os.Symlink(filepath.Dir(d.staticLink), filepath.Join(dst, "dir")); err != nil {
+			return err
+		}
 	}
 	return os.WriteFile(filepath.Join(dst, "chunks", "app.js"), []byte("js"), 0o644)
 }
@@ -215,8 +242,8 @@ func (d *fakeDocker) VolumeImport(ctx context.Context, image, volume string, r i
 	return nil
 }
 
-func (d *fakeDocker) VolumeSize(ctx context.Context, image, volume string) (int64, error) {
-	return 1 << 20, nil
+func (d *fakeDocker) VolumeSize(ctx context.Context, image, volume string) (docker.Size, error) {
+	return docker.Size{Used: 1 << 20, Files: 1 << 20}, nil
 }
 func (d *fakeDocker) RootDir(ctx context.Context) (string, error)       { return "/var/lib/docker", nil }
 func (d *fakeDocker) RemoveImage(ctx context.Context, ref string) error { return nil }
@@ -256,7 +283,7 @@ func (p fakeProber) Ready(ctx context.Context, port int) (bool, string) {
 		return false, ""
 	}
 	b := p.d.images[c.digest]
-	if b.readyAfter > 0 && p.d.clock.Now().Sub(c.started) >= b.readyAfter {
+	if b.readyAfter > 0 && p.d.clock.Now().Sub(c.StartedAt) >= b.readyAfter {
 		return true, ""
 	}
 	return false, b.state
@@ -295,6 +322,10 @@ func (p *fakeProxy) Check(ctx context.Context, build string) error { return nil 
 type fakeVerifier struct {
 	digests map[string]string // tag -> digest
 	bad     map[string]bool   // digest -> fails verification
+	prov    map[string]verify.Provenance
+	asked   map[string]verify.Identity // digest -> the signer asked for last
+	// versions are the version labels, by digest.
+	versions map[string]string
 }
 
 func (v *fakeVerifier) ResolveDigest(ctx context.Context, ref string) (string, error) {
@@ -305,11 +336,16 @@ func (v *fakeVerifier) ResolveDigest(ctx context.Context, ref string) (string, e
 	return d, nil
 }
 
-func (v *fakeVerifier) VerifyImage(ctx context.Context, repo, digest string, id verify.Identity) error {
+func (v *fakeVerifier) ImageProvenance(ctx context.Context, repo, digest string, id verify.Identity) (verify.Provenance, error) {
+	v.asked[digest] = id
 	if v.bad[digest] {
-		return codes.Wrap(codes.AttestationFailed, errors.New("bad signer"))
+		return verify.Provenance{}, codes.Wrap(codes.AttestationFailed, errors.New("bad signer"))
 	}
-	return nil
+	return v.prov[digest], nil
+}
+
+func (v *fakeVerifier) ImageVersion(ctx context.Context, repo, digest string) (string, error) {
+	return v.versions[digest], nil
 }
 
 type fakeDisk struct{ free uint64 }
@@ -355,7 +391,7 @@ func newRig(t *testing.T) *rig {
 			"ghcr.io/bulwarkmail/webmail:1.24.1": dBroken,
 			"ghcr.io/bulwarkmail/webmail:1.24.2": dDying,
 			"ghcr.io/bulwarkmail/webmail:1.24.3": dMigrateBroken,
-		}, bad: map[string]bool{}}}
+		}, bad: map[string]bool{}, prov: map[string]verify.Provenance{}, asked: map[string]verify.Identity{}}}
 	r.e = r.engine()
 	return r
 }

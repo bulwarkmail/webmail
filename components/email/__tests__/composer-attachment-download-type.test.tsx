@@ -7,6 +7,7 @@ import { UploadXHR, uploadClient } from '@/lib/__tests__/helpers/upload-xhr';
 import { resetAnnouncerForTests } from '@/lib/announce';
 import { resetComposerSessions } from '@/lib/plugin-composer-hooks';
 import { useAuthStore } from '@/stores/auth-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import en from '@/locales/en/common.json';
@@ -66,6 +67,8 @@ beforeEach(() => {
   client = uploadClient();
   Object.assign(client, { apiUrl: 'https://upload.invalid/api' });
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('Unexpected network request'); }));
+  // The organisation's policy is in: without one a signed-in page downloads nothing.
+  usePolicyStore.setState({ loaded: true, source: 'server' });
   useAuthStore.setState({ client, activeAccountId: 'login', isAuthenticated: true, isLoading: false,
     getClientForAccount: id => id === 'login' ? client : undefined,
     getAllConnectedClients: () => new Map([['login', client]]),

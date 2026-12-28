@@ -23,10 +23,17 @@
  */
 
 import { dotsSvg } from '@/components/icons/markup';
+import { escapeHtml } from './html-escape';
+import { boundNesting } from './html-nesting';
+import { parseHtmlSafely } from './email-text';
+import { holdAutoDirections, releaseAutoDirections } from './text-direction';
+import { BODY_PART_ATTR, BODY_QUOTE_ATTR, isQuoteAtEnd, ownQuote } from './own-body-parts';
 
 // Order matters only for readability - document order decides which marker
 // wins when several are present (querySelector on the comma-joined list).
 const CONTAINER_SELECTORS = [
+  // The ">" lines of a plain-text part among several (markPlainTextQuote).
+  `[${BODY_QUOTE_ATTR}]`,
   // Bulwark's own reply/forward island (see components/email/quoted-html.ts).
   // The attribute survives sanitization via an explicit ADD_ATTR entry.
   'div[data-quoted-html]',
@@ -63,12 +70,14 @@ const ALL_SELECTORS = [...CONTAINER_SELECTORS, ...SEPARATOR_SELECTORS].join(',')
 export function groupNativeReplyQuote(html: string): string {
   if (typeof document === 'undefined' || !html.includes('data-reply-quote-start') || !html.includes('data-quoted-html')) return html;
 
-  // A template keeps the untrusted email inert until it goes through the reader's sanitizer.
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  const doc = template.content.ownerDocument;
+  // A document of its own keeps the untrusted email inert until it goes through
+  // the reader's sanitizer. Not a <template>: Chromium takes quadratic time to
+  // fill one with a `dir="auto"` element.
+  const doc = document.implementation.createHTMLDocument('');
+  const holder = doc.body;
+  holder.innerHTML = boundNesting(holdAutoDirections(html));
   const range = doc.createRange();
-  for (const quote of template.content.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
+  for (const quote of holder.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
     const attribution = quote.previousElementSibling!;
     if (attribution.closest('[data-quoted-html]')) continue;
     range.setStartAfter(attribution);
@@ -79,10 +88,17 @@ export function groupNativeReplyQuote(html: string): string {
     range.setStartBefore(attribution);
     range.setEndAfter(quote);
     range.surroundContents(group);
-    return template.innerHTML;
+    return releaseAutoDirections(holder.innerHTML);
   }
   return html;
 }
+
+/**
+ * More elements than this stay open. The stylesheet's `:has()` is asked anew
+ * for every element it folds, so the time the reader's passes take grows with
+ * the square of their number. No conversation gets near it.
+ */
+const MAX_FOLDED = 5000;
 
 /** Marks the injected toggle label (also the idempotence guard). */
 export const QUOTE_TOGGLE_ATTR = 'data-quote-toggle';
@@ -119,28 +135,76 @@ export interface QuoteCollapseOptions {
   always?: boolean;
 }
 
-/** True when any text node outside `marker` on the given side of it has visible content. */
-function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 'after'): boolean {
-  const positionBit = side === 'before'
-    ? Node.DOCUMENT_POSITION_PRECEDING
-    : Node.DOCUMENT_POSITION_FOLLOWING;
-  const doc = body.ownerDocument;
-  const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const rel = marker.compareDocumentPosition(node);
-    // Skip the marker's own subtree and anything not on the requested side.
-    if (rel & Node.DOCUMENT_POSITION_CONTAINED_BY) continue;
-    if (!(rel & positionBit)) continue;
-    if (node.nodeType === Node.TEXT_NODE) {
-      // The reader appends its own stylesheet to body; CSS is not mail text.
-      if (node.parentElement?.tagName === 'STYLE') continue;
-      if ((node.nodeValue || '').trim() !== '') return true;
-    } else if ((node as Element).tagName === 'IMG') {
-      // An image counts as content (image-only replies exist), but not the
-      // 1x1 placeholders left by blocked external images.
-      const img = node as HTMLImageElement;
-      if (!img.hasAttribute('data-blocked-src') && (img.style.display !== 'none')) return true;
-    }
+/**
+ * An image counts as content (image-only replies exist), but not a hidden one
+ * or the 1x1 placeholders left by blocked external images.
+ */
+function isVisibleImage(node: Node): boolean {
+  if ((node as Element).tagName !== 'IMG') return false;
+  const img = node as HTMLImageElement;
+  return !img.hasAttribute('data-blocked-src') && img.style.display !== 'none';
+}
+
+/**
+ * One part of a body the app joined from several (joinedBody): the nodes from
+ * `start` up to `end`. What follows a quote in the next part, a photo or a
+ * mailing list's footer, says nothing about the quote and is never folded
+ * with it.
+ */
+interface BodyPart { start: Node; end: Node | null }
+
+/** An element of the app's own is a part, and so is what stands between two of them. */
+function bodyParts(body: HTMLElement): BodyPart[] {
+  const isOwn = (node: Node | null) => node?.nodeType === Node.ELEMENT_NODE && (node as Element).hasAttribute(BODY_PART_ATTR);
+  const parts: BodyPart[] = [];
+  for (let node = body.firstChild; node; node = node.nextSibling) {
+    if (parts.length > 0 && !isOwn(node) && !isOwn(node.previousSibling)) continue;
+    if (parts.length > 0) parts[parts.length - 1].end = node;
+    parts.push({ start: node, end: null });
+  }
+  return parts;
+}
+
+/** The elements and texts of one part, in document order. */
+function* nodesOf(body: HTMLElement, part: BodyPart): Generator<Node> {
+  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT);
+  walker.currentNode = part.start;
+  for (let node: Node | null = part.start; node && node !== part.end; node = walker.nextNode()) {
+    if (node.nodeType !== Node.COMMENT_NODE) yield node;
+  }
+}
+
+/**
+ * The elements and texts after `marker` and all it holds, in document order, or
+ * before it, nearest first (its ancestors among them). The walk starts at the
+ * marker: asking of every node in the body where it stands took time with the
+ * square of the body's size.
+ */
+function* beside(body: HTMLElement, marker: Element, side: 'before' | 'after'): Generator<Node> {
+  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  if (side === 'before') {
+    walker.currentNode = marker;
+    for (let node = walker.previousNode(); node; node = walker.previousNode()) yield node;
+    return;
+  }
+  let last: Node = marker;
+  while (last !== body && !last.nextSibling) last = last.parentNode!;
+  if (last === body) return;
+  walker.currentNode = last.nextSibling!;
+  for (let node: Node | null = walker.currentNode; node; node = walker.nextNode()) yield node;
+}
+
+/** Text the reader sees, or an image; the reader's own stylesheets are no mail text. */
+function isVisible(node: Node): boolean {
+  if (node.nodeType !== Node.TEXT_NODE) return isVisibleImage(node);
+  return node.parentElement?.tagName !== 'STYLE' && (node.nodeValue || '').trim() !== '';
+}
+
+/** True when any text or image outside `marker` on the given side of it has visible content. */
+function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 'after', until: Node | null = null): boolean {
+  for (const node of beside(body, marker, side)) {
+    if (node === until) break;
+    if (isVisible(node)) return true;
   }
   return false;
 }
@@ -151,18 +215,11 @@ function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 
  * own and the original in a second one, so the first quote is followed by
  * more quote, not by a reply below it (#1476).
  */
-function onlyQuotesAfter(body: HTMLElement, marker: Element): boolean {
+function onlyQuotesAfter(body: HTMLElement, marker: Element, until: Node | null): boolean {
   const containers = CONTAINER_SELECTORS.join(',');
-  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const rel = marker.compareDocumentPosition(node);
-    if (rel & Node.DOCUMENT_POSITION_CONTAINED_BY) continue;
-    if (!(rel & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
-    if (node.nodeType === Node.TEXT_NODE && node.parentElement?.tagName === 'STYLE') continue;
-    const visible = node.nodeType === Node.TEXT_NODE
-      ? (node.nodeValue || '').trim() !== ''
-      : (node as Element).tagName === 'IMG' && !(node as Element).hasAttribute('data-blocked-src');
-    if (!visible) continue;
+  for (const node of beside(body, marker, 'after')) {
+    if (node === until) break;
+    if (!isVisible(node)) continue;
     const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node as Element;
     if (!el?.closest(containers)) return false;
   }
@@ -176,13 +233,12 @@ function onlyQuotesAfter(body: HTMLElement, marker: Element): boolean {
  * Attribution is sniffed language-agnostically as the nearest preceding text
  * ending with a colon ("On …, X wrote:", "Am … schrieb X:", "… a écrit :").
  */
-function findAttributedBlockquote(body: HTMLElement): Element | null {
+function findAttributedBlockquote(body: HTMLElement, part: BodyPart): Element | null {
   // One walk in document order, remembering the last non-blank text: a
   // blockquote is reached before its own text, so that is the text preceding
   // it. Walking from the start again per blockquote cost quadratic time.
-  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   let last: string | null = null;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+  for (const node of nodesOf(body, part)) {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = (node.nodeValue || '').trim();
       if (text !== '') last = text;
@@ -200,11 +256,11 @@ function findAttributedBlockquote(body: HTMLElement): Element | null {
  * everything after it in document order (climbing to body handles markers
  * nested inside wrapper divs).
  */
-function collectSeparatorRange(body: HTMLElement, marker: Element): HTMLElement[] {
+function collectSeparatorRange(body: HTMLElement, marker: Element, until: Node | null): HTMLElement[] {
   const range: HTMLElement[] = [marker as HTMLElement];
   let el: Element | null = marker;
   while (el && el !== body) {
-    for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) {
+    for (let sib = el.nextElementSibling; sib && sib !== until; sib = sib.nextElementSibling) {
       range.push(sib as HTMLElement);
     }
     el = el.parentElement;
@@ -226,7 +282,25 @@ interface FoundQuote {
  * bare-blockquote fallback has content after it and its boundary is less certain.
  */
 function findQuote(body: HTMLElement): FoundQuote | null {
-  const marker = body.querySelector(ALL_SELECTORS) ?? findAttributedBlockquote(body);
+  for (const part of bodyParts(body)) {
+    const quote = findQuoteIn(part, body);
+    if (quote) return quote;
+  }
+  return null;
+}
+
+function firstMarker(body: HTMLElement, part: BodyPart): Element | null {
+  for (let node: Node | null = part.start; node && node !== part.end; node = node.nextSibling) {
+    if (node.nodeType !== Node.ELEMENT_NODE) continue;
+    const el = node as Element;
+    const marker = el.matches(ALL_SELECTORS) ? el : el.querySelector(ALL_SELECTORS);
+    if (marker) return marker;
+  }
+  return findAttributedBlockquote(body, part);
+}
+
+function findQuoteIn(part: BodyPart, body: HTMLElement): FoundQuote | null {
+  const marker = firstMarker(body, part);
   if (!marker) return null;
 
   let isSeparator = SEPARATOR_SELECTORS.some((sel) => marker.matches(sel));
@@ -234,8 +308,8 @@ function findQuote(body: HTMLElement): FoundQuote | null {
 
   // Never collapse the entire message down to just the toggle.
   if (!hasVisibleContent(body, marker, 'before')) return null;
-  if (!isSeparator && hasVisibleContent(body, marker, 'after')) {
-    if (onlyQuotesAfter(body, marker)) {
+  if (!isSeparator && !isQuoteAtEnd(marker) && hasVisibleContent(body, marker, 'after', part.end)) {
+    if (onlyQuotesAfter(body, marker, part.end)) {
       // More quote follows: fold the whole run from here to the end.
       isSeparator = true;
     } else if (CONTAINER_SELECTORS.some((sel) => marker.matches(sel))) {
@@ -249,7 +323,7 @@ function findQuote(body: HTMLElement): FoundQuote | null {
 
   return {
     marker,
-    range: isSeparator ? collectSeparatorRange(body, marker) : [marker as HTMLElement],
+    range: isSeparator ? collectSeparatorRange(body, marker, part.end) : [marker as HTMLElement],
     startsExpanded,
   };
 }
@@ -276,7 +350,7 @@ export function setupQuoteCollapse(
   if (!body || body.querySelector(`[${QUOTE_TOGGLE_ATTR}]`)) return false;
 
   const quote = findQuote(body);
-  if (!quote) return false;
+  if (!quote || quote.range.length > MAX_FOLDED) return false;
   const { marker, range: hidden } = quote;
   const initiallyExpanded = quote.startsExpanded && !options.always;
 
@@ -329,8 +403,52 @@ export function setupQuoteCollapse(
   return true;
 }
 
-const escapeAttr = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const isBlankLine = (line: string) => line.trim() === '';
+
+/**
+ * Runs of quote lines in escaped plain text as [first, last]. Blank lines
+ * BETWEEN quote lines are part of a run, so it starts and ends on a quote line.
+ */
+function plainQuoteRuns(lines: string[]): Array<[number, number]> {
+  const runs: Array<[number, number]> = [];
+  let gapIsBlank = true;
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*&gt;/.test(lines[i])) {
+      if (!isBlankLine(lines[i])) gapIsBlank = false;
+      continue;
+    }
+    const last = runs[runs.length - 1];
+    if (last && gapIsBlank) last[1] = i;
+    else runs.push([i, i]);
+    gapIsBlank = true;
+  }
+  return runs;
+}
+
+/** Whether nothing but blank lines or a "-- " signature block follows the run. */
+function endsWithQuote(lines: string[], run: [number, number]): boolean {
+  let inSignature = false;
+  for (let i = run[1] + 1; i < lines.length; i++) {
+    if (inSignature || isBlankLine(lines[i])) continue;
+    if (!/^--\s*$/.test(lines[i].trim())) return false;
+    inSignature = true;
+  }
+  return true;
+}
+
+/**
+ * Escaped plain text for a part shown among others in the reader's frame. Its
+ * last run of ">" lines is marked, so setupQuoteCollapse folds it as it folds
+ * a quote in HTML.
+ */
+export function markPlainTextQuote(safeHtml: string): string {
+  const lines = safeHtml.split(/\r?\n/);
+  const run = plainQuoteRuns(lines).pop();
+  if (!run) return lines.join('\n');
+  const [start, end] = run;
+  const before = lines.slice(0, start).map((line) => `${line}\n`).join('');
+  return `${before}${ownQuote(lines.slice(start, end + 1).join('\n'), endsWithQuote(lines, run))}${lines.slice(end + 1).join('\n')}`;
+}
 
 /**
  * Collapse the trailing ">"-quoted block of a plain-text email.
@@ -358,47 +476,24 @@ export function collapsePlainTextQuotes(
   options: QuoteCollapseOptions = {},
 ): string {
   const lines = safeHtml.split('\n');
-  const isQuote = (l: string) => /^\s*&gt;/.test(l);
-  const blank = (l: string) => l.trim() === '';
-
-  // Runs of quote lines as [first, last]. Blank lines BETWEEN quote lines are
-  // part of a run, so it starts and ends on a quote line.
-  const runs: Array<[number, number]> = [];
-  let gapIsBlank = true;
-  for (let i = 0; i < lines.length; i++) {
-    if (!isQuote(lines[i])) {
-      if (!blank(lines[i])) gapIsBlank = false;
-      continue;
-    }
-    const last = runs[runs.length - 1];
-    if (last && gapIsBlank) last[1] = i;
-    else runs.push([i, i]);
-    gapIsBlank = true;
-  }
+  const runs = plainQuoteRuns(lines);
   if (runs.length === 0) return safeHtml;
 
   let folded = runs;
   if (!options.always) {
-    // Only the last run, and everything after it must be blank or a "-- "
-    // signature block.
     folded = runs.slice(-1);
-    let inSignature = false;
-    for (let i = folded[0][1] + 1; i < lines.length; i++) {
-      if (inSignature || blank(lines[i])) continue;
-      if (/^--\s*$/.test(lines[i].trim())) { inSignature = true; continue; }
-      return safeHtml;
-    }
+    if (!endsWithQuote(lines, folded[0])) return safeHtml;
   }
 
   // Never collapse the entire message down to just the toggle: a run with
   // nothing before it stays open.
-  if (lines.slice(0, folded[0][0]).every(blank)) folded = folded.slice(1);
+  if (lines.slice(0, folded[0][0]).every(isBlankLine)) folded = folded.slice(1);
   if (folded.length === 0) return safeHtml;
 
   // Same pill look as the HTML-path toggle button; list-style:none hides the
   // native disclosure triangle.
   const summary =
-    `<summary title="${escapeAttr(labels.show)}" style="display:inline-block;` +
+    `<summary title="${escapeHtml(labels.show)}" style="display:inline-block;` +
     'list-style:none;margin:4px 0;padding:3px 12px;border-radius:999px;' +
     'background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;' +
     `letter-spacing:2px;cursor:pointer;">•••</summary>`;
@@ -426,12 +521,12 @@ const MAX_ATTRIBUTION = 500;
  * The block when it holds that and nothing else, else the line alone.
  */
 function quoteHeading(body: HTMLElement, marker: Element): ChildNode | null {
-  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
   let last: Text | null = null;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!(marker.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)) break;
-    if (node.parentElement?.tagName === 'STYLE') continue;
-    if ((node.nodeValue || '').trim() !== '') last = node as Text;
+  for (const node of beside(body, marker, 'before')) {
+    if (node.nodeType === Node.TEXT_NODE && isVisible(node)) {
+      last = node as Text;
+      break;
+    }
   }
   if (!last) return null;
   const line = (last.nodeValue || '').trim();
@@ -470,7 +565,7 @@ function trimTrailingBlank(body: HTMLElement): void {
 export function stripQuotedHtml(html: string): string {
   if (!html || typeof DOMParser === 'undefined') return html;
   // DOMParser documents are inert: nothing in the mail runs or loads.
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   const quote = findQuote(doc.body);
   if (!quote) return html;
   const heading = quoteHeading(doc.body, quote.marker);
@@ -480,12 +575,6 @@ export function stripQuotedHtml(html: string): string {
   return doc.body.textContent?.trim() || doc.body.querySelector('img') ? doc.body.innerHTML : html;
 }
 
-/**
- * A text message without its quoted original: a forwarded message from its
- * separator line on, or the trailing run of ">" lines with the attribution
- * line before it. A "-- " signature after the quote stays. Kept whole when
- * the quote is all there is.
- */
 const HEADER_LINE = /^\s*\p{L}[\p{L}\p{M} .-]{0,30}:\s*\S/u;
 
 /**
@@ -503,6 +592,12 @@ function startsHeaderBlock(lines: string[], from: number): boolean {
   return count >= 3 || (count >= 2 && address);
 }
 
+/**
+ * A text message without its quoted original: a forwarded message from its
+ * separator line on, or the trailing run of ">" lines with the attribution
+ * line before it. A "-- " signature after the quote stays. Kept whole when
+ * the quote is all there is.
+ */
 export function stripPlainTextQuotes(text: string): string {
   if (!text) return text;
   const lines = text.split(/\r?\n/);

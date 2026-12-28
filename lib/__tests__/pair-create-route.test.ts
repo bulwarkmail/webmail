@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -233,7 +236,11 @@ function allLoggerCalls(): string {
   return JSON.stringify([logger.warn, logger.error, logger.info, logger.debug].map((fn) => fn.mock.calls));
 }
 
+let stateDir: string;
+
 beforeEach(() => {
+  stateDir = mkdtempSync(path.join(tmpdir(), 'bw-pair-create-'));
+  vi.stubEnv('ADMIN_STATE_DIR', stateDir);
   sessionSecret = 's'.repeat(64);
   jar.clear();
   for (const key of Object.keys(config)) delete config[key];
@@ -257,6 +264,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  rmSync(stateDir, { recursive: true, force: true });
 });
 
 // --- tests -----------------------------------------------------------------------
@@ -331,6 +339,29 @@ describe('pair/create gatekeeping', () => {
     // Other slots are real sign-ins.
     signIn(1);
     expect((await create({ slot: 1 })).body).toEqual({ error: 'reauth_required' });
+  });
+
+  it('takes no password while only single sign-on is allowed, and links with the provider\'s fresh login', async () => {
+    Object.assign(config, { oauthEnabled: true, oauthOnly: true });
+    const refused = await create({ password: PASSWORD });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toEqual({ error: 'password_login_disabled' });
+    expect(calls).toHaveLength(0);
+    expect(jar.has('pair_reauth')).toBe(false);
+    expect((await create()).body).toEqual({ error: 'reauth_required' });
+
+    // What /api/auth/reauth/sso/complete leaves after that login.
+    const owner = `0:${USER}`;
+    const grantId = await stashGrant({
+      flow: 'oauth', serverUrl: SERVER, serverId: null, accessToken: 'a', refreshToken: 'r', expiresIn: 3600,
+      issuedAt: Date.now(), tokenEndpoint: `${SERVER}/auth/token`, clientId: 'webmail', confidential: false, trusted: true,
+    }, owner);
+    await setPairReauthInStore(cookieStore as never, { grantId, owner });
+    expect((await create()).status).toBe(200);
+
+    // With the password sign-in kept as a fallback, the password links as before.
+    config.oauthPasswordFallbackEnabled = true;
+    expect((await create({ password: PASSWORD })).status).toBe(200);
   });
 
   it('asks for a step-up when there is neither a password nor a proof', async () => {

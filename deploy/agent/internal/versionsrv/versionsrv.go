@@ -44,7 +44,6 @@ type Candidate struct {
 // Response is a validated answer.
 type Response struct {
 	Channel      string
-	CheckedAt    time.Time
 	Candidates   []Candidate // oldest first
 	AgentVersion string      // empty while no release has an agent
 }
@@ -116,7 +115,7 @@ func Parse(body []byte, channel string) (*Response, error) {
 	}
 	r := &Response{Channel: channel}
 	var ok bool
-	if r.CheckedAt, ok = parseTime(*w.CheckedAt); !ok {
+	if _, ok = parseTime(*w.CheckedAt); !ok {
 		return nil, invalid("checkedAt is not an RFC 3339 time")
 	}
 	if w.Agent.Version != nil {

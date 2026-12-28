@@ -187,10 +187,6 @@ export class FakeServer extends FakeFiles {
         notCreated[key] = { type: 'invalidProperties', description: 'Name contains a forbidden character.' };
         continue;
       }
-      if (parentId !== null && !nodes.has(parentId)) {
-        notCreated[key] = { type: 'invalidProperties', description: 'Parent ID does not exist or is not a folder.' };
-        continue;
-      }
       if (!isFolder(parentId)) {
         notCreated[key] = { type: 'invalidProperties', description: 'Parent ID does not exist or is not a folder.' };
         continue;

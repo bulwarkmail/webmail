@@ -65,7 +65,7 @@ function openPreview(strict = false, getFileContent = vi.fn(() => new Promise<{ 
 }
 
 function clickClose() {
-  const header = screen.getByRole('dialog').querySelector('h3')!.parentElement!;
+  const header = screen.getByRole('dialog').querySelector<HTMLElement>('[data-window-top-row]')!;
   const buttons = within(header).getAllByRole('button');
   fireEvent.click(buttons[buttons.length - 1]);
 }
@@ -78,7 +78,7 @@ describe('FilePreviewModal history lifecycle (modeled queued traversal)', () => 
     expect(onClose).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledTimes(1);
     expect(back).not.toHaveBeenCalled();
-    const header = screen.getByRole('dialog').querySelector('h3')!.parentElement!;
+    const header = screen.getByRole('dialog').querySelector<HTMLElement>('[data-window-top-row]')!;
     fireEvent.click(within(header).getAllByRole('button')[0]);
     expect(onDownload).toHaveBeenCalledOnce();
     expect(screen.getByRole('dialog')).toBeInTheDocument();

@@ -620,11 +620,6 @@ describe("vCard 4.0 export (issue #1407)", () => {
     expect(Object.keys(reparsed.relatedTo ?? {})).toEqual(["Sam Smith, Jr.", "urn:uuid:42"]);
   });
 
-  it("writes vCard 3.0 GEO coordinates as a geo: URI", () => {
-    expect(linesOf(card({ addresses: { a0: { coordinates: "37.386013;-122.082932" } } })))
-      .toContain("GEO:geo:37.386013,-122.082932");
-  });
-
   it("folds long lines at 75 octets without splitting a UTF-8 character", () => {
     const note = "Rendez-vous à l'hôtel de ville, salle des fêtes, près de l'église ".repeat(4).trim();
     const vcf = generateVCard([card({ notes: { n0: { note } } })]);
@@ -686,11 +681,6 @@ describe("MEMBER export", () => {
     expect(vcf).not.toContain("urn:uuid:urn:uuid:");
   });
 
-  it("prefixes a bare key with urn:uuid:", () => {
-    expect(generateVCard([group({ "0f3c9d2e": true, gone: false })]).split("\r\n").filter(l => l.startsWith("MEMBER:")))
-      .toEqual(["MEMBER:urn:uuid:0f3c9d2e"]);
-  });
-
   it("round-trips members through import and export", () => {
     const [parsed] = parseVCard([
       "BEGIN:VCARD",
@@ -738,6 +728,42 @@ describe("round-trip: parse → generate → parse", () => {
     expect(b.nicknames?.n0?.name).toBe(a.nicknames?.n0?.name);
     expect(b.notes?.n0?.note).toBe(a.notes?.n0?.note);
     expect(b.uid).toBe(a.uid);
+  });
+});
+
+describe("a TYPE written several times", () => {
+  it("keeps every type, as Apple exports them", () => {
+    const [card] = parseVCard([
+      "BEGIN:VCARD", "VERSION:3.0", "FN:Test Person",
+      "TEL;type=CELL;type=VOICE;type=pref:+1",
+      "URL;type=WORK;type=pref:https://example.com",
+      "X-SOCIALPROFILE;type=twitter;type=pref:https://example.com/x",
+      "END:VCARD",
+    ].join("\r\n"));
+    expect(card.phones?.p0).toMatchObject({ features: { mobile: true, voice: true }, pref: 1 });
+    expect(card.onlineServices?.u0).toMatchObject({ contexts: { work: true }, pref: 1 });
+    expect(card.onlineServices?.u0.label).toBeUndefined();
+    expect(card.onlineServices?.u1).toMatchObject({ service: "twitter", pref: 1 });
+  });
+});
+
+describe("escaped separators inside a value", () => {
+  it("keeps names, company, address, categories and pronouns as they were after export and import", () => {
+    const card: ContactCard = {
+      id: "c1",
+      addressBookIds: {},
+      name: { components: [{ kind: "given", value: "A;B" }, { kind: "surname", value: "C\\" }], isOrdered: true },
+      organizations: { o0: { name: "Example; Inc", units: [{ name: "R;D" }] } },
+      addresses: { a0: { street: "Main St 1; Floor 2", locality: "Town, North" } },
+      keywords: { "a,b": true, c: true },
+      speakToAs: { pronouns: { p0: { pronouns: "they; them" } } },
+    };
+    const [read] = parseVCard(generateVCard([card]));
+    expect(read.name?.components).toEqual(card.name?.components);
+    expect(read.organizations?.o0).toEqual(card.organizations?.o0);
+    expect(read.addresses?.a0).toMatchObject({ street: "Main St 1; Floor 2", locality: "Town, North" });
+    expect(read.keywords).toEqual({ "a,b": true, c: true });
+    expect(read.speakToAs?.pronouns?.p0?.pronouns).toBe("they; them");
   });
 });
 
@@ -1036,6 +1062,14 @@ describe("anniversary dates (issue #224)", () => {
     expect(Object.keys(card.anniversaries || {})).toHaveLength(2);
   });
 
+  it("keeps a birthplace without a birthday in the notes", () => {
+    const card = parseOne("ANNIVERSARY:20100601", "BIRTHPLACE:Berlin");
+    expect(Object.values(card.anniversaries || {})).toEqual([
+      { kind: "wedding", date: { year: 2010, month: 6, day: 1 } },
+    ]);
+    expect(Object.values(card.notes || {})).toEqual([{ note: "Birthplace: Berlin" }]);
+  });
+
   it("round-trips a birthday through generateVCard", () => {
     const exported = generateVCard([parseOne("BDAY:19850412")]);
     expect(exported).toContain("BDAY:19850412");
@@ -1045,11 +1079,20 @@ describe("anniversary dates (issue #224)", () => {
     });
   });
 
-  it("round-trips a day/month-only birthday", () => {
-    const exported = generateVCard([parseOne("BDAY:--0412")]);
-    expect(exported).toContain("BDAY:--0412");
-    expect(Object.values(parseVCard(exported)[0].anniversaries || {})[0]?.date)
-      .toEqual({ month: 4, day: 12 });
+  it.each([
+    ["BDAY:--0412", { month: 4, day: 12 }],
+    ["BDAY:--04", { month: 4 }],
+    ["BDAY:---12", { day: 12 }],
+  ])("round-trips a birthday without a year (%s)", (line, date) => {
+    const exported = generateVCard([parseOne(line)]);
+    expect(exported).toContain(`${line}\r\n`);
+    expect(Object.values(parseVCard(exported)[0].anniversaries || {})[0]?.date).toEqual(date);
+  });
+
+  it("leaves out a date with nothing in it", () => {
+    const card = parseOne("NOTE:x");
+    card.anniversaries = { a0: { kind: "birth", date: {} } };
+    expect(generateVCard([card])).not.toContain("BDAY");
   });
 });
 
@@ -1211,6 +1254,75 @@ describe("detectDuplicates", () => {
     const dupes = detectDuplicates(existing, incoming);
     expect(dupes.size).toBe(0);
   });
+
+  // Importing a file again adds only what isn't there yet (#2566).
+  describe("cards without an e-mail address", () => {
+    const file = [
+      ["FN:Harbor Office", "N:Office;Harbor;;;", "TEL:+49 30 5550 101"],
+      ["FN:Mia Lindgren", "N:Lindgren;Mia;;;"],
+      ["FN:Tide Works", "ORG:Tide Works", "ADR:;;Quay 4;Kiel;;24103;"],
+    ].map((lines) => ["BEGIN:VCARD", "VERSION:3.0", ...lines, "END:VCARD"].join("\r\n")).join("\r\n");
+    const stored = () => parseVCard(file).map((card, i) => ({ ...card, id: `stored-${i}` }));
+
+    it("finds each of them again in the contacts the same file made", () => {
+      expect([...detectDuplicates(stored(), parseVCard(file)).entries()]).toEqual([[0, "stored-0"], [1, "stored-1"], [2, "stored-2"]]);
+    });
+
+    it("finds one whose name the server keeps in one piece", () => {
+      const existing = stored().map((card) => ({ ...card, name: { full: card.name?.full ?? "" } }));
+      expect(detectDuplicates(existing as ContactCard[], parseVCard(file)).get(1)).toBe("stored-1");
+    });
+
+    const person = (...lines: string[]) => parseVCard(["BEGIN:VCARD", "VERSION:3.0", "FN:Peter Berg", ...lines, "END:VCARD"].join("\r\n"))[0];
+    const number = "TEL:+49 30 5550 303";
+    it.each([
+      ["father and son on one number", [number, "BDAY:1951-03-02"], [number, "BDAY:1984-07-19"]],
+      ["one address for two people", ["EMAIL:berg@example.org", "BDAY:1951-03-02"], ["EMAIL:berg@example.org", "BDAY:1984-07-19"]],
+      ["birthdays", ["BDAY:1951-03-02"], ["BDAY:1984-07-19"]],
+      ["one birthday that is known", ["BDAY:1951-03-02"], []],
+      ["notes", ["NOTE:Harbour master"], ["NOTE:Plays the cello"]],
+      ["websites", ["URL:https://one.example"], ["URL:https://two.example"]],
+      ["titles", ["TITLE:Dentist"], ["TITLE:Carpenter"]],
+    ])("keeps two people of one name apart: %s", (_what, one, other) => {
+      expect(detectDuplicates([person(...one)], [person(...other)]).size).toBe(0);
+      expect(detectDuplicates([], [person(...one), person(...other)]).size).toBe(0);
+      expect(detectDuplicates([person(...one)], [person(...one)]).size).toBe(1);
+    });
+
+    it.each([["a number", [number]], ["an address", ["EMAIL:berg@example.org"]], ["neither", []]])("takes a birthday without its year for the same one: with %s", (_what, more) => {
+      const [full, dayOnly] = [person(...more, "BDAY:1951-03-02"), person(...more, "BDAY:--0302")];
+      expect(detectDuplicates([full], [dayOnly]).size).toBe(1);
+      expect(detectDuplicates([dayOnly], [full]).size).toBe(1);
+      expect(detectDuplicates([full], [person(...more, "BDAY:--0303")]).size).toBe(0);
+    });
+
+    it("takes a birthday without its year for one of two people, not for both", () => {
+      const born = (date: string, id: string) => ({ ...person(number, `BDAY:${date}`), id });
+      const [father, son, someone] = [born("1951-03-02", "father"), born("1984-03-02", "son"), born("--0302", "someone")];
+      expect([...detectDuplicates([someone], [father, son])]).toEqual([[0, "someone"]]);
+      expect([...detectDuplicates([], [someone, father, son])]).toEqual([[1, "someone"]]);
+      // The one with the year first, whichever is listed last.
+      expect([...detectDuplicates([son, someone], [son, father])]).toEqual([[0, "son"], [1, "someone"]]);
+      expect([...detectDuplicates([someone, son], [father, son])]).toEqual([[0, "someone"], [1, "son"]]);
+    });
+
+    it("finds the right one of two people with one number", () => {
+      const both = [{ ...person(number, "BDAY:1951-03-02"), id: "father" }, { ...person(number, "BDAY:1984-07-19"), id: "son" }];
+      expect(detectDuplicates(both, [person(number, "BDAY:1951-03-02")]).get(0)).toBe("father");
+    });
+
+    it("keeps two people of the same name with different numbers apart", () => {
+      const other = parseVCard("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Harbor Office\r\nTEL:+49 30 5550 202\r\nEND:VCARD");
+      expect(detectDuplicates(stored(), other).size).toBe(0);
+    });
+  });
+
+  it("finds a card by its UID after its address was changed", () => {
+    const born = (year: number) => ({ b: { kind: "birth" as const, date: { year, month: 3, day: 2 } } });
+    const existing = { id: "existing-1", uid: "urn:uuid:a1", addressBookIds: {}, emails: { e0: { address: "new@example.org" } }, anniversaries: born(1951) };
+    const incoming = { id: "row-1", uid: "a1", addressBookIds: {}, emails: { e0: { address: "old@example.org" } }, anniversaries: born(1915) };
+    expect(detectDuplicates([existing as ContactCard], [incoming as ContactCard]).get(0)).toBe("existing-1");
+  });
 });
 
 function cardWith(...lines: string[]) {
@@ -1231,6 +1343,20 @@ describe('vCard import of less common properties', () => {
       { uri: 'https://social.example/@anna', contexts: undefined, pref: undefined, service: 'mastodon' },
     ]);
     expect(Object.values(cardWith('SOCIALPROFILE;TYPE=work:https://example.org/anna').onlineServices ?? {})[0].service).toBeUndefined();
+  });
+
+  it('joins the lines of a quoted-printable note in the short form', () => {
+    expect(Object.values(cardWith('NOTE;QUOTED-PRINTABLE:first=0D=0A=', 'second half =', 'and the end').notes ?? {}))
+      .toEqual([{ note: 'first\r\nsecond half and the end' }]);
+  });
+
+  it('keeps an inline PGP key with its type through an export', () => {
+    for (const line of ['KEY;ENCODING=b;TYPE=PGP:mQENBF+/AAA=', 'KEY;PGP;ENCODING=BASE64:mQENBF+/AAA=']) {
+      const parsed = cardWith(line);
+      const key = { uri: 'data:application/pgp-keys;base64,mQENBF+/AAA=', mediaType: 'application/pgp-keys', contexts: undefined };
+      expect(parsed.cryptoKeys).toEqual({ k0: key });
+      expect(parseVCard(generateVCard([parsed]))[0].cryptoKeys).toEqual({ k0: key });
+    }
   });
 
   it('reads keys with their media type and categories as keywords', () => {

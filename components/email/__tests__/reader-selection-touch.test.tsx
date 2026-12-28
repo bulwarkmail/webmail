@@ -7,22 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // entries for the selection had no way in. Once a selection has settled and
 // plugins have entries, a Selection actions button opens the same menu.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchBodySelection, BODY_SELECTION_DELAY_MS } from '../reader-selection-menu';
+import { bodyFrame } from './helpers/body-frame';
 import { resetActions, setPluginActions } from '@/lib/plugin-sandbox/actions';
 
 function Reader() {
   const menu = useReaderSelectionMenu();
   return <ReaderSelectionMenu menu={menu} />;
-}
-
-function bodyFrame(html: string) {
-  const iframe = document.createElement('iframe');
-  document.body.appendChild(iframe);
-  const doc = iframe.contentDocument!;
-  doc.body.innerHTML = html;
-  return { iframe, doc };
 }
 
 function select(doc: Document, el: Element) {

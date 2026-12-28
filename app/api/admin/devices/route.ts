@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auditLog } from '@/lib/admin/audit';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import {
   cancelDeviceWipe,
   DEVICE_ID_RE,
@@ -23,8 +23,11 @@ function positiveInt(raw: string | null, fallback: number): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
-function auditDetail(device: DeviceView, by: string): Record<string, unknown> {
-  return { device: device.id, user: device.user, server: device.server, platform: device.platform, by };
+/** Who asks for a wipe, on the device's row and in the audit entry. */
+const BY = 'admin';
+
+function auditDetail(device: DeviceView): Record<string, unknown> {
+  return { device: device.id, user: device.user, server: device.server, platform: device.platform, by: BY };
 }
 
 /** Nothing to do: the row as it stands, so a stale page catches up. Only a missing row is an error. */
@@ -46,7 +49,7 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json(page, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('admin devices GET', error);
   }
@@ -65,8 +68,6 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
-    // The admin session has a role and no name.
-    const by = 'admin';
     const ip = getClientIP(request);
 
     const body = (await readJsonBody(request)) as { action?: unknown; id?: unknown; userKey?: unknown } | null;
@@ -74,9 +75,9 @@ export async function POST(request: NextRequest) {
 
     if (action === 'wipe-user') {
       if (!isUserKey(body?.userKey)) return NextResponse.json({ error: 'invalid userKey' }, { status: 400 });
-      const devices = await requestUserWipe(body.userKey, by);
+      const devices = await requestUserWipe(body.userKey, BY);
       for (const device of devices) {
-        if (device.wipe) await auditLog(AUDIT_DEVICE_WIPE_REQUEST, auditDetail(device, by), ip);
+        if (device.wipe) await auditLog(AUDIT_DEVICE_WIPE_REQUEST, auditDetail(device), ip);
       }
       return NextResponse.json({ devices });
     }
@@ -86,27 +87,27 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'wipe') {
-      const device = await requestDeviceWipe(body.id, by);
+      const device = await requestDeviceWipe(body.id, BY);
       if (!device) return unchanged(body.id);
-      await auditLog(AUDIT_DEVICE_WIPE_REQUEST, auditDetail(device, by), ip);
+      await auditLog(AUDIT_DEVICE_WIPE_REQUEST, auditDetail(device), ip);
       return NextResponse.json({ device });
     }
     if (action === 'cancel') {
       const device = await cancelDeviceWipe(body.id);
       if (!device) return unchanged(body.id);
-      await auditLog(AUDIT_DEVICE_WIPE_CANCEL, auditDetail(device, by), ip);
+      await auditLog(AUDIT_DEVICE_WIPE_CANCEL, auditDetail(device), ip);
       return NextResponse.json({ device });
     }
     if (action === 'forget') {
       const device = await getDevice(body.id);
       if (!device) return NextResponse.json({ error: 'not found' }, { status: 404 });
       await forgetDevice(body.id);
-      await auditLog(AUDIT_DEVICE_FORGET, auditDetail(device, by), ip);
+      await auditLog(AUDIT_DEVICE_FORGET, auditDetail(device), ip);
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: 'unknown action' }, { status: 400 });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('admin devices POST', error);
   }

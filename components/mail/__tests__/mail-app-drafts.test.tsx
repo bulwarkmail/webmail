@@ -14,7 +14,6 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 // a click on a draft opens it in the composer, and Reply on a message with a
 // reply draft opens that draft instead of starting a second one.
 
-const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
 const DRAFT_ROW = vi.hoisted(() => ({
   id: 'd1', threadId: 't1', mailboxIds: { drafts: true }, keywords: { $seen: true, $draft: true },
   from: [{ email: 'a@example.org' }], to: [{ email: 'ann@example.org' }],
@@ -28,9 +27,7 @@ vi.mock('@/components/email/email-composer', () => ({
     <div data-testid="stub-composer" data-mode={mode} data-draft={initialData?.draftId ?? ''}>stub composer</div>
   ),
 }));
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: ({ onReply, replyDraft }: { onReply: () => void; replyDraft?: { preview?: string; onEdit: () => void } | null }) => (
     <div data-testid="viewer">
@@ -57,7 +54,7 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => device.current,
+  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
 }));
@@ -87,7 +84,6 @@ type Client = Record<string, unknown> & { getEmail: ReturnType<typeof vi.fn> };
 let client: Client;
 
 beforeEach(() => {
-  device.current = { isMobile: false, isTablet: false, isDesktop: true };
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
@@ -131,14 +127,22 @@ describe('a draft in the list (compose-p2-8)', () => {
     expect(composer).toHaveAttribute('data-draft', 'd1');
     expect(composer).toHaveAttribute('data-mode', 'compose');
   });
+
+  it('says so when the draft cannot be loaded', async () => {
+    // As the real client: null, unless asked to throw.
+    client.getEmail = vi.fn(async (_id: string, _account?: string, options?: { throwOnError?: boolean }) => {
+      if (options?.throwOnError) throw new Error('offline');
+      return null;
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub draft row'));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toContain('desktopUi.restore.unavailable_title'));
+    expect(screen.queryByTestId('stub-composer')).toBeNull();
+  });
 });
 
 describe('a message with a reply draft (compose-p2-6)', () => {
-  it('shows the draft under the message', async () => {
-    render(<MailApp />);
-    expect(await screen.findByText('stub reply draft: my answer')).toBeInTheDocument();
-  });
-
   it('opens that draft on Reply instead of a new reply', async () => {
     render(<MailApp />);
     await screen.findByText('stub reply draft: my answer');

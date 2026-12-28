@@ -14,7 +14,6 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 // while a composer is on screen closes that one the way its X does (save,
 // "Draft saved"), then opens. It never crashes and never drops the text.
 
-const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
 // What the stub composer's close does: 'saves' closes and lets the next one
 // open, 'fails' keeps the composer (a save the server refused).
 const stub = vi.hoisted(() => ({
@@ -22,9 +21,6 @@ const stub = vi.hoisted(() => ({
   closes: [] as string[],
   mounts: [] as string[],
   restore: null as null | ((data: Record<string, unknown>) => void),
-  // A slow runner: the mount is counted a task after the composer is on
-  // screen, as when React runs its effects late (CI, compose-p2-1).
-  lateMount: false,
 }));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
@@ -45,8 +41,7 @@ vi.mock('@/components/email/email-composer', async () => {
     }) => {
       const closed = useRef(false);
       useEffect(() => {
-        if (stub.lateMount) setTimeout(() => stub.mounts.push(mode), 0);
-        else stub.mounts.push(mode);
+        stub.mounts.push(mode);
         stub.restore = onRestoreDiscarded ?? null;
         // The old host moved the composer between dock and pane for ever
         // (React error 185 in the browser); stop it here instead of hanging.
@@ -71,9 +66,7 @@ vi.mock('@/components/email/email-composer', async () => {
     },
   };
 });
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: ({ onReply, onReplyAll, onForward }: { onReply: () => void; onReplyAll: () => void; onForward: () => void }) => (
     <div data-testid="viewer">
@@ -101,7 +94,7 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => device.current,
+  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
 }));
@@ -121,12 +114,10 @@ const MESSAGE = {
 } as never;
 
 beforeEach(() => {
-  device.current = { isMobile: false, isTablet: false, isDesktop: true };
   stub.close = 'none';
   stub.closes = [];
   stub.mounts = [];
   stub.restore = null;
-  stub.lateMount = false;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
@@ -190,11 +181,6 @@ describe('Compose while a reply is docked (compose-p2-1)', () => {
       await composeOverDockedReply(action, first);
     });
   }
-
-  it('counts one mount when the composer mounts late, as on a slow runner', async () => {
-    stub.lateMount = true;
-    await composeOverDockedReply('stub reply', 'reply');
-  });
 });
 
 describe('another composer while one is open (compose-p2-2)', () => {

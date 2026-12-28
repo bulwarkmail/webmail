@@ -2,7 +2,7 @@
 
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
-import { memo, useState, useEffect, useMemo, useRef, useId } from "react";
+import { Fragment, memo, useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useId } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
@@ -17,14 +17,16 @@ import { localizeMailboxName } from "@/lib/mailbox-label";
 import {
   buildKeywordTree,
   countKeywordNodes,
-  filterKeywordTree,
+  filterTree,
   hasChildKeywords,
   type KeywordNode,
 } from "@/lib/keyword-nesting";
 import { Mailbox } from "@/lib/jmap/types";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { SIDEBAR_HEAD_BUTTON, sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
+import { SidebarHeading } from "@/components/layout/sidebar/sidebar-parts";
 import { IconButton } from "@/components/ui/icon-button";
-import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu } from "./mailbox-context-menu";
 import { useAccountStore } from '@/stores/account-store';
@@ -33,8 +35,10 @@ import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import type { UnifiedMailboxRole } from '@/lib/jmap/types';
 import type { UnifiedMailboxCounts } from '@/lib/unified-mailbox';
 import { favoriteFolderIds, favoriteFolderName, renameFavoriteFolder, swapFavoriteFolders, toggleFavoriteFolder } from "@/lib/favorite-folders";
-import { usePromptDialog } from "@/hooks/use-prompt-dialog";
-import { PromptDialog } from "@/components/ui/prompt-dialog";
+import { InlineNameField } from "@/components/ui/inline-name-field";
+import { FOLDERS_PLACE, favoritePlace, folderPlace, savedSearchPlace, useMailAsk } from "@/components/email/mail-ask";
+import { useRowAsk } from "@/components/ui/ask-in-place";
+import { FolderNamingContext, newRootFolderField, type FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { useAuthStore } from "@/stores/auth-store";
 import { unifiedLoadProgress } from "@/lib/unified-mailbox";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -45,6 +49,8 @@ import { toast } from "@/stores/toast-store";
 import { AccountSwitcher } from "./account-switcher";
 import { isAllAccountsMailbox, useAllAccountsReachable } from "@/hooks/use-all-accounts";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { usePaneId } from "@/hooks/use-pane-context";
+import { FolderTabMenuContext, openFolderInTab, type FolderRef } from "@/components/layout/sidebar/folder-tabs";
 import { buildSettingsPath, SCHEDULED_MAILBOX_ID } from "@/lib/deep-links";
 import { hiddenSharedMailIds, isSharedMailAccountVisible, setSharedMailAccountHidden } from "@/lib/shared-mail-visibility";
 import { withoutUnsubscribed } from "@/lib/folder-subscriptions";
@@ -63,8 +69,8 @@ const LazyVacationBanner = dynamic(
 );
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
-import { RailLabelsContext, SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
-import { OWN_FOLDERS_KEY, SidebarSectionHeader, isSystemFolder } from "@/components/layout/sidebar/section-header";
+import { RailLabelsContext, SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
+import { OWN_FOLDERS_KEY, SHARED_KEY_PREFIX, SidebarSectionHeader, isSystemFolder } from "@/components/layout/sidebar/section-header";
 import { renderScheduledRow, type ScheduledRowProps } from "./sidebar/scheduled-row";
 import { renderCustomFolders, type CustomFoldersProps } from "./sidebar/custom-folders";
 import { renderSharedSection, type SharedSectionProps } from "./sidebar/shared-section";
@@ -73,12 +79,17 @@ import { useMailboxNotificationActions } from "@/components/layout/sidebar/use-m
 import { useSharedAccountOrder } from "@/components/layout/sidebar/use-shared-account-order";
 import { useSidebarRail } from "@/components/layout/sidebar/use-sidebar-rail";
 import { renderAccountGroup } from "@/components/layout/sidebar/account-group";
+import { FolderHeader } from "@/components/layout/sidebar/folder-header";
+import { FolderListSections, type FolderSource } from "@/components/layout/sidebar/folder-lists";
+import { DEFAULT_FOLDER_MODES, FOLDER_MODES } from "@/lib/folder-modes";
 
 interface SidebarProps {
   mailboxes: Mailbox[];
   savedSearches?: SavedSearch[];
   onOpenSavedSearch?: (search: SavedSearch) => void;
-  onManageSavedSearch?: (search: SavedSearch, action: "rename" | "delete") => void;
+  onRenameSavedSearch?: (search: SavedSearch, name: string) => void;
+  /** `at`: the place that asks first (components/email/mail-ask), here and below. */
+  onDeleteSavedSearch?: (search: SavedSearch, at: string) => void;
   selectedMailbox?: string;
   selectedKeyword?: string | null;
   onMailboxSelect?: (mailboxId: string) => void;
@@ -93,14 +104,16 @@ interface SidebarProps {
   onSidebarClose?: () => void;
   onMarkFolderRead?: (mailboxId: string) => void;
   onMarkFolderTreeRead?: (mailboxId: string) => void;
-  onMarkAllFoldersRead?: () => void;
+  onMarkAllFoldersRead?: (at: string) => void;
   onEmptyFolder?: (mailboxId: string) => void;
   /** Empties a unified role's mailbox (e.g. trash/junk) across every account. */
   onEmptyUnifiedMailbox?: (role: UnifiedMailboxRole) => void;
+  /** The folder being made or renamed, as onCreateFolder, onCreateSubfolder and onRenameFolder asked for. */
+  folderNaming?: FolderNaming | null;
   onCreateSubfolder?: (parentId: string) => void;
   onCreateFolder?: (accountId?: string) => void;
   onRenameFolder?: (mailboxId: string) => void;
-  onDeleteFolder?: (mailboxId: string) => void;
+  onDeleteFolder?: (mailboxId: string, at: string) => void;
   onShareFolder?: (mailboxId: string) => void;
   onImportEmail?: (mailboxId: string) => void;
   onRefreshMailboxes?: () => void;
@@ -123,7 +136,6 @@ interface SidebarProps {
   showCrossAll?: boolean;
   /** Unread total across all cross-view folders (badge for unread/all). */
   crossUnreadCount?: number;
-  className?: string;
   /**
    * Multi-account (Pro) mode props. When `multiAccountMode` is true, the
    * sidebar renders a per-connected-account group instead of a single
@@ -164,7 +176,6 @@ const RAIL_LEAVE_GRACE_MS = 200;
  * strong blue in the dark theme, and a drawer that opens under the pointer
  * showed it as if the button were switched on.
  */
-const SIDEBAR_HEAD_BUTTON = "text-muted-foreground hover:bg-muted hover:text-foreground";
 
 /** Keeps Tab and Shift+Tab inside `root`, wrapping at either end. */
 function trapTab(e: React.KeyboardEvent, root: HTMLElement | null) {
@@ -189,7 +200,8 @@ function SidebarImpl({
   mailboxes = [],
   savedSearches,
   onOpenSavedSearch,
-  onManageSavedSearch,
+  onRenameSavedSearch,
+  onDeleteSavedSearch,
   selectedMailbox = "",
   selectedKeyword = null,
   onMailboxSelect,
@@ -201,6 +213,7 @@ function SidebarImpl({
   onMarkAllFoldersRead,
   onEmptyFolder,
   onEmptyUnifiedMailbox,
+  folderNaming = null,
   onCreateSubfolder,
   onCreateFolder,
   onRenameFolder,
@@ -218,7 +231,6 @@ function SidebarImpl({
   onOpenStarred,
   showCrossAll = false,
   crossUnreadCount = 0,
-  className,
   multiAccountMode = false,
   accountMailboxes,
   viewingAccountId = null,
@@ -234,8 +246,14 @@ function SidebarImpl({
   const runSavedSearchAction = (action: "rename" | "delete") => {
     const search = savedSearchMenu.contextMenu.data;
     savedSearchMenu.closeContextMenu();
-    if (search) onManageSavedSearch?.(search, action);
+    if (!search) return;
+    unfoldRail();
+    if (action === "rename") setShortcutNaming({ kind: "search", id: search.id, login: activeAccountId });
+    else onDeleteSavedSearch?.(search, savedSearchPlace(search.id));
   };
+  // A favourite or a saved search being renamed: a name of the user's own, no folder's.
+  const [shortcutNaming, setShortcutNaming] = useState<{ kind: "favorite" | "search"; id: string; login: string | null } | null>(null);
+  const stopShortcutNaming = () => setShortcutNaming(null);
   const {
     isDrawer, sidebarCollapsed, toggleSidebarCollapsed, railHovered, setRailHovered, railFocused,
     setRailFocused, railOpen, setRailOpen, railHoverTimer, railLeaveTimer, railLabelsDismissed, rootRef,
@@ -243,8 +261,7 @@ function SidebarImpl({
     mailboxContextMenu, openMailboxContextMenu, closeMailboxContextMenu, mailboxMenuRef, menuOpenRef, navRef,
     armRailHover, moveInRail,
   } = useSidebarRail({ mailboxes, mvShell, onDrawerChange });
-  const { primaryIdentity: _primaryIdentity, activeAccountId, client } = useAuthStore(useShallow((state) => ({
-    primaryIdentity: state.primaryIdentity,
+  const { activeAccountId, client } = useAuthStore(useShallow((state) => ({
     activeAccountId: state.activeAccountId,
     client: state.client,
   })));
@@ -271,6 +288,7 @@ function SidebarImpl({
   const selectedKeywordAccountId = useEmailStore(s => s.selectedKeywordAccountId);
   const personalSelectedKeyword = selectedKeywordAccountId ? null : selectedKeyword;
   const isEmbedded = useIsEmbedded();
+  const paneId = usePaneId();
   const sidebarAccountSwitcher = useSettingsStore(s => s.sidebarAccountSwitcher);
   const enableUnifiedMailbox = useSettingsStore(s => s.enableUnifiedMailbox);
   const includeGroupInUnified = useSettingsStore(s => s.includeGroupInUnified);
@@ -331,7 +349,17 @@ function SidebarImpl({
   const t = useTranslations('sidebar');
   const tP2 = useTranslations('mail_p2_folders');
   const tMenu = useTranslations('mailbox_context_menu');
-  const { dialogProps: favoritePromptProps, prompt: promptFavoriteName } = usePromptDialog();
+  // What a row asks takes its place. Folded, the column has none for it (unfoldRail).
+  const askInRow = useRowAsk(useMailAsk(), (at) => {
+    const nav = navRef.current;
+    const id = CSS.escape(at.slice(at.indexOf(":") + 1));
+    return at === FOLDERS_PLACE ? nav?.querySelector<HTMLElement>("button")
+      : nav?.querySelector<HTMLElement>(at.startsWith("favorite:") ? `[data-favorite-id="${id}"] button`
+        : at.startsWith("folder:") ? `[data-mailbox-id="${id}"] > button` : at === savedSearchPlace(at.slice(13)) ? `[data-rail-key="${CSS.escape(at)}"] > button` : ":not(*)");
+  });
+  const inPlace = (at: string, row: React.ReactNode) => (isCollapsed ? row : askInRow(at, row));
+  // The folded column has no room for a question or a name: All folders opens over it.
+  const unfoldRail = () => { if (isCollapsed) setRailOpen(true); };
 
   // A pick in the tree "All folders" opened folds it away again. The names
   // a hover shows stay until the pointer leaves: folding them under the
@@ -348,6 +376,8 @@ function SidebarImpl({
   useEffect(() => {
     if (!railOpen) return;
     const root = rootRef.current;
+    // Opened for a question or a name, which has the focus already.
+    if (root?.querySelector('[data-inline-question], [data-inline-name]')) return;
     const target = root?.querySelector<HTMLElement>('nav [aria-current="page"]')
       ?? root?.querySelector<HTMLElement>('nav button:not([disabled])');
     target?.focus();
@@ -427,7 +457,13 @@ function SidebarImpl({
       const node = nodesById.get(id);
       return node && !node.id.startsWith('shared-') ? [{ id, node }] : [];
     });
-  const favoritesShown = favoriteEntries.length > 0 && !allAccountsView;
+  // The bar above the folders and the sections it chooses. Without a choice the
+  // pane keeps Bulwark's own arrangement.
+  const folderHeader = useSettingsStore(s => s.folderHeader) && !isDrawer && !isCollapsed;
+  const folderModes = useSettingsStore(s => s.folderModes) ?? DEFAULT_FOLDER_MODES;
+  // Hidden by the user while the theme has it: the folders' menu brings it back.
+  const headerHidden = useSettingsStore(s => s.themeLayerId !== null && s.themeOverrides[s.themeLayerId]?.folderHeader === false);
+  const favoritesShown = favoriteEntries.length > 0 && !allAccountsView && folderModes.includes('favorites');
   const favoritesHeadingId = useId();
 
   // Mountain View's navigation is one flat list of the few places mail
@@ -442,8 +478,16 @@ function SidebarImpl({
   // Under the collapsible unified section the folders need a heading of their
   // own; without one they read as part of that section, and collapsing it
   // seemed to leave half of it behind (#1470).
-  const unifiedSectionShown = (showUnified || anyCrossViewEnabled) && !allAccountsChoice;
-  const mvFoldersHeadless = mvFlat && !unifiedSectionShown && !favoritesShown;
+  const unifiedOffered = (showUnified || anyCrossViewEnabled) && !allAccountsChoice;
+  const unifiedSectionShown = unifiedOffered && folderModes.includes('unified');
+  const unreadShown = folderModes.includes('unread') && !allAccountsView;
+  const recentShown = folderModes.includes('recent') && !allAccountsView;
+  const shortcutsShown = favoritesShown || unreadShown || recentShown;
+  const tagsShown = folderModes.includes('tags') && !allAccountsView;
+  // With nothing else to show (no favourites yet, no tags) the folders are there whatever was chosen.
+  const allShown = folderModes.includes('all')
+    || !(unifiedSectionShown || shortcutsShown || (tagsShown && emailKeywords.length > 0));
+  const mvFoldersHeadless = mvFlat && !unifiedSectionShown && !shortcutsShown;
   const isPrimaryFolder = (node: MailboxNode) =>
     node.role === 'inbox' || node.role === 'sent' || node.role === 'drafts';
   // Everywhere else the folders the user made sit in a "Your folders" section
@@ -480,14 +524,15 @@ function SidebarImpl({
     }
     return true;
   };
-  const visibleTagTree = filterKeywordTree(tagTree, isTagVisible);
+  const visibleTagTree = filterTree(tagTree, isTagVisible);
   const hiddenTagCount = emailKeywords.length - countKeywordNodes(visibleTagTree);
 
   // Multi-account mode (Pro shell): render every connected account as its
   // own collapsible group. The active account's tree comes from the
   // `mailboxes` prop (which is the live email-store value); other accounts
   // come from the per-account cache populated by useProMultiAccountMailboxes.
-  const useMultiAccount = multiAccountMode && connectedAccounts.length > 1;
+  // With the bar above the folders each account is a row of the tree, also a single one.
+  const useMultiAccount = multiAccountMode && connectedAccounts.length > (folderHeader ? 0 : 1);
   const accountGroups = useMultiAccount
     ? connectedAccounts.map((account) => {
         const isActive = account.id === activeAccountId;
@@ -541,6 +586,16 @@ function SidebarImpl({
     />
   ) : null;
 
+  // The logins whose folders the Unread and Recent sections list, and the folder on screen.
+  const folderSources: FolderSource[] = !unreadShown && !recentShown ? []
+    : useMultiAccount
+      ? accountGroups.map((group) => ({ loginId: group.account.id, ...group }))
+      : [{ loginId: activeAccountId ?? '', account: activeAccountEntry, isActive: true, tree: ownTree, shared: sharedAccounts }];
+  const openLogin = (useMultiAccount ? viewingAccountId : null) ?? activeAccountId;
+  const openFolder = !selectedKeyword && openLogin && (openLogin !== activeAccountId || nodesById.has(selectedMailbox))
+    ? { loginId: openLogin, mailboxId: selectedMailbox }
+    : null;
+
   useFolderArrowKeys({ selectedMailbox, isCollapsed, expandedFolders, mailboxTree, handleToggleExpand });
 
   const toggleUnified = () => {
@@ -583,11 +638,15 @@ function SidebarImpl({
   const openFolderSettings = () => { router.push(buildSettingsPath('organize', 'folders')); };
   const openKeywordSettings = () => { router.push(buildSettingsPath('organize', 'tags')); };
 
-  const handleMailboxContextMenu = (e: React.MouseEvent, node: MailboxNode) => {
+  const handleMailboxContextMenu = (e: React.MouseEvent, node: MailboxNode, favorite?: boolean) => {
     const mailbox = mailboxes.find(mb => mb.id === node.id);
     if (!mailbox) return;
-    openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0 });
+    openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite });
   };
+
+  const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef) => {
+    openMailboxContextMenu(e, { kind: "account-folder", folder });
+  }, [openMailboxContextMenu]);
 
   const handleFoldersHeaderContextMenu = (e: React.MouseEvent) => {
     openMailboxContextMenu(e, { kind: "folders-section" });
@@ -687,21 +746,9 @@ function SidebarImpl({
       const { favoriteFolders: current, updateSetting } = useSettingsStore.getState();
       updateSetting('favoriteFolders', swapFavoriteFolders(current, activeAccountId, mailboxId, other));
     },
-    rename: async (mailboxId: string) => {
-      const node = favoriteEntries.find((entry) => entry.id === mailboxId)?.node;
-      if (!node) return;
-      const folderName = folderLabel(node);
-      const name = await promptFavoriteName({
-        title: tMenu('rename_favorite'),
-        message: tMenu('prompt_rename_favorite'),
-        placeholder: folderName,
-        defaultValue: favoriteFolderName(favoriteFolderNames, activeAccountId, mailboxId) ?? folderName,
-        confirmText: tMenu('rename_confirm'),
-      });
-      if (name === null) return;
-      const { favoriteFolderNames: current, updateSetting } = useSettingsStore.getState();
-      // Its own name again, or nothing: the favourite shows the folder's name.
-      updateSetting('favoriteFolderNames', renameFavoriteFolder(current, activeAccountId, mailboxId, name.trim() === folderName ? '' : name));
+    rename: (mailboxId: string) => {
+      unfoldRail();
+      setShortcutNaming({ kind: 'favorite', id: mailboxId, login: activeAccountId });
     },
     hasOwnName: (mailboxId: string) => !!favoriteFolderName(favoriteFolderNames, activeAccountId, mailboxId),
     resetName: (mailboxId: string) => {
@@ -709,19 +756,49 @@ function SidebarImpl({
       updateSetting('favoriteFolderNames', renameFavoriteFolder(current, activeAccountId, mailboxId, ''));
     },
   } : undefined;
-  const handleFavoriteContextMenu = (e: React.MouseEvent, node: MailboxNode) => {
-    const mailbox = mailboxes.find(mb => mb.id === node.id);
-    if (!mailbox) return;
-    openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite: true });
-  };
   /** The folder's own label for its shortcut: its name, and the account for a shared one. */
   function folderLabel(node: MailboxNode) {
     const name = localizeMailboxName(node.role, node.name, (k) => t(`mailboxes.${k}`));
     return node.isShared && node.accountName ? `${name} · ${node.accountName}` : name;
   }
+  const saveFavoriteName = (node: MailboxNode, name: string) => {
+    if (!activeAccountId) return;
+    const { favoriteFolderNames: current, updateSetting } = useSettingsStore.getState();
+    // Its own name again: the favourite shows the folder's name.
+    updateSetting('favoriteFolderNames', renameFavoriteFolder(current, activeAccountId, node.id, name === folderLabel(node) ? '' : name));
+  };
+  // The same id is another folder in the next login.
+  const namedShortcut = shortcutNaming?.login === activeAccountId ? shortcutNaming : null;
   const favoriteLabel = (node: MailboxNode) => favoriteFolderName(favoriteFolderNames, activeAccountId, node.id) ?? folderLabel(node);
 
   const { notificationActions } = useMailboxNotificationActions();
+
+  // What is in the way of the field for a folder's name unfolds: the column, the sections,
+  // the folders above it and the one it goes in.
+  const namingRequest = folderNaming?.request ?? null;
+  useLayoutEffect(() => {
+    if (!namingRequest) return;
+    if (isCollapsed) setRailOpen(true);
+    setFoldersExpanded(true);
+    const open = (ids: string[]) => (prev: Set<string>) => (ids.some((id) => prev.has(id)) ? new Set([...prev].filter((id) => !ids.includes(id))) : prev);
+    if (useMultiAccount && activeAccountId) setCollapsedAccountGroups(open([activeAccountId]));
+    const id = namingRequest.kind === 'rename' ? namingRequest.mailboxId : namingRequest.parentId;
+    const node = id ? nodesById.get(id) : undefined;
+    const sharedAccount = node ? (node.isShared ? node.accountId : undefined) : namingRequest.kind === 'create' ? namingRequest.accountId : undefined;
+    if (sharedAccount) {
+      setSharedExpanded(true);
+      setCollapsedCustomFolders(open([`${SHARED_KEY_PREFIX}${activeAccountId ?? ''}`]));
+      const accountNode = `shared-account-${sharedAccount}`;
+      setExpandedSharedAccounts((prev) => (prev.has(accountNode) ? prev : new Set([...prev, accountNode])));
+    } else {
+      setCollapsedCustomFolders(open([OWN_FOLDERS_KEY, activeAccountId ?? '']));
+      if (id) setMoreExpanded(true);
+    }
+    const above: string[] = namingRequest.kind === 'create' && id ? [id] : [];
+    for (let at = node?.parentId; at && !above.includes(at); at = nodesById.get(at)?.parentId) above.push(at);
+    for (const folder of above) if (!expandedFolders.has(folder)) handleToggleExpand(folder);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per name asked for
+  }, [namingRequest]);
 
   // The folder and tag rows are memoised (MailboxTreeItem, TagItem): they get
   // handlers that keep their identity.
@@ -739,17 +816,19 @@ function SidebarImpl({
       : undefined,
   };
   const customFolders: CustomFoldersProps = {
-    collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, handleFoldersHeaderContextMenu, isCollapsed,
+    collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, folderNaming, handleFoldersHeaderContextMenu, isCollapsed,
     onCreateFolder, t, toggleCustomFolders, treeHandlers,
   };
   const sharedSection: SharedSectionProps = {
     activeAccountId, colorfulSidebarIcons, compactSharedMailboxes, endSharedAccountDrag, expandedFolders,
-    expandedSharedAccounts, expandedTags, handleCompactSharedContextMenu, handleSharedAccountContextMenu,
+    expandedSharedAccounts, expandedTags, folderNaming, handleCompactSharedContextMenu, handleSharedAccountContextMenu,
     isCollapsed, isServerScheduledNode, onTagSelect, scheduledRows, scheduledTotalByAccount, selectedKeyword,
     selectedKeywordAccountId, setRailOpen, sharedAccountDropTarget, sharedAccountMenuId,
     startSharedAccountDrag, t, toggleSharedAccount, treeHandlers,
   };
   return (
+    <FolderTabMenuContext.Provider value={isEmbedded ? openFolderTabMenu : null}>
+    <FolderNamingContext.Provider value={folderNaming}>
     <div
       ref={rootRef}
       // The peek of the collapsed rail; not with hover opening turned off.
@@ -809,6 +888,7 @@ function SidebarImpl({
         setRailFocused(false);
         if (!railHovered) railLabelsDismissed.current = false;
       } : undefined}
+      data-side-pane={mvShell ? undefined : ""}
       data-folder-rail-labels={railLabels ? "" : undefined}
       data-mv-rail-peek={hoverExpanded && mvShell ? "" : undefined}
       data-folder-peek={isFolderDrawer ? "" : undefined}
@@ -838,8 +918,7 @@ function SidebarImpl({
         // column's 48px at the edge, it would leave the pointer that opened it
         // outside, which closes it again.
         isFolderDrawer && "transition-none shadow-xl z-50",
-        isFolderDrawer && (isEmbedded ? "absolute inset-y-0 start-0" : "fixed start-0 bottom-0 top-[var(--drawer-top)] h-auto"),
-        className
+        isFolderDrawer && (isEmbedded ? "absolute inset-y-0 start-0" : "fixed start-0 bottom-0 top-[var(--drawer-top)] h-auto")
       )}
     >
       {/* Header - hidden in the Pro shell, which owns its own chrome and
@@ -875,13 +954,23 @@ function SidebarImpl({
             </Button>
 
             {!isCollapsed && sidebarAccountSwitcher && (
-              <AccountSwitcher variant="expanded" className="flex-1" />
+              <AccountSwitcher variant="expanded" className="flex-1 hover:bg-pane-hover" />
             )}
           </div>
         </div>
       )}
 
-      {mvShell && onCompose && (
+      {folderHeader && (
+        <FolderHeader
+          modes={folderModes}
+          offered={FOLDER_MODES.filter((mode) => mode !== 'unified' || unifiedOffered)}
+          withShared={isEmbedded}
+          open={openFolder}
+          onCompose={onCompose}
+        />
+      )}
+
+      {mvShell && onCompose && !folderHeader && (
         <div className={cn("pt-2 pb-3", isCollapsed ? "px-2" : "px-3")}>
           <button
             type="button"
@@ -926,36 +1015,66 @@ function SidebarImpl({
         data-folder-rail={isCollapsed && !mvShell ? "" : undefined}
         data-pane="folders"
         onKeyDown={isCollapsed ? moveInRail : undefined}
+        onContextMenu={(e) => {
+          // Another login's folders: the menu here acts on the active one's.
+          if (!(e.target as Element).closest("[data-other-login]")) handleFoldersHeaderContextMenu(e);
+        }}
       >
+        {/* "Mark all folders as read" asks in the folders' heading, or here where they have none. */}
+        {!isCollapsed && (allAccountsView || !allShown || (mvFoldersHeadless && !useMultiAccount)) && inPlace(FOLDERS_PLACE, null)}
         {favoritesShown && (
           <div data-testid="section-favorites" role="group" aria-labelledby={favoritesHeadingId}>
             {isCollapsed ? (
               <span id={favoritesHeadingId} className="sr-only">{t("favorites")}</span>
             ) : (
-              <div className="w-full flex items-center px-3 pt-3 pb-1 select-none">
-                <Star className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" aria-hidden="true" />
-                <span id={favoritesHeadingId} className="ms-1.5 text-sm font-semibold text-foreground truncate">
-                  {t("favorites")}
-                </span>
-              </div>
+              <SidebarHeading label={t("favorites")} labelId={favoritesHeadingId} first />
             )}
             {favoriteEntries.map(({ id, node }) => !node ? (
               <div key={id} data-testid="favorite-folder" data-favorite-id={id}>
                 {renderScheduledRow(scheduledRows, `favorite:${id}`, { favorite: true })}
               </div>
-            ) : (
-              <FavoriteFolderRow
+            ) : namedShortcut?.kind === "favorite" && namedShortcut.id === id && !isCollapsed ? (
+              <InlineNameField
                 key={node.id}
+                label={tMenu("prompt_rename_favorite")}
+                placeholder={folderLabel(node)}
+                defaultValue={favoriteLabel(node)}
+                onSave={(name) => saveFavoriteName(node, name)}
+                onClose={stopShortcutNaming}
+                icon={(() => { const Icon = getIconForMailbox(node.role, false, false, node.id); return <Icon className={getIconClass(false, false, colorfulSidebarIcons, node.role)} />; })()}
+                indent={sidebarIconStart()}
+                returnFocusTo={() => rootRef.current?.querySelector<HTMLElement>(`[data-favorite-id="${CSS.escape(id)}"] button`)}
+              />
+            ) : (
+              <Fragment key={node.id}>{inPlace(favoritePlace(node.id), <FavoriteFolderRow
                 node={node}
                 label={favoriteLabel(node)}
                 selectedMailbox={selectedKeyword || (useMultiAccount && viewingAccountId !== null) ? "" : selectedMailbox}
                 onSelect={useMultiAccount ? (mailboxId) => onAccountMailboxSelect?.(null, mailboxId) : onMailboxSelect}
                 isCollapsed={isCollapsed}
                 colorful={colorfulSidebarIcons}
-                onContextMenu={handleFavoriteContextMenu}
-              />
+                onContextMenu={(e, node) => handleMailboxContextMenu(e, node, true)}
+              />)}</Fragment>
             ))}
           </div>
+        )}
+        {(unreadShown || recentShown) && (
+          <FolderListSections
+            sources={folderSources}
+            unread={unreadShown}
+            recent={recentShown}
+            open={openFolder}
+            first={!favoritesShown}
+            isCollapsed={isCollapsed}
+            colorful={colorfulSidebarIcons}
+            folderCountModes={folderCountModes}
+            onSelect={(source, node) => {
+              if (!useMultiAccount) onMailboxSelect?.(node.id);
+              else if (!source.isActive && node.isShared) onLoginSharedMailboxSelect?.(source.loginId, node.id);
+              else onAccountMailboxSelect?.(source.isActive ? null : source.loginId, node.id);
+            }}
+            onContextMenu={treeHandlers.onMailboxContextMenu}
+          />
         )}
         {unifiedSectionShown && (
           <SidebarUnifiedSection
@@ -963,7 +1082,7 @@ function SidebarImpl({
             expanded={unifiedExpanded}
             onToggle={toggleUnified}
             isCollapsed={isCollapsed}
-            first={!favoritesShown}
+            first={!shortcutsShown}
             progress={unifiedProgress}
             counts={showUnified ? unifiedCounts : []}
             selectedMailbox={selectedMailbox}
@@ -1007,23 +1126,24 @@ function SidebarImpl({
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />
-        ) : useMultiAccount ? (
+        ) : !allShown ? null : useMultiAccount ? (
           accountGroups.map(({ account, isActive, tree, shared }) => {
             const expanded = !collapsedAccountGroups.has(account.id);
             const isViewing = isActive ? viewingAccountId === null : viewingAccountId === account.id;
             return (
               renderAccountGroup({
                 account, collapsedCustomFolders, colorfulSidebarIcons, connectedAccounts, customFolders,
-                expanded, expandedFolders, favoritesShown, handleFoldersHeaderContextMenu, isActive,
+                expanded, expandedFolders, favoritesShown: shortcutsShown, inPlace, handleFoldersHeaderContextMenu, isActive,
                 isCollapsed, isViewing, onAccountMailboxSelect, onLoginSharedMailboxSelect, openFolderSettings,
-                scheduledRows, selectedKeyword, selectedMailbox, shared, sharedSection, showUnified, t,
-                toggleAccountGroup, toggleCustomFolders, tree, treeHandlers,
+                scheduledRows, selectedKeyword, selectedMailbox, shared, sharedSection,
+                showUnified: showUnified && folderModes.includes('unified'), t,
+                toggleAccountGroup, toggleCustomFolders, tree, treeHandlers, asRow: folderHeader,
               })
             );
           })
         ) : (
           <div onContextMenu={handleFoldersHeaderContextMenu}>
-            {!mvFoldersHeadless && (
+            {!mvFoldersHeadless && inPlace(FOLDERS_PLACE,
               <SidebarSectionHeader
                 label={t("folders")}
                 expanded={foldersExpanded}
@@ -1031,8 +1151,8 @@ function SidebarImpl({
                 onSettings={openFolderSettings}
                 settingsTitle={t('settings')}
                 isCollapsed={isCollapsed}
-                first={!unifiedSectionShown && !favoritesShown}
-              />
+                first={!unifiedSectionShown && !shortcutsShown}
+              />,
             )}
             {(mvFoldersHeadless || (foldersExpanded && !isCollapsed) || isCollapsed) && (
               <>
@@ -1104,12 +1224,12 @@ function SidebarImpl({
           </div>
         )}
 
-        {!useMultiAccount && !allAccountsView && renderCustomFolders(customFolders, OWN_FOLDERS_KEY, customTree, {
+        {allShown && !useMultiAccount && !allAccountsView && !mvFlat && renderCustomFolders(customFolders, OWN_FOLDERS_KEY, customTree, {
           selected: selectedKeyword ? "" : selectedMailbox,
           onSelect: onMailboxSelect,
         })}
 
-        {mvFlat && !useMultiAccount && (
+        {allShown && mvFlat && !useMultiAccount && (
           <div data-mv-labels="">
             <div className="flex items-center justify-between ps-[26px] pe-3 pt-4 pb-1">
               <span className="text-base font-medium text-foreground">{t("labels")}</span>
@@ -1125,6 +1245,7 @@ function SidebarImpl({
                 </button>
               )}
             </div>
+            {newRootFolderField(folderNaming)}
             <MailboxTreeRows
               nodes={labelTree}
               selectedMailbox={selectedKeyword ? "" : selectedMailbox}
@@ -1138,28 +1259,41 @@ function SidebarImpl({
           </div>
         )}
 
-        {tagsFirst && !allAccountsView && renderTags()}
+        {tagsFirst && tagsShown && renderTags()}
 
-        {!useMultiAccount && !allAccountsView && renderSharedSection(sharedSection, sharedAccounts, {
+        {allShown && !useMultiAccount && !allAccountsView && renderSharedSection(sharedSection, sharedAccounts, {
           expanded: sharedExpanded,
           onToggle: toggleShared,
           selected: selectedKeyword ? "" : selectedMailbox,
           onSelect: onMailboxSelect,
         })}
 
-        {!tagsFirst && !allAccountsView && renderTags()}
+        {!tagsFirst && tagsShown && renderTags()}
 
         {!!savedSearches?.length && (
           <section aria-label={tSaved("title")}>
-            {!isCollapsed && <h2 className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">{tSaved("title")}</h2>}
-            {savedSearches.map((search) => (
-              <div key={search.id} className="relative [&>div:first-child]:pe-8">
+            {!isCollapsed && <SidebarHeading label={tSaved("title")} />}
+            {savedSearches.map((search) => namedShortcut?.kind === "search" && namedShortcut.id === search.id && !isCollapsed ? (
+              <InlineNameField
+                key={search.id}
+                label={tSaved("rename")}
+                placeholder={tSaved("name")}
+                defaultValue={search.name}
+                onSave={(name) => onRenameSavedSearch?.(search, name)}
+                onClose={stopShortcutNaming}
+                icon={<Search className="size-4" />}
+                indent={sidebarIconStart()}
+                returnFocusTo={() => rootRef.current?.querySelector<HTMLElement>(`[data-rail-key="${CSS.escape(`saved-search:${search.id}`)}"] > button`)}
+              />
+            ) : (
+              <Fragment key={search.id}>{inPlace(savedSearchPlace(search.id), <div className="relative [&>div:first-child]:pe-8">
                 <SidebarRow
                   icon={<Search className="size-4" />}
                   label={search.name}
                   onClick={() => onOpenSavedSearch?.(search)}
                   isCollapsed={isCollapsed}
                   railKey={`saved-search:${search.id}`}
+                  onContextMenu={(event) => savedSearchMenu.openContextMenu(event, search)}
                 />
                 {!isCollapsed && (
                   <IconButton
@@ -1172,7 +1306,7 @@ function SidebarImpl({
                     <MoreVertical className="size-4" />
                   </IconButton>
                 )}
-              </div>
+              </div>)}</Fragment>
             ))}
             <ContextMenu
               ref={savedSearchMenu.menuRef}
@@ -1181,6 +1315,7 @@ function SidebarImpl({
               onClose={savedSearchMenu.closeContextMenu}
             >
               <ContextMenuItem icon={CursorText} label={tSaved("rename_item")} onClick={() => runSavedSearchAction("rename")} />
+              <ContextMenuSeparator />
               <ContextMenuItem icon={Trash2} label={tSaved("delete")} destructive onClick={() => runSavedSearchAction("delete")} />
             </ContextMenu>
           </section>
@@ -1213,18 +1348,24 @@ function SidebarImpl({
         onClose={closeMailboxContextMenu}
         menuRef={mailboxMenuRef}
         mailboxes={mailboxes}
+        onOpenInTab={isEmbedded ? (folder, side) => openFolderInTab(folder, paneId, side ? "side" : "front") : undefined}
         onMarkFolderRead={onMarkFolderRead}
         onMarkFolderTreeRead={onMarkFolderTreeRead}
-        onMarkAllFoldersRead={onMarkAllFoldersRead}
+        onMarkAllFoldersRead={onMarkAllFoldersRead ? () => { unfoldRail(); onMarkAllFoldersRead(FOLDERS_PLACE); } : undefined}
         onEmptyFolder={onEmptyFolder}
         onEmptyUnifiedMailbox={onEmptyUnifiedMailbox}
         onCreateSubfolder={onCreateSubfolder}
         onCreateFolder={onCreateFolder}
         onRenameFolder={onRenameFolder}
-        onDeleteFolder={onDeleteFolder}
+        onDeleteFolder={onDeleteFolder ? (mailboxId) => {
+          unfoldRail();
+          const target = mailboxContextMenu.data;
+          onDeleteFolder(mailboxId, target?.kind === "mailbox" && target.favorite ? favoritePlace(mailboxId) : folderPlace(mailboxId));
+        } : undefined}
         onShareFolder={onShareFolder}
         onImportEmail={onImportEmail}
         onRefresh={onRefreshMailboxes}
+        onShowFolderHeader={headerHidden ? () => useSettingsStore.getState().updateSetting('folderHeader', true) : undefined}
         onHideSharedAccount={hideSharedAccount}
         onChangeSharedAccountIcon={changeSharedAccountIcon}
         onHideFolder={hideFolder}
@@ -1232,8 +1373,6 @@ function SidebarImpl({
         notifications={notificationActions}
         favorites={favoriteActions}
       />
-      {/* Mounted only while open: closed, it would add a render to every login's sidebar. */}
-      {favoritePromptProps.isOpen && <PromptDialog {...favoritePromptProps} />}
       {iconPickerTarget && (
         <SharedAccountIconDialog
           target={iconPickerTarget}
@@ -1241,6 +1380,8 @@ function SidebarImpl({
         />
       )}
     </div>
+    </FolderNamingContext.Provider>
+    </FolderTabMenuContext.Provider>
   );
 }
 

@@ -10,6 +10,8 @@ import { useAuthStore } from '@/stores/auth-store';
 const mocks = vi.hoisted(() => ({
   lite: { value: false },
   oauthEnabled: { value: false },
+  oauthOnly: { value: false },
+  passwordFallback: { value: false },
   apiFetch: vi.fn(),
   toDataURL: vi.fn(async () => 'data:image/png;base64,QR'),
 }));
@@ -18,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 // "not available" note.
 vi.mock('next-intl', () => {
   const t = Object.assign((key: string) => key, { raw: (key: string) => key });
-  return { useTranslations: () => t, useLocale: () => 'en' };
+  return { useTranslations: () => t, useLocale: () => 'en', useFormatter: () => ({ dateTime: String }) };
 });
 
 vi.mock('@/lib/lite', async (importOriginal) => {
@@ -40,7 +42,11 @@ vi.mock('@/lib/browser-navigation', async (importOriginal) => ({
 vi.mock('qrcode', () => ({ default: { toDataURL: mocks.toDataURL } }));
 
 vi.mock('@/hooks/use-config', () => ({
-  useConfig: () => ({ oauthEnabled: mocks.oauthEnabled.value }),
+  useConfig: () => ({
+    oauthEnabled: mocks.oauthEnabled.value,
+    oauthOnly: mocks.oauthOnly.value,
+    oauthPasswordFallbackEnabled: mocks.passwordFallback.value,
+  }),
 }));
 
 interface Reply {
@@ -126,6 +132,8 @@ beforeEach(() => {
   ssoStartStatus = 200;
   mocks.lite.value = false;
   mocks.oauthEnabled.value = false;
+  mocks.oauthOnly.value = false;
+  mocks.passwordFallback.value = false;
   mocks.apiFetch.mockImplementation(async (url: string) => {
     if (url === '/api/auth/pair/create') {
       return reply(createReplies.shift() ?? ERR(500, 'unexpected_call'));
@@ -170,6 +178,39 @@ describe('LinkDeviceSection step-up', () => {
     expect(sessionStorage.getItem('pair_reauth_resume')).toBeNull();
   });
 
+  it('goes to the provider for any account while only the provider signs in', async () => {
+    mocks.oauthEnabled.value = true;
+    mocks.oauthOnly.value = true;
+    createReplies = [ERR(401, 'reauth_required')];
+    render(<LinkDeviceSection />);
+    clickGenerate();
+
+    await waitFor(() => expect(ssoBodies()).toHaveLength(1));
+    expect(screen.queryByLabelText('password.current')).toBeNull();
+  });
+
+  it('still asks for the password when the password sign-in stays as a fallback', async () => {
+    mocks.oauthEnabled.value = true;
+    mocks.oauthOnly.value = true;
+    mocks.passwordFallback.value = true;
+    createReplies = [ERR(401, 'reauth_required')];
+    render(<LinkDeviceSection />);
+    clickGenerate();
+
+    await screen.findByLabelText('password.current');
+    expect(ssoBodies()).toEqual([]);
+  });
+
+  it('goes to the provider when the server takes no password any more', async () => {
+    mocks.oauthEnabled.value = true;
+    createReplies = [ERR(401, 'reauth_required'), ERR(403, 'password_login_disabled')];
+    render(<LinkDeviceSection />);
+    clickGenerate();
+    await submitPassword('hunter2');
+
+    await waitFor(() => expect(ssoBodies()).toHaveLength(1));
+  });
+
   it('shows no single sign-on option without it', async () => {
     createReplies = [ERR(401, 'reauth_required')];
     render(<LinkDeviceSection />);
@@ -190,6 +231,8 @@ describe('LinkDeviceSection step-up', () => {
     expect(screen.getByText('link_device.password_prompt')).toBeInTheDocument();
     expect(screen.queryByLabelText('totp.verification_code')).toBeNull();
     expect(createBodies()).toEqual([expectedBase()]);
+    // So that the server can tell whether the slot is still this account's.
+    expect(new Headers(callsTo('/api/auth/pair/create')[0][1].headers).get('X-JMAP-Cookie-Slot')).toBe('2');
     expect(ssoBodies()).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'link_device.show_password' }));

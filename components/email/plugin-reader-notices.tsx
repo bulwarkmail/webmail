@@ -152,7 +152,7 @@ export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email;
   if (notices.length === 0) return null;
   const run = (notice: DrawnReaderNotice, actionId: string) => runReaderNoticeAction(notice, actionId, email.id, email.sourceAccountId);
   return (
-    <div ref={blockRef} className="border-b border-border bg-muted/30 isolate" data-plugin-reader-notices="" data-plugin-list-avoid="">
+    <div ref={blockRef} className="border-b border-border bg-muted/30 isolate" data-notice-bar="" data-plugin-reader-notices="" data-plugin-list-avoid="">
       <div className={cn(padding, "py-1.5 flex flex-col gap-3")}>
         {notices.map((notice) => {
           const Icon: NoticeIcon = notice.busy

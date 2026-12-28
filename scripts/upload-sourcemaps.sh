@@ -31,19 +31,22 @@ if ! npx --no-install sentry-cli --version >/dev/null 2>&1; then
 fi
 
 url="${BUGSINK_URL:-https://bugsink.internal.bulwarkmail.org/}"
-# Release builds upload in parallel and Bugsink sometimes answers one with a
-# 500, so each project gets three tries before the build fails.
+# Bugsink unpacks one bundle at a time, up to 80 s for a release's, and answers
+# other uploads with a 500 meanwhile. Release builds upload in parallel, so the
+# pauses add up to more than several bundles take, and differ between jobs.
+pauses=(30 90 120 180)
 for project in ${BUGSINK_PROJECTS:-bulwark-instances bulwark-telemetry}; do
-  for attempt in 1 2 3; do
+  for attempt in 1 2 3 4 5; do
     if SENTRY_AUTH_TOKEN="$BUGSINK_AUTH_TOKEN" npx --no-install sentry-cli --url "$url" \
       sourcemaps --org bugsinkhasnoorgs --project "$project" upload "$dir"; then
       break
     fi
-    if [ "$attempt" = 3 ]; then
-      echo "::error::uploading source maps to ${project} failed 3 times"
+    if [ "$attempt" = 5 ]; then
+      echo "::error::uploading source maps to ${project} failed 5 times"
       exit 1
     fi
-    echo "::warning::uploading source maps to ${project} failed, trying again in $((attempt * 15)) s"
-    sleep $((attempt * 15))
+    pause=$((pauses[attempt - 1] + RANDOM % 30))
+    echo "::warning::uploading source maps to ${project} failed, trying again in ${pause} s"
+    sleep "$pause"
   done
 done

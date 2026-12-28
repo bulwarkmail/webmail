@@ -6,6 +6,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { onSealedStorageBack } from "@/lib/app-lock/sealed-stores";
 
 export const MAX_RECENT_SEARCHES = 10;
 
@@ -46,3 +47,5 @@ export const useSearchHistoryStore = create<SearchHistoryState>()(
     },
   ),
 );
+
+onSealedStorageBack(() => useSearchHistoryStore.persist.rehydrate());

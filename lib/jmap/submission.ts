@@ -34,8 +34,10 @@ import { draftSignatureProperty } from "@/lib/compose/draft-signature";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
-import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
+import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
+import { STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, ScheduleTooLateError, type SubmissionCapability, parseHoldLimit } from "./submission-limits";
 import { mailboxIdsReplacement } from "./mailbox-wire";
+import { utcDate } from '@/lib/utc-date';
 
 /** A submission request's answer, or what its failure means for the send (submissionFailure). */
 async function submitting(request: Promise<JmapResponse>): Promise<JmapResponse> {
@@ -65,12 +67,35 @@ class ReplacementAbsentError extends Error {
  */
 const RELEASE_FILING_MAX_HOLD_MS = 15 * 60 * 1000;
 const RELEASE_FILING_CHECKS_MS = [2_000, 10_000, 60_000];
+/** How long an account that stores uploads as they are isn't asked again. */
+const UPLOAD_SETTING_MAX_AGE_MS = 10 * 60 * 1000;
+/** Messages filed per request. */
+const SENT_FILING_BATCH = 50;
+/** A page that waits longer for another one's filing leaves it to the next prune: that one may be frozen. */
+const SENT_FILING_WAIT_MS = 10_000;
+
+/** Runs `file` while no other page of this browser files for the account. Rejects when the wait is too long. */
+async function whileNoOtherPageFiles<T>(accountId: string, file: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks?.request) return file();
+  return await locks.request(`bulwark-sent-filing:${accountId}`, { signal: AbortSignal.timeout(SENT_FILING_WAIT_MS) }, file);
+}
 
 /** A submission record as the prune reads it; `emailId` leads to its message. */
 type SubmissionRecord = Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'> & Partial<Pick<EmailSubmission, 'emailId'>>;
 
 /** A sent message or a copy of it, as #fileSentCopies compares them. */
 type SentCopy = Pick<Email, 'id' | 'size'> & Partial<Pick<Email, 'mailboxIds' | 'keywords' | 'messageId'>>;
+const SENT_COPY_PROPERTIES = ['id', 'size', 'mailboxIds', 'keywords', 'messageId'] as const;
+
+/** The other copies of `email` among `candidates`: its Message-ID, in one of its folders, and no draft. */
+function otherCopiesOf(email: SentCopy, mailboxIds: Record<string, boolean>, candidates: SentCopy[]): SentCopy[] {
+  const messageId = email.messageId?.[0];
+  if (!messageId) return [];
+  return candidates.filter((other) => other.id !== email.id && other.messageId?.[0] === messageId
+    && !other.keywords?.[KEYWORD_DRAFT]
+    && Object.keys(other.mailboxIds ?? {}).some((mailboxId) => mailboxIds[mailboxId]));
+}
 
 /**
  * The copy of a sent message that stays once it was imported again
@@ -99,12 +124,10 @@ export class SubmissionSteps {
   private refusedSubmissionAccounts = new Set<string>();
   /** Accounts where making room found nothing to free, until when (epoch ms). */
   private submissionRoomRecheckAt = new Map<string, number>();
+  /** Accounts that store uploads as they are, until when that is taken for granted (epoch ms). */
+  private storesUploadsAsTheyAre = new Map<string, number>();
   /** Identities per candidate account for resolveSendAccountId, briefly cached. */
   private sendIdentitiesCache: { key: string; identitiesByAccount: Array<[string, Identity[]]>; expires: number } | null = null;
-  /** The account that holds the submissions of mail in `accountId`. */
-  submissionAccountFor(accountId?: string): string {
-    return this.getSubmissionAccountId(accountId);
-  }
   async createDraft(
     to: string[],
     subject: string,
@@ -757,11 +780,13 @@ export class SubmissionSteps {
       throw new RecipientsRejectedError(rejected);
     }
 
-    // On Stalwart, the message onSuccessUpdateEmail moved to Sent is filed
-    // once more by import after the old draft went, so that encryption at
-    // rest applies to it (fileImmediateSend). Its record stays until that
-    // went through: when the page closes before, the prune files the message.
-    const fileSentCopy = !delayedUntil && !options?.noSentCopy && !!createdEmailId;
+    // Where the account encrypts uploads, the message onSuccessUpdateEmail
+    // moved to Sent is filed once more by import after the old draft went, so
+    // that encryption at rest applies to it (#fileImmediateSend). Its record
+    // stays until that went through: when the page closes before, or can't
+    // read the setting now, the prune files the message.
+    const fileSentCopy = !delayedUntil && !options?.noSentCopy && !!createdEmailId
+      && await this.#encryptsUploads(targetAccountId).catch(() => true);
 
     // An immediate send's submission record has done its job once the
     // request that created it returned: the message is queued and filed, and
@@ -807,7 +832,7 @@ export class SubmissionSteps {
       await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);
     }
     if (fileSentCopy && createdEmailId) {
-      createdEmailId = await this.fileImmediateSend(emailSubmissionId, createdEmailId, targetAccountId, submissionAccountId);
+      createdEmailId = await this.#fileImmediateSend(emailSubmissionId, createdEmailId, targetAccountId, submissionAccountId);
     }
 
     if (delayedUntil && emailSubmissionId && !serverSendAt) {
@@ -838,11 +863,10 @@ export class SubmissionSteps {
     originalSubject?: string;
     originalRecipient?: string;
     automatic?: boolean;
-    accountId?: string;
     subject?: string;
     humanText?: string;
   }): Promise<void> {
-    const targetAccountId = params.accountId || this.c.accountId;
+    const targetAccountId = this.c.accountId;
     const { buildMdnMessage } = await import("@/lib/mdn");
     const raw = buildMdnMessage(params);
 
@@ -904,7 +928,7 @@ export class SubmissionSteps {
       throw jmapError(`MDN submission failed: ${error.description || error.type || 'unknown'}`, error);
     }
     if (name !== 'EmailSubmission/set' || !result?.created?.[subId]?.id) throw new SendUnconfirmedError();
-    await this.fileImmediateSend(result.created[subId].id, emailId, targetAccountId);
+    await this.#fileImmediateSend(result.created[subId].id, emailId, targetAccountId);
   }
   getMaxDelayedSend(accountId?: string): number {
     const maxDelayedSend = this.#getSubmissionCapability(accountId)?.maxDelayedSend;
@@ -1133,13 +1157,6 @@ export class SubmissionSteps {
     const submissionAccountId = this.getSubmissionAccountId(accountId);
     return this.c.session?.accounts?.[submissionAccountId]?.accountCapabilities?.['urn:ietf:params:jmap:submission'] as SubmissionCapability | undefined;
   }
-  /**
-   * Whether the submission account advertises an SMTP extension (RFC 8621
-   * §1.3 `submissionExtensions`), e.g. "DSN" or "REQUIRETLS".
-   */
-  supportsSubmissionExtension(extension: string, accountId?: string): boolean {
-    return this.#hasSubmissionExtension(this.#getSubmissionCapability(accountId)?.submissionExtensions, extension);
-  }
   #hasSubmissionExtension(submissionExtensions: unknown, extension: string): boolean {
     const target = extension.toUpperCase();
     if (Array.isArray(submissionExtensions)) {
@@ -1151,12 +1168,6 @@ export class SubmissionSteps {
     }
     return false;
   }
-  /**
-   * Import a raw MIME message blob into the account. Pass `accountId` to
-   * target a delegated account the caller has rights on (e.g. importing into
-   * a shared mailbox owned by another user). When omitted, falls back to the
-   * client's own primary account.
-   */
   async copyEmailAcrossAccounts(
     emailId: string,
     fromAccountId: string,
@@ -1203,6 +1214,12 @@ export class SubmissionSteps {
     mail.assertEmailSetSucceeded(destroyResponse, "remove the moved email from its old account");
     return id;
   }
+  /**
+   * Import a raw MIME message blob into the account. Pass `accountId` to
+   * target a delegated account the caller has rights on (e.g. importing into
+   * a shared mailbox owned by another user). When omitted, falls back to the
+   * client's own primary account.
+   */
   async importRawEmail(
     blob: Blob,
     mailboxIds: Record<string, boolean>,
@@ -1378,7 +1395,7 @@ export class SubmissionSteps {
     } else if (delayedUntil) {
       this.#fileWhenReleased(emailSubmissionId, submissionAccountId, serverSendAt);
     } else {
-      sentEmailId = await this.fileImmediateSend(emailSubmissionId, emailId, this.c.accountId, submissionAccountId);
+      sentEmailId = await this.#fileImmediateSend(emailSubmissionId, emailId, this.c.accountId, submissionAccountId);
     }
 
     const rejectedRecipientsResult = rejected.length ? rejected : undefined;
@@ -1559,16 +1576,41 @@ export class SubmissionSteps {
     }
   }
   /**
+   * Whether the account has the server encrypt what is uploaded to it
+   * (Stalwart's encryption at rest with "Encrypt new emails on upload"). An
+   * account whose setting the server won't say counts as one that hasn't.
+   * Rejects only when the network failed.
+   */
+  async #encryptsUploads(accountId: string): Promise<boolean> {
+    if (!this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId)) return false;
+    if ((this.storesUploadsAsTheyAre.get(accountId) ?? 0) > Date.now()) return false;
+    let setting: { '@type'?: string; encryptOnAppend?: boolean } | undefined;
+    try {
+      const response = await sendBatch(this.c.transport, [
+        call('x:AccountSettings/get', { accountId, ids: ['singleton'] }),
+      ], ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'], { networkOnly: true });
+      setting = resultOf(answerFor(response, '0'), 'x:AccountSettings/get')?.list?.[0]?.encryptionAtRest;
+    } catch (error) {
+      if (isNetworkFailure(error)) throw error;
+      debug.warn('email', 'Could not read the encryption setting of the account:', error);
+    }
+    if (setting?.['@type'] === 'Enabled' && setting.encryptOnAppend === true) return true;
+    this.storesUploadsAsTheyAre.set(accountId, Date.now() + UPLOAD_SETTING_MAX_AGE_MS);
+    return false;
+  }
+  /**
    * File the Sent copy of a message that went out at once (#fileSentCopies)
    * and drop its submission record (#destroyImmediateSubmission). Resolves
    * with the id of the copy in Sent: `emailId`, or the import that took its
    * place. A message that could not be looked at keeps its record, so that
    * the next prune files it. Never rejects: the message is out.
    */
-  async fileImmediateSend(submissionId: string | undefined, emailId: string, accountId: string, submissionAccountId = accountId): Promise<string> {
+  async #fileImmediateSend(submissionId: string | undefined, emailId: string, accountId: string, submissionAccountId = accountId): Promise<string> {
     let keptId: string;
     try {
-      keptId = (await this.#fileSentCopies([emailId], accountId)).get(emailId) ?? emailId;
+      keptId = await this.#encryptsUploads(accountId)
+        ? (await this.#fileSentCopies([emailId], accountId)).get(emailId) ?? emailId
+        : emailId;
     } catch (error) {
       console.warn('[EmailSubmission] filing the Sent copy failed:', error);
       return emailId;
@@ -1577,92 +1619,96 @@ export class SubmissionSteps {
     return keptId;
   }
   /**
-   * File the Sent copies of messages that went out (by id). Stalwart's
-   * encryption at rest leaves a draft as it is, and a message moved to Sent
-   * too, so a message sent from here stayed readable in Sent. An imported
-   * message is stored like a new one, encrypted when the account says so.
+   * File the Sent copies of messages that went out (by id), of an account
+   * that encrypts uploads. Stalwart leaves a draft as it is, and a message
+   * moved to Sent too, so a message sent from here stayed readable in Sent.
    * The submission took the unencrypted message, so the recipients can read
-   * it (#188); afterwards each message is imported once more from its blob
-   * and one copy stays (sentCopyToKeep). A message still a draft, whose move
-   * to Sent failed, is imported into Sent.
+   * it (#188); afterwards each message is imported once more from its blob,
+   * which the server encrypts like a new one, and one copy stays
+   * (sentCopyToKeep). A message still a draft, whose move to Sent failed, is
+   * imported into Sent.
    *
-   * Another tab or device can file the same message at the same moment, and
-   * a page can close between an import and the destroy after it. So every
-   * copy of the message counts, found by Message-ID in the thread the import
-   * landed in: each page keeps the same one and destroys the others.
-   * Stalwart 1.2 finds nothing by Message-ID in Email/query, while a thread
-   * holds an import as soon as it was made.
+   * A page can close between an import and the destroy after it, and another
+   * device can file the same message at the same moment. So every copy counts,
+   * found by Message-ID in the message's thread: an encrypted one already
+   * there is taken instead of importing again, and each page keeps the same
+   * one and destroys the others. Stalwart 1.2 finds nothing by Message-ID in
+   * Email/query, while a thread holds an import as soon as it was made.
    *
-   * Only on Stalwart. Resolves with the copy kept of each message filed;
-   * throws when the messages could not be looked at, or the destroy failed.
+   * Resolves with the copy kept of each message filed; throws when the
+   * messages could not be looked at, or a request got no answer.
    */
   async #fileSentCopies(emailIds: string[], accountId: string): Promise<Map<string, string>> {
+    return whileNoOtherPageFiles(accountId, () => this.#fileSentCopiesNow(emailIds, accountId));
+  }
+  async #fileSentCopiesNow(emailIds: string[], accountId: string): Promise<Map<string, string>> {
     const kept = new Map<string, string>();
-    if (emailIds.length === 0 || !this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId)) return kept;
     const found = await sendBatch(this.c.transport, [
-      call('Email/get', { accountId, ids: emailIds, properties: ['id', 'blobId', 'size', 'mailboxIds', 'keywords', 'receivedAt', 'messageId'] }),
+      call('Email/get', { accountId, ids: emailIds, properties: [...SENT_COPY_PROPERTIES, 'blobId', 'receivedAt', 'threadId'] }),
       call('Mailbox/get', { accountId, properties: ['id', 'role'] }, '1'),
+      call('Thread/get', { accountId, '#ids': { resultOf: '0', name: 'Email/get', path: '/list/*/threadId' } }, '2'),
+      call('Email/get', { accountId, '#ids': { resultOf: '2', name: 'Thread/get', path: '/list/*/emailIds' }, properties: SENT_COPY_PROPERTIES }, '3'),
     ], undefined, { networkOnly: true });
     const got = resultOf(answerFor(found, '0'), 'Email/get');
     if (!got) throw jmapError('Email/get failed', methodErrorOf(answerFor(found, '0')));
     const sentMailboxId = ((resultOf(answerFor(found, '1'), 'Mailbox/get')?.list ?? []) as Mailbox[])
       .find((mailbox) => mailbox.role === 'sent')?.id;
+    const before = (resultOf(answerFor(found, '3'), 'Email/get')?.list ?? []) as SentCopy[];
     // A message gone is filed already, by another page.
     const sent = ((got.list ?? []) as Array<SentCopy & Pick<Email, 'blobId' | 'receivedAt'>>).flatMap((email) => {
       const mailboxIds = !email.keywords?.[KEYWORD_DRAFT] ? email.mailboxIds : sentMailboxId ? { [sentMailboxId]: true } : undefined;
-      return mailboxIds ? [{ email, mailboxIds }] : [];
-    });
-    if (sent.length === 0) return kept;
-
-    const imported = await sendBatch(this.c.transport, [call('Email/import', {
-      accountId,
-      emails: Object.fromEntries(sent.map(({ email, mailboxIds }, i) => [`sent${i}`, {
-        blobId: email.blobId,
-        mailboxIds,
-        keywords: Object.fromEntries(Object.entries(email.keywords ?? {}).filter(([keyword]) => keyword !== KEYWORD_DRAFT)),
-        receivedAt: email.receivedAt,
-      }])),
-    })], undefined, { networkOnly: true });
-    const result = resultOf(answerFor(imported, '0'), 'Email/import');
-    if (!result) throw jmapError('Email/import failed', methodErrorOf(answerFor(imported, '0')));
-    const imports = sent.map(({ email }, i) => {
-      const created = result.created?.[`sent${i}`] as (SentCopy & { threadId?: string }) | undefined;
-      // Refused (a full mailbox): the message stays as it was moved.
-      if (!created) console.error(`[EmailSubmission] Sent copy of ${email.id} not imported:`, result.notCreated?.[`sent${i}`]);
-      return created;
+      if (!mailboxIds) return [];
+      const copies = otherCopiesOf(email, mailboxIds, before);
+      return [{ email, mailboxIds, copies, filed: copies.some((copy) => copy.size !== email.size) }];
     });
 
-    // The copies other pages made: an import lands in its original's thread.
-    const threadIds = [...new Set(imports.flatMap((created) => created?.threadId ? [created.threadId] : []))];
-    const threads = threadIds.length === 0 ? undefined : await sendBatch(this.c.transport, [
-      call('Thread/get', { accountId, ids: threadIds }),
-      call('Email/get', {
+    const toImport = sent.filter(({ filed }) => !filed);
+    if (toImport.length > 0) {
+      const imported = await sendBatch(this.c.transport, [call('Email/import', {
         accountId,
-        '#ids': { resultOf: '0', name: 'Thread/get', path: '/list/*/emailIds' },
-        properties: ['id', 'size', 'mailboxIds', 'keywords', 'messageId'],
-      }, '1'),
-    ], undefined, { networkOnly: true }).catch((error: unknown) => {
-      console.warn('[EmailSubmission] reading back the Sent copies failed:', error);
-      return undefined;
-    });
-    const inThreads = (resultOf(answerFor(threads, '1'), 'Email/get')?.list ?? []) as SentCopy[];
+        emails: Object.fromEntries(toImport.map(({ email, mailboxIds }, i) => [`sent${i}`, {
+          blobId: email.blobId,
+          mailboxIds,
+          keywords: Object.fromEntries(Object.entries(email.keywords ?? {}).filter(([keyword]) => keyword !== KEYWORD_DRAFT)),
+          receivedAt: email.receivedAt,
+        }])),
+      })], undefined, { networkOnly: true });
+      const result = resultOf(answerFor(imported, '0'), 'Email/import');
+      if (!result) throw jmapError('Email/import failed', methodErrorOf(answerFor(imported, '0')));
+      const imports = toImport.map(({ email }, i) => {
+        const created = result.created?.[`sent${i}`] as (SentCopy & { threadId?: string }) | undefined;
+        // Refused (a full mailbox): the message stays as it was moved.
+        if (!created) console.error(`[EmailSubmission] Sent copy of ${email.id} not imported:`, result.notCreated?.[`sent${i}`]);
+        return created;
+      });
+      // Once more, for the copies another device made meanwhile.
+      const threadIds = [...new Set(imports.flatMap((created) => created?.threadId ? [created.threadId] : []))];
+      const threads = threadIds.length === 0 ? undefined : await sendBatch(this.c.transport, [
+        call('Thread/get', { accountId, ids: threadIds }),
+        call('Email/get', { accountId, '#ids': { resultOf: '0', name: 'Thread/get', path: '/list/*/emailIds' }, properties: SENT_COPY_PROPERTIES }, '1'),
+      ], undefined, { networkOnly: true }).catch((error: unknown) => {
+        console.warn('[EmailSubmission] reading back the Sent copies failed:', error);
+        return undefined;
+      });
+      const after = resultOf(answerFor(threads, '1'), 'Email/get')?.list as SentCopy[] | undefined;
+      toImport.forEach((item, i) => {
+        const created = imports[i];
+        const others = after ? otherCopiesOf(item.email, item.mailboxIds, after) : item.copies;
+        item.copies = created ? [created, ...others.filter((other) => other.id !== created.id)] : [];
+      });
+    }
 
     const destroy = new Set<string>();
-    sent.forEach(({ email, mailboxIds }, i) => {
-      const created = imports[i];
-      if (!created) return;
-      const messageId = email.messageId?.[0];
-      const copies = [created, ...inThreads.filter((other) => !!messageId && other.messageId?.[0] === messageId
-        && other.id !== email.id && other.id !== created.id && !other.keywords?.[KEYWORD_DRAFT]
-        && Object.keys(other.mailboxIds ?? {}).some((mailboxId) => mailboxIds[mailboxId]))];
+    for (const { email, copies } of sent) {
+      if (copies.length === 0) continue;
       const keep = sentCopyToKeep(email, copies);
       kept.set(email.id, keep);
       for (const copy of [email, ...copies]) if (copy.id !== keep) destroy.add(copy.id);
-    });
+    }
     if (destroy.size > 0) {
       const destroyed = await sendBatch(this.c.transport, [call('Email/set', { accountId, destroy: [...destroy] })], undefined, { networkOnly: true });
       const answer = answerFor(destroyed, '0');
-      // notFound: another page filing the same message destroyed it first.
+      // notFound: another device filing the same message destroyed it first.
       const refused = Object.entries((resultOf(answer, 'Email/set')?.notDestroyed ?? {}) as Record<string, JmapErrorInfo>)
         .filter(([, error]) => error?.type !== 'notFound');
       if (methodErrorOf(answer) || refused.length > 0) {
@@ -1683,7 +1729,13 @@ export class SubmissionSteps {
   async #fileReleasedSends(records: SubmissionRecord[], accountId: string): Promise<Set<string>> {
     const keep = new Set<string>();
     const released = records.filter((record) => record.undoStatus === 'final' && record.emailId);
-    const size = Math.min(this.c.api.getMaxObjectsInGet(), this.c.api.getMaxObjectsInSet());
+    if (released.length === 0) return keep;
+    try {
+      if (!await this.#encryptsUploads(accountId)) return keep;
+    } catch {
+      return new Set(released.map((record) => record.id));
+    }
+    const size = Math.min(SENT_FILING_BATCH, this.c.api.getMaxObjectsInGet(), this.c.api.getMaxObjectsInSet());
     for (const batch of batched(released, size)) {
       try {
         await this.#fileSentCopies([...new Set(batch.map((record) => record.emailId as string))], accountId);
@@ -1712,6 +1764,7 @@ export class SubmissionSteps {
     if (!Number.isFinite(wait) || wait > RELEASE_FILING_MAX_HOLD_MS) return;
     const check = async (attempt: number) => {
       try {
+        if (!await this.#encryptsUploads(accountId)) return;
         const response = await sendBatch(this.c.transport, [
           call('EmailSubmission/get', { accountId, ids: [submissionId], properties: ['id', 'emailId', 'sendAt', 'undoStatus'] }),
         ], undefined, { networkOnly: true });
@@ -2259,7 +2312,7 @@ export class SubmissionSteps {
    */
   async #findPrunableSubmissions(accountId: string, now: number): Promise<SubmissionRecord[]> {
     const pageSize = Math.min(500, this.c.api.getMaxObjectsInGet());
-    const before = new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const before = utcDate(new Date(now));
     const prunable: SubmissionRecord[] = [];
     let position = 0;
     for (let page = 0; page < SUBMISSION_SCAN_MAX_PAGES; page++) {

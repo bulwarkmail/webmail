@@ -8,6 +8,7 @@
 // segment, which is cut at the end.
 
 import { OBJECT_CHAR } from './segments';
+import { cutText } from '@/lib/cut-text';
 
 export const CHECK_KINDS = ['spelling', 'grammar', 'style', 'other'] as const;
 export type CheckKind = (typeof CHECK_KINDS)[number];
@@ -56,21 +57,13 @@ function insertable(s: string): boolean {
   return !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(s) && !s.includes(OBJECT_CHAR);
 }
 
-/** The first `max` characters, never half a character. */
-function cut(s: string, max: number): string {
-  if (s.length <= max) return s;
-  let end = max - 1;
-  if (isHigh(s.charCodeAt(end - 1))) end--;
-  return `${s.slice(0, end)}…`;
-}
-
 const isKind = (v: unknown): v is CheckKind => typeof v === 'string' && (CHECK_KINDS as readonly string[]).includes(v);
 
 function str(v: unknown, max: number): string | undefined {
   if (typeof v !== 'string') return undefined;
   const s = stripControls(v).trim();
   if (!s) return undefined;
-  return cut(s, max);
+  return cutText(s, max);
 }
 
 

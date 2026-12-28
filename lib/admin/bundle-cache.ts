@@ -9,6 +9,8 @@
  * Per process, on globalThis (one cache for every module copy).
  */
 
+import { processState } from '@/lib/process-state';
+
 export const MAX_BYTES = 64 * 1024 * 1024;
 
 export interface CachedBundle {
@@ -24,10 +26,7 @@ interface BundleCacheState {
 
 const KEY = Symbol.for('bulwark.admin.bundleCache');
 
-function state(): BundleCacheState {
-  const g = globalThis as typeof globalThis & { [KEY]?: BundleCacheState };
-  return (g[KEY] ??= { entries: new Map(), bytes: 0 });
-}
+const state = () => processState<BundleCacheState>(KEY, () => ({ entries: new Map(), bytes: 0 }));
 
 export function getCachedBundle(hash: string): CachedBundle | undefined {
   const s = state();
@@ -55,16 +54,4 @@ export function cacheBundle(hash: string, code: string, signature?: string | nul
     s.entries.delete(oldest);
     s.bytes -= entry.bytes;
   }
-}
-
-/** How much the cache holds (tests). */
-export function bundleCacheSize(): { entries: number; bytes: number } {
-  const s = state();
-  return { entries: s.entries.size, bytes: s.bytes };
-}
-
-export function clearBundleCache(): void {
-  const s = state();
-  s.entries.clear();
-  s.bytes = 0;
 }

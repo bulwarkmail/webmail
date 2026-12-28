@@ -2,12 +2,12 @@
 
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { useFileStore, isSharedLocation, resourceToView, type FileResource, isSharedFilesPage } from "@/stores/file-store";
-import { appPath, buildSharedFilesPath, buildFilesPath } from "@/lib/deep-links";
+import { appPath, buildSharedFilesPath, buildFilesPath, withFilesLogin } from "@/lib/deep-links";
+import { severalLogins } from "@/lib/sole-login";
 import { useMemo, useCallback, useRef, useEffect } from "react";
 import { isImageFile } from "@/components/files/file-icons";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
-import type { FileNodeRights } from "@/lib/jmap/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { loadScopedPrincipalDirectory } from "@/lib/directory-scope";
@@ -23,25 +23,30 @@ import type { FilesUploads } from "./use-files-uploads";
 
 /** The link of what is on screen, sharing, the accounts of the Pro shell, and dropping files on the page. */
 export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: FilesUploads) {
-  const { accounts, addRecentFile, currentPath, getClientForAccount, infoFile, isEmbedded, isLoading, isOfficeEditable, navigate, previewFile, previewImage, resources, setInfoFile, setPreviewFile, setPreviewImage, shareResource, supportsFiles } = shell;
+  const { accounts, addRecentFile, currentPath, getClientForAccount, infoFile, isEmbedded, isLoading, isOfficeEditable, listedNames, navigate, previewFile, previewImage, resources, setChoosingLogin, setInfoFile, setPreviewFile, setPreviewImage, supportsFiles } = shell;
   const { proInterfaceActive, storeClient } = links;
   const { handleUploadFiles, handleUploadFolder } = uploads;
   const isFocusedProTab = useIsFocusedProTab();
   // A shared drive's folders and pages are linked by id (see openSharedLink).
   const currentParentId = useFileStore((s) => s.currentParentId);
-  const filesLinkPath = appPath(isSharedLocation(currentParentId)
+  const currentFilesAccountId = useFileStore((s) => s.currentAccountId);
+  const drivePath = isSharedLocation(currentParentId)
     ? buildSharedFilesPath(currentParentId, previewFile)
-    : buildFilesPath(currentPath, previewFile));
+    : buildFilesPath(currentPath, previewFile);
+  // Which of several logins' drives it is, for a reload to open the same one.
+  const filesLinkPath = appPath(isEmbedded && severalLogins() ? withFilesLogin(drivePath, currentFilesAccountId) : drivePath);
 
   // The previewed file as plugins see it (file-preview-section).
   const previewedName = previewFile ?? previewImage;
-  // ←/→ in a preview go through the folder's other files that open in one:
+  // ←/→ in a preview go through the other files of the list, as shown, that open in one:
   // previews and the pane of a file with no preview (pim-p2-18). Office
   // documents open the editor, so the arrows pass them by.
   const shownName = previewedName ?? infoFile;
   const previewNeighbours = useMemo(() => {
     if (!shownName) return undefined;
-    const names = resources
+    const byName = new Map(resources.map((r) => [r.name, r]));
+    const names = listedNames
+      .flatMap((name) => byName.get(name) ?? [])
       .filter((r) => !r.isDirectory && !r.isSymlink && (isImageFile(r.name) || isFilePreviewable(r.name) || !isOfficeEditable(r.name)))
       .map((r) => r.name);
     const i = names.indexOf(shownName);
@@ -59,26 +64,24 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
         else setInfoFile(name);
       },
     };
-  }, [shownName, resources, addRecentFile, isOfficeEditable, setInfoFile, setPreviewFile, setPreviewImage]);
+  }, [shownName, resources, listedNames, addRecentFile, isOfficeEditable, setInfoFile, setPreviewFile, setPreviewImage]);
   const previewedView = useMemo(() => {
     const resource = previewedName ? resources.find((r) => r.name === previewedName) : undefined;
     return resource ? resourceToView(resource, currentPath) : null;
   }, [previewedName, resources, currentPath]);
+  // The permalink for the folder on screen. In the Pro shell only the focused
+  // tab writes the address bar; the standard instance that renders while Pro
+  // takes over a route stays silent.
   useDeepLinkUrl(
     isEmbedded
       ? (isFocusedProTab ? filesLinkPath : null)
       : proInterfaceActive ? null : filesLinkPath,
   );
 
-  const currentFilesAccountId = useFileStore((s) => s.currentAccountId);
-
   // Sharing: the browsing client (store-attached) drives the principal picker
   // and share mutations. supportsPrincipals() gates the whole Share affordance.
   const sharingEnabled = !!storeClient?.supportsPrincipals();
   const filesAccountId = storeClient?.getFilesAccountId() ?? null;
-  const handleShare = useCallback(async (id: string, principalId: string, rights: FileNodeRights | null) => {
-    await shareResource(id, principalId, rights);
-  }, [shareResource]);
 
   // After sharing with someone new: "Send a message" opens the composer to
   // them with a link to it (pim-26). The server doesn't tell them.
@@ -116,15 +119,10 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
   const accountFolders = isEmbedded
     ? accounts
         .filter((a) => a.isConnected)
-        .map((a) => ({
-          accountId: a.id,
-          label: a.label || a.email,
-          email: a.email,
-          avatarColor: a.avatarColor,
-        }))
     : [];
-  const isAccountPicker = isEmbedded && currentFilesAccountId === null;
-  const currentAccountLabel = isEmbedded && currentFilesAccountId
+  const isAccountPicker = isEmbedded && currentFilesAccountId === null && !links.loginPending;
+  // With one account the first crumb says enough.
+  const currentAccountLabel = isEmbedded && accounts.length > 1 && currentFilesAccountId
     ? (accounts.find((a) => a.id === currentFilesAccountId)?.label
         || accounts.find((a) => a.id === currentFilesAccountId)?.email
         || null)
@@ -138,7 +136,8 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
     // Reset supportsFiles so the existing checkSupport effect re-runs for
     // the freshly-attached client and triggers the initial navigate(null).
     useFileStore.setState({ supportsFiles: null });
-  }, [getClientForAccount]);
+    setChoosingLogin(false);
+  }, [getClientForAccount, setChoosingLogin]);
 
   // The file drop overlay: "Upload to <folder>" while this screen is on view in a folder
   // that takes files, and what was dropped elsewhere for Files once one is listed.
@@ -153,6 +152,7 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
       folder,
       take: ({ files, asFolder }) => void (asFolder ? dropUploadRef.current.folder(files) : dropUploadRef.current.files(files)),
       visible: () => !!dropRootRef.current?.isConnected && dropRootRef.current.getClientRects().length > 0,
+      root: () => dropRootRef.current,
     });
   }, [canTakeDrops, currentPath]);
   useEffect(() => {
@@ -172,5 +172,5 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
   }, [supportsFiles, isLoading, storeClient, isAccountPicker, canTakeDrops, navigate]);
 
   // Until the session is restored: the page skeleton the server drew.
-  return { isFocusedProTab, currentParentId, filesLinkPath, previewedName, shownName, previewNeighbours, previewedView, currentFilesAccountId, sharingEnabled, filesAccountId, handleShare, tUx, router, handleShared, accountFolders, isAccountPicker, currentAccountLabel, handleSelectAccount, dropRootRef, canTakeDrops, dropUploadRef };
+  return { isFocusedProTab, currentParentId, filesLinkPath, previewedName, shownName, previewNeighbours, previewedView, currentFilesAccountId, sharingEnabled, filesAccountId, tUx, router, handleShared, accountFolders, isAccountPicker, currentAccountLabel, handleSelectAccount, dropRootRef, canTakeDrops, dropUploadRef };
 }

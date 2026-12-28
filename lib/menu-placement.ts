@@ -11,7 +11,8 @@
  *
  * Whatever is left over is clamped into the window. A menu taller than the window
  * gets a max height and scrolls inside. In the desktop app the window starts below
- * its title row (windowTopEdge). Submenus: placeSubmenu.
+ * its title row (windowTopEdge). Submenus: placeSubmenu. Once placed, it's held by the
+ * edges at its opener (holdMenu).
  */
 
 export interface MenuAnchorRect {
@@ -132,14 +133,54 @@ function fitVertically(y: number, h: number, top: number, bottom: number): { y: 
   return { y: Math.max(top, Math.min(y, bottom - h)) };
 }
 
+/** How tall a menu whose entries still load is taken to be, so there's room for them. */
+export const MENU_LOADING_HEIGHT = 240;
+
+/**
+ * The edges a placed menu is held by, and how far it may grow from them. A menu is
+ * placed once: entries that come later make it longer on the side away from what
+ * opened it, and past the room there it scrolls. It never moves.
+ */
+export interface MenuHold {
+  /** The fixed side edge, in viewport coordinates. */
+  side: "left" | "right";
+  x: number;
+  /** The fixed top or bottom edge. */
+  edge: "top" | "bottom";
+  y: number;
+  maxWidth: number;
+  maxHeight: number;
+}
+
+/** What to hold a menu by, from where placeMenu put it. */
+export function holdMenu(
+  { x, y, maxHeight }: MenuPlacement,
+  { point, anchor, size, viewport, rtl = false, margin = MENU_VIEWPORT_MARGIN, gap = MENU_ANCHOR_GAP, topEdge = 0 }: MenuPlacementInput,
+): MenuHold {
+  const right = x + size.width;
+  const bottom = y + Math.min(size.height, maxHeight ?? size.height);
+  const near = (a: number, b: number) => Math.abs(a - b) < 1;
+  // The edges that meet the button or the pointer. Both do where the menu is as wide as the button.
+  const atStart = near(x, anchor ? anchor.left : point.x);
+  const atEnd = near(right, anchor ? anchor.right : point.x);
+  const byRight = atStart !== atEnd ? atEnd : atStart ? (anchor?.align === "end") !== rtl : near(right, viewport.width - margin);
+  const byBottom = anchor ? bottom <= anchor.top : near(bottom, point.y) && !near(y, point.y);
+  return {
+    side: byRight ? "right" : "left",
+    x: byRight ? right : x,
+    edge: byBottom ? "bottom" : "top",
+    y: byBottom ? bottom : y,
+    maxWidth: byRight ? right - margin : viewport.width - margin - x,
+    maxHeight: Math.max(0, byBottom ? bottom - topLimit(margin, gap, topEdge) : viewport.height - margin - y),
+  };
+}
+
 export interface SubmenuPlacementInput {
   /** The entry the submenu belongs to, in viewport coordinates. */
   item: { left: number; top: number; right: number; bottom: number };
   size: { width: number; height: number };
   viewport: { width: number; height: number };
   rtl?: boolean;
-  /** The side of the entry it opens on when there's room: end is the right in LTR. */
-  side?: "start" | "end";
   margin?: number;
   gap?: number;
   topEdge?: number;
@@ -157,7 +198,6 @@ export function placeSubmenu({
   size,
   viewport,
   rtl = false,
-  side = "end",
   margin = MENU_VIEWPORT_MARGIN,
   gap = MENU_ANCHOR_GAP,
   topEdge = 0,
@@ -166,8 +206,7 @@ export function placeSubmenu({
   const { width: vw, height: vh } = viewport;
   const right = item.right + w <= vw - margin ? item.right : null;
   const left = item.left - w >= margin ? item.left - w : null;
-  const rightFirst = (side === "end") !== rtl;
-  let x = rightFirst ? (right ?? left) : (left ?? right);
+  let x = rtl ? (left ?? right) : (right ?? left);
   if (x === null) {
     // No room on either side: the side with more room, kept inside the window.
     const roomRight = vw - margin - item.right;

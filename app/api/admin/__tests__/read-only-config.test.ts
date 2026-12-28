@@ -23,7 +23,8 @@ const configDir = await vi.hoisted(async () => {
 let readOnly = false;
 
 vi.mock('@/lib/admin/session', () => ({
-  requireAdminAuth: async () => ({ payload: { role: 'admin' } }),
+  requireAdminAuth: async () => ({ payload: { role: 'admin', sid: 's1' } }),
+  getAdminDeviceId: async () => null,
   getClientIP: () => '127.0.0.1',
 }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: async () => {} }));
@@ -114,6 +115,15 @@ describe('admin writes on a read-only config (#1249)', () => {
       decision: 'approved',
     })));
     expect((await listApprovals()).map(e => e.status)).toEqual(['pending']);
+  });
+
+  it('POST /api/admin/plugin-approvals says when the request is gone', async () => {
+    readOnly = false;
+    const res = await decidePluginApproval(req('/api/admin/plugin-approvals', 'POST', {
+      pluginId: 'demo-plugin', bundleHash: 'fedcba9876543210', decision: 'denied',
+    }));
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toContain('no longer exists');
   });
 
   it('still saves when the config is writable', async () => {

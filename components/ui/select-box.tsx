@@ -17,7 +17,6 @@ export interface SelectBoxProps {
   visible: boolean;
   onToggle: () => void;
   label: string;
-  className?: string;
   /**
    * The row is an option of a listbox. The option carries the selection
    * there (aria-selected, Space on the row), and an option may not hold a
@@ -31,7 +30,7 @@ export interface SelectBoxProps {
  * The one checkbox of a list row or a list header, in Files and Contacts: the
  * only control that selects. Its click never reaches the row.
  */
-export function SelectBox({ checked, mixed = false, visible, onToggle, label, className, inOption = false }: SelectBoxProps) {
+export function SelectBox({ checked, mixed = false, visible, onToggle, label, inOption = false }: SelectBoxProps) {
   const shared = {
     role: "checkbox",
     "aria-checked": mixed ? "mixed" as const : checked,
@@ -46,7 +45,6 @@ export function SelectBox({ checked, mixed = false, visible, onToggle, label, cl
       checked || mixed ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/50 bg-background",
       visible || checked || mixed ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
       inOption && "cursor-pointer",
-      className,
     ),
   };
   const mark = checked ? <Check className="w-3 h-3" strokeWidth={3} /> : mixed && <Minus className="w-3 h-3" strokeWidth={3} />;

@@ -1,67 +1,31 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  auditLog, callGet as get, callPost as post, configManagerModule, nextServer, noRateLimit,
+  passwordModule, sessionModule, setAdminSessionCookie, state,
+} from './helpers/admin-auth-route';
 
 // /api/admin/auth under the three `stalwartAdminAccess` modes (#870):
 //   auto     - Stalwart admins are auto-signed-in (legacy behaviour)
 //   password - shield stays, but the Bulwark admin password is required
 //   off      - Stalwart admin status is ignored entirely
 
-vi.mock('next/server', () => ({
-  NextResponse: {
-    json: (data: unknown, init?: { status?: number }) => ({
-      json: async () => data,
-      status: init?.status ?? 200,
-    }),
-  },
-}));
+vi.mock('next/server', () => nextServer());
 
 const logInfo = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: logInfo },
 }));
 
-const state = {
-  config: {} as Record<string, unknown>,
-  adminPasswordConfigured: false,
-  hasAdminSession: false,
-};
-
-vi.mock('@/lib/admin/config-manager', () => ({
-  configManager: {
-    ensureLoaded: vi.fn().mockResolvedValue(undefined),
-    get: (key: string, defaultValue?: unknown) =>
-      key in state.config ? state.config[key] : defaultValue,
-  },
-}));
+vi.mock('@/lib/admin/config-manager', () => configManagerModule());
 
 const verifyAdminPassword = vi.fn();
-vi.mock('@/lib/admin/password', () => ({
-  initAdminPassword: vi.fn().mockResolvedValue(true),
-  isAdminEnabled: () => state.adminPasswordConfigured,
-  verifyAdminPassword: (...args: unknown[]) => verifyAdminPassword(...args),
-  updateLastLogin: vi.fn().mockResolvedValue(undefined),
-  getAdminMeta: () => null,
-}));
+vi.mock('@/lib/admin/password', () => ({ ...passwordModule(), verifyAdminPassword }));
 
-const setAdminSessionCookie = vi.fn();
-vi.mock('@/lib/admin/session', () => ({
-  setAdminSessionCookie: (...args: unknown[]) => setAdminSessionCookie(...args),
-  clearAdminSessionCookie: vi.fn(),
-  requireAdminAuth: async () => (state.hasAdminSession ? { role: 'admin' } : { error: 'unauthorized' }),
-  getClientIP: () => '127.0.0.1',
-  isSameOriginRequest: () => true,
-  getAdminDeviceId: async () => null,
-  setAdminDeviceCookie: vi.fn(),
-}));
+vi.mock('@/lib/admin/session', () => sessionModule());
 
-vi.mock('@/lib/admin/rate-limit', () => ({
-  checkRateLimit: () => ({ allowed: true, retryAfterMs: 0 }),
-  checkDeviceRateLimit: () => ({ allowed: true, retryAfterMs: 0 }),
-}));
+vi.mock('@/lib/admin/rate-limit', () => noRateLimit());
 
-const auditLog = vi.fn();
-vi.mock('@/lib/admin/audit', () => ({
-  auditLog: (...args: unknown[]) => auditLog(...args),
-}));
+vi.mock('@/lib/admin/audit', () => ({ auditLog }));
 
 const creds = { trusted: true };
 vi.mock('@/lib/stalwart/credentials', () => ({
@@ -95,26 +59,16 @@ const fetchMock = vi.fn(async (url: string, init?: { body?: string }) => {
   };
 });
 
-type RouteResponse = { status: number; json: () => Promise<Record<string, unknown>> };
-
-async function loadRoute() {
-  // Fresh module per test so the per-credential admin-check cache can't leak
-  // an "is admin" verdict from one mode into the next.
+// Fresh modules per request so the per-credential admin-check cache can't leak
+// an "is admin" verdict from one mode into the next.
+function callGet() {
   vi.resetModules();
-  return import('@/app/api/admin/auth/route');
+  return get();
 }
 
-async function callGet() {
-  const { GET } = await loadRoute();
-  const res = (await GET({} as Parameters<typeof GET>[0])) as unknown as RouteResponse;
-  return { status: res.status, body: await res.json() };
-}
-
-async function callPost(body: Record<string, unknown>) {
-  const { POST } = await loadRoute();
-  const request = { json: async () => body } as Parameters<typeof POST>[0];
-  const res = (await POST(request)) as unknown as RouteResponse;
-  return { status: res.status, body: await res.json() };
+function callPost(body: Record<string, unknown>) {
+  vi.resetModules();
+  return post(body);
 }
 
 describe('admin auth route - stalwartAdminAccess modes (#870)', () => {
@@ -123,7 +77,6 @@ describe('admin auth route - stalwartAdminAccess modes (#870)', () => {
     // The instance's own server: only its superusers count.
     state.config = { jmapServerUrl: 'https://mail.example.com' };
     state.adminPasswordConfigured = false;
-    state.hasAdminSession = false;
     role.current = 'superuser';
     creds.trusted = true;
     vi.stubGlobal('fetch', fetchMock);

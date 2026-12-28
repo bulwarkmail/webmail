@@ -69,6 +69,23 @@ describe('/api/bimi for a signed-in user', () => {
     expect(lookedUp('old-browser.example')).toBe(true);
   });
 
+  it('looks up a From domain below an organisational one only for exact=1, and keeps that answer to the user who asked', async () => {
+    const names = () => resolveTxt.mock.calls.map(([name]) => name);
+    const fay = signedIn('fay@mail.example'), gil = signedIn('gil@mail.example');
+    await bimi(fay('/api/bimi?domain=r7f3.reach.example'));
+    await bimi(fay('/api/bimi?domain=r7f3.reach.example&format=json'));
+    expect(names()).toEqual(['_dmarc.reach.example']);
+    await bimi(fay('/api/bimi?domain=r7f3.other-reach.example&exact=1'));
+    expect(names()).toContain('_dmarc.r7f3.other-reach.example');
+
+    resolveTxt.mockClear();
+    await bimi(fay('/api/bimi?domain=r7f3.other-reach.example'));
+    expect(names()).toEqual([]);
+    // Someone else gets what a name nobody asked for gets.
+    await bimi(gil('/api/bimi?domain=r7f3.other-reach.example'));
+    expect(names()).toEqual(['_dmarc.other-reach.example']);
+  });
+
   it('refuses other sites, other subdomains and typed addresses even with the session', async () => {
     const as = signedIn('ana@mail.example');
     for (const site of ['cross-site', 'same-site', 'none']) {
@@ -153,6 +170,9 @@ describe('/api/favicon for a signed-in user', () => {
     const res = await favicon(as('/api/favicon?domain=over.example'));
     expect(res.headers.get('x-bulwark-favicon')).toBe('missing');
     expect(res.headers.get('cache-control')).toBe('no-store');
+    // "Not now", not "no icon": the placeholder is 1 wide and 2 high.
+    const bytes = Buffer.from(await res.arrayBuffer());
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1, 2]);
     expect(upstream).toHaveBeenCalledTimes(LOOKUPS_PER_MINUTE);
     // A cached icon is still served.
     expect((await favicon(as('/api/favicon?domain=f0.example'))).headers.get('cache-control')).toBe('private, max-age=1209600');

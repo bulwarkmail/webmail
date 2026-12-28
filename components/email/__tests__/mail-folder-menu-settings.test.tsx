@@ -46,6 +46,14 @@ describe('Sort', () => {
       expect(fetchEmails).toHaveBeenCalledWith(expect.anything(), 'sent', { background: true });
     });
 
+    it('keeps the order of the Inbox when Newest is picked in another folder', () => {
+      const order = [{ criterion: 'from', direction: 'asc' }];
+      useSettingsStore.setState({ messageListOrder: order } as never);
+      openSort('sent');
+      fireEvent.click(screen.getByTestId('mail-sort-newest'));
+      expect(useSettingsStore.getState().messageListOrder).toEqual(order);
+    });
+
     it('leaves out read state and stars when the server cannot order by them', () => {
       useAuthStore.setState({ client: { getEmailQuerySortOptions: () => ['receivedAt', 'from'] } } as never);
       openSort('inbox');
@@ -86,13 +94,13 @@ describe('Group by date', () => {
       policy: { ...state.policy, restrictions: { ...state.policy.restrictions, groupListByDate: rule } },
     }));
 
-  describe('Group by date in the list ⋮', () => {
+  describe('Grouping in the list ⋮', () => {
     it('sits right after Sort and shows the setting', () => {
       openMenu();
       const item = screen.getByTestId('mail-group-by-date');
       expect(item.getAttribute('role')).toBe('menuitemcheckbox');
       expect(item.getAttribute('aria-checked')).toBe('false');
-      expect(item.textContent).toContain('group_by_date');
+      expect(item.textContent).toContain('group_by_sort');
       const entries = [...screen.getByRole('menu').querySelectorAll('[role^="menuitem"]')];
       expect(entries.indexOf(item)).toBe(entries.indexOf(screen.getByTestId('mail-sort')) + 1);
     });

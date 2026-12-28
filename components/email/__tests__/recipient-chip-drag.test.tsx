@@ -306,7 +306,7 @@ describe('RecipientChipInput drag and drop', () => {
     expect(ccContainer).toBeTruthy();
 
     const dt = new MockDataTransfer();
-    dt.setData('application/x-recipient-chip', JSON.stringify({ recipient: { email: 'alice@example.com' }, fromField: 'to' }));
+    fireEvent.dragStart(screen.getByText('alice@example.com').closest('[draggable]')!, { dataTransfer: dt });
     fireEvent.dragOver(ccContainer, { dataTransfer: dt });
     act(() => {
       fireEvent.drop(ccContainer, { dataTransfer: dt });
@@ -320,24 +320,6 @@ describe('RecipientChipInput drag and drop', () => {
     expect(toContainer.querySelectorAll('[draggable]')).toHaveLength(0);
   });
 
-  it('drop on the same field container is a no-op', async () => {
-    render(<EmailComposer initialData={BASE_DATA} />);
-    await screen.findByText('alice@example.com');
-
-    const allContainers = Array.from(document.querySelectorAll('[class*="flex-wrap"]'));
-    const toContainer = allContainers.find(el => el.querySelector('[draggable]')) as HTMLElement;
-
-    const dt = new MockDataTransfer();
-    dt.setData('application/x-recipient-chip', JSON.stringify({ recipient: { email: 'alice@example.com' }, fromField: 'to' }));
-    fireEvent.dragOver(toContainer, { dataTransfer: dt });
-    act(() => {
-      fireEvent.drop(toContainer, { dataTransfer: dt });
-    });
-
-    // Chip stays present exactly once
-    expect(screen.getAllByText('alice@example.com')).toHaveLength(1);
-  });
-
   it('dropping a chip onto the hidden Cc button shows the CC field', async () => {
     render(<EmailComposer initialData={{ ...BASE_DATA, showCc: false, showBcc: false }} />);
     await screen.findByText('alice@example.com');
@@ -345,7 +327,7 @@ describe('RecipientChipInput drag and drop', () => {
     const ccButton = screen.getByRole('button', { name: 'Cc' });
 
     const dt = new MockDataTransfer();
-    dt.setData('application/x-recipient-chip', JSON.stringify({ recipient: { email: 'alice@example.com' }, fromField: 'to' }));
+    fireEvent.dragStart(screen.getByText('alice@example.com').closest('[draggable]')!, { dataTransfer: dt });
     fireEvent.dragOver(ccButton, { dataTransfer: dt });
     act(() => {
       fireEvent.drop(ccButton, { dataTransfer: dt });
@@ -354,6 +336,23 @@ describe('RecipientChipInput drag and drop', () => {
     // cc_label is rendered by the mock translation as its key string
     const ccLabel = await screen.findByText('cc_label');
     expect(ccLabel).toBeInTheDocument();
+  });
+
+  it('copies a chip dragged from another message, and takes none from another page', async () => {
+    render(<><EmailComposer initialData={{ ...BASE_DATA, to: 'dave@example.com, ' }} /><EmailComposer initialData={BASE_DATA} /></>);
+    const alice = (await screen.findByText('alice@example.com')).closest('[draggable]')!;
+    const dave = screen.getByText('dave@example.com').closest('[draggable]')!;
+
+    const dt = new MockDataTransfer();
+    dt.setData('application/x-recipient-chip', JSON.stringify({ recipient: { email: 'mallory@example.net' }, fromField: 'cc' }));
+    act(() => { fireEvent.drop(dave.parentElement!, { dataTransfer: dt }); });
+    expect(screen.queryByText('mallory@example.net')).toBeNull();
+
+    const own = new MockDataTransfer();
+    fireEvent.dragStart(alice, { dataTransfer: own });
+    act(() => { fireEvent.drop(dave.parentElement!, { dataTransfer: own }); });
+    expect(alice.isConnected).toBe(true);
+    expect(dave.parentElement!.textContent).toContain('alice@example.com');
   });
 
   // ─── Reordering within / across fields (#593) ─────────────────────────────────

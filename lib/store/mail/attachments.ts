@@ -17,6 +17,7 @@
  */
 
 import type { StoreContext, SyncContext, Syncer } from '../area';
+import { withChunks } from '../chunked-blob';
 import { TransportError } from '../engine/transport';
 import type { StorageAdapter } from '../storage';
 import { BLOB_CHUNK_BYTES, dropBlob, putBlob } from './records';
@@ -126,13 +127,8 @@ export function keptBlob(ctx: Pick<StoreContext, 'db' | 'scope'>, jmap: string, 
   if (!row) return null;
   const type = row.type ?? '';
   // A file from before chunks has its bytes in the row; a new one has none there.
-  let blob = new Blob(row.data?.byteLength ? [row.data as BlobPart] : [], { type });
-  for (let seq = 0; ; seq += 1) {
-    const chunk = ctx.db.get<{ data: Uint8Array }>('SELECT data FROM blob_chunk WHERE jmap = ? AND blob_id = ? AND seq = ?', [jmap, blobId, seq]);
-    if (!chunk) break;
-    // Each step only refers to the last Blob, so one chunk at a time is in memory here.
-    blob = new Blob([blob, chunk.data as BlobPart], { type });
-  }
+  const start = new Blob(row.data?.byteLength ? [row.data as BlobPart] : [], { type });
+  const blob = withChunks(start, (seq) => ctx.db.get<{ data: Uint8Array }>('SELECT data FROM blob_chunk WHERE jmap = ? AND blob_id = ? AND seq = ?', [jmap, blobId, seq]));
   // Better not there, and fetched again, than a file that reads as empty or cut short.
   if (blob.size !== Number(row.size)) {
     ctx.db.transaction(() => dropBlob(ctx.db, jmap, blobId));
@@ -259,7 +255,8 @@ function refuse(db: StorageAdapter, jmap: string, blobId: string): void {
   db.run('UPDATE email_part SET refused = 1 WHERE jmap = ? AND blob_id = ?', [jmap, blobId]);
 }
 
-type Fetched = 'kept' | 'skipped' | 'stopped';
+/** `skipped` stays in the list of files to fetch, `gone` does not. */
+type Fetched = 'kept' | 'skipped' | 'gone' | 'stopped';
 
 async function fetchOne(ctx: SyncContext, jmap: string, part: Part): Promise<Fetched> {
   const { db, transport } = ctx;
@@ -278,12 +275,12 @@ async function fetchOne(ctx: SyncContext, jmap: string, part: Part): Promise<Fet
     if (error instanceof DownloadStopped) return 'stopped';
     if (error instanceof DownloadTooLarge) {
       refuse(db, jmap, blobId);
-      return 'skipped';
+      return 'gone';
     }
     if (error instanceof TransportError && error.kind === 'http') {
       if (!PERMANENT_DOWNLOAD_STATUSES.has(error.status ?? 0)) return 'stopped';
       refuse(db, jmap, blobId);
-      return 'skipped';
+      return 'gone';
     }
     // The connection works and this transfer broke: the next one may be fine.
     if (error instanceof TransportError && error.interrupted) return 'skipped';
@@ -295,10 +292,10 @@ async function fetchOne(ctx: SyncContext, jmap: string, part: Part): Promise<Fet
     // The user opened it meanwhile, and that copy is whole.
     if (isKept(db, jmap, blobId)) return 'kept';
     // Its message may have gone while this was on its way, or the rules changed.
-    const wanted = ctx.scope.attachments && db.get('SELECT 1 AS x FROM email_part WHERE jmap = ? AND blob_id = ?', [jmap, blobId]);
-    if (!wanted || !makeRoom(db, mailCap(ctx), size, at, Boolean(part.raw))) {
+    const listed = db.get('SELECT 1 AS x FROM email_part WHERE jmap = ? AND blob_id = ?', [jmap, blobId]);
+    if (!listed || !ctx.scope.attachments || !makeRoom(db, mailCap(ctx), size, at, Boolean(part.raw))) {
       clearUnfinished(db, jmap, blobId);
-      return 'skipped';
+      return listed ? 'skipped' : 'gone';
     }
     writer.writeLast();
     db.run(

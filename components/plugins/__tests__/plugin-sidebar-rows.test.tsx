@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
+import { fakePlugin, offerPlugin } from './fake-plugin-offer';
 
 vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({ createSlotInstance: vi.fn(() => ({ destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn() })) }));
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
@@ -16,20 +17,8 @@ const { PluginSidebarSections } = await import('../plugin-sidebar-sections');
 const { useAccountStore } = await import('@/stores/account-store');
 const { clearPluginStorageForAccount } = await import('@/lib/plugin-sandbox/storage-scope');
 
-function plugin(id: string, permissions = ['ui:sidebar-widget']): InstalledPlugin {
-  return {
-    id, name: `Plugin ${id}`, version: '1.0.0', author: '', description: '', type: 'ui-extension', bundleHash: 'abc',
-    permissions: permissions as InstalledPlugin['permissions'], grantedPermissions: permissions as InstalledPlugin['permissions'],
-    entrypoint: 'index.js', enabled: true, status: 'running', settings: {}, managed: true,
-  };
-}
-
-function activate(p: InstalledPlugin, slots: string[] = []) {
-  registry.register({
-    plugin: p, code: '', tier: 'untrusted', background: { evaluateShouldShow: vi.fn(async () => true) } as never,
-    slotOffers: slots.map((name) => ({ name: name as never, order: 100, hasShouldShow: false })), hookDisposables: [],
-  });
-}
+const plugin = (id: string, permissions = ['ui:sidebar-widget']): InstalledPlugin =>
+  ({ ...fakePlugin(id, `Plugin ${id}`, permissions), bundleHash: 'abc', managed: true });
 
 const SECTION = {
   title: 'Deliveries',
@@ -59,7 +48,7 @@ afterEach(() => {
 describe('sidebar section rows', () => {
   it('draws the rows and header buttons with the sidebar\'s own parts, instead of the frame', async () => {
     const p = plugin('parcels');
-    activate(p, ['sidebar-section']);
+    offerPlugin(p, ['sidebar-section']);
     await dispatchApiCall(p, 'ui.setSidebarSection', [SECTION]);
     render(<PluginSidebarSections mailboxId={null} />);
     expect(screen.getByText('Deliveries')).toBeTruthy();
@@ -83,7 +72,7 @@ describe('sidebar section rows', () => {
 
   it('folds like the folders and shows the empty line', async () => {
     const p = plugin('stats');
-    activate(p);
+    offerPlugin(p);
     await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [], empty: 'Nothing yet' }]);
     render(<PluginSidebarSections mailboxId={null} />);
     expect(screen.getByText('Nothing yet')).toBeTruthy();
@@ -96,7 +85,7 @@ describe('sidebar section rows', () => {
     vi.useFakeTimers();
     try {
       const p = plugin('birthdays');
-      activate(p);
+      offerPlugin(p);
       await dispatchApiCall(p, 'ui.setSidebarSection', [{ title: 'Birthdays', rows: [{ id: 'a', label: 'Ada' }] }]);
       registry.deregister('birthdays');
       sections.resetSidebarSections();
@@ -120,7 +109,7 @@ describe('sidebar section rows', () => {
 
   it('keeps the last rows for the account signed in only, and drops them when it signs out', async () => {
     const p = plugin('birthdays');
-    activate(p);
+    offerPlugin(p);
     await dispatchApiCall(p, 'ui.setSidebarSection', [{ title: 'Birthdays', rows: [{ id: 'a', label: 'Ada Lovelace' }] }]);
     registry.deregister('birthdays');
     expect(sections.rememberedSidebarSectionOf(p)?.rows[0].label).toBe('Ada Lovelace');
@@ -137,20 +126,34 @@ describe('sidebar section rows', () => {
   it('needs ui:sidebar-widget, checks the shape and drops a stopped plugin\'s section', async () => {
     await expect(dispatchApiCall(plugin('x', []), 'ui.setSidebarSection', [SECTION])).rejects.toThrow(/lacks permission/);
     const p = plugin('x');
-    activate(p);
+    offerPlugin(p);
     await expect(dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: 'no' }])).rejects.toThrow(/rows must be a list/);
     const many = { rows: Array.from({ length: 80 }, (_, i) => ({ id: `r${i}`, label: 'x'.repeat(300) })), actions: [{ id: 'r1', label: 'clash', icon: 'x' }] };
     await dispatchApiCall(p, 'ui.setSidebarSection', [many]);
-    const kept = sections.sidebarSectionOf('x')!;
+    const kept = sections.sidebarSections().find((s) => s.pluginId === 'x')!;
     expect(kept.rows).toHaveLength(sections.MAX_SIDEBAR_ROWS);
     expect(kept.rows[0].label.length).toBeLessThanOrEqual(80);
     expect(kept.actions).toHaveLength(0);
     registry.deregister('x');
-    expect(sections.sidebarSectionOf('x')).toBeUndefined();
+    expect(sections.sidebarSections().find((s) => s.pluginId === 'x')).toBeUndefined();
   });
 });
 
 describe('sidebar rows given in activate()', () => {
+  it('go when a plugin stops that gave its first rows long after its start', async () => {
+    const { setKnownPlugins } = await import('@/lib/plugin-sandbox/known-plugins');
+    const p = plugin('agenda5');
+    setKnownPlugins([p]);
+    try {
+      offerPlugin(p);
+      sections.setSidebarSection(p, { rows: [{ id: 'a', label: 'Standup' }] });
+      registry.deregister('agenda5');
+      expect(sections.sidebarSections().find((s) => s.pluginId === 'agenda5')).toBeUndefined();
+    } finally {
+      setKnownPlugins([]);
+    }
+  });
+
   it('stay while the plugin is still starting and go once it stops', async () => {
     const { setKnownPlugins } = await import('@/lib/plugin-sandbox/known-plugins');
     const p = { ...plugin('agenda4'), status: 'enabled' as const };
@@ -158,11 +161,11 @@ describe('sidebar rows given in activate()', () => {
     try {
       // activate() runs before the host lists the plugin as running.
       sections.setSidebarSection(p, { rows: [{ id: 'a', label: 'Standup' }] });
-      activate(plugin('other'));
-      expect(sections.sidebarSectionOf('agenda4')).toBeTruthy();
-      activate(p);
+      offerPlugin(plugin('other'));
+      expect(sections.sidebarSections().find((s) => s.pluginId === 'agenda4')).toBeTruthy();
+      offerPlugin(p);
       registry.deregister('agenda4');
-      expect(sections.sidebarSectionOf('agenda4')).toBeUndefined();
+      expect(sections.sidebarSections().find((s) => s.pluginId === 'agenda4')).toBeUndefined();
     } finally {
       setKnownPlugins([]);
     }
@@ -174,7 +177,7 @@ describe('sidebar rows: calendar colours, group headings, tooltips', () => {
     const { useCalendarStore } = await import('@/stores/calendar-store');
     useCalendarStore.setState({ calendars: [{ id: 'cal-work', name: 'Work', color: '#14b8a6' }] } as never);
     const p = plugin('agenda');
-    activate(p);
+    offerPlugin(p);
     await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [
       { id: 'a', label: 'Standup', calendarId: 'cal-work' },
       { id: 'b', label: 'Lunch', color: 1 },
@@ -191,7 +194,7 @@ describe('sidebar rows: calendar colours, group headings, tooltips', () => {
     const { useCalendarStore } = await import('@/stores/calendar-store');
     useCalendarStore.setState({ calendars: [{ id: 'cal-plain', name: 'Calendar' }] } as never);
     const p = plugin('agenda-plain');
-    activate(p);
+    offerPlugin(p);
     await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'Standup', calendarId: 'cal-plain' }] }]);
     render(<PluginSidebarSections mailboxId={null} />);
     const dots = [...document.querySelectorAll('[data-plugin-sidebar-dot] > span')].map((el) => (el as HTMLElement).style.backgroundColor);
@@ -201,7 +204,7 @@ describe('sidebar rows: calendar colours, group headings, tooltips', () => {
 
   it('puts a heading over each run of rows of one group', async () => {
     const p = plugin('agenda2');
-    activate(p);
+    offerPlugin(p);
     await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [
       { id: 'a', label: 'Standup', group: 'Today' },
       { id: 'b', label: 'Lunch', group: 'Today' },
@@ -215,9 +218,52 @@ describe('sidebar rows: calendar colours, group headings, tooltips', () => {
 
   it("keeps the line breaks of a row's tooltip", async () => {
     const p = plugin('agenda3');
-    activate(p);
+    offerPlugin(p);
     await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'Standup', title: 'Today, 09:00\nRoom 4' }] }]);
     render(<PluginSidebarSections mailboxId={null} />);
     expect(document.querySelector('[title^="Today"]')?.getAttribute('title')).toBe('Today, 09:00\nRoom 4');
+  });
+
+  it('remembers the colour of a calendar for its own account only', async () => {
+    const { useCalendarStore } = await import('@/stores/calendar-store');
+    const { useAuthStore } = await import('@/stores/auth-store');
+    const dot = () => (document.querySelector('[data-plugin-sidebar-dot] > span') as HTMLElement).style.backgroundColor;
+    useAuthStore.setState({ activeAccountId: 'login-a' });
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Work', color: '#14b8a6' }] } as never);
+    const p = plugin('agenda-accounts');
+    offerPlugin(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'Standup', calendarId: 'cal' }] }]);
+    render(<PluginSidebarSections mailboxId={null} />);
+    act(() => useCalendarStore.setState({ calendars: [] } as never));
+    expect(dot()).toBe('rgb(20, 184, 166)');
+    act(() => useAuthStore.setState({ activeAccountId: 'login-b' }));
+    expect(dot()).toBe('');
+    useAuthStore.setState({ activeAccountId: null });
+  });
+
+  it('reads the calendars once more after they failed to load, not beside the load at sign-in', async () => {
+    const { useCalendarStore } = await import('@/stores/calendar-store');
+    const { useAuthStore } = await import('@/stores/auth-store');
+    const before = { calendar: useCalendarStore.getState(), auth: useAuthStore.getState() };
+    const fetchCalendars = vi.fn(async () => {});
+    useAuthStore.setState({ client: {} as never });
+    useCalendarStore.setState({ calendars: [], isLoading: true, error: null, fetchCalendars });
+    const p = plugin('agenda-retry');
+    offerPlugin(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'One', calendarId: 'c1' }, { id: 'b', label: 'Two', calendarId: 'c2' }] }]);
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<PluginSidebarSections mailboxId={null} />);
+      act(() => { vi.advanceTimersByTime(120_000); });
+      expect(fetchCalendars).not.toHaveBeenCalled();
+      act(() => useCalendarStore.setState({ isLoading: false, error: 'Failed to load calendars' }));
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(fetchCalendars).toHaveBeenCalledTimes(1);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+      useCalendarStore.setState(before.calendar, true);
+      useAuthStore.setState(before.auth, true);
+    }
   });
 });

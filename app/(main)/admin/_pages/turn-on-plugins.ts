@@ -1,6 +1,7 @@
 import { apiFetch } from '@/lib/browser-navigation';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import type { Translate } from '@/lib/admin/extension-grants';
+import { putPolicy } from '@/components/admin/put-policy';
 
 export interface TurnOnQuestion {
   title: string;
@@ -33,15 +34,11 @@ export async function offerToTurnOnPlugins(
   try {
     const res = await apiFetch('/api/admin/policy');
     if (!res.ok) return 'failed';
-    const etag = res.headers.get('ETag');
+    const etag = { current: res.headers.get('ETag') };
     const policy = (await res.json()) as SettingsPolicy;
     if (policy.features?.pluginsEnabled) return 'already-on';
     if (!(await ask(turnOnPluginsQuestion(t)))) return 'left-off';
-    const saved = await apiFetch('/api/admin/policy', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...(etag ? { 'If-Match': etag } : {}) },
-      body: JSON.stringify({ ...policy, features: { ...policy.features, pluginsEnabled: true } }),
-    });
+    const saved = await putPolicy({ ...policy, features: { ...policy.features, pluginsEnabled: true } }, etag);
     return saved.ok ? 'turned-on' : 'failed';
   } catch {
     return 'failed';

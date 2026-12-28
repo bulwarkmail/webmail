@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * `resetAfterMs` after a copy that worked (the icon turns into a tick).
  * `copy` resolves true when the text is on the clipboard; a refused copy
  * (insecure origin, permission policy) resolves false for the caller to
- * offer another way.
+ * offer another way. `reset` ends the moment early, for a new text.
  */
 export function useCopyToClipboard(resetAfterMs = 2000) {
   const [copied, setCopied] = useState(false);
@@ -36,5 +36,10 @@ export function useCopyToClipboard(resetAfterMs = 2000) {
     return true;
   }, [resetAfterMs]);
 
-  return { copied, copy };
+  const reset = useCallback(() => {
+    setCopied(false);
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  return { copied, copy, reset };
 }

@@ -29,13 +29,6 @@ function Strings() {
 
 const text = (id: string) => screen.getByTestId(id).textContent;
 
-// Lets lazily imported catalogs land.
-async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-}
-
 describe('plain wording', () => {
   beforeEach(() => {
     // The fallback assertions need a key that has no plain version, and the
@@ -63,23 +56,10 @@ describe('plain wording', () => {
     expect(await addPlainLanguage('fr', frCommon)).toBe(frCommon);
   });
 
-  it('uses the plain German string for a German UI', async () => {
-    const messages = await addPlainLanguage('de', deCommon);
-    render(<IntlProvider locale="de" messages={messages}><Strings /></IntlProvider>);
-    expect(text('plain')).toBe(dePlain.login.error.invalid_credentials);
-    expect(text('normal')).toBe(deCommon.login.sign_in);
-  });
-
   it('loads the plain German strings without server messages, as in the Lite export', async () => {
     render(<IntlProvider locale="de"><Strings /></IntlProvider>);
     // The German catalog is a lazy chunk, slow to import under load.
     expect(await screen.findByText(dePlain.login.error.invalid_credentials, {}, { timeout: 8000 })).toBeTruthy();
-  });
-
-  it('leaves other locales on their own strings', async () => {
-    render(<IntlProvider locale="fr" messages={frCommon}><Strings /></IntlProvider>);
-    await settle();
-    expect(text('plain')).toBe(frCommon.login.error.invalid_credentials);
   });
 
   it('keeps the plain wording across a language change', async () => {

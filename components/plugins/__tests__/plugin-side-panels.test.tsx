@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { InstalledPlugin } from '@/lib/plugin-types';
+import { fakePlugin, offerPlugin } from './fake-plugin-offer';
 
 const createSlotInstance = vi.fn((..._args: unknown[]) => ({ destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn() }));
 vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
@@ -13,25 +13,12 @@ const { MvSidePanel } = await import('@/components/layout/mv-side-panel');
 const registry = await import('@/lib/plugin-sandbox/registry');
 const { dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
 const { clearSidePanel } = await import('@/lib/plugin-sandbox/side-panels');
+const { runLayoutCommand } = await import('@/lib/layout-commands');
 const { useCalendarStore } = await import('@/stores/calendar-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 
-function offer(id: string, name: string, opts: { slot?: string; fill?: boolean } = {}) {
-  const plugin: InstalledPlugin = {
-    id, name, version: '1.0.0', author: '', description: '', type: 'ui-extension',
-    permissions: ['ui:sidebar-widget'], grantedPermissions: ['ui:sidebar-widget'], entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-  registry.register({
-    plugin,
-    code: '',
-    tier: 'untrusted',
-    background: { evaluateShouldShow: vi.fn(async () => true) } as never,
-    slotOffers: [{ name: (opts.slot ?? 'side-panel') as never, order: 100, hasShouldShow: false, ...(opts.fill ? { fill: true } : {}) }],
-    hookDisposables: [],
-  });
-  return plugin;
-}
+const offer = (id: string, name: string, { slot = 'side-panel', fill = false } = {}) =>
+  offerPlugin(fakePlugin(id, name, ['ui:sidebar-widget']), [slot], { fill: fill ? [slot] : [] });
 
 beforeEach(() => {
   createSlotInstance.mockClear();
@@ -225,6 +212,32 @@ describe('MvSidePanel with plugin panels', () => {
     expect(container.querySelector('[data-mv-side-rail]')).toBeNull();
     await act(async () => { await dispatchApiCall(plugin, 'ui.setPanel', ['side-panel', 'open']); });
     expect(container.querySelector('[data-plugin-side-panel="fu"]')).not.toBeNull();
+  });
+
+  it('in the Pro shell shows the strip for a plugin\'s button, until the user hides it', async () => {
+    const plugin = offer('fu', 'Follow-ups');
+    const strip = () => document.querySelector('[data-side-rail]');
+    const open = () => document.querySelector('[data-plugin-side-panel]');
+    const toggle = () => act(() => { runLayoutCommand('side-panel'); });
+    const { unmount } = render(<MvSidePanel pro />);
+    expect(strip()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-ups' }));
+    toggle();
+    expect([strip(), open()]).toEqual([null, null]);
+    unmount();
+    render(<MvSidePanel pro />);
+    expect([strip(), open()]).toEqual([null, null]);
+    // As it was, with the plugin's panel.
+    toggle();
+    expect(open()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-ups' }));
+    expect(open()).toBeNull();
+    expect(strip()).not.toBeNull();
+    // The plugin asks for its panel: that brings the strip back too.
+    toggle();
+    await act(async () => { await dispatchApiCall(plugin, 'ui.setPanel', ['side-panel', 'open']); });
+    expect(strip()).not.toBeNull();
+    expect(open()).not.toBeNull();
   });
 
   it('shows the rail for a plugin panel alone', () => {

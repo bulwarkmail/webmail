@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { IS_LITE } from "@/lib/lite";
 import { apiFetch } from "@/lib/browser-navigation";
+import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useAuthStore } from "@/stores/auth-store";
+import { fileExtension } from "@/lib/file-name-rules";
 
 /**
  * Whether a WOPI document editor is configured for this deployment and which
@@ -27,6 +29,8 @@ let pendingClient: unknown = null;
 function fetchWopiStatus(client: unknown): Promise<WopiStatus> {
   // The WOPI bridge is a server feature; the static build never has an editor.
   if (IS_LITE) return Promise.resolve(DISABLED);
+  // Nor has the desktop app on its own server: only this computer can reach that, the editor can't.
+  if (getDesktopBridge()?.mode === "standalone") return Promise.resolve(DISABLED);
   if (known) return Promise.resolve(known);
   // A request sent for an earlier client may be refused for lack of the sign-in
   // context this one brought, so only the same client shares it.
@@ -79,17 +83,16 @@ export function useWopiStatus(enabled: boolean): WopiStatus | null {
   return status;
 }
 
+/** The answer there is by now, for code outside a component. Null while nobody has asked. */
+export function knownWopiStatus(): WopiStatus | null {
+  return known;
+}
+
 /** Test helper: forget the kept answer, as a new page load does. */
 export function resetWopiStatusForTests(): void {
   known = null;
   pending = null;
   pendingClient = null;
-}
-
-/** Lowercased extension of a file name, without the dot. */
-export function fileExtension(name: string): string {
-  const parts = name.toLowerCase().split(".");
-  return parts.length > 1 ? parts.pop() || "" : "";
 }
 
 /** Whether the configured editor can open (edit or view) a file of this name. */

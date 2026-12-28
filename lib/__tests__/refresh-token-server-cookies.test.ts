@@ -18,6 +18,7 @@ vi.mock('@/lib/auth/session-secret', () => ({
 vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/security/url-guard')>()),
   isPublicHttpUrl: async () => true,
+  fetchPublicUrl: (url: string, init: RequestInit) => fetch(url, init),
 }));
 
 let config: Record<string, unknown> = {};

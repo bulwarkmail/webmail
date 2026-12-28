@@ -60,5 +60,12 @@ export default async function globalSetup(): Promise<void> {
   console.log('[global-setup] waiting for webmail');
   await waitFor('webmail', `${WEBMAIL_URL}/api/health`, (r) => r.ok, 240000);
 
+  // The webmail runs on `next dev`, which compiles a page when it is first
+  // asked for. The mail page takes longer than the first login waits for it.
+  console.log('[global-setup] compiling the first pages');
+  for (const page of ['/en/login', '/en/mail']) {
+    await waitFor(page, `${WEBMAIL_URL}${page}`, (r) => r.ok);
+  }
+
   console.log('[global-setup] stack ready');
 }

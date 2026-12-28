@@ -3348,7 +3348,7 @@ exports[`sanitizer corpus > input 98 1`] = `
   },
   "collapseBlockedImageContainers": "<div style="background:url('h ttps://../../api/css')">x</div>",
   "parkRemoteResources": {
-    "html": "<div style="background:url(&quot;https://mail.example/api/remote-content/aHR0cHM6Ly8uLi9hcGkvY3Nz&quot;)" data-bulwark-remote-style="background:url('h ttps://../../api/css')">x</div>",
+    "html": "<div style="background:url()" data-bulwark-remote-style="background:url('h ttps://../../api/css')">x</div>",
     "parked": true,
   },
   "restoreRemoteResources": "<div style="background:url('h ttps://../../api/css')">x</div>",

@@ -9,11 +9,6 @@ import { usePolicyStore } from '@/stores/policy-store';
 // the page has to show them, or the user changes a value the next policy
 // load puts back.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-}));
-
 vi.mock('../settings-section', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../settings-section')>()),
   SettingsSection: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

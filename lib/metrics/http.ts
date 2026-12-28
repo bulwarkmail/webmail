@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import diagnostics from 'node:diagnostics_channel';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { metricsEnabled, observeRequest } from './index';
@@ -15,10 +16,7 @@ interface HttpState {
 }
 
 const KEY = Symbol.for('bulwark.metrics.http');
-function state(): HttpState {
-  const g = globalThis as typeof globalThis & { [KEY]?: HttpState };
-  return (g[KEY] ??= { installed: false, started: new WeakMap() });
-}
+const state = () => processState<HttpState>(KEY, () => ({ installed: false, started: new WeakMap() }));
 
 export function installHttpMetrics(basePath = process.env.NEXT_PUBLIC_BASE_PATH || ''): boolean {
   const s = state();

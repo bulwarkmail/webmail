@@ -18,7 +18,7 @@ vi.mock('next/server', () => {
   }
   return { NextResponse, NextRequest: class {} };
 });
-vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: vi.fn() }));
+vi.mock('@/lib/stalwart/credentials', () => ({ getLiveStalwartCredentials: vi.fn() }));
 
 const guardedFetch = vi.fn();
 vi.mock('@/lib/security/url-guard', async (importOriginal) => {
@@ -30,10 +30,10 @@ vi.mock('@/lib/security/url-guard', async (importOriginal) => {
 });
 
 import { POST } from '@/app/api/fetch-ical/route';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 
-const mockCreds = getStalwartCredentials as unknown as Mock;
+const mockCreds = getLiveStalwartCredentials as unknown as Mock;
 
 type RouteResponse = { status: number; headers: Headers; body: unknown; json?: () => Promise<unknown> };
 
@@ -196,6 +196,13 @@ describe('POST /api/fetch-ical', () => {
     expect(firstInit.headers.Authorization).toBe(`Basic ${Buffer.from('user:pw').toString('base64')}`);
     expect(secondUrl).toBe('https://cdn.example.net/feed.ics');
     expect(secondInit.headers.Authorization).toBeUndefined();
+  });
+
+  it('sends a password with a percent sign as it was typed', async () => {
+    guardedFetch.mockResolvedValueOnce(ics());
+    const res = await POST(makeReq({ url: 'https://user:50%off@calendar.example.com/feed.ics' }));
+    expect(res.status).toBe(200);
+    expect(guardedFetch.mock.calls[0][1].headers.Authorization).toBe(`Basic ${Buffer.from('user:50%off').toString('base64')}`);
   });
 
   it('maps a non-2xx upstream to 502', async () => {

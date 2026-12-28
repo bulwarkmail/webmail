@@ -2,7 +2,7 @@
 # Runs deploy/proxmox.sh against fake qm, pvesm, pvesh and pveversion
 # commands and checks the exact commands it runs on Proxmox VE 8, 9 and
 # 7.1, the cleanup after a forced failure, and its refusals (checksum,
-# taken id, not a Proxmox node). Nothing here touches a real Proxmox node
+# signature, taken id, not a Proxmox node). Nothing here touches a real Proxmox node
 # or this machine: the fakes log their arguments, downloads come from a
 # directory through file:// URLs.
 #
@@ -79,6 +79,20 @@ case "$*" in
 	echo '[{"active":1,"iface":"vmbr1","type":"bridge"},{"active":1,"iface":"vmbr0","type":"bridge"}]' ;;
 esac
 EOF
+# FAKE_GH: unset, a gh that can't check signatures; ok or bad, its verdict;
+# offline, one that gets no keys; login, one that wants a login first.
+cat >"$bin/gh" <<'EOF'
+#!/bin/sh
+echo "gh $*" >>"$FAKE_LOG"
+case "$FAKE_GH:$2" in
+ok:* | bad:trusted-root) exit 0 ;;
+offline:--help) echo "  trusted-root: Output trusted_root.jsonl contents" && exit 0 ;;
+offline:*) echo "Failed to verify the TUF repository: network is unreachable" >&2 ;;
+login:--help) echo "  trusted-root: Output trusted_root.jsonl contents" && exit 0 ;;
+login:*) exit 4 ;;
+esac
+exit 1
+EOF
 # proxmox.sh insists on root; uname -m decides the image.
 cat >"$bin/id" <<'EOF'
 #!/bin/sh
@@ -117,7 +131,7 @@ expect_err() { grep -qF "$2" "$t/$1.err" || {
 	die "$1: stderr lacks: $2"
 }; }
 # The commands that change something, in order.
-changes() { grep -vE '^(pvesm status|pvesm path|pvesh get|qm guest)' "$t/$1.log" | sed "s#$t#\$T#g" || true; }
+changes() { grep -vE '^(gh |pvesm status|pvesm path|pvesh get|qm guest)' "$t/$1.log" | sed "s#$t#\$T#g" || true; }
 left() {
 	local d
 	for d in "$t"/bulwark-proxmox-*; do
@@ -128,6 +142,16 @@ left() {
 ok() {
 	pass=$((pass + 1))
 	printf 'ok    %s\n' "$*"
+}
+
+# same_commands <run> <name>: the run changed the host with the commands in $want.
+same_commands() {
+	local got
+	got=$(changes "$1" | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
+	[ "$got" = "$want" ] || {
+		diff <(echo "$want") <(echo "$got") >&2 || true
+		die "$2: other commands"
+	}
 }
 
 flags=(--yes --vmid 123 --storage local-lvm --bridge vmbr0 --hostname mail.example.com
@@ -145,11 +169,7 @@ qm set 123 --ide2 local-lvm:cloudinit --ipconfig0 ip=dhcp,ip6=auto --ciuser admi
 qm set 123 --sshkeys \$T/bulwark-proxmox-XXXXXX/key.pub
 qm set 123 --cicustom vendor=local:snippets/bulwark-123.yaml
 qm start 123"
-	got=$(changes "pve$pve" | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
-	[ "$got" = "$want" ] || {
-		diff <(echo "$want") <(echo "$got") >&2 || true
-		die "Proxmox VE $pve: other commands"
-	}
+	same_commands "pve$pve" "Proxmox VE $pve"
 	grep -q '"jmapUrl": "https://jmap.example.com"' "$t/snippets/bulwark-123.yaml" || die "the snippet lacks the JMAP URL"
 	expect_err "pve$pve" "The VM's address: 192.0.2.50"
 	left "Proxmox VE $pve"
@@ -165,11 +185,7 @@ qm importdisk 124 \$T/bulwark-proxmox-XXXXXX/bulwark-webmail-9.9.9-amd64.qcow2 l
 qm set 124 --scsi0 local-lvm:vm-124-disk-0,discard=on,ssd=1,iothread=1
 qm set 124 --boot order=scsi0
 qm resize 124 scsi0 20G"
-got=$(changes pve71 | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
-[ "$got" = "$want" ] || {
-	diff <(echo "$want") <(echo "$got") >&2 || true
-	die "Proxmox VE 7.1: other commands"
-}
+same_commands pve71 "Proxmox VE 7.1"
 ok "Proxmox VE 7.1: importdisk and attach, no cloud-init drive without answers, not started"
 
 # --- a failing step removes the VM it created and the download ----------------
@@ -188,12 +204,49 @@ ok "a failed qm create removes nothing (the id may belong to someone else)"
 
 # --- refusals -----------------------------------------------------------------
 cp -r "$rel" "$t/bad"
-sed -i '/qcow2/s/^./0/' "$t/bad/SHA256SUMS"
+sed -i '/qcow2/{s/^0/1/;t;s/^./0/}' "$t/bad/SHA256SUMS"
 run checksum 8 BULWARK_DOWNLOAD_BASE="file://$t/bad" -- "${flags[@]}"
 expect_status checksum 1
 expect_err checksum "does not match SHA256SUMS"
 grep -q "^qm create" "$t/checksum.log" && die "created a VM from an image with a wrong checksum"
 ok "a checksum mismatch creates nothing"
+
+# --- the signature -------------------------------------------------------------
+expect_err pve8 "against SHA256SUMS only; its signature needs the GitHub CLI (gh)."
+ok "without a gh that can check signatures it says that only the checksum was checked"
+
+run nobundle 8 FAKE_GH=ok -- "${flags[@]}"
+expect_status nobundle 0
+expect_err nobundle "against SHA256SUMS only; there is no bulwark-webmail-9.9.9-amd64.qcow2.sigstore.json"
+ok "a download location of one's own may lack the signature"
+
+cp -r "$rel" "$t/signed"
+echo '{}' >"$t/signed/bulwark-webmail-9.9.9-amd64.qcow2.sigstore.json"
+run signed 8 FAKE_GH=ok BULWARK_DOWNLOAD_BASE="file://$t/signed" -- "${flags[@]}"
+expect_status signed 0
+expect_err signed "against SHA256SUMS and its signature."
+grep -qE -- '^gh attestation verify .*/bulwark-webmail-9.9.9-amd64.qcow2 --bundle .* --repo bulwarkmail/webmail --deny-self-hosted-runners --cert-identity-regex \^https://github\\.com/bulwarkmail/webmail/\\.github/workflows/images\\.yml@refs/' "$t/signed.log" ||
+	die "gh was asked for another signer: $(grep '^gh attestation verify' "$t/signed.log")"
+ok "with a signature the signer has to be the release's image workflow"
+
+run forged 8 FAKE_GH=bad BULWARK_DOWNLOAD_BASE="file://$t/signed" -- "${flags[@]}"
+expect_status forged 1
+expect_err forged "is not from Bulwark's release workflow"
+grep -q "^qm create" "$t/forged.log" && die "created a VM from an image with a wrong signature"
+left "the forged image"
+ok "a wrong signature creates nothing"
+
+run offline 8 FAKE_GH=offline BULWARK_DOWNLOAD_BASE="file://$t/signed" -- "${flags[@]}"
+expect_status offline 1
+expect_err offline "This node is offline"
+grep -q "^qm create" "$t/offline.log" && die "created a VM from an image whose signature could not be checked"
+left "the unchecked image"
+ok "a gh that gets no keys creates nothing and says why"
+
+run version 8 -- "${flags[@]}" --version '9.9.9/../x'
+expect_status version 1
+expect_err version "version is a release like"
+ok "a version that is none is refused"
 
 run taken 8 FAKE_TAKEN=123 -- "${flags[@]}"
 expect_status taken 1

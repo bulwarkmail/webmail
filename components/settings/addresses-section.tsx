@@ -8,19 +8,18 @@ import { ArrowLeft, ChevronRight, Plus, Star } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SignatureEditor, signatureBytes, type SignatureChange } from '@/components/identity/signature-editor';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { OrgLockedNote } from './org-locked-note';
-import { useDiscardChanges } from './use-discard-changes';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
+import { useDiscardChanges, type ButtonRow } from './use-discard-changes';
 import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { getPlainTextSignature } from '@/lib/signature-utils';
-import { getEmailValidationError, validateEmailList } from '@/lib/validation';
+import { isValidEmail, validateEmailList } from '@/lib/validation';
 import { toUnicodeEmail } from '@/lib/idn';
 import { sortIdentities } from '@/lib/identity-order';
 import { isReplyOnlyIdentity, setIdentityReplyOnly } from '@/lib/reply-only-identities';
@@ -91,7 +90,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const [newDirty, setNewDirty] = useState(false);
-  const { confirmDiscard, discardDialog } = useDiscardChanges();
+  const { confirmDiscard, buttonRow } = useDiscardChanges();
 
   // The list shows what the server has now, not what was loaded at sign-in.
   useEffect(() => { refreshIdentities?.(); }, [refreshIdentities]);
@@ -128,7 +127,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
   }, [creating, closeNew]);
 
   const detail = creating ? (
-    <NewAddressForm onDone={(email) => void closeNew(email)} onDirtyChange={setNewDirty} />
+    <NewAddressForm onDone={(email) => void closeNew(email)} onDirtyChange={setNewDirty} buttonRow={buttonRow} />
   ) : chosen ? (
     <AddressDetail
       key={chosen.id}
@@ -197,7 +196,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
                           <Star className="w-4 h-4 flex-shrink-0 fill-current text-muted-foreground" aria-label={t('default_label')} data-testid="address-default-star" />
                         )}
                         {/* On a phone the address opens as a screen of its own. */}
-                        {isPhone && <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />}
+                        {isPhone && <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />}
                       </button>
                     </li>
                   );
@@ -221,7 +220,6 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
             {detail}
           </PhoneScreen>
         )}
-        {discardDialog}
       </div>
       {children}
     </SettingsSection>
@@ -251,7 +249,7 @@ function PhoneScreen({ title, subtitle, backLabel, onBack, children }: {
     >
       <div className="flex items-center gap-2 px-2 h-14 border-b border-border flex-shrink-0">
         <IconButton ref={backRef} label={backLabel} size="icon-lg" onClick={onBack}>
-          <ArrowLeft className="rtl:-scale-x-100" />
+          <ArrowLeft />
         </IconButton>
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="text-base font-semibold text-foreground truncate" dir="auto">{title}</h2>
@@ -270,17 +268,21 @@ type SaveStatus = 'idle' | 'saved' | 'error';
 /** What the status line under an address says. */
 type DetailStatus = SaveStatus | 'signature_saved' | 'signature_error';
 
-/** A text field of the chosen address, saved when it loses the focus or on Enter. */
-function useSavedField(initial: string, save: (value: string) => Promise<string | null>) {
+/**
+ * A text field of the chosen address, saved when it loses the focus or on Enter.
+ * `save` answers whether the value was saved, or with why it can't be. One
+ * that wasn't is sent again the next time.
+ */
+function useSavedField(initial: string, save: (value: string) => Promise<boolean | string>) {
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const saved = useRef(initial);
   useEffect(() => { setValue(initial); saved.current = initial; }, [initial]);
   const commit = useCallback(async () => {
     if (value === saved.current) { setError(null); return; }
-    const problem = await save(value);
-    setError(problem);
-    if (!problem) saved.current = value;
+    const result = await save(value);
+    setError(typeof result === 'string' ? result : null);
+    if (result === true) saved.current = value;
   }, [value, save]);
   return { value, setValue, error, commit };
 }
@@ -302,7 +304,7 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
   const signatureSources = useSettingsStore((s) => s.signatureSources);
   const showAdvanced = useSettingsStore((s) => s.showAdvancedSettings);
   const [status, setStatus] = useState<DetailStatus>('idle');
-  const { dialogProps: confirmDialogProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
   const nameId = useId();
   const pickId = useId();
 
@@ -333,15 +335,11 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
     }
   }, [client, identity]);
 
-  const name = useSavedField(identity.name ?? '', async (value) => {
-    await saveFields({ name: value.trim() });
-    return null;
-  });
+  const name = useSavedField(identity.name ?? '', (value) => saveFields({ name: value.trim() }));
   const listField = (key: 'replyTo' | 'bcc') => async (value: string) => {
     const check = validateEmailList(value);
     if (!check.valid) return tValidation('invalid_emails', { emails: check.invalidEmails.join(', ') });
-    await saveFields({ [key]: parseAddressList(value) });
-    return null;
+    return saveFields({ [key]: parseAddressList(value) });
   };
   const replyTo = useSavedField(addressList(identity.replyTo), listField('replyTo'));
   const bcc = useSavedField(addressList(identity.bcc), listField('bcc'));
@@ -383,7 +381,8 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
 
   const remove = async () => {
     if (!client) return;
-    const confirmed = await confirm({
+    const confirmed = await ask.confirm({
+      at: 'delete',
       title: t('delete_title'),
       message: t('delete_message', { address: toUnicodeEmail(identity.email) }),
       confirmText: tCommon('delete'),
@@ -503,9 +502,13 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
       {/* Not the default address: mail goes out from it (settings-p3-20). An address
           the server keeps for the account can't go at all; the line says so. */}
       {!isDefault && (identity.mayDelete ? (
-        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => void remove()} data-testid="address-delete">
-          {t('delete')}
-        </Button>
+        <div>
+          {ask.place('delete', (
+            <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => void remove()} data-testid="address-delete">
+              {t('delete')}
+            </Button>
+          ))}
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground" data-testid="address-cannot-delete">{t('cannot_delete')}</p>
       ))}
@@ -516,7 +519,7 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
         {status === 'signature_saved' && <span className="text-muted-foreground">{tSig('saved')}</span>}
         {status === 'signature_error' && <span className="text-destructive">{tSig('error')}</span>}
       </p>
-      <ConfirmDialog {...confirmDialogProps} />
+      {ask.fallback}
     </div>
   );
 }
@@ -552,12 +555,14 @@ function AddressListRow({ label, placeholder, field, testId }: {
 }
 
 /** Adds an address: its email and the name people see. The rest is set on the address once it is there. */
-function NewAddressForm({ onDone, onDirtyChange }: {
+function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
   onDone: (createdEmail?: string) => void;
   onDirtyChange: (dirty: boolean) => void;
+  buttonRow: ButtonRow;
 }) {
   const t = useTranslations('uxs2_ident.addresses');
   const tForm = useTranslations('identities.form');
+  const tContact = useTranslations('contacts.form');
   const tName = useTranslations('uxs2_ident.your_name');
   const client = useAuthStore((s) => s.client);
   const [email, setEmail] = useState('');
@@ -573,8 +578,7 @@ function NewAddressForm({ onDone, onDirtyChange }: {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = getEmailValidationError(email.trim());
-    if (problem) { setError(problem); return; }
+    if (!isValidEmail(email.trim())) { setError(tContact('email_invalid')); return; }
     if (!client) return;
     setBusy(true);
     try {
@@ -623,10 +627,12 @@ function NewAddressForm({ onDone, onDirtyChange }: {
         />
         <p className="text-xs text-muted-foreground mt-1">{tName('description')}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>{t('add')}</Button>
-        <Button type="button" variant="outline" onClick={() => onDone()} disabled={busy}>{tForm('cancel')}</Button>
-      </div>
+      {buttonRow(
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>{t('add')}</Button>
+          <Button type="button" variant="outline" onClick={() => onDone()} disabled={busy}>{tForm('cancel')}</Button>
+        </div>,
+      )}
     </form>
   );
 }

@@ -7,15 +7,11 @@ import { auditCorrelationId, auditLog, readAuditLog, type AuditFilters } from '@
 import { AuditExportTooLarge, exportAuditLog } from '@/lib/admin/audit-export';
 import type { Translate } from '@/lib/admin/audit-format';
 import { AUDIT_OUTCOMES } from '@/lib/admin/types';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { internalServerError } from '@/lib/api/responses';
+import { isRealDay } from '@/lib/real-day';
 
 const noStore = { 'Cache-Control': 'no-store' };
-
-function validDate(value: string): boolean {
-  const day = new Date(value);
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(day.getTime()) && day.toISOString().startsWith(value);
-}
 
 function parseFilters(params: URLSearchParams): AuditFilters | null {
   for (const key of ['q', 'actor', 'action', 'outcome', 'from', 'to', 'format', 'page', 'limit', 'lang']) {
@@ -29,7 +25,7 @@ function parseFilters(params: URLSearchParams): AuditFilters | null {
   if (params.get('outcome') && !outcome) return null;
   const from = params.get('from') || undefined;
   const to = params.get('to') || undefined;
-  if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to)) return null;
+  if ((from && !isRealDay(from)) || (to && !isRealDay(to)) || (from && to && from > to)) return null;
   return { q, actor, action, outcome, from, to };
 }
 
@@ -97,7 +93,7 @@ export async function GET(request: NextRequest) {
     const { entries, total } = await readAuditLog(page, limit, filters, words);
     return NextResponse.json({ entries, total, page, limit }, { headers: noStore });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Audit log read error', error, { headers: noStore });
   }

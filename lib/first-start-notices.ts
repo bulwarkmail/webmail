@@ -8,6 +8,7 @@
  */
 
 import { create } from 'zustand';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
 
 export interface FirstStartNotice {
   id: string;
@@ -29,17 +30,9 @@ function doneKeyOf(notice: Pick<FirstStartNotice, 'id' | 'doneKey'>): string {
   return notice.doneKey ?? `bulwark-notice-done:${notice.id}`;
 }
 
-function isDone(notice: Pick<FirstStartNotice, 'id' | 'doneKey'>): boolean {
-  try {
-    return localStorage.getItem(doneKeyOf(notice)) !== null;
-  } catch {
-    return false;
-  }
-}
-
 /** Queues a notice. One closed before, or already waiting, is left out. */
 export function showFirstStartNotice(notice: FirstStartNotice): void {
-  if (isDone(notice)) return;
+  if (hasStoredFlag(doneKeyOf(notice))) return;
   if (useNotices.getState().queue.some((waiting) => waiting.id === notice.id)) return;
   useNotices.setState((state) => ({ queue: [...state.queue, notice] }));
 }
@@ -48,11 +41,7 @@ export function showFirstStartNotice(notice: FirstStartNotice): void {
 export function closeFirstStartNotice(id: string): void {
   const notice = useNotices.getState().queue.find((waiting) => waiting.id === id);
   if (!notice) return;
-  try {
-    localStorage.setItem(doneKeyOf(notice), '1');
-  } catch {
-    // Private mode: it goes for this session.
-  }
+  storeFlag(doneKeyOf(notice), true);
   useNotices.setState((state) => ({ queue: state.queue.filter((waiting) => waiting.id !== id) }));
   try {
     notice.onClose?.();

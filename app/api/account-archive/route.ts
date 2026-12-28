@@ -47,7 +47,7 @@ async function verifiedOwner(request: NextRequest): Promise<ArchiveOwner | NextR
   const store = await cookies();
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     // None past the maximum session length.
-    const ctx = await readCurrentStalwartAuthContext(store, slot);
+    const ctx = await readCurrentStalwartAuthContext(store, slot, request);
     if (!ctx) continue;
     try { if (archiveIdentity(ctx) !== claimed) continue; } catch { continue; }
     try {

@@ -15,18 +15,22 @@ export function intlLocaleOf(locale: string, options?: { persianCalendar?: boole
   return options?.persianCalendar ? `${base}-u-ca-persian` : base;
 }
 
+/** An Intl formatter for `locale`, in English when Intl doesn't know the locale. */
+export function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  try {
+    return new Intl.DateTimeFormat(locale, options);
+  } catch {
+    return new Intl.DateTimeFormat("en", options);
+  }
+}
+
 export function formatDateRange(
   locale: string,
   start: Date,
   end: Date,
   options: Intl.DateTimeFormatOptions,
 ): string {
-  let formatter: Intl.DateTimeFormat;
-  try {
-    formatter = new Intl.DateTimeFormat(locale, options);
-  } catch {
-    formatter = new Intl.DateTimeFormat("en-US", options);
-  }
+  const formatter = dateFormatter(locale, options);
   try {
     return formatter.formatRange(start, end);
   } catch {

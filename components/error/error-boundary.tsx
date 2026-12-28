@@ -14,7 +14,6 @@ export interface FallbackProps {
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallback: (props: FallbackProps) => ReactNode;
-  onError?: (error: Error, errorInfo: React.ErrorInfo) => void;
   onReset?: () => void;
 }
 
@@ -47,9 +46,6 @@ class ErrorBoundaryCore extends Component<
     // Off unless error reporting is configured (lib/error-reporting/client.ts).
     // The component stack stays here: it names components, nothing else.
     captureException(error, "boundary", false);
-
-    // Call optional error handler
-    this.props.onError?.(error, errorInfo);
   }
 
   resetError = (): void => {
@@ -81,7 +77,6 @@ class ErrorBoundaryCore extends Component<
 export function ErrorBoundary({
   children,
   fallback,
-  onError,
   onReset,
 }: ErrorBoundaryProps) {
   const t = useTranslations("errors");
@@ -89,7 +84,6 @@ export function ErrorBoundary({
   return (
     <ErrorBoundaryCore
       fallback={fallback}
-      onError={onError}
       onReset={onReset}
       t={t}
     >

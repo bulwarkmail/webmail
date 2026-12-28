@@ -176,8 +176,27 @@ describe('the note field', () => {
     render(<Conversation />);
     const field = screen.getByLabelText('field_label');
     expect(document.activeElement).not.toBe(field);
-    act(() => requestNoteField('m1'));
+    // Asked for another team's message with that id: not this one.
+    act(() => requestNoteField('login|h', 'm1'));
+    expect(document.activeElement).not.toBe(field);
+    act(() => requestNoteField(ref.key, 'm1'));
     expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps an unsent note to its team, also where a thread of another team has the same id', () => {
+    seed([]);
+    const { rerender } = render(<Conversation />);
+    const text = () => (screen.getByLabelText('field_label') as HTMLTextAreaElement).value;
+    fireEvent.change(screen.getByLabelText('field_label'), { target: { value: 'for team g only' } });
+    const own = teamContext;
+    const other: TeamRef = { key: 'login|h', loginId: 'login', accountId: 'h', groupAddress: 'tm-other@example.org' };
+    useTeamMailboxStore.setState((s) => ({ teams: { ...s.teams, [other.key]: { ...s.teams[ref.key], ref: other } } }));
+    teamContext = { ref: other, client };
+    rerender(<Conversation messages={[message('x9', '2026-11-20T09:00:00Z')]} />);
+    expect(text()).toBe('');
+    teamContext = own;
+    rerender(<Conversation />);
+    expect(text()).toBe('for team g only');
   });
 
   it('offers the team after @, picks by keyboard, and stores the picked person as a mention', async () => {
@@ -201,6 +220,28 @@ describe('the note field', () => {
     expect(writeNote).toHaveBeenCalledWith(ref.key, expect.anything(), { text: 'ask @Carol Cooper please', mentions: ['hw'] });
     // Mentioning someone assigns the message to them as well.
     expect(setAssignees).toHaveBeenCalledWith(ref.key, expect.objectContaining({ id: 'm2' }), ['hw'], { hw: { name: 'Carol Cooper', email: 'tm-carol@example.org' } });
+    useTeamNamesStore.setState({ lists: {}, directory: {} });
+  });
+
+  it('opens the list again for a new @ where a closed one was deleted', async () => {
+    const { useTeamNamesStore } = await import('@/lib/team-mailboxes/names');
+    useTeamNamesStore.setState({ lists: { [ref.key]: { hw: { name: 'Carol Cooper', email: 'tm-carol@example.org' } } }, directory: {} });
+    seed([]);
+    render(<Conversation />);
+    act(() => (screen.getByLabelText('field_label') as HTMLTextAreaElement).focus());
+    const field = screen.getByLabelText('field_label') as HTMLTextAreaElement;
+    const type = (value: string) => {
+      fireEvent.change(field, { target: { value } });
+      field.setSelectionRange(value.length, value.length);
+      fireEvent.keyUp(field, { key: value.at(-1) ?? 'Backspace' });
+    };
+    type('@');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    type('@c');
+    expect(screen.queryByRole('listbox', { name: 'mention_list' })).toBeNull();
+    type('');
+    type('@c');
+    expect(screen.getByRole('listbox', { name: 'mention_list' })).toHaveTextContent('Carol Cooper');
     useTeamNamesStore.setState({ lists: {}, directory: {} });
   });
 

@@ -2,15 +2,16 @@
 # Bulwark Webmail installer.
 #
 #   curl -fsSL https://bulwarkmail.org/install.sh | sh
-#   curl -fsSL https://bulwarkmail.org/install.sh | sh -s -- --hostname mail.example.com --jmap-url https://jmap.example.com
-#   sh install.sh --hostname mail.example.com --jmap-url https://jmap.example.com
+#   curl -fsSL https://bulwarkmail.org/install.sh | sh -s -- --hostname webmail.example.com --jmap-url https://jmap.example.com
+#   sh install.sh --hostname webmail.example.com --jmap-url https://jmap.example.com
 #
 # Downloads the bulwark binary of the latest release (or BULWARK_VERSION),
-# checks it against the release's SHA256SUMS, installs it and runs
-# `bulwark setup` with the arguments given here. `bulwark setup --help`
-# lists them. Needs curl or wget; installs nothing itself.
+# checks it against the release's SHA256SUMS and, with the GitHub CLI
+# installed, its build provenance, installs it and runs `bulwark setup`
+# with the arguments given here. `bulwark setup --help` lists them. Needs
+# curl or wget; installs nothing itself.
 #
-# BULWARK_DOWNLOAD_BASE replaces the download location (tests).
+# BULWARK_DOWNLOAD_BASE replaces the download location (tests, mirrors).
 #
 # Everything runs from main, called on the last line, so a download cut
 # off halfway runs nothing.
@@ -55,16 +56,31 @@ bulwark_install() {
 	*) die "this machine runs $os_name; Bulwark's installer needs $supported" ;;
 	esac
 
+	# Releases come over HTTPS, also after a redirect; another location may
+	# be plain HTTP or a directory.
+	proto='=https'
+	[ -z "${BULWARK_DOWNLOAD_BASE:-}" ] || proto='=https,http,file'
 	if command -v curl >/dev/null 2>&1; then
-		fetch() { curl -fsSL --proto '=https,http' --retry 3 -o "$2" "$1"; }
+		fetch() { curl -fsSL --proto "$proto" --retry 3 -o "$2" "$1"; }
 	elif command -v wget >/dev/null 2>&1; then
-		fetch() { wget -q -O "$2" "$1"; }
+		# wget follows a redirect to plain HTTP and has no option against it
+		# for single files, so plain HTTP goes to a proxy that isn't there.
+		fetch() {
+			if [ -n "${BULWARK_DOWNLOAD_BASE:-}" ]; then
+				wget -q -O "$2" "$1"
+			else
+				wget -q -e http_proxy=http://127.0.0.1:9/ -O "$2" "$1"
+			fi
+		}
 	else
 		die "neither curl nor wget is installed; install one (apt-get install curl) and run the installer again"
 	fi
 	command -v sha256sum >/dev/null 2>&1 || die "sha256sum is missing (coreutils)"
 
 	version="${BULWARK_VERSION:-}"
+	case "$version" in
+	*[!0-9A-Za-z.-]*) die "BULWARK_VERSION is a release like 1.25.0" ;;
+	esac
 	if [ -n "${BULWARK_DOWNLOAD_BASE:-}" ]; then
 		url="${BULWARK_DOWNLOAD_BASE%/}"
 	elif [ -n "$version" ]; then
@@ -84,6 +100,39 @@ bulwark_install() {
 	[ -n "$want" ] || die "SHA256SUMS has no line for $asset"
 	got=$(sha256sum "$tmp/$asset" | awk '{ print $1 }')
 	[ "$want" = "$got" ] || die "the checksum of $asset does not match SHA256SUMS; the download is broken or was changed. Nothing was installed"
+
+	# SHA256SUMS lies next to the binary, so it shows a broken download, not
+	# who built the binary. The bundle next to it does: the GitHub CLI checks
+	# that this release's workflow signed it, with Sigstore's keys, which it
+	# gets first. A gh that is too old for that, or wants a login (status 4),
+	# can't check; one that only doesn't get the keys stops the install.
+	gh=ready gh_status=0
+	if ! command -v gh >/dev/null 2>&1; then
+		gh=none
+	else
+		gh attestation trusted-root </dev/null >/dev/null 2>"$tmp/gh.err" || gh_status=$?
+		if [ "$gh_status" != 0 ]; then
+			gh=none
+			if [ "$gh_status" != 4 ] && gh attestation --help </dev/null 2>/dev/null | grep trusted-root >/dev/null; then gh=nokeys; fi
+		fi
+	fi
+	if [ "$gh" = none ]; then
+		say "Checked $asset against SHA256SUMS only; its signature needs the GitHub CLI (gh)."
+	elif ! fetch "$url/$asset.sigstore.json" "$tmp/bundle.json"; then
+		[ -n "${BULWARK_DOWNLOAD_BASE:-}" ] || die "could not download $url/$asset.sigstore.json, the signature. Nothing was installed"
+		say "Checked $asset against SHA256SUMS only; there is no $asset.sigstore.json at $url."
+	elif [ "$gh" = nokeys ]; then
+		say "gh: $(head -n 1 "$tmp/gh.err" | cut -c 1-300)"
+		die "could not check the signature of $asset: the GitHub CLI (gh) did not get the keys for it. This machine is offline, a firewall is in the way, or the server refuses it for now (rate limit). Nothing was installed. Make sure it reaches https://tuf-repo-cdn.sigstore.dev and https://tuf-repo.github.com, or wait a few minutes, and run the installer again"
+	else
+		ref='tags/v?[0-9][0-9A-Za-z.-]*'
+		[ -z "$version" ] || ref="tags/v?$(printf '%s' "$version" | sed 's/[.]/\\./g')"
+		[ -z "${BULWARK_DOWNLOAD_BASE:-}" ] || ref='[^ ]+'
+		gh attestation verify "$tmp/$asset" --bundle "$tmp/bundle.json" --repo bulwarkmail/webmail --deny-self-hosted-runners \
+			--cert-identity-regex "^https://github\\.com/bulwarkmail/webmail/\\.github/workflows/agent-release\\.yml@refs/$ref\$" </dev/null >&2 ||
+			die "the signature of $asset is not from Bulwark's release workflow; the file was changed. Nothing was installed. Please report it at https://github.com/bulwarkmail/webmail/security"
+		say "Checked $asset against SHA256SUMS and its signature."
+	fi
 
 	install -d -m 0755 /usr/local/bin
 	install -m 0755 "$tmp/$asset" /usr/local/bin/bulwark.new

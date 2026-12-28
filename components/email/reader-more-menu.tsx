@@ -23,6 +23,8 @@ import type { QuickRuleTarget } from "@/lib/filters/quick-rule-target";
 
 interface ReaderMoreMenuProps {
   menu: UseContextMenuReturn<null>;
+  /** The short menu a row has, the rest one level down, instead of the ⋮'s whole list. */
+  asRow?: boolean;
   options: MessageActionOptions;
   label: string;
   mailboxes: Mailbox[];
@@ -36,7 +38,7 @@ interface ReaderMoreMenuProps {
 }
 
 /** The reader's ⋮ on a desktop: the row's context menu, anchored to the button (R6). */
-export function ReaderMoreMenu({ menu, options, label, mailboxes, moveHeading, selectedMailbox, onMoveToMailbox, onSetTag, pluginEntries }: ReaderMoreMenuProps) {
+export function ReaderMoreMenu({ menu, asRow = false, options, label, mailboxes, moveHeading, selectedMailbox, onMoveToMailbox, onSetTag, pluginEntries }: ReaderMoreMenuProps) {
   const { email } = options;
   const { ownTarget, copyTargets, copyToAccount } = useCopyToAccount(email, true);
   return (
@@ -81,7 +83,9 @@ export function ReaderMoreMenu({ menu, options, label, mailboxes, moveHeading, s
       onOpenInWindow={options.onOpenInWindow}
       omit={options.omit}
       views={options.views}
-      extras={options.extras}
+      // A row's menu brings the team's actions itself.
+      extras={asRow ? options.extras?.filter((entry) => entry.kind !== "separator" && entry.key === "extra:team_note") : options.extras}
+      rowMenu={asRow}
       rowPlugins={false}
       extraEntries={pluginEntries}
     />

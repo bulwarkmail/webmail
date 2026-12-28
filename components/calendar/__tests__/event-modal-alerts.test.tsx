@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import type { Calendar, CalendarEvent, CalendarEventAlert } from '@/lib/jmap/types';
+import { savedData } from './helpers/event-editor';
 
 // #1209: the reminder rows edit the action (notification or email), and
 // alerts the rows can't show are saved back unchanged.
@@ -65,12 +66,6 @@ function renderEditor(event: CalendarEvent) {
   const onSave = vi.fn().mockResolvedValue(undefined);
   render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
   return onSave;
-}
-
-async function savedData(onSave: ReturnType<typeof vi.fn>): Promise<Partial<CalendarEvent>> {
-  fireEvent.click(screen.getByText('form.save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  return onSave.mock.calls[0][0];
 }
 
 describe('EventModal reminder actions', () => {

@@ -14,7 +14,7 @@ const alice: ContactCard = {
   emails: { e0: { address: 'alice@example.com' } },
 };
 
-const menuLabels = () => within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent);
+const menuLabels = () => within(screen.getAllByRole('menu')[0]).getAllByRole('menuitem').map((i) => i.textContent);
 
 describe('one action list per contact (R6)', () => {
   it('offers Merge with… in the right-click menu as in the detail ⋮, and no Duplicate', () => {
@@ -28,16 +28,18 @@ describe('one action list per contact (R6)', () => {
       />,
     );
     fireEvent.contextMenu(screen.getByText('Alice'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     const rightClick = menuLabels();
     expect(rightClick).toContain('merge_with');
     expect(rightClick).not.toContain('context_menu.duplicate');
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(window, { key: 'Escape' });
 
     render(<ContactDetail contact={alice} onEdit={noop} onDelete={noop} onMergeWith={noop} onAddToGroup={noop} onCompose={noop} />);
     fireEvent.click(screen.getByRole('button', { name: 'detail.more_actions' }));
     const detail = menuLabels();
-    // The detail's ⋮ is the same list, without what the page has as buttons.
-    expect(detail).toEqual(rightClick.filter((l) => !['context_menu.open', 'context_menu.send_email', 'context_menu.edit'].includes(l ?? '')));
+    // The detail's ⋮ is the same list on one level, without what the page has as buttons.
+    expect(detail).toEqual(rightClick.filter((l) => !['context_menu.open', 'context_menu.send_email', 'context_menu.edit', 'more_actions'].includes(l ?? '')));
   });
 
   it('says "Edit group" on a group page and keeps Delete in a ⋮ like a contact page', () => {
@@ -49,5 +51,24 @@ describe('one action list per contact (R6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'detail.more_actions' }));
     fireEvent.click(screen.getByText('groups.delete'));
     expect(onDelete).toHaveBeenCalled();
+  });
+});
+
+describe('the space below the contacts', () => {
+  it('has New contact, what the list offers and Select all', () => {
+    const noop = vi.fn();
+    const onSelectAll = vi.fn();
+    const { container } = render(
+      <ContactList
+        contacts={[alice]} selectedContactId={null} searchQuery="" onSearchChange={noop} onSelectContact={noop}
+        onCreateNew={noop} selectedContactIds={new Set()} onToggleSelection={noop} onSelectRangeContacts={noop}
+        onSelectAll={onSelectAll} onClearSelection={noop} onBulkDelete={noop} onBulkAddToGroup={noop} onBulkExport={noop}
+        onEditContact={noop} onDeleteContact={noop} onAddContactToGroup={noop}
+      />,
+    );
+    fireEvent.contextMenu(container.querySelector('[role="listbox"]')!.parentElement!, { clientX: 5, clientY: 500 });
+    expect(menuLabels()[0]).toBe('create_new');
+    fireEvent.click(within(screen.getByRole('menu')).getByText('bulk.select_all'));
+    expect(onSelectAll).toHaveBeenCalledWith(['1']);
   });
 });

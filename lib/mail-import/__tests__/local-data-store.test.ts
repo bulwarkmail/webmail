@@ -11,7 +11,7 @@ const fresh = async () => {
   return { store: await import('@/lib/mail-import/checkpoints'), dedupe: await import('@/lib/mail-import/dedupe') };
 };
 
-const checkpoint = (key: string, scope = 'a') => ({ key, scope, fileName: 'f', done: 3, imported: 3, updatedAt: Date.now() });
+const checkpoint = (key: string, scope = 'a') => ({ key, scope, done: 3, imported: 3, updatedAt: Date.now() });
 
 beforeEach(async () => {
   const { store } = await fresh();

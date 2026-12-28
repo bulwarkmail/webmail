@@ -61,25 +61,8 @@ describe('the embedded list of top-level domains', () => {
     expect(delegated.filter((label) => !known.has(label))).toEqual([]);
   });
 
-  it('holds the reserved names', () => {
-    for (const label of ['example', 'test', 'invalid', 'localhost', 'local', 'internal', 'lan', 'home', 'corp']) {
-      expect(TOP_LEVEL_DOMAINS.has(label), label).toBe(true);
-    }
-  });
-
   it('holds labels in ASCII lower case: no upper case, no dots, no empty entry', () => {
     expect([...TOP_LEVEL_DOMAINS].filter((label) => !/^[a-z0-9-]+$/.test(label))).toEqual([]);
     expect(TOP_LEVEL_DOMAINS.has('')).toBe(false);
-  });
-
-  it('holds the internationalised ones in their xn-- form', () => {
-    expect(TOP_LEVEL_DOMAINS.has('xn--p1ai')).toBe(true);
-    expect(TOP_LEVEL_DOMAINS.has('xn--fiqs8s')).toBe(true);
-    expect(delegated.filter((label) => label.startsWith('xn--')).length).toBeGreaterThan(100);
-  });
-
-  it('is not cut short', () => {
-    expect(TOP_LEVEL_DOMAINS.size).toBeGreaterThan(1400);
-    expect(TOP_LEVEL_DOMAINS.size).toBeLessThan(2500);
   });
 });

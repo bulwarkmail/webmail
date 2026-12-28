@@ -112,3 +112,12 @@ describe('the HTML quote in a fresh composer', () => {
   });
 });
 
+describe('a signature that is only a picture, in plain text', () => {
+  it('leaves no signature line with nothing under it', () => {
+    const signature = { identity: { htmlSignature: '<img src="https://example.org/logo.png">' }, separator: true, inNewMail: true, aboveQuote: true };
+    const base = { plainTextMode: true, draftText: 'Hi', quoteRemoteAllowed: () => false, signature };
+    expect(buildInitialBody({ ...base, mode: 'compose', quoteHeader: null })).toBe('Hi');
+    const quoteHeader = { text: 'On Mon, Bob wrote:', html: '' };
+    expect(buildInitialBody({ ...base, mode: 'reply', replyTo: { body: 'original' }, quoteHeader })).toBe('Hi\n\nOn Mon, Bob wrote:\n> original');
+  });
+});

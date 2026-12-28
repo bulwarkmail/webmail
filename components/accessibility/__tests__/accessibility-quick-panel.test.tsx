@@ -14,6 +14,8 @@ vi.mock('@/i18n/navigation', () => ({
 import { AccessibilityQuickPanelHost, isAccessibilityPanelShortcut, openAccessibilityPanel } from '../accessibility-quick-panel';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePolicyStore } from '@/stores/policy-store';
+import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
 
 const pressAltShiftA = () =>
@@ -98,6 +100,21 @@ describe('accessibility quick panel', () => {
   it('has no sign-in button inside the app', () => {
     render(<AccessibilityQuickPanelHost />);
     expect(screen.queryByTestId('login-accessibility-button')).toBeNull();
+  });
+
+  // The motor preset asks for 20 seconds.
+  it('leaves out a notification time below the admin minimum', async () => {
+    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, restrictions: { toastDuration: { min: 60 } } }, loaded: true });
+    try {
+      render(<AccessibilityQuickPanelHost />);
+      act(() => openAccessibilityPanel());
+      const before = useSettingsStore.getState().toastDuration;
+      fireEvent.click(await screen.findByRole('button', { name: 'settings.accessibility.presets.motor.label' }));
+      expect(screen.getByText('accessibility_panel.preset_applied')).toBeTruthy();
+      expect(useSettingsStore.getState().toastDuration).toBe(before);
+    } finally {
+      usePolicyStore.setState({ policy: DEFAULT_POLICY, loaded: false });
+    }
   });
 
   it('goes to the settings page through the app router', async () => {

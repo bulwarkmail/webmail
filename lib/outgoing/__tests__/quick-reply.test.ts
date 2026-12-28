@@ -4,6 +4,7 @@ import { registerOutgoingFinalizer, registerPreSendCheck, resetSendPipeline } fr
 import type { Identity } from '@/lib/jmap/types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
+import { answerNoter, rememberConfirms, takeAnswer } from '@/lib/plugin-sandbox/confirm-memory';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
@@ -156,6 +157,22 @@ describe('prepareQuickReply and plugin send checks', () => {
     emailHooks.onBeforeEmailSend.register('guard', (email: OutgoingEmail) => { seen.push(email); return undefined; });
     expect(await prepareQuickReply({ ...input(text), composerId: 'quick-1' })).not.toBeNull();
     expect(seen[0].composerId).toBe('quick-1');
+  });
+
+  it('asks its own question while a message in the composer waits with the same one answered', async () => {
+    const question = { pluginId: 'guard', kind: 'confirm', title: 'No subject', message: 'Send anyway?' };
+    const composer = rememberConfirms();
+    answerNoter(question)(true);
+    composer.replay();
+    const given: unknown[] = [];
+    emailHooks.onBeforeEmailSend.register('guard', () => { given.push(takeAnswer(question)); return undefined; });
+    try {
+      expect(await prepareQuickReply(input(text))).not.toBeNull();
+      expect(given).toEqual([null]);
+      expect(takeAnswer(question)).toEqual({ answer: true });
+    } finally {
+      composer.end();
+    }
   });
 
   it('fails closed when a check crashes', async () => {

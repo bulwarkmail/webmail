@@ -105,7 +105,7 @@ afterEach(() => {
 
 function bar() {
   const { result } = renderHook(() => useSelectionBatchActions({
-    client: client as never, confirmDialog: async () => true, disableThreading: false,
+    client: client as never, ask: { confirm: async () => true, place: (_at, row) => row, askingAt: null }, disableThreading: false,
     emails: useEmailStore.getState().emails, isProcessing: false, later: () => {},
     selectedEmailKeys: useEmailStore.getState().selectedEmailKeys,
     selectionFolders: { mailboxes: folders } as never, selectionRows: 1, setIsProcessing: () => {},
@@ -167,7 +167,7 @@ describe('the selection bar on a ticked conversation row of search results', () 
 // The Mountain View toolbar and the keyboard shortcuts call the store's batch
 // actions on the ticks: the store keeps to the rule itself.
 const STORE_TABLE: Array<[string, () => Promise<unknown>, string[]]> = [
-  ['delete', () => deleteMessages({ client: client as never, confirm: async () => true, t: ((k: string) => k) as never, tRemove: ((k: string) => k) as never, undo: {} as never, disableThreading: false }), ['m1', 'm2', 'm3']],
+  ['delete', () => deleteMessages(useEmailStore.getState, useEmailStore.setState, { client: client as never, confirm: async () => true, t: ((k: string) => k) as never, tRemove: ((k: string) => k) as never, undo: {} as never, disableThreading: false }), ['m1', 'm2', 'm3']],
   ['archive', () => useEmailStore.getState().batchArchive(client as never), ['m1', 'm3']],
   ['move', () => useEmailStore.getState().batchMoveToMailbox(client as never, 'projects'), ['m1', 'm2', 'm3']],
   ['mark read', () => useEmailStore.getState().batchMarkAsRead(client as never, true), ['m1', 'm2', 'm3']],

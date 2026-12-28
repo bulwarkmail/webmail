@@ -167,7 +167,7 @@ describe('StartAppRedirect', () => {
     render(<StartAppRedirect />);
     expect(nav.replace).not.toHaveBeenCalled();
 
-    act(() => owner.settleSettingsLoad(ACCOUNT));
+    act(() => owner.settleSettingsLoad(ACCOUNT, 'copy'));
     expect(nav.replace).toHaveBeenCalledWith('/calendar');
   });
 

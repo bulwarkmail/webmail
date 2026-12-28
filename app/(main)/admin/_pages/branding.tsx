@@ -27,19 +27,15 @@ import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass, RevertButton } from '@/components/admin/config-items';
 import { cn } from '@/lib/cn';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { cssUrl, MAX_BLUR, MAX_DIM, usableBackgroundUrl } from '@/lib/login-backdrop';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { checkThemeFonts, themeFontRows, themeFontsFromRows, type ThemeFontRow } from '@/lib/theme-fonts';
 import { ThemeFontsEditor } from '@/components/admin/theme-fonts-editor';
-
-interface ConfigEntry {
-  value?: unknown;
-  source: 'admin' | 'env' | 'default';
-  hasValue?: boolean;
-}
+import type { ConfigEntry } from './use-config-editor';
+import { parseHexColor } from '@/lib/tag-hex-color';
+import { revertConfig, saveConfig } from '@/components/admin/save-config';
 
 // The fields' names and descriptions are catalog keys in admin.branding.
 const IMAGE_FIELDS = [
@@ -137,10 +133,7 @@ function entryValue(entry: DomainBrandingEntry | null, key: string): string | un
 
 /** #rgb and #rrggbb as the colour picker takes them (#rrggbb); anything else is null. */
 function pickerValue(value: string): string | null {
-  const v = value.trim().toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(v)) return v;
-  if (/^#[0-9a-f]{3}$/.test(v)) return `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
-  return null;
+  return isBrandPaletteColor(value) ? parseHexColor(value) : null;
 }
 
 // Accepts exact hosts and one-level wildcards (e.g. *.example.com).
@@ -183,6 +176,10 @@ export function BrandingPage() {
     () => parseDomainBranding(config['domainBranding']?.value),
     [config],
   );
+  const ask = useAskInPlace();
+  // A question in the page leaves the rest usable: its answer applies to the domains as they are then.
+  const latestDomains = useRef(domainEntries);
+  useEffect(() => { latestDomains.current = domainEntries; }, [domainEntries]);
 
   // What a domain can sign in to (`loginServerId`). An id the list no longer
   // has stays in the menu, so it is seen and can be changed.
@@ -196,7 +193,6 @@ export function BrandingPage() {
 
   function handleFontsChange(rows: ThemeFontRow[]) {
     setFontDraft(sameConfigValue(themeFontsFromRows(rows), themeFontsFromRows(savedFontRows)) && rows.length === savedFontRows.length ? null : rows);
-    setMessage(null);
   }
 
   // Drop selection if the host disappeared from the config (e.g. concurrent edit).
@@ -230,7 +226,6 @@ export function BrandingPage() {
       ? entryValue(selectedEntry(), key)
       : config[key]?.value;
     setEdits(prev => withEdit(prev, key, value, saved));
-    setMessage(null);
   }
 
   function currentValue(key: string): string {
@@ -312,19 +307,13 @@ export function BrandingPage() {
       }
     }
     setSaving(true);
-    setMessage(null);
 
     const payload = selectedHost
       ? { domainBranding: buildUpdatedDomainBranding(edits) }
       : { ...edits, ...(fonts ? { themeFonts: fonts } : {}) };
 
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    if (res.ok) {
+    const result = await saveConfig(payload);
+    if (result.ok) {
       setMessage({
         type: 'success',
         text: selectedHost ? t('saved_host', { host: selectedHost }) : t('saved'),
@@ -333,8 +322,7 @@ export function BrandingPage() {
       setFontDraft(null);
       await fetchConfig();
     } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
+      setMessage({ type: 'error', text: result.error || tAdminCommon('save_failed') });
     }
     setSaving(false);
   }
@@ -345,99 +333,86 @@ export function BrandingPage() {
       return;
     }
     setUploading(slot);
-    setMessage(null);
 
     const formData = new FormData();
     formData.append('file', file);
     formData.append('slot', slot);
     if (selectedHost) formData.append('host', selectedHost);
 
-    const res = await apiFetch('/api/admin/branding', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      setMessage({ type: 'success', text: t('uploaded', { name: file.name }) });
-      setEdits(prev => {
-        const next = { ...prev };
-        delete next[slot];
-        return next;
+    try {
+      const res = await apiFetch('/api/admin/branding', {
+        method: 'POST',
+        body: formData,
       });
-      // Refresh from server so domainBranding entries reflect the upload.
-      await fetchConfig();
-      void data;
-    } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || t('upload_failed') });
+
+      if (res.ok) {
+        setMessage({ type: 'success', text: t('uploaded', { name: file.name }) });
+        setEdits(prev => {
+          const next = { ...prev };
+          delete next[slot];
+          return next;
+        });
+        // Refresh from server so domainBranding entries reflect the upload.
+        await fetchConfig();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || t('upload_failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t('upload_failed') });
+    } finally {
+      setUploading(null);
     }
-    setUploading(null);
   }
 
   async function handleDeleteUpload(slot: string) {
-    setMessage(null);
-
     const body: { slot: string; host?: string } = { slot };
     if (selectedHost) body.host = selectedHost;
 
-    const res = await apiFetch('/api/admin/branding', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    if (res.ok) {
-      setMessage({ type: 'success', text: t('upload_removed') });
-      setEdits(prev => {
-        const next = { ...prev };
-        delete next[slot];
-        return next;
+    try {
+      const res = await apiFetch('/api/admin/branding', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
-      await fetchConfig();
-    } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || t('remove_failed') });
+
+      if (res.ok) {
+        setMessage({ type: 'success', text: t('upload_removed') });
+        setEdits(prev => {
+          const next = { ...prev };
+          delete next[slot];
+          return next;
+        });
+        await fetchConfig();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || t('remove_failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t('remove_failed') });
     }
   }
 
   async function handleRevert(key: string) {
-    if (selectedHost) {
-      // Domain scope: drop the field from the entry and PATCH the array.
-      const updated = buildUpdatedDomainBranding({ [key]: '' });
-      const res = await apiFetch('/api/admin/config', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domainBranding: updated }),
-      });
-      if (res.ok) {
-        setEdits(prev => {
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-        await fetchConfig();
-      }
-      return;
-    }
-    // Default scope: revert via DELETE /api/admin/config
-    const res = await apiFetch('/api/admin/config', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key }),
-    });
-    if (res.ok) {
+    // A domain drops the field from its entry and saves the list; the default
+    // scope removes the admin's value.
+    const result = selectedHost
+      ? await saveConfig({ domainBranding: buildUpdatedDomainBranding({ [key]: '' }) })
+      : await revertConfig(key);
+    if (result.ok) {
       setEdits(prev => {
         const next = { ...prev };
         delete next[key];
         return next;
       });
-      if (key === 'themeFonts') setFontDraft(null);
+      if (!selectedHost && key === 'themeFonts') setFontDraft(null);
       await fetchConfig();
+    } else {
+      setMessage({ type: 'error', text: result.error || tAdminCommon('save_failed') });
     }
   }
 
-  async function handleAddDomain() {
+  function handleAddDomain() {
     const host = newHostInput.trim().toLowerCase().replace(/\.+$/, '');
     if (!host) {
       setNewHostError(t('host_empty'));
@@ -452,49 +427,46 @@ export function BrandingPage() {
       return;
     }
     setNewHostError(null);
+    // The page goes on to the new domain, so it asks first, as for a switch to another one.
+    requestLeave(() => {
+      setEdits({});
+      setFontDraft(null);
+      void addDomain(host);
+    }, 'branding');
+  }
 
+  async function addDomain(host: string) {
     const next: DomainBrandingEntry[] = [...domainEntries, { host }];
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domainBranding: next }),
-    });
-    if (res.ok) {
+    const result = await saveConfig({ domainBranding: next });
+    if (result.ok) {
       setNewHostInput('');
       setAddingHost(false);
       setSelectedHost(host);
-      setEdits({});
       await fetchConfig();
     } else {
-      const data = await res.json();
-      setNewHostError(data.error || t('add_domain_failed'));
+      setNewHostError(result.error || t('add_domain_failed'));
     }
   }
 
   async function handleDeleteDomain() {
     if (!selectedHost) return;
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: `domain:${selectedHost}`,
       title: t('remove_domain_title', { host: selectedHost }),
       message: t('remove_domain_message'),
       confirmText: tAdminCommon('remove'),
-      cancelText: tCommon('cancel'),
       variant: 'destructive',
     });
     if (!ok) return;
-    const next = domainEntries.filter(e => e.host !== selectedHost);
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domainBranding: next }),
-    });
-    if (res.ok) {
+    const next = latestDomains.current.filter(e => e.host !== selectedHost);
+    const result = await saveConfig({ domainBranding: next });
+    if (result.ok) {
       setSelectedHost(null);
       setEdits({});
       await fetchConfig();
       setMessage({ type: 'success', text: t('domain_removed', { host: selectedHost }) });
     } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || t('remove_domain_failed') });
+      setMessage({ type: 'error', text: result.error || t('remove_domain_failed') });
     }
   }
 
@@ -505,7 +477,6 @@ export function BrandingPage() {
       setSelectedHost(host);
       setEdits({});
       setFontDraft(null);
-      setMessage(null);
     }, 'branding');
   }
 
@@ -514,12 +485,11 @@ export function BrandingPage() {
 
   useAdminUnsavedChanges('branding', hasEdits);
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
 
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={nav.page('branding')} description={nav.description('branding')} />
+        <AdminPageHeader title={nav.page('branding')} />
         <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
@@ -577,11 +547,11 @@ export function BrandingPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('branding')} description={nav.description('branding')} />
+      <AdminPageHeader title={nav.page('branding')} />
 
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SectionNav />
 
         <SettingsSection id="scope" title={nav.section('branding', 'scope')}>
@@ -618,7 +588,7 @@ export function BrandingPage() {
                 autoFocus
                 value={newHostInput}
                 onChange={(e) => { setNewHostInput(e.target.value); setNewHostError(null); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') void handleAddDomain(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleAddDomain(); }}
                 placeholder={t('host_placeholder', { exact: 'mail.example.com', wildcard: '*.example.com' })}
                 aria-label={t('hostname')}
                 autoComplete="off"
@@ -634,7 +604,7 @@ export function BrandingPage() {
               {newHostError && <span className="text-xs text-destructive">{newHostError}</span>}
             </div>
           )}
-          {selectedHost ? (
+          {selectedHost ? ask.place(`domain:${selectedHost}`,
             <div className="flex items-center justify-between gap-3 text-xs">
               <p className="text-muted-foreground">
                 {t.rich('scope_host', { host: selectedHost, mono: (chunks) => <span className="font-mono text-foreground">{chunks}</span> })}
@@ -648,7 +618,7 @@ export function BrandingPage() {
                 <X className="w-3.5 h-3.5" />
                 {t('remove_domain')}
               </button>
-            </div>
+            </div>,
           ) : (
             <p className="text-xs text-muted-foreground">{t('scope_default_hint')}</p>
           )}
