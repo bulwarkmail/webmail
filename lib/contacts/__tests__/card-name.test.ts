@@ -3,9 +3,9 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ContactCard } from '@/lib/jmap/types';
 import { generateVCard } from '@/lib/vcard/generate';
 import { useAuthStore } from '@/stores/auth-store';
-import { getContactNameOnly, useContactStore } from '@/stores/contact-store';
+import { getContactDisplayName, getContactNameOnly, useContactStore } from '@/stores/contact-store';
 import { addAddressToContacts } from '../add-from-address';
-import { cardNameFromText, hasStandInName, standInCardName } from '../card-name';
+import { cardNameFromText, completeCardName, hasStandInName, standInCardName } from '../card-name';
 import { findDuplicateGroups, planMerge } from '../merge';
 import { mergeLocalTrustedSenders } from '../trusted-senders-book';
 
@@ -72,5 +72,36 @@ describe('an address standing in for the name', () => {
     const older = nameless('2', 'nora@example.com', { name: cardNameFromText('Nora Neu'), updated: '2026-12-01T00:00:00Z' });
     expect(planMerge([newer, older]).result.name?.full).toBe('Nora Neu');
     expect(planMerge([older, newer]).keep.id).toBe('1');
+  });
+});
+
+describe('the name a new card is sent with', () => {
+  it.each<[string, Partial<ContactCard>, ContactCard['name']]>([
+    ['an address', { emails: { e: { address: 'info@example.com' } } }, standInCardName('info@example.com')],
+    ['an organization before the address', { organizations: { o: { name: 'Acme Corp' } }, emails: { e: { address: 'info@example.com' } } }, standInCardName('Acme Corp')],
+    ['a number', { phones: { p: { number: '+49 30 1' } } }, standInCardName('+49 30 1')],
+    ['a display name', { name: { full: 'Nora Neu' } }, cardNameFromText('Nora Neu')],
+    ['the display name of a group', { kind: 'group', name: { full: 'Book club' } }, standInCardName('Book club')],
+  ])('is made from %s', (_from, card, name) => {
+    expect(completeCardName(card)).toEqual(name);
+  });
+
+  it('is left alone when it has parts', () => {
+    const name: ContactCard['name'] = { components: [{ kind: 'surname', value: 'Neu' }] };
+    expect(completeCardName({ name })).toBe(name);
+  });
+});
+
+describe('a card whose address stands in for the name', () => {
+  it('is shown by its nickname when it has one', () => {
+    expect(getContactDisplayName(nameless('1', 'nora@example.com', { nicknames: { n: { name: 'Nori' } } }))).toBe('Nori');
+  });
+
+  it('is suggested once, by its address', () => {
+    useContactStore.setState({ contacts: [nameless('1', 'nora@example.com')] });
+    const suggestions = useContactStore.getState().getAutocomplete('nora');
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0].email).toBe('nora@example.com');
+    expect(['', 'nora@example.com']).toContain(suggestions[0].name);
   });
 });

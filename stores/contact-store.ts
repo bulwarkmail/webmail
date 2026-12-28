@@ -34,7 +34,7 @@ import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
-import { cardNameFromText, standInCardName } from '@/lib/contacts/card-name';
+import { cardNameFromText, hasStandInName, standInCardName } from '@/lib/contacts/card-name';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
 /** What a merge changed, to put it back with Undo. */
@@ -192,6 +192,11 @@ export function getContactDisplayName(contact: ContactCard): string {
     // The card's own display name (RFC 9553 name.full, vCard FN) first: an
     // imported "Dr. Jürgen Müller" stays that, and this app's form keeps it
     // in step with the parts it writes.
+    // An address standing in for the name gives way to a nickname.
+    if (contact.nicknames && hasStandInName(contact) && contact.name.full?.includes('@')) {
+      const nickname = Object.values(contact.nicknames)[0]?.name;
+      if (nickname) return nickname;
+    }
     if (contact.name.full?.trim()) return contact.name.full.trim();
     if (contact.name.components && contact.name.components.length > 0) {
       const given = contact.name.components.find(c => c.kind === 'given')?.value || '';
