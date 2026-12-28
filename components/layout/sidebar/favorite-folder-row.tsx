@@ -4,7 +4,7 @@ import { MailboxNode } from "@/lib/mailbox-tree";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
 import { useSettingsStore } from "@/stores/settings-store";
-import { SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
+import { FolderIcon, SidebarRow } from "@/components/layout/sidebar/sidebar-row";
 import { useFolderMoveToasts } from "@/components/layout/sidebar/mailbox-tree";
 
 /**
@@ -32,12 +32,11 @@ export function FavoriteFolderRow({
   const { isDragging } = useDragDropContext();
   const { dropHandlers, isValidDropTarget } = useMailboxDrop({ mailbox: node, ...useFolderMoveToasts() });
   const countMode = useSettingsStore((s) => s.folderCountModes?.[node.id]);
-  const Icon = getIconForMailbox(node.role, false, false, node.id);
   const isSelected = selectedMailbox === node.id;
   return (
     <div data-testid="favorite-folder" data-favorite-id={node.id}>
       <SidebarRow
-        icon={<Icon className={getIconClass(isSelected, false, colorful, node.role)} />}
+        icon={<FolderIcon id={node.id} role={node.role} isSelected={isSelected} colorful={colorful} />}
         label={label}
         testRole={node.role}
         testShared={node.isShared}

@@ -108,6 +108,20 @@ export function computeToastPlacement(stack: HTMLElement, opts: { phone: boolean
     return { bottom, lifter };
   };
 
+  // A menu can open over an existing toast, for example after Copy title
+  // in the calendar. Keep its last items reachable while the toast is up.
+  for (const menu of document.querySelectorAll('[role="menu"]')) {
+    if (stack.contains(menu)) continue;
+    const rect = shownRect(menu);
+    if (!rect) continue;
+    const left = end === null ? TOAST_PHONE_EDGE : opts.rtl ? end : vw - end - width;
+    const right = end === null ? vw - TOAST_PHONE_EDGE : left + width;
+    const base = vh - bottomAt(end).bottom;
+    if (rect.left >= right || rect.right <= left || rect.top >= base || rect.bottom <= base - height) continue;
+    const beside = (opts.rtl ? rect.right : vw - rect.left) + TOAST_GAP;
+    if (end !== null && beside + width + TOAST_EDGE <= vw) end = beside;
+    else if (rect.top >= height + TOAST_GAP + TOAST_EDGE) return { bottom: Math.round(vh - rect.top + TOAST_GAP), end };
+  }
   const { bottom, lifter } = bottomAt(end);
   // Above a composer's bottom bar the stack may cover what is being written:
   // "Draft saved" lay over the docked reply's text for its whole time at

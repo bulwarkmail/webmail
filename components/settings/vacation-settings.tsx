@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from './settings-section';
+import { SettingsLinkRow, goToSettings } from './settings-link-row';
 import { Button } from '@/components/ui/button';
 import { DateTimeField } from '@/components/ui/date-time-field';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
@@ -130,6 +131,7 @@ export function VacationSettings() {
     audience,
     audienceAvailable,
     notRunning,
+    filtersOff,
     otherForwards,
     isLoading,
     isSaving,
@@ -556,6 +558,14 @@ export function VacationSettings() {
           <><Check className="w-3.5 h-3.5" />{t('saved')}</>
         ) : null}
       </div>
+      {filtersOff && (
+        <SettingsLinkRow
+          label={tFilters('scripts_off')}
+          description=""
+          button={tFilters('title')}
+          onClick={() => goToSettings('filters')}
+        />
+      )}
       {notRunning && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-amber-500/10 px-3 py-2 text-sm text-amber-600 dark:text-amber-400">
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />

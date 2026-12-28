@@ -1269,6 +1269,7 @@
     "received_claim": "Merkelapp frå avsendaren: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret siterer berre den signerte teksten.",
     "minimize": "Minimer",
     "maximize": "Fullskjerm",
     "restore": "Gjenopprett",
@@ -1879,7 +1880,36 @@
         "writing": "skrivinga",
         "keys": "tastatursnarvegane"
       },
-      "changes_much": "Endrar òg oppsettet av vindauget, meldingslista og tastatursnarvegane. Dine eigne innstillingar kjem tilbake når du vel eit anna tema."
+      "changes_much": "Endrar òg oppsettet av vindauget, meldingslista og tastatursnarvegane. Dine eigne innstillingar kjem tilbake når du vel eit anna tema.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Appar",
@@ -3307,6 +3337,7 @@
       "title": "E-postfilter",
       "description": "Lag reglar for å sortere, merkje og handtere innkomande e-post automatisk",
       "add_rule": "Ny regel",
+      "account_hint": "Reglar gjeld berre for e-post som kjem til den valde kontoen.",
       "no_rules": "Ingen filterreglar",
       "vacation_active": "Fråvær er på",
       "vacation_active_description": "Automatisk svar er slått på for innkomande meldingar",
@@ -3422,6 +3453,7 @@
         "validate": "Valider",
         "cancel": "Avbryt",
         "save": "Lagre",
+        "reply_off": "Det automatiske svaret blir ikkje sendt medan dette skriptet er aktivt.",
         "overwrite_title": "Erstatte dei visuelle reglane dine?",
         "overwrite_message": "Dette skriptet inneheld ikkje lenger reglane du laga i den visuelle byggjaren. Viss du lagrar det, vert dei erstatta, og dette kan ikkje angrast.",
         "show_current": "Vis gjeldande skript",
@@ -3432,6 +3464,11 @@
       "script_rule": "Skrive som skript",
       "made_elsewhere": "Laga i ein annan app",
       "show_script": "Vis skript",
+      "scripts_off": "Ingen filterskript er aktive",
+      "scripts_off_where": "Vel eitt under Innstillingar > Filter.",
+      "scripts_off_pick": "Vel eit filterskript",
+      "switch_on": "Slå på",
+      "reset_reply_off": "Det automatiske svaret blir òg slått av.",
       "script_mode_title": "Filtera dine er eit skript",
       "managed_by_tooltip": "Styrt av {source}. Rediger han i den appen, eller bruk den rå Sieve-redigeringa.",
       "server_rules": "Tenarreglar",
@@ -5054,6 +5091,8 @@
       "save_failed": "Klarte ikkje lagre gruppa",
       "created": "Gruppa er oppretta",
       "updated": "Gruppa er oppdatert",
+      "deleted": "Gruppa er sletta",
+      "exported": "Gruppa er eksportert",
       "members_label": "Medlemmar",
       "search_members": "Søk etter kontaktar å leggje til...",
       "no_members": "Ingen medlemmar i denne gruppa",
@@ -5949,7 +5988,10 @@
     "updated": "{name} oppdaterte «{title}»",
     "cancelled": "{name} avlyste «{title}»",
     "untitled": "Hending utan tittel",
-    "summary": "Endringar i hendingar du deltek i: {count}"
+    "summary": "Endringar i hendingar du deltek i: {count}",
+    "added": "{name} la til «{title}»",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Endringar i kalendrar som er delte med deg: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} er valt.",
@@ -6000,6 +6042,11 @@
     "read_failed": "Klarte ikkje lese meldinga. Prøv igjen.",
     "images_dropped": "{count, plural, one {Eitt bilete kunne ikkje lastast inn og vart utelate.} other {# bilete kunne ikkje lastast inn og vart utelatne.}}",
     "too_large_to_sync": "Malen er større enn dei 8 KB tenaren held per mal, så han blir berre liggjande i denne nettlesaren."
+  },
+  "color_picker": {
+    "hue": "Fargetone",
+    "saturation": "Metting",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarge",
@@ -6348,6 +6395,7 @@
     "suggestions_to": "Søk i e-post til {address}",
     "suggestions_remove_recent": "Fjern frå nylege søk",
     "has_words": "Har orda",
+    "message_body": "Meldingstekst",
     "size": "Storleik",
     "date_within": "Dato",
     "search_in": "Søk i",
@@ -10073,6 +10121,8 @@
       "availability_description": "Om brukarane får {kind, select, theme {dette temaet} other {dette programtillegget}}, og om dei kan slå det av.",
       "for_users": "For brukarar",
       "plugin_off": "Programtillegget er slått av for alle. Slå det først på øvst på denne sida.",
+      "held_back": "Halde tilbake",
+      "held_back_description": "Ingen har det no: dette programtillegget koplar til eksterne tenester, og «Ingen tredjepartstrafikk» er slått på (Brukarar > Tryggleik).",
       "theme_always_on": "Alltid på for alle",
       "theme_always_on_description": "Brukarane kan ikkje deaktivere det. Når du slår på dette, vert òg temaet aktivert.",
       "source": "Kjelde",

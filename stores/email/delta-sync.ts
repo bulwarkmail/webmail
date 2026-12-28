@@ -6,7 +6,7 @@ import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailSummary } from "@/lib/plugin-projection";
 import { threadKeyFor } from "@/lib/thread-utils";
-import { folderListFilter, withDraftChanges } from "@/stores/email/folder-list";
+import { folderListFilter, noteDraftChanges, withDraftChanges } from "@/stores/email/folder-list";
 import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
@@ -186,7 +186,9 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   // A reply saved, sent or thrown away elsewhere in the account: the rows'
   // "Draft" markers follow (#1798).
   const trashIds = new Set(mailboxes.filter((mb) => mb.role === 'trash').map((mb) => mb.id));
-  const draftThreads = withDraftChanges(get().draftThreads, [...arrived, ...updatedEmails], delta.destroyed, trashIds);
+  const seen = [...arrived, ...updatedEmails];
+  noteDraftChanges(get, effectiveClient, sync.accountId, seen, delta.destroyed, trashIds);
+  const draftThreads = withDraftChanges(get().draftThreads, seen, delta.destroyed, trashIds);
   if (draftThreads) set({ draftThreads });
   const updatedById = new Map(updatedEmails.map((e) => [e.id, e]));
   if (keywordOrderMoved(s, updatedEmails)) return false;

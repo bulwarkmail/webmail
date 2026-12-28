@@ -36,8 +36,6 @@ export function ContactsSettings() {
   const [showImport, setShowImport] = useState(false);
   const exporting = useContactExportBusy();
 
-  const individuals = contacts.filter(c => c.kind !== "group");
-
   const handleImport = useCallback(async (importedContacts: ContactCard[], addressBookId?: string, onNotImported?: (left: NotImported) => void) => {
     return importContacts(
       supportsSync && client ? client : null,
@@ -49,8 +47,8 @@ export function ContactsSettings() {
   const loadContactsBeforeImport = useCallback(() => useContactStore.getState().contactsBeforeImport(client), [client]);
 
   const handleExport = async () => {
-    if (individuals.length > 0 && await exportContacts(individuals)) {
-      toast.success(t("export.success", { count: individuals.length }));
+    if (contacts.length > 0 && await exportContacts(contacts)) {
+      toast.success(t("export.success", { count: contacts.length }));
     }
   };
 
@@ -131,7 +129,7 @@ export function ContactsSettings() {
           variant="outline"
           size="sm"
           onClick={handleExport}
-          disabled={individuals.length === 0 || exporting}
+          disabled={contacts.length === 0 || exporting}
           aria-busy={exporting}
         >
           {exporting

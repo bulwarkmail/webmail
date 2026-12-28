@@ -6,6 +6,7 @@ import type { InstalledTheme } from '@/lib/plugin-types';
 import { themeParts } from '@/lib/theme-layout';
 import { useThemeStore } from '@/stores/theme-store';
 import { ThemePreview } from './theme-preview';
+import { ThemeCustomTokens } from './theme-custom-tokens';
 import { useChooseTheme } from './use-choose-theme';
 import { Check, Lock, ChevronDown, ChevronUp } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -133,6 +134,8 @@ export function ThemesSettings() {
           {collapsed ? t('show_all', { count: cards.length }) : t('show_fewer')}
         </Button>
       )}
+
+      <ThemeCustomTokens isDark={isDark} />
     </>
   );
 

@@ -1269,6 +1269,7 @@
     "received_claim": "طبقه‌بندی فرستنده: {name}"
   },
   "email_composer": {
+    "signed_text_only": "در پاسخ فقط متن امضاشده نقل‌قول می‌شود.",
     "minimize": "کوچک کردن",
     "maximize": "تمام‌صفحه",
     "restore": "بازگردانی",
@@ -1875,7 +1876,36 @@
         "writing": "نوشتن",
         "keys": "میانبرهای صفحه کلید"
       },
-      "changes_much": "چیدمان پنجره، فهرست پیام‌ها و میانبرهای صفحه کلید را هم تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد."
+      "changes_much": "چیدمان پنجره، فهرست پیام‌ها و میانبرهای صفحه کلید را هم تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "برنامه‌ها",
@@ -3303,6 +3333,7 @@
       "title": "فیلترهای ایمیل",
       "description": "ایجاد قوانین برای مرتب‌سازی خودکار، برچسب‌گذاری و مدیریت ایمیل‌های ورودی",
       "add_rule": "افزودن قانون",
+      "account_hint": "قوانین فقط روی ایمیل‌هایی اجرا می‌شوند که به حساب انتخاب‌شده می‌رسند.",
       "no_rules": "قانون فیلتری نیست",
       "vacation_active": "پاسخ‌گوی خودکار فعال است",
       "vacation_active_description": "پاسخ خودکار برای پیام‌های ورودی فعال است",
@@ -3418,6 +3449,7 @@
         "validate": "اعتبارسنجی",
         "cancel": "انصراف",
         "save": "ذخیره",
+        "reply_off": "تا زمانی که این اسکریپت فعال است، پاسخ خودکار شما ارسال نمی‌شود.",
         "overwrite_title": "قوانین بصری جایگزین شوند؟",
         "overwrite_message": "این اسکریپت دیگر قوانینی را که در ویرایشگر بصری ساخته‌اید ندارد. ذخیرهٔ آن جایگزین آن‌ها می‌شود و قابل بازگشت نیست.",
         "show_current": "نمایش اسکریپت فعلی",
@@ -3428,6 +3460,11 @@
       "script_rule": "به‌صورت اسکریپت نوشته شده",
       "made_elsewhere": "در برنامه‌ای دیگر ساخته شده",
       "show_script": "نمایش اسکریپت",
+      "scripts_off": "هیچ اسکریپت فیلتری فعال نیست",
+      "scripts_off_where": "در تنظیمات > فیلترها یکی را انتخاب کنید.",
+      "scripts_off_pick": "اسکریپت فیلتر را انتخاب کنید",
+      "switch_on": "فعال کردن",
+      "reset_reply_off": "پاسخ خودکار شما نیز غیرفعال می‌شود.",
       "script_mode_title": "فیلترهای شما یک اسکریپت است",
       "managed_by_tooltip": "مدیریت شده توسط {source}. در آن برنامه ویرایش کنید یا از ویرایشگر خام Sieve استفاده کنید.",
       "server_rules": "قوانین سرور",
@@ -5050,6 +5087,8 @@
       "save_failed": "ذخیره گروه ناموفق بود",
       "created": "گروه ایجاد شد",
       "updated": "گروه به‌روزرسانی شد",
+      "deleted": "گروه حذف شد",
+      "exported": "خروجی گروه گرفته شد",
       "members_label": "اعضا",
       "search_members": "جستجوی مخاطبین برای افزودن...",
       "no_members": "عضوی در این گروه نیست",
@@ -5945,7 +5984,10 @@
     "updated": "{name} «{title}» را به‌روزرسانی کرد",
     "cancelled": "{name} «{title}» را لغو کرد",
     "untitled": "رویداد بدون عنوان",
-    "summary": "تغییرات در رویدادهایی که در آن‌ها شرکت دارید: {count}"
+    "summary": "تغییرات در رویدادهایی که در آن‌ها شرکت دارید: {count}",
+    "added": "{name} «{title}» را اضافه کرد",
+    "calendar_of": "تقویم: {owner}",
+    "shared_summary": "تغییرات در تقویم‌های به‌اشتراک‌گذاشته‌شده با شما: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} تا {end} انتخاب شد.",
@@ -5996,6 +6038,11 @@
     "read_failed": "خواندن پیام ممکن نشد. دوباره امتحان کنید.",
     "images_dropped": "{count, plural, one {یک تصویر بارگذاری نشد و کنار گذاشته شد.} other {# تصویر بارگذاری نشدند و کنار گذاشته شدند.}}",
     "too_large_to_sync": "این قالب بزرگ‌تر از ۸ KB است که سرور برای هر قالب نگه می‌دارد، پس فقط در این مرورگر می‌ماند."
+  },
+  "color_picker": {
+    "hue": "فام",
+    "saturation": "اشباع",
+    "brightness": "روشنایی"
   },
   "flag_colors": {
     "menu": "رنگ ستاره",
@@ -6344,6 +6391,7 @@
     "suggestions_to": "جستجوی ایمیل‌های به {address}",
     "suggestions_remove_recent": "حذف از جستجوهای اخیر",
     "has_words": "شامل کلمات",
+    "message_body": "متن پیام",
     "size": "اندازه",
     "date_within": "تاریخ",
     "search_in": "جستجو در",
@@ -10069,6 +10117,8 @@
       "availability_description": "اینکه آیا کاربران {kind, select, theme {این پوسته} other {این افزونه}} را دریافت می‌کنند و آیا می‌توانند آن را خاموش کنند.",
       "for_users": "برای کاربران",
       "plugin_off": "افزونه برای همه خاموش است. ابتدا آن را از بالای همین صفحه روشن کنید.",
+      "held_back": "متوقف‌شده",
+      "held_back_description": "اکنون هیچ کاربری آن را ندارد: این افزونه به سرویس‌های بیرونی وصل می‌شود و «بدون ترافیک شخص ثالث» روشن است (کاربران > امنیت).",
       "theme_always_on": "برای همه همیشه روشن",
       "theme_always_on_description": "کاربران نمی‌توانند آن را غیرفعال کنند. روشن کردن این گزینه پوسته را هم فعال می‌کند.",
       "source": "منبع",

@@ -1269,6 +1269,7 @@
     "received_claim": "Oznaka pošiljatelja: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odgovor navaja samo podpisano besedilo.",
     "minimize": "Pomanjšaj",
     "maximize": "Celozaslonski način",
     "restore": "Obnovi",
@@ -1885,7 +1886,36 @@
         "writing": "pisanje",
         "keys": "bližnjice na tipkovnici"
       },
-      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo."
+      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikacije",
@@ -3313,6 +3343,7 @@
       "title": "Filtri pošte",
       "description": "Ustvarite pravila za samodejno razvrščanje, označevanje in upravljanje dohodne pošte",
       "add_rule": "Novo pravilo",
+      "account_hint": "Pravila veljajo samo za pošto, ki prispe v izbrani račun.",
       "no_rules": "Ni pravil filtrov",
       "vacation_active": "Odsotnost je vklopljena",
       "vacation_active_description": "Samodejni odgovor je vklopljen za dohodna sporočila",
@@ -3428,6 +3459,7 @@
         "validate": "Preveri",
         "cancel": "Prekliči",
         "save": "Shrani",
+        "reply_off": "Dokler je ta skript aktiven, se samodejni odgovor ne pošilja.",
         "overwrite_title": "Zamenjam vaša vizualna pravila?",
         "overwrite_message": "Ta skripta ne vsebuje več pravil, ki ste jih ustvarili v vizualnem urejevalniku. Shranjevanje jih zamenja in tega ni mogoče razveljaviti.",
         "show_current": "Pokaži trenutni skript",
@@ -3438,6 +3470,11 @@
       "script_rule": "Napisano kot skript",
       "made_elsewhere": "Ustvarjeno v drugi aplikaciji",
       "show_script": "Pokaži skript",
+      "scripts_off": "Noben skript filtrov ni aktiven",
+      "scripts_off_where": "Izberite ga v Nastavitve > Filtri.",
+      "scripts_off_pick": "Izberite skript filtrov",
+      "switch_on": "Vklopi",
+      "reset_reply_off": "Izklopil se bo tudi samodejni odgovor.",
       "script_mode_title": "Vaši filtri so skript",
       "managed_by_tooltip": "Upravlja {source}. Uredite ga v tej aplikaciji ali uporabite urejevalnik skripte Sieve.",
       "server_rules": "Strežniška pravila",
@@ -5060,6 +5097,8 @@
       "save_failed": "Skupine ni bilo mogoče shraniti",
       "created": "Skupina je ustvarjena",
       "updated": "Skupina je posodobljena",
+      "deleted": "Skupina je izbrisana",
+      "exported": "Skupina je izvožena",
       "members_label": "Člani",
       "search_members": "Iščite stike za dodajanje...",
       "no_members": "V tej skupini ni članov",
@@ -5955,7 +5994,10 @@
     "updated": "{name} je posodobil(a) »{title}«",
     "cancelled": "{name} je odpovedal(a) »{title}«",
     "untitled": "Dogodek brez naslova",
-    "summary": "Spremembe dogodkov, v katerih sodelujete: {count}"
+    "summary": "Spremembe dogodkov, v katerih sodelujete: {count}",
+    "added": "{name} je dodal(a) »{title}«",
+    "calendar_of": "Koledar: {owner}",
+    "shared_summary": "Spremembe v koledarjih v skupni rabi z vami: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Izbrano od {start} do {end}.",
@@ -6006,6 +6048,11 @@
     "read_failed": "Sporočila ni bilo mogoče prebrati. Poskusite znova.",
     "images_dropped": "{count, plural, one {# slike ni bilo mogoče naložiti in je izpuščena.} two {# slik ni bilo mogoče naložiti in sta izpuščeni.} few {# slik ni bilo mogoče naložiti in so izpuščene.} other {# slik ni bilo mogoče naložiti in so izpuščene.}}",
     "too_large_to_sync": "Ta predloga je večja od 8 KB, kolikor strežnik hrani na predlogo, zato bo ostala samo v tem brskalniku."
+  },
+  "color_picker": {
+    "hue": "Odtenek",
+    "saturation": "Nasičenost",
+    "brightness": "Svetlost"
   },
   "flag_colors": {
     "menu": "Barva zvezdice",
@@ -6354,6 +6401,7 @@
     "suggestions_to": "Išči pošto za {address}",
     "suggestions_remove_recent": "Odstrani iz nedavnih iskanj",
     "has_words": "Vsebuje besede",
+    "message_body": "Besedilo sporočila",
     "size": "Velikost",
     "date_within": "Datum",
     "search_in": "Išči v",
@@ -10079,6 +10127,8 @@
       "availability_description": "Ali uporabniki dobijo {kind, select, theme {to temo} other {ta vtičnik}} in ali {kind, select, theme {jo} other {ga}} lahko izklopijo.",
       "for_users": "Za uporabnike",
       "plugin_off": "Vtičnik je izklopljen za vse. Najprej ga vklopite na vrhu te strani.",
+      "held_back": "Zadržan",
+      "held_back_description": "Trenutno ga nima nihče: ta vtičnik se povezuje z zunanjimi storitvami, vklopljena pa je možnost »Brez prometa tretjih oseb« (Uporabniki > Varnost).",
       "theme_always_on": "Vedno vklopljena za vse",
       "theme_always_on_description": "Uporabniki je ne morejo deaktivirati. Vklop te možnosti vklopi tudi temo.",
       "source": "Vir",

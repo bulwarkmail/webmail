@@ -1269,6 +1269,7 @@
     "received_claim": "Einstufung des Absenders: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Die Antwort zitiert nur den signierten Text.",
     "minimize": "Minimieren",
     "maximize": "Vollbild",
     "restore": "Wiederherstellen",
@@ -1879,7 +1880,36 @@
         "writing": "das Schreiben",
         "keys": "die Tastenkürzel"
       },
-      "changes_much": "Ordnet auch Fenster, Nachrichtenliste und Tastenkürzel neu an. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen."
+      "changes_much": "Ordnet auch Fenster, Nachrichtenliste und Tastenkürzel neu an. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen.",
+      "custom_tokens": {
+        "title": "Farben anpassen",
+        "description": "Einzelne Farbwerte für das aktive Theme überschreiben.",
+        "reset_all": "Alle zurücksetzen",
+        "reset_one": "Farbe zurücksetzen",
+        "reset_variant": "{mode}-Farben zurücksetzen",
+        "groups": {
+          "accent": "Akzent",
+          "surfaces": "Flächen",
+          "text": "Text",
+          "status": "Rahmen und Status"
+        },
+        "tokens": {
+          "primary": "Hauptakzent",
+          "selection": "Auswahl",
+          "unread": "Ungelesen-Markierung",
+          "background": "Hintergrund",
+          "sidebar": "Seitenleiste",
+          "card": "Karten und Menüs",
+          "foreground": "Haupttext",
+          "muted_foreground": "Sekundärtext",
+          "border": "Rahmen",
+          "input": "Feldrahmen",
+          "destructive": "Fehler",
+          "success": "Erfolg",
+          "warning": "Warnung",
+          "info": "Hinweis"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -3303,6 +3333,7 @@
       "title": "E-Mail-Filter",
       "description": "Erstellen Sie Regeln, um eingehende E-Mails automatisch zu sortieren, zu kennzeichnen und zu verwalten",
       "add_rule": "Regel hinzufügen",
+      "account_hint": "Regeln gelten nur für E-Mails, die im ausgewählten Konto eingehen.",
       "no_rules": "Keine Filterregeln",
       "vacation_active": "Abwesenheitsnotiz ist aktiv",
       "vacation_active_description": "Automatische Antwort ist für eingehende Nachrichten aktiviert",
@@ -3418,6 +3449,7 @@
         "validate": "Validieren",
         "cancel": "Abbrechen",
         "save": "Speichern",
+        "reply_off": "Solange dieses Skript aktiv ist, wird Ihre automatische Antwort nicht gesendet.",
         "overwrite_title": "Visuelle Regeln ersetzen?",
         "overwrite_message": "Dieses Skript enthält die im visuellen Editor erstellten Regeln nicht mehr. Wenn Sie es speichern, ersetzt es diese Regeln. Das lässt sich nicht rückgängig machen.",
         "show_current": "Aktuelles Skript anzeigen",
@@ -3428,6 +3460,11 @@
       "script_rule": "Als Skript geschrieben",
       "made_elsewhere": "In einer anderen App erstellt",
       "show_script": "Skript anzeigen",
+      "scripts_off": "Kein Filterskript ist aktiv",
+      "scripts_off_where": "Wählen Sie unter Einstellungen > Filter ein Skript aus.",
+      "scripts_off_pick": "Filterskript auswählen",
+      "switch_on": "Einschalten",
+      "reset_reply_off": "Dadurch wird auch Ihre automatische Antwort ausgeschaltet.",
       "script_mode_title": "Ihre Filter sind ein Skript",
       "managed_by_tooltip": "Verwaltet von {source}. Bearbeiten Sie sie in dieser App oder verwenden Sie den rohen Sieve-Editor.",
       "server_rules": "Serverregeln",
@@ -5055,6 +5092,8 @@
       "save_failed": "Gruppe konnte nicht gespeichert werden",
       "created": "Gruppe erstellt",
       "updated": "Gruppe aktualisiert",
+      "deleted": "Gruppe gelöscht",
+      "exported": "Gruppe exportiert",
       "members_label": "Mitglieder",
       "search_members": "Kontakte zum Hinzufügen suchen...",
       "no_members": "Keine Mitglieder in dieser Gruppe",
@@ -5994,6 +6033,7 @@
     "suggestions_to": "E-Mails an {address} suchen",
     "suggestions_remove_recent": "Aus den letzten Suchen entfernen",
     "has_words": "Enthält die Wörter",
+    "message_body": "Nachrichtentext",
     "size": "Größe",
     "date_within": "Datum",
     "search_in": "Suchen in",
@@ -6545,7 +6585,10 @@
     "updated": "{name} hat „{title}“ aktualisiert",
     "cancelled": "{name} hat „{title}“ abgesagt",
     "untitled": "Unbenannter Termin",
-    "summary": "Änderungen an Terminen, an denen Sie teilnehmen: {count}"
+    "summary": "Änderungen an Terminen, an denen Sie teilnehmen: {count}",
+    "added": "{name} hat „{title}“ hinzugefügt",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Änderungen in für Sie freigegebenen Kalendern: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} bis {end} ausgewählt.",
@@ -6596,6 +6639,11 @@
     "read_failed": "Die Nachricht konnte nicht gelesen werden. Versuchen Sie es erneut.",
     "images_dropped": "{count, plural, one {Ein Bild konnte nicht geladen werden und wurde weggelassen.} other {# Bilder konnten nicht geladen werden und wurden weggelassen.}}",
     "too_large_to_sync": "Diese Vorlage ist größer als die 8 KB, die der Server pro Vorlage speichert, und bleibt daher nur in diesem Browser."
+  },
+  "color_picker": {
+    "hue": "Farbton",
+    "saturation": "Sättigung",
+    "brightness": "Helligkeit"
   },
   "flag_colors": {
     "menu": "Sternfarbe",
@@ -10076,6 +10124,8 @@
       "availability_description": "Ob Benutzer {kind, select, theme {dieses Design} other {dieses Plugin}} erhalten und ob sie es ausschalten können.",
       "for_users": "Für Benutzer",
       "plugin_off": "Das Plugin ist für alle ausgeschaltet. Schalten Sie es zuerst oben auf dieser Seite ein.",
+      "held_back": "Zurückgehalten",
+      "held_back_description": "Niemand hat es derzeit: Dieses Plugin verbindet sich mit externen Diensten, und Verbindungen zu Drittanbietern sind abgeschaltet (Benutzer > Sicherheit).",
       "theme_always_on": "Für alle immer an",
       "theme_always_on_description": "Benutzer können es nicht deaktivieren. Wenn Sie dies einschalten, wird auch das Design eingeschaltet.",
       "source": "Herkunft",

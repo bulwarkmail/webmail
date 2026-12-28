@@ -42,6 +42,13 @@ describe('folder icons', () => {
   }
 
   describe('Sidebar folder icons (#1235)', () => {
+    it('shows the icon chosen in Settings', () => {
+      useSettingsStore.setState({ folderIcons: { trips: 'Heart' } });
+      render(<Sidebar mailboxes={[mailbox('inbox', 'Inbox', 'inbox'), mailbox('trips', 'Trips')]} selectedMailbox="inbox" />);
+      expect(iconOf('trips')).toContain('tabler-icon-heart');
+      useSettingsStore.setState({ folderIcons: {} });
+    });
+
     it('gives user folders that merely contain a system name the plain folder icon', () => {
       render(
         <Sidebar

@@ -1269,6 +1269,7 @@
     "received_claim": "Klasifikace odesílatele: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpověď cituje pouze podepsaný text.",
     "minimize": "Minimalizovat",
     "maximize": "Celá obrazovka",
     "restore": "Obnovit",
@@ -1878,7 +1879,36 @@
         "writing": "psaní",
         "keys": "klávesové zkratky"
       },
-      "changes_much": "Také nově uspořádá okno, seznam zpráv a klávesové zkratky. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv."
+      "changes_much": "Také nově uspořádá okno, seznam zpráv a klávesové zkratky. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikace",
@@ -3302,6 +3332,7 @@
       "title": "Filtry e-mailů",
       "description": "Vytvářejte pravidla pro automatické třídění, štítkování a správu příchozích e-mailů",
       "add_rule": "Přidat pravidlo",
+      "account_hint": "Pravidla se použijí jen na poštu, která přijde do vybraného účtu.",
       "no_rules": "Žádná pravidla filtrů",
       "vacation_active": "Automatická odpověď je aktivní",
       "vacation_active_description": "Automatická odpověď je zapnuta pro příchozí zprávy",
@@ -3417,6 +3448,7 @@
         "validate": "Ověřit",
         "cancel": "Zrušit",
         "save": "Uložit",
+        "reply_off": "Dokud je tento skript aktivní, automatická odpověď se neodesílá.",
         "overwrite_title": "Nahradit vizuální pravidla?",
         "overwrite_message": "Tento skript neobsahuje pravidla, která jste vytvořili ve vizuálním editoru. Uložením je nahradíte a nelze to vrátit zpět.",
         "show_current": "Zobrazit aktuální skript",
@@ -3427,6 +3459,11 @@
       "script_rule": "Napsáno jako skript",
       "made_elsewhere": "Vytvořeno v jiné aplikaci",
       "show_script": "Zobrazit skript",
+      "scripts_off": "Žádný skript filtrů není aktivní",
+      "scripts_off_where": "Vyberte ho v Nastavení > Filtry.",
+      "scripts_off_pick": "Vyberte skript filtrů",
+      "switch_on": "Zapnout",
+      "reset_reply_off": "Vypne se i automatická odpověď.",
       "script_mode_title": "Vaše filtry jsou skript",
       "managed_by_tooltip": "Spravováno aplikací {source}. Úpravy provádějte v příslušné aplikaci nebo použijte editor zdrojového kódu Sieve.",
       "server_rules": "Pravidla serveru",
@@ -5054,6 +5091,8 @@
       "save_failed": "Uložení skupiny selhalo",
       "created": "Skupina byla vytvořena",
       "updated": "Skupina byla aktualizována",
+      "deleted": "Skupina byla odstraněna",
+      "exported": "Skupina byla exportována",
       "members_label": "Členové",
       "search_members": "Hledat kontakty k přidání...",
       "no_members": "Tato skupina nemá žádné členy",
@@ -5993,6 +6032,7 @@
     "suggestions_to": "Hledat e-maily pro {address}",
     "suggestions_remove_recent": "Odebrat z nedávných hledání",
     "has_words": "Obsahuje slova",
+    "message_body": "Text zprávy",
     "size": "Velikost",
     "date_within": "Datum",
     "search_in": "Hledat v",
@@ -6544,7 +6584,10 @@
     "updated": "{name} aktualizoval(a) „{title}“",
     "cancelled": "{name} zrušil(a) „{title}“",
     "untitled": "Událost bez názvu",
-    "summary": "Změny událostí, kterých se účastníte: {count}"
+    "summary": "Změny událostí, kterých se účastníte: {count}",
+    "added": "{name} přidal(a) „{title}“",
+    "calendar_of": "Kalendář: {owner}",
+    "shared_summary": "Změny v kalendářích, které s vámi někdo sdílí: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Vybráno {start} až {end}.",
@@ -6595,6 +6638,11 @@
     "read_failed": "Zprávu se nepodařilo přečíst. Zkuste to znovu.",
     "images_dropped": "{count, plural, one {Jeden obrázek se nepodařilo načíst a byl vynechán.} few {# obrázky se nepodařilo načíst a byly vynechány.} other {# obrázků se nepodařilo načíst a byly vynechány.}}",
     "too_large_to_sync": "Tato šablona je větší než 8 KB, které server ukládá na jednu šablonu, takže zůstane jen v tomto prohlížeči."
+  },
+  "color_picker": {
+    "hue": "Odstín",
+    "saturation": "Sytost",
+    "brightness": "Jas"
   },
   "flag_colors": {
     "menu": "Barva hvězdičky",
@@ -10075,6 +10123,8 @@
       "availability_description": "Zda uživatelé dostanou {kind, select, theme {tento motiv} other {tento plugin}} a zda ho mohou vypnout.",
       "for_users": "Pro uživatele",
       "plugin_off": "Plugin je pro všechny vypnutý. Nejprve ho zapněte nahoře na této stránce.",
+      "held_back": "Pozastaveno",
+      "held_back_description": "Nikdo ho teď nemá: tento plugin se připojuje k externím službám a je zapnutá možnost „Žádný provoz třetích stran“ (Uživatelé > Zabezpečení).",
       "theme_always_on": "Vždy zapnuto pro všechny",
       "theme_always_on_description": "Uživatelé ho nemohou deaktivovat. Zapnutím této volby se zapne i motiv.",
       "source": "Zdroj",

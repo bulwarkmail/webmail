@@ -1269,6 +1269,7 @@
     "received_claim": "Sender''s label: {name}"
   },
   "email_composer": {
+    "signed_text_only": "This reply quotes only the signed text.",
     "minimize": "Minimize",
     "maximize": "Full screen",
     "restore": "Restore",
@@ -1883,7 +1884,36 @@
         "writing": "writing",
         "keys": "the keyboard shortcuts"
       },
-      "changes_much": "Also rearranges the window, the message list and the keyboard shortcuts. Your own settings return when you pick another theme."
+      "changes_much": "Also rearranges the window, the message list and the keyboard shortcuts. Your own settings return when you pick another theme.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -3311,6 +3341,7 @@
       "title": "Email filters",
       "description": "Create rules to automatically sort, label, and manage incoming emails",
       "add_rule": "New rule",
+      "account_hint": "Rules only run on mail that arrives in the selected account.",
       "no_rules": "No filter rules",
       "vacation_active": "Out of office is on",
       "vacation_active_description": "Auto-reply is enabled for incoming messages",
@@ -3426,6 +3457,7 @@
         "validate": "Validate",
         "cancel": "Cancel",
         "save": "Save",
+        "reply_off": "Your automatic reply will stop while this script is active.",
         "overwrite_title": "Replace your visual rules?",
         "overwrite_message": "This script no longer holds the rules you made in the visual builder. Saving it replaces them, and this can't be undone.",
         "show_current": "Show the current script",
@@ -3436,6 +3468,11 @@
       "script_rule": "Written as a script",
       "made_elsewhere": "Made in another app",
       "show_script": "Show script",
+      "scripts_off": "No filter script is active",
+      "scripts_off_where": "Choose one in Settings > Filters.",
+      "scripts_off_pick": "Choose a filter script",
+      "switch_on": "Switch on",
+      "reset_reply_off": "This also turns off your automatic reply.",
       "script_mode_title": "Your filters are a script",
       "managed_by_tooltip": "Managed by {source}. Edit it in that app, or use the raw Sieve editor.",
       "server_rules": "Server rules",
@@ -5058,6 +5095,8 @@
       "save_failed": "Couldn't save the group",
       "created": "Group created",
       "updated": "Group updated",
+      "deleted": "Group deleted",
+      "exported": "Group exported",
       "members_label": "Members",
       "search_members": "Search contacts to add...",
       "no_members": "No members in this group",
@@ -5953,7 +5992,10 @@
     "updated": "{name} updated \"{title}\"",
     "cancelled": "{name} cancelled \"{title}\"",
     "untitled": "Untitled event",
-    "summary": "Changes to events you take part in: {count}"
+    "summary": "Changes to events you take part in: {count}",
+    "added": "{name} added \"{title}\"",
+    "calendar_of": "Calendar: {owner}",
+    "shared_summary": "Changes in calendars shared with you: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} to {end} selected.",
@@ -6004,6 +6046,11 @@
     "read_failed": "Couldn't read the message. Try again.",
     "images_dropped": "{count, plural, one {One image couldn't be loaded and was left out.} other {# images couldn't be loaded and were left out.}}",
     "too_large_to_sync": "This template is larger than the 8 KB the server keeps per template, so it will stay in this browser only."
+  },
+  "color_picker": {
+    "hue": "Hue",
+    "saturation": "Saturation",
+    "brightness": "Brightness"
   },
   "flag_colors": {
     "menu": "Star color",
@@ -6352,6 +6399,7 @@
     "suggestions_to": "Search mail to {address}",
     "suggestions_remove_recent": "Remove from recent searches",
     "has_words": "Has the words",
+    "message_body": "Message body",
     "size": "Size",
     "date_within": "Date",
     "search_in": "Search in",
@@ -10077,6 +10125,8 @@
       "availability_description": "Whether users get this {kind, select, theme {theme} other {plugin}} and whether they can turn it off.",
       "for_users": "For users",
       "plugin_off": "The plugin is off for everyone. Turn it on at the top of this page first.",
+      "held_back": "Held back",
+      "held_back_description": "No user has it now: this plugin connects to outside services, and \"No third-party traffic\" is on (Users > Security).",
       "theme_always_on": "Always on for everyone",
       "theme_always_on_description": "Users can't deactivate it. Turning this on also enables the theme.",
       "source": "Source",

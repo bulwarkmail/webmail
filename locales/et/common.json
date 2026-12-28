@@ -1269,6 +1269,7 @@
     "received_claim": "Saatja klassifikatsioon: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Vastuses tsiteeritakse ainult allkirjastatud teksti.",
     "minimize": "Minimeeri",
     "maximize": "Täisekraan",
     "restore": "Taasta",
@@ -1878,7 +1879,36 @@
         "writing": "kirjutamist",
         "keys": "kiirklahve"
       },
-      "changes_much": "Korraldab ümber ka akna, kirjade loendi ja kiirklahvid. Sinu enda seaded tulevad tagasi, kui valid teise teema."
+      "changes_much": "Korraldab ümber ka akna, kirjade loendi ja kiirklahvid. Sinu enda seaded tulevad tagasi, kui valid teise teema.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Rakendused",
@@ -3306,6 +3336,7 @@
       "title": "E-posti filtrid",
       "description": "Loo reegleid sisenevate kirjade automaatseks sortimiseks, sildistamiseks ja haldamiseks",
       "add_rule": "Lisa reegel",
+      "account_hint": "Reeglid kehtivad ainult valitud kontole saabuvatele kirjadele.",
       "no_rules": "Filtrireegleid pole",
       "vacation_active": "Äraolekuteade on aktiivne",
       "vacation_active_description": "Automaatvastus on sisenevatele sõnumitele lubatud",
@@ -3421,6 +3452,7 @@
         "validate": "Valideeri",
         "cancel": "Tühista",
         "save": "Salvesta",
+        "reply_off": "Selle skripti töötamise ajal automaatvastust ei saadeta.",
         "overwrite_title": "Kas asendada visuaalsed reeglid?",
         "overwrite_message": "See skript ei sisalda enam visuaalses redaktoris loodud reegleid. Salvestamine asendab need ja seda ei saa tagasi võtta.",
         "show_current": "Näita praegust skripti",
@@ -3431,6 +3463,11 @@
       "script_rule": "Kirjutatud skriptina",
       "made_elsewhere": "Tehtud teises rakenduses",
       "show_script": "Näita skripti",
+      "scripts_off": "Ükski filtriskript pole aktiivne",
+      "scripts_off_where": "Vali skript jaotises Seaded > Filtrid.",
+      "scripts_off_pick": "Vali filtriskript",
+      "switch_on": "Lülita sisse",
+      "reset_reply_off": "See lülitab välja ka automaatvastuse.",
       "script_mode_title": "Sinu filtrid on skript",
       "managed_by_tooltip": "Hallatud {source} poolt. Muuda seda vastavas rakenduses või kasuta Sieve lähtekoodi redaktorit.",
       "server_rules": "Serveri reeglid",
@@ -5053,6 +5090,8 @@
       "save_failed": "Grupi salvestamine ebaõnnestus",
       "created": "Grupp loodud",
       "updated": "Grupp uuendatud",
+      "deleted": "Grupp kustutatud",
+      "exported": "Grupp eksporditud",
       "members_label": "Liikmed",
       "search_members": "Otsi lisatavaid kontakte...",
       "no_members": "Selles grupis pole liikmeid",
@@ -5948,7 +5987,10 @@
     "updated": "{name} uuendas sündmust \"{title}\"",
     "cancelled": "{name} tühistas sündmuse \"{title}\"",
     "untitled": "Nimetu sündmus",
-    "summary": "Muudatused sündmustes, milles osaled: {count}"
+    "summary": "Muudatused sündmustes, milles osaled: {count}",
+    "added": "{name} lisas sündmuse \"{title}\"",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Muudatused sinuga jagatud kalendrites: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Valitud {start} kuni {end}.",
@@ -5999,6 +6041,11 @@
     "read_failed": "Kirja ei õnnestunud lugeda. Proovige uuesti.",
     "images_dropped": "{count, plural, one {Üht pilti ei õnnestunud laadida ja see jäeti välja.} other {# pilti ei õnnestunud laadida ja need jäeti välja.}}",
     "too_large_to_sync": "See mall on suurem kui 8 KB, mida server ühe malli kohta hoiab, seega jääb see ainult sellesse brauserisse."
+  },
+  "color_picker": {
+    "hue": "Värvitoon",
+    "saturation": "Küllastus",
+    "brightness": "Heledus"
   },
   "flag_colors": {
     "menu": "Tähe värv",
@@ -6347,6 +6394,7 @@
     "suggestions_to": "Otsi e-kirju saajale {address}",
     "suggestions_remove_recent": "Eemalda hiljutistest otsingutest",
     "has_words": "Sisaldab sõnu",
+    "message_body": "Kirja sisu",
     "size": "Suurus",
     "date_within": "Kuupäev",
     "search_in": "Otsi kaustast",
@@ -10072,6 +10120,8 @@
       "availability_description": "Kas kasutajad saavad {kind, select, theme {selle teema} other {selle pistikprogrammi}} ja kas nad saavad selle välja lülitada.",
       "for_users": "Kasutajatele",
       "plugin_off": "Pistikprogramm on kõigi jaoks välja lülitatud. Lülita see esmalt selle lehe ülaosas sisse.",
+      "held_back": "Kinni peetud",
+      "held_back_description": "Praegu pole seda kellelgi: see pistikprogramm ühendub väliste teenustega ja „Ilma kolmandate osapoolte liikluseta“ on sees (Kasutajad > Turvalisus).",
       "theme_always_on": "Kõigile alati sees",
       "theme_always_on_description": "Kasutajad ei saa seda välja lülitada. Selle sisselülitamine lubab ka teema.",
       "source": "Allikas",

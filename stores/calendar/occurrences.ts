@@ -289,9 +289,10 @@ export async function updateBrowserOccurrence(
   target: MutationTarget,
   updates: Partial<CalendarEvent>,
   sendSchedulingMessages: boolean | undefined,
+  asOrganizer?: boolean,
 ): Promise<void> {
   const occurrence = target.storeEvent!;
-  const patch = buildFallbackOverridePatch(occurrence, withNewOverrideDetails(occurrence, updates, { seriesKeys: true }));
+  const patch = buildFallbackOverridePatch(occurrence, withNewOverrideDetails(occurrence, updates, { seriesKeys: true, asOrganizer }));
   if (!patch) throw new Error('Cannot resolve the occurrence to override');
   await updateBaseEvent(client, target.realId, patch, sendSchedulingMessages, target.targetAccountId);
 }

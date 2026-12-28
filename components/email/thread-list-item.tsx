@@ -182,6 +182,7 @@ function UnreadDot({ besideAvatar }: { besideAvatar: boolean }) {
   const t = useRowTranslators()!.viewer;
   return (
     <div
+      data-row-part="unread"
       className={cn('absolute -translate-y-1/2', besideAvatar ? '-start-2.5 top-1/2' : 'start-0.5')}
       style={besideAvatar ? undefined : { top: 'calc(var(--density-item-py) + 0.625rem)' }}
     >
@@ -476,6 +477,7 @@ function useShowSourceFolder(sourceFolder: string | undefined): boolean {
 function ThreadCountPill({ count, hasUnread, title }: { count: number; hasUnread: boolean; title: string }) {
   return (
     <span
+      data-row-part="replies"
       className={cn(
         TAG_LOZENGE_CLASS,
         "gap-0.5",
@@ -552,8 +554,8 @@ interface SingleEmailItemProps {
 }
 
 /** The red "Draft" of a row whose conversation has a reply saved as a draft (#1798). */
-function DraftMarker({ label }: { label: string }) {
-  return <span className="shrink-0 text-sm font-medium text-[color-mix(in_oklab,var(--color-destructive)_80%,var(--color-foreground))]" data-testid="row-reply-draft">{label}</span>;
+function DraftMarker({ label, className }: { label: string; className?: string }) {
+  return <span className={cn("shrink-0 text-sm font-medium text-[color-mix(in_oklab,var(--color-destructive)_80%,var(--color-foreground))]", className)} data-testid="row-reply-draft">{label}</span>;
 }
 
 const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
@@ -817,6 +819,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         data-unread={isUnread ? 'true' : 'false'}
         data-starred={email.keywords?.$flagged ? 'true' : 'false'}
         data-mv-mobile-row={mvMobileRow ? "" : undefined}
+        data-row-tinted={resolvedRowTint ? "" : undefined}
         data-mv-row={mvRow && !resolvedRowTint ? "" : undefined}
         data-checked={isChecked ? "" : undefined}
         {...rowA11yProps({
@@ -917,7 +920,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                       <span className="sr-only">{accountDescription}</span>
                     </span>
                   )}
-                  <span dir="auto" className={cn(
+                  <span data-row-part="sender" dir="auto" className={cn(
                     'w-32 min-w-0 shrink truncate text-sm lg:w-40',
                     isUnread ? (mvRow ? 'font-bold text-foreground' : 'font-semibold text-foreground') : 'font-medium text-foreground/80'
                   )}>
@@ -932,8 +935,8 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                         ))}
                       </span>
                     )}
-                    {hasReplyDraft && <DraftMarker label={tStatus('draft')} />}
-                    <span dir="auto" className={cn(
+                    {hasReplyDraft && <DraftMarker label={tStatus('draft')} className={mvRow ? "me-2" : undefined} />}
+                    <span data-row-part="subject" dir="auto" className={cn(
                       'min-w-0 truncate',
                       isUnread ? (mvRow ? 'font-bold text-foreground' : 'font-semibold text-foreground') : 'text-foreground/90'
                     )}>
@@ -942,7 +945,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     <PluginRowBadges key={emailKeyFor(email)} email={email} className={mvRow ? "ms-2" : undefined} />
                     <TeamRowBadges email={email} />
                     {(previewSnippet || inlinePreview) && (
-                      <span dir="auto" className="min-w-0 flex-1 shrink-[9999] truncate text-muted-foreground">
+                      <span data-row-part="preview" dir="auto" className="min-w-0 flex-1 shrink-[9999] truncate text-muted-foreground">
                         {/* Gmail runs the snippet on from the subject after a dash. */}
                         {mvRow && '\u00a0-\u00a0'}
                         {previewSnippet ? <> <SearchSnippetText snippet={previewSnippet} /></> : (mvRow ? trimmedPreview : inlinePreview)}
@@ -967,7 +970,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                       <span className="truncate">{scheduledSendLabel}</span>
                     </span>
                   ) : (
-                    <span className={cn(
+                    <span data-row-part="date" className={cn(
                       'text-xs tabular-nums',
                       isUnread ? (mvRow ? 'text-foreground font-bold' : 'text-foreground font-semibold') : 'text-muted-foreground'
                     )}>
@@ -993,7 +996,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                         <span className="sr-only">{accountDescription}</span>
                       </span>
                     )}
-                    <span dir="auto" className={cn(
+                    <span data-row-part="sender" dir="auto" className={cn(
                       "flex-1 min-w-0 truncate text-sm",
                       isUnread
                         ? "font-bold text-foreground"
@@ -1038,7 +1041,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                         <span className="truncate">{scheduledSendLabel}</span>
                       </span>
                     ) : (
-                      <span className={cn(
+                      <span data-row-part="date" className={cn(
                         "text-xs tabular-nums",
                         isUnread
                           ? "text-foreground font-semibold"
@@ -1066,7 +1069,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                       </span>
                   )}
                   {hasReplyDraft && <DraftMarker label={tStatus('draft')} />}
-                  <span dir="auto" className={cn(
+                  <span data-row-part="subject" dir="auto" className={cn(
                     "flex-1 min-w-0 truncate text-sm",
                     isUnread
                       ? "font-semibold text-foreground"
@@ -1080,7 +1083,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
 
                 {showPreview && density !== 'extra-compact' && density !== 'compact' && (
                   <div className={cn("flex min-w-0 items-center gap-1", !mvMobileRow && "contents")}>
-                    <p data-row-line="" dir="auto" className={cn(
+                    <p data-row-line="" data-row-part="preview" dir="auto" className={cn(
                       "text-sm leading-relaxed text-muted-foreground",
                       mvMobileRow ? "line-clamp-1 min-w-0 flex-1" : density === 'comfortable' ? "line-clamp-2" : "line-clamp-1",
                     )}>
@@ -1517,6 +1520,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           data-thread-keys={thread.emails.map((e) => emailKeyFor(e)).join(' ')}
           data-unread={hasUnread ? 'true' : 'false'}
           data-mv-mobile-row={mvMobileRow ? "" : undefined}
+          data-row-tinted={rowTint ? "" : undefined}
           data-mv-row={mvRow && !rowTint ? "" : undefined}
           data-checked={isChecked ? "" : undefined}
           className={cn(
@@ -1635,7 +1639,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     {mvRow ? (
                       // Gmail puts the message count after the names, in grey.
                       <span data-mv-names="" className="flex w-32 min-w-0 shrink items-baseline gap-1 text-sm lg:w-40">
-                        <span dir="auto" className={cn('flex-1 min-w-0 truncate', hasUnread ? 'font-bold text-foreground' : 'font-medium text-foreground/80')}>
+                        <span data-row-part="sender" dir="auto" className={cn('flex-1 min-w-0 truncate', hasUnread ? 'font-bold text-foreground' : 'font-medium text-foreground/80')}>
                           {displayNames.join(', ')}
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground" title={t('messages_tooltip', { count: emailCount })}>
@@ -1643,7 +1647,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         </span>
                       </span>
                     ) : (
-                    <span dir="auto" className={cn(
+                    <span data-row-part="sender" dir="auto" className={cn(
                       // Matches SingleEmailItem: the sender column sets where
                       // every row's tags and subject begin, so the two have to
                       // agree or thread rows sit 1rem further right.
@@ -1662,8 +1666,8 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                           ))}
                         </span>
                       )}
-                      {hasReplyDraft && <DraftMarker label={tStatus('draft')} />}
-                      <span dir="auto" className={cn(
+                      {hasReplyDraft && <DraftMarker label={tStatus('draft')} className={mvRow ? "me-2" : undefined} />}
+                      <span data-row-part="subject" dir="auto" className={cn(
                         'min-w-0 truncate',
                         hasUnread ? (mvRow ? 'font-bold text-foreground' : 'font-semibold text-foreground') : 'text-foreground/90'
                       )}>
@@ -1672,7 +1676,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       <PluginRowBadges email={latestEmail} className={mvRow ? "ms-2" : undefined} />
                       <TeamRowBadges email={latestEmail} />
                       {(previewSnippet || inlinePreview) && (
-                        <span dir="auto" className="min-w-0 flex-1 shrink-[9999] truncate text-muted-foreground">
+                        <span data-row-part="preview" dir="auto" className="min-w-0 flex-1 shrink-[9999] truncate text-muted-foreground">
                           {mvRow && '\u00a0-\u00a0'}
                           {previewSnippet ? <> <SearchSnippetText snippet={previewSnippet} /></> : (mvRow ? trimmedPreview : inlinePreview)}
                         </span>
@@ -1704,7 +1708,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         <span className="truncate">{scheduledSendLabel}</span>
                       </span>
                     ) : (
-                      <span className={cn(
+                      <span data-row-part="date" className={cn(
                         'text-xs tabular-nums',
                         hasUnread ? (mvRow ? 'text-foreground font-bold' : 'text-foreground font-semibold') : 'text-muted-foreground'
                       )}>
@@ -1735,7 +1739,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                           <span className="sr-only">{threadAccountDescription}</span>
                         </span>
                       )}
-                      <span dir="auto" className={cn(
+                      <span data-row-part="sender" dir="auto" className={cn(
                         "flex-1 min-w-0 truncate text-sm",
                         hasUnread
                           ? "font-bold text-foreground"
@@ -1786,7 +1790,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                           <span className="truncate">{scheduledSendLabel}</span>
                         </span>
                       ) : (
-                        <span className={cn(
+                        <span data-row-part="date" className={cn(
                           "text-xs tabular-nums",
                           hasUnread
                             ? "text-foreground font-semibold"
@@ -1814,7 +1818,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         </span>
                     )}
                     {hasReplyDraft && <DraftMarker label={tStatus('draft')} />}
-                    <span dir="auto" className={cn(
+                    <span data-row-part="subject" dir="auto" className={cn(
                       "flex-1 min-w-0 truncate text-sm",
                       hasUnread
                         ? "font-semibold text-foreground"
@@ -1828,7 +1832,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
 
                   {showPreview && density !== 'extra-compact' && density !== 'compact' && (
                     <div className={cn("flex min-w-0 items-center gap-1", !mvMobileRow && "contents")}>
-                      <p data-row-line="" dir="auto" className={cn(
+                      <p data-row-line="" data-row-part="preview" dir="auto" className={cn(
                         "text-sm leading-relaxed text-muted-foreground",
                         mvMobileRow ? "line-clamp-1 min-w-0 flex-1" : density === 'comfortable' ? "line-clamp-2" : "line-clamp-1",
                       )}>

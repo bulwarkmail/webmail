@@ -333,11 +333,10 @@ export function resolveMailboxMutationContext(
   };
 }
 
-export function resolveMailboxAccountTarget(
-  get: StoreGet, passedClient: IJMAPClient,
+export function resolveOwnerAccountTarget(
+  client: IJMAPClient,
   ownerAccountId?: string,
 ): { client: IJMAPClient; accountId: string | undefined } {
-  const client = resolveActionClient(get, passedClient);
   if (!ownerAccountId || client.getAccountId() === ownerAccountId) {
     return { client, accountId: undefined };
   }
@@ -356,6 +355,13 @@ export function resolveMailboxAccountTarget(
 
   // The usual delegated/group case: reach the owner through the active client.
   return { client, accountId: ownerAccountId };
+}
+
+export function resolveMailboxAccountTarget(
+  get: StoreGet, passedClient: IJMAPClient,
+  ownerAccountId?: string,
+): { client: IJMAPClient; accountId: string | undefined } {
+  return resolveOwnerAccountTarget(resolveActionClient(get, passedClient), ownerAccountId);
 }
 
 /**

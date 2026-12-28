@@ -760,6 +760,33 @@ describe('draft save timing', () => {
     return draftClient();
   }
 
+  it('saves the full typing burst in a new tab before a quick reload', async () => {
+    const save = unsignedDraft();
+    render(<EmailComposer onOpenDraft={vi.fn()} />);
+    change('F');
+    await tick(50);
+    change('Fresh');
+    await tick(50);
+    change('Fresh test reply');
+    await tick(500);
+    expect(save.mock.calls.at(-1)?.[1]).toBe('Fresh test reply');
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a new compose tab a draft to reopen before the normal debounce', async () => {
+    const save = unsignedDraft();
+    const onOpenDraft = vi.fn();
+    render(<EmailComposer onOpenDraft={onOpenDraft} />);
+    change('First words');
+    await tick(300);
+    expect(onOpenDraft).toHaveBeenCalledWith(expect.objectContaining({ draftId: 'draft-new' }));
+    change('More words');
+    await tick(100);
+    expect(save).toHaveBeenCalledTimes(1);
+    await tick(300);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
   it('saves the identity picked during debounce and tells the plugin and next host the same identity', async () => {
     const save = unsignedDraft();
     const onSaveState = vi.fn();

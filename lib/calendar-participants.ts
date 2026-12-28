@@ -420,9 +420,17 @@ export function isForeignPublication(event: Partial<CalendarEvent>, userEmails: 
 }
 
 /**
+ * Some invitations list attendees but name no organizer. Writing those
+ * attendees back can make the current user the organizer.
+ */
+export function hasGuestsWithoutOrganizer(event: CalendarEvent): boolean {
+  return Object.keys(event.participants ?? {}).length > 0 && !eventOrganizer(event);
+}
+
+/**
  * Whether the user writes `event` as its organizer: they organize it under
- * any of `userEmails`, or would on saving it with attendees (an event that
- * names no organizer gets the user, participantFieldsToSave), or the event
+ * any of `userEmails`, or would on inviting guests to an event with no
+ * organizer (participantFieldsToSave), or the event
  * is its organizer's own copy in someone else's account the user writes to -
  * a calendar shared with them, a group's. Stalwart schedules a change from
  * the addresses of the account the event is in, and `isOrigin` is its word
@@ -453,7 +461,7 @@ export function movedEventUpdates<T extends Partial<CalendarEvent>>(
   updates: T,
   userEmails: string[],
 ): { updates: T & Partial<Pick<CalendarEvent, 'participants'>>; sendSchedulingMessages: true | undefined } {
-  if (!event?.participants || Object.keys(event.participants).length === 0 || !userOrganizes(event, userEmails)) {
+  if (!event?.participants || Object.keys(event.participants).length === 0 || !eventOrganizer(event) || !userOrganizes(event, userEmails)) {
     return { updates, sendSchedulingMessages: undefined };
   }
   const participants = participantsAskedAgain(event, userEmails);

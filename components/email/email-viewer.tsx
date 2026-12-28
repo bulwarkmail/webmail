@@ -209,6 +209,10 @@ const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
   'copy_conversation_link', 'create_event', 'open_window', 'export',
 ];
 
+// A draft found after typing started and the text in the box are separate.
+// Keep the latter only for this signed-in client and this message.
+const interruptedReplies = new WeakMap<object, Map<string, string>>();
+
 export interface EmailViewerProps {
   email: Email | null;
   /** Captured message routing supplied by the standard mail UI. */
@@ -719,9 +723,14 @@ export function EmailViewer({
     () => resolveSharedMailboxEmail(mailboxes, { selectedMailbox, ownerAccountId: blobSource?.accountId, email }),
     [mailboxes, selectedMailbox, blobSource?.accountId, email],
   );
-  const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply, onSaveQuickReplyDraft, onHandOverQuickReply, onOpenQuickReplyDraft });
+  const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply,
+    // A reply found after typing started belongs to the full editor. Never
+    // replace it with the box's text or save another draft alongside it.
+    onSaveQuickReplyDraft: replyDraft ? async () => undefined : onSaveQuickReplyDraft,
+    onHandOverQuickReply: replyDraft ? undefined : onHandOverQuickReply, onOpenQuickReplyDraft,
+  });
   const {
-    setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, boxRef: quickReplyBoxRef,
+    boxRef: quickReplyBoxRef,
   } = quickReply;
   // 'allow' = always, 'block' = never, 'ask' = the user decides per message.
   // By the message and not by the reader, which stays mounted from one to the
@@ -955,18 +964,6 @@ export function EmailViewer({
   useEffect(() => {
     setExternalLoadedFor(null);
   }, [quickReply.key, externalContentPolicy, setExternalLoadedFor]);
-
-  // The quick reply box belongs to the open message as it was when it
-  // opened (useQuickReply's key), not to its bare id: the same id in another
-  // account of the login (a shared mailbox, the unified inbox) is another
-  // message, and text typed under one must not be sendable under the other.
-  // A search or another folder browsed under the open message changes
-  // nothing. An Undo or a send that ends later puts its text back through
-  // the box itself (lib/quick-reply-boxes.ts).
-  useEffect(() => {
-    setQuickReplyText("");
-    setIsQuickReplyFocused(false);
-  }, [quickReply.key, setQuickReplyText, setIsQuickReplyFocused]);
 
   const { urls: cidBlobUrls, parts: cidBlobParts } = useCidBlobUrls(blobClient, blobAccountId, email?.id, email?.attachments, pluginRenderedAttachments);
 
@@ -1290,8 +1287,31 @@ export function EmailViewer({
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [replyComposerOpen, email?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per reply opened
 
-  // Mountain View on a computer shows it above Reply, until it opens in place (#1937).
-  const showReplyDraft = !!email && !!replyDraft && !mvMobileViewer && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
+  // If a draft arrived while typing, keep the box in place until the user
+  // finishes. On navigation keep that separate text with this message.
+  const [localReader] = useState(() => ({}));
+  const replyClient = messageSource?.client ?? localReader;
+  const { key: boxKey, setText: restoreText } = quickReply;
+  useEffect(() => {
+    const held = interruptedReplies.get(replyClient);
+    const text = held?.get(boxKey);
+    if (text) {
+      held?.delete(boxKey);
+      restoreText(text);
+    }
+  }, [replyClient, boxKey, restoreText]);
+  useEffect(() => {
+    if (!replyDraft || !quickReply.text.trim() || quickReply.sending) {
+      interruptedReplies.get(replyClient)?.delete(boxKey);
+      return;
+    }
+    const held = interruptedReplies.get(replyClient) ?? new Map<string, string>();
+    held.set(boxKey, quickReply.text);
+    interruptedReplies.set(replyClient, held);
+  }, [replyClient, replyDraft, boxKey, quickReply.text, quickReply.sending]);
+
+  // Mountain View shows it above Reply, until it opens in place (#1937).
+  const showReplyDraft = !!email && !!replyDraft && !quickReply.started && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
   // Where the quick reply box will be once the body is in. The box is drawn
   // from the start, its reply row hidden until the body is ready, so neither
   // it nor the team note line docked in it moves when the body arrives.
@@ -1948,7 +1968,7 @@ export function EmailViewer({
       {/* Email Content Area. Mountain View reads the conversation on one plain
           sheet, so the reply buttons under the message sit on the page colour
           rather than on a tinted strip. */}
-      <div ref={readerScrollRef} data-reader-scroll={sourceFills ? undefined : ""} className={cn("flex-1 overflow-auto overscroll-contain", mvViewer || mvMobileViewer ? "bg-background" : "bg-muted/30", isMobile && !mvMobileViewer && "pb-[calc(3.25rem+env(safe-area-inset-bottom)/2)] sm:pb-0", readingCard && !sourceFills && "px-4")}>
+      <div ref={readerScrollRef} data-reader-scroll={sourceFills ? undefined : ""} className={cn("flex-1 overflow-auto overscroll-contain", mvViewer || mvMobileViewer ? "bg-background" : "bg-muted/30", isMobile && !isPaneScoped && !mvMobileViewer && "pb-[calc(3.25rem+env(safe-area-inset-bottom)/2)] sm:pb-0", readingCard && !sourceFills && "px-4")}>
       {/* The card takes its surface, border, corners and shadow from the
           theme. Inside it the page colour is the card colour, so the
           message's sections and the element hosting the mail body are
@@ -2160,7 +2180,7 @@ export function EmailViewer({
         <div className={cn("grow shrink-0 flex flex-col", sourceFills && "hidden")}>
 
           {/* Email Body. data-reader-body: a reply dock keeps some of it in view (compose-p3-7). */}
-          <div ref={bodyWrapRef} data-reader-body="" className={cn(
+          <div ref={bodyWrapRef} data-reader-body="" data-reader-light={!isDark && resolvedTheme === 'dark' ? "" : undefined} className={cn(
             "email-content-wrapper overflow-x-auto relative",
             // Folded, the body stays mounted so unfolding does not reload it.
             (openBodyHidden || openSource) && "hidden",
@@ -2303,7 +2323,7 @@ export function EmailViewer({
           )}
 
           {/* Mountain View: the reply already started, above Reply (#1937). */}
-          {showReplyDraft && replyDraft && mvViewer && (
+          {showReplyDraft && replyDraft && mvReplyRow && (
             <div data-testid="reply-draft">
               <ReplyDraftRow draft={replyDraft} />
             </div>
@@ -2321,7 +2341,7 @@ export function EmailViewer({
           )}
 
           {/* The reply already started on this message, as Gmail shows it. */}
-          {showReplyDraft && replyDraft && !mvViewer && (
+          {showReplyDraft && replyDraft && !mvReplyRow && (
             <div ref={quickReplyBoxRef} data-quick-reply-box="" data-reply-started="" data-toast-avoid="bottom" data-testid="reply-draft">
               <ReplyDraftRow draft={replyDraft} />
             </div>
@@ -2360,8 +2380,9 @@ export function EmailViewer({
           isOpen={rescheduleOpen}
           onClose={() => setRescheduleOpen(false)}
           title={t('reschedule_send')}
-          supported={!!client?.hasDelayedSend()}
-          maxDelayedSend={client?.getMaxDelayedSend() ?? 0}
+          supported={!!client?.hasDelayedSend(email?.scheduledAccountId)}
+          maxDelayedSend={client?.getMaxDelayedSend(email?.scheduledAccountId) ?? 0}
+          findMaxDelayedSend={client ? () => client.findMaxDelayedSend(email?.scheduledAccountId) : undefined}
           initialDate={email?.scheduledSendAt ? new Date(email.scheduledSendAt) : undefined}
           onSchedule={(delayedUntil) => {
             setRescheduleOpen(false);
@@ -2380,9 +2401,8 @@ export function EmailViewer({
         <SaveToFilesDialog attachment={saveToFilesTarget} client={client} blobAccountId={blobAccountId} onClose={() => setSaveToFilesTarget(null)} />
       )}
 
+      {isMobile && !mvMobileViewer && !replyDocked && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
     </div>
-
-    {isMobile && !mvMobileViewer && !replyDocked && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
 
     <ReaderSelectionMenu menu={selectionMenu} />
     </>
@@ -2587,6 +2607,7 @@ function PlainEmailBody({
     <>
       <div
         ref={attachRef}
+        data-reader-plain=""
         className="email-content-text text-foreground"
         dir="auto"
         lang={bodyLanguage ?? undefined}

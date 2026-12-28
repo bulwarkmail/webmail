@@ -1,3 +1,4 @@
+import { adoptEmbeddedImages, rewriteInlineImages, type InlineImage } from "@/components/email/composer-blobs";
 import { attachmentsFromForward } from "@/components/email/composer-attachments";
 import { collectReferencedCids } from "@/lib/attachment-visibility";
 import { addBodyMediaToAttachments } from "@/lib/jmap/body-media-attachments";
@@ -211,6 +212,19 @@ describe("replaceInlineImagePlaceholders", () => {
   it("returns input unchanged when the map is empty", () => {
     const html = '<img src="..." data-cid="x">';
     expect(replaceInlineImagePlaceholders(html, new Map())).toBe(html);
+  });
+
+  it("keeps a forwarded image name through a saved body and removes the draft marker on send", async () => {
+    const html = replaceInlineImagePlaceholders(
+      '<img src="cid:pic" data-cid="pic">',
+      new Map([["pic", "data:image/png;base64,AAAA"]]),
+      new Map([["pic", 'map & "key".png']]),
+    );
+    const images: InlineImage[] = [];
+    await adoptEmbeddedImages({ uploadBlob: async () => ({ blobId: "new" }) } as never, html, images);
+    const sent = rewriteInlineImages(html, images);
+    expect(sent.attachments[0].name).toBe('map & "key".png');
+    expect(sent.html).not.toContain('data-inline-name');
   });
 
   it("swaps the placeholder src to the data URL for matching cids", () => {
@@ -619,6 +633,20 @@ describe('contact group recipients (RFC 5322 group syntax)', () => {
 
 describe("getQuoteBodies", () => {
   const part = (partId: string, type: string) => ({ partId, blobId: "b", size: 1, type });
+
+  it("flags a reply that quotes only the signed text", () => {
+    const first = part("a", "text/plain");
+    const second = part("b", "text/plain");
+    const message = {
+      textBody: [first, second], htmlBody: [first, second],
+      bodyStructure: { ...part("root", "multipart/mixed"), subParts: [first, {
+        ...part("signed", "multipart/signed"), subParts: [second, part("s", "application/pgp-signature")],
+      }] },
+      bodyValues: { a: { value: "Extra" }, b: { value: "Signed" } },
+    };
+    expect(getQuoteBodies(message)).toMatchObject({ body: "Signed", signedTextOnly: true });
+    expect(getQuoteBodies(message, "forward")).not.toHaveProperty("signedTextOnly");
+  });
 
   it("converts an HTML-only message's shared part into readable text (#649)", () => {
     const { body, htmlBody } = getQuoteBodies({

@@ -111,6 +111,7 @@ import {
   plainComposeBodyHasSignature,
   plainSignatureGoesAtEnd,
   plainComposeBodyToHtml,
+  stripEmbeddedSignature,
   replaceEmbeddedSignature,
   replacePlainTextSignature,
   replacePlainTextSignatureAboveQuote,
@@ -252,6 +253,8 @@ export interface ComposerDraftData {
    * user's first real edit.
    */
   unedited?: boolean;
+  /** An untouched new message handed back to its host, with at most an automatic signature. */
+  emptyComposer?: boolean;
   to: string;
   cc: string;
   bcc: string;
@@ -417,7 +420,7 @@ export interface EmailComposerProps {
    * takes the draft, or null when no window opened. The composer then saves,
    * hands the draft over under the same draft id, and closes here.
    */
-  popOut?: (login: string | null) => ComposerPopOut | null;
+  popOut?: (login: string | null, composeFromAccountEmail?: string) => ComposerPopOut | null;
   /** Moves the message to a tab of its own (a reply docked in Pro's Mail tab), as `popOut` does to a window. */
   openInTab?: () => ComposerPopOut | null;
   /** Set to what the "Open in new window" button does, for a host that offers it elsewhere too (a tab's menu). */
@@ -554,6 +557,7 @@ export interface EmailComposerProps {
     phishingMarked?: boolean;
     /** A check speaks against the original's From address (lib/sender-doubt.ts): trust in it doesn't count. */
     senderCheckFailed?: boolean;
+    signedTextOnly?: boolean;
     /** The original's From, when `from` is left out (a forward as attachment): whether its label counts. */
     originalFrom?: { email?: string; name?: string }[];
     /** Keywords on the source email: replies/forwards inherit its tags. */
@@ -599,7 +603,17 @@ const formattingBarFormat: StoredFormat<boolean> = {
   serialize: (open) => (open ? '1' : null),
 };
 
-export function EmailComposer({
+export function EmailComposer(props: EmailComposerProps) {
+  // Start fresh so the client, sender, signature and draft state all change
+  // together. A tab can still carry the mailbox address it opened on.
+  const [generation, restart] = React.useReducer(n => n + 1, 0);
+  return <ComposerSession key={generation} {...props} restart={restart}
+    initialData={generation && props.initialData?.emptyComposer ? null : props.initialData}
+    composeFromAccountEmail={generation ? undefined : props.composeFromAccountEmail} />;
+}
+
+function ComposerSession({
+  restart,
   onSend,
   onSendFailed,
   onScheduledSendCreated,
@@ -631,7 +645,7 @@ export function EmailComposer({
   mode = 'compose',
   composeFromAccountEmail,
   replyTo
-}: EmailComposerProps) {
+}: EmailComposerProps & { restart: () => void }) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations('email_composer');
   const tMenu = useTranslations('menuAudit');
@@ -1405,6 +1419,7 @@ export function EmailComposer({
   // when the user switches identity in "above quote" mode without rebuilding
   // the whole body (which would lose user edits to the surrounding draft).
   const editorRef = useRef<Editor | null>(null);
+  const [pluginEditor, setPluginEditor] = useState<Editor | null>(null);
   // The white space under the text is the message too (compose-p2-9): a
   // click there puts the caret at the end of the user's text, above a folded
   // quote and the signature, instead of dropping the focus.
@@ -1439,6 +1454,9 @@ export function EmailComposer({
 
   useEffect(() => {
     const editor = editorRef.current;
+    // A login can load its identities before the editor mounts. Keep the
+    // pending change until the editor reports that it can apply it.
+    if (!plainTextMode && !editor) return;
     const identityChanged = prevSignatureIdentityIdRef.current !== signatureIdentityId;
     const separatorChanged = prevSignatureSeparatorRef.current !== signatureSeparatorEnabled;
     const pluginSignatureChanged = prevPluginSignatureRevisionRef.current !== pluginSignatureRevision;
@@ -1515,7 +1533,7 @@ export function EmailComposer({
     // would re-run on unrelated identity-field changes and re-splice the
     // signature into the live editor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signatureIdentityId, signatureContent, signatureSeparatorEnabled, signaturePosition, mode, plainTextMode, pluginSignatureRevision, autoSignatureEnabled]);
+  }, [signatureIdentityId, signatureContent, signatureSeparatorEnabled, signaturePosition, mode, plainTextMode, pluginSignatureRevision, autoSignatureEnabled, pluginEditor]);
 
   // The send checks run first, so they don't open on top of the picked time
   // saying "Send anyway" when nothing is sent now (compose-p2-14).
@@ -1707,7 +1725,8 @@ export function EmailComposer({
         }
       }
       if (cancelled || updates.size === 0) return;
-      setBody((prev) => replaceInlineImagePlaceholders(prev, updates));
+      const names = new Map(inlineAtts.map((att) => [att.cid, att.name || ""]));
+      setBody((prev) => replaceInlineImagePlaceholders(prev, updates, names));
     })();
 
     return () => {
@@ -1784,6 +1803,7 @@ export function EmailComposer({
     && !bodyCarriesSignature
     && (signatureAlreadyInBody || !autoSignatureEnabled);
   const insertSignature = () => {
+    pickedRef.current = true;
     if (plainTextMode) {
       const where = { position: signaturePosition, quoteHeader: quoteHeaderLine, quote: convertedQuote };
       const next = insertPlainTextSignature(body, signatureIdentity, {
@@ -2004,6 +2024,16 @@ export function EmailComposer({
   // on the parent (#329 D). Without this, "Reply → Discard → New mail" would
   // open the next composer with the discarded reply's mode/replyTo.
   const explicitCloseRef = useRef(false);
+  // A choice can belong to the message without making it worth saving
+  // (delivery options), or before its contents arrive (a picked file).
+  const pickedRef = useRef(false);
+  // A host can hand an empty snapshot back to us. Other unedited messages
+  // (for example a file shared from the desktop) still have an owner.
+  const startedEmpty = useRef(mode === 'compose' && (!initialData || initialData.emptyComposer)
+    && !prefill && !initialDraftText && !initialFiles?.length);
+  const stillEmpty = () => startedEmpty.current && uneditedRef.current && !pickedRef.current
+    && priority === initialPriorityRef.current && classification.choice === initialLabelChoiceRef.current
+    && !toStr && !ccStr && !bccStr && !subject && !attachmentsRef.current.length && !draftIdRef.current;
 
   // onComposerOpen / onComposerClose, once per session (see
   // lib/plugin-composer-hooks.ts). Without a key from the host every mount is
@@ -2055,6 +2085,7 @@ export function EmailComposer({
     // none needs no save before an automatic sign-out.
     unsaved: !uneditedRef.current && (changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current),
     ...(uneditedRef.current ? { unedited: true } : {}),
+    ...(stillEmpty() ? { emptyComposer: true } : {}),
     requestReadReceipt,
     requestDsn,
     requireTls: requireTlsChoice,
@@ -2318,6 +2349,7 @@ export function EmailComposer({
     file: File,
   ): Promise<{ src: string; cid: string } | null> => {
     if (!client) return null;
+    pickedRef.current = true;
     // Into the account the message is written from, or nowhere.
     const uploadClient = composerClientRef.current;
     if (!uploadClient) {
@@ -2351,6 +2383,7 @@ export function EmailComposer({
   const insertIntoTextarea = (textarea: HTMLTextAreaElement, value: string) => {
     const start = textarea.selectionStart ?? textarea.value.length;
     const end = textarea.selectionEnd ?? start;
+    pickedRef.current = true;
     setBody((prev) => prev.slice(0, start) + value + prev.slice(end));
     requestAnimationFrame(() => {
       const caret = start + value.length;
@@ -2360,6 +2393,7 @@ export function EmailComposer({
   };
 
   const handleTemplateSelect = useCallback(async (template: EmailTemplate, filledValues: Record<string, string>) => {
+    pickedRef.current = true;
     const { subject: filledSubject, body: bodyContent } = await templateContent(template, filledValues, {
       plainTextMode,
       uploadImage: handleImageUpload,
@@ -2479,6 +2513,7 @@ export function EmailComposer({
       return;
     }
 
+    if (!opts?.handedIn) pickedRef.current = true;
     // Let plugins veto each upload before it's queued.
     const allowedFiles: File[] = [];
     for (const file of files) {
@@ -2729,6 +2764,7 @@ export function EmailComposer({
     return serverMax > 0 ? Math.min(serverMax, RECENT_FILE_MAX_BYTES) : RECENT_FILE_MAX_BYTES;
   };
   const attachRecentFile = useCallback(async (file: DesktopRecentFile) => {
+    pickedRef.current = true;
     const result = await readRecentFile(file.id);
     if (result.ok) {
       await addFiles([result.file]);
@@ -2822,6 +2858,7 @@ export function EmailComposer({
       debug.warn('email', 'Refused a malformed attachment', raw);
       return false;
     }
+    pickedRef.current = true;
     const ok = await emailHooks.onBeforeAttachmentUpload.intercept({
       name: upload.name, type: upload.type, size: upload.size,
     });
@@ -2923,9 +2960,11 @@ export function EmailComposer({
   // Plugin entries make the Send and Attach buttons menus even where the app
   // itself has nothing else to put there.
   const hasSendMenuActions = usePluginActions('composer-send-menu').length > 0;
+  const scheduleAccountId = autocomplete.sendingAccountId;
+  const canScheduleSend = !!composerClient?.hasDelayedSend(scheduleAccountId);
   // With nothing but "Schedule send" in Send's menu, the arrow opens the
   // schedule dialog itself: a menu with one item was one click too many.
-  const sendArrowSchedules = !hasSendMenuActions && !!composerClient?.hasDelayedSend();
+  const sendArrowSchedules = !hasSendMenuActions && canScheduleSend;
   const handleSendArrow = (e: React.MouseEvent<HTMLElement>) => {
     sendArrowButtonRef.current = e.currentTarget;
     if (sendArrowSchedules) {
@@ -2951,6 +2990,7 @@ export function EmailComposer({
     setFilesPicker(null);
     if (!picker) return;
 
+    pickedRef.current = true;
     let picked: FileNode[] = [];
     for (const node of nodes) {
       const ok = await emailHooks.onBeforeAttachmentUpload.intercept({
@@ -3056,7 +3096,8 @@ export function EmailComposer({
   const { pluginInsertText, pluginSelectedText, pluginEditOptsRef, addFileLinks, plainFileLinksRef } = useComposerPluginBridge({
     mode, initialData, composerClient, composerAccountId, signatureIdentity, pluginComposerId,
     setPluginComposerId, plainTextModeRef, bodyRef, editorRef, subjectInputRef, attachmentsRef,
-    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, setBody, lockedRef: sendLockedRef,
+    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, lockedRef: sendLockedRef,
+    setBody: change => { pickedRef.current = true; setBody(change); },
   });
   addFileLinksRef.current = addFileLinks;
 
@@ -3067,7 +3108,6 @@ export function EmailComposer({
   // the last change: a prop object per caret move would flood the frames.
   const wantsPluginSelection = wantsPluginDraft;
   const [pluginSelection, setPluginSelection] = useState<{ text: string; empty: boolean }>(EMPTY_SELECTION);
-  const [pluginEditor, setPluginEditor] = useState<Editor | null>(null);
   // One callback for the composer's life: the editor reports itself ready
   // whenever this changes, and every report now sets state, so a new arrow
   // per render would report, render and report again without end.
@@ -3268,7 +3308,9 @@ export function EmailComposer({
   const decideSendDelay = async (requestedDelayedUntil?: string): Promise<() => string | undefined> => {
     if (requestedDelayedUntil) return () => requestedDelayedUntil;
     if (sendDelaySeconds === 0) return () => undefined;
-    if (composerClient?.hasDelayedSend()) {
+    // The From field's background lookup may still be pending when Send is clicked.
+    const sendingAccountId = await composerClient?.resolveSendAccountId?.(sendFromEmail);
+    if (composerClient?.hasDelayedSend(sendingAccountId)) {
       const seconds = sendDelaySeconds;
       return () => undoDelayUntil(seconds);
     }
@@ -3314,6 +3356,16 @@ export function EmailComposer({
   // only Send, leaving background uploads and the unmount recovery snapshot
   // alone.
   const sendAttemptRef = useRef<SendAttempt | null>(null);
+  const poppingOutRef = useRef(false);
+  React.useLayoutEffect(() => {
+    if (onComposerAccount || !activeAccountIdNow || !activeClient || !activeAccountId) return;
+    if (poppingOutRef.current || !stillEmpty() || (initialData && !initialData.emptyComposer) || pluginOptionsOn || sendAttemptRef.current
+      || draftVersion.inflightSaveRef.current || isSendingRef.current || explicitCloseRef.current) return;
+    // Do not hand the old empty snapshot back to the host on unmount.
+    explicitCloseRef.current = true;
+    restart();
+  });
+
   noteFileLeftOutRef.current = () => {
     if (sendAttemptRef.current) sendAttemptRef.current.fileLeftOut = true;
   };
@@ -4029,10 +4081,11 @@ export function EmailComposer({
   // click, and waits; this window saves what the server doesn't have yet,
   // gives it the draft under the same id, and closes the composer here.
   const [isPoppingOut, setIsPoppingOut] = useState(false);
-  const poppingOutRef = useRef(false);
   const handlePopOut = async (open = popOut) => {
     if (!open || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
-    const target = open(composerAccountId ?? null);
+    // Only this session knows which mailbox it started from. The tab may
+    // predate an account switch, and the mail page may show another login.
+    const target = open(composerAccountId ?? null, startedFromEmail);
     if (!target) {
       toast.error(tWindows('popup_blocked'));
       return;
@@ -4431,7 +4484,7 @@ export function EmailComposer({
 
     if (isScheduleShortcut) {
       e.preventDefault();
-      if (!e.repeat && composerClient?.hasDelayedSend()) openScheduleDialog();
+      if (!e.repeat && canScheduleSend) openScheduleDialog();
     }
   };
 
@@ -4464,8 +4517,8 @@ export function EmailComposer({
       disabled={!canSend || isSending || isSavingAndClosing}
       tooltip={getSendTooltip()}
       onSend={sendOrSayOffline}
-      arrow={composerClient?.hasDelayedSend() || hasSendMenuActions ? {
-        label: composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions'),
+      arrow={canScheduleSend || hasSendMenuActions ? {
+        label: canScheduleSend ? t('schedule_send') : tViewer('more_actions'),
         schedules: sendArrowSchedules, open: sendArrowSchedules ? showScheduleDialog : showSendMenu, onClick: handleSendArrow,
       } : undefined}
     />
@@ -4602,7 +4655,7 @@ export function EmailComposer({
               </ComposerToolbarMenu>
             )}
             {fileTargets && fileTargets.length > 0 && (
-              <ComposerFileInMenu folders={fileTargets} value={fileInMailboxId} onChange={setFileInMailboxId} />
+              <ComposerFileInMenu folders={fileTargets} value={fileInMailboxId} onChange={id => { pickedRef.current = true; setFileInMailboxId(id); }} />
             )}
             {/* Sign/encrypt controls are contributed by crypto plugins via the
                 composer-toolbar slot (rendered below). */}
@@ -4614,11 +4667,11 @@ export function EmailComposer({
             >
               {(close) => <>
                 <ComposerDeliveryOptions
-                  plain={{ checked: plainTextMode, toggle: togglePlainTextMode }}
-                  receipt={{ checked: requestReadReceipt, toggle: () => setRequestReadReceipt(v => !v) }}
-                  dsn={dsnOffered ? { checked: requestDsn, toggle: () => setRequestDsn(v => !v) } : undefined}
+                  plain={{ checked: plainTextMode, toggle: () => { pickedRef.current = true; togglePlainTextMode(); } }}
+                  receipt={{ checked: requestReadReceipt, toggle: () => { pickedRef.current = true; setRequestReadReceipt(v => !v); } }}
+                  dsn={dsnOffered ? { checked: requestDsn, toggle: () => { pickedRef.current = true; setRequestDsn(v => !v); } } : undefined}
                   tls={tlsOffered && (showAdvancedSettings || requireTlsDefault || requireTls)
-                    ? { checked: requireTls, toggle: () => setRequireTls(!requireTls) } : undefined}
+                    ? { checked: requireTls, toggle: () => { pickedRef.current = true; setRequireTls(!requireTls); } } : undefined}
                 />
                 {/* Encrypting is a crypto plugin's job (S/MIME, PGP). Without
                     one, say where to get it rather than offer nothing. */}
@@ -4730,6 +4783,22 @@ export function EmailComposer({
           </div>
         </div>
   );
+
+  const templateBody = () => {
+    if (!plainTextMode) return stripEmbeddedSignature(body).html;
+    if (!bodyCarriesSignature) return body;
+    // Deleting the quote leaves an above-quote signature at the end.
+    // The same closing in a quoted or forwarded original belongs to it.
+    const ownEnding = plainSignatureAtEnd !== false || extractUserAuthoredText(body, {
+      plainTextMode: true, forwardedSeparator: tQuote('forwarded_separator'),
+    }) === body;
+    if (ownEnding && plainTextBodyHasSignature(body, signatureIdentity)) {
+      return plainTextBodyWithoutSignature(body, signatureIdentity);
+    }
+    return replacePlainTextSignatureAboveQuote(body, quoteHeaderLine, signatureIdentity, null, {
+      separator: signatureSeparatorEnabled, quote: convertedQuote, atEnd: plainSignatureAtEnd,
+    });
+  };
 
   return (
     <ComposerBarCompactContext.Provider value={dockCompact}>
@@ -5228,6 +5297,9 @@ export function EmailComposer({
           {classification.label?.requireEncryption && (
             <p role="status" className="px-3 py-1 text-sm text-muted-foreground">{tClassification('encryption_required')}</p>
           )}
+          {replyTo?.signedTextOnly && (mode === 'reply' || mode === 'replyAll') && (
+            <p role="status" className="px-3 py-1 text-sm text-muted-foreground">{t('signed_text_only')}</p>
+          )}
           <ComposerMailTips accountId={composingAccountId} senderEmail={currentIdentity?.email}
             to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} onFixAddress={fixRecipientAddress} />
           {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
@@ -5374,7 +5446,7 @@ export function EmailComposer({
           onClose={() => setShowSaveAsTemplate(false)}
           onEditDetails={(name) => setSaveTemplateDetails(name)}
           onSave={(name) => {
-            addTemplate({ name, subject, body, isHTML: !plainTextMode, category: '', isFavorite: false });
+            addTemplate({ name, subject, body: templateBody(), isHTML: !plainTextMode, category: '', isFavorite: false });
             setShowSaveAsTemplate(false);
           }}
         />
@@ -5393,7 +5465,7 @@ export function EmailComposer({
               initialData={{
                 name: saveTemplateDetails,
                 subject,
-                body,
+                body: templateBody(),
                 isHTML: !plainTextMode,
                 to: withInput(to, toInput).map(r => formatRecipient(r.name, r.email)),
                 cc: withInput(cc, ccInput).map(r => formatRecipient(r.name, r.email)),
@@ -5414,14 +5486,14 @@ export function EmailComposer({
       )}
 
       <ContextMenu ref={sendMenu.menuRef} isOpen={showSendMenu} position={sendMenu.contextMenu.position} onClose={closeSendMenu}>
-        {composerClient?.hasDelayedSend() && (
+        {canScheduleSend && (
           <ContextMenuItem icon={CalendarClock} label={tMenu('schedule_send')} shortcut={formatShortcutCombo('Mod + Shift + Enter')} onClick={() => openScheduleDialog()} testId="composer-schedule-send" />
         )}
         <ComposerPluginMenuItems
           surface="composer-send-menu"
           context={sendMenuContext}
           onSelect={closeSendMenu}
-          separator={!!composerClient?.hasDelayedSend()}
+          separator={canScheduleSend}
         />
       </ContextMenu>
 
@@ -5431,8 +5503,12 @@ export function EmailComposer({
         // Checked before the dialog opened (openScheduleDialog); a warning
         // answered then is asked about again only after an edit.
         onSchedule={(delayedUntil) => handleSend({ delayedUntil })}
-        supported={!!composerClient?.hasDelayedSend()}
-        maxDelayedSend={composerClient?.getMaxDelayedSend() ?? 0}
+        supported={canScheduleSend}
+        maxDelayedSend={composerClient?.getMaxDelayedSend(scheduleAccountId) ?? 0}
+        findMaxDelayedSend={composerClient ? async () => {
+          const resolved = await composerClient.resolveSendAccountId?.(sendFromEmail).catch(() => undefined);
+          return composerClient.findMaxDelayedSend(resolved ?? scheduleAccountId);
+        } : undefined}
         disabled={!canSend || isSending || isSavingAndClosing}
         anchorRect={scheduleAnchor}
         anchorRef={sendArrowButtonRef}

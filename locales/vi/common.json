@@ -1269,6 +1269,7 @@
     "received_claim": "Phân loại của người gửi: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Thư trả lời chỉ trích dẫn phần văn bản đã ký.",
     "minimize": "Thu nhỏ",
     "maximize": "Toàn màn hình",
     "restore": "Khôi phục",
@@ -1883,7 +1884,36 @@
         "writing": "cách soạn",
         "keys": "phím tắt"
       },
-      "changes_much": "Cũng sắp xếp lại cửa sổ, danh sách thư và phím tắt. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác."
+      "changes_much": "Cũng sắp xếp lại cửa sổ, danh sách thư và phím tắt. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Ứng dụng",
@@ -3311,6 +3341,7 @@
       "title": "Bộ lọc email",
       "description": "Tạo quy tắc để tự động sắp xếp, gắn nhãn và quản lý email đến",
       "add_rule": "Quy tắc mới",
+      "account_hint": "Quy tắc chỉ áp dụng cho email đến tài khoản đã chọn.",
       "no_rules": "Không có quy tắc lọc",
       "vacation_active": "Đang bật trả lời khi vắng mặt",
       "vacation_active_description": "Tính năng tự động trả lời được bật cho thư đến",
@@ -3426,6 +3457,7 @@
         "validate": "Xác thực",
         "cancel": "Hủy",
         "save": "Lưu",
+        "reply_off": "Khi script này đang bật, thư trả lời tự động sẽ không được gửi.",
         "overwrite_title": "Thay thế các quy tắc trực quan của bạn?",
         "overwrite_message": "Tập lệnh này không còn giữ các quy tắc bạn đã tạo bằng giao diện trực quan. Lưu tập lệnh sẽ thay thế các quy tắc đó và không thể hoàn tác.",
         "show_current": "Hiện script hiện tại",
@@ -3436,6 +3468,11 @@
       "script_rule": "Viết dưới dạng script",
       "made_elsewhere": "Tạo trong ứng dụng khác",
       "show_script": "Hiện script",
+      "scripts_off": "Không có script lọc nào đang bật",
+      "scripts_off_where": "Hãy chọn một script trong Cài đặt > Bộ lọc.",
+      "scripts_off_pick": "Chọn script lọc",
+      "switch_on": "Bật",
+      "reset_reply_off": "Thao tác này cũng tắt tính năng trả lời tự động.",
       "script_mode_title": "Bộ lọc của bạn là một script",
       "managed_by_tooltip": "Do {source} quản lý. Hãy chỉnh sửa trong ứng dụng đó hoặc dùng trình chỉnh sửa mã Sieve.",
       "server_rules": "Quy tắc máy chủ",
@@ -5058,6 +5095,8 @@
       "save_failed": "Không thể lưu nhóm",
       "created": "Đã tạo nhóm",
       "updated": "Đã cập nhật nhóm",
+      "deleted": "Đã xóa nhóm",
+      "exported": "Đã xuất nhóm",
       "members_label": "Thành viên",
       "search_members": "Tìm kiếm liên hệ để thêm...",
       "no_members": "Không có thành viên nào trong nhóm này",
@@ -5953,7 +5992,10 @@
     "updated": "{name} đã cập nhật \"{title}\"",
     "cancelled": "{name} đã hủy \"{title}\"",
     "untitled": "Sự kiện không có tiêu đề",
-    "summary": "Thay đổi trong các sự kiện bạn tham gia: {count}"
+    "summary": "Thay đổi trong các sự kiện bạn tham gia: {count}",
+    "added": "{name} đã thêm \"{title}\"",
+    "calendar_of": "Lịch: {owner}",
+    "shared_summary": "Thay đổi trong các lịch được chia sẻ với bạn: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Đã chọn từ {start} đến {end}.",
@@ -6004,6 +6046,11 @@
     "read_failed": "Không thể đọc thư. Hãy thử lại.",
     "images_dropped": "{count, plural, other {Không tải được # hình ảnh nên đã bỏ qua.}}",
     "too_large_to_sync": "Mẫu này lớn hơn 8 KB mà máy chủ lưu giữ trên mỗi mẫu, nên nó sẽ chỉ nằm trong trình duyệt này."
+  },
+  "color_picker": {
+    "hue": "Sắc độ",
+    "saturation": "Độ bão hòa",
+    "brightness": "Độ sáng"
   },
   "flag_colors": {
     "menu": "Màu dấu sao",
@@ -6352,6 +6399,7 @@
     "suggestions_to": "Tìm kiếm thư tới {address}",
     "suggestions_remove_recent": "Xóa khỏi các tìm kiếm gần đây",
     "has_words": "Có những từ",
+    "message_body": "Nội dung thư",
     "size": "Kích thước",
     "date_within": "Ngày",
     "search_in": "Tìm kiếm trong",
@@ -10077,6 +10125,8 @@
       "availability_description": "Người dùng có nhận được {kind, select, theme {chủ đề} other {plugin}} này hay không và có thể tắt nó hay không.",
       "for_users": "Cho người dùng",
       "plugin_off": "Plugin đang tắt cho mọi người. Hãy bật plugin ở đầu trang này trước.",
+      "held_back": "Đang tạm giữ",
+      "held_back_description": "Hiện không người dùng nào có: plugin này kết nối với các dịch vụ bên ngoài, và “Không có lưu lượng bên thứ ba” đang bật (Người dùng > Bảo mật).",
       "theme_always_on": "Luôn bật cho mọi người",
       "theme_always_on_description": "Người dùng không thể tắt. Bật tùy chọn này cũng sẽ bật chủ đề.",
       "source": "Nguồn",

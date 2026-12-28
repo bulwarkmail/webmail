@@ -1269,6 +1269,7 @@
     "received_claim": "Илгээгчийн зэрэглэл: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Хариултад зөвхөн гарын үсэгтэй бичвэрийг эшилнэ.",
     "minimize": "Багасгах",
     "maximize": "Бүтэн дэлгэц",
     "restore": "Сэргээх",
@@ -1876,7 +1877,36 @@
         "writing": "бичих",
         "keys": "гарын товчлол"
       },
-      "changes_much": "Цонх, захидлын жагсаалт, гарын товчлолын зохион байгуулалтыг мөн өөрчилнө. Өөр сэдэв сонгоход таны тохиргоо буцаж ирнэ."
+      "changes_much": "Цонх, захидлын жагсаалт, гарын товчлолын зохион байгуулалтыг мөн өөрчилнө. Өөр сэдэв сонгоход таны тохиргоо буцаж ирнэ.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Програмууд",
@@ -3304,6 +3334,7 @@
       "title": "Имэйл шүүлтүүрүүд",
       "description": "Ирж буй имэйлийг автоматаар ангилах, шошголох, удирдах дүрэм бий болгох",
       "add_rule": "Дүрэм нэмэх",
+      "account_hint": "Дүрэм зөвхөн сонгосон дансанд ирсэн имэйлд үйлчилнэ.",
       "no_rules": "Шүүлтүүрийн дүрэм байхгүй",
       "vacation_active": "Амралтын хариулагч идэвхтэй байна",
       "vacation_active_description": "Ирж буй мессежүүдэд автоматаар хариу бичихийг идэвхжүүлсэн",
@@ -3419,6 +3450,7 @@
         "validate": "Баталгаажуулах",
         "cancel": "Цуцлах",
         "save": "Хадгалах",
+        "reply_off": "Энэ скрипт идэвхтэй үед автомат хариу илгээгдэхгүй.",
         "overwrite_title": "Харааны дүрмүүдийг солих уу?",
         "overwrite_message": "Энэ скриптэд харааны засварлагчид үүсгэсэн дүрмүүд байхгүй болсон. Хадгалбал тэдгээр солигдох бөгөөд буцаах боломжгүй.",
         "show_current": "Одоогийн скриптийг харах",
@@ -3429,6 +3461,11 @@
       "script_rule": "Скриптээр бичигдсэн",
       "made_elsewhere": "Өөр апп-д үүсгэсэн",
       "show_script": "Скрипт харах",
+      "scripts_off": "Идэвхтэй шүүлтүүрийн скрипт алга",
+      "scripts_off_where": "Тохиргоо > Шүүлтүүрүүд хэсгээс нэгийг сонгоно уу.",
+      "scripts_off_pick": "Шүүлтүүрийн скрипт сонгох",
+      "switch_on": "Идэвхжүүлэх",
+      "reset_reply_off": "Автомат хариу мөн унтарна.",
       "script_mode_title": "Таны шүүлтүүрүүд скрипт байна",
       "managed_by_tooltip": "{source} удирддаг. Үүнийг тухайн аппликешнд засварлах эсвэл түүхий шигшүүр засварлагчийг ашиглана уу.",
       "server_rules": "Серверийн дүрэм",
@@ -5051,6 +5088,8 @@
       "save_failed": "Бүлгийг хадгалж чадсангүй",
       "created": "Бүлэг үүсгэсэн",
       "updated": "Бүлэг шинэчлэгдсэн",
+      "deleted": "Бүлгийг устгасан",
+      "exported": "Бүлгийг экспортолсон",
       "members_label": "Гишүүд",
       "search_members": "Нэмэх харилцагчдыг хайх...",
       "no_members": "Энэ бүлэгт гишүүн алга",
@@ -5946,7 +5985,10 @@
     "updated": "{name} \"{title}\"-г шинэчиллээ",
     "cancelled": "{name} \"{title}\"-г цуцаллаа",
     "untitled": "Нэргүй арга хэмжээ",
-    "summary": "Таны оролцож буй үйл явдлын өөрчлөлт: {count}"
+    "summary": "Таны оролцож буй үйл явдлын өөрчлөлт: {count}",
+    "added": "{name} \"{title}\"-г нэмлээ",
+    "calendar_of": "Хуанли: {owner}",
+    "shared_summary": "Тантай хуваалцсан хуанлийн өөрчлөлт: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start}-с {end} хүртэл сонгосон.",
@@ -5997,6 +6039,11 @@
     "read_failed": "Захидлыг уншиж чадсангүй. Дахин оролдоно уу.",
     "images_dropped": "{count, plural, other {# зургийг ачаалж чадаагүй тул орхисон.}}",
     "too_large_to_sync": "Энэ загвар серверийн нэг загварт хадгалдаг 8 KB-аас том тул зөвхөн энэ хөтөч дээр үлдэнэ."
+  },
+  "color_picker": {
+    "hue": "Өнгөний ая",
+    "saturation": "Ханалт",
+    "brightness": "Гэрэлтэлт"
   },
   "flag_colors": {
     "menu": "Одны өнгө",
@@ -6345,6 +6392,7 @@
     "suggestions_to": "{address} руу илгээсэн захидал хайх",
     "suggestions_remove_recent": "Сүүлийн хайлтуудаас хасах",
     "has_words": "Агуулсан үгс",
+    "message_body": "Захидлын бие",
     "size": "Хэмжээ",
     "date_within": "Огноо",
     "search_in": "Хайх газар",
@@ -10070,6 +10118,8 @@
       "availability_description": "Хэрэглэгчид {kind, select, theme {энэ сэдвийг} other {энэ залгаасыг}} авах эсэх, түүнийг унтрааж болох эсэх.",
       "for_users": "Хэрэглэгчдэд",
       "plugin_off": "Залгаас бүгдэд унтраалттай байна. Эхлээд энэ хуудасны дээд хэсэгт асаана уу.",
+      "held_back": "Түр зогсоосон",
+      "held_back_description": "Одоогоор хэнд ч байхгүй: энэ залгаас гадны үйлчилгээнд холбогддог бөгөөд «Гуравдагч талын урсгалгүй» асаалттай байна (Хэрэглэгчид > Аюулгүй байдал).",
       "theme_always_on": "Бүгдэд үргэлж асаалттай",
       "theme_always_on_description": "Хэрэглэгчид үүнийг идэвхгүй болгож чадахгүй. Үүнийг асаавал сэдэв мөн асна.",
       "source": "Эх сурвалж",

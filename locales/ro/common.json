@@ -1269,6 +1269,7 @@
     "received_claim": "Clasificarea expeditorului: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Răspunsul citează doar textul semnat.",
     "minimize": "Minimizează",
     "maximize": "Ecran complet",
     "restore": "Restabilește",
@@ -1881,7 +1882,36 @@
         "writing": "scrierea",
         "keys": "comenzile rapide de la tastatură"
       },
-      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă."
+      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicații",
@@ -3309,6 +3339,7 @@
       "title": "Filtre de e-mail",
       "description": "Creați reguli pentru a sorta, eticheta și gestiona automat e-mailurile primite",
       "add_rule": "Adăugați regulă",
+      "account_hint": "Regulile se aplică doar e-mailurilor care sosesc în contul selectat.",
       "no_rules": "Fără reguli de filtrare",
       "vacation_active": "Răspunsul automat de vacanță este activ",
       "vacation_active_description": "Răspunsul automat este activat pentru mesajele primite",
@@ -3424,6 +3455,7 @@
         "validate": "Validați",
         "cancel": "Anulează",
         "save": "Salvare",
+        "reply_off": "Cât timp acest script este activ, răspunsul automat nu va fi trimis.",
         "overwrite_title": "Înlocuiți regulile vizuale?",
         "overwrite_message": "Acest script nu mai conține regulile create în editorul vizual. Salvarea lui le înlocuiește și nu poate fi anulată.",
         "show_current": "Afișează scriptul actual",
@@ -3434,6 +3466,11 @@
       "script_rule": "Scrisă ca script",
       "made_elsewhere": "Creată în altă aplicație",
       "show_script": "Afișează scriptul",
+      "scripts_off": "Niciun script de filtrare nu este activ",
+      "scripts_off_where": "Alegeți unul în Setări > Filtre.",
+      "scripts_off_pick": "Alegeți un script de filtrare",
+      "switch_on": "Activați",
+      "reset_reply_off": "Se va dezactiva și răspunsul automat.",
       "script_mode_title": "Filtrele dvs. sunt un script",
       "managed_by_tooltip": "Gestionat de {source}. Editați-l în acea aplicație sau utilizați editorul brut Sieve.",
       "server_rules": "Reguli ale serverului",
@@ -5056,6 +5093,8 @@
       "save_failed": "Nu s-a putut salva grupul",
       "created": "Grup creat",
       "updated": "Grup actualizat",
+      "deleted": "Grup șters",
+      "exported": "Grup exportat",
       "members_label": "Membri",
       "search_members": "Căutați contacte pentru a le adăuga...",
       "no_members": "Nu există membri în acest grup",
@@ -5951,7 +5990,10 @@
     "updated": "{name} a actualizat „{title}”",
     "cancelled": "{name} a anulat „{title}”",
     "untitled": "Eveniment fără titlu",
-    "summary": "Modificări ale evenimentelor la care participi: {count}"
+    "summary": "Modificări ale evenimentelor la care participi: {count}",
+    "added": "{name} a adăugat „{title}”",
+    "calendar_of": "Calendar: {owner}",
+    "shared_summary": "Modificări în calendarele partajate cu tine: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Selectat de la {start} la {end}.",
@@ -6002,6 +6044,11 @@
     "read_failed": "Mesajul nu a putut fi citit. Încearcă din nou.",
     "images_dropped": "{count, plural, one {O imagine nu a putut fi încărcată și a fost omisă.} few {# imagini nu au putut fi încărcate și au fost omise.} other {# de imagini nu au putut fi încărcate și au fost omise.}}",
     "too_large_to_sync": "Acest șablon depășește cei 8 KB pe care serverul îi păstrează pentru fiecare șablon, așa că va rămâne doar în acest browser."
+  },
+  "color_picker": {
+    "hue": "Nuanță",
+    "saturation": "Saturație",
+    "brightness": "Luminozitate"
   },
   "flag_colors": {
     "menu": "Culoarea stelei",
@@ -6350,6 +6397,7 @@
     "suggestions_to": "Caută e-mailuri către {address}",
     "suggestions_remove_recent": "Elimină din căutările recente",
     "has_words": "Conține cuvintele",
+    "message_body": "Corpul mesajului",
     "size": "Dimensiune",
     "date_within": "Dată",
     "search_in": "Caută în",
@@ -10075,6 +10123,8 @@
       "availability_description": "{kind, select, theme {Dacă utilizatorii primesc această temă și dacă o pot dezactiva.} other {Dacă utilizatorii primesc acest plugin și dacă îl pot dezactiva.}}",
       "for_users": "Pentru utilizatori",
       "plugin_off": "Pluginul este dezactivat pentru toți. Activați-l mai întâi în partea de sus a acestei pagini.",
+      "held_back": "Reținut",
+      "held_back_description": "Momentan nu îl are nimeni: acest plugin se conectează la servicii externe, iar „Fără trafic către terți” este activat (Utilizatori > Securitate).",
       "theme_always_on": "Mereu activată pentru toți",
       "theme_always_on_description": "Utilizatorii nu o pot dezactiva. Activarea acestei opțiuni activează și tema.",
       "source": "Sursă",

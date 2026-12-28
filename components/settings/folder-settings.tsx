@@ -11,13 +11,12 @@ import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import {
   Plus, Trash2, Check, X, FolderPlus, Folder,
-  Inbox, Send, FileText, ShieldAlert, Archive,
-  Star, Heart, Bookmark, Tag, Flag, Briefcase, Users,
-  Bell, Zap, Globe, Lock, Eye, MessageSquare, Mail,
+  Inbox, Send, ShieldAlert, Archive, Users, Eye,
   NotebookPen, CalendarClock, CheckSquare, Square,
   MoreVertical, ListOrdered, EyeOff,
   type AppIcon, AlarmSnooze, FilePen, LabelImportant, CursorText, Icons,
 } from '@/components/icons';
+import { FOLDER_ICON_CHOICES, folderIconNamed } from '@/components/icons/folder-icon-choices';
 import { SIDEBAR_COUNT_UNREAD, SIDEBAR_INDENT_STEP } from '@/components/layout/sidebar/sidebar-look';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -30,6 +29,7 @@ import { buildMailboxTree, flattenMailboxTree, getMailboxPath, type MailboxNode 
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import {
   flattenVisibleTree, removeSubtree, getProjection, getDropPlan,
+  validateFolderMove, isTrashOrBelow,
   type FlatFolder,
 } from '@/lib/folder-tree-dnd';
 import { ChevronRight, ChevronDown, GripVertical } from '@/components/icons';
@@ -70,27 +70,6 @@ const ROLE_ICONS: Record<string, AppIcon> = {
   snoozed: AlarmSnooze,
 };
 
-const ICON_CHOICES: { name: string; icon: AppIcon }[] = [
-  { name: 'Folder', icon: Folder },
-  { name: 'Star', icon: Star },
-  { name: 'Heart', icon: Heart },
-  { name: 'Bookmark', icon: Bookmark },
-  { name: 'Tag', icon: Tag },
-  { name: 'Flag', icon: Flag },
-  { name: 'Briefcase', icon: Briefcase },
-  { name: 'Users', icon: Users },
-  { name: 'Bell', icon: Bell },
-  { name: 'Zap', icon: Zap },
-  { name: 'Globe', icon: Globe },
-  { name: 'Lock', icon: Lock },
-  { name: 'Eye', icon: Eye },
-  { name: 'MessageSquare', icon: MessageSquare },
-  { name: 'Mail', icon: Mail },
-  { name: 'Inbox', icon: Inbox },
-  { name: 'Archive', icon: Archive },
-  { name: 'FileText', icon: FileText },
-];
-
 /**
  * The small menu of folder icons a folder row opens. Not the searchable
  * IconPicker of the sidebar apps: folders keep their own short set of names.
@@ -112,7 +91,7 @@ function FolderIconMenu({ buttonRef, currentIcon, onSelect, onClose }: {
       ref={ref}
       className="absolute start-0 top-full mt-1 z-50 bg-background border border-border rounded-lg shadow-lg p-2 grid grid-cols-6 gap-1 w-52"
     >
-      {ICON_CHOICES.map(({ name, icon: Icon }) => (
+      {FOLDER_ICON_CHOICES.map(({ name, icon: Icon }) => (
         <button
           key={name}
           onClick={() => onSelect(name)}
@@ -285,12 +264,16 @@ function FoldersOfAccount() {
       return;
     }
 
-    const newParent = plan.parentId ? findNode(folderTree, plan.parentId) : null;
-    if (plan.parentId && !newParent) return;
-    if (newParent?.myRights && !newParent.myRights.mayCreateChild) {
-      toast.error(t('move_error'));
+    const sourceFolder = ownMailboxes.find((mb) => mb.id === activeId);
+    const check = validateFolderMove(sourceFolder, plan.parentId, ownMailboxes);
+    if (!check.ok) {
+      if (check.reason === 'name-taken') toast.error(tDelete('name_taken'));
+      else if (check.reason !== 'same-parent') toast.error(t('move_error'));
       return;
     }
+
+    const newParent = plan.parentId ? findNode(folderTree, plan.parentId) : null;
+    if (plan.parentId && !newParent) return;
     // If the new parent is collapsed we can't see its children's positions, so
     // only reparent (no sibling reorder) and expand it to show the result.
     const siblingsVisible = !newParent
@@ -299,8 +282,8 @@ function FoldersOfAccount() {
     if (newParent) {
       setExpandedFolders(prev => new Set(prev).add(newParent.id));
     }
-    moveMailbox(client, activeId, plan.parentId, siblingsVisible ? plan.orderedSiblingIds : undefined).catch(() => {
-      toast.error(t('move_error'));
+    moveMailbox(client, activeId, plan.parentId, siblingsVisible ? plan.orderedSiblingIds : undefined).catch((err) => {
+      toast.error(jmapErrorType(err) === 'alreadyExists' ? tDelete('name_taken') : t('move_error'));
     });
   };
 
@@ -326,7 +309,7 @@ function FoldersOfAccount() {
   moveRoots.forEach(blockSubtree);
 
   const moveTargetOptions = flattenMailboxTree(folderTree)
-    .filter(mb => !blockedTargets.has(mb.id) && !(mb.myRights && !mb.myRights.mayCreateChild))
+    .filter(mb => !blockedTargets.has(mb.id) && !isTrashOrBelow(mb.id, ownMailboxes) && !(mb.myRights && !mb.myRights.mayCreateChild))
     .map(mb => ({ value: mb.id, label: getMailboxPath(mb, ownMailboxes, ' / ', folderName) }));
 
   const handleSelectClick = (id: string, e: React.MouseEvent) => {
@@ -389,11 +372,8 @@ function FoldersOfAccount() {
 
   const getIconForMailbox = (mb: { id: string; role?: string }): AppIcon => {
     // Custom icon takes priority for non-role folders
-    const customIconName = folderIcons[mb.id];
-    if (customIconName) {
-      const found = ICON_CHOICES.find(c => c.name === customIconName);
-      if (found) return found.icon;
-    }
+    const chosen = folderIconNamed(folderIcons[mb.id]);
+    if (chosen) return chosen;
     // Role folders get their role icon
     if (mb.role && ROLE_ICONS[mb.role]) return ROLE_ICONS[mb.role];
     return Folder;
@@ -403,7 +383,7 @@ function FoldersOfAccount() {
     if (folderIcons[mb.id]) return folderIcons[mb.id];
     const roleIcon = mb.role && ROLE_ICONS[mb.role];
     if (roleIcon) {
-      const found = ICON_CHOICES.find(c => c.icon === roleIcon);
+      const found = FOLDER_ICON_CHOICES.find(c => c.icon === roleIcon);
       if (found) return found.name;
     }
     return 'Folder';

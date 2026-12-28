@@ -9,7 +9,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { getEffectiveTimeZone } from "@/lib/timezone";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { BusyPeriod } from "@/lib/jmap/types";
-import { checkAvailabilityAccess, lookUpAvailability } from "@/lib/jmap/free-busy";
+import { checkAvailabilityAccess, emptyMeansFree, lookUpAvailability, refusesAllLookups } from "@/lib/jmap/free-busy";
 import { searchHours, workingDaySet } from "@/lib/find-a-time";
 import {
   SNAP_MINUTES,
@@ -74,7 +74,7 @@ export async function loadScheduleRows(
 
   const ids = [ownId, ...people.flatMap((p) => (p.id ? [p.id] : []))];
   const answers = await lookUpAvailability(client, ids, input.start, input.end);
-  if (Object.values(answers).some((a) => "error" in a && a.error === "forbidden")) return { kind: "unavailable" };
+  if (await refusesAllLookups(client, answers, ownId, input.start, input.end)) return { kind: "unavailable" };
   const rateLimited = Object.values(answers).some((a) => "error" in a && a.error === "rateLimit");
 
   const mine = answers[ownId];
@@ -90,10 +90,10 @@ export async function loadScheduleRows(
     if (!p.id) state = { kind: "not_checked", reason: p.reason! };
     else {
       const answer = answers[p.id];
-      if (!answer || "error" in answer) state = { kind: "not_checked", reason: "error" };
-      // Stalwart answers no busy time both for an empty calendar and for one
-      // the user may not see.
-      else if (answer.periods.length === 0 && !input.visibleOwners.has(p.email)) state = { kind: "not_checked", reason: "unknown" };
+      if (!answer || "error" in answer) state = { kind: "not_checked", reason: answer?.error === "forbidden" ? "unknown" : "error" };
+      // Stalwart up to 1.3.1 answers no busy time both for an empty calendar
+      // and for one the user may not see.
+      else if (answer.periods.length === 0 && !emptyMeansFree(client) && !input.visibleOwners.has(p.email)) state = { kind: "not_checked", reason: "unknown" };
       else state = { kind: "known", periods: answer.periods };
     }
     rows.push({ email: p.email, name: p.name, you: false, optional: p.optional, state });

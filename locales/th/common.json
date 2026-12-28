@@ -1575,6 +1575,7 @@
     "suggestions_to": "ค้นหาจดหมายถึง {address}",
     "suggestions_remove_recent": "ลบออกจากการค้นหาล่าสุด",
     "has_words": "มีคำว่า",
+    "message_body": "เนื้อหาข้อความ",
     "size": "ขนาด",
     "date_within": "วันที่",
     "search_in": "ค้นหาใน",
@@ -1620,6 +1621,7 @@
     "view_label": "มุมมอง"
   },
   "email_composer": {
+    "signed_text_only": "คำตอบนี้อ้างถึงเฉพาะข้อความที่ลงลายเซ็นแล้ว",
     "minimize": "ย่อหน้าต่าง",
     "maximize": "เต็มหน้าจอ",
     "restore": "คืนขนาดเดิม",
@@ -3276,7 +3278,10 @@
     "updated": "{name} อัปเดตกิจกรรม “{title}”",
     "cancelled": "{name} ยกเลิกกิจกรรม “{title}”",
     "untitled": "กิจกรรมที่ไม่มีชื่อ",
-    "summary": "การเปลี่ยนแปลงในกิจกรรมที่คุณเข้าร่วม: {count}"
+    "summary": "การเปลี่ยนแปลงในกิจกรรมที่คุณเข้าร่วม: {count}",
+    "added": "{name} เพิ่มกิจกรรม “{title}”",
+    "calendar_of": "ปฏิทิน: {owner}",
+    "shared_summary": "การเปลี่ยนแปลงในปฏิทินที่แชร์กับคุณ: {count}"
   },
   "calendar_month_select": {
     "selected_range": "เลือก {start} ถึง {end} แล้ว",
@@ -3327,6 +3332,11 @@
     "read_failed": "ไม่สามารถอ่านข้อความได้ ลองอีกครั้ง",
     "images_dropped": "{count, plural, other {โหลดรูปภาพไม่ได้ # รูป จึงไม่ได้ใส่ไว้}}",
     "too_large_to_sync": "แม่แบบนี้มีขนาดเกิน 8 KB ที่เซิร์ฟเวอร์เก็บได้ต่อแม่แบบ จึงจะอยู่ในเบราว์เซอร์นี้เท่านั้น"
+  },
+  "color_picker": {
+    "hue": "เฉดสี",
+    "saturation": "ความอิ่มตัว",
+    "brightness": "ความสว่าง"
   },
   "flag_colors": {
     "menu": "สีของดาว",
@@ -4455,6 +4465,8 @@
       "save_failed": "บันทึกกลุ่มไม่สำเร็จ",
       "created": "สร้างกลุ่มแล้ว",
       "updated": "อัปเดตกลุ่มแล้ว",
+      "deleted": "ลบกลุ่มแล้ว",
+      "exported": "ส่งออกกลุ่มแล้ว",
       "members_label": "สมาชิก",
       "search_members": "ค้นหาผู้ติดต่อเพื่อเพิ่มในกลุ่ม...",
       "no_members": "ยังไม่มีสมาชิกในกลุ่มนี้",
@@ -5404,7 +5416,36 @@
         "writing": "การเขียน",
         "keys": "แป้นพิมพ์ลัด"
       },
-      "changes_much": "จัดหน้าต่าง รายการข้อความ และแป้นพิมพ์ลัดใหม่ด้วย การตั้งค่าของคุณจะกลับมาเมื่อเลือกธีมอื่น"
+      "changes_much": "จัดหน้าต่าง รายการข้อความ และแป้นพิมพ์ลัดใหม่ด้วย การตั้งค่าของคุณจะกลับมาเมื่อเลือกธีมอื่น",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "แอปพลิเคชัน",
@@ -6832,6 +6873,7 @@
       "title": "ตัวกรองอีเมล",
       "description": "สร้างกฎเพื่อจัดเรียง ติดป้ายกำกับ และจัดการอีเมลขาเข้าโดยอัตโนมัติ",
       "add_rule": "เพิ่มกฎ",
+      "account_hint": "กฎจะมีผลเฉพาะกับอีเมลที่ส่งมาถึงบัญชีที่เลือกเท่านั้น",
       "no_rules": "ไม่มีกฎตัวกรอง",
       "vacation_active": "การตอบกลับอัตโนมัติเปิดใช้งานอยู่",
       "vacation_active_description": "เปิดใช้งานการตอบกลับอัตโนมัติสำหรับข้อความขาเข้า",
@@ -6947,6 +6989,7 @@
         "validate": "ตรวจสอบความถูกต้อง",
         "cancel": "ยกเลิก",
         "save": "บันทึก",
+        "reply_off": "ระบบจะไม่ส่งข้อความตอบกลับอัตโนมัติขณะที่สคริปต์นี้เปิดใช้งานอยู่",
         "overwrite_title": "แทนที่กฎแบบภาพใช่ไหม",
         "overwrite_message": "สคริปต์นี้ไม่มีกฎที่คุณสร้างไว้ในตัวแก้ไขแบบภาพแล้ว การบันทึกจะแทนที่กฎเหล่านั้น และเลิกทำไม่ได้",
         "show_current": "แสดงสคริปต์ปัจจุบัน",
@@ -6957,6 +7000,11 @@
       "script_rule": "เขียนเป็นสคริปต์",
       "made_elsewhere": "สร้างในแอปอื่น",
       "show_script": "แสดงสคริปต์",
+      "scripts_off": "ไม่มีสคริปต์ตัวกรองที่เปิดใช้งานอยู่",
+      "scripts_off_where": "เลือกสคริปต์ใน การตั้งค่า > ตัวกรอง",
+      "scripts_off_pick": "เลือกสคริปต์ตัวกรอง",
+      "switch_on": "เปิดใช้",
+      "reset_reply_off": "การตอบกลับอัตโนมัติจะถูกปิดด้วย",
       "script_mode_title": "ตัวกรองของคุณเป็นสคริปต์",
       "managed_by_tooltip": "จัดการโดย {source} แก้ไขในแอปนั้น หรือใช้ตัวแก้ไข Sieve โดยตรง",
       "server_rules": "กฎของเซิร์ฟเวอร์",
@@ -10073,6 +10121,8 @@
       "availability_description": "กำหนดว่าผู้ใช้จะได้รับ{kind, select, theme {ธีม} other {ปลั๊กอิน}}นี้หรือไม่ และปิดได้หรือไม่",
       "for_users": "สำหรับผู้ใช้",
       "plugin_off": "ปลั๊กอินปิดอยู่สำหรับทุกคน เปิดที่ด้านบนของหน้านี้ก่อน",
+      "held_back": "ถูกระงับ",
+      "held_back_description": "ขณะนี้ไม่มีผู้ใช้คนใดได้รับ: ปลั๊กอินนี้เชื่อมต่อกับบริการภายนอก และ “ไม่มีการรับส่งข้อมูลกับบุคคลที่สาม” เปิดอยู่ (ผู้ใช้ > ความปลอดภัย)",
       "theme_always_on": "เปิดสำหรับทุกคนตลอด",
       "theme_always_on_description": "ผู้ใช้ปิดใช้งานไม่ได้ การเปิดตัวเลือกนี้จะเปิดใช้งานธีมด้วย",
       "source": "แหล่งที่มา",

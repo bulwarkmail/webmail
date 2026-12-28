@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
+import { useFilterStore } from '@/stores/filter-store';
 
 // Without tags to show, the folder list leaves the Tags section out instead
 // of drawing its component on every folder switch to render nothing.
@@ -72,5 +73,60 @@ describe('the folder list\'s Tags section', () => {
     const { container } = render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     expect(container.querySelector('[data-tour="keyword-tags"]')).not.toBeNull();
     expect(section.renders).toBeGreaterThan(0);
+  });
+
+  it('renames a tag inline from its menu, migrating messages and filter rules, and rejects duplicate names', async () => {
+    const migrateKeyword = vi.fn().mockResolvedValue({ migrated: 2, refused: 0 });
+    const renameKeywordInFilters = vi.fn().mockResolvedValue({ changed: 1, unhandled: 0 });
+    useAuthStore.setState({
+      activeAccountId: 'login-a',
+      client: { getAccountId: () => 'me', getCapabilities: () => ({}), migrateKeyword },
+    } as never);
+    useFilterStore.setState({ renameKeywordInFilters } as never);
+    useSettingsStore.setState({
+      emailKeywords: [
+        { id: 'work', label: 'Work', color: 'blue' },
+        { id: 'personal', label: 'Personal', color: 'green' },
+      ],
+    } as never);
+
+    const { container } = render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    fireEvent.contextMenu(container.querySelector('[data-rail-key="tag:work"]')!, { clientX: 5, clientY: 5 });
+    fireEvent.click(screen.getByTestId('tag-rename'));
+
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input).toHaveValue('Work');
+
+    // Duplicate sibling name stays in the field with an alert.
+    fireEvent.change(input, { target: { value: 'Personal' } });
+    expect(input).toHaveAccessibleDescription('name_exists');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(migrateKeyword).not.toHaveBeenCalled();
+
+    // Valid rename migrates keyword on messages, updates filters, and sweeps once more.
+    fireEvent.change(input, { target: { value: 'Projects' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(useSettingsStore.getState().emailKeywords[0]).toMatchObject({ id: 'projects', label: 'Projects' }));
+    expect(migrateKeyword).toHaveBeenCalledWith('$label:work', '$label:projects');
+    expect(renameKeywordInFilters).toHaveBeenCalledWith(expect.anything(), 'work', 'projects');
+    expect(migrateKeyword).toHaveBeenCalledTimes(2);
+  });
+
+  it('disables rename on a tag that has nested child tags and changes color from the menu', () => {
+    useSettingsStore.setState({
+      emailKeywords: [
+        { id: 'work', label: 'Work', color: 'blue' },
+        { id: 'work/clients', label: 'Clients', color: 'teal' },
+      ],
+      nestedTags: true,
+    } as never);
+
+    const { container } = render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    fireEvent.contextMenu(container.querySelector('[data-rail-key="tag:work"]')!, { clientX: 5, clientY: 5 });
+    expect(screen.getByTestId('tag-rename')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('tag-color'));
+    fireEvent.click(screen.getByTestId('tag-color-red'));
+    expect(useSettingsStore.getState().emailKeywords[0].color).toBe('red');
   });
 });

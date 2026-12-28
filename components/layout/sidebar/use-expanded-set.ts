@@ -55,5 +55,17 @@ export function useExpandedSet(key: string, source: unknown, unfoldByDefault: ()
     });
   }, [key]);
 
-  return [expanded, toggle] as const;
+  const expand = useCallback((id: string) => {
+    setExpanded((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      try {
+        localStorage.setItem(key, JSON.stringify(Array.from(next)));
+      } catch { /* storage full or unavailable */ }
+      return next;
+    });
+  }, [key]);
+
+  return [expanded, toggle, expand] as const;
 }

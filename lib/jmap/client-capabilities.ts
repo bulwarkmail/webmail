@@ -98,22 +98,31 @@ export class ClientCapabilitySteps {
   }
 
   getMaxDelayedSend(accountId?: string): number {
-    const maxDelayedSend = this.#getSubmissionCapability(accountId)?.maxDelayedSend;
+    const submissionAccountId = this.getSubmissionAccountId(accountId);
+    const maxDelayedSend = this.#getSubmissionCapability(submissionAccountId)?.maxDelayedSend;
     if (typeof maxDelayedSend !== 'number' || maxDelayedSend <= 0) return 0;
-    if (this.c.learnedMaxDelayedSend !== null) return Math.min(maxDelayedSend, this.c.learnedMaxDelayedSend);
-    if (
-      maxDelayedSend === STALWART_ADVERTISED_MAX_DELAYED_SEND &&
-      this.c.api.hasAccountCapability(STALWART_CAPABILITY, accountId)
-    ) {
-      return STALWART_DEFAULT_MAX_HOLD;
-    }
-    return maxDelayedSend;
+    const learned = this.c.learnedMaxDelayedSend.get(submissionAccountId);
+    if (this.hidesMaxDelayedSend(submissionAccountId)) return learned ?? STALWART_DEFAULT_MAX_HOLD;
+    return learned === undefined ? maxDelayedSend : Math.min(maxDelayedSend, learned);
+  }
+
+  hidesMaxDelayedSend(accountId?: string): boolean {
+    const submissionAccountId = this.getSubmissionAccountId(accountId);
+    return this.#getSubmissionCapability(submissionAccountId)?.maxDelayedSend === STALWART_ADVERTISED_MAX_DELAYED_SEND
+      && this.c.api.hasAccountCapability(STALWART_CAPABILITY, submissionAccountId);
   }
 
   hasDelayedSend(accountId?: string): boolean {
     const submissionCapability = this.#getSubmissionCapability(accountId);
     const hasFutureRelease = this.#hasSubmissionExtension(submissionCapability?.submissionExtensions, 'FUTURERELEASE');
     return !!submissionCapability && hasFutureRelease && this.getMaxDelayedSend(accountId) > 0;
+  }
+
+  /** Scheduled lists submissions from all accounts in this session. */
+  hasScheduledMailbox(): boolean {
+    if (this.hasDelayedSend()) return true;
+    return Object.entries(this.c.session?.accounts ?? {}).some(([id, account]) =>
+      !!account.accountCapabilities?.[SUBMISSION_CAPABILITY] && this.hasDelayedSend(id));
   }
 
   supportsSubmissionExtension(extension: string, accountId?: string): boolean {

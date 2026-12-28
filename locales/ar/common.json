@@ -1269,6 +1269,7 @@
     "received_claim": "تصنيف المرسل: {name}"
   },
   "email_composer": {
+    "signed_text_only": "يقتبس الرد النص الموقّع فقط.",
     "minimize": "تصغير",
     "maximize": "ملء الشاشة",
     "restore": "استعادة",
@@ -1876,7 +1877,36 @@
         "writing": "الكتابة",
         "keys": "اختصارات لوحة المفاتيح"
       },
-      "changes_much": "يعيد أيضًا ترتيب النافذة وقائمة الرسائل واختصارات لوحة المفاتيح. تعود إعداداتك الخاصة عند اختيار سمة أخرى."
+      "changes_much": "يعيد أيضًا ترتيب النافذة وقائمة الرسائل واختصارات لوحة المفاتيح. تعود إعداداتك الخاصة عند اختيار سمة أخرى.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "التطبيقات",
@@ -3304,6 +3334,7 @@
       "title": "مرشحات البريد",
       "description": "إنشاء قواعد لفرز الرسائل الواردة ووسمها وإدارتها تلقائيًا",
       "add_rule": "إضافة قاعدة",
+      "account_hint": "لا تُطبَّق القواعد إلا على البريد الوارد إلى الحساب المحدد.",
       "no_rules": "لا توجد قواعد مرشح",
       "vacation_active": "الرد التلقائي أثناء الغياب مفعّل",
       "vacation_active_description": "الرد التلقائي مفعّل للرسائل الواردة",
@@ -3419,6 +3450,7 @@
         "validate": "تحقق",
         "cancel": "إلغاء",
         "save": "حفظ",
+        "reply_off": "لن يُرسَل ردك التلقائي ما دام هذا البرنامج النصي نشطًا.",
         "overwrite_title": "استبدال قواعدك المرئية؟",
         "overwrite_message": "هذا البرنامج النصي لا يحتوي على القواعد التي أنشأتها في المحرر المرئي. حفظه يستبدلها، ولا يمكن التراجع عن ذلك.",
         "show_current": "عرض البرنامج النصي الحالي",
@@ -3429,6 +3461,11 @@
       "script_rule": "مكتوبة كبرنامج نصي",
       "made_elsewhere": "أُنشئت في تطبيق آخر",
       "show_script": "عرض البرنامج النصي",
+      "scripts_off": "لا يوجد برنامج نصي نشط للتصفية",
+      "scripts_off_where": "اختر برنامجًا نصيًا من الإعدادات > المرشحات.",
+      "scripts_off_pick": "اختر برنامجًا نصيًا للتصفية",
+      "switch_on": "تشغيل",
+      "reset_reply_off": "سيؤدي هذا أيضًا إلى إيقاف الرد التلقائي.",
       "script_mode_title": "عوامل التصفية لديك برنامج نصي",
       "managed_by_tooltip": "تُدار بواسطة {source}. عدّلها في ذلك التطبيق، أو استخدم محرر Sieve الخام.",
       "server_rules": "قواعد الخادم",
@@ -5051,6 +5088,8 @@
       "save_failed": "فشل حفظ المجموعة",
       "created": "تم إنشاء المجموعة",
       "updated": "تم تحديث المجموعة",
+      "deleted": "تم حذف المجموعة",
+      "exported": "تم تصدير المجموعة",
       "members_label": "الأعضاء",
       "search_members": "بحث عن جهات اتصال لإضافتها...",
       "no_members": "لا يوجد أعضاء في هذه المجموعة",
@@ -5946,7 +5985,10 @@
     "updated": "حدّث {name} \"{title}\"",
     "cancelled": "ألغى {name} \"{title}\"",
     "untitled": "حدث بدون عنوان",
-    "summary": "تغييرات على أحداث تشارك فيها: {count}"
+    "summary": "تغييرات على أحداث تشارك فيها: {count}",
+    "added": "أضاف {name} \"{title}\"",
+    "calendar_of": "التقويم: {owner}",
+    "shared_summary": "تغييرات في التقاويم المشتركة معك: {count}"
   },
   "calendar_month_select": {
     "selected_range": "تم تحديد {start} إلى {end}.",
@@ -5997,6 +6039,11 @@
     "read_failed": "تعذّرت قراءة الرسالة. حاول مرة أخرى.",
     "images_dropped": "{count, plural, one {تعذّر تحميل صورة واحدة فتُركت.} other {تعذّر تحميل # من الصور فتُركت.}}",
     "too_large_to_sync": "هذا القالب أكبر من 8 KB التي يحفظها الخادم لكل قالب، لذا سيبقى في هذا المتصفح فقط."
+  },
+  "color_picker": {
+    "hue": "تدرج اللون",
+    "saturation": "التشبع",
+    "brightness": "السطوع"
   },
   "flag_colors": {
     "menu": "لون النجمة",
@@ -6345,6 +6392,7 @@
     "suggestions_to": "البحث في البريد إلى {address}",
     "suggestions_remove_recent": "إزالة من عمليات البحث الأخيرة",
     "has_words": "يحتوي على الكلمات",
+    "message_body": "نص الرسالة",
     "size": "الحجم",
     "date_within": "التاريخ",
     "search_in": "البحث في",
@@ -10070,6 +10118,8 @@
       "availability_description": "ما إذا كان المستخدمون يحصلون على {kind, select, theme {هذه السمة} other {هذه الإضافة}} وما إذا كان بإمكانهم إيقافها.",
       "for_users": "للمستخدمين",
       "plugin_off": "الإضافة متوقفة للجميع. شغّلها أولًا من أعلى هذه الصفحة.",
+      "held_back": "موقوفة",
+      "held_back_description": "متوقفة لدى الجميع: تتصل هذه الإضافة بخدمات خارجية، و«بلا اتصالات بالجهات الخارجية» مفعّل (المستخدمون > الأمان).",
       "theme_always_on": "مفعّلة دائمًا للجميع",
       "theme_always_on_description": "لا يمكن للمستخدمين إيقافها. تشغيل هذا الخيار يفعّل السمة أيضًا.",
       "source": "المصدر",

@@ -1269,6 +1269,7 @@
     "received_claim": "Sūtītāja klasifikācija: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Atbildē citēts tikai parakstītais teksts.",
     "minimize": "Minimizēt",
     "maximize": "Pilnekrāns",
     "restore": "Atjaunot",
@@ -1877,7 +1878,36 @@
         "writing": "rakstīšana",
         "keys": "īsinājumtaustiņi"
       },
-      "changes_much": "Pārkārto arī logu, ziņojumu sarakstu un īsinājumtaustiņus. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu."
+      "changes_much": "Pārkārto arī logu, ziņojumu sarakstu un īsinājumtaustiņus. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Lietotnes",
@@ -3301,6 +3331,7 @@
       "title": "Pasta filtri",
       "description": "Izveidojiet noteikumus automātiskai vēstuļu šķirošanai un pārvaldībai",
       "add_rule": "Pievienot noteikumu",
+      "account_hint": "Noteikumi attiecas tikai uz vēstulēm, kas pienāk izvēlētajā kontā.",
       "no_rules": "Nav filtra noteikumu",
       "vacation_active": "Atvaļinājuma atbilde ir aktīva",
       "vacation_active_description": "Automātiska atbilde ir ieslēgta ienākošajām vēstulēm",
@@ -3416,6 +3447,7 @@
         "validate": "Pārbaudīt",
         "cancel": "Atcelt",
         "save": "Saglabāt",
+        "reply_off": "Kamēr šis skripts ir aktīvs, automātiskā atbilde netiks sūtīta.",
         "overwrite_title": "Aizstāt vizuālās kārtulas?",
         "overwrite_message": "Šajā skriptā vairs nav vizuālajā redaktorā izveidoto kārtulu. Saglabājot tās tiks aizstātas, un to nevar atsaukt.",
         "show_current": "Rādīt pašreizējo skriptu",
@@ -3426,6 +3458,11 @@
       "script_rule": "Rakstīts kā skripts",
       "made_elsewhere": "Izveidots citā lietotnē",
       "show_script": "Rādīt skriptu",
+      "scripts_off": "Neviens filtru skripts nav aktīvs",
+      "scripts_off_where": "Izvēlieties skriptu sadaļā Iestatījumi > Filtri.",
+      "scripts_off_pick": "Izvēlieties filtru skriptu",
+      "switch_on": "Ieslēgt",
+      "reset_reply_off": "Tiks izslēgta arī automātiskā atbilde.",
       "script_mode_title": "Jūsu filtri ir skripts",
       "managed_by_tooltip": "Pārvalda {source}. Rediģējiet to šajā lietotnē vai izmantojiet neapstrādāto Sieve redaktoru.",
       "server_rules": "Servera noteikumi",
@@ -5044,6 +5081,8 @@
       "save_failed": "Neizdevās saglabāt grupu",
       "created": "Grupa izveidota",
       "updated": "Grupa atjaunināta",
+      "deleted": "Grupa izdzēsta",
+      "exported": "Grupa eksportēta",
       "members_label": "Dalībnieki",
       "search_members": "Meklēt kontaktus, ko pievienot...",
       "no_members": "Šajā grupā nav dalībnieku",
@@ -5992,6 +6031,7 @@
     "suggestions_to": "Meklēt e-pastus adresātam {address}",
     "suggestions_remove_recent": "Noņemt no nesenajiem meklējumiem",
     "has_words": "Satur vārdus",
+    "message_body": "Ziņojuma teksts",
     "size": "Izmērs",
     "date_within": "Datums",
     "search_in": "Meklēt",
@@ -6543,7 +6583,10 @@
     "updated": "{name} atjaunināja “{title}”",
     "cancelled": "{name} atcēla “{title}”",
     "untitled": "Notikums bez nosaukuma",
-    "summary": "Izmaiņas notikumos, kuros piedalāties: {count}"
+    "summary": "Izmaiņas notikumos, kuros piedalāties: {count}",
+    "added": "{name} pievienoja “{title}”",
+    "calendar_of": "Kalendārs: {owner}",
+    "shared_summary": "Izmaiņas ar jums kopīgotajos kalendāros: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Atlasīts no {start} līdz {end}.",
@@ -6594,6 +6637,11 @@
     "read_failed": "Neizdevās nolasīt vēstuli. Mēģiniet vēlreiz.",
     "images_dropped": "{count, plural, one {# attēlu neizdevās ielādēt, un tas tika izlaists.} other {# attēlus neizdevās ielādēt, un tie tika izlaisti.}}",
     "too_large_to_sync": "Šī veidne ir lielāka par 8 KB, ko serveris glabā vienai veidnei, tāpēc tā paliks tikai šajā pārlūkā."
+  },
+  "color_picker": {
+    "hue": "Tonis",
+    "saturation": "Piesātinājums",
+    "brightness": "Spilgtums"
   },
   "flag_colors": {
     "menu": "Zvaigznītes krāsa",
@@ -10074,6 +10122,8 @@
       "availability_description": "Vai lietotāji saņem {kind, select, theme {šo tēmu un vai viņi to var izslēgt} other {šo spraudni un vai viņi to var izslēgt}}.",
       "for_users": "Lietotājiem",
       "plugin_off": "Spraudnis visiem ir izslēgts. Vispirms ieslēdziet to šīs lapas augšdaļā.",
+      "held_back": "Aizturēts",
+      "held_back_description": "Pašlaik tā nav nevienam: šis spraudnis savienojas ar ārējiem pakalpojumiem, un ir ieslēgts “Bez trešo pušu datplūsmas” (Lietotāji > Drošība).",
       "theme_always_on": "Vienmēr ieslēgta visiem",
       "theme_always_on_description": "Lietotāji to nevar deaktivizēt. Ieslēdzot šo, tiek ieslēgta arī tēma.",
       "source": "Avots",

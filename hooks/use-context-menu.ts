@@ -5,6 +5,23 @@ import type { ContextMenuPosition } from "@/components/ui/context-menu";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { isDocumentRTL } from "@/i18n/direction";
 
+const ignoredScrolls = new WeakMap<EventTarget, number>();
+
+/**
+ * Marks the next `scroll` event dispatched by `target` as a programmatic
+ * layout adjustment that must not dismiss an open context menu (e.g. unfolding
+ * a folded sidebar rail while keeping the hovered row under the pointer).
+ */
+export function ignoreNextMenuCloseScroll(target: EventTarget): void {
+  const token = (ignoredScrolls.get(target) ?? 0) + 1;
+  ignoredScrolls.set(target, token);
+  const clear = () => {
+    if (ignoredScrolls.get(target) === token) ignoredScrolls.delete(target);
+  };
+  target.addEventListener("scroll", () => setTimeout(clear, 0), { once: true });
+  setTimeout(clear, 100);
+}
+
 interface ContextMenuState<T> {
   isOpen: boolean;
   position: ContextMenuPosition;
@@ -96,8 +113,8 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
   // Whether it is open, as last asked for: closing a closed menu sets nothing.
   const openRef = useRef(contextMenu.isOpen);
   openRef.current = contextMenu.isOpen;
-  // The element it is open from, and the one whose press has just closed it: the
-  // click that press ends in would open the menu again.
+  // The element it is open from, and the one whose press has just closed it:
+  // the click that press ends in would open the menu again.
   const openedFromRef = useRef<HTMLElement | null>(null);
   const pressedShutRef = useRef<HTMLElement | null>(null);
 
@@ -183,6 +200,9 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
 
     const handleScroll = (e: Event) => {
       if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
+      if (e.target && ignoredScrolls.has(e.target)) {
         return;
       }
       closeContextMenu();

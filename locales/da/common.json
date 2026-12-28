@@ -1269,6 +1269,7 @@
     "received_claim": "Afsenderens klassificering: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret citerer kun den signerede tekst.",
     "minimize": "Minimer",
     "maximize": "Fuld skærm",
     "restore": "Gendan",
@@ -1878,7 +1879,36 @@
         "writing": "skrivningen",
         "keys": "tastaturgenvejene"
       },
-      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema."
+      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -3302,6 +3332,7 @@
       "title": "E-mail-filtre",
       "description": "Opret regler til automatisk at sortere, mærke og administrere indkommende e-mails",
       "add_rule": "Tilføj regel",
+      "account_hint": "Regler gælder kun for mail, der ankommer til den valgte konto.",
       "no_rules": "Ingen filterregler",
       "vacation_active": "Fraværsbeskeder er aktive",
       "vacation_active_description": "Auto-svar er aktiveret for indkommende beskeder",
@@ -3417,6 +3448,7 @@
         "validate": "Valider",
         "cancel": "Annuller",
         "save": "Gem",
+        "reply_off": "Dit automatiske svar sendes ikke, mens dette script er aktivt.",
         "overwrite_title": "Erstat dine visuelle regler?",
         "overwrite_message": "Dette script indeholder ikke de regler, du har oprettet i den visuelle editor. Hvis du gemmer det, erstattes de, og det kan ikke fortrydes.",
         "show_current": "Vis det aktuelle script",
@@ -3427,6 +3459,11 @@
       "script_rule": "Skrevet som script",
       "made_elsewhere": "Lavet i en anden app",
       "show_script": "Vis script",
+      "scripts_off": "Ingen filterscripts er aktive",
+      "scripts_off_where": "Vælg et under Indstillinger > Filtre.",
+      "scripts_off_pick": "Vælg et filterscript",
+      "switch_on": "Slå til",
+      "reset_reply_off": "Dit automatiske svar slås også fra.",
       "script_mode_title": "Dine filtre er et script",
       "managed_by_tooltip": "Administreres af {source}. Redigér det i den pågældende app, eller brug raw Sieve-editoren.",
       "server_rules": "Serverregler",
@@ -5051,6 +5088,8 @@
       "save_failed": "Kunne ikke gemme gruppe",
       "created": "Gruppe oprettet",
       "updated": "Gruppe opdateret",
+      "deleted": "Gruppe slettet",
+      "exported": "Gruppe eksporteret",
       "members_label": "Medlemmer",
       "search_members": "Søg efter kontakter at tilføje...",
       "no_members": "Ingen medlemmer i denne gruppe",
@@ -5948,7 +5987,10 @@
     "updated": "{name} har opdateret \"{title}\"",
     "cancelled": "{name} har aflyst \"{title}\"",
     "untitled": "Unavngivet begivenhed",
-    "summary": "Ændringer i begivenheder, du deltager i: {count}"
+    "summary": "Ændringer i begivenheder, du deltager i: {count}",
+    "added": "{name} har tilføjet \"{title}\"",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Ændringer i kalendere, der er delt med dig: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} valgt.",
@@ -5999,6 +6041,11 @@
     "read_failed": "Meddelelsen kunne ikke læses. Prøv igen.",
     "images_dropped": "{count, plural, one {Ét billede kunne ikke indlæses og blev udeladt.} other {# billeder kunne ikke indlæses og blev udeladt.}}",
     "too_large_to_sync": "Skabelonen er større end de 8 KB, serveren gemmer pr. skabelon, så den bliver kun i denne browser."
+  },
+  "color_picker": {
+    "hue": "Farvetone",
+    "saturation": "Mætning",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarve",
@@ -6347,6 +6394,7 @@
     "suggestions_to": "Søg efter mails til {address}",
     "suggestions_remove_recent": "Fjern fra seneste søgninger",
     "has_words": "Indeholder ordene",
+    "message_body": "Beskedens tekst",
     "size": "Størrelse",
     "date_within": "Dato",
     "search_in": "Søg i",
@@ -10072,6 +10120,8 @@
       "availability_description": "{kind, select, theme {Om brugerne får dette tema, og om de kan slå det fra.} other {Om brugerne får dette plugin, og om de kan slå det fra.}}",
       "for_users": "For brugere",
       "plugin_off": "Pluginnet er slået fra for alle. Slå det først til øverst på denne side.",
+      "held_back": "Holdt tilbage",
+      "held_back_description": "Ingen har det nu: dette plugin forbinder til eksterne tjenester, og \"Ingen trafik til tredjeparter\" er slået til (Brugere > Sikkerhed).",
       "theme_always_on": "Altid slået til for alle",
       "theme_always_on_description": "Brugerne kan ikke deaktivere det. Når dette slås til, aktiveres temaet også.",
       "source": "Kilde",

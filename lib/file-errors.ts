@@ -7,7 +7,7 @@ import { errorMessage } from '@/lib/error-message';
  * (see jmapError), for the Files toasts to explain under their own title.
  * `rateLimited` is an upload refused with HTTP 429 (see uploadRateLimit).
  */
-export type FileErrorKind = 'overQuota' | 'tooDeep' | 'invalidName' | 'forbidden' | 'tooLarge' | 'rateLimited';
+export type FileErrorKind = 'overQuota' | 'tooDeep' | 'invalidName' | 'forbidden' | 'tooLarge' | 'nameTaken' | 'rateLimited';
 
 // Stalwart 1.0's description for a node past maxFileNodeDepth.
 const TOO_DEEP = 'Maximum folder depth exceeded.';
@@ -64,6 +64,8 @@ export function fileErrorKind(error: unknown): FileErrorKind | null {
       return 'tooLarge';
     case 'forbidden':
       return 'forbidden';
+    case 'alreadyExists':
+      return 'nameTaken';
     case 'invalidProperties': {
       const properties = jmapErrorProperties(error);
       if (properties.includes('name')) return 'invalidName';

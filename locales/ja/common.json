@@ -1269,6 +1269,7 @@
     "received_claim": "送信者が設定した機密区分: {name}"
   },
   "email_composer": {
+    "signed_text_only": "返信には署名された本文のみを引用します。",
     "minimize": "最小化",
     "maximize": "全画面表示",
     "restore": "元に戻す",
@@ -1878,7 +1879,36 @@
         "writing": "書き方",
         "keys": "キーボードショートカット"
       },
-      "changes_much": "ウィンドウ、メッセージ一覧、キーボードショートカットの配置も変わります。別のテーマを選ぶと、ご自身の設定に戻ります。"
+      "changes_much": "ウィンドウ、メッセージ一覧、キーボードショートカットの配置も変わります。別のテーマを選ぶと、ご自身の設定に戻ります。",
+      "custom_tokens": {
+        "title": "色をカスタマイズ",
+        "description": "現在のテーマのカラートークンを個別に上書きします。",
+        "reset_all": "すべてリセット",
+        "reset_one": "色をリセット",
+        "reset_variant": "{mode}の色をリセット",
+        "groups": {
+          "accent": "アクセント",
+          "surfaces": "サーフェス",
+          "text": "テキスト",
+          "status": "枠線とステータス"
+        },
+        "tokens": {
+          "primary": "メインアクセント",
+          "selection": "選択状態",
+          "unread": "未読マーク",
+          "background": "背景",
+          "sidebar": "サイドバー",
+          "card": "カードとメニュー",
+          "foreground": "本文テキスト",
+          "muted_foreground": "補助テキスト",
+          "border": "枠線",
+          "input": "入力欄の枠線",
+          "destructive": "エラー",
+          "success": "成功",
+          "warning": "警告",
+          "info": "情報"
+        }
+      }
     },
     "tab_groups": {
       "apps": "アプリ",
@@ -3302,6 +3332,7 @@
       "title": "メールフィルター",
       "description": "受信メールを自動で振り分け、ラベル付け、管理するルールを作成します",
       "add_rule": "ルールを追加",
+      "account_hint": "ルールは、選択したアカウントに届くメールにのみ適用されます。",
       "no_rules": "フィルタールールなし",
       "vacation_active": "不在応答が有効です",
       "vacation_active_description": "受信メッセージへの自動返信が有効になっています",
@@ -3417,6 +3448,7 @@
         "validate": "検証",
         "cancel": "キャンセル",
         "save": "保存",
+        "reply_off": "このスクリプトが有効な間は、自動応答が送信されません。",
         "overwrite_title": "ビジュアルルールを置き換えますか？",
         "overwrite_message": "このスクリプトには、ビジュアルエディターで作成したルールが含まれていません。保存するとそれらが置き換えられ、元に戻せません。",
         "show_current": "現在のスクリプトを表示",
@@ -3427,6 +3459,11 @@
       "script_rule": "スクリプトとして記述",
       "made_elsewhere": "別のアプリで作成",
       "show_script": "スクリプトを表示",
+      "scripts_off": "有効なフィルタースクリプトがありません",
+      "scripts_off_where": "設定 > フィルターでスクリプトを選んでください。",
+      "scripts_off_pick": "フィルタースクリプトを選択",
+      "switch_on": "有効にする",
+      "reset_reply_off": "自動応答もオフになります。",
       "script_mode_title": "フィルタはスクリプトです",
       "managed_by_tooltip": "{source} によって管理されています。そのアプリで編集するか、生の Sieve エディターを使用してください。",
       "server_rules": "サーバーのルール",
@@ -5054,6 +5091,8 @@
       "save_failed": "グループの保存に失敗しました",
       "created": "グループを作成しました",
       "updated": "グループを更新しました",
+      "deleted": "グループを削除しました",
+      "exported": "グループをエクスポートしました",
       "members_label": "メンバー",
       "search_members": "追加する連絡先を検索...",
       "no_members": "このグループにメンバーがいません",
@@ -5993,6 +6032,7 @@
     "suggestions_to": "{address} 宛のメールを検索",
     "suggestions_remove_recent": "最近の検索から削除",
     "has_words": "含む",
+    "message_body": "メッセージ本文",
     "size": "サイズ",
     "date_within": "日付",
     "search_in": "検索対象",
@@ -6544,7 +6584,10 @@
     "updated": "{name} さんが「{title}」を更新しました",
     "cancelled": "{name} さんが「{title}」をキャンセルしました",
     "untitled": "無題の予定",
-    "summary": "参加している予定の変更: {count} 件"
+    "summary": "参加している予定の変更: {count} 件",
+    "added": "{name} さんが「{title}」を追加しました",
+    "calendar_of": "カレンダー: {owner}",
+    "shared_summary": "共有されているカレンダーの変更: {count} 件"
   },
   "calendar_month_select": {
     "selected_range": "{start}から{end}を選択しました。",
@@ -6595,6 +6638,11 @@
     "read_failed": "メッセージを読み込めませんでした。もう一度お試しください。",
     "images_dropped": "{count, plural, other {# 件の画像を読み込めなかったため、含めませんでした。}}",
     "too_large_to_sync": "このテンプレートはサーバーがテンプレートごとに保存できる 8 KB を超えているため、このブラウザーにのみ保存されます。"
+  },
+  "color_picker": {
+    "hue": "色相",
+    "saturation": "彩度",
+    "brightness": "明度"
   },
   "flag_colors": {
     "menu": "スターの色",
@@ -10075,6 +10123,8 @@
       "availability_description": "ユーザーがこの{kind, select, theme {テーマ} other {プラグイン}}を利用できるかどうか、またオフにできるかどうかを決めます。",
       "for_users": "ユーザー向け",
       "plugin_off": "このプラグインは全員に対してオフです。まずこのページの上部でオンにしてください。",
+      "held_back": "保留中",
+      "held_back_description": "現在、どのユーザーも使用できません。このプラグインは外部サービスに接続しますが、サードパーティ通信がすべてオフです（ユーザー > セキュリティ）。",
       "theme_always_on": "全員に常にオン",
       "theme_always_on_description": "ユーザーは無効にできません。これをオンにすると、テーマも有効になります。",
       "source": "入手元",

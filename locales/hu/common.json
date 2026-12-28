@@ -1269,6 +1269,7 @@
     "received_claim": "A feladó besorolása: {name}"
   },
   "email_composer": {
+    "signed_text_only": "A válasz csak az aláírt szöveget idézi.",
     "minimize": "Kis méret",
     "maximize": "Teljes képernyő",
     "restore": "Visszaállítás",
@@ -1877,7 +1878,36 @@
         "writing": "írás",
         "keys": "billentyűparancsok"
       },
-      "changes_much": "Az ablakot, az üzenetlistát és a billentyűparancsokat is átrendezi. A saját beállításai visszatérnek, ha másik témát választ."
+      "changes_much": "Az ablakot, az üzenetlistát és a billentyűparancsokat is átrendezi. A saját beállításai visszatérnek, ha másik témát választ.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Alkalmazások",
@@ -3301,6 +3331,7 @@
       "title": "E-mail szűrők",
       "description": "Szabályok létrehozása a beérkező e-mailek automatikus rendezéséhez, címkézéséhez és kezeléséhez",
       "add_rule": "Szabály hozzáadása",
+      "account_hint": "A szabályok csak a kiválasztott fiókba érkező levelekre vonatkoznak.",
       "no_rules": "Nincs szűrőszabály",
       "vacation_active": "Automatikus válasz aktív",
       "vacation_active_description": "Automatikus válasz engedélyezve a beérkező üzenetekhez",
@@ -3416,6 +3447,7 @@
         "validate": "Ellenőrzés",
         "cancel": "Mégse",
         "save": "Mentés",
+        "reply_off": "Amíg ez a szkript aktív, a rendszer nem küld automatikus választ.",
         "overwrite_title": "Lecseréli a vizuális szabályokat?",
         "overwrite_message": "Ez a szkript már nem tartalmazza a vizuális szerkesztőben létrehozott szabályokat. Mentéskor felülírja őket, és ez nem vonható vissza.",
         "show_current": "Jelenlegi szkript megjelenítése",
@@ -3426,6 +3458,11 @@
       "script_rule": "Szkriptként írva",
       "made_elsewhere": "Másik alkalmazásban készült",
       "show_script": "Szkript megjelenítése",
+      "scripts_off": "Nincs aktív szűrőszkript",
+      "scripts_off_where": "Válassz egyet a Beállítások > Szűrők alatt.",
+      "scripts_off_pick": "Válassz szűrőszkriptet",
+      "switch_on": "Bekapcsolás",
+      "reset_reply_off": "Az automatikus válasz is kikapcsol.",
       "script_mode_title": "A szűrőid egy szkript",
       "managed_by_tooltip": "Kezeli: {source}. Szerkeszd az alkalmazásban, vagy használd a nyers Sieve szerkesztőt.",
       "server_rules": "Szerver szabályai",
@@ -5052,6 +5089,8 @@
       "save_failed": "Nem sikerült menteni a csoportot",
       "created": "Csoport létrehozva",
       "updated": "Csoport frissítve",
+      "deleted": "Csoport törölve",
+      "exported": "Csoport exportálva",
       "members_label": "Tagok",
       "search_members": "Névjegyek keresése a hozzáadáshoz...",
       "no_members": "Nincs tag ebben a csoportban",
@@ -5947,7 +5986,10 @@
     "updated": "{name} frissítette a(z) „{title}” eseményt",
     "cancelled": "{name} lemondta a(z) „{title}” eseményt",
     "untitled": "Névtelen esemény",
-    "summary": "Változások azokban az eseményekben, amelyeken részt veszel: {count}"
+    "summary": "Változások azokban az eseményekben, amelyeken részt veszel: {count}",
+    "added": "{name} hozzáadta a(z) „{title}” eseményt",
+    "calendar_of": "Naptár: {owner}",
+    "shared_summary": "Változások a veled megosztott naptárakban: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Kijelölve: {start} – {end}.",
@@ -5998,6 +6040,11 @@
     "read_failed": "Nem sikerült beolvasni az üzenetet. Próbálja újra.",
     "images_dropped": "{count, plural, one {Egy képet nem sikerült betölteni, ezért kimaradt.} other {# képet nem sikerült betölteni, ezért kimaradtak.}}",
     "too_large_to_sync": "Ez a sablon nagyobb annál a 8 KB-nál, amennyit a szerver sablononként tárol, ezért csak ebben a böngészőben marad meg."
+  },
+  "color_picker": {
+    "hue": "Árnyalat",
+    "saturation": "Telítettség",
+    "brightness": "Fényerő"
   },
   "flag_colors": {
     "menu": "Csillag színe",
@@ -6346,6 +6393,7 @@
     "suggestions_to": "Levelek keresése neki: {address}",
     "suggestions_remove_recent": "Eltávolítás a legutóbbi keresésekből",
     "has_words": "Tartalmazza a szavakat",
+    "message_body": "Az üzenet szövege",
     "size": "Méret",
     "date_within": "Dátum",
     "search_in": "Keresés itt",
@@ -10071,6 +10119,8 @@
       "availability_description": "Megkapják-e a felhasználók ezt a {kind, select, theme {témát} other {bővítményt}}, és kikapcsolhatják-e.",
       "for_users": "Felhasználóknak",
       "plugin_off": "A bővítmény mindenkinél ki van kapcsolva. Előbb kapcsolja be az oldal tetején.",
+      "held_back": "Visszatartva",
+      "held_back_description": "Jelenleg senkinél sem fut: ez a bővítmény külső szolgáltatásokhoz kapcsolódik, és a „Nincs forgalom külső szolgáltatások felé” be van kapcsolva (Felhasználók > Biztonság).",
       "theme_always_on": "Mindig bekapcsolva mindenkinél",
       "theme_always_on_description": "A felhasználók nem kapcsolhatják ki. Ennek bekapcsolása a témát is engedélyezi.",
       "source": "Forrás",

@@ -30,7 +30,7 @@ type ContactsRightPanelProps =
   Pick<ContactsContactActions, "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact"> &
   Pick<ContactsData, "allKeywords" | "allOrganizations" | "groups" | "individuals" | "selectedContact" | "selectedGroup" | "selectedGroupMembers"> &
   Pick<ContactsEditorGuard, "formKey" | "guard" | "keepDraft" | "restored"> &
-  Pick<ContactsGroupActions, "handleAddDirectoryEntryToContacts" | "handleBulkAddToGroupConfirm" | "handleComposeContact" | "handleComposeDirectory" | "handleComposeGroupFromSidebar" | "handleCreateGroupFromSelection" | "handleDeleteGroup" | "handleEditGroup" | "handleRemoveGroupMember" | "handleSaveGroup"> &
+  Pick<ContactsGroupActions, "handleAddDirectoryEntryToContacts" | "handleBulkAddToGroupConfirm" | "handleComposeContact" | "handleComposeDirectory" | "handleComposeGroupFromSidebar" | "handleCreateGroupFromSelection" | "handleDeleteGroup" | "handleEditGroup" | "handleExportGroup" | "handleRemoveGroupMember" | "handleSaveGroup"> &
   Pick<ContactsShell, "activeCategory" | "addressBooks" | "ask" | "clearSelection" | "client" | "createPrefill" | "defaultBookIdForCreate" | "fetchContactFromServer" | "getGroupAddressMembers" | "isMobile" | "newGroupMemberIds" | "printOff" | "profiles" | "selectedContactIds" | "selectedPrincipal" | "setDepartment" | "setDirectorySelection" | "setMergePickFor" | "setOpenDirectoryKey" | "setSelectedContact" | "setView" | "supportsSync" | "t" | "view"> & {
   chosenContacts: ContactCard[];
   chosenDirectory: DirectoryEntry[];
@@ -76,6 +76,7 @@ export function ContactsRightPanel({
   handleCreateGroupFromSelection,
   handleDelete,
   handleDeleteGroup,
+  handleExportGroup,
   handleEdit,
   handleEditGroup,
   handleMergeCards,
@@ -210,6 +211,7 @@ export function ContactsRightPanel({
           placeQuestion={(buttons, className) => ask.place(groupPlace(selectedGroup.id), buttons, className)}
           onRemoveMember={handleRemoveGroupMember}
           onComposeGroup={(field) => handleComposeGroupFromSidebar(selectedGroup.id, field)}
+          onExport={() => void handleExportGroup(selectedGroup.id)}
           onPrint={printOff ? undefined : () => { void requestPrint({ kind: "contact-group", group: selectedGroup }); }}
           isMobile={isMobile}
           onSelectMember={guard((id: string) => {

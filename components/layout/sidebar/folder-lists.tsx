@@ -10,6 +10,8 @@ import { toUnicodeEmail } from "@/lib/idn";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import type { MailboxNode } from "@/lib/mailbox-tree";
 import type { AccountEntry } from "@/stores/account-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { FolderNameField, useFolderNaming } from "./folder-naming";
 import { MailboxTreeItem } from "./mailbox-tree";
 import { SidebarSectionHeader } from "./section-header";
 
@@ -74,6 +76,8 @@ export function FolderListSections({
   const tSidebar = useTranslations("sidebar");
   const tViewer = useTranslations("email_viewer");
   const tMove = useTranslations("menuMove");
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const naming = useFolderNaming();
   const [unreadExpanded, setUnreadExpanded] = usePersistedState("sidebarUnreadFoldersExpanded", true);
   const [recentExpanded, setRecentExpanded] = usePersistedState("sidebarRecentFoldersExpanded", true);
   const recentKeys = useRecentFolders(open);
@@ -111,28 +115,40 @@ export function FolderListSections({
   const section = (mode: "unread" | "recent", label: string, list: ListedFolder[], expanded: boolean, toggle: () => void, isFirst: boolean) => (
     <div data-folder-section={mode} role="group" aria-label={label}>
       <SidebarSectionHeader label={label} expanded={expanded} onToggle={toggle} isCollapsed={isCollapsed} first={isFirst} />
-      {(expanded || isCollapsed) && list.map(({ key, node, source, label: name }, index) => (
-        <Fragment key={key}>
-        {!isCollapsed && sources.length > 1 && source.account && list[index - 1]?.source !== source && (
-          <div data-folder-section-account="" className="truncate px-5 pt-1.5 pb-0.5 text-xs text-muted-foreground">
-            {toUnicodeEmail(accountDisplayLabel(source.account))}
-          </div>
-        )}
-        <MailboxTreeItem
-          node={node}
-          displayAlias={name}
-          selectedMailbox={key === openKey ? node.id : ""}
-          expandedFolders={NO_FOLDERS}
-          onMailboxSelect={() => onSelect(source, node)}
-          onToggleExpand={() => {}}
-          isCollapsed={isCollapsed}
-          colorful={colorful}
-          onContextMenu={source.isActive ? onContextMenu : undefined}
-          dragAccountId={source.isActive ? null : source.loginId}
-          pickOnly={!source.isActive && node.isShared}
-        />
-        </Fragment>
-      ))}
+      {(expanded || isCollapsed) && list.map(({ key, node, source, label: name }, index) => {
+        const renamingHere = !isCollapsed
+          && naming?.request.kind === "rename"
+          && naming.request.section === mode
+          && naming.request.mailboxId === node.id
+          && (naming.request.targetLoginId ?? activeAccountId) === source.loginId;
+        return (
+          <Fragment key={key}>
+          {!isCollapsed && sources.length > 1 && source.account && list[index - 1]?.source !== source && (
+            <div data-folder-section-account="" className="truncate px-5 pt-1.5 pb-0.5 text-xs text-muted-foreground">
+              {toUnicodeEmail(accountDisplayLabel(source.account))}
+            </div>
+          )}
+          {renamingHere ? (
+            <FolderNameField naming={naming} depth={0} />
+          ) : (
+            <MailboxTreeItem
+              node={node}
+              displayAlias={name}
+              selectedMailbox={key === openKey ? node.id : ""}
+              expandedFolders={NO_FOLDERS}
+              onMailboxSelect={() => onSelect(source, node)}
+              onToggleExpand={() => {}}
+              isCollapsed={isCollapsed}
+              colorful={colorful}
+              onContextMenu={source.isActive ? onContextMenu : undefined}
+              dragAccountId={source.isActive ? null : source.loginId}
+              rowLoginId={source.loginId}
+              pickOnly={!source.isActive && node.isShared}
+            />
+          )}
+          </Fragment>
+        );
+      })}
     </div>
   );
 

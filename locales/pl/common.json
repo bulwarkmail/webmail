@@ -1269,6 +1269,7 @@
     "received_claim": "Klasyfikacja nadawcy: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpowiedź cytuje tylko podpisany tekst.",
     "minimize": "Minimalizuj",
     "maximize": "Pełny ekran",
     "restore": "Przywróć",
@@ -1878,7 +1879,36 @@
         "writing": "pisanie",
         "keys": "skróty klawiszowe"
       },
-      "changes_much": "Zmienia też układ okna, listy wiadomości i skrótów klawiszowych. Twoje ustawienia wrócą po wybraniu innego motywu."
+      "changes_much": "Zmienia też układ okna, listy wiadomości i skrótów klawiszowych. Twoje ustawienia wrócą po wybraniu innego motywu.",
+      "custom_tokens": {
+        "title": "Dostosuj kolory",
+        "description": "Nadpisz wybrane tokeny kolorów aktywnego motywu.",
+        "reset_all": "Resetuj wszystko",
+        "reset_one": "Resetuj kolor",
+        "reset_variant": "Resetuj kolory ({mode})",
+        "groups": {
+          "accent": "Akcent",
+          "surfaces": "Powierzchnie",
+          "text": "Tekst",
+          "status": "Obramowania i status"
+        },
+        "tokens": {
+          "primary": "Główny akcent",
+          "selection": "Zaznaczenie",
+          "unread": "Wskaźnik nieprzeczytanych",
+          "background": "Tło",
+          "sidebar": "Pasek boczny",
+          "card": "Karty i menu",
+          "foreground": "Tekst główny",
+          "muted_foreground": "Tekst pomocniczy",
+          "border": "Obramowania",
+          "input": "Obramowania pól",
+          "destructive": "Błąd",
+          "success": "Sukces",
+          "warning": "Ostrzeżenie",
+          "info": "Informacja"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikacje",
@@ -3302,6 +3332,7 @@
       "title": "Filtry wiadomości e-mail",
       "description": "Twórz reguły, aby automatycznie sortować, etykietować i zarządzać przychodzącymi wiadomościami e-mail",
       "add_rule": "Dodaj regułę",
+      "account_hint": "Reguły działają tylko na wiadomości przychodzące na wybrane konto.",
       "no_rules": "Brak reguł filtrów",
       "vacation_active": "Autoresponder urlopowy jest aktywny",
       "vacation_active_description": "Automatyczna odpowiedź jest włączona dla wiadomości przychodzących",
@@ -3417,6 +3448,7 @@
         "validate": "Waliduj",
         "cancel": "Anuluj",
         "save": "Zapisz",
+        "reply_off": "Dopóki ten skrypt jest aktywny, automatyczna odpowiedź nie będzie wysyłana.",
         "overwrite_title": "Zastąpić reguły wizualne?",
         "overwrite_message": "Ten skrypt nie zawiera już reguł utworzonych w edytorze wizualnym. Zapisanie go zastąpi je i nie można tego cofnąć.",
         "show_current": "Pokaż bieżący skrypt",
@@ -3427,6 +3459,11 @@
       "script_rule": "Napisana jako skrypt",
       "made_elsewhere": "Utworzona w innej aplikacji",
       "show_script": "Pokaż skrypt",
+      "scripts_off": "Żaden skrypt filtrów nie jest aktywny",
+      "scripts_off_where": "Wybierz skrypt w sekcji Ustawienia > Filtry.",
+      "scripts_off_pick": "Wybierz skrypt filtrów",
+      "switch_on": "Włącz",
+      "reset_reply_off": "Spowoduje to również wyłączenie automatycznej odpowiedzi.",
       "script_mode_title": "Twoje filtry są skryptem",
       "managed_by_tooltip": "Zarządzane przez {source}. Edytuj w tej aplikacji lub użyj surowego edytora Sieve.",
       "server_rules": "Reguły serwera",
@@ -5054,6 +5091,8 @@
       "save_failed": "Nie udało się zapisać grupy",
       "created": "Grupę utworzono",
       "updated": "Grupę zaktualizowano",
+      "deleted": "Grupę usunięto",
+      "exported": "Grupę wyeksportowano",
       "members_label": "Członkowie",
       "search_members": "Szukaj kontaktów do dodania...",
       "no_members": "Brak członków w tej grupie",
@@ -5993,6 +6032,7 @@
     "suggestions_to": "Szukaj wiadomości do {address}",
     "suggestions_remove_recent": "Usuń z ostatnich wyszukiwań",
     "has_words": "Zawiera słowa",
+    "message_body": "Treść wiadomości",
     "size": "Rozmiar",
     "date_within": "Data",
     "search_in": "Szukaj w",
@@ -6544,7 +6584,10 @@
     "updated": "{name} zaktualizował(a) „{title}”",
     "cancelled": "{name} odwołał(a) „{title}”",
     "untitled": "Wydarzenie bez tytułu",
-    "summary": "Zmiany w wydarzeniach, w których uczestniczysz: {count}"
+    "summary": "Zmiany w wydarzeniach, w których uczestniczysz: {count}",
+    "added": "{name} dodał(a) „{title}”",
+    "calendar_of": "Kalendarz: {owner}",
+    "shared_summary": "Zmiany w udostępnionych Ci kalendarzach: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Wybrano od {start} do {end}.",
@@ -6595,6 +6638,11 @@
     "read_failed": "Nie udało się odczytać wiadomości. Spróbuj ponownie.",
     "images_dropped": "{count, plural, one {Nie udało się wczytać jednego obrazu i został pominięty.} few {Nie udało się wczytać # obrazów i zostały pominięte.} other {Nie udało się wczytać # obrazów i zostały pominięte.}}",
     "too_large_to_sync": "Ten szablon przekracza 8 KB, które serwer przechowuje na szablon, więc zostanie tylko w tej przeglądarce."
+  },
+  "color_picker": {
+    "hue": "Odcień",
+    "saturation": "Nasycenie",
+    "brightness": "Jasność"
   },
   "flag_colors": {
     "menu": "Kolor gwiazdki",
@@ -10075,6 +10123,8 @@
       "availability_description": "Czy użytkownicy dostają {kind, select, theme {ten motyw} other {tę wtyczkę}} i czy mogą {kind, select, theme {go} other {ją}} wyłączyć.",
       "for_users": "Dla użytkowników",
       "plugin_off": "Wtyczka jest wyłączona dla wszystkich. Najpierw włącz ją u góry tej strony.",
+      "held_back": "Wstrzymana",
+      "held_back_description": "Nikt jej teraz nie ma: ta wtyczka łączy się z usługami zewnętrznymi, a opcja „Bez ruchu do podmiotów trzecich” jest włączona (Użytkownicy > Bezpieczeństwo).",
       "theme_always_on": "Zawsze włączony dla wszystkich",
       "theme_always_on_description": "Użytkownicy nie mogą go dezaktywować. Włączenie tej opcji włącza także motyw.",
       "source": "Źródło",

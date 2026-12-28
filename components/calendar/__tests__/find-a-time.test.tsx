@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { suggestTimes, visibleCalendarOwners } from '../find-a-time';
+import { setServerRefusesHiddenFreeBusy } from '@/lib/jmap/free-busy';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { BusyPeriod, Calendar, Principal, PrincipalListing } from '@/lib/jmap/types';
 
@@ -111,6 +112,40 @@ describe('suggestTimes', () => {
     expect(failed.kind === 'ok' && failed.result.notChecked).toEqual([{ email: 'bob@example.org', name: 'Bob', reason: 'error' }]);
     const refused = await suggestTimes(fakeClient({ errors: { me: 'forbidden', bob: 'forbidden' } }).client, input([{ name: 'Bob', email: 'bob@example.org' }]));
     expect(refused.kind).toBe('unavailable');
+  });
+
+  afterEach(() => {
+    setServerRefusesHiddenFreeBusy(undefined);
+  });
+
+  it('counts an empty answer as free when STALWART_VERSION says so and nobody is refused, but not when someone is refused (#2218)', async () => {
+    setServerRefusesHiddenFreeBusy(true);
+    const open = await suggestTimes(fakeClient({}).client, input([{ name: 'Bob', email: 'bob@example.org' }]));
+    expect(open.kind === 'ok' && open.result.notChecked).toEqual([]);
+    expect(open.kind === 'ok' && open.result.slots.length).toBeGreaterThan(0);
+
+    const refused = await suggestTimes(
+      fakeClient({ errors: { carol: 'forbidden' } }).client,
+      input([{ name: 'Bob', email: 'bob@example.org' }, { name: 'Carol', email: 'carol@example.org' }]),
+    );
+    expect(refused.kind === 'ok' && refused.result.notChecked).toEqual([
+      { email: 'bob@example.org', name: 'Bob', reason: 'unknown' },
+      { email: 'carol@example.org', name: 'Carol', reason: 'unknown' },
+    ]);
+  });
+
+  it('names the organiser when only their lookup failed', async () => {
+    const { client } = fakeClient({ errors: { me: 'serverUnavailable' }, periods: { bob: [busy('2026-11-02T08:00:00Z', '2026-11-02T09:00:00Z')] } });
+    const outcome = await suggestTimes(client, input([{ name: 'Bob', email: 'bob@example.org' }]));
+    expect(outcome.kind === 'ok' && outcome.result.notChecked).toEqual([{ email: 'me@example.org', name: '', reason: 'error' }]);
+  });
+
+  it('returns unavailable when the organiser lookup is refused even if an attendee answered (#2218)', async () => {
+    const outcome = await suggestTimes(
+      fakeClient({ errors: { me: 'forbidden' }, periods: { bob: [busy('2026-11-02T09:00:00Z', '2026-11-02T10:00:00Z')] } }).client,
+      input([{ name: 'Bob', email: 'bob@example.org' }]),
+    );
+    expect(outcome.kind).toBe('unavailable');
   });
 
   it('refuses a search that would go over the 100 calls a minute without asking', async () => {
