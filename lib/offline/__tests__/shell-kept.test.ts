@@ -78,12 +78,12 @@ describe('turning the app shell on', () => {
 // the app shell. Its address is what opens the draft; the start page alone
 // doesn't read it outside an installed app.
 describe('app shell pages', () => {
-  it('include the protocol handler pages', async () => {
+  it('include the app area and protocol handler pages', async () => {
     const postMessage = vi.fn((_message: { urls: string[] }, ports?: MessagePort[]) => ports?.[0]?.postMessage({ type: 'offline-shell-kept' }));
     vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ active: { postMessage } }) } });
 
     await tellServiceWorker(true);
 
-    expect(postMessage.mock.calls[0][0].urls).toEqual(expect.arrayContaining(['/', '/protocol/mailto', '/protocol/webcal']));
+    expect(postMessage.mock.calls[0][0].urls).toEqual(expect.arrayContaining(['/', '/calendar', '/contacts', '/files', '/protocol/mailto', '/protocol/webcal']));
   });
 });

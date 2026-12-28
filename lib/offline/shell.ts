@@ -9,7 +9,7 @@ import { appServiceWorker, currentBuildId } from '@/lib/app-update';
 import { activeServiceWorker } from '@/lib/sw-register';
 
 /** The app's pages kept for a start without the network. */
-const SHELL_PAGES = ['/', '/mail', '/settings', '/protocol/mailto', '/protocol/webcal', '/popout/compose', '/popout/message/_'];
+const SHELL_PAGES = ['/', '/mail', '/calendar', '/contacts', '/files', '/settings', '/protocol/mailto', '/protocol/webcal', '/popout/compose', '/popout/message/_'];
 
 /**
  * The files of this tab's build. After a deploy the server lists the new
