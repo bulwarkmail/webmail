@@ -98,11 +98,11 @@ describe('first-start notices and the offline bar', () => {
     expect(screen.getByText('Mail is kept on this device.')).toBeTruthy();
   });
 
-  it('keep to one line, the whole text on hover', () => {
+  it('keep to two lines, the whole text on hover', () => {
     render(<FirstStartNoticeBar />);
     act(() => showFirstStartNotice({ id: 'long', text: 'A long text that would wrap to four lines in a narrow list.' }));
     const text = screen.getByText('A long text that would wrap to four lines in a narrow list.');
-    expect(text.className).toContain('truncate');
+    expect(text.className).toContain('line-clamp-2');
     expect(text.getAttribute('title')).toBe('A long text that would wrap to four lines in a narrow list.');
   });
 });

@@ -559,9 +559,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const pendingTabReply = useNotificationTabReply((s) => s.pending);
   useEffect(() => {
     if (!email || pendingTabReply?.emailId !== email.id) return;
-    const text = takeTabReply(email.id);
+    const text = takeTabReply(localAccountId ?? activeAccountId, email.id);
     if (text !== null) handleReply(text);
-  }, [email, pendingTabReply, handleReply]);
+  }, [email, pendingTabReply, handleReply, localAccountId, activeAccountId]);
 
   const replyAllToMessage = useCallback((target: Email) => {
     openComposeTab({
@@ -911,9 +911,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
 
   const { openAttachment, previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent } = useOpenAttachment();
   const handleDownloadAttachment = useCallback((blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry["options"]) => {
-    const messageId = email?.attachments?.some((attachment) => attachment.blobId === blobId) ? email.id : undefined;
+    const messageId = source?.message?.id ?? (email?.attachments?.some((attachment) => attachment.blobId === blobId) ? email.id : undefined);
     return openAttachment({ blobId, name, type, messageId }, { ...(source ?? blobSource), policyAccount: localAccountId ?? email?.sourceClientAccountId ?? null }, {
-      forceDownload, linksOff: !!email && isPhishingMarked(email), place,
+      forceDownload, linksOff: source?.message?.reported ?? (!!email && isPhishingMarked(email)), place,
     });
   }, [openAttachment, blobSource, localAccountId, email]);
 

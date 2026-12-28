@@ -100,6 +100,7 @@ test.describe('Two accounts in Calendar (pim-p2-2, p2-3, p2-4, p2-13, p2-16)', (
     const card = page.locator(`button[aria-label^="${prefix} new,"]`).first();
     await expect(card).toBeVisible({ timeout: 30000 });
     await card.click({ button: 'right' });
+    await page.getByTestId('ctx-more').click();
     await page.getByRole('menuitem', { name: `Copy to ${A}` }).click();
     await expect.poll(async () => (await objects(a, `${prefix} new`)).map((o) => [Object.keys(o.calendarIds ?? {}), o.start]), { timeout: 30000 })
       .toEqual([[[aHome.id], made.start]]);

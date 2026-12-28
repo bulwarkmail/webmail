@@ -201,13 +201,8 @@ export function MvListToolbar({
   const tagMenu = useContextMenu<null>();
   const tagOpen = tagMenu.contextMenu.isOpen;
   const closeTag = tagMenu.closeContextMenu;
-  /** A trigger's press while its menu is open closes it, instead of reading as a click outside. */
   const toggleFrom = (menu: typeof overflowMenu) => ({
-    onMouseDown: (e: React.MouseEvent) => { if (menu.contextMenu.isOpen) e.stopPropagation(); },
-    onClick: (e: React.MouseEvent<HTMLElement>) => {
-      if (menu.contextMenu.isOpen) menu.closeContextMenu();
-      else menu.openContextMenuFrom(e.currentTarget, null, "start");
-    },
+    onClick: (e: React.MouseEvent<HTMLElement>) => menu.openContextMenuFrom(e.currentTarget, null, "start"),
   });
 
   const { ask, around } = useMailAskHere();

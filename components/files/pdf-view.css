@@ -1,0 +1,310 @@
+/* The PDF viewer (components/files/pdf-view.tsx): the parts of pdf.js' own
+   pdf_viewer.css the app uses (Mozilla Foundation, Apache License 2.0), kept
+   inside the viewer, as its class names are common words. */
+
+[data-pdf-view] {
+  .pdfViewer {
+    --scale-factor: 1;
+    padding-block: 12px;
+  }
+
+  .page {
+    --user-unit: 1;
+    --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+    --scale-round-x: 1px;
+    --scale-round-y: 1px;
+
+    direction: ltr;
+    position: relative;
+    margin: 0 auto 12px;
+    background-color: #fff;
+    outline: 1px solid var(--color-border);
+  }
+
+  .page:last-child {
+    margin-bottom: 0;
+  }
+
+  .canvasWrapper {
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      margin: 0;
+      display: block;
+      max-width: none;
+      width: 100%;
+      height: 100%;
+      contain: content;
+
+      &.detailView {
+        image-rendering: pixelated;
+      }
+    }
+
+    .selection {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: rgb(0 90 255 / 0.22);
+    }
+  }
+
+  [data-main-rotation="90"] {
+    transform: rotate(90deg) translateY(-100%);
+  }
+  [data-main-rotation="180"] {
+    transform: rotate(180deg) translate(-100%, -100%);
+  }
+  [data-main-rotation="270"] {
+    transform: rotate(270deg) translateX(-100%);
+  }
+
+  .textLayer {
+    color-scheme: only light;
+
+    position: absolute;
+    text-align: initial;
+    inset: 0;
+    overflow: clip;
+    opacity: 1;
+    line-height: 1;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-size-adjust: none;
+    forced-color-adjust: none;
+    transform-origin: 0 0;
+    caret-color: CanvasText;
+    z-index: 0;
+
+    :is(span, br) {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0% 0%;
+      user-select: text;
+    }
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+
+    > :not(.markedContent),
+    .markedContent span:not(.markedContent) {
+      z-index: 1;
+
+      --font-height: 0;
+      font-size: calc(var(--text-scale-factor) * var(--font-height));
+
+      --scale-x: 1;
+      --rotate: 0deg;
+      transform: rotate(var(--rotate)) scaleX(var(--scale-x))
+        scale(var(--min-font-size-inv));
+    }
+
+    .markedContent {
+      display: contents;
+    }
+
+    span[role="img"] {
+      user-select: none;
+      cursor: default;
+    }
+
+    .highlight {
+      --highlight-bg-color: rgb(255 210 0 / 0.4);
+      --highlight-selected-bg-color: rgb(255 120 0 / 0.5);
+      --highlight-backdrop-filter: none;
+      --highlight-selected-backdrop-filter: none;
+
+      @media screen and (forced-colors: active) {
+        --highlight-bg-color: transparent;
+        --highlight-selected-bg-color: transparent;
+        --highlight-backdrop-filter: var(--hcm-highlight-filter);
+        --highlight-selected-backdrop-filter: var(
+          --hcm-highlight-selected-filter
+        );
+      }
+
+      margin: -1px;
+      padding: 1px;
+      background-color: var(--highlight-bg-color);
+      backdrop-filter: var(--highlight-backdrop-filter);
+      border-radius: 4px;
+
+      &.appended {
+        position: initial;
+      }
+
+      &.begin {
+        border-radius: 4px 0 0 4px;
+      }
+
+      &.end {
+        border-radius: 0 4px 4px 0;
+      }
+
+      &.middle {
+        border-radius: 0;
+      }
+
+      &.selected {
+        background-color: var(--highlight-selected-bg-color);
+        backdrop-filter: var(--highlight-selected-backdrop-filter);
+        scroll-margin-top: 50px;
+      }
+    }
+
+    ::selection {
+      background: rgba(0 0 255 / 0.25);
+      background: color-mix(in srgb, AccentColor, transparent 50%);
+      color: transparent;
+    }
+
+    &.selectionRendering {
+      ::selection {
+        background: transparent;
+        color: transparent;
+      }
+    }
+    br::selection {
+      background: transparent;
+    }
+
+    .endOfContent {
+      display: block;
+      position: absolute;
+      inset: 100% 0 0;
+      z-index: 0;
+      cursor: default;
+      user-select: none;
+    }
+
+    &.selecting .endOfContent {
+      top: 0;
+    }
+  }
+
+  .textLayer:focus-visible {
+    outline: 2px solid var(--color-ring);
+  }
+
+  .annotationLayer {
+    color-scheme: only light;
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    transform-origin: 0 0;
+
+    section {
+      position: absolute;
+      text-align: initial;
+      pointer-events: auto;
+      box-sizing: border-box;
+      transform-origin: 0 0;
+      user-select: none;
+    }
+
+    .textLayer.selecting ~ & section {
+      pointer-events: none;
+    }
+
+    .overlaidText {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+
+    .linkAnnotation > a {
+      position: absolute;
+      inset: 0;
+    }
+
+    .linkAnnotation > a:hover {
+      background-color: rgb(255 255 0 / 0.2);
+    }
+
+    .linkAnnotation > a:focus-visible {
+      outline: 2px solid var(--color-ring);
+    }
+
+    .hasBorder {
+      background-size: 100% 100%;
+    }
+
+    .annotationContent,
+    section svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .textAnnotation img,
+    .annotationTextContent {
+      display: none;
+    }
+
+    .popupAnnotation {
+      position: absolute;
+      font-size: calc(9px * var(--total-scale-factor));
+      pointer-events: none;
+      width: max-content;
+      max-width: 45%;
+      height: auto;
+    }
+
+    .popup {
+      background-color: rgb(255 255 200);
+      color: #000;
+      outline: 1px solid rgb(0 0 0 / 0.3);
+      padding: calc(6px * var(--total-scale-factor));
+      white-space: normal;
+      overflow-wrap: break-word;
+      pointer-events: auto;
+      user-select: text;
+    }
+
+    .popup > .header > .title {
+      font-weight: 600;
+    }
+
+    .popup .popupDate {
+      margin-inline-start: 0.5em;
+    }
+
+    .popupTriggerArea {
+      cursor: pointer;
+    }
+
+    .fileAttachmentAnnotation .popupTriggerArea {
+      width: 100%;
+      height: 100%;
+    }
+
+    svg.quadrilateralsContainer {
+      contain: strict;
+      width: 0;
+      height: 0;
+      z-index: -1;
+    }
+  }
+}
+
+/* A phone has no room beside the page. */
+[data-pdf-view="narrow"] .page {
+  margin-bottom: 8px;
+}
+
+[data-pdf-view="narrow"] .pdfViewer {
+  padding-block: 0;
+}

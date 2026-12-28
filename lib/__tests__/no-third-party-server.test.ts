@@ -16,7 +16,7 @@ vi.mock('@/lib/stalwart/credentials', () => ({
   getLiveStalwartCredentials: vi.fn(async () => ({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: 'u', confirmed: true })),
 }));
 vi.mock('@/lib/security/same-origin', () => ({ rejectCrossOriginRequest: () => null }));
-vi.mock('@/lib/auth/instance-details', () => ({ canSeeInstanceDetails: vi.fn(async () => true) }));
+vi.mock('@/lib/auth/instance-details', () => ({ canSeeInstanceDetails: vi.fn(async () => true), mayUseOrganisation: vi.fn(async () => true) }));
 vi.mock('@/lib/admin/session', () => ({
   requireAdminAuth: vi.fn(async () => ({ payload: { role: 'admin' } })),
   getClientIP: () => '127.0.0.1',

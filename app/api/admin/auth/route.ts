@@ -223,6 +223,7 @@ export async function GET(request: NextRequest) {
       sso,
       // The mail account this session was opened by; none for the admin password.
       ...(result.payload.name ? { signedInAs: result.payload.name } : {}),
+      ...(result.payload.slot === undefined ? {} : { signedInSlot: result.payload.slot }),
       lastLogin: meta?.lastLogin,
       passwordChangedAt: meta?.passwordChangedAt,
       // ADMIN_CONFIG_READONLY: the panel says up front that nothing can be saved (#1249).

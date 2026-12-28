@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
+import { useTooManyAttemptsText } from "@/hooks/use-too-many-attempts-text";
 import { getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
 import { buildSettingsPath } from "@/lib/deep-links";
 import { getLiteOAuthRedirectUri } from "@/lib/auth/lite-oauth";
@@ -21,6 +22,9 @@ import { clearWebAppSignIn, isWebAppState, readWebAppSignIn } from "@/lib/auth/w
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 import { confirmPairReauth, mobileHandoffFrom, redeemWebAppCode, type PendingHandoff } from "./_server-answers";
 
+/** Failures whose text is among the sign-in page's errors. */
+const NAMED_REASONS = ["server_too_old", "other_account", "name_in_use", "not_waiting", "account_limit"];
+
 function OAuthCallbackInner() {
   const router = useRouter();
   const params = useParams();
@@ -29,9 +33,13 @@ function OAuthCallbackInner() {
   const { labels } = useSkeletonLabels();
   const { loginWithOAuth, loginWithServerSso, loginWithWebAppHandoff } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
-  // A sign-in the store refused: a server too old for Bulwark says so,
-  // anything else is a failed exchange.
-  const signInFailed = () => setError(useAuthStore.getState().error === "server_too_old" ? "server_too_old" : "token_exchange_failed");
+  // A sign-in the store refused: some reasons it can name, anything else is
+  // a failed exchange.
+  const signInFailed = () => {
+    const reason = useAuthStore.getState().error;
+    setError(reason === "too_many_attempts" || (reason && NAMED_REASONS.includes(reason)) ? reason : "token_exchange_failed");
+  };
+  const tooManyText = useTooManyAttemptsText();
   const [webAppCode, setWebAppCode] = useState<string | null>(null);
   // A sign-in started for the mobile app, waiting for the user to confirm
   // the handoff (lib/auth/mobile-handoff.ts).
@@ -258,7 +266,7 @@ function OAuthCallbackInner() {
             {t("oauth_error.title")}
           </h1>
           <p className="text-muted-foreground text-sm mb-6">
-            {error === "server_too_old" ? t("error.server_too_old") : t(`oauth_error.${error}`)}
+            {NAMED_REASONS.includes(error) ? t(`error.${error}`) : error === "too_many_attempts" ? tooManyText(useAuthStore.getState().signInRetryAt) : t(`oauth_error.${error}`)}
           </p>
           <Button
             variant="outline"

@@ -23,11 +23,16 @@ import { toast } from "@/stores/toast-store";
 import type { FilterAction, FilterCondition, FilterRule } from "@/lib/jmap/sieve-types";
 import type { Mailbox } from "@/lib/jmap/types";
 import { forwardsAround, inRunOrder, worstCaseForwards } from "@/lib/filters/forward-limit";
-import { isPeriodBoundary, periodStatus, supportsPeriods } from "@/lib/sieve/period";
+import { isPeriodBoundary, periodStatus, periodTests, supportsPeriods } from "@/lib/sieve/period";
 import { supportsRegex } from "@/lib/sieve/regex";
-import { isManagedScriptName, stripRuleForMetadata } from "@/lib/sieve/generator";
+import {
+  isManagedScriptName, stripRuleForMetadata, supportsSpamGuard, vacationCommandLine, vacationForwardLines,
+} from "@/lib/sieve/generator";
+import { statementOf } from "@/lib/sieve/own-blocks";
+import { includedScripts, scriptActions, type ScriptAction } from "@/lib/sieve/script-actions";
 import { parseScript } from "@/lib/sieve/parser";
 import { cn } from "@/lib/cn";
+import { debug } from "@/lib/debug";
 import { formatDateTime } from "@/lib/date-format";
 import { useVacationStore } from "@/stores/vacation-store";
 import { useManagedAccountStore } from "@/stores/managed-account-store";
@@ -35,7 +40,7 @@ import { FiltersChangedError, FiltersNotLoadedError } from "@/lib/filters/accoun
 import { runRuleOnScope, type ApplyScope } from "@/lib/filters/rule-scope";
 import { resolveMailboxRuleTarget } from "@/lib/filters/quick-rule-target";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import { knownPlugins, knownPluginsComplete, subscribeKnownPlugins } from "@/lib/plugin-sandbox/known-plugins";
+import { knownPlugins, subscribeKnownPlugins } from "@/lib/plugin-sandbox/known-plugins";
 import { Plus, GripVertical, Loader2, ArrowRight } from "@/components/icons";
 import { moveItem } from "@/lib/move-item";
 
@@ -163,11 +168,41 @@ export function RuleSummary({ rule, primary = false }: { rule: FilterRule; prima
   );
 }
 
+/** A name or address among other words, whatever direction it is written in. */
+const isolated = (text: string) => `\u2068${text}\u2069`;
+
+/** What part of a script does, in words: "Forward to bob@example.org, Mark as read". */
+function useActionWords(): (actions: ScriptAction[]) => string {
+  const t = useTranslations("settings.filters");
+  const tVacation = useTranslations("settings.vacation");
+  const { tagName } = useKeywordFormat();
+  return (actions) => [...new Set(actions.map((a) => a.type))].map((type) => {
+    const values = actions.filter((a) => a.type === type && a.value)
+      .map((a) => isolated(type === "add_label" ? tagName(a.value) : a.value));
+    const shown = values.slice(0, VALUES_SHOWN).join(", ");
+    const list = values.length > VALUES_SHOWN ? `${shown} ${t("and_more", { count: values.length - VALUES_SHOWN })}` : shown;
+    if (type === "other") return list;
+    const label = type === "reply" ? tVacation("auto_reply.title") : t(`action_types.${type}`);
+    return list ? `${label} ${list}` : label;
+  }).join(", ");
+}
+
+/** A part of the script that is no rule of this page. */
+interface ScriptPart {
+  key: string;
+  /** What it says it is. Anybody can write a name, so it is only quoted. */
+  name: string;
+  script: string;
+  remove: () => void;
+}
+
 /** A script the editor can't show as a rule, read-only, with the way to the raw editor. */
-function ScriptView({ title, note, script, onEdit, onClose }: {
+function ScriptView({ title, note, script, included, onEdit, onClose }: {
   title: string;
   note?: string;
   script: string;
+  /** The scripts it runs, by name. */
+  included: ReadonlyMap<string, string>;
   onEdit?: () => void;
   onClose: () => void;
 }) {
@@ -191,6 +226,14 @@ function ScriptView({ title, note, script, onEdit, onClose }: {
       <pre dir="ltr" className="text-xs font-mono whitespace-pre-wrap break-all text-foreground bg-muted rounded-md p-3 max-h-[50vh] overflow-y-auto">
         {script.trim()}
       </pre>
+      {[...included].map(([name, text]) => (
+        <div key={name} className="mt-3" data-testid="included-script">
+          <p className="mb-1 text-sm font-medium text-foreground"><bdi>{name}</bdi></p>
+          <pre dir="ltr" className="text-xs font-mono whitespace-pre-wrap break-all text-foreground bg-muted rounded-md p-3 max-h-[30vh] overflow-y-auto">
+            {text.trim()}
+          </pre>
+        </div>
+      ))}
     </Dialog>
   );
 }
@@ -200,6 +243,8 @@ export function FilterSettings() {
   const tNotifications = useTranslations("notifications");
   const tConflict = useTranslations("offlineConflicts");
   const tSafety = useTranslations("plugin_safety");
+  const tVacation = useTranslations("settings.vacation");
+  const actionWords = useActionWords();
   // The raw script editor is for people who asked for the advanced settings;
   // a search result shows it once. It follows the switch itself too, so it
   // stays hidden outside a settings page.
@@ -226,6 +271,9 @@ export function FilterSettings() {
     serverRules,
     pluginSections,
     removePluginSection,
+    removeScriptRule,
+    serverScript,
+    selectedAccountId,
     sieveCapabilities,
     selectAccount,
     saveFilters,
@@ -406,7 +454,8 @@ export function FilterSettings() {
       if (!deletedRule) return;
       const above = before.slice(0, before.indexOf(deletedRule)).map((r) => r.id);
       const stillThere = watchFilterReads();
-      deleteRule(ruleId);
+      if (isReadonlyRule(deletedRule)) removeScriptRule(ruleId);
+      else deleteRule(ruleId);
       if (!client) return;
       // That rule alone, below the closest rule that was above it: the others may have changed since.
       const putBack = () => {
@@ -427,50 +476,180 @@ export function FilterSettings() {
         action: { label: tNotifications("rule_undo"), onClick: () => void undoWith(isOnScreen, putBack) },
       });
     },
-    [client, deleteRule, saveFilters, reportSaveFailed, undoWith, tNotifications]
+    [client, deleteRule, removeScriptRule, saveFilters, reportSaveFailed, undoWith, tNotifications]
   );
 
-  // Sections a plugin added to the script run on the user's mail like any
-  // rule. Those of a plugin this browser doesn't have (removed, or never
-  // installed here) have nobody to keep them up to date: each shows as one
-  // row that can be removed. Only once the plugin list is complete, so an
-  // admin's plugin that hasn't arrived yet never looks like a stray.
-  const installedPlugins = useSyncExternalStore(
-    subscribeKnownPlugins,
-    () => (knownPluginsComplete() ? knownPlugins() : null),
-    () => null,
-  );
-  const orphanSections = useMemo(
-    () => (installedPlugins ? pluginSections.filter((section) => !installedPlugins.some((p) => p.id === section.id)) : []),
-    [installedPlugins, pluginSections],
-  );
+  // Everything else the script runs: each part says what it does, can be
+  // opened and removed. Nothing here is judged by its name or its marker.
+  const installedPlugins = useSyncExternalStore(subscribeKnownPlugins, knownPlugins, knownPlugins);
 
-  const handleRemoveSection = useCallback(
-    async (id: string) => {
-      const section = useFilterStore.getState().pluginSections.find((s) => s.id === id);
-      if (!section || !client) return;
-      const isOnScreen = watchFilters();
-      const stillThere = watchFilterReads();
-      removePluginSection(id);
-      const putBack = () => {
-        const current = useFilterStore.getState().pluginSections;
-        if (current.some((s) => s.id === id)) return null;
-        useFilterStore.setState({ pluginSections: [...current, section] });
-        return () => removePluginSection(id);
-      };
+  // The texts of the account's scripts, for what the filters include. Null
+  // while they are read; a script that can't be read is shown by its name.
+  const [scriptTexts, setScriptTexts] = useState<{ of: string; texts: ReadonlyMap<string, string> } | null>(null);
+  const runsVacationScript = includeVacation || !!serverScript?.vacationActive;
+  const includes = runsVacationScript || /\binclude\b/i.test(rawScript);
+  useEffect(() => {
+    if (!includes || !client || !selectedAccountId || isLoading) return;
+    let live = true;
+    void (async () => {
+      const texts = new Map<string, string>();
       try {
-        await saveFilters(client);
+        const list = await client.getSieveScripts(selectedAccountId);
+        await Promise.all(list.map(async (script) => {
+          try {
+            texts.set(script.name, await client.getSieveScriptContent(script.blobId, selectedAccountId));
+          } catch (error) {
+            debug.warn("filters", "Could not read an included script:", error);
+          }
+        }));
       } catch (error) {
-        if (stillThere()) putBack();
-        reportSaveFailed(error);
-        return;
+        debug.warn("filters", "Could not read the included scripts:", error);
       }
-      toast.success(tSafety("section_removed", { id }), {
-        action: { label: tNotifications("rule_undo"), onClick: () => void undoWith(isOnScreen, putBack) },
-      });
-    },
-    [client, removePluginSection, saveFilters, reportSaveFailed, undoWith, tNotifications, tSafety]
+      if (live) setScriptTexts({ of: selectedAccountId, texts });
+    })();
+    return () => { live = false; };
+  }, [includes, client, selectedAccountId, isLoading, rawScript]);
+  const included = useMemo(
+    () => (scriptTexts?.of === selectedAccountId ? scriptTexts.texts : new Map<string, string>()),
+    [scriptTexts, selectedAccountId],
   );
+
+  // A part goes at once with an Undo, like a rule. `putBack` returns null when
+  // it is there already, else what takes it out again. `after` runs once the
+  // script is saved; what it returns goes with the Undo.
+  const removePart = async (
+    remove: () => void,
+    putBack: () => (() => void) | null,
+    { sections, after }: { sections?: string[]; after?: () => Promise<(() => Promise<unknown>) | undefined> } = {},
+  ) => {
+    if (!client) return;
+    const isOnScreen = watchFilters();
+    const stillThere = watchFilterReads();
+    remove();
+    let undoAfter: (() => Promise<unknown>) | undefined;
+    try {
+      await saveFilters(client, sections);
+      undoAfter = await after?.();
+    } catch (error) {
+      if (stillThere()) putBack();
+      reportSaveFailed(error);
+      return;
+    }
+    toast.success(tNotifications("filters_deleted"), {
+      action: {
+        label: tNotifications("rule_undo"),
+        onClick: () => void undoWith(isOnScreen, putBack).then(() => undoAfter?.()).catch(reportSaveFailed),
+      },
+    });
+  };
+
+  /** The Out of office page and the server follow a reply taken out of the script. */
+  const switchReplyOff = async () => {
+    const vacation = useVacationStore.getState();
+    if (!client || !isPrimaryAccount || !vacation.isSupported) return undefined;
+    await vacation.fetchVacationResponse(client);
+    if (!useVacationStore.getState().isEnabled) return undefined;
+    await vacation.updateVacationResponse(client, { isEnabled: false });
+    return () => vacation.updateVacationResponse(client, { isEnabled: true });
+  };
+
+  const parts: ScriptPart[] = [];
+  const outOfOffice = tVacation("title");
+  if (runsVacationScript && scriptTexts?.of === selectedAccountId) {
+    parts.push({
+      key: "vacation-script",
+      name: outOfOffice,
+      script: `include :personal "${vacationScriptName}";`,
+      remove: () => void removePart(
+        () => useFilterStore.setState({ includeVacation: false }),
+        () => {
+          if (useFilterStore.getState().includeVacation) return null;
+          useFilterStore.setState({ includeVacation: true });
+          return () => useFilterStore.setState({ includeVacation: false });
+        },
+        { after: switchReplyOff },
+      ),
+    });
+  }
+  if (vacationSettings?.isEnabled) {
+    parts.push({
+      key: "vacation-reply",
+      name: outOfOffice,
+      script: vacationCommandLine(vacationSettings),
+      remove: () => void removePart(
+        () => useFilterStore.setState({ vacationSettings: null }),
+        () => {
+          if (useFilterStore.getState().vacationSettings) return null;
+          useFilterStore.setState({ vacationSettings });
+          return () => useFilterStore.setState({ vacationSettings: null });
+        },
+      ),
+    });
+  }
+  if (vacationForward?.enabled) {
+    // Switched off, as on the Out of office page: the address stays there.
+    const set = (enabled: boolean) => useFilterStore.setState({ vacationForward: { ...vacationForward, enabled } });
+    parts.push({
+      key: "vacation-forward",
+      name: outOfOffice,
+      script: statementOf(vacationForwardLines(
+        vacationForward, periodTests(vacationForward) ?? [], supportsSpamGuard(sieveCapabilities?.sieveExtensions),
+      ).join("\n")),
+      remove: () => void removePart(
+        () => set(false),
+        () => {
+          if (useFilterStore.getState().vacationForward?.enabled) return null;
+          set(true);
+          return () => set(false);
+        },
+        {
+          after: async () => {
+            if (client && isPrimaryAccount) void useVacationStore.getState().fetchVacationResponse(client);
+            return undefined;
+          },
+        },
+      ),
+    });
+  }
+  if (serverRules) {
+    parts.push({
+      key: "server-rules",
+      name: t("server_rules"),
+      script: serverRules,
+      remove: () => void removePart(
+        () => useFilterStore.setState({ serverRules: "" }),
+        () => {
+          if (useFilterStore.getState().serverRules) return null;
+          useFilterStore.setState({ serverRules });
+          return () => useFilterStore.setState({ serverRules: "" });
+        },
+      ),
+    });
+  }
+  // One row for each id: a save takes all sections of one id out.
+  for (const id of new Set(pluginSections.map((section) => section.id))) {
+    const own = pluginSections.filter((section) => section.id === id);
+    parts.push({
+      key: `section-${id}`,
+      name: installedPlugins.find((p) => p.id === id)?.name ?? id,
+      script: own.map((section) => section.text).join("\n\n"),
+      remove: () => void removePart(
+        () => removePluginSection(id),
+        () => {
+          const current = useFilterStore.getState().pluginSections;
+          if (current.some((section) => section.id === id)) return null;
+          useFilterStore.setState({ pluginSections: [...current, ...own] });
+          return () => removePluginSection(id);
+        },
+        { sections: [id] },
+      ),
+    });
+  }
+  // The server's own script stays included while the auto-reply is off. It
+  // then has nothing that runs, and there is nothing to say about it.
+  const shownParts = parts
+    .map((part) => ({ ...part, actions: scriptActions(part.script, included) }))
+    .filter((part) => part.key !== "vacation-script" || part.actions.length > 0);
 
   // A rule only sees new mail. Its dialog offers to sort what is already in
   // the Inbox too, as Gmail's "Also apply filter to matching conversations"
@@ -797,11 +976,11 @@ export function FilterSettings() {
           </div>
         )}
 
-        {!isOpaque && rules.length === 0 && !serverRules && orphanSections.length === 0 && (
+        {!isOpaque && rules.length === 0 && shownParts.length === 0 && (
           <p className="text-sm text-muted-foreground py-2">{t("no_rules")}</p>
         )}
 
-        {!isOpaque && (rules.length > 0 || !!serverRules || orphanSections.length > 0) && (
+        {!isOpaque && rules.length > 0 && (
           <ul className="border-t border-border" aria-label={t("rule_list")}>
             {rules.map((rule, index) => {
               const readonly = isReadonlyRule(rule);
@@ -819,7 +998,7 @@ export function FilterSettings() {
                   {!unnamed && <span className="block text-sm font-medium text-foreground truncate"><bdi>{rule.name}</bdi></span>}
                   {summarised
                     ? <RuleSummary rule={rule} primary={unnamed} />
-                    : <span className="block text-sm text-muted-foreground">{t("script_rule")}</span>}
+                    : <span className="block text-sm text-muted-foreground break-words">{actionWords(scriptActions(script ?? "", included)) || t("script_rule")}</span>}
                   {/* On a phone under the rule, where there is no room beside it. */}
                   {readonly && <span className="block text-xs text-muted-foreground @lg:hidden">{app ?? t("made_elsewhere")}</span>}
                 </>
@@ -854,9 +1033,21 @@ export function FilterSettings() {
                     <div className="min-w-0 flex-1">{body}</div>
                   )}
                   {readonly ? (
-                    <span className="flex-shrink-0 text-xs text-muted-foreground @max-lg:hidden" title={managedBy}>
-                      {app ?? t("made_elsewhere")}
-                    </span>
+                    <>
+                      <span className="flex-shrink-0 text-xs text-muted-foreground @max-lg:hidden" title={managedBy}>
+                        {app ?? t("made_elsewhere")}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-shrink-0"
+                        disabled={isSaving}
+                        aria-label={`${tSafety("section_remove")}: ${rule.name}`}
+                        onClick={() => void handleDelete(rule.id)}
+                      >
+                        {tSafety("section_remove")}
+                      </Button>
+                    </>
                   ) : (
                     <>
                       {/* The order decides which rule runs first: also by keyboard, and by tap on a phone. */}
@@ -874,49 +1065,41 @@ export function FilterSettings() {
                 </li>
               );
             })}
-
-            {/* Shown so nothing in the filters script runs out of the user's sight. */}
-            {serverRules && (
-              <li className="flex items-center gap-3 py-3 border-b border-border" data-testid="server-rules">
-                {anyEditable && <span className="w-4 flex-shrink-0 @max-lg:hidden" aria-hidden="true" />}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground">{t("server_rules")}</p>
-                  <p className="text-sm text-muted-foreground">{t("server_rules_description")}</p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-shrink-0"
-                  onClick={() => setScriptView({ title: t("server_rules"), note: t("server_rules_description"), script: serverRules, editable: false })}
-                >
-                  {t("show_script")}
-                </Button>
-              </li>
-            )}
-
-            {orphanSections.map((section) => (
-              <li key={section.id} className="flex items-center gap-3 py-3 border-b border-border" data-testid="plugin-section" data-section-id={section.id}>
-                {anyEditable && <span className="w-4 flex-shrink-0 @max-lg:hidden" aria-hidden="true" />}
-                <button
-                  type="button"
-                  className="min-w-0 flex-1 text-start rounded-sm"
-                  onClick={() => setScriptView({ title: tSafety("section_title", { id: section.id }), note: tSafety("section_description"), script: section.text, editable: false })}
-                >
-                  <span className="block text-sm font-medium text-foreground truncate" dir="auto">{tSafety("section_title", { id: section.id })}</span>
-                  <span className="block text-sm text-muted-foreground">{tSafety("section_description")}</span>
-                </button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-shrink-0"
-                  disabled={isSaving}
-                  onClick={() => void handleRemoveSection(section.id)}
-                >
-                  {tSafety("section_remove")}
-                </Button>
-              </li>
-            ))}
           </ul>
+        )}
+
+        {shownParts.length > 0 && (
+          <div data-testid="script-parts">
+            <h3 className="pt-3 pb-2 text-sm font-medium text-foreground">{t("also_in_script")}</h3>
+            <ul className="border-t border-border" aria-label={t("also_in_script")}>
+              {shownParts.map((part) => {
+                const marked = t("marked_as", { name: isolated(part.name) });
+                return (
+                  <li key={part.key} className="flex items-center gap-3 py-3 border-b border-border" data-testid="script-part" data-part={part.key}>
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 text-start rounded-sm"
+                      title={t("show_script")}
+                      onClick={() => setScriptView({ title: marked, script: part.script, editable: false })}
+                    >
+                      <span className="block text-sm text-foreground break-words">{actionWords(part.actions) || t("script_rule")}</span>
+                      <span className="block text-xs text-muted-foreground break-words">{marked}</span>
+                    </button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-shrink-0"
+                      disabled={isSaving}
+                      aria-label={`${tSafety("section_remove")}: ${part.name}`}
+                      onClick={part.remove}
+                    >
+                      {tSafety("section_remove")}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
 
         {isSaving && (
@@ -954,6 +1137,7 @@ export function FilterSettings() {
           title={scriptView.title}
           note={scriptView.note}
           script={scriptView.script}
+          included={includedScripts(scriptView.script, included)}
           onEdit={scriptView.editable ? () => { setScriptView(null); openSieveEditor(); } : undefined}
           onClose={() => setScriptView(null)}
         />

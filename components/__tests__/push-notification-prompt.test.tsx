@@ -4,6 +4,7 @@ import { PUSH_NOTIFICATION_PROMPT_DELAY_MS, PushNotificationPrompt } from "../pu
 import { PWA_INSTALL_PROMPT_VISIBILITY_EVENT } from "../pwa-install-prompt";
 import { jmapSetError } from "@/lib/jmap/core/errors";
 import { setNoThirdPartyTraffic } from "@/lib/third-party-mode";
+import { EdgeDrawer } from "@/components/layout/edge-drawer";
 import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useUIStore } from "@/stores/ui-store";
 
@@ -533,6 +534,16 @@ describe("PushNotificationPrompt", () => {
 
     rerender(<><PushNotificationPrompt /><Form /></>);
     expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("waits while a drawer is open", async () => {
+    const page = (open: boolean) => <><PushNotificationPrompt /><EdgeDrawer open={open} onClose={() => {}}><button type="button">Inbox</button></EdgeDrawer></>;
+    const { rerender } = render(page(true));
+    await advancePromptDelay();
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+
+    rerender(page(false));
+    expect(screen.getByText("title")).toBeInTheDocument();
   });
 
   it("waits for the full policy before re-syncing push on a cold start (#2128)", async () => {

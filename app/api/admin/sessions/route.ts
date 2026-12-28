@@ -7,6 +7,7 @@ import { revokeSelectedSessions, SessionChanged, listSessions } from '@/lib/admi
 import { isAdminPasswordLoginOn } from '@/lib/admin/sign-in-options';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { noStore } from '@/lib/api/no-store';
+import { envFlag } from '@/lib/env-flag';
 
 function unavailable(error: unknown) {
   if (error instanceof SessionChanged) return NextResponse.json({ error: error.message }, { status: 409 });
@@ -18,7 +19,7 @@ export const GET = noStore(async function GET(request: Request) {
   try {
     const auth = await requireAdminAuth(request, 'sessions.view');
     if ('error' in auth) return auth.error;
-    if (process.env.ADMIN_SESSION_INVENTORY !== 'true') return NextResponse.json({ enabled: false });
+    if (!envFlag('ADMIN_SESSION_INVENTORY')) return NextResponse.json({ enabled: false });
     await configManager.ensureLoaded();
     const rows = await listSessions(auth.payload, isAdminPasswordLoginOn());
     const offset = Number(new URL(request.url).searchParams.get('offset'));
@@ -35,7 +36,7 @@ export const POST = noStore(async function POST(request: Request) {
   try {
     const auth = await requireAdminAuth(request, 'sessions.delete');
     if ('error' in auth) return auth.error;
-    if (process.env.ADMIN_SESSION_INVENTORY !== 'true') return new NextResponse(null, { status: 404 });
+    if (!envFlag('ADMIN_SESSION_INVENTORY')) return new NextResponse(null, { status: 404 });
     const body = await readJsonBody(request);
     const ids = body?.ids;
     if (!Array.isArray(ids) || !ids.length || ids.length > 50 || new Set(ids).size !== ids.length ||

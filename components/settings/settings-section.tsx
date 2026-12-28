@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { OrgLockedNote } from './org-locked-note';
 import { Check } from '@/components/icons';
 import { cn } from '@/lib/cn';
-import { Button, TOUCH_HIT_AREA } from '@/components/ui/button';
+import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { TermInfo, type GlossaryId } from '@/components/ui/term';
 import { useSettingsStore } from '@/stores/settings-store';
 import { scrollBehavior } from '@/lib/reduced-motion';
@@ -208,9 +208,10 @@ export function scrollToSettingsSection(id: string, root: ParentNode = document)
 }
 
 /**
- * The jump row at the top of a page: one button per section on the page,
- * read from the rendered sections so a page needs nothing beyond giving its
- * SettingsSections an id. Hidden while the page has fewer than two.
+ * The jump row at the top of a page, in Settings and the admin console: the
+ * names of its sections, read from the rendered ones so a page needs nothing
+ * beyond giving its SettingsSections an id. Plain words in the page's own
+ * column. Hidden while the page has fewer than two.
  */
 export function SectionNav() {
   const ref = useRef<HTMLDivElement>(null);
@@ -236,18 +237,16 @@ export function SectionNav() {
   }, []);
 
   return (
-    <div ref={ref} hidden={sections.length < 2} data-testid="settings-section-nav" data-segments="" className="flex flex-wrap gap-1.5 mb-6">
+    <div ref={ref} hidden={sections.length < 2} data-testid="settings-section-nav" data-section-nav="" className="flex flex-wrap gap-x-5 gap-y-1 mb-6">
       {sections.map((section) => (
-        <Button
+        <button
           key={section.id}
           type="button"
-          variant="ghost"
-          size="xs"
           onClick={() => { if (ref.current?.parentElement) scrollToSettingsSection(section.id, ref.current.parentElement); }}
-          className="px-3 text-xs font-normal bg-muted text-foreground"
+          className={cn('rounded-sm py-1 text-sm text-muted-foreground transition-colors hover:text-foreground', TOUCH_HIT_AREA)}
         >
           {section.title}
-        </Button>
+        </button>
       ))}
     </div>
   );

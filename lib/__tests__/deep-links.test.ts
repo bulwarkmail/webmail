@@ -376,6 +376,10 @@ describe('calendar paths', () => {
     const changed = { ...series, recurrenceOverrides: { '2026-08-10T10:00:00': { start: '2026-08-12T15:00:00' }, '2026-08-17T10:00:00': { excluded: true } } } as unknown as CalendarEvent;
     expect(occurrenceOf(changed, '2026-08-10T10:00:00')?.start).toBe('2026-08-12T15:00:00');
     expect(occurrenceOf(changed, '2026-08-17T10:00:00')).toBeNull();
+    // Also one that was moved by months.
+    const far = { ...series, recurrenceOverrides: { '2026-08-10T10:00:00': { start: '2026-11-20T15:00:00' }, '2026-08-17T10:00:00': { start: '2026-11-21T15:00:00', excluded: true } } } as unknown as CalendarEvent;
+    expect(occurrenceOf(far, '2026-08-10T10:00:00')).toMatchObject({ start: '2026-11-20T15:00:00', recurrenceId: '2026-08-10T10:00:00' });
+    expect(occurrenceOf(far, '2026-08-17T10:00:00')).toBeNull();
   });
 
   it('links a shared or other login\'s event by its own id, with its account and login', () => {

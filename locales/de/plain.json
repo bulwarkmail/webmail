@@ -505,7 +505,6 @@
     },
     "folders": {
       "description": "Verwalten Sie Ihre Ordner und legen Sie fest, wofür welcher Ordner dient",
-      "folder_list_description": "Klicken Sie auf das Symbol eines Ordners, um es zu ändern",
       "standard_roles_description": "Legen Sie fest, welcher Ordner Ihr Posteingang, Gesendet, Papierkorb und so weiter ist.",
       "reorder": "Ziehen Sie nach oben oder unten, um die Reihenfolge zu ändern. Ziehen Sie nach links oder rechts, um den Ordner in einen anderen Ordner zu legen.",
       "move_partial_error": "{count, plural, one {# Ordner konnte} other {# Ordner konnten}} nicht verschoben werden. Versuchen Sie es noch einmal.",

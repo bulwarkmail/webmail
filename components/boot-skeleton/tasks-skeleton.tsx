@@ -5,9 +5,10 @@
  * calendar-sidebar-header.tsx, tasks-sidebar-filters.tsx,
  * calendar-sidebar-panel.tsx, calendar-toolbar.tsx, task-list-view.tsx).
  */
-import { CheckCircle2, ChevronDown, Circle as CircleIcon, Menu, MoreVertical, Plus, ListCheck, ClockExclamation } from "@/components/icons";
+import { CheckCircle2, Circle as CircleIcon, Menu, MoreVertical, Plus, ListCheck, ClockExclamation } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Bar, Block, repeat, textWidth } from "./kit";
+import { SidebarHeadingSkeleton, SidebarHeadSkeleton, SidebarRowSkeleton } from "./sidebar-skeleton";
 import { AppShellSkeleton, MV_CARD_ROW, type RailLabels } from "./shell";
 import { PhoneActionsSkeleton, PhoneIcon, ToolbarIcon } from "./toolbar-skeleton";
 
@@ -44,42 +45,22 @@ function Word({ text, w }: { text?: string; w: string }) {
 
 /** The inline sidebar of a desktop: header, filters and one section of task lists. */
 function SidebarSkeleton({ text }: { text?: TasksSkeletonText }) {
-  const row = "flex items-center gap-2 px-3 min-h-8 pointer-coarse:min-h-11 text-sm";
-  const pad = { paddingBlock: "var(--density-sidebar-py, 4px)" };
   return (
     <div
       data-side-pane=""
       className="hidden lg:flex lg:boot-cal-collapsed:hidden flex-col border-e border-border bg-secondary overflow-hidden flex-shrink-0"
       style={{ width: "var(--boot-cal-sidebar-w, 256px)" }}
     >
-      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
-        {text?.title ? <span className="text-sm font-semibold truncate">{text.title}</span> : <Bar className="h-3" w="4rem" />}
-        <span className="flex items-center justify-center h-8 w-8 shrink-0">
-          <Plus className="w-4 h-4" />
-        </span>
-      </div>
+      <SidebarHeadSkeleton title={text?.title ? <span className="text-sm font-semibold truncate">{text.title}</span> : <Bar className="h-3" w="4rem" />} action />
       <div className="flex-1 overflow-hidden py-1">
         {/* The filter starts at "all" on every load (stores/task-store.ts). */}
-        <div className="mb-3">
-          {FILTER_ICONS.map((Icon, i) => (
-            <div key={i} className={cn(row, i === 0 && "bg-accent text-accent-foreground font-medium")} style={pad}>
-              <Icon className="w-4 h-4 flex-shrink-0" />
-              <Word text={text?.filters?.[i]} w="3.5rem" />
-            </div>
-          ))}
-        </div>
-        <div className="mt-4">
-          <div className="flex items-center gap-1 px-3 h-8 text-muted-foreground">
-            <ChevronDown className="w-3 h-3 flex-shrink-0" />
-            <Bar className="h-2" w="4rem" />
-          </div>
-          {repeat(3, (i) => (
-            <div className="flex items-center gap-2 ps-5 pe-3 min-h-8 pointer-coarse:min-h-11" style={pad}>
-              <Block className="w-3.5 h-3.5 rounded-sm flex-shrink-0" />
-              <Bar className="h-2.5" w={textWidth(i, 30, 35)} />
-            </div>
-          ))}
-        </div>
+        {FILTER_ICONS.map((Icon, i) => (
+          <SidebarRowSkeleton key={i} icon={Icon} selected={i === 0}><Word text={text?.filters?.[i]} w="3.5rem" /></SidebarRowSkeleton>
+        ))}
+        <SidebarHeadingSkeleton w="4rem" />
+        {repeat(3, (i) => (
+          <SidebarRowSkeleton mark={<Block className="w-3.5 h-3.5 rounded-sm" />}><Bar className="h-2.5" w={textWidth(i, 30, 35)} /></SidebarRowSkeleton>
+        ))}
       </div>
     </div>
   );

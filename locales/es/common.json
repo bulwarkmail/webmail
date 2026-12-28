@@ -164,8 +164,16 @@
       "token_exchange_failed": "Tu contraseña y tu código fueron aceptados, pero el servidor de correo se negó a iniciar una sesión para esta aplicación. Pide a tu administrador que revise la configuración de su cliente OAuth.",
       "login_refused": "El servidor de correo rechazó este inicio de sesión antes de comprobar tu código. Pide a tu administrador que revise la configuración de su cliente OAuth.",
       "primary_sign_in_required": "Inicia sesión primero en tu cuenta principal. Este servidor solo se puede añadir como cuenta adicional.",
-      "server_too_old": "Bulwark necesita Stalwart 1.0.3 o posterior. Actualiza Stalwart o usa Bulwark 1.22 mientras tanto."
+      "server_too_old": "Bulwark necesita Stalwart 1.0.3 o posterior. Actualiza Stalwart o usa Bulwark 1.22 mientras tanto.",
+      "too_many_attempts": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo más tarde.",
+      "too_many_attempts_minutes": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo en {minutes, plural, one {# minuto} other {# minutos}}.",
+      "too_many_attempts_until": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo después de esta hora: {time}.",
+      "other_account": "Se aceptó el inicio de sesión, pero el servidor de correo no confirma que sea la misma cuenta.",
+      "name_in_use": "Esta dirección era de otra cuenta que sigue en este navegador. Elimina primero esa cuenta de aquí y vuelve a iniciar sesión.",
+      "not_waiting": "Se inició sesión en esta cuenta o se eliminó en otra pestaña. Vuelve a abrir la página de inicio de sesión.",
+      "account_limit": "La lista de cuentas está llena. Elimina primero una cuenta de aquí y vuelve a iniciar sesión."
     },
+    "sign_in_as_new": "Iniciar sesión como cuenta nueva",
     "show_password": "Mostrar contraseña",
     "hide_password": "Ocultar contraseña",
     "totp_toggle": "Tengo un código de mi aplicación de autenticación",
@@ -418,7 +426,6 @@
     "detail_no_subject": "Sin asunto",
     "detail_calendar": "Calendario",
     "detail_source": "Fuente",
-    "active_account": "Activa",
     "switching_account": "Cambiando de cuenta..."
   },
   "pwaLaunch": {
@@ -896,7 +903,7 @@
       "refresh_info_organizer": "Un asistente solicitó los últimos detalles del evento.",
       "declined_counter_info": "El organizador rechazó una contrapropuesta.",
       "authentication_failed_info": "Las comprobaciones de autenticación de esta invitación fallaron. Trata las acciones de calendario con precaución.",
-      "authentication_missing_info": "Esta invitación no incluye autenticación de correo verificada. Confirma los detalles con el organizador si algo parece inusual.",
+      "authentication_missing_info": "No es seguro quién envió este mensaje. Pregunta al remitente si algo parece inusual.",
       "sender_mismatch_info": "Esta invitación se envió desde {sender}, mientras que el organizador indicado en los datos del calendario es {organizer}.",
       "sender_mismatch_unverified_info": "Esta invitación se envió desde {sender}, mientras que el organizador indicado en los datos del calendario es {organizer}, y el mensaje no pudo verificarse.",
       "attendee_mismatch_info": "Esta respuesta se envió desde {sender}, mientras que el asistente que responde en los datos del calendario es {attendee}.",
@@ -921,7 +928,6 @@
       "change_location": "Ubicación",
       "change_description": "Descripción",
       "change_empty": "Ninguno",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Aplicar cambios propuestos",
       "proposal_applied": "Se aplicaron los cambios propuestos.",
       "review_proposal": "Revisar propuesta",
@@ -1112,6 +1118,29 @@
     "reader_view": "Vista de lectura",
     "partly_signed": "Una parte de este mensaje no está cubierta por su firma.",
     "partly_signed_show_all": "Mostrar todo"
+  },
+  "invitation_update": {
+    "checking": "Comprobando su calendario…",
+    "update_event": "Actualizar evento",
+    "newer_info": "Este mensaje trae una versión más reciente de este evento. Tu calendario todavía tiene la antigua.",
+    "newer_changes": "Qué cambia",
+    "newer_confirm_title": "¿Actualizar sin un remitente confirmado?",
+    "newer_confirm": "No es seguro quién envió este mensaje. Tu calendario tomaría de él la hora, el lugar y el texto.",
+    "day_gone": "Este día ya no está en tu calendario.",
+    "other_days_info": "Tu calendario solo tiene otros días de esta serie.",
+    "other_day_info": "Tu calendario solo tiene otros días de esta serie. Elimínalos allí para añadir lo que trae este mensaje.",
+    "answer_open": "Tu calendario todavía no tiene esta respuesta.",
+    "answer_current": "Tu calendario tiene esta respuesta.",
+    "answer_older": "Tu calendario tiene una respuesta más reciente de {name}.",
+    "answer_old_time": "Esta respuesta es para una hora anterior del evento.",
+    "answer_delegated": "{name} envía a otra persona. Tu calendario se queda como está.",
+    "answer_not_invited": "{name} no está en la lista de invitados.",
+    "answer_not_from_guest": "Esta respuesta se envió desde una dirección que no es la del invitado.",
+    "answer_not_found": "Este evento no está en tu calendario.",
+    "answer_failed": "No se pudo comprobar si tu calendario tiene esta respuesta.",
+    "check_again": "Comprobar de nuevo",
+    "answer_confirm": "No es seguro quién envió este mensaje. Tu calendario tomaría de él esta respuesta.",
+    "mail_gone": "Este mensaje ya no está en el servidor."
   },
   "reader_actions": {
     "restore": "Restaurar",
@@ -1597,10 +1626,14 @@
     "pull_to_refresh": "Desliza para actualizar",
     "release_to_refresh": "Suelta para actualizar",
     "refreshing": "Actualizando…",
+    "import_again": "Repita la importación para añadir lo que falta.",
     "move_item_up": "Subir {name}",
     "move_item_down": "Bajar {name}"
   },
   "notifications": {
+    "login_check": "El servidor de correo ha rechazado la contraseña. Si la has cambiado, vuelve a iniciar sesión. Si no, espera: se volverá a intentar automáticamente y hasta entonces no se cargará nada.",
+    "login_refused": "{account}: Volver a iniciar sesión",
+    "login_refused_hint": "El servidor de correo ya no acepta la contraseña.",
     "email_sent": "Correo enviado",
     "email_deleted": "Correo eliminado",
     "email_archived": "Correo archivado",
@@ -1941,7 +1974,10 @@
         "default": "Predeterminado",
         "mountain_view": "Ancho completo",
         "tabs": "Pestañas",
-        "tabs_narrow": "Requiere una ventana más ancha"
+        "tabs_narrow": "Requiere una ventana más ancha",
+        "tabs_theme": "El tema {name} organiza toda la ventana para las pestañas.",
+        "tabs_theme_use": "Usar {name}",
+        "tabs_theme_no": "No, gracias"
       },
       "animations": {
         "label": "Habilitar Animaciones",
@@ -3019,7 +3055,6 @@
       "title": "Carpetas",
       "description": "Administre sus carpetas de correo y asigne roles estándar",
       "folder_list": "Sus carpetas",
-      "folder_list_description": "Haga clic en el icono de una carpeta para personalizarla",
       "standard_roles": "Roles estándar de carpetas",
       "standard_roles_description": "Asigne qué carpetas se utilizan para roles estándar como Bandeja de entrada, Enviados, Papelera, etc.",
       "role_inbox": "Bandeja de entrada",
@@ -3393,7 +3428,8 @@
       "script_mode_title": "Tus filtros son un script",
       "managed_by_tooltip": "Gestionado por {source}. Edítalo en esa aplicación o usa el editor Sieve sin procesar.",
       "server_rules": "Reglas del servidor",
-      "server_rules_description": "Las añadió tu proveedor de correo. Se aplican antes que tus filtros y no se pueden cambiar aquí.",
+      "also_in_script": "También en este script",
+      "marked_as": "Marcado como «{name}»",
       "quick_rule_names": {
         "move_sender": "Mover de {sender} a {folder}",
         "move_domain": "Mover de @{domain} a {folder}",
@@ -3568,6 +3604,9 @@
       },
       "preview": {
         "label": "Vista previa"
+      },
+      "account": {
+        "label": "Cuenta que se abre"
       }
     },
     "search_placeholder": "Buscar ajustes",
@@ -5038,6 +5077,9 @@
       "import_button": "Importar",
       "importing": "Importando...",
       "success": "{count, plural, one {1 contacto importado} other {# contactos importados}}",
+      "not_imported": "{count, plural, one {No se pudo importar 1 contacto} other {No se pudieron importar # contactos}}",
+      "not_loaded": "No se pudieron cargar sus contactos, así que no se sabe cuáles ya están. Inténtelo de nuevo.",
+      "not_all_read": "No se pudieron leer todas las libretas de direcciones, así que es posible que aquí no estén marcados todos los duplicados.",
       "failed": "Error en la importación",
       "close": "Cerrar",
       "file_too_large": "El archivo es demasiado grande (máx. 5 MB)"
@@ -5389,11 +5431,11 @@
     "delete_dialog": {
       "event_title": "¿Eliminar evento?",
       "event_message": "Se eliminará \"{title}\". No se puede deshacer.",
-      "event_message_attendees": "Se eliminará \"{title}\" y los participantes recibirán una cancelación.",
+      "event_message_attendees": "Se eliminará «{title}» y todas las personas invitadas desde aquí recibirán una cancelación.",
       "task_message": "Se eliminará \"{title}\". No se puede deshacer.",
       "subscription_title": "¿Cancelar la suscripción al calendario?",
       "confirm": "Eliminar",
-      "others_cancellation": "{count, plural, one {El otro participante recibe una cancelación.} other {Los otros {count} participantes reciben una cancelación.}}"
+      "others_cancellation": "Todas las personas invitadas desde aquí reciben una cancelación."
     },
     "attachments": {
       "title": "Archivos adjuntos",
@@ -5505,6 +5547,28 @@
       "sat": "Sáb",
       "sun": "Dom"
     },
+    "telling": {
+      "unreachable": "No se puede contactar con el servidor de correo para enviar.",
+      "refused": "El servidor de correo rechazó a {names}.",
+      "unknownSender": "El servidor de calendario no indicó si envía las invitaciones por sí mismo, así que no se envió ninguna.",
+      "uncertain": "No es seguro que el mensaje haya llegado a {names}.",
+      "not_yet": "Los demás todavía no saben de este cambio. Se les avisará en cuanto se pueda enviar.",
+      "not_yet_organizer": "El organizador todavía no sabe de este cambio. Se le avisará en cuanto se pueda enviar.",
+      "uncertain_wait": "Espera 15 minutos antes de volver a enviarlo.",
+      "notInvited": "Sin invitación desde aquí y, por tanto, sin cancelación: {names}.",
+      "noAddress": "No hay una dirección de correo válida para {names}.",
+      "over": "La reunión ya terminó, así que no se escribió a nadie.",
+      "tooMany": "Las invitaciones van a un máximo de {limit} personas por hora. Inténtalo más tarde.",
+      "tooManyGuests": "Las invitaciones van a un máximo de {limit} personas por hora, y esta reunión tiene más.",
+      "notYours": "No está entre tus direcciones de remitente: {names}.",
+      "organizerChanged": "No se puede cambiar el organizador de un evento.",
+      "told": "El mensaje ya se envió a {names}.",
+      "messageRefused": "El servidor de correo rechazó el mensaje para {names}.",
+      "notTried": "El servidor de correo tardó demasiado, así que no se envió nada a {names}.",
+      "notSaved": "El mensaje se envió, pero el evento no se guardó.",
+      "notSetUp": "No hay ningún servidor de correo configurado para enviar.",
+      "missed": "Sin avisar: {names}."
+    },
     "notifications": {
       "event_created": "Evento creado",
       "event_updated": "Evento actualizado",
@@ -5529,6 +5593,11 @@
       "invitations_denied_title": "No se pueden enviar las invitaciones",
       "invitations_denied": "El servidor rechazó enviar las invitaciones: {reason}. ¿Guardar el evento sin enviarlas?",
       "save_without_invitations": "Guardar sin invitaciones",
+      "not_told": "No se avisó a todos",
+      "telling_denied_title": "No se puede avisar a los demás",
+      "telling_denied": "{reason} ¿Continuar sin avisarles?",
+      "delete_without_telling": "Eliminar sin avisar",
+      "save_without_telling": "Guardar sin avisar",
       "rsvp_updated": "Respuesta actualizada",
       "rsvp_error": "Error al actualizar la respuesta",
       "participant_limit": "El servidor permite como máximo {max, plural, one {# participante} other {# participantes}} por evento, incluido el organizador, por lo que rechazó este cambio. Un administrador puede aumentar el límite.",
@@ -5582,6 +5651,7 @@
       "importing": "Importando eventos...",
       "success": "{count, plural, one {# evento importado} other {# eventos importados}}",
       "refused": "{count, plural, one {No se pudo importar # evento} other {No se pudieron importar # eventos}}: {reason}",
+      "not_imported": "{count, plural, one {No se pudo importar # evento} other {No se pudieron importar # eventos}}",
       "error": "Error al importar el calendario",
       "file_too_large": "El archivo supera el límite de 10 MB",
       "invalid_format": "Formato de archivo de calendario no válido"
@@ -6120,7 +6190,6 @@
     "unstar": "Quitar de favoritos",
     "expand_folder": "Expandir {name}",
     "collapse_folder": "Contraer {name}",
-    "sidebar_hint": "Las carpetas favoritas y los archivos abiertos aparecen aquí.",
     "breadcrumbs": "Ruta de la carpeta",
     "show_path": "Mostrar carpetas ocultas en la ruta",
     "selected_count": "{count, plural, one {1 seleccionado} other {# seleccionados}}",
@@ -6160,7 +6229,11 @@
     "previous_file": "Archivo anterior",
     "next_file": "Archivo siguiente",
     "loading": "Cargando…",
-    "name_taken": "Este nombre ya se usa en esta carpeta."
+    "name_taken": "Este nombre ya se usa en esta carpeta.",
+    "fit_width": "Ajustar al ancho",
+    "pdf_password": "Este PDF está protegido con una contraseña.",
+    "pdf_damaged": "Este PDF está dañado y no se puede mostrar.",
+    "always_open_account": "Abrir siempre esta cuenta"
   },
   "ux_pim_files": {
     "conflict_title": "{name} ya existe.",
@@ -6923,6 +6996,9 @@
     "dismiss": "Descartar",
     "dismiss_label": "Descartar la nota sobre {subject}",
     "banner": "Cambios no aplicados: {count}",
+    "waiting_title": "Cambios que aún esperan",
+    "waiting_description": "Hiciste estos cambios sin conexión. Aún no están en el servidor y se vuelven a intentar automáticamente.",
+    "waiting_banner": "Cambios que aún esperan: {count}",
     "toast": "Cambios hechos sin conexión que no se aplicaron: {count}. La bandeja de salida indica cuáles.",
     "storage_failed": "Este dispositivo no tiene espacio para el correo sin conexión. Libera espacio o guarda menos en Ajustes.",
     "signout_changes_title": "¿Cerrar sesión con cambios sin guardar?",
@@ -8016,7 +8092,11 @@
       "compose_window_label": "Escribir siempre los mensajes en una ventana nueva",
       "compose_window_description": "Los mensajes nuevos, las respuestas, los reenvíos y los borradores se abren en su propia ventana en lugar de en la ventana principal.",
       "restore_label": "Volver a abrir las ventanas al iniciar",
-      "restore_description": "Las ventanas de mensajes y borradores abiertas al salir vuelven a aparecer."
+      "restore_description": "Las ventanas de mensajes y borradores abiertas al salir vuelven a aparecer.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Para todas las ventanas de la aplicación.",
+      "connection_label": "Conexión",
+      "connection_description": "Con tu dirección de correo o a través del Bulwark de tu organización."
     },
     "attachment": {
       "open": "Abrir",
@@ -8331,7 +8411,6 @@
     "page_code_needed": "Esta cuenta también necesita un código de dos factores. Escribe de nuevo tu contraseña y el código.",
     "page_no_answer": "Bulwark no pudo iniciar sesión. Comprueba que el servidor esté accesible e inténtalo de nuevo.",
     "declined": "Dijiste que no en tu navegador, así que no se inició ninguna sesión.",
-    "too_many": "Demasiados intentos de inicio de sesión desde esta red. Espera unos minutos e inténtalo de nuevo.",
     "page_declined": "No se ha entregado nada. Puedes cerrar esta pestaña."
   },
   "uxs_login": {
@@ -8987,10 +9066,7 @@
     "remove": "Quitar plugin"
   },
   "plugin_safety": {
-    "section_title": "Reglas de {id}",
-    "section_description": "Añadidas por un plugin que no está instalado aquí. Se siguen aplicando a tu correo.",
     "section_remove": "Quitar",
-    "section_removed": "Reglas de {id} quitadas",
     "notice_label": "{title}, de {plugin}",
     "uninstall_starts_once": "{name} está desactivado. Se inicia una vez más, con los permisos que le diste, para quitar lo que configuró en tu cuenta."
   },
@@ -9893,7 +9969,6 @@
       "saved": "Complementos guardados. Los usuarios reciben el cambio la próxima vez que abran o recarguen Bulwark.",
       "upload_updated": "«{name}» actualizado a {version}{warnings, plural, =0 {} one { (# advertencia)} many { (# advertencias)} other { (# advertencias)}}.",
       "upload_installed": "«{name}» instalado{warnings, plural, =0 {} one { (# advertencia)} many { (# advertencias)} other { (# advertencias)}}.",
-      "page_description": "Complementos instalados para todos los usuarios de este Bulwark. Abre uno para configurarlo.",
       "upload": "Subir complemento",
       "review_update_title": "¿Actualizar «{name}» a {version}?",
       "review_install_title": "¿Instalar «{name}» {version}?",
@@ -10477,6 +10552,12 @@
       "activate_question": "¿Activar en este servidor la licencia del código <mono>{code}</mono>?",
       "activate_sends": "Este servidor envía el código a {host} y guarda la licencia que recibe a cambio.",
       "activate_replaces": "Se reemplaza la licencia instalada actualmente.",
+      "question_replace": "Es una licencia distinta de la instalada y la sustituye.",
+      "question_first": "Compruebe de quién es esta licencia.",
+      "question_holder": "A partir de entonces, los informes diarios y las solicitudes de soporte van a su titular.",
+      "new_licence": "Licencia nueva",
+      "installed_now": "Instalada ahora",
+      "question_code_used": "El código de activación ya está gastado. Para usarlo más tarde, cree uno nuevo en la cuenta de licencias.",
       "activate": "Activar",
       "settings_damaged": "Esta compilación de Bulwark tiene un ajuste de licencia dañado, así que no comprueba si las licencias con el formato antiguo han superado su fecha límite. Las licencias siguen funcionando. Informa de esto al proyecto Bulwark: solo una nueva versión puede corregirlo.",
       "free_note": "Bulwark es software libre bajo la AGPL. Todas las funciones van sin licencia, y una licencia nunca desactiva ninguna. Una licencia es una suscripción de soporte: según el plan, incluye avisos de seguridad anticipados, las versiones LTS, soporte con tiempo de respuesta y una mención como patrocinador.",
@@ -11900,6 +11981,10 @@
     "security": "Cifrado",
     "security_none": "Ninguno",
     "path": "Ruta",
+    "invitations": "Quién envía las invitaciones",
+    "invitations_auto": "Automático",
+    "invitations_proxy": "Este proxy",
+    "invitations_server": "El servidor de calendarios",
     "summary": "{host}, puerto {port}, {security}",
     "off": "Desactivado",
     "change": "Cambiar",

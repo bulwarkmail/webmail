@@ -333,6 +333,7 @@ test('item 13: no downloads, no export and no print hold in the reader, with the
   await expect(alice.getByAltText('chart.png')).toBeVisible({ timeout: 20_000 });
   await expect(alice.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
   await expect(alice.getByRole('button', { name: 'Open in new tab' })).toHaveCount(0);
+  await expect(alice.getByRole('dialog', { name: 'chart.png' }).getByRole('button', { name: 'More actions' })).toHaveCount(0);
   await expect(alice.getByTestId('watermark').last()).toContainText(ENT.alice);
   await alice.keyboard.press('Escape');
 
@@ -356,7 +357,10 @@ test('item 13: no downloads, no export and no print hold in the reader, with the
 
   // No folder export from the folder menu, and Settings shows it set by the organisation.
   await folderRow(alice, { role: 'inbox' }).first().click({ button: 'right' });
+  await alice.getByTestId('ctx-more').click();
+  await expect(alice.getByTestId('mailbox-import')).toBeVisible();
   await expect(alice.getByTestId('mailbox-export')).toHaveCount(0);
+  await alice.keyboard.press('Escape');
   await alice.keyboard.press('Escape');
   await openSettingsTab(alice, 'backup');
   await expect(alice.getByTestId('settings-mail-export')).toBeDisabled();
@@ -381,6 +385,7 @@ test('item 13: Files offers no download under "No downloads"', async ({ browser 
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row.getByRole('button', { name: 'Download' })).toHaveCount(0);
     await row.click({ button: 'right' });
+    await alice.getByTestId('ctx-more').click();
     await expect(alice.getByRole('menuitem', { name: 'Info' }).or(alice.getByRole('menuitem', { name: 'Details' })).first()).toBeVisible();
     await expect(alice.getByRole('menuitem', { name: 'Download', exact: true })).toHaveCount(0);
     await shot(alice, 'd-devices-files');

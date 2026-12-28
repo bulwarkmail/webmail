@@ -176,6 +176,7 @@ test.describe('Contacts import and merge, pass 2 (pim-p2-14, pim-p2-15)', () => 
 
     // Merge with…: the list to pick from goes by name.
     await rows.first().click({ button: 'right' });
+    await page.getByTestId('ctx-more').click();
     await page.getByRole('menuitem', { name: 'Merge with…' }).click();
     const pickList = page.getByTestId('merge-pick-list');
     await expect(pickList).toBeVisible();

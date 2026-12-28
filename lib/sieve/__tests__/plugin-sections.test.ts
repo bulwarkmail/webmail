@@ -137,4 +137,14 @@ describe('plugin sections in the filters script', () => {
       .toEqual(['fileinto', 'copy']);
     expect(sectionRequires('if body :contains "x" { addflag "\\\\Seen"; }')).toEqual(['imap4flags', 'body']);
   });
+
+  it('ends a section at its nearest BEGIN, so a stray one takes nothing with it', () => {
+    const script = '# BEGIN a (managed by a)\ndiscard;\n# BEGIN a (managed by a)\nkeep;\n# END a\n';
+    expect(extractPluginSections(script).sections.map((x) => x.text)).toEqual(['# BEGIN a (managed by a)\nkeep;\n# END a']);
+    expect(dropPluginSections(script, () => true)).toContain('discard;');
+  });
+
+  it('knows what a section needs in whatever case its commands are written', () => {
+    expect(sectionRequires('Include "a"; REDIRECT :COPY "b@example.org";').sort()).toEqual(['copy', 'include']);
+  });
 });

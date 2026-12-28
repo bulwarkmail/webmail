@@ -23283,6 +23283,7 @@ exports[`JMAPClient requests, server mode firstok > parseEmailBlob 1`] = `
           "name": "Ann",
         },
       ],
+      "handedInHere": false,
       "hasAttachment": false,
       "id": "blob-x",
       "keywords": {
@@ -49118,6 +49119,7 @@ exports[`JMAPClient requests, server mode notset > parseEmailBlob 1`] = `
           "name": "Ann",
         },
       ],
+      "handedInHere": false,
       "hasAttachment": false,
       "id": "blob-x",
       "keywords": {
@@ -59920,6 +59922,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > parseEmailBlob 1`] = `
           "name": "Ann",
         },
       ],
+      "handedInHere": false,
       "hasAttachment": false,
       "id": "blob-x",
       "keywords": {
@@ -70959,6 +70962,7 @@ exports[`JMAPClient requests, server mode ok > parseEmailBlob 1`] = `
           "name": "Ann",
         },
       ],
+      "handedInHere": false,
       "hasAttachment": false,
       "id": "blob-x",
       "keywords": {
@@ -81925,6 +81929,7 @@ exports[`JMAPClient requests, server mode seterror > parseEmailBlob 1`] = `
           "name": "Ann",
         },
       ],
+      "handedInHere": false,
       "hasAttachment": false,
       "id": "blob-x",
       "keywords": {

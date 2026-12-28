@@ -9,6 +9,7 @@ import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { noStore } from '@/lib/api/no-store';
 import { jsonError } from '@/lib/api/responses';
+import { envFlag } from '@/lib/env-flag';
 
 const absent = () => jsonError('Case not found', 404);
 const conflict = () => jsonError('Case changed. Reload before continuing.', 409);
@@ -19,7 +20,7 @@ async function handle(request: Request, write: boolean) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
-    if (process.env.ADMIN_DISCOVERY_CASES !== 'true') {
+    if (!envFlag('ADMIN_DISCOVERY_CASES')) {
       return write ? absent() : NextResponse.json({ enabled: false });
     }
     const identity = auth.payload.caseIdentity;

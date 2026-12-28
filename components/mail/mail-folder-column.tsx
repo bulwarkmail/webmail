@@ -138,16 +138,16 @@ export function renderMailFolderColumn({
         inert={isMobile && !sidebarOpen}
         data-window-drawer={!isEmbedded && isMobile ? "" : undefined}
         className={cn(
-          "flex-shrink-0 h-full z-50",
-          // The z-index is for the phone drawer. On a desktop under Mountain
-          // View it only has to lift the hover peek over the list: at 40 the
-          // compose window, drawn later at the same level, stays on top.
-          mvShell && "desk:z-40",
+          // Lifted only as a drawer (lib/layers.ts). In the page's flow the
+          // column has no layer: what floats out of it brings its own
+          // (sidebar.tsx), and it would lie over the bar above the tabs and
+          // over what the other pane of a split opens.
+          "flex-shrink-0 h-full",
           !isResizing && "transition-[width] duration-300",
           isEmbedded
             ? (isMobile
                 ? cn(
-                    "absolute inset-y-0 start-0 w-72 pt-[var(--app-top-inset)]",
+                    "absolute inset-y-0 start-0 z-50 w-72 pt-[var(--app-top-inset)]",
                     "transform transition-transform duration-300 ease-in-out",
                     // translate-x is physical, so RTL needs the opposite
                     // sign or the drawer slides off the wrong edge.
@@ -162,7 +162,7 @@ export function renderMailFolderColumn({
                 // the window's controls).
                 // start-0 rather than left-0: in RTL the drawer belongs on
                 // the right, matching the hamburger that opens it.
-                "max-desk:fixed max-desk:start-0 max-desk:top-[var(--drawer-top)] max-desk:bottom-0 max-desk:h-auto max-desk:w-72",
+                "max-desk:fixed max-desk:z-50 max-desk:start-0 max-desk:top-[var(--drawer-top)] max-desk:bottom-0 max-desk:h-auto max-desk:w-72",
                 "max-desk:transform max-desk:transition-transform max-desk:duration-300 max-desk:ease-in-out",
                 !sidebarOpen && "max-desk:-translate-x-full max-desk:rtl:translate-x-full",
                 // Desktop: normal flow. translate-none, not translate-x-0:

@@ -71,6 +71,14 @@ describe('ProInterfaceRedirect', () => {
     expect(openTab).toHaveBeenLastCalledWith('files');
   });
 
+  it('stays on the page of Settings the address names, not the one Settings was opened on', () => {
+    nav.pathname = '/settings/notifications';
+    window.history.replaceState(null, '', '/en/settings/appearance');
+    render(<ProInterfaceRedirect />);
+    expect(openTab).toHaveBeenCalledWith('settings');
+    expect(setPendingDeepLink).toHaveBeenCalledWith('settings', ['appearance'], undefined);
+  });
+
   it('covers the standard page with the Pro skeleton until /pro renders', () => {
     visit('/calendar/week/2026-11-04', '');
     const cover = document.querySelector('[data-pro-takeover]');

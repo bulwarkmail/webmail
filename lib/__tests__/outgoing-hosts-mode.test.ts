@@ -65,7 +65,7 @@ const probes: Record<string, () => Promise<boolean>> = {
   license: async () => {
     // Activating with a code is the one call that needs no licence installed.
     const { activateWithCode } = await import('@/lib/license');
-    await activateWithCode('BW-TEST-TEST-TEST');
+    await activateWithCode('BW-TEST-TEST-TEST', async () => true);
     return fetchedHosts().includes('license.bulwarkmail.org');
   },
   'push-relay': async () => {

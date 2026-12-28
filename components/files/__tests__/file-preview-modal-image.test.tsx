@@ -24,6 +24,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** "Open in new tab", in the bar or in its menu next to other entries; null when it isn't offered. */
+function newTabEntry(): HTMLElement | null {
+  const menu = screen.queryByRole('button', { name: 'more_actions' });
+  if (menu) fireEvent.click(menu);
+  return screen.queryByRole('button', { name: 'open_in_new_tab' }) ?? screen.queryByRole('menuitem', { name: 'open_in_new_tab' });
+}
+
 async function previewSrc(name: string, contentType: string, bytes: BlobPart): Promise<string> {
   render(
     <FilePreviewModal
@@ -41,7 +48,7 @@ describe('FilePreviewModal image URLs', () => {
     const src = await previewSrc('drawing.svg', 'image/svg+xml', SVG);
     expect(src.startsWith('data:image/svg+xml;base64,')).toBe(true);
     expect(created).toEqual([]);
-    expect(screen.queryByLabelText('open_in_new_tab')).toBeNull();
+    expect(newTabEntry()).toBeNull();
   });
 
   it('retypes HTML declared on an image name to something no browser runs', async () => {
@@ -52,7 +59,7 @@ describe('FilePreviewModal image URLs', () => {
   it('keeps raster images as object URLs of their own type', async () => {
     expect(await previewSrc('photo.png', 'image/png', new Uint8Array([137, 80, 78, 71]))).toBe('blob:test');
     expect(created.map((b) => b.type)).toEqual(['image/png']);
-    expect(screen.getByLabelText('open_in_new_tab')).toBeTruthy();
+    expect(newTabEntry()!).toBeTruthy();
   });
 });
 
@@ -79,7 +86,7 @@ describe('FilePreviewModal with a type that is a list of types', () => {
     try {
       expect(await previewSrc('photo.gif', 'image/gif,text/html', GIF)).toBe('blob:test');
       expect(created.map((b) => b.type)).toEqual(['image/gif']);
-      fireEvent.click(screen.getByLabelText('open_in_new_tab'));
+      fireEvent.click(newTabEntry()!);
       expect(open).toHaveBeenCalledWith('blob:test', '_blank', 'noopener,noreferrer');
     } finally {
       vi.unstubAllGlobals();
@@ -89,7 +96,7 @@ describe('FilePreviewModal with a type that is a list of types', () => {
   it('types an image without a known name as octet-stream and offers no new tab', async () => {
     expect(await previewSrc('photo', 'image/gif, text/html', GIF)).toBe('blob:test');
     expect(created.map((b) => b.type)).toEqual(['application/octet-stream']);
-    expect(screen.queryByLabelText('open_in_new_tab')).toBeNull();
+    expect(newTabEntry()).toBeNull();
   });
 
   it('types audio named .mp3 as audio/mpeg', async () => {
@@ -100,6 +107,6 @@ describe('FilePreviewModal with a type that is a list of types', () => {
   it('types audio without a known name as octet-stream and offers no new tab', async () => {
     await previewAudio('song', 'audio/mpeg,text/html');
     expect(created.map((b) => b.type)).toEqual(['application/octet-stream']);
-    expect(screen.queryByLabelText('open_in_new_tab')).toBeNull();
+    expect(newTabEntry()).toBeNull();
   });
 });

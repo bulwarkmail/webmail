@@ -7,6 +7,7 @@
  */
 
 import { isString, readStoredList, writeStoredJson, readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
+import type { TellingReason } from '@/lib/jmap/not-told';
 import { create } from 'zustand';
 import type { StoreScope, StoreUsage } from '@/lib/store/area';
 import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
@@ -50,6 +51,10 @@ export interface AreaConflict {
   /** A delete can't be taken back, so it reads differently. */
   destroy: boolean;
   detail: string | null;
+  /** Why the others can't be told, when that is what the server refused it for. */
+  telling?: TellingReason | null;
+  /** It isn't given up: it goes on being tried until the others can be told. */
+  waiting?: boolean;
 }
 
 export interface OutboxRow {
@@ -88,8 +93,12 @@ interface OfflineState {
   conflicts: ConflictEntry[];
   /** The same for calendar events and contacts. */
   areaConflicts: AreaConflict[];
+  /** Calendar changes the server has refused so far because the others can't be told yet. */
+  waitingChanges: AreaConflict[];
   /** Changes waiting, per account: mail's, the calendar's and the contacts'. */
   changesBy: Record<string, number>;
+  /** Events with a waiting change that others are still to be told of, per account, by the server's ids. */
+  untoldEvents: Record<string, string[]>;
   /** Drafts that are only on this device: on their way up, or refused by the server. */
   localDrafts: LocalDraftRow[];
   /** A local draft the user asked to open, for the mail page to pick up. */
@@ -127,7 +136,9 @@ export const useOfflineStore = create<OfflineState>()(() => ({
   pendingChanges: 0,
   conflicts: [],
   areaConflicts: [],
+  waitingChanges: [],
   changesBy: {},
+  untoldEvents: {},
   localDrafts: [],
   draftToOpen: null,
   usage: {},
@@ -182,7 +193,7 @@ export function forgetAllAccountState(signedIn: readonly string[] = []): void {
   for (const [account, choice] of Object.entries(useOfflineStore.getState().choices)) {
     if (choice.on === false && signedIn.includes(account)) off[account] = { on: false };
   }
-  useOfflineStore.setState({ choices: off, health: {}, usage: {}, storageFull: {}, progress: {}, lastSyncedAt: {}, rekey: {}, storeLost: [], areaConflicts: [], changesBy: {} });
+  useOfflineStore.setState({ choices: off, health: {}, usage: {}, storageFull: {}, progress: {}, lastSyncedAt: {}, rekey: {}, storeLost: [], areaConflicts: [], waitingChanges: [], changesBy: {} });
   writeStoredRecord(OFFLINE_SCOPE_KEY, off);
   writeStoredRecord(OFFLINE_HEALTH_KEY, {});
 }

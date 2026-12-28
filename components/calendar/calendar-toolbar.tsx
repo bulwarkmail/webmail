@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ToolbarButton } from "@/components/ui/toolbar";
-import { ChevronLeft, ChevronRight, Upload, ChevronDown, ArrowLeft, Menu, MoreVertical, RefreshCw, Search, Printer, CalendarDot, Rss, Plus } from "@/components/icons";
+import { ChevronLeft, ChevronRight, Upload, ChevronDown, ArrowLeft, Menu, MoreVertical, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Printer, CalendarDot, Rss, Plus } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useFoldLevel } from "@/hooks/use-fold-level";
@@ -342,7 +342,8 @@ export function CalendarToolbar({
           className="me-1"
           aria-expanded={sidebarOpen}
         >
-          <Menu />
+          {/* The sign Mail's sidebar has for the same; the drawer of a narrow window opens from a menu button. */}
+          {!menuTogglesSidebar ? <Menu /> : sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
         </ToolbarButton>
       )}
       {showCreateButton && (

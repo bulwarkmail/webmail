@@ -164,8 +164,16 @@
       "token_exchange_failed": "Your password and code were accepted, but the mail server refused to start a session for this app. Ask your administrator to check its OAuth client settings.",
       "login_refused": "The mail server refused this sign-in before checking your code. Ask your administrator to check its OAuth client settings.",
       "primary_sign_in_required": "Sign in to your main account first. This server can only be added as an extra account.",
-      "server_too_old": "Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then."
+      "server_too_old": "Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.",
+      "too_many_attempts": "Too many sign-in attempts. Try again later.",
+      "too_many_attempts_minutes": "Too many sign-in attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      "too_many_attempts_until": "Too many sign-in attempts. Try again after {time}.",
+      "other_account": "The sign-in was accepted, but the mail server does not confirm that this is the same account.",
+      "name_in_use": "This address belonged to another account that is still in this browser. Remove that account here first, then sign in again.",
+      "not_waiting": "This account was signed in or removed in another tab. Open the sign-in page again.",
+      "account_limit": "The account list is full. Remove an account here first, then sign in again."
     },
+    "sign_in_as_new": "Sign in as a new account",
     "show_password": "Show password",
     "hide_password": "Hide password",
     "totp_toggle": "I have a code from my authenticator app",
@@ -418,7 +426,6 @@
     "detail_no_subject": "No subject",
     "detail_calendar": "Calendar",
     "detail_source": "Source",
-    "active_account": "Active",
     "switching_account": "Switching account..."
   },
   "pwaLaunch": {
@@ -922,7 +929,7 @@
       "refresh_info_organizer": "An attendee requested the latest event details.",
       "declined_counter_info": "The organizer declined a counter proposal.",
       "authentication_failed_info": "Mail authentication checks for this invitation failed. Treat calendar actions with caution.",
-      "authentication_missing_info": "This invitation does not include verified mail authentication. Confirm the details with the organizer if anything looks unusual.",
+      "authentication_missing_info": "It isn't certain who sent this message. Ask the sender if anything looks unusual.",
       "sender_mismatch_info": "This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}.",
       "sender_mismatch_unverified_info": "This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}, and the message could not be verified.",
       "attendee_mismatch_info": "This response was sent from {sender}, while the attendee answering in the calendar data is {attendee}.",
@@ -947,7 +954,6 @@
       "change_location": "Location",
       "change_description": "Description",
       "change_empty": "None",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Apply proposed changes",
       "proposal_applied": "Proposed changes applied.",
       "review_proposal": "Review proposal",
@@ -1112,6 +1118,29 @@
     "reader_view": "Reader view",
     "partly_signed": "Part of this message isn't covered by its signature.",
     "partly_signed_show_all": "Show all"
+  },
+  "invitation_update": {
+    "checking": "Checking your calendar…",
+    "update_event": "Update event",
+    "newer_info": "This message has a newer version of this event. Your calendar still has the old one.",
+    "newer_changes": "What changes",
+    "newer_confirm_title": "Update without a confirmed sender?",
+    "newer_confirm": "It isn't certain who sent this message. Your calendar would take over its time, place and text.",
+    "day_gone": "This day is no longer in your calendar.",
+    "other_days_info": "Your calendar has only other days of this series.",
+    "other_day_info": "Your calendar has only other days of this series. Delete them there to add what this message brings.",
+    "answer_open": "Your calendar doesn't have this answer yet.",
+    "answer_current": "Your calendar has this answer.",
+    "answer_older": "Your calendar has a newer answer from {name}.",
+    "answer_old_time": "This answer is for an earlier time of the event.",
+    "answer_delegated": "{name} sends someone else. Your calendar stays as it is.",
+    "answer_not_invited": "{name} isn't on the guest list.",
+    "answer_not_from_guest": "This answer was sent from another address than the guest's.",
+    "answer_not_found": "This event isn't in your calendar.",
+    "answer_failed": "It couldn't be checked whether your calendar has this answer.",
+    "check_again": "Check again",
+    "answer_confirm": "It isn't certain who sent this message. Your calendar would take over this answer.",
+    "mail_gone": "This message is no longer on the server."
   },
   "reader_actions": {
     "restore": "Restore",
@@ -1593,10 +1622,14 @@
     "pull_to_refresh": "Pull to refresh",
     "release_to_refresh": "Release to refresh",
     "refreshing": "Refreshing…",
+    "import_again": "Repeat the import to add what is missing.",
     "move_item_up": "Move {name} up",
     "move_item_down": "Move {name} down"
   },
   "notifications": {
+    "login_check": "The mail server refused the password. If you changed it, sign in again. Otherwise wait: it is tried again automatically, and nothing loads until then.",
+    "login_refused": "{account}: Sign in again",
+    "login_refused_hint": "The mail server no longer accepts the password.",
     "email_sent": "Email sent",
     "email_deleted": "Email deleted",
     "email_archived": "Email archived",
@@ -1940,7 +1973,10 @@
         "default": "Default",
         "mountain_view": "Full width",
         "tabs": "Tabs",
-        "tabs_narrow": "Needs a wider window"
+        "tabs_narrow": "Needs a wider window",
+        "tabs_theme": "The theme {name} arranges the whole window for tabs.",
+        "tabs_theme_use": "Use {name}",
+        "tabs_theme_no": "No, thanks"
       },
       "animations": {
         "label": "Enable animations",
@@ -3022,7 +3058,6 @@
       "title": "Folders",
       "description": "Manage your email folders and assign standard roles",
       "folder_list": "Your folders",
-      "folder_list_description": "Click a folder icon to customize it",
       "standard_roles": "Standard folder roles",
       "standard_roles_description": "Assign which folders are used for standard mailbox roles like Inbox, Sent, Trash, etc.",
       "role_inbox": "Inbox",
@@ -3396,7 +3431,8 @@
       "script_mode_title": "Your filters are a script",
       "managed_by_tooltip": "Managed by {source}. Edit it in that app, or use the raw Sieve editor.",
       "server_rules": "Server rules",
-      "server_rules_description": "Your mail host added these. They run before your filters and can't be changed here.",
+      "also_in_script": "Also in this script",
+      "marked_as": "Marked as “{name}”",
       "quick_rule_names": {
         "move_sender": "Move from {sender} to {folder}",
         "move_domain": "Move from @{domain} to {folder}",
@@ -3571,6 +3607,9 @@
       },
       "preview": {
         "label": "Preview"
+      },
+      "account": {
+        "label": "Account to open"
       }
     },
     "advanced_switch": {
@@ -5036,6 +5075,9 @@
       "import_button": "Import",
       "importing": "Importing...",
       "success": "{count, plural, one {1 contact imported} other {# contacts imported}}",
+      "not_imported": "{count, plural, one {1 contact couldn't be imported} other {# contacts couldn't be imported}}",
+      "not_loaded": "Your contacts couldn't be loaded, so it isn't clear which ones are already there. Try again.",
+      "not_all_read": "Not every address book could be read, so some duplicates may not be marked here.",
       "failed": "Import failed",
       "close": "Close",
       "file_too_large": "File is too large (max 5 MB)"
@@ -5385,11 +5427,11 @@
     "delete_dialog": {
       "event_title": "Delete event?",
       "event_message": "\"{title}\" will be deleted. This can't be undone.",
-      "event_message_attendees": "\"{title}\" will be deleted, and its participants will get a cancellation.",
+      "event_message_attendees": "\"{title}\" will be deleted, and everyone invited from here gets a cancellation.",
       "task_message": "\"{title}\" will be deleted. This can't be undone.",
       "subscription_title": "Unsubscribe from calendar?",
       "confirm": "Delete",
-      "others_cancellation": "{count, plural, one {The other participant gets a cancellation.} other {The {count} other participants get a cancellation.}}"
+      "others_cancellation": "Everyone invited from here gets a cancellation."
     },
     "attachments": {
       "title": "Attachments",
@@ -5527,6 +5569,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "The mail server for sending can't be reached.",
+      "refused": "The mail server refused {names}.",
+      "unknownSender": "The calendar server didn't say whether it sends invitations itself, so none were sent.",
+      "uncertain": "It isn't certain that the message reached {names}.",
+      "not_yet": "The others don't know of this change yet. They are told as soon as it can be sent.",
+      "not_yet_organizer": "The organizer doesn't know of this change yet. They are told as soon as it can be sent.",
+      "uncertain_wait": "Wait 15 minutes before you send it again.",
+      "notInvited": "{names} got no invitation from here, so no cancellation either.",
+      "noAddress": "There is no valid email address for {names}.",
+      "over": "The meeting is over, so nobody was written to.",
+      "tooMany": "Invitations go to at most {limit} people in an hour. Try again later.",
+      "tooManyGuests": "Invitations go to at most {limit} people in an hour, and this meeting has more.",
+      "notYours": "Not among your sender addresses: {names}.",
+      "organizerChanged": "The organizer of an event can't be changed.",
+      "told": "{names} already got the message.",
+      "messageRefused": "The mail server refused the message to {names}.",
+      "notTried": "The mail server took too long, so nothing was sent to {names}.",
+      "notSaved": "The message went out, but the event wasn't saved.",
+      "notSetUp": "No mail server for sending is set up.",
+      "missed": "Not told: {names}."
+    },
     "notifications": {
       "event_created": "Event created",
       "event_updated": "Event updated",
@@ -5551,6 +5615,11 @@
       "invitations_denied_title": "Invitations can't be sent",
       "invitations_denied": "The server refused to send the invitations: {reason}. Save the event without sending them?",
       "save_without_invitations": "Save without invitations",
+      "not_told": "Not everyone was told",
+      "telling_denied_title": "The others can't be told",
+      "telling_denied": "{reason} Go on without telling them?",
+      "delete_without_telling": "Delete without telling",
+      "save_without_telling": "Save without telling",
       "rsvp_updated": "Response updated",
       "rsvp_error": "Couldn't send your response",
       "participant_limit": "The server allows at most {max, plural, one {# participant} other {# participants}} per event, including the organizer, so it refused this change. An administrator can raise the limit.",
@@ -5607,6 +5676,7 @@
       "importing": "Importing events…",
       "success": "{count, plural, one {# event imported} other {# events imported}}",
       "refused": "{count, plural, one {# event} other {# events}} could not be imported: {reason}",
+      "not_imported": "{count, plural, one {# event} other {# events}} could not be imported",
       "error": "Couldn't import calendar",
       "file_too_large": "File exceeds 10MB limit",
       "invalid_format": "Invalid calendar file format"
@@ -6473,7 +6543,6 @@
     "unstar": "Remove star",
     "expand_folder": "Expand {name}",
     "collapse_folder": "Collapse {name}",
-    "sidebar_hint": "Star folders and open files to find them here.",
     "breadcrumbs": "Folder path",
     "show_path": "Show hidden folders in the path",
     "selected_count": "{count, plural, one {1 selected} other {# selected}}",
@@ -6513,7 +6582,11 @@
     "previous_file": "Previous file",
     "next_file": "Next file",
     "loading": "Loading…",
-    "name_taken": "This name is already used in this folder."
+    "name_taken": "This name is already used in this folder.",
+    "fit_width": "Fit width",
+    "pdf_password": "This PDF is protected with a password.",
+    "pdf_damaged": "This PDF is damaged and can't be shown.",
+    "always_open_account": "Always open this account"
   },
   "ux_pim_files": {
     "conflict_title": "{name} already exists.",
@@ -6919,6 +6992,9 @@
     "dismiss": "Dismiss",
     "dismiss_label": "Dismiss the note about {subject}",
     "banner": "Changes that didn't go through: {count}",
+    "waiting_title": "Changes that still wait",
+    "waiting_description": "You made these changes offline. They aren't on the server yet, and are tried again by themselves.",
+    "waiting_banner": "Changes that still wait: {count}",
     "toast": "Changes you made offline weren't applied: {count}. The outbox shows which.",
     "storage_failed": "This device has no room left for offline mail. Free up space, or keep less in Settings.",
     "signout_changes_title": "Sign out with unsaved changes?",
@@ -8012,7 +8088,11 @@
       "compose_window_label": "Always write messages in a new window",
       "compose_window_description": "New messages, replies, forwards and drafts open in a window of their own instead of in the main window.",
       "restore_label": "Reopen windows at start",
-      "restore_description": "Message and draft windows that were open when you quit come back."
+      "restore_description": "Message and draft windows that were open when you quit come back.",
+      "zoom_label": "Zoom",
+      "zoom_description": "For all windows of the app.",
+      "connection_label": "Connection",
+      "connection_description": "With your email address, or through your organisation's Bulwark."
     },
     "attachment": {
       "open": "Open",
@@ -8327,7 +8407,6 @@
     "page_code_needed": "This account also needs a two-factor code. Enter your password again and the code.",
     "page_no_answer": "Bulwark could not sign in. Check that the server is reachable and try again.",
     "declined": "You said no in your browser, so nothing was signed in.",
-    "too_many": "Too many sign-in attempts from this network. Wait a few minutes and try again.",
     "page_declined": "Nothing was handed over. You can close this tab."
   },
   "uxs_login": {
@@ -8983,10 +9062,7 @@
     "remove": "Remove plugin"
   },
   "plugin_safety": {
-    "section_title": "Rules from {id}",
-    "section_description": "Added by a plugin that isn't installed here. They still run on your mail.",
     "section_remove": "Remove",
-    "section_removed": "Rules from {id} removed",
     "notice_label": "{title}, from {plugin}",
     "uninstall_starts_once": "{name} is off. It starts once more, with the permissions you gave it, to remove what it set up in your account."
   },
@@ -9889,7 +9965,6 @@
       "saved": "Plugins saved. Users get the change when they next open or reload Bulwark.",
       "upload_updated": "\"{name}\" updated to {version}{warnings, plural, =0 {} one { (# warning)} other { (# warnings)}}.",
       "upload_installed": "\"{name}\" installed{warnings, plural, =0 {} one { (# warning)} other { (# warnings)}}.",
-      "page_description": "Plugins installed for every user of this Bulwark. Open one to configure it.",
       "upload": "Upload plugin",
       "review_update_title": "Update \"{name}\" to {version}?",
       "review_install_title": "Install \"{name}\" {version}?",
@@ -10473,6 +10548,12 @@
       "activate_question": "Activate the licence for code <mono>{code}</mono> on this server?",
       "activate_sends": "This server sends the code to {host} and stores the licence it gets back.",
       "activate_replaces": "The licence installed now is replaced.",
+      "question_replace": "This is a different licence from the installed one. It takes its place.",
+      "question_first": "Check whose licence this is.",
+      "question_holder": "Daily reports and support requests go to its holder from then on.",
+      "new_licence": "New licence",
+      "installed_now": "Installed now",
+      "question_code_used": "The activation code is used up now. To use it later, make a new one in the licence account.",
       "activate": "Activate",
       "settings_damaged": "This build of Bulwark has a broken licence setting, so it doesn't check whether old-format licences have run past their cut-off date. Licences keep working. Please report this to the Bulwark project: only a new release can fix it.",
       "free_note": "Bulwark is free software under the AGPL. Every feature works without a licence, and a licence never switches one off. A licence is a support subscription: depending on the plan it brings early security notices, the LTS releases, support with a response time and a listing as a supporter.",
@@ -11896,6 +11977,10 @@
     "security": "Encryption",
     "security_none": "None",
     "path": "Path",
+    "invitations": "Who sends invitations",
+    "invitations_auto": "Automatic",
+    "invitations_proxy": "This proxy",
+    "invitations_server": "The calendar server",
     "summary": "{host}, port {port}, {security}",
     "off": "Off",
     "change": "Change",

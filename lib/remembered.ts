@@ -11,18 +11,20 @@
  * at most `max` entries (the oldest go first), and splits its entries by a
  * scope, the login or account they belong to, so one login's memory never
  * shows for another. Reads and writes never throw: blocked, full or corrupt
- * storage reads as empty and keeps the values for this visit only. Every map
- * is emptied when everyone signs out.
+ * storage reads as empty and keeps the values for this visit only. Its key is
+ * on the list in lib/mail-traces.ts: a sign-out and the app lock empty it by that,
+ * also where the module that keeps it isn't loaded.
  */
 
 import { setBounded } from '@/lib/bounded-map';
-import { onFullSignOut } from '@/lib/sign-out-cleanup';
+import { isAppLockedNow } from '@/lib/app-lock/state';
+import { onMailTracesGone, type RememberedKey } from '@/lib/mail-traces';
 import { browserStorage } from '@/lib/browser-storage';
 import { sameJson } from '@/lib/same-json';
 
 export interface RememberedOptions<V> {
-  /** The storage key, with the format version in it (`bulwark-...-v1`). */
-  key: string;
+  /** The storage key, with the format version in it (`bulwark-...-v1`), from the list in lib/mail-traces.ts. */
+  key: RememberedKey | `test-${string}`;
   /** Most entries kept, over all scopes; the oldest are dropped first. */
   max: number;
   /** Entries older than this (ms) read as absent. Left out: kept until pushed out. */
@@ -52,7 +54,6 @@ interface Entry<V> {
 }
 
 const SEPARATOR = '\u0000';
-const all = new Set<Remembered<unknown>>();
 
 export function remembered<V>(options: RememberedOptions<V>): Remembered<V> {
   let cache: Map<string, Entry<V>> | null = null;
@@ -90,7 +91,8 @@ export function remembered<V>(options: RememberedOptions<V>): Remembered<V> {
   const flush = () => {
     flushQueued = false;
     const target = storage();
-    if (!target || !cache) return;
+    // What a lock took out of storage doesn't come back while it's on.
+    if (!target || !cache || isAppLockedNow()) return;
     try {
       if (cache.size === 0) {
         target.removeItem(options.key);
@@ -162,11 +164,6 @@ export function remembered<V>(options: RememberedOptions<V>): Remembered<V> {
       cache = null;
     },
   };
-  all.add(map as Remembered<unknown>);
+  onMailTracesGone(map.reload);
   return map;
 }
-
-// Nothing the accounts produced stays for the next person at this computer.
-onFullSignOut(() => {
-  for (const map of all) map.clear();
-});

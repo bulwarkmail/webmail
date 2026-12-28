@@ -58,6 +58,7 @@ import { useUIStore, sidebarFolded, listPaneCssSize, EMAIL_LIST_MIN, EMAIL_LIST_
 import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { usePaneSize } from "@/hooks/use-pane-size";
 import { useIsFocusedProTab, useIsTabInFront, useOwnsKeyboard, usePaneId } from "@/hooks/use-pane-context";
 import type { MailLayout } from "@/stores/settings-state";
@@ -132,7 +133,7 @@ import { useMinimisedComposerFlush } from "@/hooks/use-minimised-composer-flush"
 import { MailConversationSkeleton, MailSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 import { useMailHistory } from "@/components/mail/use-mail-history";
-import { useReplyDrafts } from "@/components/mail/use-reply-drafts";
+import { useReplyDrafts, type DraftsChanged } from "@/components/mail/use-reply-drafts";
 import { MV_CONVERSATION_WAIT_MS, useReaderConversation } from "@/components/mail/use-reader-conversation";
 import { listEmailFor, stampOpenedEmail } from "@/components/mail/opened-email";
 import { useMailLinkOnLoad } from "@/components/mail/use-mail-link-on-load";
@@ -265,7 +266,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     next.delete(draftId);
     return next;
   });
-  const conversationDraftsRef = useRef<{ threadId: string; emailId: string; drafts: Email[] } | null>(null);
+  const conversationDraftsRef = useRef<{ threadId: string; emailId: string; startedAt: number; drafts: Email[] } | null>(null);
+  const draftsChangedRef = useRef<DraftsChanged>({ at: 0, messages: new Map() });
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
   const [pendingMailtoAccountChoice, setPendingMailtoAccountChoice] = useState<DraftRequest | null>(null);
   const [isProtocolAccountSwitching, setIsProtocolAccountSwitching] = useState(false);
@@ -1379,6 +1381,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // The folded column's tree open over the page as a drawer (Sidebar's
   // onDrawerChange): the function that closes it, for the scrim.
   const [closeFolderDrawer, setCloseFolderDrawer] = useState<(() => void) | null>(null);
+  useCornerInUse(!!closeFolderDrawer);
   const handleFolderDrawerChange = useCallback((close: (() => void) | null) => {
     setCloseFolderDrawer(() => close);
   }, []);
@@ -1746,14 +1749,14 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
     withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead,
   } = useReaderConversation({
-    client, conversationDraftsRef, cursorOnly, markAsRead, mvConversationLoadRef, mvConversationResult,
+    client, conversationDraftsRef, cursorOnly, draftsChangedRef, markAsRead, mvConversationLoadRef, mvConversationResult,
     mvConversationSettledRef, readerConversationView, selectedEmail, setMvConversationLoading,
     setMvConversationResult,
   });
 
   const { scanReplyDrafts, discardReplyDraft } = useReplyDrafts({
-    activeAccountId, client, conversationDraftsRef, handleDiscardDraft, isMobile, isScheduledView,
-    mvConversationResult, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
+    activeAccountId, answeredEmailId, client, composerSessionId, conversationDraftsRef, draftsChangedRef,
+    forgetDiscardingDraft, handleDiscardDraft, isMobile, isScheduledView, mvConversationResult, noteDiscardingDraft, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
     showComposer, tComposeUx, viewTrashIds,
   });
 
@@ -2234,7 +2237,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   return (
     <MailAskProvider value={ask}>
     <DragDropProvider>
-      <div ref={appRootRef} className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
+      <div ref={appRootRef} className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
         {/* Rail and folders are many Tab stops: jump past them (WCAG 2.4.1). */}
         <a
           href="#message-list"

@@ -25,7 +25,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { formatShortcutCombo } from '@/lib/shortcut-keys';
 import { choiceFormat, usePersistedState, widthFormat } from '@/hooks/use-persisted-state';
 import { useTranslations } from 'next-intl';
-import { PanelRightClose, PanelRightOpen } from '@/components/icons';
+import { Puzzle } from '@/components/icons';
+import { lazyNamedIconComponent } from '@/components/icons/use-named-icon';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { ResizeHandle } from '@/components/layout/resize-handle';
@@ -34,6 +35,7 @@ import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { useIsEmbedded } from '@/hooks/use-is-embedded';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { onPanelRequest } from '@/lib/plugin-sandbox/panel-requests';
+import { sidePanelLooks, subscribeSidePanels } from '@/lib/plugin-sandbox/side-panels';
 import { runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { hasDialogFor, subscribe as subscribeDialogs } from '@/lib/plugin-sandbox/host-dialog';
@@ -61,13 +63,23 @@ export const PANEL_SHORTCUT_ID = 'toggle-panel';
 
 const clampWidth = (n: number) => Math.max(APP_SIDE_PANEL_MIN_WIDTH, Math.min(APP_SIDE_PANEL_MAX_WIDTH, n));
 
+/** The icon the first of these plugins gave itself (api.ui.setSidePanel), else the one for plugins. */
+function usePanelIcon(pluginIds: string[]) {
+  const looks = useSyncExternalStore(subscribeSidePanels, sidePanelLooks, sidePanelLooks);
+  const name = pluginIds.map((id) => looks.get(id)?.icon).find(Boolean);
+  return useMemo(() => lazyNamedIconComponent(name, Puzzle), [name]);
+}
+
 /**
  * The button that shows and hides a plugin side panel, the same in the
  * reader and in every other view: at the end of the toolbar row above the
- * panel. One name ("Plugin panel"); aria-pressed says whether it is open.
+ * panel. It has the plugin's icon: the sign for a panel stands for the
+ * window's own one (components/layout/side-panel-toggle.tsx). One name
+ * ("Plugin panel"); aria-pressed says whether it is open.
  * `shortcut`: the keys of the plugin's own shortcut for its panel.
  */
-export function PluginPanelToggle({ open, onClick, className, buttonRef, shortcut }: {
+export function PluginPanelToggle({ pluginIds, open, onClick, className, buttonRef, shortcut }: {
+  pluginIds: string[];
   open: boolean;
   onClick: () => void;
   className?: string;
@@ -76,20 +88,21 @@ export function PluginPanelToggle({ open, onClick, className, buttonRef, shortcu
 }) {
   const t = useTranslations('email_viewer');
   const label = t('plugin_panel');
+  const Icon = usePanelIcon(pluginIds);
   return (
     <Button
       ref={buttonRef}
       variant="ghost"
       size="icon"
       onClick={onClick}
-      className={cn('h-8 w-8 shrink-0', className)}
+      className={cn('h-8 w-8 shrink-0 text-muted-foreground', open && 'bg-muted text-foreground', className)}
       title={shortcut ? `${label} (${formatShortcutCombo(shortcut)})` : label}
       aria-label={label}
       aria-pressed={open}
       aria-keyshortcuts={shortcut ?? undefined}
       data-plugin-panel-toggle=""
     >
-      {open ? <PanelRightClose className="w-4 h-4 text-muted-foreground" /> : <PanelRightOpen className="w-4 h-4 text-muted-foreground" />}
+      <Icon className="w-4 h-4" />
     </Button>
   );
 }
@@ -184,6 +197,7 @@ export async function openAppSidePanelDialog(entry: AppSidePanelDialogEntry, plu
 export function AppSidePanelPhoneButton({ className }: { className?: string } = {}) {
   const t = useTranslations('email_viewer');
   const entry = useAppSidePanelDialogEntry();
+  const Icon = usePanelIcon(entry ? [entry.pluginId] : []);
   if (!entry) return null;
   return (
     <IconButton
@@ -193,7 +207,7 @@ export function AppSidePanelPhoneButton({ className }: { className?: string } = 
       className={className}
       data-app-side-panel-phone=""
     >
-      <PanelRightOpen />
+      <Icon />
     </IconButton>
   );
 }
@@ -329,7 +343,7 @@ export function useAppSidePanel({ view, context, dock = true, hidden = false, on
   }, [asDialog, firstPluginId, view, context]);
 
   const toggle = docks ? (
-    <PluginPanelToggle open={!folded} onClick={() => setOpen(folded)} buttonRef={toggleRef} shortcut={panelShortcutOf(shownIds)} />
+    <PluginPanelToggle pluginIds={shownIds} open={!folded} onClick={() => setOpen(folded)} buttonRef={toggleRef} shortcut={panelShortcutOf(shownIds)} />
   ) : null;
 
   const panel = docks && !folded ? (

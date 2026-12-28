@@ -82,10 +82,13 @@ function meetingLink(event: Partial<CalendarEvent>): string {
  * What a counter proposal changes in the event: only what it names. Many
  * clients send just the new time, so a missing place, link or text is not a
  * wish to remove it. `buildInvitationChangeItems` lists every part of it.
+ * With `replaces`, for the organizer's newer version, it is one: that version
+ * stands for the whole event.
  */
 export function buildProposalPatch(
   currentEvent: Partial<CalendarEvent> | null,
   proposedEvent: Partial<CalendarEvent> | null,
+  replaces = false,
 ): Partial<CalendarEvent> | null {
   if (!currentEvent || !proposedEvent) {
     return null;
@@ -112,6 +115,12 @@ export function buildProposalPatch(
   const proposedLink = meetingLink(proposedEvent);
   if (proposedLink && proposedLink !== meetingLink(currentEvent)) {
     patch.virtualLocations = proposedEvent.virtualLocations;
+  }
+
+  if (replaces) {
+    if (!proposedDescription && descriptionAsText(currentEvent)) patch.description = '';
+    if (!proposedLocation && formatEventSummary(currentEvent).location) patch.locations = null;
+    if (!proposedLink && meetingLink(currentEvent)) patch.virtualLocations = null;
   }
 
   return Object.keys(patch).length > 0 ? patch : null;

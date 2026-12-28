@@ -13,6 +13,8 @@ export interface JmapErrorInfo {
   type?: string;
   description?: string;
   properties?: string[];
+  /** Legacy Proxy: why the others can't be told of a change (lib/jmap/not-told.ts). */
+  reason?: unknown;
 }
 
 export type JmapError = Error & {
@@ -70,6 +72,16 @@ export function jmapErrorFailedIds(error: unknown): string[] | null {
   return (error as JmapError | null | undefined)?.jmapFailedIds ?? null;
 }
 
+/** Milliseconds a Retry-After value asks to wait: delay-seconds or an HTTP date. Undefined when missing or unreadable. */
+export function parseRetryAfter(header: string | null | undefined, now: number = Date.now()): number | undefined {
+  const value = header?.trim();
+  if (!value) return undefined;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) return undefined;
+  return Math.max(0, date - now);
+}
+
 export class RateLimitError extends Error {
   retryAfterMs: number;
   /**
@@ -82,6 +94,11 @@ export class RateLimitError extends Error {
     this.name = 'RateLimitError';
     this.retryAfterMs = retryAfterMs;
     this.retryAfterHeader = retryAfterHeader;
+  }
+
+  /** The wait the server asked for, as it said it (retryAfterMs has a cap and a default); undefined when it didn't. */
+  askedToWaitMs(): number | undefined {
+    return this.retryAfterHeader === undefined ? this.retryAfterMs : parseRetryAfter(this.retryAfterHeader);
   }
 }
 
@@ -102,10 +119,11 @@ export class AccountUnavailableError extends Error {
 }
 
 /**
- * Not sent: the server refused this login's credentials a moment ago, after a
- * fresh try at the session. Each refused request counts towards the server's
- * ban on failed logins, and a ban locks out everyone behind the same address,
- * so the client waits before it asks again.
+ * Not sent, or refused itself: the server doesn't accept this login's
+ * credentials, after a fresh try at the session. Each refused request counts
+ * towards the server's ban on failed logins, and a ban locks out everyone
+ * behind the same address, so the client stops until the login has another
+ * password, or waits when the session itself was still answered.
  */
 export class CredentialsRefusedError extends Error {
   constructor() {

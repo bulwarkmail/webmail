@@ -138,7 +138,7 @@ export function PluginPageApp({ linkSegments = [] }: PluginPageAppProps) {
   }
 
   return (
-    <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
+    <div className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
       <AppTopBannerSlot />
       {mvShell && (
         <MvTopBar

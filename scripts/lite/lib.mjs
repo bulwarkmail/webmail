@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
+import { parseFlag } from "../../lib/flag-words.mjs";
 
 /**
  * Repository root for a script under scripts/lite/. Falls back to the current
@@ -201,9 +202,14 @@ export const LITE_API_STRING_ALLOWLIST = [
   "/api/dev-jmap",
 ];
 
-export function parseBool(value, fallback = false) {
-  if (value === undefined || value === null || value === "") return fallback;
-  return ["1", "true", "yes", "on"].includes(String(value).trim().toLowerCase());
+/** A LITE_* on/off input. A value that is neither is named in the build log and counts as `unknown`. */
+export function parseBool(value, fallback = false, { name = "A LITE_* switch", unknown = false } = {}) {
+  const flag = parseFlag(value);
+  // A value of blanks only is not the empty one that means the default.
+  if (flag === null) return value === undefined || value === null || value === "" || unknown ? fallback : false;
+  if (flag !== undefined) return flag;
+  console.warn(`[lite] ${name} is neither on nor off and counts as ${unknown ? "on" : "off"}. Use true or false.`);
+  return unknown;
 }
 
 export function normalizeBasePath(raw) {
@@ -234,12 +240,12 @@ export function buildLiteConfig(env = {}, { target = "static" } = {}) {
     appName: (env.LITE_APP_NAME ?? "").trim() || "Bulwark Webmail",
     jmapServerUrl,
     ...(stalwart || customEndpointSet
-      ? { allowCustomJmapEndpoint: parseBool(env.LITE_ALLOW_CUSTOM_ENDPOINT, false) }
+      ? { allowCustomJmapEndpoint: parseBool(env.LITE_ALLOW_CUSTOM_ENDPOINT, false, { name: "LITE_ALLOW_CUSTOM_ENDPOINT" }) }
       : {}),
-    rememberMeEnabled: parseBool(env.LITE_REMEMBER_ME, true),
-    demoMode: parseBool(env.LITE_DEMO_MODE, false),
+    rememberMeEnabled: parseBool(env.LITE_REMEMBER_ME, true, { name: "LITE_REMEMBER_ME" }),
+    demoMode: parseBool(env.LITE_DEMO_MODE, false, { name: "LITE_DEMO_MODE" }),
     // Written out so deployers find the switch (#903; lib/outgoing-hosts.ts).
-    noThirdPartyTraffic: parseBool(env.LITE_NO_THIRD_PARTY_TRAFFIC, false),
+    noThirdPartyTraffic: parseBool(env.LITE_NO_THIRD_PARTY_TRAFFIC, false, { name: "LITE_NO_THIRD_PARTY_TRAFFIC", unknown: true }),
     loginShowTotp: true,
   };
 }
@@ -791,13 +797,21 @@ function withMetaCsp(html, policy) {
  * moveShellScriptsToFiles), so nothing that depends on the mount or the
  * client id has to be hashed. It also forbids plugins, eval and a moved
  * <base>. frame-ancestors cannot be set from a <meta>: the entry refuses to
- * run in a frame of another origin instead.
+ * run in a frame of another origin instead. With `noThirdParty`, pictures,
+ * fonts and media come from this origin and `serverOrigin` (the configured
+ * mail server) only.
  */
-export function buildStalwartEntryCsp(scriptHashes = []) {
-  return buildCsp({ connectSrc: "*" })
+export function buildStalwartEntryCsp(scriptHashes = [], { noThirdParty = false, serverOrigin = "" } = {}) {
+  return buildCsp({ connectSrc: serverOrigin || "*", noThirdParty })
     .split("; ")
     .filter((directive) => !directive.startsWith("frame-ancestors"))
-    .map((directive) => (directive.startsWith("script-src ") ? `script-src 'self'${scriptHashes.map((h) => ` ${h}`).join("")}` : directive))
+    .map((directive) => {
+      if (directive.startsWith("script-src ")) return `script-src 'self'${scriptHashes.map((h) => ` ${h}`).join("")}`;
+      // Stays open under noThirdParty: the browser redeems and renews tokens
+      // at the sign-in provider, which can be on any host.
+      if (directive.startsWith("connect-src ")) return "connect-src 'self' *";
+      return directive;
+    })
     .join("; ");
 }
 
@@ -1508,7 +1522,7 @@ export function stalwartShellScriptFile(body, buildId) {
  * every shell that has the script. Data blocks stay inline: they never run.
  * Returns the new HTML and the files to write, by path below out/.
  */
-export function moveShellScriptsToFiles(html, { buildId }) {
+export function moveShellScriptsToFiles(html, { buildId, policy = {} }) {
   const files = {};
   const moved = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi, (tag, attrs, body) => {
     if (!runsInlineText(attrs)) return tag;
@@ -1519,7 +1533,7 @@ export function moveShellScriptsToFiles(html, { buildId }) {
     const kept = attrs.replace(/\s(?:async|defer)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?(?=\s|$)/gi, "");
     return `<script${kept} src="/${name}"></script>`;
   });
-  return { html: withMetaCsp(moved, buildStalwartEntryCsp()), files };
+  return { html: withMetaCsp(moved, buildStalwartEntryCsp([], policy)), files };
 }
 
 /**
@@ -1551,7 +1565,7 @@ export function buildStalwartBootScript() {
  * the address bar keeps the deep link and the shell hydrates exactly as it
  * would behind an nginx SPA fallback.
  */
-export function buildStalwartEntry({ locales, shells, defaultLocale = "en", buildId, appName = "Bulwark Webmail" }) {
+export function buildStalwartEntry({ locales, shells, defaultLocale = "en", buildId, appName = "Bulwark Webmail", policy = {} }) {
   const fallback = locales.includes(defaultLocale) ? defaultLocale : locales[0];
   const script = `
 (function () {
@@ -1681,7 +1695,7 @@ export function buildStalwartEntry({ locales, shells, defaultLocale = "en", buil
 <html lang="en" ${STALWART_ENTRY_MARKER}="">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="${buildStalwartEntryCsp(inlineScriptHashes(scriptTag))}" />
+<meta http-equiv="Content-Security-Policy" content="${buildStalwartEntryCsp(inlineScriptHashes(scriptTag), policy)}" />
 ${STALWART_BASE_HREF_LITERAL} />
 ${STALWART_OAUTH_META_LITERAL} />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

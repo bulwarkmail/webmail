@@ -83,11 +83,14 @@ export function useOpenAttachment() {
       if (isFilePreviewable(attachment.name, attachment.type)) {
         const login = clientAccountId ?? useAuthStore.getState().activeAccountId;
         const { blobId: id, ...rest } = attachment;
-        if (login && openPreview({ kind: "attachment", id, login, owner: accountId || client.getAccountId(), ...rest }, options)) return false;
+        // A tab or window reads from the message whether links are off; with no
+        // message to read it from, a reported attachment stays over the page.
+        if (login && !(linksOff && !rest.messageId) && openPreview({ kind: "attachment", id, login, owner: accountId || client.getAccountId(), ...rest }, options)) return false;
         setPreviewAttachment({ blobId: attachment.blobId, name: attachment.name, type: attachment.type, accountId, client, linksOff, policyAccount: account });
         return false;
       }
-      if (openOfficeAttachment(attachment, { status: wopiStatus, client, accountId, login: clientAccountId }, options)) return false;
+      // The editor has no way to turn a document's links off, so a reported one isn't opened in it.
+      if (!linksOff && openOfficeAttachment(attachment, { status: wopiStatus, client, accountId, login: clientAccountId }, options)) return false;
     }
     return downloadAttachment(client, attachment, accountId);
   }, [wopiStatus, downloadAttachment, t]);
