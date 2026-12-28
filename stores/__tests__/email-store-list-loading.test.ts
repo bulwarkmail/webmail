@@ -678,6 +678,53 @@ describe('draft threads', () => {
       expect(read).toHaveBeenCalledTimes(mode === 'failure' ? 3 : 2);
     });
 
+    it.each(['destroyed', 'trashed', 'sent'] as const)('does not bring back a reply draft removed before the first scan finishes: %s', async mode => {
+      const client = makeClient({});
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      useEmailStore.setState({
+        mailboxes: [
+          ...useEmailStore.getState().mailboxes,
+          { id: 'trash', name: 'Trash', role: 'trash', totalEmails: 0, unreadEmails: 0 } as Mailbox,
+        ],
+      });
+      client.getEmailChanges = vi.fn(async (oldState: string) => ({
+        oldState, newState: 's2', hasMoreChanges: false, updatedProperties: null,
+        created: [],
+        updated: mode === 'destroyed' ? [] : ['d1'],
+        destroyed: mode === 'destroyed' ? ['d1'] : [],
+      }));
+      vi.spyOn(client, 'getSomeEmails').mockResolvedValue(
+        mode === 'trashed'
+          ? [{ ...row('d1', 't1', { $draft: true }), mailboxIds: { trash: true } }]
+          : mode === 'sent'
+            ? [{ ...row('d1', 't1', { $seen: true }), mailboxIds: { sent: true } }]
+            : [],
+      );
+      const first = Promise.withResolvers<Record<string, string>>();
+      const read = vi.spyOn(client, 'getDraftThreads').mockReturnValueOnce(first.promise);
+      connect(client);
+      const get = useEmailStore.getState;
+
+      await get().fetchEmails(client, 'inbox');
+      expect(get().draftThreads.size).toBe(0);
+
+      await get().handleStateChange({ '@type': 'StateChange', changed: { me: { Email: 's2' } } }, client);
+      expect(get().emailListSync?.state).toBe('s2');
+
+      // The first scan read the account before the draft was discarded.
+      first.resolve({ d1: 't1', d2: 't2' });
+      await first.promise;
+
+      expect(Object.fromEntries(get().draftThreads)).toEqual({ d2: 't2' });
+
+      // Reopening the folder from the cache must keep the discarded draft gone.
+      get().selectMailbox('sent');
+      get().selectMailbox('inbox');
+      await get().fetchEmails(client, 'inbox');
+      expect(Object.fromEntries(get().draftThreads)).toEqual({ d2: 't2' });
+      expect(read).toHaveBeenCalledOnce();
+    });
+
     it('keeps a completed scan as the baseline when a later delta removes the last draft', async () => {
       const client = makeClient({});
       vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');

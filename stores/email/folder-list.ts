@@ -274,8 +274,33 @@ const pendingDraftReads = new WeakMap<StoreGet, {
   owner: string;
   state: string | undefined;
   markers: ReadonlyMap<string, string>;
+  changes: Map<string, string | null>;
   promise: ReturnType<IJMAPClient['getDraftThreads']>;
 }>();
+
+/**
+ * Records draft changes from an Email/changes delta on any in-flight scan for
+ * the same account, including removals of ids the list doesn't know yet.
+ */
+export function noteDraftChanges(
+  get: StoreGet,
+  client: IJMAPClient,
+  owner: string,
+  seen: readonly Pick<Email, 'id' | 'threadId' | 'keywords' | 'mailboxIds'>[],
+  destroyed: readonly string[],
+  trashIds: ReadonlySet<string> = new Set(),
+): void {
+  const pending = pendingDraftReads.get(get);
+  if (!pending || pending.client !== client || pending.owner !== owner) return;
+  for (const id of destroyed) pending.changes.set(id, null);
+  for (const email of seen) {
+    if (email.keywords?.[KEYWORD_DRAFT] && email.threadId && !isOnlyInMailboxes(email.mailboxIds, trashIds)) {
+      pending.changes.set(email.id, email.threadId);
+    } else {
+      pending.changes.set(email.id, null);
+    }
+  }
+}
 
 /** Share a pending scan only while it describes the same list and draft state. */
 export function loadDraftThreads(client: IJMAPClient, accountId: string | undefined, isCurrentView: () => boolean, set: StoreSet, get: StoreGet): void {
@@ -284,11 +309,11 @@ export function loadDraftThreads(client: IJMAPClient, accountId: string | undefi
   const markers = get().draftThreads;
   const pending = pendingDraftReads.get(get);
   const promise = pending?.client === client && pending.owner === owner
-    && pending.state === state && pending.markers === markers
+    && pending.state === state && pending.markers === markers && pending.changes.size === 0
     ? pending.promise
     : client.getDraftThreads(accountId);
   // Even when sharing a scan, only the latest caller owns the result and cleanup.
-  const read = { client, owner, state, markers, promise };
+  const read = { client, owner, state, markers, changes: new Map<string, string | null>(), promise };
   pendingDraftReads.set(get, read);
   function finish(drafts?: Record<string, string>) {
     if (pendingDraftReads.get(get) !== read) return;
@@ -299,7 +324,15 @@ export function loadDraftThreads(client: IJMAPClient, accountId: string | undefi
       if (deferDraftThreads(client)) loadDraftThreads(client, accountId, isCurrentView, set, get);
       return;
     }
-    if (drafts) set(draftThreadsPatch(drafts));
+    if (drafts) {
+      const merged = new Map(Object.entries(drafts));
+      for (const [id, threadId] of read.changes) {
+        if (threadId === null) merged.delete(id);
+        else merged.set(id, threadId);
+      }
+      scannedDrafts.add(merged);
+      set({ draftThreads: merged });
+    }
   }
   void promise.then(finish, () => finish());
 }
