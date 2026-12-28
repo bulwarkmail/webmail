@@ -31,7 +31,7 @@ import {
   isMailboxMuted,
 } from "@/lib/notification-mutes";
 import { batchToastTitle } from "@/lib/selection-toast";
-import { FolderInitial, SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
+import { FolderInitial, SidebarRow, getIconClass, getIconForMailbox, useChosenFolderIcon } from "@/components/layout/sidebar/sidebar-row";
 import { subtreeUnread } from "@/components/layout/sidebar/section-header";
 import { useEmailStore } from "@/stores/email-store";
 
@@ -227,13 +227,14 @@ function MailboxTreeItemRow({
   const hasChildren = node.children.length > 0;
   const isExpanded = expandedFolders.has(node.id);
   // Folded, no subfolders show, so no folder is drawn open.
-  const Icon = getIconForMailbox(node.role, hasChildren, isExpanded && !isCollapsed, node.id);
   const isVirtualNode = node.id.startsWith('shared-');
+  const chosenIcon = useChosenFolderIcon(isVirtualNode || dragAccountId ? null : node.id, node.role);
+  const Icon = chosenIcon ?? getIconForMailbox(node.role, hasChildren, isExpanded && !isCollapsed, node.id);
   const isSelected = selectedMailbox === node.id;
   const label = sharedAccountName ?? displayAlias ?? localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`));
   // Folded to icons, eight folders of one's own were eight identical folder
   // icons (p2-9): each carries its first letter inside the folder glyph.
-  const letterIcon = isCollapsed && initials && !node.role && !sharedAccountName && !isVirtualNode;
+  const letterIcon = isCollapsed && initials && !chosenIcon && !node.role && !sharedAccountName && !isVirtualNode;
   // Only for the active login's folders: its client tells a missing
   // accountId (own mailbox) apart.
   const muted = useMutedMailbox(isVirtualNode || dragAccountId || pickOnly ? null : node);

@@ -72,7 +72,7 @@ const LazyVacationBanner = dynamic(
 );
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
-import { RailLabelsContext, SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
+import { FolderIcon, RailLabelsContext, SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
 import { OWN_FOLDERS_KEY, SHARED_KEY_PREFIX, SidebarSectionHeader, isSystemFolder } from "@/components/layout/sidebar/section-header";
 import { renderScheduledRow, type ScheduledRowProps } from "./sidebar/scheduled-row";
 import { renderCustomFolders, type CustomFoldersProps } from "./sidebar/custom-folders";
@@ -1134,7 +1134,7 @@ function SidebarImpl({
                 defaultValue={favoriteLabel(node)}
                 onSave={(name) => saveFavoriteName(node, name)}
                 onClose={stopShortcutNaming}
-                icon={(() => { const Icon = getIconForMailbox(node.role, false, false, node.id); return <Icon className={getIconClass(false, false, colorfulSidebarIcons, node.role)} />; })()}
+                icon={<FolderIcon id={node.id} role={node.role} isSelected={false} colorful={colorfulSidebarIcons} />}
                 indent={sidebarIconStart()}
                 returnFocusTo={() => rootRef.current?.querySelector<HTMLElement>(`[data-favorite-id="${CSS.escape(id)}"] button`)}
               />
@@ -1411,7 +1411,7 @@ function SidebarImpl({
                 returnFocusTo={() => rootRef.current?.querySelector<HTMLElement>(`[data-rail-key="${CSS.escape(`saved-search:${search.id}`)}"] > button`)}
               />
             ) : (
-              <Fragment key={search.id}>{inPlace(savedSearchPlace(search.id), <div className="relative [&>div:first-child]:pe-8">
+              <Fragment key={search.id}>{inPlace(savedSearchPlace(search.id), <div className={cn("relative", !isCollapsed && "[&>div:first-child]:pe-8")}>
                 <SidebarRow
                   icon={<Search className="size-4" />}
                   label={search.name}
