@@ -1874,6 +1874,9 @@
       "admin_enforced": "Impuesto por el administrador",
       "show_all": "Mostrar los {count} temas",
       "show_fewer": "Mostrar menos",
+      "more": "Más temas",
+      "more_open": "Abrir el mercado",
+      "more_ask": "Pida a su administrador que añada más",
       "changes": "También cambia {parts}. Tus propios ajustes vuelven cuando eliges otro tema.",
       "part": {
         "tabs": "las pestañas",

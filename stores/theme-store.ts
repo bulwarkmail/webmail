@@ -23,6 +23,7 @@ import {
   type CustomTokenVariant,
 } from '@/lib/theme-custom-tokens';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
+import { currentThemeId, withCurrentThemeIds } from '@/lib/moved-themes';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '@/lib/browser-navigation';
 import { fetchServerPluginList } from '@/lib/server-plugin-list';
@@ -431,7 +432,8 @@ export const useThemeStore = create<ThemeState>()(
         set({ activeThemeId: id, themeChoiceMade, awaitedThemeId });
       },
 
-      applySyncedThemePick: ({ activeThemeId: id, themeChoiceMade }) => {
+      applySyncedThemePick: ({ activeThemeId, themeChoiceMade }) => {
+        const id = currentThemeId(activeThemeId);
         if (!themeChoiceMade) {
           get().resetThemePick();
           return;
@@ -604,7 +606,8 @@ export const useThemeStore = create<ThemeState>()(
       onRehydrateStorage: () => {
         return (state) => {
           if (state) {
-            state.customTokens = sanitizeCustomTokensMap(state.customTokens);
+            state.customTokens = withCurrentThemeIds(sanitizeCustomTokensMap(state.customTokens));
+            state.awaitedThemeId = currentThemeId(state.awaitedThemeId ?? null);
             // Ensure built-in themes are always present after rehydration.
             // Drop persisted themes that were flagged builtIn but no longer
             // exist in BUILTIN_THEMES (e.g. a built-in removed from source) so
@@ -617,11 +620,13 @@ export const useThemeStore = create<ThemeState>()(
 
             // If the active theme pointed at a now-removed built-in, fall back
             // to the default so the UI doesn't reference a missing theme.
-            if (
-              state.activeThemeId &&
-              !state.installedThemes.some(t => t.id === state.activeThemeId)
-            ) {
+            // A picked one that moved to the directory waits for its package.
+            const activeThemeId = currentThemeId(state.activeThemeId);
+            if (activeThemeId && !state.installedThemes.some(t => t.id === activeThemeId)) {
+              if (activeThemeId !== state.activeThemeId && state.themeChoiceMade) state.awaitedThemeId ??= activeThemeId;
               state.activeThemeId = null;
+            } else {
+              state.activeThemeId = activeThemeId;
             }
 
             // Re-apply theme immediately after rehydration

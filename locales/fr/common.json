@@ -1872,6 +1872,9 @@
       "admin_enforced": "Imposé par l'administrateur",
       "show_all": "Afficher les {count} thèmes",
       "show_fewer": "Afficher moins",
+      "more": "Plus de thèmes",
+      "more_open": "Ouvrir le catalogue",
+      "more_ask": "Demandez à votre administrateur d'en ajouter",
       "changes": "Modifie aussi {parts}. Vos propres réglages reviennent quand vous choisissez un autre thème.",
       "part": {
         "tabs": "les onglets",

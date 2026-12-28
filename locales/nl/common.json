@@ -1868,6 +1868,9 @@
       "admin_enforced": "Afgedwongen door beheerder",
       "show_all": "Alle {count} thema's tonen",
       "show_fewer": "Minder tonen",
+      "more": "Meer thema's",
+      "more_open": "Marktplaats openen",
+      "more_ask": "Vraag je beheerder om er meer toe te voegen",
       "changes": "Wijzigt ook {parts}. Je eigen instellingen komen terug als je een ander thema kiest.",
       "part": {
         "tabs": "tabbladen",

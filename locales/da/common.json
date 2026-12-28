@@ -1868,6 +1868,9 @@
       "admin_enforced": "Gennemtvunget af administrator",
       "show_all": "Vis alle {count} temaer",
       "show_fewer": "Vis færre",
+      "more": "Flere temaer",
+      "more_open": "Åbn markedspladsen",
+      "more_ask": "Bed din administrator om at tilføje flere",
       "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
       "part": {
         "tabs": "faner",

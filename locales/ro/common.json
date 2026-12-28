@@ -1871,6 +1871,9 @@
       "admin_enforced": "Impusă de administrator",
       "show_all": "Afișează toate cele {count} teme",
       "show_fewer": "Afișează mai puține",
+      "more": "Mai multe teme",
+      "more_open": "Deschideți Marketplace",
+      "more_ask": "Cereți administratorului să adauge mai multe",
       "changes": "Schimbă și {parts}. Setările dvs. revin când alegeți altă temă.",
       "part": {
         "tabs": "filele",

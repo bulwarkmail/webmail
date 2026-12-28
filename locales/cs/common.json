@@ -1868,6 +1868,9 @@
       "admin_enforced": "Vynuceno správcem",
       "show_all": "Zobrazit všechny motivy ({count})",
       "show_fewer": "Zobrazit méně",
+      "more": "Další motivy",
+      "more_open": "Otevřít katalog",
+      "more_ask": "Požádejte správce, aby přidal další",
       "changes": "Mění také {parts}. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv.",
       "part": {
         "tabs": "karty",

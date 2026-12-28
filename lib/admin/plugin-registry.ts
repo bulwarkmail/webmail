@@ -11,6 +11,7 @@ import type { ThemeLayout } from '@/lib/theme-layout';
 import { deleteDocIfThere, pluginDocs, themeDocs } from './extension-store';
 import { forgetVersion, purgeHistory, snapshotPlugin, snapshotTheme } from './extension-history';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { currentThemeId } from '@/lib/moved-themes';
 import { entryDamage, removeSignatures, sha256Hex, signForInstall, storeSignatures } from './plugin-bundle-signatures';
 
 // ─── Types ───────────────────────────────────────────────────
@@ -774,7 +775,7 @@ export async function themeCSSResolver(): Promise<(id: string) => string | null>
     const css = await getThemeCSS(t.id);
     if (css) map.set(t.id, css);
   }
-  return (id) => map.get(id) ?? null;
+  return (id) => map.get(id) ?? map.get(currentThemeId(id)) ?? null;
 }
 
 export async function getThemeCSS(id: string): Promise<string | null> {

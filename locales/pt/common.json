@@ -1871,6 +1871,9 @@
       "admin_enforced": "Imposto pelo administrador",
       "show_all": "Mostrar todos os {count} temas",
       "show_fewer": "Mostrar menos",
+      "more": "Mais temas",
+      "more_open": "Abrir o marketplace",
+      "more_ask": "Peça ao seu administrador para adicionar mais",
       "changes": "Também altera {parts}. Suas próprias configurações voltam quando você escolhe outro tema.",
       "part": {
         "tabs": "as abas",

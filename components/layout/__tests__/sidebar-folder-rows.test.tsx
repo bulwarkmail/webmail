@@ -285,11 +285,6 @@ describe('the folder list under a theme with a skin', () => {
     return container;
   }
 
-  it('has the unread count in a pill in Roundcube Elastic', () => {
-    const container = skinned('builtin-roundcube-elastic');
-    expect(getComputedStyle(container.querySelector('[data-testid="folder-counts"]')!).backgroundColor).toBe('rgb(228, 232, 234)');
-  });
-
   it('is frosted in Aurora Glass', () => {
     const container = skinned('builtin-aurora-glass');
     expect(getComputedStyle(container.querySelector('.bg-secondary')!).backgroundColor).toBe('rgba(255, 255, 255, 0.55)');

@@ -1867,6 +1867,9 @@
       "admin_enforced": "Noteicis administrators",
       "show_all": "Rādīt visas {count} tēmas",
       "show_fewer": "Rādīt mazāk",
+      "more": "Vairāk tēmu",
+      "more_open": "Atvērt katalogu",
+      "more_ask": "Palūdziet administratoram pievienot vairāk",
       "changes": "Maina arī: {parts}. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu.",
       "part": {
         "tabs": "cilnes",
