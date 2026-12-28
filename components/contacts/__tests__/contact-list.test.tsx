@@ -355,3 +355,13 @@ describe('ContactList sort order and the admin policy', () => {
     expect(screen.queryByText('filters.sort_last_name')).toBeNull();
   });
 });
+
+describe('ContactList — narrow desktop toolbar (#2535)', () => {
+  it('shows a create button next to the categories drawer button on narrow desktops', () => {
+    const onCreateNew = vi.fn();
+    render(<ContactList {...defaultProps} onMenuClick={vi.fn()} onCreateNew={onCreateNew} />);
+    const btn = screen.getByRole('button', { name: 'create_new' });
+    fireEvent.click(btn);
+    expect(onCreateNew).toHaveBeenCalledTimes(1);
+  });
+});

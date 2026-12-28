@@ -1269,6 +1269,7 @@
     "received_claim": "Classificació del remitent: {name}"
   },
   "email_composer": {
+    "signed_text_only": "La resposta només cita el text signat.",
     "minimize": "Minimitza",
     "maximize": "Pantalla completa",
     "restore": "Restaura",
@@ -1371,6 +1372,8 @@
     },
     "upload_cancel": "Cancel·la la pujada",
     "upload_failed": "No s'ha pogut pujar {filename}",
+    "signature_images_offline_signed": "Les imatges de la signatura es mantenen com a enllaços als missatges signats o xifrats sense connexió.",
+    "signature_images_not_embedded": "{count, plural, one {No s'ha pogut incrustar una imatge de la signatura i s'ha enviat com a enllaç} other {No s'han pogut incrustar # imatges de la signatura i s'han enviat com a enllaços}}",
     "attachment_too_large": "«{name}» supera la mida que permet el servidor ({max} per fitxer)",
     "attachments_total_too_large": "Els adjunts superarien el límit del servidor de {max} per missatge",
     "drop_files": "Deixeu anar els fitxers per adjuntar-los",
@@ -1555,7 +1558,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Massa pujades. Torneu-ho a provar d'aquí a {minutes, plural, one {# minut} other {# minuts}}.",
-    "retry_later": "Massa pujades. Torneu-ho a provar més tard."
+    "retry_later": "Massa pujades. Torneu-ho a provar més tard.",
+    "server_busy": "El servidor de correu està ocupat. Torneu-ho a provar d'aquí a un moment."
   },
   "attachment_rename": {
     "rename": "Canvia el nom",
@@ -1869,6 +1873,12 @@
       "admin_enforced": "Imposat per l'administrador",
       "show_all": "Mostra els {count} temes",
       "show_fewer": "Mostra'n menys",
+      "more": "Més temes",
+      "more_browse": "Explora els temes",
+      "more_open": "Obre el mercat",
+      "more_ask": "Demaneu al vostre administrador que n'afegeixi més",
+      "moved": "{name} ara és al directori d'extensions. Tornarà quan el vostre administrador l'afegeixi.",
+      "moved_admin": "{name} ara és al directori d'extensions. Tornarà quan l'instal·leu.",
       "changes": "També canvia {parts}. La vostra configuració torna quan trieu un altre tema.",
       "part": {
         "tabs": "les pestanyes",
@@ -1879,7 +1889,36 @@
         "writing": "la redacció",
         "keys": "les dreceres de teclat"
       },
-      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema."
+      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema.",
+      "custom_tokens": {
+        "title": "Personalitza els colors",
+        "description": "Canvia colors concrets del tema actiu.",
+        "reset_all": "Restableix-ho tot",
+        "reset_one": "Restableix el color",
+        "reset_variant": "Restableix els colors ({mode})",
+        "groups": {
+          "accent": "Ressaltat",
+          "surfaces": "Superfícies",
+          "text": "Text",
+          "status": "Vores i estat"
+        },
+        "tokens": {
+          "primary": "Color de ressaltat principal",
+          "selection": "Selecció",
+          "unread": "Indicador de missatges no llegits",
+          "background": "Fons",
+          "sidebar": "Barra lateral",
+          "card": "Targetes i menús",
+          "foreground": "Text principal",
+          "muted_foreground": "Text secundari",
+          "border": "Vores",
+          "input": "Vores dels camps",
+          "destructive": "Error",
+          "success": "Èxit",
+          "warning": "Avís",
+          "info": "Informació"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicacions",
@@ -2336,6 +2375,16 @@
         "delay_5s": "Després de 5 segons",
         "never": "Mai"
       },
+      "return_to_list_after_action": {
+        "label": "Torna a la llista després de suprimir, arxivar, moure o marcar com a no llegit"
+      },
+      "after_action": {
+        "label": "Després de suprimir, arxivar, moure o marcar com a no llegit",
+        "automatic": "Automàtic",
+        "automatic_description": "Missatge següent quan la llista continua visible; en cas contrari, torna a la llista.",
+        "list": "Torna a la llista",
+        "next": "Obre el missatge següent"
+      },
       "delete_action": {
         "label": "Acció de supressió",
         "description": "Què passa quan suprimiu un correu",
@@ -2625,10 +2674,6 @@
         "description": "Què fa un doble clic en un missatge de la llista.",
         "reading_pane": "Obre al panell de lectura",
         "new_window": "Obre en una finestra nova"
-      },
-      "return_to_list_after_action": {
-        "label": "Torna a la llista després de suprimir, arxivar, moure o marcar com a no llegit",
-        "description": "Després de suprimir, arxivar, moure, denunciar com a brossa o marcar com a no llegit el missatge obert, torna a la llista de missatges en lloc d'obrir el següent."
       },
       "swipe_right_action": {
         "label": "Acció en lliscar a la dreta (mòbil)",
@@ -3104,7 +3149,6 @@
       "error_create": "No s'ha pogut crear la carpeta",
       "error_rename": "No s'ha pogut canviar el nom de la carpeta",
       "error_delete": "No s'ha pogut suprimir la carpeta",
-      "error_delete_has_children": "No es pot suprimir la carpeta: encara conté subcarpetes. Suprimiu-les o moveu-les primer.",
       "error_delete_has_email": "No es pot suprimir la carpeta: encara conté correus. Moveu-los o suprimiu-los primer.",
       "error_role": "No s'ha pogut actualitzar el rol de la carpeta",
       "hide_unsubscribed": {
@@ -3301,6 +3345,7 @@
       "title": "Filtres de correu",
       "description": "Creeu regles per ordenar, etiquetar i gestionar automàticament els correus entrants",
       "add_rule": "Afegeix una regla",
+      "account_hint": "Les regles només s'apliquen al correu que arriba al compte seleccionat.",
       "no_rules": "Cap regla de filtre",
       "vacation_active": "La resposta automàtica està activa",
       "vacation_active_description": "La resposta automàtica està activada per als missatges entrants",
@@ -3416,6 +3461,7 @@
         "validate": "Valida",
         "cancel": "Cancel·la",
         "save": "Desa",
+        "reply_off": "Mentre aquest script estigui actiu, no s'enviarà la resposta automàtica.",
         "overwrite_title": "Voleu substituir les regles visuals?",
         "overwrite_message": "Aquest script no conté les regles que heu creat a l'editor visual. Si el deseu, les substituirà, i no es pot desfer.",
         "show_current": "Mostra l'script actual",
@@ -3426,6 +3472,11 @@
       "script_rule": "Escrita com a script",
       "made_elsewhere": "Creada en una altra aplicació",
       "show_script": "Mostra l'script",
+      "scripts_off": "Cap script de filtres està actiu",
+      "scripts_off_where": "Tria'n un a Configuració > Filtres.",
+      "scripts_off_pick": "Tria un script de filtres",
+      "switch_on": "Activa",
+      "reset_reply_off": "També es desactivarà la resposta automàtica.",
       "script_mode_title": "Els teus filtres són un script",
       "managed_by_tooltip": "Gestionat per {source}. Editeu-ho en aquesta aplicació, o utilitzeu l'editor Sieve en brut.",
       "server_rules": "Regles del servidor",
@@ -4440,7 +4491,6 @@
     "toast_error_empty_all_partial": "S’ha buidat la paperera, però alguns comptes han fallat",
     "toast_error_empty_all": "No s’ha pogut buidar la paperera",
     "delete_confirm_title": "Suprimeix la carpeta",
-    "delete_confirm_message": "Voleu suprimir definitivament la carpeta «{name}»? Aquesta acció no es pot desfer.",
     "prompt_new_folder": "Introduïu un nom per a la carpeta nova.",
     "placeholder_folder_name": "Nom de la carpeta",
     "create": "Crea",
@@ -4456,9 +4506,20 @@
     "toast_error_create": "No s'ha pogut crear la carpeta",
     "toast_error_rename": "No s'ha pogut canviar el nom de la carpeta",
     "toast_error_delete": "No s'ha pogut suprimir la carpeta",
-    "toast_error_delete_has_children": "La carpeta té subcarpetes. Elimineu-les primer.",
-    "delete_with_contents_message": "La carpeta \"{name}\" encara conté {count, plural, one {1 missatge} other {# missatges}}. Vols suprimir la carpeta i tots els seus missatges? No es pot desfer.",
-    "delete_with_contents_confirm": "Suprimeix la carpeta i els missatges",
+    "trash_tree": "Vols moure «{name}» ({contents}) a la paperera?",
+    "delete_tree_forever": "Vols suprimir «{name}» ({contents}) definitivament?",
+    "trash_tree_rules": "Vols moure «{name}» ({contents}) a la paperera i desactivar {ruleCount, plural, =1 {la regla de filtre} other {les regles de filtre}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Es desactivarà la regla de filtre} other {Es desactivaran les regles de filtre}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {La regla de filtre} other {Les regles de filtre}} {rules} {ruleCount, plural, =1 {continuarà activa} other {continuaran actives}}.",
+    "filters_unavailable": "Aquí no es poden comprovar els filtres.",
+    "empty_tree": "Vols suprimir definitivament {folders} i {messages} de la paperera?",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# carpeta} other {# carpetes}}",
+    "tree_changed": "El contingut de la carpeta ha canviat. Revisa’l i torna-ho a provar.",
+    "move_unknown": "No s’ha pogut confirmar el trasllat. Revisa la paperera.",
+    "delete_incomplete": "La supressió no s’ha completat. Revisa quines carpetes queden.",
+    "filters_off": "Pot ser que alguns filtres encara estiguin desactivats. Revisa els filtres.",
+    "folder_restored": "Carpeta restaurada. Revisa quines regles de filtre encara estan desactivades.",
     "hide_folder": "Amaga de la barra lateral",
     "change_shared_account_icon": "Canvia la icona o la imatge…",
     "mark_all_confirm": "Voleu marcar tots els missatges no llegits del vostre compte personal com a llegits? No es pot desfer.",
@@ -4571,8 +4632,7 @@
     "collapse_named": "Replega la conversa: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostra # missatge anterior} other {Mostra # missatges anteriors}}",
-    "return_to_list_follows_layout": "Mentre no ho canviïs, segueix el disseny: desactivat quan la llista i el missatge són l'un al costat de l'altre, activat en els altres casos."
+    "show_older": "{count, plural, one {Mostra # missatge anterior} other {Mostra # missatges anteriors}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Mostra el selector de comptes sobre les carpetes. Desactiva-ho per canviar de compte amb el teu avatar a la barra de navegació."
@@ -5049,6 +5109,8 @@
       "save_failed": "No s'ha pogut desar el grup",
       "created": "Grup creat",
       "updated": "Grup actualitzat",
+      "deleted": "Grup suprimit",
+      "exported": "Grup exportat",
       "members_label": "Membres",
       "search_members": "Cerca contactes per afegir...",
       "no_members": "Cap membre en aquest grup",
@@ -5944,7 +6006,10 @@
     "updated": "{name} ha actualitzat \"{title}\"",
     "cancelled": "{name} ha cancel·lat \"{title}\"",
     "untitled": "Esdeveniment sense títol",
-    "summary": "Canvis en esdeveniments en què participes: {count}"
+    "summary": "Canvis en esdeveniments en què participes: {count}",
+    "added": "{name} ha afegit \"{title}\"",
+    "calendar_of": "Calendari: {owner}",
+    "shared_summary": "Canvis en calendaris compartits amb tu: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Seleccionat de {start} a {end}.",
@@ -5995,6 +6060,11 @@
     "read_failed": "No s'ha pogut llegir el missatge. Torna-ho a provar.",
     "images_dropped": "{count, plural, one {No s'ha pogut carregar una imatge i s'ha deixat fora.} other {No s'han pogut carregar # imatges i s'han deixat fora.}}",
     "too_large_to_sync": "Aquesta plantilla supera els 8 kB que el servidor desa per plantilla, així que només es quedarà en aquest navegador."
+  },
+  "color_picker": {
+    "hue": "To",
+    "saturation": "Saturació",
+    "brightness": "Brillantor"
   },
   "flag_colors": {
     "menu": "Color de l'estrella",
@@ -6343,6 +6413,7 @@
     "suggestions_to": "Cerca correu per a {address}",
     "suggestions_remove_recent": "Elimina de les cerques recents",
     "has_words": "Conté les paraules",
+    "message_body": "Cos del missatge",
     "size": "Mida",
     "date_within": "Data",
     "search_in": "Cerca a",
@@ -8332,6 +8403,22 @@
       "saved": "S'ha desat el vostre nom.",
       "error": "No s'ha pogut desar el vostre nom. Torneu-ho a provar."
     },
+    "your_picture": {
+      "label": "La vostra imatge",
+      "description": "Es desa a la vostra targeta de contacte.",
+      "change": "Canvia",
+      "remove": "Elimina",
+      "saved": "S’ha desat la vostra imatge.",
+      "removed": "S’ha eliminat la vostra imatge.",
+      "save_error": "No s’ha pogut desar la vostra imatge. Torneu-ho a provar.",
+      "remove_error": "No s’ha pogut eliminar la vostra imatge. Torneu-ho a provar.",
+      "not_writable": "No hi ha cap llibreta d’adreces personal on es pugui escriure.",
+      "offline": "No disponible fora de línia.",
+      "load_failed": "No s’han pogut carregar els contactes.",
+      "loading": "S’estan carregant els contactes…",
+      "change_aria": "Canvia la imatge",
+      "remove_aria": "Suprimeix la imatge"
+    },
     "addresses": {
       "description": "Les adreces des de les quals podeu enviar, cadascuna amb el seu nom i la seva signatura.",
       "title": "Adreces i signatures",
@@ -8366,12 +8453,15 @@
       "use_label": "Signatura",
       "own": "La seva pròpia signatura",
       "same_as": "La mateixa que {address}",
-      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà."
+      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà.",
+      "embed_images_label": "Incrusta les imatges als missatges enviats",
+      "embed_images_hint": "Les imatges https de la signatura es baixen i s'adjunten a cada missatge enviat des del correu web, de manera que es veuen fins i tot quan el destinatari bloqueja el contingut extern."
     },
     "search": {
       "addresses": "identitat identitats àlies remitent adreça del remitent adreça de identity alias sender",
       "signatures": "signatura signatura de correu peu identitat remitent adreça de signature",
-      "your_name": "nom visible nom complet nom del remitent display name"
+      "your_name": "nom visible nom complet nom del remitent display name",
+      "your_picture": "avatar foto imatge retrat perfil"
     }
   },
   "desktop_sign_in": {
@@ -10067,6 +10157,8 @@
       "availability_description": "Si els usuaris reben aquest {kind, select, theme {tema} other {connector}} i si el poden desactivar.",
       "for_users": "Per als usuaris",
       "plugin_off": "El connector està desactivat per a tothom. Primer activeu-lo a la part superior d'aquesta pàgina.",
+      "held_back": "Retingut",
+      "held_back_description": "Ningú no el té: aquest connector es connecta a serveis externs i «Sense trànsit de tercers» està activat (Usuaris > Seguretat).",
       "theme_always_on": "Sempre activat per a tothom",
       "theme_always_on_description": "Els usuaris no el poden desactivar. Activar-ho també habilita el tema.",
       "source": "Origen",
@@ -11360,7 +11452,7 @@
         "builtin_connector_in_mode": "El punt d'accés de capacitats que consulta el servei Connector respon 404.",
         "builtin_favicons_used_by": "Icones dels remitents al costat dels missatges, obtingudes per {path}.",
         "builtin_sender_icons_off": "Els usuaris poden desactivar les icones dels remitents a Configuració > Llista de missatges.",
-        "builtin_favicons_in_mode": "Els avatars mostren inicials; {path} respon 403 abans de qualsevol sol·licitud.",
+        "builtin_favicons_in_mode": "Desactivat, tret que {variable} apunti a un altre amfitrió.",
         "builtin_bimi_host": "'<'domini del remitent'>' (BIMI)",
         "builtin_bimi_used_by": "Logotips de marca (BIMI) per als missatges que superen DMARC, consultats per {path}: registres TXT al domini del remitent i, després, el logotip, el certificat de marca i la CRL que indiquen.",
         "builtin_bimi_in_mode": "Els avatars no mostren logotips de marca; {path} respon 403 abans de qualsevol consulta.",
@@ -11388,6 +11480,7 @@
         "kind_sidebar_app": "Aplicació de la barra lateral",
         "kind_wopi": "Editor de documents (WOPI)",
         "kind_libretranslate": "Traducció (LibreTranslate)",
+        "kind_sender_icons": "Icones dels remitents",
         "kind_error_reporting": "Informes d'errors",
         "kind_tracing": "Traçabilitat (OTLP)",
         "kind_branding": "Imatge de marca",

@@ -84,6 +84,11 @@ export function includedScripts(source: string, scripts: ReadonlyMap<string, str
   return found;
 }
 
+/** The names of the account's scripts `source` includes itself. */
+export function includedNames(source: string): string[] {
+  return commandsOf(source).map(includedName).filter((name) => name !== null);
+}
+
 /** The script of the account an `include` names; null for another command and for the server's own scripts. */
 function includedName(words: string[]): string | null {
   if (words[0].toLowerCase() !== 'include' || words.some((w) => w.toLowerCase() === ':global')) return null;
@@ -104,4 +109,15 @@ export function scriptActions(source: string, scripts: ReadonlyMap<string, strin
     }
   }
   return [...found.values()].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
+}
+
+/** Literal destinations in hand-written fileinto commands, including their optional mailbox ids. */
+export function fileIntoTargets(source: string) {
+  return commandsOf(source).filter(words => words[0].toLowerCase() === 'fileinto').map(words => {
+    const id = words.findIndex(word => word.toLowerCase() === ':mailboxid');
+    return {
+      mailboxId: id < 0 ? undefined : stringValues(words[id + 1] ?? '')[0],
+      value: words.flatMap(stringValues).at(-1),
+    };
+  });
 }

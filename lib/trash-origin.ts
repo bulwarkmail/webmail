@@ -5,6 +5,7 @@
  * drafts to Drafts, sent messages to Sent, anything else to the Inbox of its own account.
  */
 
+import { trashIds } from "./folder-trash";
 import { readStoredList, writeStoredJson } from "@/lib/stored-record";
 import { useAuthStore } from "@/stores/auth-store";
 import type { Email, Mailbox } from "./jmap/types";
@@ -65,11 +66,12 @@ export function rememberTrashOrigins(
   mailboxes: Mailbox[],
   login?: string | null,
 ): void {
+  const trash = trashIds(mailboxes);
   const noted = new Map<string, Entry>();
   for (const email of emails) {
     const from = Object.keys(email.mailboxIds ?? {}).find((id) => {
       const mailbox = mailboxes.find((m) => m.id === id);
-      return !mailbox || (mailbox.role !== "trash" && mailbox.role !== "junk");
+      return !mailbox || (!trash.has(id) && mailbox.role !== "junk");
     });
     if (!from) continue;
     const entry: Entry = [login ?? loginOf(get, email), accountOf(email, mailboxes), email.id, from];
@@ -115,7 +117,7 @@ export function rememberedTrashOrigin(
   const account = accountOf(email, mailboxes, selectedMailboxId);
   const origin = read().find((entry) => entry[0] === login && entry[1] === account && entry[2] === email.id)?.[3];
   const mailbox = origin ? mailboxes.find((m) => m.id === origin && (!m.accountId || m.accountId === account)) : undefined;
-  return mailbox && mailbox.role !== "trash" && mailbox.myRights?.mayAddItems !== false ? mailbox : undefined;
+  return mailbox && !trashIds(mailboxes).has(mailbox.id) && mailbox.myRights?.mayAddItems !== false ? mailbox : undefined;
 }
 
 /** One place for several messages: where they all came from, or the Inbox when they differ. */

@@ -8,7 +8,7 @@ import { type Recipient, formatRecipientEntry, formatRecipient } from "@/lib/ema
 import type { ContactCard } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { selectionRecipients } from "@/components/contacts/contact-selection-view";
-import { exportContacts } from "@/components/contacts/contact-export";
+import { exportContacts, exportGroup } from "@/components/contacts/contact-export";
 import { useAppCommands } from "@/lib/app-commands";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { UserPlus, Upload, Merge, UsersPlus, Book } from "@/components/icons";
@@ -118,7 +118,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
 
     try {
       await deleteGroup(jmapClient, groupId);
-      toast.success(t("toast.deleted"));
+      toast.success(t("groups.deleted"));
     } catch (error) {
       console.error('Failed to delete group:', error);
       toast.error(t("toast.error_delete"));
@@ -141,6 +141,12 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
   const handleDeleteGroup = async () => {
     if (selectedGroup) await deleteGroupById(selectedGroup.id, groupPlace(selectedGroup.id));
   };
+
+  const handleExportGroup = useCallback(async (groupId: string) => {
+    const { contacts: cards, getGroupMembers } = useContactStore.getState();
+    const group = cards.find((c) => c.id === groupId);
+    if (group && await exportGroup(group, getGroupMembers(groupId))) toast.success(t("groups.exported"));
+  }, [t]);
 
   const handleSaveGroup = useCallback(async (name: string, memberIds: string[]) => {
     // A group holds listed cards of one login only; the form shows why it refuses.
@@ -260,7 +266,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
   };
 
   // Until the session is restored: the page skeleton the server drew.
-  return { handleCreateGroup, handleCreateGroupFromSelection, handleEditGroup, handleEditGroupFromSidebar, openComposeInApp, handleComposeGroupFromSidebar, handleComposeDirectory, handleAddDirectoryEntryToContacts, handleComposeContact, handleDeleteGroupFromSidebar, handleDeleteGroup, handleSaveGroup, handleRemoveGroupMember, handleBulkDelete, handleBulkAddToGroup, handleBulkCompose, handleBulkExport, handleBulkAddToGroupConfirm };
+  return { handleCreateGroup, handleCreateGroupFromSelection, handleEditGroup, handleEditGroupFromSidebar, openComposeInApp, handleComposeGroupFromSidebar, handleComposeDirectory, handleAddDirectoryEntryToContacts, handleComposeContact, handleDeleteGroupFromSidebar, handleDeleteGroup, handleExportGroup, handleSaveGroup, handleRemoveGroupMember, handleBulkDelete, handleBulkAddToGroup, handleBulkCompose, handleBulkExport, handleBulkAddToGroupConfirm };
 }
 
 export type ContactsGroupActions = ReturnType<typeof useContactsGroupActions>;

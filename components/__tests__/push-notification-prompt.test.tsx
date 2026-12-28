@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PUSH_NOTIFICATION_PROMPT_DELAY_MS, PushNotificationPrompt } from "../push-notification-prompt";
-import { PWA_INSTALL_PROMPT_VISIBILITY_EVENT } from "../pwa-install-prompt";
+import { PushPromptProvider, PushPromptSlot } from "../push-prompt-slot";
+import { PushNotificationPrompt } from "../push-notification-prompt";
 import { jmapSetError } from "@/lib/jmap/core/errors";
 import { setNoThirdPartyTraffic } from "@/lib/third-party-mode";
 import { EdgeDrawer } from "@/components/layout/edge-drawer";
@@ -15,13 +15,13 @@ const mocks = vi.hoisted(() => ({
   enabled: false,
   supported: true,
   enableWebPush: vi.fn(),
-  isWebPushEnabled: vi.fn(),
+  hasStoredPushSubscription: vi.fn(),
   resyncWebPush: vi.fn(),
-  waitForWebPushResync: vi.fn(),
   authState: {
     client: { getAccountId: () => "account-1" } as {
       getAccountId: () => string;
-    },
+    } | null,
+    activeAccountId: "alice@mail.example.com",
     username: "alice@example.com",
     isAuthenticated: true,
     isDemoMode: false,
@@ -93,11 +93,11 @@ vi.mock("@/hooks/use-device-policy", () => ({
 }));
 
 vi.mock("@/lib/web-push", () => ({
+  PUSH_REGISTRATION_CHANGE: "bulwark:push-registration-change",
   enableWebPush: mocks.enableWebPush,
   isWebPushSupported: () => mocks.supported,
-  isWebPushEnabled: mocks.isWebPushEnabled,
+  hasStoredPushSubscription: mocks.hasStoredPushSubscription,
   resyncWebPush: mocks.resyncWebPush,
-  waitForWebPushResync: mocks.waitForWebPushResync,
 }));
 
 function setNotificationPermission(permission: NotificationPermission) {
@@ -111,10 +111,17 @@ function setNotificationPermission(permission: NotificationPermission) {
   });
 }
 
-async function advancePromptDelay() {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(PUSH_NOTIFICATION_PROMPT_DELAY_MS);
-  });
+function Page() {
+  return (
+    <PushPromptProvider>
+      <PushPromptSlot key={mocks.pathname} />
+      <PushNotificationPrompt />
+    </PushPromptProvider>
+  );
+}
+
+async function flushRenewal() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 }
 
 describe("PushNotificationPrompt", () => {
@@ -127,6 +134,7 @@ describe("PushNotificationPrompt", () => {
     mocks.supported = true;
     mocks.enabled = false;
     mocks.noNotificationPrompt = false;
+    mocks.authState.activeAccountId = "alice@mail.example.com";
     mocks.authState.client = { getAccountId: () => "account-1" };
     mocks.authState.connectedAccountsRevision = 0;
     mocks.authState.connected = new Map([["alice@mail.example.com", mocks.authState.client]]);
@@ -145,9 +153,8 @@ describe("PushNotificationPrompt", () => {
     mocks.policyState.policy.pushRelays = [];
     mocks.policyState.policy.pushRelayUrlLocked = false;
     mocks.enableWebPush.mockReset().mockResolvedValue({ subscriptionId: "sub-1" });
-    mocks.isWebPushEnabled.mockReset().mockImplementation(async () => mocks.enabled);
+    mocks.hasStoredPushSubscription.mockReset().mockImplementation(() => mocks.enabled);
     mocks.resyncWebPush.mockReset().mockResolvedValue(false);
-    mocks.waitForWebPushResync.mockReset().mockResolvedValue(undefined);
     setNotificationPermission("default");
     useUIStore.setState({ composingCount: 0 });
   });
@@ -158,32 +165,210 @@ describe("PushNotificationPrompt", () => {
     Reflect.deleteProperty(navigator, "serviceWorker");
   });
 
-  it("offers onboarding when the current account has no push subscription", async () => {
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+  it("draws the question with the first page, before any renewal", () => {
+    render(<Page />);
+    expect(screen.getByText("title").closest("[data-push-prompt-slot]")).toBeInTheDocument();
+  });
 
+  it("does not read the push registration again when only the folder URL changes", () => {
+    const slot = <PushPromptSlot />;
+    mocks.pathname = "/en/mail/folder/inbox";
+    const { rerender } = render(<PushPromptProvider>{slot}</PushPromptProvider>);
     expect(screen.getByText("title")).toBeInTheDocument();
-    expect(mocks.isWebPushEnabled).toHaveBeenCalledWith("account-1");
+    mocks.hasStoredPushSubscription.mockClear();
+    mocks.pathname = "/en/mail/folder/trash";
+    rerender(<PushPromptProvider>{slot}</PushPromptProvider>);
+    expect(mocks.hasStoredPushSubscription).not.toHaveBeenCalled();
+
+    mocks.pathname = "/en/settings";
+    rerender(<PushPromptProvider>{slot}</PushPromptProvider>);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("keeps the question in place across page changes", async () => {
+    const { rerender } = render(<Page />);
+    await flushRenewal();
+    expect(screen.getByText("title")).toBeInTheDocument();
+    mocks.pathname = "/en/calendar";
+    rerender(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["mail notifications", (off: boolean) => { mocks.settingsState.emailNotificationsEnabled = !off; }],
+    ["device policy", (off: boolean) => { mocks.noNotificationPrompt = off; }],
+    ["permission", (off: boolean) => setNotificationPermission(off ? "denied" : "default")],
+    ["push registration", (on: boolean) => { mocks.enabled = on; }],
+  ] as const)("hides immediately and stays hidden after a change to %s in Tabs", (_, update) => {
+    mocks.pathname = "/en/pro";
+    const { rerender } = render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    try {
+      update(true);
+      rerender(<Page />);
+      expect(screen.queryByText("title")).not.toBeInTheDocument();
+    } finally {
+      update(false);
+    }
+    mocks.pathname = "/en/calendar";
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("does not reinsert the question after losing the full policy", () => {
+    const { rerender } = render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    mocks.policyState.partial = true;
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.policyState.partial = false;
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("hides when the only relay becomes unavailable", () => {
+    render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    try {
+      act(() => setNoThirdPartyTraffic(true));
+      expect(screen.queryByText("title")).not.toBeInTheDocument();
+    } finally {
+      act(() => setNoThirdPartyTraffic(false));
+    }
+  });
+
+  it("removes the question when Settings enables push in another pane", () => {
+    mocks.pathname = "/en/pro";
+    render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    mocks.enabled = true;
+    act(() => window.dispatchEvent(new Event("bulwark:push-registration-change")));
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("respects a dismissal made in another browser tab", () => {
+    render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    const key = "bulwark.push.onboarding.dismissed.v1.account-1";
+    localStorage.setItem(key, "1");
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key, newValue: "1" })));
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("closes when the browser blocks permission during enable", async () => {
+    mocks.enableWebPush.mockImplementationOnce(async () => {
+      setNotificationPermission("denied");
+      throw new Error("blocked");
+    });
+    render(<Page />);
+    fireEvent.click(screen.getByText("enable"));
+    await flushRenewal();
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("does not apply a disconnected account's state to the next login in Tabs", () => {
+    mocks.pathname = "/en/pro";
+    const { rerender } = render(<Page />);
+    fireEvent.click(screen.getByText("not_now"));
+    mocks.authState.client = null;
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.activeAccountId = "bob@mail.example.com";
+    mocks.authState.client = { getAccountId: () => "account-2" };
+    rerender(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it("defers a missing client without suppressing a later login", () => {
+    mocks.authState.client = null;
+    const { rerender } = render(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.client = { getAccountId: () => "account-1" };
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.activeAccountId = "bob@mail.example.com";
+    mocks.authState.client = { getAccountId: () => "account-2" };
+    rerender(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it("does not dismiss a login on a partial policy during an account switch", () => {
+    mocks.policyState.partial = true;
+    const { rerender } = render(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.activeAccountId = "bob@mail.example.com";
+    mocks.authState.client = { getAccountId: () => "account-2" };
+    mocks.policyState.partial = false;
+    rerender(<Page />);
+    mocks.authState.activeAccountId = "alice@mail.example.com";
+    mocks.authState.client = { getAccountId: () => "account-1" };
+    rerender(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it("reacts to a browser permission change without a route change", async () => {
+    const status = new EventTarget();
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true, value: { query: async () => status },
+    });
+    try {
+      render(<Page />);
+      await flushRenewal();
+      expect(screen.getByText("title")).toBeInTheDocument();
+      setNotificationPermission("denied");
+      act(() => status.dispatchEvent(new Event("change")));
+      expect(screen.queryByText("title")).not.toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, "permissions");
+    }
+  });
+
+  it("leaves a late policy until the next load", async () => {
+    mocks.policyState.loaded = false;
+    const { rerender } = render(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.policyState.loaded = true;
+    rerender(<Page />);
+    await flushRenewal();
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.pathname = "/en/calendar";
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("names the notification region and puts the phone dismiss button first", () => {
+    render(<Page />);
+    const region = screen.getByRole("region", { name: "title" });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("title");
+    expect(region.querySelector("button")).toHaveAccessibleName("dismiss_aria");
+  });
+
+  it("offers onboarding when the current account has no push subscription", async () => {
+    render(<Page />);
+    await flushRenewal();
+
+    expect(screen.getByText("title").closest("[data-push-prompt-slot]")).toBeInTheDocument();
+    expect(mocks.hasStoredPushSubscription).toHaveBeenCalledWith("account-1");
   });
 
   it("names the app in the title with the configured APP_NAME", async () => {
     mocks.appName = "Acme Mail";
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     expect(mocks.translate).toHaveBeenCalledWith("title", { appName: "Acme Mail" });
   });
 
   it("names the app Bulwark in the title on a stock install", async () => {
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     expect(mocks.translate).toHaveBeenCalledWith("title", { appName: "Bulwark" });
   });
 
   it("enables push through the existing web-push flow", async () => {
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     await act(async () => {
       fireEvent.click(screen.getByText("enable"));
@@ -206,8 +391,8 @@ describe("PushNotificationPrompt", () => {
     ];
     mocks.settingsState.pushRelayUrl = "https://push.company.example";
 
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     await act(async () => {
       fireEvent.click(screen.getByText("enable"));
@@ -222,8 +407,8 @@ describe("PushNotificationPrompt", () => {
   it("falls back to the default relay when the user's pick is no longer offered", async () => {
     mocks.settingsState.pushRelayUrl = "https://push.removed.example";
 
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     await act(async () => {
       fireEvent.click(screen.getByText("enable"));
@@ -252,8 +437,8 @@ describe("PushNotificationPrompt", () => {
     mocks.enableWebPush.mockRejectedValue(
       jmapSetError(`PushSubscription/set create failed: ${setError.description}`, setError),
     );
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     await act(async () => {
       fireEvent.click(screen.getByText("enable"));
@@ -266,50 +451,20 @@ describe("PushNotificationPrompt", () => {
 
   it("does not render when push is already enabled", async () => {
     mocks.enabled = true;
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
 
-  it("waits for the background pass before deciding on onboarding (#1321)", async () => {
-    // Safari dropped the browser subscription with the site data; the saved
-    // opt-in survived, so the pass on load is recreating it right now.
-    let restored!: () => void;
-    const restoring = new Promise<void>((resolve) => { restored = resolve; });
-    mocks.resyncWebPush.mockReturnValue(restoring.then(() => true));
-    mocks.waitForWebPushResync.mockReturnValue(restoring);
-
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
-    expect(mocks.isWebPushEnabled).not.toHaveBeenCalled();
-    expect(screen.queryByText("title")).not.toBeInTheDocument();
-
-    // The subscription is back: nothing to ask the user.
+  it("leaves a saved opt-in to renewal even while the browser subscription is missing (#1321)", async () => {
     mocks.enabled = true;
-    await act(async () => {
-      restored();
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(mocks.isWebPushEnabled).toHaveBeenCalledWith("account-1");
+    mocks.resyncWebPush.mockResolvedValue(false);
+    render(<Page />);
     expect(screen.queryByText("title")).not.toBeInTheDocument();
-  });
-
-  it("offers onboarding when push is still off after the background pass", async () => {
-    let settled!: () => void;
-    const pass = new Promise<void>((resolve) => { settled = resolve; });
-    mocks.resyncWebPush.mockReturnValue(pass.then(() => false));
-    mocks.waitForWebPushResync.mockReturnValue(pass);
-
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    await flushRenewal();
+    expect(mocks.resyncWebPush).toHaveBeenCalled();
     expect(screen.queryByText("title")).not.toBeInTheDocument();
-
-    await act(async () => {
-      settled();
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(screen.getByText("title")).toBeInTheDocument();
   });
 
   it("re-registers every login when the service worker reports a replaced subscription", async () => {
@@ -317,8 +472,8 @@ describe("PushNotificationPrompt", () => {
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: serviceWorker });
     const bob = { getAccountId: () => "account-2" };
     mocks.authState.connected.set("bob@mail.example.com", bob);
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
     mocks.resyncWebPush.mockClear();
 
     await act(async () => {
@@ -342,8 +497,8 @@ describe("PushNotificationPrompt", () => {
     mocks.authState.connected.set("bob@mail.example.com", bob);
     mocks.accounts.push({ id: "bob@mail.example.com", username: "bob@example.com" });
 
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     expect(mocks.resyncWebPush).toHaveBeenCalledTimes(2);
     expect(mocks.resyncWebPush.mock.calls[0][0]).toMatchObject({
@@ -362,8 +517,8 @@ describe("PushNotificationPrompt", () => {
   it("renews the other logins again when the tab returns to the foreground", async () => {
     const bob = { getAccountId: () => "account-2" };
     mocks.authState.connected.set("bob@mail.example.com", bob);
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
     mocks.resyncWebPush.mockClear();
 
     await act(async () => {
@@ -379,16 +534,16 @@ describe("PushNotificationPrompt", () => {
   });
 
   it("reaches logins that finish connecting after the first pass", async () => {
-    const { rerender } = render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    const { rerender } = render(<Page />);
+    await flushRenewal();
     expect(mocks.resyncWebPush).toHaveBeenCalledTimes(1);
 
     // The background restore connects bob and bumps the revision.
     const bob = { getAccountId: () => "account-2" };
     mocks.authState.connected.set("bob@mail.example.com", bob);
     mocks.authState.connectedAccountsRevision = 1;
-    rerender(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    rerender(<Page />);
+    await flushRenewal();
 
     expect(mocks.resyncWebPush.mock.calls.map(([p]) => p.client)).toContain(bob);
   });
@@ -396,19 +551,19 @@ describe("PushNotificationPrompt", () => {
   it("sends a changed mute to every login right away, past the daily limit", async () => {
     const bob = { getAccountId: () => "account-2" };
     mocks.authState.connected.set("bob@mail.example.com", bob);
-    const { rerender } = render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    const { rerender } = render(<Page />);
+    await flushRenewal();
     mocks.resyncWebPush.mockClear();
 
     // An equal object from a settings sync is no change.
     mocks.settingsState.notificationMutes = { accounts: [], mailboxes: {} };
-    rerender(<PushNotificationPrompt />);
+    rerender(<Page />);
     await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
     expect(mocks.resyncWebPush).not.toHaveBeenCalled();
 
     const muted = { accounts: ["account-2"], mailboxes: {} };
     mocks.settingsState.notificationMutes = muted;
-    rerender(<PushNotificationPrompt />);
+    rerender(<Page />);
     await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
 
     expect(mocks.resyncWebPush).toHaveBeenCalledTimes(2);
@@ -420,8 +575,8 @@ describe("PushNotificationPrompt", () => {
 
   it("does not touch push in demo mode", async () => {
     mocks.authState.isDemoMode = true;
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
     expect(mocks.resyncWebPush).not.toHaveBeenCalled();
   });
@@ -429,34 +584,34 @@ describe("PushNotificationPrompt", () => {
   it("does not render when the admin turned the notification prompt off (#1902)", async () => {
     mocks.noNotificationPrompt = true;
     setNotificationPermission("default");
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
     expect(screen.queryByText("title")).not.toBeInTheDocument();
-    expect(mocks.isWebPushEnabled).not.toHaveBeenCalled();
+    expect(mocks.hasStoredPushSubscription).not.toHaveBeenCalled();
     // Push already on for the account is still renewed in the background.
     expect(mocks.resyncWebPush).toHaveBeenCalled();
   });
 
   it("does not render when browser notifications are blocked", async () => {
     setNotificationPermission("denied");
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
-    expect(mocks.isWebPushEnabled).not.toHaveBeenCalled();
+    expect(mocks.hasStoredPushSubscription).not.toHaveBeenCalled();
     expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
 
   it("does not render on the settings route", async () => {
     mocks.pathname = "/en/settings";
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    render(<Page />);
+    await flushRenewal();
 
-    expect(mocks.isWebPushEnabled).not.toHaveBeenCalled();
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
 
   it("persists the per-account don't-remind choice", async () => {
-    const { unmount } = render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    const { unmount } = render(<Page />);
+    await flushRenewal();
     fireEvent.click(screen.getByText("dont_remind"));
 
     expect(
@@ -464,83 +619,57 @@ describe("PushNotificationPrompt", () => {
     ).toBe("1");
 
     unmount();
-    mocks.isWebPushEnabled.mockClear();
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
-    expect(mocks.isWebPushEnabled).not.toHaveBeenCalled();
+    mocks.hasStoredPushSubscription.mockClear();
+    render(<Page />);
+    await flushRenewal();
+    expect(mocks.hasStoredPushSubscription).not.toHaveBeenCalled();
   });
 
   it("keeps the session dismissal of every account that was dismissed", async () => {
-    const { rerender } = render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    const { rerender } = render(<Page />);
+    await flushRenewal();
     fireEvent.click(screen.getByText("not_now"));
 
     mocks.authState.client = { getAccountId: () => "account-2" };
-    rerender(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    rerender(<Page />);
+    await flushRenewal();
     expect(screen.getByText("title")).toBeInTheDocument();
     fireEvent.click(screen.getByText("not_now"));
 
+    mocks.authState.activeAccountId = "alice@mail.example.com";
     mocks.authState.client = { getAccountId: () => "account-1" };
-    rerender(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    rerender(<Page />);
+    await flushRenewal();
     expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
 
-  it("defers push onboarding until the PWA install prompt is closed", async () => {
-    render(<PushNotificationPrompt />);
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent(PWA_INSTALL_PROMPT_VISIBILITY_EVENT, {
-          detail: { visible: true },
-        }),
-      );
-    });
-    await advancePromptDelay();
-
-    expect(mocks.isWebPushEnabled).not.toHaveBeenCalled();
-    expect(screen.queryByText("title")).not.toBeInTheDocument();
-
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent(PWA_INSTALL_PROMPT_VISIBILITY_EVENT, {
-          detail: { visible: false },
-        }),
-      );
-    });
-    await advancePromptDelay();
-
-    expect(mocks.isWebPushEnabled).toHaveBeenCalledWith("account-1");
-    expect(screen.getByText("title")).toBeInTheDocument();
-  });
-
-  it("stays off the screen while a composer is open", async () => {
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+  it("stays in place when composing starts and ends", async () => {
+    render(<Page />);
+    await flushRenewal();
     expect(screen.getByText("title")).toBeInTheDocument();
 
     act(() => useUIStore.getState().beginComposing());
-    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    expect(screen.getByText("title")).toBeInTheDocument();
 
     act(() => useUIStore.getState().endComposing());
     expect(screen.getByText("title")).toBeInTheDocument();
   });
 
-  it("waits while a form or a preview has its buttons there", async () => {
+  it("stays in place when a form or preview opens", async () => {
     const Form = () => { useCornerInUse(); return null; };
-    const { rerender } = render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    const { rerender } = render(<Page />);
+    await flushRenewal();
     expect(screen.getByText("title")).toBeInTheDocument();
 
-    rerender(<><PushNotificationPrompt /><Form /></>);
-    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    rerender(<><Page /><Form /></>);
+    expect(screen.getByText("title")).toBeInTheDocument();
   });
 
-  it("waits while a drawer is open", async () => {
-    const page = (open: boolean) => <><PushNotificationPrompt /><EdgeDrawer open={open} onClose={() => {}}><button type="button">Inbox</button></EdgeDrawer></>;
+  it("stays in place while a drawer opens and closes", async () => {
+    const page = (open: boolean) => <><Page /><EdgeDrawer open={open} onClose={() => {}}><button type="button">Inbox</button></EdgeDrawer></>;
     const { rerender } = render(page(true));
-    await advancePromptDelay();
-    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    await flushRenewal();
+    expect(screen.getByText("title")).toBeInTheDocument();
 
     rerender(page(false));
     expect(screen.getByText("title")).toBeInTheDocument();
@@ -561,16 +690,16 @@ describe("PushNotificationPrompt", () => {
         pushRelayUrlLocked: false,
       };
 
-      const { rerender } = render(<PushNotificationPrompt />);
-      await advancePromptDelay();
+      const { rerender } = render(<Page />);
+      await flushRenewal();
 
       expect(mocks.resyncWebPush).not.toHaveBeenCalled();
-      expect(mocks.isWebPushEnabled).not.toHaveBeenCalled();
+      expect(mocks.hasStoredPushSubscription).not.toHaveBeenCalled();
 
       // A mute change before the full policy arrives must not trigger a resync
       // with an empty relay URL either.
       mocks.settingsState.notificationMutes = { accounts: ["account-1"], mailboxes: {} };
-      rerender(<PushNotificationPrompt />);
+      rerender(<Page />);
       await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
       expect(mocks.resyncWebPush).not.toHaveBeenCalled();
 
@@ -581,8 +710,8 @@ describe("PushNotificationPrompt", () => {
         pushRelays: [{ label: "Company", url: "https://push.company.example" }],
         pushRelayUrlLocked: true,
       };
-      rerender(<PushNotificationPrompt />);
-      await advancePromptDelay();
+      rerender(<Page />);
+      await flushRenewal();
 
       expect(mocks.resyncWebPush).toHaveBeenCalledTimes(1);
       expect(mocks.resyncWebPush).toHaveBeenCalledWith(
@@ -591,7 +720,7 @@ describe("PushNotificationPrompt", () => {
         }),
       );
     } finally {
-      setNoThirdPartyTraffic(false);
+      act(() => setNoThirdPartyTraffic(false));
     }
   });
 
@@ -605,11 +734,11 @@ describe("PushNotificationPrompt", () => {
       pushRelayUrlLocked: false,
     };
 
-    const { rerender } = render(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    const { rerender } = render(<Page />);
+    await flushRenewal();
 
     expect(mocks.resyncWebPush).not.toHaveBeenCalled();
-    expect(mocks.isWebPushEnabled).not.toHaveBeenCalled();
+    expect(mocks.hasStoredPushSubscription).not.toHaveBeenCalled();
 
     mocks.policyState.source = "server";
     mocks.policyState.policy = {
@@ -617,8 +746,8 @@ describe("PushNotificationPrompt", () => {
       pushRelays: [{ label: "Company", url: "https://push.company.example" }],
       pushRelayUrlLocked: true,
     };
-    rerender(<PushNotificationPrompt />);
-    await advancePromptDelay();
+    rerender(<Page />);
+    await flushRenewal();
 
     expect(mocks.resyncWebPush).toHaveBeenCalledTimes(1);
     expect(mocks.resyncWebPush).toHaveBeenCalledWith(

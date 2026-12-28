@@ -41,6 +41,12 @@ describe('JMAPClient contact methods', () => {
     });
   });
 
+  it('requires a state for a contact read used to edit the card', async () => {
+    const client = createClient();
+    mockFetch({ methodResponses: [['ContactCard/get', { list: [mockContact] }, '0']] });
+    await expect(client.getContactWithState(mockContact.id)).rejects.toThrow();
+  });
+
   describe('getAddressBooks', () => {
     it('should return empty array when list is missing', async () => {
       const client = createClient();
@@ -177,7 +183,7 @@ describe('JMAPClient contact methods', () => {
       fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'));
 
       const result = await client.createContact({ uid: 'urn:uuid:1', name: mockContact.name, addressBookIds: { 'ab-1': true } });
-      expect(result).toEqual({ id: 'new-id', uid: 'urn:uuid:1', name: mockContact.name, addressBookIds: { 'ab-1': true } });
+      expect(result).toMatchObject({ id: 'new-id', uid: 'urn:uuid:1', name: mockContact.name, addressBookIds: { 'ab-1': true } });
     });
 
     it('should skip getAddressBooks when addressBookIds provided', async () => {
@@ -199,6 +205,22 @@ describe('JMAPClient contact methods', () => {
       });
       expect(result.id).toBe('new-id');
       expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('names the type and version of the card, which a strict server requires (#2484)', async () => {
+      const client = createClient();
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      mockFetchOnce(fetchSpy, {
+        methodResponses: [['ContactCard/set', { created: { 'new-contact': { id: 'new-id' } } }, '0']],
+      });
+      mockFetchOnce(fetchSpy, {
+        methodResponses: [['ContactCard/get', { list: [{ ...mockContact, id: 'new-id' }] }, '0']],
+      });
+
+      await client.createContact({ name: mockContact.name, addressBookIds: { 'ab-1': true } });
+
+      const setBody = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
+      expect(setBody.methodCalls[0][1].create['new-contact']).toMatchObject({ '@type': 'Card', version: '1.0' });
     });
 
     it('should generate a urn:uuid uid when none is provided (#644)', async () => {

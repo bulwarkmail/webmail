@@ -1214,6 +1214,7 @@
     "received_claim": "הסיווג של השולח: {name}"
   },
   "email_composer": {
+    "signed_text_only": "התשובה מצטטת רק את הטקסט החתום.",
     "minimize": "מזעור",
     "maximize": "מסך מלא",
     "restore": "שחזור",
@@ -1296,6 +1297,8 @@
     },
     "upload_cancel": "בטל העלאה",
     "upload_failed": "העלאת{filename}נכשלה",
+    "signature_images_offline_signed": "תמונות החתימה נשארות כקישורים בהודעות שנחתמו או הוצפנו ללא חיבור לרשת.",
+    "signature_images_not_embedded": "{count, plural, one {לא ניתן היה להטמיע תמונת חתימה והיא נשלחה כקישור} other {לא ניתן היה להטמיע # תמונות חתימה והן נשלחו כקישורים}}",
     "attachment_too_large": "\"{name}\" גדול ממה שהשרת מאפשר ({max} לקובץ)",
     "attachments_total_too_large": "הקבצים המצורפים יחרגו ממגבלת השרת של {max} להודעה",
     "drop_files": "שחרר קבצים לצירוף",
@@ -1498,7 +1501,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "יותר מדי העלאות. נסו שוב בעוד {minutes, plural, one {דקה אחת} two {שתי דקות} other {# דקות}}.",
-    "retry_later": "יותר מדי העלאות. נסו שוב מאוחר יותר."
+    "retry_later": "יותר מדי העלאות. נסו שוב מאוחר יותר.",
+    "server_busy": "שרת הדואר עמוס. נסו שוב בעוד רגע."
   },
   "attachment_rename": {
     "rename": "שנה שם",
@@ -1809,6 +1813,12 @@
       "admin_enforced": "נאכף על ידי המנהל",
       "show_all": "הצגת כל {count} ערכות הנושא",
       "show_fewer": "הצגת פחות",
+      "more": "ערכות נושא נוספות",
+      "more_browse": "עיון בערכות נושא",
+      "more_open": "פתיחת החנות",
+      "more_ask": "בקש ממנהל המערכת להוסיף עוד",
+      "moved": "ערכת הנושא {name} נמצאת עכשיו בספריית ההרחבות. היא תחזור כשמנהל המערכת יוסיף אותה.",
+      "moved_admin": "ערכת הנושא {name} נמצאת עכשיו בספריית ההרחבות. היא תחזור לאחר ההתקנה.",
       "changes": "משנה גם: {parts}. ההגדרות שלך יחזרו כשתבחר ערכת נושא אחרת.",
       "part": {
         "tabs": "לשוניות",
@@ -1819,7 +1829,36 @@
         "writing": "הכתיבה",
         "keys": "קיצורי המקשים"
       },
-      "changes_much": "מסדר מחדש גם את החלון, את רשימת ההודעות ואת קיצורי המקשים. ההגדרות שלך יחזרו כשתבחר ערכת נושא אחרת."
+      "changes_much": "מסדר מחדש גם את החלון, את רשימת ההודעות ואת קיצורי המקשים. ההגדרות שלך יחזרו כשתבחר ערכת נושא אחרת.",
+      "custom_tokens": {
+        "title": "התאמה אישית של צבעים",
+        "description": "אפשר לשנות צבעים בודדים בערכת הנושא הפעילה.",
+        "reset_all": "איפוס הכול",
+        "reset_one": "איפוס הצבע",
+        "reset_variant": "איפוס הצבעים ({mode})",
+        "groups": {
+          "accent": "הדגשה",
+          "surfaces": "משטחים",
+          "text": "טקסט",
+          "status": "גבולות ומצב"
+        },
+        "tokens": {
+          "primary": "צבע הדגשה ראשי",
+          "selection": "בחירה",
+          "unread": "סימון הודעות שלא נקראו",
+          "background": "רקע",
+          "sidebar": "סרגל צד",
+          "card": "כרטיסים ותפריטים",
+          "foreground": "טקסט ראשי",
+          "muted_foreground": "טקסט משני",
+          "border": "גבולות",
+          "input": "גבולות השדות",
+          "destructive": "שגיאה",
+          "success": "הצלחה",
+          "warning": "אזהרה",
+          "info": "מידע"
+        }
+      }
     },
     "tab_groups": {
       "apps": "אפליקציות",
@@ -2257,6 +2296,16 @@
         "delay_5s": "לאחר 5 שניות",
         "never": "לעולם לא"
       },
+      "return_to_list_after_action": {
+        "label": "חזור לרשימה לאחר מחיקה, העברה לארכיון, העברה לתיקייה או סימון שלא נקראו"
+      },
+      "after_action": {
+        "label": "לאחר מחיקה, העברה לארכיון, העברה לתיקייה או סימון כלא נקרא",
+        "automatic": "אוטומטי",
+        "automatic_description": "ההודעה הבאה כשהרשימה נשארת גלויה, אחרת חזרה לרשימה.",
+        "list": "חזרה לרשימה",
+        "next": "פתיחת ההודעה הבאה"
+      },
       "delete_action": {
         "label": "מחק את הפעולה",
         "description": "מה קורה כשמוחקים אימייל",
@@ -2565,10 +2614,6 @@
         "description": "מה קורה בלחיצה כפולה על הודעה ברשימה.",
         "reading_pane": "פתיחה בחלונית הקריאה",
         "new_window": "פתיחה בחלון חדש"
-      },
-      "return_to_list_after_action": {
-        "label": "חזור לרשימה לאחר מחיקה, העברה לארכיון, העברה לתיקייה או סימון שלא נקראו",
-        "description": "לאחר מחיקה, העברה לארכיון, העברה לתיקייה, דיווח כספאם או סימון ההודעה הפתוחה כלא קרויה, חזור לרשימת ההודעות במקום לפתוח את ההודעה הבאה."
       },
       "swipe_right_action": {
         "label": "פעולת החלקה ימינה (נייד)",
@@ -3040,7 +3085,6 @@
       "error_create": "יצירת התיקיה נכשלה",
       "error_rename": "שינוי שם התיקייה נכשל",
       "error_delete": "מחיקת התיקייה נכשלה",
-      "error_delete_has_children": "לא ניתן למחוק תיקייה: היא עדיין מכילה תיקיות משנה. מחק או העבר אותם תחילה.",
       "error_delete_has_email": "לא ניתן למחוק תיקייה: היא עדיין מכילה הודעות דוא\"ל. העבר או מחק אותם תחילה.",
       "error_role": "עדכון תפקיד התיקייה נכשל",
       "hide_unsubscribed": {
@@ -3175,6 +3219,7 @@
       "title": "מסנני דואר אלקטרוני",
       "description": "צור כללים למיון, תיוג וניהול אוטומטי של הודעות דוא\"ל נכנסות",
       "add_rule": "הוסף כלל",
+      "account_hint": "הכללים חלים רק על דואר שמגיע לחשבון שנבחר.",
       "no_rules": "אין חוקי סינון",
       "vacation_active": "Vacation Responder פעיל",
       "vacation_active_description": "תשובה אוטומטית מופעלת עבור הודעות נכנסות",
@@ -3288,6 +3333,7 @@
         "validate": "אימות",
         "cancel": "לְבַטֵל",
         "save": "שמור",
+        "reply_off": "כל עוד הסקריפט הזה פעיל, המענה האוטומטי לא יישלח.",
         "overwrite_title": "להחליף את הכללים החזותיים?",
         "overwrite_message": "הסקריפט הזה כבר לא מכיל את הכללים שיצרת בעורך החזותי. שמירה תחליף אותם, ואי אפשר לבטל זאת.",
         "show_current": "הצגת הסקריפט הנוכחי",
@@ -3300,6 +3346,11 @@
       "script_rule": "כתוב כסקריפט",
       "made_elsewhere": "נוצר באפליקציה אחרת",
       "show_script": "הצגת הסקריפט",
+      "scripts_off": "אין סקריפט סינון פעיל",
+      "scripts_off_where": "יש לבחור סקריפט בהגדרות > מסננים.",
+      "scripts_off_pick": "בחירת סקריפט סינון",
+      "switch_on": "הפעלה",
+      "reset_reply_off": "גם המענה האוטומטי יכובה.",
       "script_mode_title": "המסננים שלך הם סקריפט",
       "managed_by_tooltip": "מנוהל על ידי {source}. ערוך אותו ביישום זה, או השתמש בעורך Sieve הגולמי.",
       "server_rules": "כללי שרת",
@@ -4433,8 +4484,7 @@
     "collapse_named": "כווץ את השיחה: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {הצגת הודעה ישנה אחת} two {הצגת שתי הודעות ישנות} other {הצגת # הודעות ישנות}}",
-    "return_to_list_follows_layout": "כל עוד לא תשנו זאת, זה נקבע לפי הפריסה: כבוי כשהרשימה וההודעה זו לצד זו, ופועל בכל מצב אחר."
+    "show_older": "{count, plural, one {הצגת הודעה ישנה אחת} two {הצגת שתי הודעות ישנות} other {הצגת # הודעות ישנות}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "הצג את מחליף החשבונות מעל התיקיות. כבה כדי להחליף חשבון דרך האווטר שלך בסרגל הניווט."
@@ -4895,6 +4945,8 @@
       "save_failed": "שמירת הקבוצה נכשלה",
       "created": "הקבוצה נוצרה",
       "updated": "הקבוצה עודכנה",
+      "deleted": "הקבוצה נמחקה",
+      "exported": "הקבוצה יוצאה",
       "members_label": "חברים",
       "search_members": "חפש אנשי קשר להוספה...",
       "no_members": "אין חברים בקבוצה זו",
@@ -5848,6 +5900,7 @@
     "suggestions_to": "חיפוש הודעות אל {address}",
     "suggestions_remove_recent": "הסרה מהחיפושים האחרונים",
     "has_words": "מכיל את המילים",
+    "message_body": "גוף ההודעה",
     "size": "גודל",
     "date_within": "תאריך",
     "search_in": "חיפוש ב",
@@ -6292,7 +6345,6 @@
     "toast_error_empty_all_partial": "האשפה רוקנה, אך חלק מהחשבונות נכשלו",
     "toast_error_empty_all": "ריקון האשפה נכשל",
     "delete_confirm_title": "מחק תיקייה",
-    "delete_confirm_message": "מחק לצמיתות את התיקייה \"{name}\"? לא ניתן לבטל פעולה זו.",
     "prompt_new_folder": "הזן שם לתיקייה החדשה.",
     "placeholder_folder_name": "שם תיקייה",
     "create": "צור",
@@ -6308,9 +6360,20 @@
     "toast_error_create": "נכשל ביצירת תיקייה",
     "toast_error_rename": "נכשל בשינוי שם תיקייה",
     "toast_error_delete": "נכשל במחיקת תיקייה",
-    "toast_error_delete_has_children": "לתיקייה יש תת־תיקיות. הסר אותן קודם.",
-    "delete_with_contents_message": "התיקייה \"{name}\" עדיין מכילה {count, plural, one {הודעה אחת} other {# הודעות}}. למחוק את התיקייה ואת כל ההודעות שבה? לא ניתן לבטל פעולה זו.",
-    "delete_with_contents_confirm": "מחיקת התיקייה וההודעות",
+    "trash_tree": "להעביר את „{name}” ({contents}) לאשפה?",
+    "delete_tree_forever": "למחוק את „{name}” ({contents}) לצמיתות?",
+    "trash_tree_rules": "להעביר את „{name}” ({contents}) לאשפה ולהשבית את {ruleCount, plural, =1 {חוק הסינון} other {חוקי הסינון}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {חוק הסינון} other {חוקי הסינון}} {rules} {ruleCount, plural, =1 {יושבת} other {יושבתו}}.",
+    "readonly_rules": "{ruleCount, plural, =1 {חוק הסינון} other {חוקי הסינון}} {rules} {ruleCount, plural, =1 {יישאר פעיל} other {יישארו פעילים}}.",
+    "filters_unavailable": "אי אפשר לבדוק את המסננים כאן.",
+    "empty_tree": "למחוק לצמיתות את תוכן האשפה ({folders} ו־{messages})?",
+    "quoted": "„{name}”",
+    "folder_count": "{count, plural, one {תיקייה אחת} two {שתי תיקיות} other {# תיקיות}}",
+    "tree_changed": "תוכן התיקייה השתנה. יש לבדוק אותו ולנסות שוב.",
+    "move_unknown": "לא ניתן לאשר את ההעברה. יש לבדוק את האשפה.",
+    "delete_incomplete": "המחיקה לא הושלמה. יש לבדוק אילו תיקיות נותרו.",
+    "filters_off": "ייתכן שחלק מהמסננים עדיין מושבתים. יש לבדוק את המסננים.",
+    "folder_restored": "התיקייה שוחזרה. יש לבדוק אילו חוקי סינון עדיין מושבתים.",
     "hide_folder": "הסתרה מסרגל הצד",
     "change_shared_account_icon": "שינוי סמל או תמונה…",
     "mark_all_confirm": "סמן כל הודעה שלא קרויה בחשבון האישי שלך כקרויה? אי אפשר לבטל את זה.",
@@ -6348,7 +6411,10 @@
     "updated": "{name} עדכן/ה את \"{title}\"",
     "cancelled": "{name} ביטל/ה את \"{title}\"",
     "untitled": "אירוע ללא כותרת",
-    "summary": "שינויים באירועים שבהם את/ה משתתף/ת: {count}"
+    "summary": "שינויים באירועים שבהם את/ה משתתף/ת: {count}",
+    "added": "{name} הוסיף/ה את \"{title}\"",
+    "calendar_of": "לוח שנה: {owner}",
+    "shared_summary": "שינויים בלוחות שנה ששותפו איתך: {count}"
   },
   "calendar_month_select": {
     "selected_range": "נבחרו {start} עד {end}.",
@@ -6399,6 +6465,11 @@
     "read_failed": "לא ניתן היה לקרוא את ההודעה. נסו שוב.",
     "images_dropped": "{count, plural, one {תמונה אחת לא נטענה והושמטה.} other {# תמונות לא נטענו והושמטו.}}",
     "too_large_to_sync": "התבנית גדולה מ־8 KB שהשרת שומר לכל תבנית, ולכן היא תישאר רק בדפדפן הזה."
+  },
+  "color_picker": {
+    "hue": "גוון",
+    "saturation": "רוויה",
+    "brightness": "בהירות"
   },
   "flag_colors": {
     "menu": "צבע הכוכב",
@@ -8331,6 +8402,22 @@
       "saved": "השם שלכם נשמר.",
       "error": "לא ניתן היה לשמור את השם שלכם. נסו שוב."
     },
+    "your_picture": {
+      "label": "התמונה שלכם",
+      "description": "נשמרת בכרטיס איש הקשר שלך.",
+      "change": "שנה",
+      "remove": "הסר",
+      "saved": "התמונה שלכם נשמרה.",
+      "removed": "התמונה שלכם הוסרה.",
+      "save_error": "לא ניתן היה לשמור את התמונה שלכם. נסו שוב.",
+      "remove_error": "לא ניתן היה להסיר את התמונה שלכם. נסו שוב.",
+      "not_writable": "אין פנקס כתובות אישי הניתן לכתיבה.",
+      "offline": "לא זמין במצב לא מקוון.",
+      "load_failed": "לא ניתן היה לטעון את אנשי הקשר.",
+      "loading": "טוען אנשי קשר…",
+      "change_aria": "שינוי תמונה",
+      "remove_aria": "הסרת תמונה"
+    },
     "addresses": {
       "description": "הכתובות שמהן אפשר לשלוח, לכל אחת שם וחתימה משלה.",
       "title": "כתובות וחתימות",
@@ -8365,12 +8452,15 @@
       "use_label": "חתימה",
       "own": "חתימה משלה",
       "same_as": "כמו {address}",
-      "shared_note": "משתמשת בחתימה של {address}. ערכו אותה שם."
+      "shared_note": "משתמשת בחתימה של {address}. ערכו אותה שם.",
+      "embed_images_label": "הטמעת תמונות בהודעות שנשלחות",
+      "embed_images_hint": "תמונות ה-https של החתימה מורדות ומצורפות לכל הודעה שנשלחת מדואר הרשת, כך שהן מוצגות גם כשהנמען חוסם תוכן חיצוני."
     },
     "search": {
       "addresses": "זהות זהויות כינוי שולח כתובת השולח כתובת מאת identity alias sender",
       "signatures": "חתימה חתימת דואר כותרת תחתונה זהות שולח כתובת מאת signature",
-      "your_name": "שם תצוגה שם מלא שם השולח display name"
+      "your_name": "שם תצוגה שם מלא שם השולח display name",
+      "your_picture": "אווטאר תמונה פרופיל דיוקן avatar photo picture"
     }
   },
   "desktop_sign_in": {
@@ -10066,6 +10156,8 @@
       "availability_description": "האם המשתמשים מקבלים את {kind, select, theme {ערכת הנושא הזו} other {התוסף הזה}}, והאם הכיבוי בידיהם.",
       "for_users": "למשתמשים",
       "plugin_off": "התוסף כבוי לכולם. הפעל אותו קודם בראש הדף הזה.",
+      "held_back": "מושהה",
+      "held_back_description": "לאף משתמש אין אותו כרגע: התוסף הזה מתחבר לשירותים חיצוניים, ו״ללא תעבורה לצד שלישי״ פועל (משתמשים > אבטחה).",
       "theme_always_on": "מופעלת תמיד לכולם",
       "theme_always_on_description": "המשתמשים אינם יכולים להשבית אותה. הפעלת אפשרות זו מפעילה גם את ערכת הנושא.",
       "source": "מקור",
@@ -11359,7 +11451,7 @@
         "builtin_connector_in_mode": "נקודת הקצה של היכולות שהמחבר שואל עונה 404.",
         "builtin_favicons_used_by": "סמלי שולחים ליד הודעות, שמאוחזרים דרך {path}.",
         "builtin_sender_icons_off": "משתמשים יכולים לכבות את סמלי השולחים בהגדרות > רשימת הודעות.",
-        "builtin_favicons_in_mode": "האווטארים מציגים ראשי תיבות; {path} עונה 403 לפני כל בקשה.",
+        "builtin_favicons_in_mode": "כבוי, אלא אם {variable} מצביע על מארח אחר.",
         "builtin_bimi_host": "'<'דומיין השולח'>' (BIMI)",
         "builtin_bimi_used_by": "לוגואים של מותגים (BIMI) להודעות שעוברות DMARC, שנבדקים דרך {path}: רשומות TXT בדומיין של השולח, ואז הלוגו, תעודת הסימן המסחרי וה-CRL שהן מציינות.",
         "builtin_bimi_in_mode": "האווטארים לא מציגים לוגואים של מותגים; {path} עונה 403 לפני כל בדיקה.",
@@ -11387,6 +11479,7 @@
         "kind_sidebar_app": "אפליקציה בסרגל הצד",
         "kind_wopi": "עורך מסמכים (WOPI)",
         "kind_libretranslate": "תרגום (LibreTranslate)",
+        "kind_sender_icons": "סמלי שולחים",
         "kind_error_reporting": "דיווח שגיאות",
         "kind_tracing": "מעקב (OTLP)",
         "kind_branding": "תמונת מיתוג",

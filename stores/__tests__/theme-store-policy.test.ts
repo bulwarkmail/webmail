@@ -6,7 +6,7 @@ vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 vi.mock('@/lib/plugin-storage', async () => (await import('@/lib/__tests__/helpers/plugin-storage')).emptyPluginStorage());
 
 import { useSettingsStore } from '../settings-store';
-import { useThemeStore } from '../theme-store';
+import { syncedThemePick, useThemeStore } from '../theme-store';
 import { usePolicyStore } from '../policy-store';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
 import { DEFAULT_POLICY, DEFAULT_THEME_POLICY, type SignInTheme, type ThemePolicy } from '@/lib/admin/types';
@@ -44,7 +44,7 @@ describe('the picked theme and the settings sync', () => {
 
   const A = { username: 'a@example.com', serverUrl: 'https://mail.example.com' };
   const B = { username: 'b@example.com', serverUrl: 'https://mail.example.com' };
-  const NORD = 'builtin-nord';
+  const ONYX = 'builtin-onyx';
   const QUI = 'builtin-qui';
 
   /** Server files by username; a missing entry means "no settings yet". */
@@ -98,20 +98,20 @@ describe('the picked theme and the settings sync', () => {
   describe('the picked theme in the account\'s settings', () => {
     it('goes to the server with the settings', async () => {
       await signIn(A);
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       await useSettingsStore.getState().flushSync();
 
       const sent = posted().at(-1)!;
       expect(sent.username).toBe(A.username);
-      expect(sent.settings.activeThemeId).toBe(NORD);
+      expect(sent.settings.activeThemeId).toBe(ONYX);
       expect(sent.settings.themeChoiceMade).toBe(true);
       expect((sent.settings.settingsModifiedAt as Record<string, number>).activeThemeId).toBeGreaterThan(0);
     });
 
     it('does not send the operator\'s default as the user\'s pick', async () => {
       await signIn(A);
-      loadThemePolicy({ defaultThemeId: NORD });
-      expect(theme().activeThemeId).toBe(NORD);
+      loadThemePolicy({ defaultThemeId: ONYX });
+      expect(theme().activeThemeId).toBe(ONYX);
       useSettingsStore.getState().updateSetting('sendDelaySeconds', 10);
       await useSettingsStore.getState().flushSync();
 
@@ -122,10 +122,10 @@ describe('the picked theme and the settings sync', () => {
     });
 
     it('comes back in another browser', async () => {
-      serverFiles[A.username] = { activeThemeId: NORD, themeChoiceMade: true };
+      serverFiles[A.username] = { activeThemeId: ONYX, themeChoiceMade: true };
       await signIn(A);
 
-      expect(theme().activeThemeId).toBe(NORD);
+      expect(theme().activeThemeId).toBe(ONYX);
       expect(theme().themeChoiceMade).toBe(true);
       // Taken from the account, not changed here: nothing to send.
       await useSettingsStore.getState().flushSync();
@@ -133,7 +133,7 @@ describe('the picked theme and the settings sync', () => {
     });
 
     it('keeps Default when that is what the user picked', async () => {
-      loadThemePolicy({ defaultThemeId: NORD });
+      loadThemePolicy({ defaultThemeId: ONYX });
       serverFiles[A.username] = { activeThemeId: null, themeChoiceMade: true };
       await signIn(A);
 
@@ -144,17 +144,17 @@ describe('the picked theme and the settings sync', () => {
     it('leaves the sign-in page with the operator\'s theme after a sign-out', async () => {
       loadThemePolicy({ defaultThemeId: QUI });
       await signIn(A);
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       await signOut();
 
       expect(theme().activeThemeId).toBe(QUI);
       expect(theme().themeChoiceMade).toBe(false);
-      expect(serverFiles[A.username].activeThemeId).toBe(NORD);
+      expect(serverFiles[A.username].activeThemeId).toBe(ONYX);
     });
 
     it('goes back to Default after a sign-out when the operator set no theme', async () => {
       await signIn(A);
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       await signOut();
 
       expect(theme().activeThemeId).toBeNull();
@@ -164,7 +164,7 @@ describe('the picked theme and the settings sync', () => {
     it('gives each account its own theme in one browser', async () => {
       serverFiles[B.username] = { activeThemeId: QUI, themeChoiceMade: true };
       await signIn(A);
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       await signOut();
 
       await signIn(B);
@@ -172,14 +172,14 @@ describe('the picked theme and the settings sync', () => {
       await signOut();
 
       await signIn(A);
-      expect(theme().activeThemeId).toBe(NORD);
+      expect(theme().activeThemeId).toBe(ONYX);
       expect(serverFiles[B.username].activeThemeId).toBe(QUI);
     });
 
     it('does not hand the theme to an account that never picked one', async () => {
       serverFiles[B.username] = { activeThemeId: null, themeChoiceMade: false };
       await signIn(A);
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       useSettingsStore.getState().disableSync(); // e.g. the session expired
 
       await signIn(B);
@@ -188,9 +188,9 @@ describe('the picked theme and the settings sync', () => {
     });
 
     it('keeps the theme when sync was never used', () => {
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       useSettingsStore.getState().forgetSyncedSettings();
-      expect(theme().activeThemeId).toBe(NORD);
+      expect(theme().activeThemeId).toBe(ONYX);
     });
 
     it('keeps a pick made here that the server never got', async () => {
@@ -199,41 +199,41 @@ describe('the picked theme and the settings sync', () => {
       expect(theme().activeThemeId).toBe(QUI);
 
       // Picked, and the page reloaded before the push went out.
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       useSettingsStore.getState().disableSync();
       await signIn(A);
 
-      expect(theme().activeThemeId).toBe(NORD);
+      expect(theme().activeThemeId).toBe(ONYX);
       await useSettingsStore.getState().flushSync();
-      expect(serverFiles[A.username].activeThemeId).toBe(NORD);
+      expect(serverFiles[A.username].activeThemeId).toBe(ONYX);
     });
   });
 
   describe('a theme picked before the settings kept it', () => {
     it('goes up at the next load, so a sign-out does not lose it', async () => {
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       localStorage.removeItem('settings-sync-stamps');
       serverFiles[A.username] = { fontSize: 'large' };
 
       await signIn(A);
-      expect(theme().activeThemeId).toBe(NORD);
+      expect(theme().activeThemeId).toBe(ONYX);
       await signOut();
-      expect(serverFiles[A.username].activeThemeId).toBe(NORD);
+      expect(serverFiles[A.username].activeThemeId).toBe(ONYX);
 
       await signIn(A);
-      expect(theme().activeThemeId).toBe(NORD);
+      expect(theme().activeThemeId).toBe(ONYX);
     });
 
     it('is left alone by a server copy without a pick', async () => {
       serverFiles[A.username] = { fontSize: 'large' };
       await signIn(A);
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       useSettingsStore.getState().disableSync();
       localStorage.removeItem('settings-sync-stamps');
       serverFiles[A.username] = { fontSize: 'small' };
 
       await signIn(A);
-      expect(theme().activeThemeId).toBe(NORD);
+      expect(theme().activeThemeId).toBe(ONYX);
     });
   });
 
@@ -272,16 +272,16 @@ describe('the picked theme and the settings sync', () => {
     it('gives way to a theme picked here', async () => {
       serverFiles[A.username] = { activeThemeId: 'made-at-home', themeChoiceMade: true };
       await signIn(A);
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       await useSettingsStore.getState().flushSync();
 
       expect(theme().awaitedThemeId).toBeNull();
-      expect(serverFiles[A.username].activeThemeId).toBe(NORD);
+      expect(serverFiles[A.username].activeThemeId).toBe(ONYX);
     });
 
     it('does not apply a theme the policy switched off', async () => {
-      loadThemePolicy({ disabledBuiltinThemes: [NORD] });
-      serverFiles[A.username] = { activeThemeId: NORD, themeChoiceMade: true };
+      loadThemePolicy({ disabledBuiltinThemes: [ONYX] });
+      serverFiles[A.username] = { activeThemeId: ONYX, themeChoiceMade: true };
       await signIn(A);
 
       expect(theme().activeThemeId).toBeNull();
@@ -290,13 +290,75 @@ describe('the picked theme and the settings sync', () => {
 
   describe('a settings file', () => {
     it('carries the picked theme', async () => {
-      theme().activateTheme(NORD);
+      theme().activateTheme(ONYX);
       const file = useSettingsStore.getState().exportSettings();
       theme().activateTheme(null);
 
       expect(useSettingsStore.getState().importSettings(file)).toBe(true);
-      expect(theme().activeThemeId).toBe(NORD);
+      expect(theme().activeThemeId).toBe(ONYX);
     });
+  });
+});
+
+describe('a built-in theme that moved to the directory', () => {
+  const NORD: InstalledTheme = {
+    id: 'nord', name: 'Nord', version: '1.0.0', author: 'Bulwark', description: '', css: ':root { --color-primary: #476489; }',
+    variants: ['light', 'dark'], enabled: true, builtIn: false, managed: true,
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY }, loaded: false });
+    resetThemeStore();
+  });
+
+  async function startWith(state: Record<string, unknown>, installed: InstalledTheme[] = []) {
+    localStorage.setItem('theme-storage', JSON.stringify({
+      version: 3,
+      state: { theme: 'system', themeChosen: false, activeThemeId: 'builtin-nord', themeChoiceMade: true, awaitedThemeId: null, installedThemes: installed, customTokens: {}, ...state },
+    }));
+    await useThemeStore.persist.rehydrate();
+  }
+
+  it('waits for its package, still as the pick of the account, with its own colours kept', async () => {
+    await startWith({ customTokens: { 'builtin-nord': { light: { primary: '#112233' } } } });
+    expect(theme().activeThemeId).toBeNull();
+    expect(syncedThemePick()).toEqual({ activeThemeId: 'nord', themeChoiceMade: true });
+    expect(theme().customTokens).toEqual({ nord: { light: { primary: '#112233' } } });
+  });
+
+  it('is on at once where the package is installed', async () => {
+    await startWith({}, [NORD]);
+    expect(theme().activeThemeId).toBe('nord');
+  });
+
+  it('waits for nothing when it was only the operator\'s default', async () => {
+    await startWith({ themeChoiceMade: false });
+    expect(theme().awaitedThemeId).toBeNull();
+  });
+
+  it('comes back when its package is installed later, also after a reload', async () => {
+    await startWith({});
+    await useThemeStore.persist.rehydrate();
+    expect(theme().awaitedThemeId).toBe('nord');
+    apiFetch.mockImplementation(async (url: string) => (url === '/api/plugins'
+      ? json({ plugins: [], themes: [{ id: 'nord', name: 'Nord', version: '1.0.0', author: 'Bulwark', variants: ['light', 'dark'], hasSkin: false }] })
+      : new Response(NORD.css)));
+    await theme().syncServerThemes();
+    expect(theme().activeThemeId).toBe('nord');
+    expect(theme().awaitedThemeId).toBeNull();
+  });
+
+  it('stays away once Default was picked instead', async () => {
+    await startWith({});
+    theme().activateTheme(null);
+    expect(syncedThemePick()).toEqual({ activeThemeId: null, themeChoiceMade: true });
+  });
+
+  it('is found under its new id when the account\'s settings name the old one', () => {
+    useThemeStore.setState({ installedThemes: [...BUILTIN_THEMES, NORD] });
+    theme().applySyncedThemePick({ activeThemeId: 'builtin-nord', themeChoiceMade: true });
+    expect(theme().activeThemeId).toBe('nord');
   });
 });
 
@@ -304,7 +366,7 @@ describe('the default theme in the policy', () => {
   // #689: the policy loads after the theme store has started, so its default
   // theme never reached a user who had not picked one.
 
-  const NORD = 'builtin-nord';
+  const ONYX = 'builtin-onyx';
 
   beforeEach(() => {
     localStorage.clear();
@@ -316,33 +378,39 @@ describe('the default theme in the policy', () => {
 
   describe('default theme policy (#689)', () => {
     it('applies the default when the policy loads after start-up', () => {
-      loadThemePolicy({ defaultThemeId: NORD });
-      expect(theme().activeThemeId).toBe(NORD);
+      loadThemePolicy({ defaultThemeId: ONYX });
+      expect(theme().activeThemeId).toBe(ONYX);
       expect(theme().themeChoiceMade).toBe(false);
+    });
+
+    it('is not in use before it is installed', () => {
+      loadThemePolicy({ defaultThemeId: 'nord' });
+      theme().initializeTheme();
+      expect(theme().activeThemeId).toBeNull();
     });
 
     it('keeps Default when the user picked it', () => {
       theme().activateTheme(null);
-      loadThemePolicy({ defaultThemeId: NORD });
+      loadThemePolicy({ defaultThemeId: ONYX });
       expect(theme().activeThemeId).toBeNull();
     });
 
     it('keeps a theme the user picked', () => {
       theme().activateTheme('builtin-qui');
-      loadThemePolicy({ defaultThemeId: NORD });
+      loadThemePolicy({ defaultThemeId: ONYX });
       expect(theme().activeThemeId).toBe('builtin-qui');
     });
 
     it('follows the operator changing a default the user never touched', () => {
-      loadThemePolicy({ defaultThemeId: NORD });
+      loadThemePolicy({ defaultThemeId: ONYX });
       loadThemePolicy({ defaultThemeId: 'builtin-qui' });
       expect(theme().activeThemeId).toBe('builtin-qui');
     });
 
     it('does not count a switch made for the admin as the user\'s pick', () => {
       theme().activateTheme(null, { chosen: false });
-      loadThemePolicy({ defaultThemeId: NORD });
-      expect(theme().activeThemeId).toBe(NORD);
+      loadThemePolicy({ defaultThemeId: ONYX });
+      expect(theme().activeThemeId).toBe(ONYX);
     });
 
     it('applies an admin theme as default once the server themes are installed', async () => {
@@ -370,7 +438,7 @@ describe('the default theme in the policy', () => {
 
   describe('theme settings stored before #689', () => {
     it.each([
-      [NORD, true],
+      [ONYX, true],
       [null, false],
     ])('takes a stored theme %s as chosen: %s', async (stored, chosen) => {
       localStorage.setItem('theme-storage', JSON.stringify({
@@ -447,17 +515,17 @@ describe('the theme on the sign-in page', () => {
     });
 
     it('applies the theme switched on for everyone over a theme the visitor picked', async () => {
-      theme().activateTheme('builtin-nord');
+      theme().activateTheme('builtin-onyx');
       loadVisitorPolicy({ ...CORP, forceEnabled: true });
       await vi.waitFor(() => expect(theme().activeThemeId).toBe('corp'));
     });
 
     it('keeps a theme the visitor picked when the admin theme is only the default', async () => {
-      theme().activateTheme('builtin-nord');
+      theme().activateTheme('builtin-onyx');
       loadVisitorPolicy(CORP, { defaultThemeId: 'corp' });
       await settle();
       await vi.waitFor(() => expect(theme().installedThemes.some((t) => t.id === 'corp')).toBe(true));
-      expect(theme().activeThemeId).toBe('builtin-nord');
+      expect(theme().activeThemeId).toBe('builtin-onyx');
     });
 
     it('stops forcing a theme the server no longer forces, and removes nothing', async () => {

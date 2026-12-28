@@ -1,7 +1,7 @@
 "use client";
 
 import { CustomUnifiedFolders } from './custom-unified-folders';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Folder } from '@/components/icons';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -15,10 +15,12 @@ import { askForTabsIntro } from '@/lib/tabs-intro';
 import { buildMailboxTree } from '@/lib/mailbox-tree';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAccountStore } from '@/stores/account-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { hiddenSharedMailIds, setSharedMailAccountHidden } from '@/lib/shared-mail-visibility';
 import { sharedMailOrderIds, sortSharedMailAccounts } from '@/lib/shared-mail-order';
 import { localizeMailboxName } from '@/lib/mailbox-label';
+import { CROSS_EXCLUDED_ROLES } from '@/lib/jmap/types';
 
 /**
  * The Appearance page's Layout section: where the interface, the reading
@@ -206,6 +208,17 @@ export function MultipleAccountsSection() {
   const accounts = useAccountStore(s => s.accounts);
   const activeAccountId = useAccountStore(s => s.activeAccountId);
   const mailboxes = useEmailStore(s => s.mailboxes);
+  // Switching to a login whose mail was not opened yet empties the folder
+  // list, and only the mail view loads it again. Load it here too, once per
+  // client, so the folder picker below never stays on "No folders available".
+  const client = useAuthStore(s => s.client);
+  const fetchMailboxes = useEmailStore(s => s.fetchMailboxes);
+  const fetchedForClient = useRef<typeof client>(null);
+  useEffect(() => {
+    if (!client || mailboxes.length > 0 || fetchedForClient.current === client) return;
+    fetchedForClient.current = client;
+    void fetchMailboxes(client);
+  }, [client, mailboxes.length, fetchMailboxes]);
   const hasGroupInboxes = useMemo(() => mailboxes.some(m => m.isShared), [mailboxes]);
   const showSharedMailAccounts = useSettingsStore(s => s.showSharedMailAccounts);
   const compactSharedMailboxes = useSettingsStore(s => s.compactSharedMailboxes);
@@ -237,12 +250,12 @@ export function MultipleAccountsSection() {
 
   // Own (non-shared) folders and the active account's All Mail selection. The
   // selection is per account: a missing entry = never configured, which
-  // defaults to all no-role folders; an explicit [] = no folders.
+  // defaults to the folders the views themselves default to; an explicit [] = no folders.
   const ownMailboxes = useMemo(() => mailboxes.filter(m => !m.isShared), [mailboxes]);
   const currentAllMailEntry = activeAccountId ? allMailFolderIds[activeAccountId] : undefined;
   const allMailSelected = new Set(
     currentAllMailEntry === undefined
-      ? ownMailboxes.filter(m => !m.role).map(m => m.id)
+      ? ownMailboxes.filter(m => !CROSS_EXCLUDED_ROLES.has(m.role ?? '')).map(m => m.id)
       : currentAllMailEntry
   );
   const toggleAllMailFolder = (id: string) => {

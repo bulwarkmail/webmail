@@ -11,7 +11,7 @@ import { gateAppLinkClick } from "@/lib/sidebar-app-links";
 import { useGatedPageLinks } from "@/hooks/use-gated-page-links";
 
 import { emailListDate } from "@/lib/email-date";
-import { getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { bodyCids, getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
 import { VerificationCodeChip } from "./verification-code-chip";
 import { EmailBodyFrame } from "./email-body-frame";
@@ -23,7 +23,7 @@ import { useStructuredMail } from "./structured-mail/use-structured-mail";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
 import { ImportanceChip } from "./importance-chip";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
+import { isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
 import { mailLanguage } from "@/lib/mail-language";
 import { mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
 import { useMailReading } from "@/hooks/use-mail-reading";
@@ -783,8 +783,8 @@ interface ConversationEmailBodyProps {
 export function conversationVisibleAttachments(email: Email, hideInlineImageAttachments: boolean, plainText: boolean) {
   const attachments = (email.attachments ?? []).filter(att => !isReportPart(att.type));
   if (!hideInlineImageAttachments) return attachments;
-  const bodyCids = collectReferencedCids(plainText ? null : getRenderableHtmlBody(email));
-  return attachments.filter(att => !isEmbeddedInBody(att, bodyCids, attachments, { plainText }));
+  const cids = bodyCids(email);
+  return attachments.filter(att => !isEmbeddedInBody(att, cids, attachments, { plainText }));
 }
 
 /**

@@ -12,6 +12,7 @@ import { useCopyLink } from "@/hooks/use-copy-link";
 import { usePhishingReport } from "@/hooks/use-phishing-report";
 import type { Email } from "@/lib/jmap/types";
 import { collectReferencedCids } from "@/lib/attachment-visibility";
+import { bodyCids } from "@/lib/email-body-selection";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -197,7 +198,7 @@ const SEPARATOR: MessageActionEntry = { kind: "separator" };
 /** Whether the message has files a reply could take along. A list row whose parts aren't loaded goes by the server's flag. */
 function hasAttachedFiles(email: Email): boolean {
   if (!email.attachments) return !!email.hasAttachment;
-  return attachedFiles(email.attachments, collectReferencedCids(getQuoteBodies(email).htmlBody)).length > 0;
+  return attachedFiles(email.attachments, collectReferencedCids(getQuoteBodies(email).htmlBody), bodyCids(email)).length > 0;
 }
 
 /** Whether Reply all goes to anyone Reply doesn't. */

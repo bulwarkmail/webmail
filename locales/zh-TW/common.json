@@ -1269,6 +1269,7 @@
     "received_claim": "寄件者設定的機密等級：{name}"
   },
   "email_composer": {
+    "signed_text_only": "這封回覆僅引用已簽署的內文。",
     "minimize": "最小化",
     "maximize": "全螢幕",
     "restore": "還原",
@@ -1371,6 +1372,8 @@
     },
     "upload_cancel": "取消上傳",
     "upload_failed": "無法上傳 {filename}",
+    "signature_images_offline_signed": "離線簽署或加密的郵件中，簽名圖片會保留為連結。",
+    "signature_images_not_embedded": "{count, plural, other {# 張簽名圖片無法嵌入，已改以連結寄出}}",
     "attachment_too_large": "「{name}」超過伺服器允許的大小（每個檔案 {max}）",
     "attachments_total_too_large": "附件將超過伺服器每封郵件 {max} 的上限",
     "drop_files": "拖放要附加的檔案",
@@ -1554,7 +1557,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "上傳次數過多。請在 {minutes, plural, other {# 分鐘}}後再試一次。",
-    "retry_later": "上傳次數過多。請稍後再試一次。"
+    "retry_later": "上傳次數過多。請稍後再試一次。",
+    "server_busy": "郵件伺服器忙碌中，請稍後再試。"
   },
   "attachment_rename": {
     "rename": "重新命名",
@@ -1868,6 +1872,12 @@
       "admin_enforced": "管理員強制",
       "show_all": "顯示全部 {count} 個主題",
       "show_fewer": "收合",
+      "more": "更多主題",
+      "more_browse": "瀏覽主題",
+      "more_open": "開啟市集",
+      "more_ask": "請聯絡管理員新增更多主題",
+      "moved": "{name} 現在位於擴充功能目錄中。管理員新增後即可恢復。",
+      "moved_admin": "{name} 現在位於擴充功能目錄中。安裝後即可恢復。",
       "changes": "同時變更{parts}。改用其他主題後，您自己的設定會恢復。",
       "part": {
         "tabs": "分頁",
@@ -1878,7 +1888,36 @@
         "writing": "撰寫方式",
         "keys": "鍵盤快速鍵"
       },
-      "changes_much": "同時重新排列視窗、郵件清單和鍵盤快速鍵。改用其他主題後，您自己的設定會恢復。"
+      "changes_much": "同時重新排列視窗、郵件清單和鍵盤快速鍵。改用其他主題後，您自己的設定會恢復。",
+      "custom_tokens": {
+        "title": "自訂色彩",
+        "description": "覆寫目前佈景主題的個別色彩權杖。",
+        "reset_all": "全部重設",
+        "reset_one": "重設色彩",
+        "reset_variant": "重設{mode}色彩",
+        "groups": {
+          "accent": "強調色",
+          "surfaces": "介面層級",
+          "text": "文字",
+          "status": "邊框與狀態"
+        },
+        "tokens": {
+          "primary": "主強調色",
+          "selection": "選取狀態",
+          "unread": "未讀標記",
+          "background": "背景",
+          "sidebar": "側邊欄",
+          "card": "卡片與選單",
+          "foreground": "主文字",
+          "muted_foreground": "次要文字",
+          "border": "邊框",
+          "input": "輸入框邊框",
+          "destructive": "錯誤",
+          "success": "成功",
+          "warning": "警告",
+          "info": "資訊"
+        }
+      }
     },
     "tab_groups": {
       "apps": "應用程式",
@@ -2335,6 +2374,16 @@
         "delay_5s": "5 秒後",
         "never": "從不"
       },
+      "return_to_list_after_action": {
+        "label": "刪除、封存、移動或標示為未讀後回到清單"
+      },
+      "after_action": {
+        "label": "刪除、封存、移動或標示為未讀後",
+        "automatic": "自動",
+        "automatic_description": "清單保持可見時開啟下一封郵件，否則回到清單。",
+        "list": "回到清單",
+        "next": "開啟下一封郵件"
+      },
       "delete_action": {
         "label": "刪除動作",
         "description": "刪除郵件後的行為",
@@ -2624,10 +2673,6 @@
         "description": "在清單中按兩下郵件時的動作。",
         "reading_pane": "在閱讀窗格中開啟",
         "new_window": "在新視窗中開啟"
-      },
-      "return_to_list_after_action": {
-        "label": "刪除、封存、移動或標示為未讀後回到清單",
-        "description": "刪除、封存、移動開啟的郵件、回報為垃圾郵件或標示為未讀後，回到郵件清單，而不是開啟下一封郵件。"
       },
       "swipe_right_action": {
         "label": "向右滑動動作（行動裝置）",
@@ -3103,7 +3148,6 @@
       "error_create": "無法建立信件匣",
       "error_rename": "無法重新命名信件匣",
       "error_delete": "無法刪除信件匣",
-      "error_delete_has_children": "無法刪除信件匣：其中仍有子信件匣。請先刪除或移動它們。",
       "error_delete_has_email": "無法刪除信件匣：其中仍有郵件。請先移動或刪除這些郵件。",
       "error_role": "無法更新信件匣角色",
       "hide_unsubscribed": {
@@ -3300,6 +3344,7 @@
       "title": "郵件篩選規則",
       "description": "建立規則，自動整理、標記和管理收到的郵件",
       "add_rule": "新增規則",
+      "account_hint": "規則只會套用到寄達所選帳號的郵件。",
       "no_rules": "尚無篩選規則",
       "vacation_active": "休假自動回覆已開啟",
       "vacation_active_description": "已啟用收到郵件時的自動回覆",
@@ -3415,6 +3460,7 @@
         "validate": "驗證",
         "cancel": "取消",
         "save": "儲存",
+        "reply_off": "啟用此指令碼期間，將不會傳送自動回覆。",
         "overwrite_title": "要取代視覺化規則嗎？",
         "overwrite_message": "此指令碼已不包含您在視覺化編輯器中建立的規則。儲存後這些規則將被取代，且無法復原。",
         "show_current": "顯示目前的指令碼",
@@ -3425,6 +3471,11 @@
       "script_rule": "以指令碼撰寫",
       "made_elsewhere": "在其他應用程式中建立",
       "show_script": "顯示指令碼",
+      "scripts_off": "沒有啟用的篩選指令碼",
+      "scripts_off_where": "請在設定 > 篩選器中選擇一個指令碼。",
+      "scripts_off_pick": "選擇篩選指令碼",
+      "switch_on": "啟用",
+      "reset_reply_off": "這也會關閉自動回覆。",
       "script_mode_title": "你的篩選器是一段指令碼",
       "managed_by_tooltip": "由 {source} 管理。請在該應用程式中編輯，或使用原始 Sieve 編輯器。",
       "server_rules": "伺服器規則",
@@ -4439,7 +4490,6 @@
     "toast_error_empty_all_partial": "垃圾桶已清空，但部分帳號失敗",
     "toast_error_empty_all": "清空垃圾桶失敗",
     "delete_confirm_title": "刪除信件匣",
-    "delete_confirm_message": "要永久刪除信件匣「{name}」嗎？此動作無法復原。",
     "prompt_new_folder": "請輸入新信件匣的名稱。",
     "placeholder_folder_name": "信件匣名稱",
     "create": "建立",
@@ -4455,9 +4505,20 @@
     "toast_error_create": "無法建立信件匣",
     "toast_error_rename": "無法重新命名信件匣",
     "toast_error_delete": "無法刪除信件匣",
-    "toast_error_delete_has_children": "信件匣內有子信件匣，請先移除。",
-    "delete_with_contents_message": "資料夾「{name}」中仍有 {count} 封郵件。要刪除該資料夾及其所有郵件嗎？此操作無法復原。",
-    "delete_with_contents_confirm": "刪除資料夾和郵件",
+    "trash_tree": "將「{name}」（{contents}）移到垃圾桶？",
+    "delete_tree_forever": "永久刪除「{name}」（{contents}）？",
+    "trash_tree_rules": "將「{name}」（{contents}）移到垃圾桶並停用篩選規則{rules}？",
+    "disable_rules": "這會停用篩選規則{rules}。",
+    "readonly_rules": "篩選規則{rules}會保持啟用。",
+    "filters_unavailable": "無法在此檢查篩選器。",
+    "empty_tree": "永久刪除垃圾桶中的{folders}和{messages}？",
+    "quoted": "「{name}」",
+    "folder_count": "{count, plural, other {# 個信件匣}}",
+    "tree_changed": "資料夾內容已變更。請檢查後再試。",
+    "move_unknown": "無法確認是否已移動。請檢查垃圾桶。",
+    "delete_incomplete": "刪除未完成。請檢查剩餘的資料夾。",
+    "filters_off": "部分篩選規則可能仍停用。請檢查篩選器。",
+    "folder_restored": "已還原資料夾。請檢查哪些篩選規則仍停用。",
     "hide_folder": "從側邊欄隱藏",
     "change_shared_account_icon": "變更圖示或圖片…",
     "mark_all_confirm": "要將您個人帳號中的所有未讀郵件標示為已讀嗎？此動作無法復原。",
@@ -4570,8 +4631,7 @@
     "collapse_named": "收合對話串: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {顯示 # 封較早的郵件}}",
-    "return_to_list_follows_layout": "在您變更之前，此項會依版面配置而定：清單與郵件並排顯示時關閉，其他情況下開啟。"
+    "show_older": "{count, plural, other {顯示 # 封較早的郵件}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "在資料夾上方顯示帳號切換器。關閉後，以導覽列上的頭像切換帳號。"
@@ -5048,6 +5108,8 @@
       "save_failed": "儲存群組失敗",
       "created": "已建立群組",
       "updated": "群組已更新",
+      "deleted": "群組已刪除",
+      "exported": "群組已匯出",
       "members_label": "成員",
       "search_members": "搜尋要新增的聯絡人…",
       "no_members": "該群組中沒有成員",
@@ -5943,7 +6005,10 @@
     "updated": "{name} 更新了「{title}」",
     "cancelled": "{name} 取消了「{title}」",
     "untitled": "未命名活動",
-    "summary": "你參與的活動有變更：{count} 項"
+    "summary": "你參與的活動有變更：{count} 項",
+    "added": "{name} 新增了「{title}」",
+    "calendar_of": "行事曆：{owner}",
+    "shared_summary": "與你共用的行事曆有變更：{count} 項"
   },
   "calendar_month_select": {
     "selected_range": "已選取 {start} 至 {end}。",
@@ -5994,6 +6059,11 @@
     "read_failed": "無法讀取郵件。請再試一次。",
     "images_dropped": "{count, plural, other {有 # 張圖片無法載入，已略過。}}",
     "too_large_to_sync": "此範本超過伺服器為每個範本保存的 8 KB 上限，因此只會保留在此瀏覽器中。"
+  },
+  "color_picker": {
+    "hue": "色相",
+    "saturation": "飽和度",
+    "brightness": "明度"
   },
   "flag_colors": {
     "menu": "星號顏色",
@@ -6342,6 +6412,7 @@
     "suggestions_to": "搜尋寄給 {address} 的郵件",
     "suggestions_remove_recent": "從最近搜尋中移除",
     "has_words": "包含字詞",
+    "message_body": "郵件內文",
     "size": "大小",
     "date_within": "日期",
     "search_in": "搜尋範圍",
@@ -8331,6 +8402,22 @@
       "saved": "你的名稱已儲存。",
       "error": "無法儲存你的名稱。請再試一次。"
     },
+    "your_picture": {
+      "label": "你的大頭貼",
+      "description": "儲存至您的聯絡人卡片中。",
+      "change": "變更",
+      "remove": "移除",
+      "saved": "已儲存你的大頭貼。",
+      "removed": "已移除你的大頭貼。",
+      "save_error": "無法儲存你的大頭貼，請再試一次。",
+      "remove_error": "無法移除你的大頭貼，請再試一次。",
+      "not_writable": "沒有可寫入的個人通訊錄。",
+      "offline": "離線時無法使用。",
+      "load_failed": "無法載入聯絡人。",
+      "loading": "正在載入聯絡人…",
+      "change_aria": "變更圖片",
+      "remove_aria": "移除圖片"
+    },
     "addresses": {
       "description": "你可以用來寄信的地址,每個地址都有自己的名稱和簽名。",
       "title": "地址和簽名",
@@ -8365,12 +8452,15 @@
       "use_label": "簽名",
       "own": "自己的簽名",
       "same_as": "與 {address} 相同",
-      "shared_note": "使用 {address} 的簽名。請在那裡編輯。"
+      "shared_note": "使用 {address} 的簽名。請在那裡編輯。",
+      "embed_images_label": "在寄出的郵件中嵌入圖片",
+      "embed_images_hint": "簽名中的 https 圖片會被下載並附加到從網頁郵件寄出的每封郵件中，即使收件人封鎖了外部內容也能顯示。"
     },
     "search": {
       "addresses": "身分 別名 寄件者 寄件者地址 寄件地址 identity alias sender",
       "signatures": "簽名 郵件簽名 頁尾 身分 寄件者 寄件地址 signature",
-      "your_name": "顯示名稱 全名 寄件者名稱 display name"
+      "your_name": "顯示名稱 全名 寄件者名稱 display name",
+      "your_picture": "大頭貼 頭像 照片 圖片 個人照片 avatar photo"
     }
   },
   "desktop_sign_in": {
@@ -10066,6 +10156,8 @@
       "availability_description": "使用者是否取得此{kind, select, theme {主題} other {外掛程式}}，以及能否將其關閉。",
       "for_users": "供使用者使用",
       "plugin_off": "此外掛程式已對所有人關閉。請先在此頁面頂端將其開啟。",
+      "held_back": "已暫停提供",
+      "held_back_description": "目前沒有使用者能使用它：此外掛程式會連線至外部服務，而所有第三方流量都已關閉（使用者 > 安全）。",
       "theme_always_on": "對所有人一律開啟",
       "theme_always_on_description": "使用者無法停用它。開啟此項也會啟用該主題。",
       "source": "來源",
@@ -11359,7 +11451,7 @@
         "builtin_connector_in_mode": "連接器查詢的功能端點會回應 404。",
         "builtin_favicons_used_by": "郵件旁的寄件者圖示，由 {path} 取得。",
         "builtin_sender_icons_off": "使用者可以在 設定 > 郵件清單 中關閉寄件者圖示。",
-        "builtin_favicons_in_mode": "頭像顯示縮寫；{path} 會在發出任何請求之前回應 403。",
+        "builtin_favicons_in_mode": "關閉，除非 {variable} 指向其他主機。",
         "builtin_bimi_host": "'<'寄件者網域'>'（BIMI）",
         "builtin_bimi_used_by": "通過 DMARC 驗證的郵件的品牌標誌（BIMI），由 {path} 查詢：先查詢寄件者網域的 TXT 記錄，再取得其中指定的標誌、標章憑證和 CRL。",
         "builtin_bimi_in_mode": "頭像不顯示品牌標誌；{path} 會在進行任何查詢之前回應 403。",
@@ -11387,6 +11479,7 @@
         "kind_sidebar_app": "側邊欄應用程式",
         "kind_wopi": "文件編輯器（WOPI）",
         "kind_libretranslate": "翻譯（LibreTranslate）",
+        "kind_sender_icons": "寄件者圖示",
         "kind_error_reporting": "錯誤回報",
         "kind_tracing": "追蹤（OTLP）",
         "kind_branding": "品牌圖片",

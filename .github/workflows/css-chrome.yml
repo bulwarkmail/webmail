@@ -19,6 +19,9 @@ on:
       - lib/email-dark-mode.ts
       - lib/email-data-uri-guard.ts
       - lib/email-external-resources.ts
+      - lib/email-frame-document.ts
+      - lib/email-frame-links.ts
+      - lib/email-full-bleed.ts
       - lib/email-links.ts
       - lib/email-policy-css.ts
       - lib/email-sanitization.ts

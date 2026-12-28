@@ -151,6 +151,8 @@ export interface FilterMetadata {
    * such a script back without these fields; anything else they leave alone.
    */
   version: 1 | 2;
+  /** True once duplicates from 1.26.1 have been checked. All remaining external rules belong to the user. */
+  externalRulesChecked?: boolean;
   rules: FilterRule[];
   vacation?: VacationSieveConfig;
   /** See VacationAudience; absent when everyone gets the auto-reply. */

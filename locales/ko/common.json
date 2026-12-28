@@ -1269,6 +1269,7 @@
     "received_claim": "보낸 사람이 지정한 보안 등급: {name}"
   },
   "email_composer": {
+    "signed_text_only": "답장에는 서명된 텍스트만 인용됩니다.",
     "minimize": "최소화",
     "maximize": "전체 화면",
     "restore": "복원",
@@ -1369,6 +1370,8 @@
     },
     "upload_cancel": "업로드 취소",
     "upload_failed": "{filename} 파일 업로드에 실패했어요",
+    "signature_images_offline_signed": "오프라인에서 서명하거나 암호화한 메시지의 서명 이미지는 링크로 남아요.",
+    "signature_images_not_embedded": "{count, plural, other {서명 이미지 #개를 포함하지 못해 링크로 보냈습니다}}",
     "attachment_too_large": "\"{name}\"이(가) 서버 허용 크기보다 커요(파일당 {max})",
     "attachments_total_too_large": "첨부 파일이 서버의 메시지당 한도({max})를 넘어요",
     "drop_files": "첨부할 파일을 여기에 놓아주세요",
@@ -1553,7 +1556,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "업로드가 너무 많습니다. {minutes, plural, other {#분}} 후에 다시 시도하세요.",
-    "retry_later": "업로드가 너무 많습니다. 나중에 다시 시도하세요."
+    "retry_later": "업로드가 너무 많습니다. 나중에 다시 시도하세요.",
+    "server_busy": "메일 서버가 사용 중입니다. 잠시 후 다시 시도하세요."
   },
   "attachment_rename": {
     "rename": "이름 바꾸기",
@@ -1864,6 +1868,12 @@
       "admin_enforced": "관리자가 지정함",
       "show_all": "테마 {count}개 모두 표시",
       "show_fewer": "간략히 보기",
+      "more": "더 많은 테마",
+      "more_browse": "테마 둘러보기",
+      "more_open": "마켓플레이스 열기",
+      "more_ask": "관리자에게 테마 추가를 요청해 주세요",
+      "moved": "{name} 테마는 이제 추가 기능 디렉터리에 있습니다. 관리자가 추가하면 다시 적용됩니다.",
+      "moved_admin": "{name} 테마는 이제 추가 기능 디렉터리에 있습니다. 설치하면 다시 적용됩니다.",
       "changes": "{parts}도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다.",
       "part": {
         "tabs": "탭",
@@ -1874,7 +1884,36 @@
         "writing": "작성",
         "keys": "단축키"
       },
-      "changes_much": "창, 메시지 목록, 단축키 구성도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다."
+      "changes_much": "창, 메시지 목록, 단축키 구성도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다.",
+      "custom_tokens": {
+        "title": "색상 사용자 지정",
+        "description": "활성 테마의 개별 색상 토큰을 재정의합니다.",
+        "reset_all": "모두 재설정",
+        "reset_one": "색상 재설정",
+        "reset_variant": "{mode} 색상 재설정",
+        "groups": {
+          "accent": "강조",
+          "surfaces": "표면",
+          "text": "텍스트",
+          "status": "테두리 및 상태"
+        },
+        "tokens": {
+          "primary": "기본 강조",
+          "selection": "선택 항목",
+          "unread": "읽지 않음 표시",
+          "background": "배경",
+          "sidebar": "사이드바",
+          "card": "카드 및 메뉴",
+          "foreground": "기본 텍스트",
+          "muted_foreground": "보조 텍스트",
+          "border": "테두리",
+          "input": "입력 필드 테두리",
+          "destructive": "오류",
+          "success": "성공",
+          "warning": "경고",
+          "info": "정보"
+        }
+      }
     },
     "tab_groups": {
       "apps": "앱",
@@ -2331,6 +2370,16 @@
         "delay_5s": "5초 후",
         "never": "표시하지 않음"
       },
+      "return_to_list_after_action": {
+        "label": "삭제, 보관, 이동 또는 읽지 않음으로 표시 후 목록으로 돌아가기"
+      },
+      "after_action": {
+        "label": "삭제, 보관, 이동 또는 읽지 않음으로 표시 후",
+        "automatic": "자동",
+        "automatic_description": "목록이 계속 표시되면 다음 메시지를 열고, 그렇지 않으면 목록으로 돌아갑니다.",
+        "list": "목록으로 돌아가기",
+        "next": "다음 메시지 열기"
+      },
       "delete_action": {
         "label": "삭제 동작",
         "description": "메일을 삭제할 때의 동작을 선택해 주세요",
@@ -2620,10 +2669,6 @@
         "description": "목록에서 메시지를 두 번 클릭했을 때의 동작이에요.",
         "reading_pane": "읽기 창에서 열기",
         "new_window": "새 창에서 열기"
-      },
-      "return_to_list_after_action": {
-        "label": "삭제, 보관, 이동 또는 읽지 않음으로 표시 후 목록으로 돌아가기",
-        "description": "열려 있는 메시지를 삭제하거나 보관하거나 이동하거나 스팸으로 신고하거나 읽지 않음으로 표시한 후 다음 메시지를 열지 않고 메시지 목록으로 돌아갑니다."
       },
       "swipe_right_action": {
         "label": "오른쪽으로 스와이프 동작 (모바일)",
@@ -3095,7 +3140,6 @@
       "error_create": "폴더를 만들지 못했어요",
       "error_rename": "폴더 이름을 바꾸지 못했어요",
       "error_delete": "폴더를 삭제하지 못했어요",
-      "error_delete_has_children": "안에 하위 폴더가 있어서 삭제할 수 없어요. 먼저 이동하거나 삭제해 주세요.",
       "error_delete_has_email": "안에 메일이 있어서 삭제할 수 없어요. 메일을 이동하거나 삭제해 주세요.",
       "error_role": "폴더 역할을 업데이트하지 못했어요",
       "hide_unsubscribed": {
@@ -3292,6 +3336,7 @@
       "title": "이메일 필터",
       "description": "새로 온 메일을 자동으로 분류하고 라벨을 붙이는 규칙을 만들어 보세요",
       "add_rule": "규칙 추가",
+      "account_hint": "규칙은 선택한 계정으로 들어오는 메일에만 적용돼요.",
       "no_rules": "필터 규칙이 없어요",
       "vacation_active": "부재중 자동 응답이 켜져 있어요",
       "vacation_active_description": "받는 메일에 대해 자동으로 답장을 보내고 있어요",
@@ -3407,6 +3452,7 @@
         "validate": "검증",
         "cancel": "취소",
         "save": "저장",
+        "reply_off": "이 스크립트가 켜져 있는 동안에는 자동 응답이 전송되지 않아요.",
         "overwrite_title": "시각적 규칙을 바꿀까요?",
         "overwrite_message": "이 스크립트에는 시각적 편집기에서 만든 규칙이 더 이상 없어요. 저장하면 그 규칙이 바뀌며 되돌릴 수 없어요.",
         "show_current": "현재 스크립트 보기",
@@ -3417,6 +3463,11 @@
       "script_rule": "스크립트로 작성됨",
       "made_elsewhere": "다른 앱에서 만듦",
       "show_script": "스크립트 보기",
+      "scripts_off": "활성화된 필터 스크립트가 없어요",
+      "scripts_off_where": "설정 > 필터에서 스크립트를 선택하세요.",
+      "scripts_off_pick": "필터 스크립트 선택",
+      "switch_on": "켜기",
+      "reset_reply_off": "자동 응답도 꺼져요.",
       "script_mode_title": "필터가 스크립트로 되어 있어요",
       "managed_by_tooltip": "{source}에서 관리됩니다. 해당 앱에서 편집하거나 원시 Sieve 편집기를 사용하세요.",
       "server_rules": "서버 규칙",
@@ -4438,7 +4489,6 @@
     "toast_error_empty_all_partial": "휴지통을 비웠지만 일부 계정에서 실패했습니다",
     "toast_error_empty_all": "휴지통을 비우지 못했습니다",
     "delete_confirm_title": "폴더 삭제",
-    "delete_confirm_message": "폴더 \"{name}\"을(를) 영구적으로 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
     "prompt_new_folder": "새 폴더의 이름을 입력하세요.",
     "toast_marked_read_count": "{count, plural, one {메시지 1개} other {메시지 #개}}을(를) 읽음으로 표시했습니다",
     "toast_already_read": "읽지 않은 메시지가 없습니다",
@@ -4451,9 +4501,20 @@
     "toast_error_create": "폴더를 생성하지 못했습니다",
     "toast_error_rename": "폴더 이름을 변경하지 못했습니다",
     "toast_error_delete": "폴더를 삭제하지 못했습니다",
-    "toast_error_delete_has_children": "폴더에 하위 폴더가 있습니다. 먼저 제거하세요.",
-    "delete_with_contents_message": "\"{name}\" 폴더에 아직 {count}개의 메시지가 있습니다. 폴더와 모든 메시지를 삭제할까요? 이 작업은 취소할 수 없습니다.",
-    "delete_with_contents_confirm": "폴더와 메시지 삭제",
+    "trash_tree": "‘{name}’({contents})을 휴지통으로 옮길까요?",
+    "delete_tree_forever": "‘{name}’({contents})을 영구 삭제할까요?",
+    "trash_tree_rules": "‘{name}’({contents})을 휴지통으로 옮기고 필터 규칙 {rules}을 끌까요?",
+    "disable_rules": "필터 규칙 {rules}을 끕니다.",
+    "readonly_rules": "필터 규칙 {rules}은 계속 적용됩니다.",
+    "filters_unavailable": "여기서는 필터를 확인할 수 없습니다.",
+    "empty_tree": "휴지통을 영구적으로 비울까요? ({folders}, {messages})",
+    "quoted": "‘{name}’",
+    "folder_count": "{count, plural, other {폴더 #개}}",
+    "tree_changed": "폴더 내용이 변경되었습니다. 확인 후 다시 시도하세요.",
+    "move_unknown": "이동을 확인하지 못했습니다. 휴지통을 확인하세요.",
+    "delete_incomplete": "삭제를 완료하지 못했습니다. 남은 폴더를 확인하세요.",
+    "filters_off": "일부 필터가 꺼져 있을 수 있습니다. 필터를 확인하세요.",
+    "folder_restored": "폴더를 복원했습니다. 아직 꺼져 있는 필터 규칙을 확인하세요.",
     "placeholder_folder_name": "폴더 이름",
     "create": "만들기",
     "rename_confirm": "이름 바꾸기",
@@ -4569,8 +4630,7 @@
     "collapse_named": "대화 접기: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {이전 메시지 #개 보기}}",
-    "return_to_list_follows_layout": "변경하기 전까지는 레이아웃을 따릅니다. 목록과 메시지가 나란히 있으면 꺼지고, 그 밖에는 켜집니다."
+    "show_older": "{count, plural, other {이전 메시지 #개 보기}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "폴더 위에 계정 전환기를 표시합니다. 끄면 내비게이션 바의 아바타로 계정을 전환합니다."
@@ -5045,6 +5105,8 @@
       "save_failed": "그룹을 저장하지 못했어요",
       "created": "그룹이 만들어졌어요",
       "updated": "그룹이 업데이트되었어요",
+      "deleted": "그룹이 삭제되었어요",
+      "exported": "그룹을 내보냈어요",
       "members_label": "멤버",
       "search_members": "추가할 연락처 검색...",
       "no_members": "이 그룹에는 멤버가 없어요",
@@ -5984,6 +6046,7 @@
     "suggestions_to": "{address}에게 보낸 메일 검색",
     "suggestions_remove_recent": "최근 검색에서 삭제",
     "has_words": "포함하는 단어",
+    "message_body": "메시지 본문",
     "size": "크기",
     "date_within": "날짜",
     "search_in": "검색 위치",
@@ -6535,7 +6598,10 @@
     "updated": "{name}님이 \"{title}\"을(를) 업데이트했습니다",
     "cancelled": "{name}님이 \"{title}\"을(를) 취소했습니다",
     "untitled": "제목 없는 일정",
-    "summary": "참여 중인 일정의 변경 사항: {count}개"
+    "summary": "참여 중인 일정의 변경 사항: {count}개",
+    "added": "{name}님이 \"{title}\"을(를) 추가했습니다",
+    "calendar_of": "캘린더: {owner}",
+    "shared_summary": "공유받은 캘린더의 변경 사항: {count}개"
   },
   "calendar_month_select": {
     "selected_range": "{start}부터 {end}까지 선택됨.",
@@ -6586,6 +6652,11 @@
     "read_failed": "메시지를 읽지 못했어요. 다시 시도하세요.",
     "images_dropped": "{count, plural, other {이미지 #개를 불러오지 못해 제외했어요.}}",
     "too_large_to_sync": "이 템플릿은 서버가 템플릿마다 저장하는 8 KB보다 커서 이 브라우저에만 남아요."
+  },
+  "color_picker": {
+    "hue": "색상",
+    "saturation": "채도",
+    "brightness": "명도"
   },
   "flag_colors": {
     "menu": "별표 색상",
@@ -8330,6 +8401,22 @@
       "saved": "이름을 저장했습니다.",
       "error": "이름을 저장하지 못했습니다. 다시 시도하세요."
     },
+    "your_picture": {
+      "label": "내 사진",
+      "description": "내 연락처 카드에 저장됩니다.",
+      "change": "변경",
+      "remove": "제거",
+      "saved": "사진이 저장되었습니다.",
+      "removed": "사진이 제거되었습니다.",
+      "save_error": "사진을 저장할 수 없습니다. 다시 시도해 주세요.",
+      "remove_error": "사진을 제거할 수 없습니다. 다시 시도해 주세요.",
+      "not_writable": "쓰기 가능한 개인 주소록이 없습니다.",
+      "offline": "오프라인에서는 사용할 수 없습니다.",
+      "load_failed": "연락처를 불러올 수 없습니다.",
+      "loading": "연락처를 불러오는 중…",
+      "change_aria": "사진 변경",
+      "remove_aria": "사진 삭제"
+    },
     "addresses": {
       "description": "보낼 때 쓸 수 있는 주소입니다. 주소마다 이름과 서명이 따로 있습니다.",
       "title": "주소 및 서명",
@@ -8364,12 +8451,15 @@
       "use_label": "서명",
       "own": "이 주소의 서명",
       "same_as": "{address}와 같음",
-      "shared_note": "{address}의 서명을 써요. 수정은 그 주소에서 하세요."
+      "shared_note": "{address}의 서명을 써요. 수정은 그 주소에서 하세요.",
+      "embed_images_label": "보낸 메시지에 이미지 포함",
+      "embed_images_hint": "서명의 https 이미지를 내려받아 웹메일에서 보내는 모든 메시지에 첨부하므로, 받는 사람이 외부 콘텐츠를 차단해도 표시됩니다."
     },
     "search": {
       "addresses": "ID 아이덴티티 별칭 보낸 사람 보낸 사람 주소 발신 주소 identity alias sender",
       "signatures": "서명 이메일 서명 바닥글 아이덴티티 보낸 사람 발신 주소 signature",
-      "your_name": "표시 이름 전체 이름 보낸 사람 이름 display name"
+      "your_name": "표시 이름 전체 이름 보낸 사람 이름 display name",
+      "your_picture": "아바타 사진 이미지 프로필 사진 avatar photo"
     }
   },
   "desktop_sign_in": {
@@ -10065,6 +10155,8 @@
       "availability_description": "사용자가 이 {kind, select, theme {테마} other {플러그인}}을(를) 받을지, 그리고 끌 수 있는지를 정합니다.",
       "for_users": "사용자용",
       "plugin_off": "이 플러그인은 모든 사람에게 꺼져 있습니다. 먼저 이 페이지 맨 위에서 켜세요.",
+      "held_back": "보류됨",
+      "held_back_description": "지금은 아무도 사용할 수 없습니다. 이 플러그인은 외부 서비스에 연결하는데 타사 트래픽이 모두 꺼져 있습니다(사용자 > 보안).",
       "theme_always_on": "모든 사람에게 항상 켜짐",
       "theme_always_on_description": "사용자가 비활성화할 수 없습니다. 이 옵션을 켜면 테마도 활성화됩니다.",
       "source": "출처",
@@ -11358,7 +11450,7 @@
         "builtin_connector_in_mode": "커넥터가 조회하는 기능 엔드포인트가 404로 응답합니다.",
         "builtin_favicons_used_by": "메시지 옆의 발신자 아이콘으로, {path}이(가) 가져옵니다.",
         "builtin_sender_icons_off": "사용자는 설정 > 메시지 목록에서 발신자 아이콘을 끌 수 있습니다.",
-        "builtin_favicons_in_mode": "아바타에는 이니셜이 표시되며, {path}은(는) 요청하기 전에 403으로 응답합니다.",
+        "builtin_favicons_in_mode": "{variable}이(가) 다른 호스트를 가리키지 않는 한 꺼져 있습니다.",
         "builtin_bimi_host": "'<'발신자 도메인'>'(BIMI)",
         "builtin_bimi_used_by": "DMARC를 통과한 메시지의 브랜드 로고(BIMI)로, {path}이(가) 조회합니다. 발신자 도메인의 TXT 레코드를 확인한 뒤, 거기에 지정된 로고, 마크 인증서, CRL을 가져옵니다.",
         "builtin_bimi_in_mode": "아바타에 브랜드 로고가 표시되지 않으며, {path}은(는) 조회하기 전에 403으로 응답합니다.",
@@ -11386,6 +11478,7 @@
         "kind_sidebar_app": "사이드바 앱",
         "kind_wopi": "문서 편집기(WOPI)",
         "kind_libretranslate": "번역(LibreTranslate)",
+        "kind_sender_icons": "보낸 사람 아이콘",
         "kind_error_reporting": "오류 보고",
         "kind_tracing": "추적(OTLP)",
         "kind_branding": "브랜딩 이미지",
