@@ -1147,6 +1147,10 @@ function ComposerSession({
   // The formatting toolbar is folded away behind Formatting, with a small bar
   // over selected text instead; opened, it stays open on this device.
   const [showFormatting, setFormattingBar] = usePersistedState(FORMATTING_BAR_KEY, false, formattingBarFormat);
+  const composerSendFooter = useSettingsStore((s) => s.composerSendFooter);
+  // With composerSendFooter on, the formatting toolbar starts open inside the
+  // editor frame without writing to the user's own persisted toggle.
+  const [footerFormattingOpen, setFooterFormattingOpen] = useState(true);
   // Inside Mountain View's compose window the composer draws Gmail's chrome:
   // the window's title bar, and a bottom bar led by Send with the formatting
   // bar folded away behind "Aa" until asked for.
@@ -1160,6 +1164,12 @@ function ComposerSession({
   const [maximized, setMaximized] = useState(false);
   const canMaximize = !ownWindow && !mvWindow;
   const dockCompact = docked && !maximized;
+  const sendInFooter = composerSendFooter && !mvWindow && !dockCompact;
+  const formattingVisible = sendInFooter ? footerFormattingOpen : showFormatting;
+  const setFormattingVisible = (next: boolean) => {
+    if (sendInFooter) setFooterFormattingOpen(next);
+    else setFormattingBar(next);
+  };
   // Reply and Reply all switched in place from a docked reply's kind menu:
   // only the recipients differ, and the text stays (inline-reply).
   const [replyKindSwitched, setReplyKindSwitched] = useState<'reply' | 'replyAll' | null>(null);
@@ -4771,7 +4781,7 @@ function ComposerSession({
             <ProofreadingStatus proofreading={proofreading} plainTextMode={plainTextMode} />
             <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
             {/* Plugins' formatting buttons, while the toolbar is folded away: at the row's end, next to Formatting. */}
-            {!plainTextMode && !mvWindow && !showFormatting && (
+            {!plainTextMode && !mvWindow && !formattingVisible && (
               <ComposerPluginFormatButtons surface="composer-format-actions" context={composerActionContext} />
             )}
           </div>
@@ -4784,12 +4794,12 @@ function ComposerSession({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setFormattingBar(!showFormatting)}
-                className={cn("h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5", showFormatting && "bg-accent text-accent-foreground")}
+                onClick={() => setFormattingVisible(!formattingVisible)}
+                className={cn("h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5", formattingVisible && "bg-accent text-accent-foreground")}
                 data-formatting-toggle=""
                 title={t('formatting')}
                 aria-label={t('formatting')}
-                aria-pressed={showFormatting}
+                aria-pressed={formattingVisible}
               >
                 <Type className="w-4 h-4" aria-hidden="true" />
                 <span className={cn(barLabelClasses(dockCompact, barLabelsFit).label, "text-sm")} aria-hidden="true">{t('formatting')}</span>
@@ -4909,12 +4919,13 @@ function ComposerSession({
 
           <ComposerTitle title={composerTitle} saveStatus={saveStatus} phoneLayout={phoneLayout} savedOnDevice={savedOnDevice} />
         </div>
+        {sendInFooter && composerBar}
         <ComposerHeaderPluginActions composerId={pluginComposerId} />
         {rightPanelToggle}
-        {offlineLabel}
+        {!sendInFooter && offlineLabel}
         {!rightPanelOpen && windowTools}
         {discardControl}
-        {sendControl}
+        {!sendInFooter && sendControl}
         {!rightPanelOpen && !closeBesideControls && composerCloseButton}
         </div>
         {panelHead('right', 'ps-1.5 pe-4', windowButtons, 'gap-3')}
@@ -4953,7 +4964,7 @@ function ComposerSession({
         ref={composerMainRef}
         className={cn("flex-1 min-h-0 flex flex-col", !pinFields && "overflow-y-auto")}
       >
-      <div ref={composerFieldsRef} className={cn("shrink-0 space-y-0 border-b", dockCompact && "@container/dock-fields")}>
+      <div ref={composerFieldsRef} data-composer-fields="" className={cn("shrink-0 space-y-0 border-b", dockCompact && "@container/dock-fields")}>
           {/* From field */}
           <div className={cn("flex items-center gap-2 px-4 py-2.5 border-b border-border/50", dockCompact && "py-1", dockCompact && !dockFromShown && "hidden")} data-composer-from="">
             <span className="text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap">{t('from')}:</span>
@@ -5318,7 +5329,7 @@ function ComposerSession({
           )}
           <ComposerMailTips accountId={composingAccountId} senderEmail={currentIdentity?.email}
             to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} onFixAddress={fixRecipientAddress} />
-          {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
+          {!mvWindow && <>{!sendInFooter && composerBar}{pluginRow}{offlineNotice}</>}
       </div>
 
       {/* The writing area: text, signature and quote read as one page, with the focus shown on it (app/accessibility.css). */}
@@ -5380,9 +5391,9 @@ function ComposerSession({
               placeholder={t('body_placeholder')}
               ariaLabel={t('body_label')}
               defaultTextStyle={composeStyle}
-              toolbarPlacement={mvWindow ? (mvShowFormatting ? 'bottom' : 'hidden') : showFormatting ? 'top' : 'hidden'}
+              toolbarPlacement={mvWindow ? (mvShowFormatting ? 'bottom' : 'hidden') : formattingVisible ? 'top' : 'hidden'}
               selectionToolbar={!mvWindow}
-              onShowToolbar={mvWindow ? () => setMvShowFormatting(true) : () => setFormattingBar(true)}
+              onShowToolbar={mvWindow ? () => setMvShowFormatting(true) : () => setFormattingVisible(true)}
               onEditorReady={handleEditorReady}
               mentionCandidates={recipientMentionsEnabled ? mentionCandidates : undefined}
               findMentionContacts={recipientMentionsEnabled && mentionAddsRecipientTo !== 'off' ? findMentionContacts : undefined}
@@ -5424,6 +5435,14 @@ function ComposerSession({
 
         {uploadWait}
         {attachmentActions.list}
+
+        {/* Bottom footer bar for Send when composerSendFooter is active. */}
+        {sendInFooter && (
+          <div data-composer-footer="" data-toast-avoid="bottom" className="flex items-center gap-2 border-t border-border bg-background px-4 py-2 shrink-0">
+            {sendControl}
+            {offlineLabel}
+          </div>
+        )}
 
         {/* Mountain View's window keeps its bar at the bottom, led by Send. */}
         {mvWindow && <>{pluginRow}{offlineNotice}{composerBar}</>}

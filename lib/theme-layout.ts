@@ -21,6 +21,7 @@ const LAYOUT_CHECKS = {
   desktopClicks: isBoolean,
   hoverActions: (value: unknown) => Array.isArray(value) && isHoverEntryList(value),
   listHeader: isBoolean,
+  listHeaderActions: isBoolean,
   quickFilter: isBoolean,
   showPreview: isBoolean,
   dateFormat: oneOf('smart', 'relative', 'full'),
@@ -36,6 +37,8 @@ const LAYOUT_CHECKS = {
   folderHeader: isBoolean,
   folderModes: isFolderModes,
   railFolded: isBoolean,
+  railSettingsWithApps: isBoolean,
+  iconStyle: oneOf('outline', 'filled'),
   showFolderTotalCount: isBoolean,
   sidebarAccountSwitcher: isBoolean,
   showTasksApp: isBoolean,
@@ -47,7 +50,10 @@ const LAYOUT_CHECKS = {
   messageMenuIcons: isBoolean,
   selectionSummary: isBoolean,
   quickReplyEnabled: isBoolean,
+  replyUnderMessage: isBoolean,
   composeInWindow: isBoolean,
+  composeFullArea: isBoolean,
+  composerSendFooter: isBoolean,
   keySet: oneOf('bulwark', 'thunderbird'),
 } satisfies Partial<Record<keyof SettingsState, (value: unknown) => boolean>>;
 
@@ -94,11 +100,11 @@ export function readThemeLayout(value: unknown): { layout: ThemeLayout | undefin
 /** What a theme changes besides colours, in the words of its card (settings.themes.part). */
 const PARTS = {
   tabs: ['proInterface', 'hideSingleTab'],
-  layout: ['mailLayout', 'topBar', 'statusBar', 'folderHeader', 'folderModes', 'railFolded', 'listHeader', 'quickFilter', 'toolbarPosition', 'showToolbarLabels', 'attachmentsBelow', 'emptyPane', 'paneSizes', 'sidebarAccountSwitcher', 'showTasksApp', 'showFolderTotalCount', 'messageMenuIcons', 'selectionSummary'],
+  layout: ['mailLayout', 'topBar', 'statusBar', 'folderHeader', 'folderModes', 'railFolded', 'railSettingsWithApps', 'iconStyle', 'listHeader', 'listHeaderActions', 'quickFilter', 'toolbarPosition', 'showToolbarLabels', 'attachmentsBelow', 'emptyPane', 'paneSizes', 'sidebarAccountSwitcher', 'showTasksApp', 'showFolderTotalCount', 'messageMenuIcons', 'selectionSummary'],
   list: ['listColumns', 'tableColumns', 'cardLines', 'showPreview', 'dateFormat', 'hoverActions', 'groupListByDate', 'disableThreading', 'messageListOrder', 'messageListOrderScope', 'desktopClicks'],
   spacing: ['density'],
   reading: ['showConversationInReader', 'markAsReadDelay', 'quickReplyEnabled'],
-  writing: ['composeInWindow'],
+  writing: ['composeInWindow', 'composeFullArea', 'composerSendFooter', 'replyUnderMessage'],
   keys: ['keySet'],
 } satisfies Record<string, LayoutSettingKey[]>;
 

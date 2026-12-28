@@ -1045,6 +1045,7 @@ function SidebarImpl({
               onClick={isFolderDrawer ? closeRailPeek : toggleSidebarCollapsed}
               className={cn("hidden desk:flex h-8 w-8 flex-shrink-0", SIDEBAR_HEAD_BUTTON)}
               data-testid="sidebar-collapse"
+              data-sidebar-fold=""
               title={isCollapsed ? t("expand_tooltip") : t("collapse_tooltip")}
             >
               {/* The arrows point the way the column goes; the app's global RTL mirror turns them in RTL. */}
