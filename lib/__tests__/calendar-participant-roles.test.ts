@@ -138,6 +138,18 @@ describe('invitations', () => {
     expect(getInvitationMethod(parsed({ participationStatus: 'needs-action' }))).toBe('request');
   });
 
+  // Legacy Proxy reads ORGANIZER into a participant with roles.owner, and sends no organizerCalendarAddress.
+  it('keeps the organizer of an invitation read by Legacy Proxy', () => {
+    const boss = person('boss@ext.test', { roles: { owner: true } });
+    const parsed = normalizeCalendarEventLike(event({ boss, me: person('me@example.org', { roles: { attendee: true }, participationStatus: 'needs-action' }) }), true);
+    expect(getInvitationMethod(parsed)).toBe('request');
+    expect(isOrganizer(parsed, ['boss@ext.test'])).toBe(true);
+    expect(attendeeOf({ id: 'me', participant: parsed.participants!.me }, parsed).isOrganizer).toBe(false);
+    const written: Record<string, unknown> = { participants: parsed.participants };
+    writeParticipantRoles(written);
+    expect((written.participants as Record<string, Fields>).boss).toMatchObject({ roles: { owner: true } });
+  });
+
   it('counts the attendees', () => {
     expect(formatEventSummary(normalizeCalendarEventLike(NEW, true)).attendeeCount).toBe(formatEventSummary(OLD).attendeeCount);
     expect(formatEventSummary(normalizeCalendarEventLike(NEW, true)).attendeeCount).toBe(3);
