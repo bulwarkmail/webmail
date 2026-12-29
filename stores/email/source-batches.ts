@@ -75,9 +75,10 @@ export function isOneOfRows(email: SourceStamped | null | undefined, rowKeys: Se
  */
 export function groupBySource<T extends SourceStamped>(messages: T[], state?: EmailStore): SourceBatch<T>[] {
   const groups = new Map<string, SourceBatch<T>>();
-  const sourceOf = state && listRowSource(state);
+  let sourceOf: ReturnType<typeof listRowSource> | undefined;
   for (const message of messages) {
-    const source = sourceOf?.(message);
+    // Only for rows without stamps: the others say where they are from.
+    const source = state && !message.sourceAccountId ? (sourceOf ??= listRowSource(state))(message) : undefined;
     const accountId = message.sourceAccountId || source?.account;
     const clientAccountId = message.sourceAccountId ? message.sourceClientAccountId : source?.login;
     const key = sourceKey({ sourceClientAccountId: clientAccountId, sourceAccountId: accountId });
