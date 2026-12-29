@@ -214,6 +214,17 @@ describe('a message on its way when another folder is opened', () => {
     expect(open()).toBe('own m3');
   });
 
+  it('stays closed when the scheduled messages of another account are opened', async () => {
+    Object.assign(client, { hasScheduledMailbox: () => true });
+    await show();
+    await act(async () => { useEmailStore.getState().setScheduledView(true); });
+    await click('m1');
+    await act(async () => { useEmailStore.getState().setScheduledView(true, 'team'); });
+    await arrive();
+    expect(useEmailStore.getState().scheduledAccountScope).toBe('team');
+    expect(open()).toBeNull();
+  });
+
   it('leaves the reader when its folder is gone, with nothing left loading', async () => {
     await show();
     await click('m1');
@@ -258,6 +269,18 @@ describe('a message on its way while its folder stays open', () => {
     await click('m1');
     await act(async () => { useEmailStore.setState({ selectedMailbox: 'b' }); });
     await arrive();
+    expect(open()).toBe('own m1');
+  });
+
+  it('opens in a folder of another login when the folders of the active one are read meanwhile', async () => {
+    client.getAllMailboxesWithState.mockResolvedValue({ mailboxes: folders, states: {} });
+    useAuthStore.setState({ getClientForAccount: (() => client) as never });
+    useEmailStore.setState({ viewingAccountId: 'other', accountMailboxes: { other: [mailbox('work', '')] }, selectedMailbox: 'work' });
+    await show();
+    await click('m1');
+    await act(async () => { await useEmailStore.getInitialState().fetchMailboxes(client); });
+    await arrive();
+    expect(useEmailStore.getState().selectedMailbox).toBe('work');
     expect(open()).toBe('own m1');
   });
 

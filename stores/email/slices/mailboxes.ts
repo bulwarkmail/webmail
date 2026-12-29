@@ -308,6 +308,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           // doesn't exist in the fetched list (e.g. after an account switch)
           const currentSelectedMailbox = get().selectedMailbox;
           const selectionValid = currentSelectedMailbox === VIRTUAL_SCHEDULED_MAILBOX_ID
+            // Another login's folder is open: these are not the folders it is one of.
+            || !!get().viewingAccountId
             // Unified per-role views (All Inbox/Drafts/Junk/…) and cross-account views
             // (All unread/starred/all) use a virtual id not present in the fetched
             // list. A background refresh after a delete must not clobber it and jump

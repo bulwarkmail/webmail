@@ -224,9 +224,10 @@ export interface OpenFolder {
 export function captureOpenFolder(get: StoreGet): OpenFolder {
   const login = () => get().viewingAccountId ?? useAuthStore.getState().activeAccountId;
   const place = () => {
-    const { selectedMailbox, selectedKeyword, selectedKeywordAccountId } = get();
+    // Every account's Scheduled has the one folder id, and its own scope.
+    const { selectedMailbox, selectedKeyword, selectedKeywordAccountId, scheduledAccountScope } = get();
     // The folder behind a tag is not on screen, and changes without it.
-    return JSON.stringify(selectedKeyword ? [login(), selectedKeyword, selectedKeywordAccountId] : [login(), selectedMailbox]);
+    return JSON.stringify(selectedKeyword ? [login(), selectedKeyword, selectedKeywordAccountId] : [login(), selectedMailbox, scheduledAccountScope]);
   };
   const opened = place();
   const openedBy = login();
