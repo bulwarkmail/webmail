@@ -13,6 +13,7 @@ import { type useTranslations } from "next-intl";
 import { lazyComponent } from "@/lib/lazy-component";
 import { MailConversationSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import type { StoreGet } from "@/stores/email/types";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 // A phone's conversation only opens on request: it stays out of the first
 // script, and is warmed with the viewer once the first rows are on screen.
@@ -45,7 +46,7 @@ export interface PhoneConversationProps {
   handleMoveConversation: ((members: Email[], leave: () => void, reopen?: (() => void) | undefined) => void) | undefined;
   handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
   handleDownloadConversationAttachment: (blobId: string, name: string, type: string | undefined, source: EmailBlobContext) => Promise<boolean>;
-  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
+  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; answers?: ReplyAnswer; }) => Promise<void>;
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
   handleMarkAsSpam: (emailToMark?: Email | null) => Promise<void>;

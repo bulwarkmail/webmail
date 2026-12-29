@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import type { EmailWriteSource } from "@/stores/email/types";
+import type { AnsweredMessage } from "@/lib/outgoing/held-registry";
+import type { Email } from "@/lib/jmap/types";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import type { QuoteHeader } from "@/lib/plugin-types";
 import { draftWasDeleted, onDraftsDeleted } from "@/lib/compose/deleted-drafts";
@@ -42,8 +44,9 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
   // so that one is mounted once more with them.
   const [composerRemount, setComposerRemount] = useState(0);
   // A draft carried over from a Pro compose tab answers the message that tab was
-  // opened from, whatever is selected here. Holds for the session it arrived in.
-  const [handedOffSource, setHandedOffSource] = useState<{ session: number; emailId?: string; source?: EmailWriteSource } | null>(null);
+  // opened from, and an undone reply the one it answered before, whatever is
+  // selected here. Holds for the session it arrived in.
+  const [handedOffSource, setHandedOffSource] = useState<{ session: number; emailId?: string; source?: EmailWriteSource; email?: Email } | null>(null);
   const composerSessionRef = useRef(composerSessionId);
   composerSessionRef.current = composerSessionId;
   const composerRemountRef = useRef(composerRemount);
@@ -156,13 +159,15 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
   /**
    * A fresh session in `mode`, with the draft or the text to start from. No
    * text means none: a new message or a forward after a reply that started
-   * with text began with that text too.
+   * with text began with that text too. `answers`: the message it answers,
+   * when that need not be the open one.
    */
-  const openFreshComposer = useCallback((mode: ComposerMode, start: { draft?: ComposerDraftData; draftText?: string; attachOriginals?: boolean } = {}) => {
+  const openFreshComposer = useCallback((mode: ComposerMode, start: { draft?: ComposerDraftData; draftText?: string; attachOriginals?: boolean; answers?: AnsweredMessage } = {}) => {
     if (start.draft && !draftLoginIsHere(start.draft)) {
       keepRescuedDraft(start.draft);
       return;
     }
+    if (start.answers) setHandedOffSource({ session: composerSessionRef.current + 1, ...start.answers });
     startFreshComposerSession();
     if (start.draft) setPendingDraft(start.draft);
     setComposerDraftText(start.draftText ?? '');

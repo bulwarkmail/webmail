@@ -814,6 +814,19 @@ describe('a send held for undo', () => {
       }
     });
 
+    it('hands on the message a reply draft names itself', async () => {
+      sendAt = new Date(Date.now() + 30_000).toISOString();
+      rememberComposePayload('reply-2', { mode: 'compose', initialData: { subject: 'Re: Hi', mode: 'compose' } as never });
+      openAt('reply-2');
+      await until(() => expect(screen.getByTestId('composer').textContent).toBe('Re: Hi'), 4000);
+      let sending: Promise<unknown> = Promise.resolve();
+      act(() => { sending = (composer as unknown as Sending).onSend({ ...DATA, answers: { emailId: 'orig-2', keyword: '$answered', login: 'alice', accountId: 'team' } }); });
+      await untilDone(sending);
+      expect(heard.find(message => message.type === 'sent')?.notice).toMatchObject({
+        sourceEmailId: 'orig-2', keyword: '$answered', sourceEmailSource: { clientAccountId: 'alice', accountId: 'team' }, sourceLogin: 'alice',
+      });
+    });
+
     it('ends the countdown without announcing Sent when cancellation succeeded but Drafts did not answer', async () => {
       cancelUndoSend.mockRejectedValue(new SendCancelledCleanupError('restore', new Error('no answer')));
       await replyFromWindow(30);

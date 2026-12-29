@@ -1432,11 +1432,12 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // The message a composer session answers, pinned when the session starts.
   // Mountain View keeps its compose window open while other mail is read
   // (#1229), so the open message is no longer the one being replied to.
-  const composerSourceEmail = usePinnedPerSession(composerSessionId, selectedEmail);
+  const handedOffToSession = handedOffSource?.session === composerSessionId ? handedOffSource : null;
+  const openedOnEmail = usePinnedPerSession(composerSessionId, selectedEmail);
+  const composerSourceEmail = handedOffToSession ? handedOffToSession.email ?? null : openedOnEmail;
   // Its login and account, pinned too: the folder open at send time may hold
   // another account's message under the same id.
   const composerSource = usePinnedPerSession(composerSessionId, selectedEmail ? emailWriteSource(emailStore.getState, selectedEmail, client) : undefined);
-  const handedOffToSession = handedOffSource?.session === composerSessionId ? handedOffSource : null;
   const answeredEmailId = handedOffToSession ? handedOffToSession.emailId : composerSourceEmail?.id;
   const answeredEmailSource = handedOffToSession ? handedOffToSession.source : composerSource;
   const composeTabOf = (state: ComposerDraftData): ProComposeTabData => ({
@@ -1610,8 +1611,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         mode: state.mode,
         replyTo: state.replyTo,
         initialData: state,
-        sourceEmailId: composerSourceEmail?.id,
-        sourceEmailSource: composerSource,
+        sourceEmailId: answeredEmailId ?? null,
+        sourceEmailSource: answeredEmailSource ?? null,
         composeFromAccountEmail,
       }),
     };

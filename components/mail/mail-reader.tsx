@@ -24,6 +24,7 @@ import { loginClientOf } from "@/lib/login-client";
 import { quickReplyDraftPlace } from "@/lib/outgoing/quick-reply-envelope";
 import type { StoreGet } from "@/stores/email/types";
 import { emailKeyFor } from "@/lib/thread-utils";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 // The viewer (5k+ lines, postal-mime/dompurify) is not needed to paint the
 // mail list, and only ever renders after client-side auth resolves: it stays
@@ -105,7 +106,7 @@ export interface MailReaderProps {
   handleMoveConversation: ((members: Email[], leave: () => void, reopen?: (() => void) | undefined) => void) | undefined;
   handleDownloadAttachment: (blobId: string, name: string, type?: string | undefined, forceDownload?: boolean | undefined, source?: EmailBlobContext | undefined, place?: DocumentPlaceEntry["options"]) => Promise<boolean>;
   handleEditAsNew: (email: Email) => Promise<void>;
-  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
+  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; answers?: ReplyAnswer; }) => Promise<void>;
   handleEmailSelect: (email: { id: string; } & Partial<Pick<Email, "sourceClientAccountId" | "sourceAccountId">>, opts?: { cursor?: boolean | undefined; } | undefined) => Promise<OpenEmailOutcome>;
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
@@ -269,9 +270,9 @@ export function renderMailReader(get: StoreGet, {
         attachmentPlaces
         onQuickReply={handleQuickReply}
         onSaveQuickReplyDraft={handleSaveQuickReplyDraft}
-        onOpenQuickReplyDraft={(draftId, login) => {
+        onOpenQuickReplyDraft={(draftId, login, answers) => {
           const place = quickReplyDraftPlace(loginClientOf(login), draftId);
-          if (place) void handleEditDraft({ id: draftId } as Email, { localAccountId: login, ...place }).catch(reportDraftOpenFailure);
+          if (place) void handleEditDraft({ id: draftId } as Email, { localAccountId: login, ...place }, { answers }).catch(reportDraftOpenFailure);
           else reportDraftOpenFailure(new Error('The draft is not one saved here'));
         }}
         onBack={handleMobileBack}

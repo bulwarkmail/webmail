@@ -231,6 +231,7 @@ import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 import { blobToDataUri } from "@/lib/data-uri";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
@@ -332,6 +333,8 @@ export interface ComposerDraftData {
    */
   inReplyTo?: string[];
   references?: string[];
+  /** The message that draft answers, when who opens it knows; flagged once the reply is sent. */
+  answers?: ReplyAnswer;
   /** Priority of a re-opened draft, read back from its headers (#970). */
   priority?: MessagePriority;
   /**
@@ -2113,6 +2116,7 @@ function ComposerSession({
     ...(mode === 'compose' && replyThreadingHeaders?.inReplyTo?.length
       ? { inReplyTo: replyThreadingHeaders.inReplyTo, references: replyThreadingHeaders.references }
       : {}),
+    ...(mode === 'compose' && initialData?.answers ? { answers: initialData.answers } : {}),
   });
 
   useEffect(() => {
@@ -3723,6 +3727,7 @@ function ComposerSession({
       ...(linkedSignatureImages && { linkedSignatureImages }),
       inReplyTo: threadingHeaders?.inReplyTo,
       references: threadingHeaders?.references,
+      ...(mode === 'compose' && initialData?.answers ? { answers: initialData.answers } : {}),
       requestReadReceipt, requestDsn: sendDsn || undefined, requireTls: requireTls || undefined,
       priority, delayedUntil: effectiveDelayedUntil, composerId: pluginComposerIdRef.current ?? undefined,
       keywords: outgoingKeywords, fileInMailboxId: fileInMailboxId || undefined,
