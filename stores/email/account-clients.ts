@@ -7,7 +7,8 @@ import { dedupeUnifiedAccounts, unifiedServerKey, type UnifiedAccountClient } fr
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
-import { loginClient, mailboxesInView, resolveActionClient, resolveViewAccountId, sourceMailboxesKey } from "@/stores/email/routing";
+import { loginClient, mailboxesInView, resolveActionClient, sourceMailboxesKey } from "@/stores/email/routing";
+import { listedRowsAccount } from "@/stores/email/rows-account";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 import type { StoreGet } from "@/stores/email/types";
 import { mapFor } from '@/lib/map-for';
@@ -366,7 +367,9 @@ export function buildTagViewAccountClients(get: StoreGet, passedClient: IJMAPCli
  * login's own.
  */
 export function withHitSource(get: StoreGet, passedClient: IJMAPClient, accountId: string | undefined, emails: Email[]): Email[] {
-  if (emails.length === 0 || accountId === resolveViewAccountId(get)) return emails;
+  if (emails.length === 0 || accountId === listedRowsAccount({
+    mailboxes: mailboxesInView(get()), selectedMailbox: get().selectedMailbox, searchActive: false, searchMailboxId: '',
+  })) return emails;
   const [own, ...shared] = buildTagViewAccountClients(get, passedClient);
   const source = accountId ? shared.find((a) => a.accountId === accountId) : own;
   return emails.map((email) => ({
