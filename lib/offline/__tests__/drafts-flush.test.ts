@@ -333,6 +333,16 @@ describe('an old version in another login', () => {
     expect(other.deleteEmail).toHaveBeenCalledWith('R', JMAP_ACCOUNT);
   });
 
+  it('stays when it was noted without its account, and is not looked for again', async () => {
+    const other = clients();
+    server.addEmail({ id: 'R', subject: 'Elsewhere', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    const id = await saveOffline('New');
+    await noteDraftReplacedElsewhere('acc', id, { login: 'other', id: 'R' });
+    await flushQueue('acc', fakeClient() as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
+    expect(other.deleteEmail).not.toHaveBeenCalled();
+    expect(await store.area('acc', 'drafts.elsewhereReady')).toEqual([]);
+  });
+
   it('stays when it\'s no longer a draft there', async () => {
     const other = clients();
     server.addEmail({ id: 'R', subject: 'Sent elsewhere', mailboxIds: { drafts: true }, keywords: {} });

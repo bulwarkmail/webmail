@@ -237,6 +237,7 @@ function sendDrafts(account: string, client: JMAPClient, deps: FlushDeps, locked
 /**
  * Old versions in another login, now that their replacement is up. Best effort,
  * and only while still a draft there: an old copy is the worst that can come of it.
+ * What was noted without its account stays.
  */
 async function removeVersionsElsewhere(account: string): Promise<void> {
   const store = getStore();
@@ -244,9 +245,11 @@ async function removeVersionsElsewhere(account: string): Promise<void> {
     const other = useAuthStore.getState().getClientForAccount?.(row.login);
     if (!other) continue;
     try {
-      const response = await other.requestNetworkOnly([['Email/get', { accountId: row.jmap ?? other.getAccountId(), ids: [row.recordId], properties: ['keywords'] }, '0']]);
-      const email = response.methodResponses?.[0]?.[1]?.list?.[0] as { keywords?: Record<string, boolean> } | undefined;
-      if (email?.keywords?.$draft) await other.deleteEmail(row.recordId, row.jmap ?? undefined);
+      if (row.jmap) {
+        const response = await other.requestNetworkOnly([['Email/get', { accountId: row.jmap, ids: [row.recordId], properties: ['keywords'] }, '0']]);
+        const email = response.methodResponses?.[0]?.[1]?.list?.[0] as { keywords?: Record<string, boolean> } | undefined;
+        if (email?.keywords?.$draft) await other.deleteEmail(row.recordId, row.jmap);
+      }
       await store.area(account, 'drafts.elsewhereDone', { id: row.id });
     } catch {
       // That login's server may be down too. It waits.
