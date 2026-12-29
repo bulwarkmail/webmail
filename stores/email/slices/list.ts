@@ -3,7 +3,7 @@ import type { SortLevel } from "@/lib/message-list-order";
 import type { FolderList } from "@/lib/folder-list-cache";
 import { withNewRows } from "@/stores/email/row-patches";
 import type { StoreApi } from "zustand";
-import { isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
+import { UNIFIED_ROLE_BY_ID, crossViewForId, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
@@ -537,6 +537,13 @@ async function appendNextPage(client: IJMAPClient, result: ListPage, isCurrentVi
   }
 }
 
+/** The merged view a virtual folder id stands for: the one behind a tag, once the tag is left. */
+function mergedViewOf(mailboxId: string): Partial<Pick<EmailStore, 'isUnifiedView' | 'crossView' | 'unifiedRole'>> {
+  const crossView = crossViewForId(mailboxId) ?? null;
+  if (!crossView && !isUnifiedMailboxId(mailboxId)) return {};
+  return { isUnifiedView: true, crossView, unifiedRole: crossView ? null : UNIFIED_ROLE_BY_ID[mailboxId] };
+}
+
 export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setLoadingEmail' | 'holdListRow' | 'selectKeyword' | 'fetchTagCounts' | 'prefetchInitialData' | 'fetchEmails' | 'loadMoreEmails' | 'fetchEmailContent'> {
   return {
     setLoadingEmail: (loading) => set({ isLoadingEmail: loading }),
@@ -556,6 +563,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       selectedKeyword: keyword,
       selectedKeywordAccountId: keyword ? accountId : null,
       ...withoutListLeft(state, { selectedKeyword: keyword, selectedKeywordAccountId: keyword ? accountId : null }),
+      ...(keyword ? {} : mergedViewOf(state.selectedMailbox)),
     })),
 
     fetchTagCounts: (client) => coalesceRefresh(client, 'tagCounts', async () => {
@@ -645,14 +653,14 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           await get().fetchScheduledEmails(client);
           return;
         }
-        if (isCrossViewId(targetMailboxId) || isUnifiedMailboxId(targetMailboxId)) {
-          await fetchAggregateFirstPage(isCurrentView, set, get);
-          return;
-        }
-        // A tag view takes precedence over the selected folder.
+        // A tag view takes precedence over the selected folder or merged view.
         const { selectedKeyword } = get();
         if (selectedKeyword) {
           await fetchTagFirstPage(client, selectedKeyword, isCurrentView, set, get);
+          return;
+        }
+        if (isCrossViewId(targetMailboxId) || isUnifiedMailboxId(targetMailboxId)) {
+          await fetchAggregateFirstPage(isCurrentView, set, get);
           return;
         }
         await fetchFolderList(client, targetMailboxId, progress, isCurrentView, set, get);
