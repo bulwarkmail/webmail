@@ -16,9 +16,13 @@ export function listEmailFor(activeEmails: Email[], email: OpenTarget): Partial<
   return activeEmails.find(e => e === email)
     ?? activeEmails.find(e =>
       e.id === email.id
+      && e.sourceClientAccountId === email.sourceClientAccountId
+      && e.sourceAccountId === email.sourceAccountId)
+    ?? activeEmails.find(e =>
+      e.id === email.id
       && (email.sourceClientAccountId === undefined || e.sourceClientAccountId === email.sourceClientAccountId)
       && (email.sourceAccountId === undefined || e.sourceAccountId === email.sourceAccountId))
-    ?? (email.sourceClientAccountId ? email : undefined);
+    ?? (email.sourceClientAccountId || email.sourceAccountId ? email : undefined);
 }
 
 /**
@@ -30,25 +34,8 @@ export function stampOpenedEmail(
   listEmail: Partial<Email> | undefined,
   scheduledSubmissionByEmailId: Parameters<typeof annotateScheduledEmail>[2],
 ): void {
-  const annotated = annotateScheduledEmail(get, fullEmail, scheduledSubmissionByEmailId);
-  if (annotated.isScheduled) {
-    fullEmail.scheduledSendAt = annotated.scheduledSendAt;
-    fullEmail.emailSubmissionId = annotated.emailSubmissionId;
-    fullEmail.scheduledIdentityId = annotated.scheduledIdentityId;
-    fullEmail.scheduledUndoStatus = annotated.scheduledUndoStatus;
-    fullEmail.scheduledAccountId = annotated.scheduledAccountId;
-    fullEmail.isScheduled = true;
-  } else if (listEmail?.isScheduled) {
-    fullEmail.scheduledSendAt = listEmail.scheduledSendAt;
-    fullEmail.emailSubmissionId = listEmail.emailSubmissionId;
-    fullEmail.scheduledIdentityId = listEmail.scheduledIdentityId;
-    fullEmail.scheduledUndoStatus = listEmail.scheduledUndoStatus;
-    fullEmail.scheduledAccountId = listEmail.scheduledAccountId;
-    fullEmail.isScheduled = true;
-    fullEmail.isSmimeScheduled = listEmail.isSmimeScheduled;
-  }
-  // Re-stamp the source reference so later actions on the open email
-  // resolve to the right account (the fetched object lacks these).
+  // Re-stamp the source reference first so scheduled lookup resolves against
+  // the row's login and account, not the primary account.
   if (listEmail?.sourceClientAccountId) {
     fullEmail.accountId = listEmail.accountId;
     fullEmail.accountLabel = listEmail.accountLabel;
@@ -61,4 +48,22 @@ export function stampOpenedEmail(
   if (listEmail?.keywords) fullEmail.keywords = { ...listEmail.keywords };
   if (listEmail?.mailboxIds) fullEmail.mailboxIds = { ...listEmail.mailboxIds };
 
+  const annotated = annotateScheduledEmail(get, fullEmail, scheduledSubmissionByEmailId);
+  if (annotated.isScheduled) {
+    fullEmail.scheduledSendAt = annotated.scheduledSendAt;
+    fullEmail.emailSubmissionId = annotated.emailSubmissionId;
+    fullEmail.scheduledIdentityId = annotated.scheduledIdentityId;
+    fullEmail.scheduledUndoStatus = annotated.scheduledUndoStatus;
+    fullEmail.scheduledAccountId = annotated.scheduledAccountId;
+    fullEmail.isScheduled = true;
+    if (listEmail?.isSmimeScheduled) fullEmail.isSmimeScheduled = true;
+  } else if (listEmail?.isScheduled) {
+    fullEmail.scheduledSendAt = listEmail.scheduledSendAt;
+    fullEmail.emailSubmissionId = listEmail.emailSubmissionId;
+    fullEmail.scheduledIdentityId = listEmail.scheduledIdentityId;
+    fullEmail.scheduledUndoStatus = listEmail.scheduledUndoStatus;
+    fullEmail.scheduledAccountId = listEmail.scheduledAccountId;
+    fullEmail.isScheduled = true;
+    fullEmail.isSmimeScheduled = listEmail.isSmimeScheduled;
+  }
 }

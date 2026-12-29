@@ -321,7 +321,8 @@ export function renderMailReader(get: StoreGet, {
         onCancelScheduledSend={() => { if (selectedEmail) void handleCancelScheduledSend(selectedEmail); }}
         onRescheduleScheduled={async (delayedUntil) => {
           if (client && selectedEmail?.emailSubmissionId && selectedEmail.scheduledIdentityId) {
-            const result = await rescheduleScheduledEmail(client, selectedEmail.emailSubmissionId, selectedEmail.id, selectedEmail.scheduledIdentityId, delayedUntil, selectedEmail.scheduledAccountId);
+            if (selectedEmail.sourceAccountId && selectedEmail.scheduledAccountId && selectedEmail.sourceAccountId !== selectedEmail.scheduledAccountId) return;
+            const result = await rescheduleScheduledEmail(client, selectedEmail.emailSubmissionId, selectedEmail.id, selectedEmail.scheduledIdentityId, delayedUntil, selectedEmail.scheduledAccountId ?? selectedEmail.sourceAccountId);
             announceRescheduled(result, delayedUntil);
           }
         }}

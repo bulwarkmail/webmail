@@ -131,8 +131,9 @@ export function useOutgoingMail({
   // Reschedule from the list's menu, which does not wait for it: report here.
   const rescheduleListEmail = async (email: Email, delayedUntil: string) => {
     if (!client || !email.emailSubmissionId || !email.scheduledIdentityId) return;
+    if (email.sourceAccountId && email.scheduledAccountId && email.sourceAccountId !== email.scheduledAccountId) return;
     try {
-      const result = await rescheduleScheduledEmail(client, email.emailSubmissionId, email.id, email.scheduledIdentityId, delayedUntil, email.scheduledAccountId);
+      const result = await rescheduleScheduledEmail(client, email.emailSubmissionId, email.id, email.scheduledIdentityId, delayedUntil, email.scheduledAccountId ?? email.sourceAccountId);
       announceRescheduled(result, delayedUntil);
     } catch (error) {
       console.error('Failed to reschedule the scheduled send:', error);
@@ -204,7 +205,8 @@ export function useOutgoingMail({
   // and compose again".
   const handleCancelScheduledSend = async (email: Email) => {
     if (email.isSmimeScheduled || email.scheduledUndoStatus !== 'pending') return;
-    const wasOpen = emailStore.getState().selectedEmail?.id === email.id;
+    const open = emailStore.getState().selectedEmail;
+    const wasOpen = !!open && emailKeyFor(open) === emailKeyFor(email);
     const restored = await cancelScheduledForEdit(email);
     if (restored === undefined) return;
     // The store closed it in the reader; on a phone the list comes back.
