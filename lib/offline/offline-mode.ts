@@ -681,7 +681,7 @@ export async function refreshQueueState(): Promise<void> {
   }
 }
 
-interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null }
+interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null; hasLaterWrite?: boolean }
 interface StoredWaitingWrite { id: number; recordId: string; createdAt: number; title: string | null; kind: string; telling: TellingReason | null }
 interface StoredContactConflict { id: number; createdAt: number; summary: string; kind: 'refused' | 'changed' | 'gone'; local: { op?: string }; error: string | null }
 
@@ -706,6 +706,7 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       destroy: row.kind === 'destroy',
       detail: row.description ?? row.errorType,
       telling: row.telling,
+      hasLaterWrite: row.hasLaterWrite,
     })),
     ...contacts.map((row): AreaConflict => ({
       area: 'contacts',
@@ -751,7 +752,8 @@ function canAsk(account: string): boolean {
 
 /** The refused or waiting change is made after all, without telling the others. */
 export async function goOnWithoutTelling(conflict: AreaConflict): Promise<void> {
-  await getStore().area(conflict.account, conflict.waiting ? 'calendar.sendWithoutTelling' : 'calendar.goOnWithoutTelling', { id: conflict.id });
+  const params = conflict.waiting && conflict.destroy ? { id: conflict.id, destroy: true } : { id: conflict.id };
+  await getStore().area(conflict.account, conflict.waiting ? 'calendar.sendWithoutTelling' : 'calendar.goOnWithoutTelling', params);
   await refreshQueueState();
   if (canAsk(conflict.account)) scheduleFlushAll(0);
 }

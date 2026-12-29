@@ -157,10 +157,40 @@ describe('a queued change nobody can be told of', () => {
     expect(s.server.events.get('e1')?.title).toBe('Moved');
     // Only the one that was picked.
     expect(s.server.events.has('e2')).toBe(true);
-    await sendQuietly(s, deleted.id);
+    await s.engine.areaCall('calendar.sendWithoutTelling', { id: deleted.id, destroy: true });
     await flush(s);
     expect(s.server.events.has('e2')).toBe(false);
     expect(await waiting(s)).toEqual([]);
+  });
+
+  it('ignores a stale silent save after a waiting edit turns into a delete at the same sequence', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'unreachable' }));
+    await flush(s);
+    const [edit] = await waiting(s);
+    await setEvent(s, { destroy: ['e1'], sendSchedulingMessages: true });
+    await flush(s);
+    const [deleted] = await waiting(s);
+    expect(deleted.id).toBe(edit.id);
+    expect(deleted.kind).toBe('destroy');
+    await sendQuietly(s, edit.id);
+    await flush(s);
+    expect(s.server.events.has('e1')).toBe(true);
+    expect(await waiting(s)).toMatchObject([{ id: deleted.id, kind: 'destroy', telling: { code: 'unreachable' } }]);
+  });
+
+  it('keeps the cancellation queued when only a waiting edit is sent quietly', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    await setEvent(s, { update: { e1: { description: 'Bring the plan' } }, sendSchedulingMessages: false });
+    await setEvent(s, { destroy: ['e1'], sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'unreachable' }));
+    await flush(s);
+    await sendQuietly(s, (await waiting(s))[0].id);
+    await flush(s);
+    expect(await waiting(s)).toMatchObject([{ kind: 'destroy', telling: { code: 'unreachable' } }]);
+    expect(s.server.events.get('e1')?.title).toBe('Moved');
   });
 
   it('leaves the list when the new event is deleted without telling them', async () => {
@@ -202,6 +232,24 @@ describe('a queued change nobody can be told of', () => {
     await flush(s);
     expect(s.server.events.get('e1')).toMatchObject({ title: 'Theirs', description: 'Bring the plan' });
     expect(await conflicts(s)).toMatchObject([{ id: older.id, reason: 'changedOnServer' }]);
+  });
+
+  it('only lets the delete retry a refused edit followed by a delete', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    await setEvent(s, { update: { e1: { description: 'Bring the plan' } }, sendSchedulingMessages: false });
+    await setEvent(s, { destroy: ['e1'], sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'noAddress', emails: ['Ben'] }));
+    await flush(s);
+    const [edit, , deletion] = await conflicts(s);
+    await goOn(s, edit.id);
+    await flush(s);
+    expect(s.server.events.get('e1')?.title).toBe('Meeting');
+    expect((await conflicts(s)).filter((row) => !row.hasLaterWrite)).toMatchObject([{ kind: 'destroy' }]);
+    await goOn(s, deletion.id);
+    await flush(s);
+    expect(s.server.events.has('e1')).toBe(false);
+    expect(await conflicts(s)).toEqual([]);
   });
 
   it('leaves alone what was refused at another time', async () => {

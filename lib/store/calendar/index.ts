@@ -23,7 +23,7 @@ export const calendarArea: StoreArea = {
     'calendar.waiting': (ctx) => listWaiting(ctx.db),
     'calendar.resolveStandIns': (ctx, params: { ids: string[] }) => resolveStandIns(ctx.db, params.ids),
     'calendar.goOnWithoutTelling': (ctx, params: { id: number }) => ctx.db.transaction(() => queueWithoutTelling(ctx, params.id)),
-    'calendar.sendWithoutTelling': (ctx, params: { id: number }) => ctx.db.transaction(() => sendWithoutTelling(ctx, params.id)),
+    'calendar.sendWithoutTelling': (ctx, params: { id: number; destroy?: boolean }) => ctx.db.transaction(() => sendWithoutTelling(ctx, params.id, params.destroy)),
     'calendar.dismissConflict': (ctx, params: { id: number }) => {
       ctx.db.run('DELETE FROM calendar_conflict WHERE id = ?', [params.id]);
     },
