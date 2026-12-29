@@ -98,16 +98,36 @@ describe('message detail rows from plugins', () => {
     const list = screen.getByText('SPF').closest('ul')!;
     expect(list.className).toContain('grid-cols-[auto_auto_auto_minmax(0,1fr)]');
     expect(list.className).toContain('items-center gap-x-3 gap-y-1.5 text-sm');
-    // The plugin row is a cell row of the same grid as SPF/DKIM/DMARC, not a grid of its own.
+    // On a narrow panel the plugin row takes a line of its own with the label
+    // over the value, so a long label can't widen the SPF/DKIM/DMARC columns.
     const pluginRow = screen.getByText('Clean').closest('li')!;
     expect(pluginRow.closest('ul')).toBe(list);
-    expect(pluginRow.className).toContain('contents');
+    expect(pluginRow.className).toContain('col-span-full');
+    expect(pluginRow.className).toContain('grid grid-cols-1 gap-y-1.5');
+    expect(pluginRow.className).toContain('contain-inline-size');
+    // From @sm up it is a cell row of the checks list's own four columns.
+    expect(pluginRow.className).toContain('@sm:contents');
+    expect(pluginRow.querySelector('span[aria-hidden="true"]')!.className).toContain('hidden @sm:block');
     expect(pluginRow.querySelector('dt')!.className).toContain('font-medium text-foreground');
     const nativePass = screen.getByText('authentication.result.pass');
     const pluginValue = screen.getByText('Clean').closest('dd')!;
     expect(nativePass.className).toContain('text-green-700 dark:text-green-400');
     expect(pluginValue.className).toContain('text-green-700 dark:text-green-400');
-    expect(pluginValue.className).toContain('col-span-2');
+    expect(pluginValue.className).toContain('@sm:col-span-2');
+    d.dispose();
+  });
+
+  it('draws the other categories with the panel\'s label and value grid', async () => {
+    activate('spam', ['email:read', 'ui:email-details']);
+    const d = emailHooks.onEmailDetailRows.register('spam', () => [
+      { id: 'props', category: 'message_properties', rows: [{ label: 'Plugin note', value: 'Note' }] },
+    ]);
+    render(panel());
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    const group = screen.getByText('Plugin note').closest('dl')!;
+    expect(group.className).toContain('grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)]');
+    expect(group.className).toContain('gap-x-4 gap-y-1.5');
+    expect(screen.getByText('Note').closest('dd')!.className).toContain('text-sm');
     d.dispose();
   });
 

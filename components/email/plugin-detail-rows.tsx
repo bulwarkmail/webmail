@@ -117,12 +117,21 @@ function AuthPluginRow({ groupKey, row }: { groupKey: string; row: DetailRow }) 
   const [root, setRoot] = useState<HTMLLIElement | null>(null);
   useGatedPageLinks(root, row);
   return (
-    <li ref={setRoot} className="contents" data-plugin-detail-group={groupKey} data-plugin-surface={surface}>
-      <span aria-hidden="true" />
+    // On a narrow panel the row takes a line of its own with the label over
+    // the value, as the other blocks' rows do, so a long label doesn't widen
+    // the columns SPF, DKIM and DMARC share. From @sm up it returns to their
+    // grid: an empty mark, the label, then the value across result and detail.
+    <li
+      ref={setRoot}
+      className="col-span-full grid grid-cols-1 gap-y-1.5 contain-inline-size @sm:contents"
+      data-plugin-detail-group={groupKey}
+      data-plugin-surface={surface}
+    >
+      <span aria-hidden="true" className="hidden @sm:block" />
       <dl className="contents">
         <dt className="font-medium text-foreground min-w-0 break-words"><bdi>{row.label}</bdi></dt>
         <dd className={cn(
-          "col-span-2 min-w-0 break-words",
+          "@sm:col-span-2 min-w-0 break-words",
           TONE_VALUE_CLASS[row.tone ?? "neutral"],
           row.mono && "font-mono text-xs",
         )}>
@@ -151,13 +160,6 @@ export function PluginDetailAuthRows({ groups }: { groups: readonly DrawnDetailG
 export function PluginDetailRows({ groups, category }: { groups: readonly DrawnDetailGroup[]; category: DetailCategory }) {
   const mine = groups.filter((g) => g.category === category);
   if (mine.length === 0) return null;
-  if (category === "authentication_security") {
-    return (
-      <ul className={AUTH_DETAIL_GRID_CLASS}>
-        {mine.map((g) => g.rows.map((row, i) => <AuthPluginRow key={`${g.key}:${i}`} groupKey={g.key} row={row} />))}
-      </ul>
-    );
-  }
   return <div className="mt-1.5 space-y-1.5">{mine.map((g) => <Rows key={g.key} group={g} />)}</div>;
 }
 
