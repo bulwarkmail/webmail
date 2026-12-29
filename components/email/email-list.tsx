@@ -55,7 +55,7 @@ import { useUIStore } from "@/stores/ui-store";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getEmailTagIds, getThreadTagIds } from "@/lib/thread-utils";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useListConfirmDialog } from "@/hooks/use-list-confirm-dialog";
 import { useTranslations } from "next-intl";
 import { RowTranslatorsProvider } from "./row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -586,7 +586,7 @@ export function EmailList({
       .sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt))[0];
     return newestOther ? [newestOther] : undefined;
   }, [contextMenuEmail, selectedEmailKeys, emails, threadGroups, threadEmailsCache]);
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useListConfirmDialog();
 
   // "Copy to" lists the folders of the other connected accounts. Only with
   // more than one account connected; the menu's own account is left out.

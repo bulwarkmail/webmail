@@ -5,6 +5,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { isReportable } from '@/lib/phishing-report';
 import { isPhishingMarked } from '@/lib/phishing-links';
 import { phishingSetupForEmail } from '@/lib/phishing-report-flow';
+import { shownList } from '@/hooks/use-list-confirm-dialog';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -36,7 +37,7 @@ export function requestPhishingReport(emails: Email[], mailboxRole?: string | nu
   if (list.length === 0) return;
   // A selection across accounts may go to more than one address: name each.
   const addresses = [...new Set(list.map((email) => phishingSetupForEmail(email)!.address))];
-  usePhishingReportStore.getState().ask(list, addresses);
+  usePhishingReportStore.getState().ask(list, addresses, shownList());
 }
 
 /**

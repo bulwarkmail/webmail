@@ -7042,17 +7042,31 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   },
 
   batchDelete: async (client, permanent = false): Promise<boolean> => {
-    const { selectedEmailKeys, emails, selectedMailbox } = get();
+    const { selectedEmailKeys, selectedMailbox } = get();
     const mailboxes = resolveActionMailboxes();
     if (selectedEmailKeys.size === 0) return true;
     if (permanent || bulkDeleteIsPermanent(viewedFolder(mailboxes, get()))) {
       return permanentlyDeleteSelection(client);
     }
 
+    // What another list or login shows by the time an answer is there is other mail:
+    // its rows, ticks and open message stay, and so do the counts of another login.
+    const isSameList = captureEmailListView();
+    const epoch = currentStoreEpoch();
+    const patchAfter = (gone: Email[], isGone: (email: Email) => boolean, stillSelected: string[]) => ({
+      ...(isSameList() ? {
+        emails: get().emails.filter(e => !isGone(e)),
+        selectedEmailKeys: new Set(stillSelected),
+        selectedEmail: null,
+      } : {}),
+      ...(currentStoreEpoch() === epoch ? applyBatchMailboxCounterUpdate(get(), gone, applyDeleteCounters) : {}),
+    });
+
     if (emailHooks.onBeforeEmailDelete.size > 0) {
       const toDelete = resolveSelectedEmails(get());
       if (toDelete.length > 0) {
         if (!(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [...new Set(toDelete.map(e => e.id))], permanent: false }))) return false;
+        if (!isSameList()) return false;
       }
     }
 
@@ -7134,13 +7148,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         // Only remove successfully moved emails from local state.
         if (movedKeys.size < selectedEmails.length) {
           const deletedEmails = selectedEmails.filter(e => movedKeys.has(emailKeyFor(e)));
-          const remainingEmails = emails.filter(e => !movedKeys.has(emailKeyFor(e)));
-          const mailboxPatch = applyBatchMailboxCounterUpdate(get(), deletedEmails, applyDeleteCounters);
           set({
-            emails: remainingEmails,
-            ...mailboxPatch,
-            selectedEmailKeys: new Set(notFound),
-            selectedEmail: null,
+            ...patchAfter(deletedEmails, e => movedKeys.has(emailKeyFor(e)), notFound),
             isLoading: false,
             error: 'Some emails could not be moved: trash folder missing for one or more accounts',
           });
@@ -7149,18 +7158,11 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         }
       }
 
-      // Remove deleted emails from local state
-      const remainingEmails = emails.filter(e => !selectedEmailKeys.has(emailKeyFor(e)));
-
-      // Update mailbox counters per the email's own account list (#281). The
-      // selection's rows include the members of expanded threads.
-      const mailboxPatch = applyBatchMailboxCounterUpdate(get(), selectedEmails, applyDeleteCounters);
-
+      // Remove deleted emails from local state, and update mailbox counters per the
+      // email's own account list (#281). The selection's rows include the members of
+      // expanded threads.
       set({
-        emails: remainingEmails,
-        ...mailboxPatch,
-        selectedEmailKeys: new Set(notFound),
-        selectedEmail: null,
+        ...patchAfter(selectedEmails, e => selectedEmailKeys.has(emailKeyFor(e)), notFound),
         isLoading: false,
         ...(notFound.length > 0 ? { error: NOT_IN_LIST } : {}),
       });
@@ -7211,7 +7213,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       fromMailboxId: moveSourceMailboxId(targetIds ? emails.filter(e => targetIds.has(e.id)) : selectedEmails, hookMailboxes),
       toMailboxId,
     };
+    const isSameList = captureEmailListView();
     if (move.emailIds.length > 0 && !(await allowEmailMove(move, hookMailboxes))) return false;
+    if (!target && !isSameList()) return false;
 
     set({ isLoading: true, error: null });
     try {
@@ -7254,12 +7258,13 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
         // Update local state - remove from current view since they moved
         const moved = (e: Email) => (targetIds ? targetIds.has(e.id) : selectedEmailKeys.has(emailKeyFor(e)));
-        const remainingEmails = emails.filter(e => !moved(e));
-
         set({
-          emails: remainingEmails,
-          // A targeted call only drops the moved messages from the selection.
-          selectedEmailKeys: target ? dropFromSelection(get(), moved) : new Set(),
+          // Another list opened meanwhile keeps its rows and ticks.
+          ...(isSameList() ? {
+            emails: get().emails.filter(e => !moved(e)),
+            // A targeted call only drops the moved messages from the selection.
+            selectedEmailKeys: target ? dropFromSelection(get(), moved) : new Set(),
+          } : {}),
           isLoading: false
         });
       }

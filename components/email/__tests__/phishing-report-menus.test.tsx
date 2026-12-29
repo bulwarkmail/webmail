@@ -104,7 +104,7 @@ describe('the focus after the dialog', () => {
   it('goes back to the button that opened the menu, not to the menu item that is gone', () => {
     document.body.innerHTML = '<button aria-haspopup="menu" aria-expanded="true" id="more">More</button><div role="menu"><button id="item">Report</button></div>';
     (document.getElementById('item') as HTMLElement).focus();
-    act(() => usePhishingReportStore.getState().ask([email], ['soc@example.org']));
+    act(() => usePhishingReportStore.getState().ask([email], ['soc@example.org'], ''));
     expect(usePhishingReportStore.getState().opener?.id).toBe('more');
     document.body.innerHTML = '';
   });
@@ -148,7 +148,7 @@ describe('the row menu', () => {
     setAddress('soc@example.org');
     rowMenu('inbox');
     fireEvent.click(screen.getByTestId('ctx-report-phishing'));
-    expect(usePhishingReportStore.getState().pending).toEqual({ emails: [email], addresses: ['soc@example.org'] });
+    expect(usePhishingReportStore.getState().pending).toMatchObject({ emails: [email], addresses: ['soc@example.org'] });
   });
 
   it('shows up when the policy arrives after the menu opened', () => {

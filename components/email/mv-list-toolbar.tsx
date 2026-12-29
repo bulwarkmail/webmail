@@ -29,7 +29,7 @@ import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { toast } from "@/stores/toast-store";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useListConfirmDialog } from "@/hooks/use-list-confirm-dialog";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuHeader } from "@/components/ui/context-menu";
 import { MailGroupByDateItem } from "@/components/email/mail-list-menus";
@@ -188,7 +188,7 @@ export function MvListToolbar({
     },
   });
 
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useListConfirmDialog();
 
   const selectionCount = selectedEmailKeys.size;
   const hasSelection = selectionCount > 0;

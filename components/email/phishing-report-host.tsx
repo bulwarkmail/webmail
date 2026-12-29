@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2, ShieldAlert } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
+import { shownList, useCloseWithList } from '@/hooks/use-list-confirm-dialog';
 import { reportEmailsAsPhishing, undoPhishingReports, type PhishingReportOutcome } from '@/lib/phishing-report-flow';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { toast } from '@/stores/toast-store';
@@ -25,6 +26,7 @@ export function PhishingReportHost() {
   const cancel = () => {
     if (!busy) usePhishingReportStore.getState().close();
   };
+  useCloseWithList(pending && !busy ? pending.askedIn : null, cancel);
 
   const showOutcome = (outcome: PhishingReportOutcome) => {
     const { reported, failed, notMoved, moved } = outcome;
@@ -57,6 +59,7 @@ export function PhishingReportHost() {
   const confirm = async () => {
     const state = usePhishingReportStore.getState();
     if (!state.pending || state.busy) return;
+    if (state.pending.askedIn !== shownList()) return cancel();
     state.setBusy(true);
     let outcome: PhishingReportOutcome | null = null;
     try {

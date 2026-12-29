@@ -27,7 +27,7 @@ describe('what belongs to the active login', () => {
     const win = { closed: false, close: vi.fn() };
     useManagedAccountStore.getState().setManagedAccount(SHARED);
     useSaveAsTemplateStore.getState().ask({ id: 'm1' } as Email);
-    usePhishingReportStore.getState().ask([{ id: 'm1' } as Email], ['report@example.org']);
+    usePhishingReportStore.getState().ask([{ id: 'm1' } as Email], ['report@example.org'], '');
     usePhishingReportStore.getState().markReported(['m1'], true);
     useMoveDialogStore.setState({ request: { emails: [{ id: 'm1' }] } as never });
     usePrintRequestStore.getState().setRequest({ key: 'm1', win: win as never });
