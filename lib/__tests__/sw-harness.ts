@@ -63,7 +63,7 @@ export function loadWorker(opts: {
    * and it sent any `message` dispatched without a `source`. A test that needs other locks
    * passes its own `navigator` in `globals`.
    */
-  clients: Array<{ id: string }>;
+  clients: Array<{ id: string; url?: string }>;
   fetch?: (input: unknown, init?: RequestInit) => Promise<Response>;
   /** More globals of a real worker: Notification, NotificationEvent, MessageChannel, navigator. */
   globals?: Record<string, unknown>;
