@@ -463,7 +463,7 @@ describe('ThreadListItem whole row toggles in selection mode', () => {
 describe('ThreadListItem avatar gutter (#1381)', () => {
   function setup(emails: Email[]) {
     useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split', density: 'regular' } as never);
-    useEmailStore.setState({ selectedEmailKeys: new Set<string>(), selectedMailbox: 'inbox' });
+    useEmailStore.setState({ emails, selectedEmailKeys: new Set<string>(), selectedMailbox: 'inbox' });
     const onEmailSelect = vi.fn();
     const onEmailDoubleClick = vi.fn();
     const onToggleExpand = vi.fn();
@@ -1063,7 +1063,9 @@ describe('ThreadListItem for screen readers and keyboards (SR-01, MO-18)', () =>
   });
 
   it('ticks the row with Space', () => {
-    renderRow(makeEmail({ id: 'm1' }));
+    const email = makeEmail({ id: 'm1' });
+    useEmailStore.setState({ emails: [email] });
+    renderRow(email);
     fireEvent.keyDown(screen.getByRole('row'), { key: ' ' });
     expect(useEmailStore.getState().selectedEmailKeys.size).toBe(1);
   });
@@ -1115,7 +1117,7 @@ describe('ThreadListItem reporting a tick', () => {
   function setup(emails: Email[], selected: string[] = []) {
     useSettingsStore.setState({ interfaceLayout: 'mountain-view', mailLayout: 'split', density: 'regular' } as never);
     useUIStore.setState({ isMobile: false, isCompact: false, isDesktop: true });
-    useEmailStore.setState({ selectedEmailKeys: new Set(selected), selectedMailbox: 'inbox' });
+    useEmailStore.setState({ emails, selectedEmailKeys: new Set(selected), selectedMailbox: 'inbox' });
     const onTick = vi.fn();
     const onEmailSelect = vi.fn();
     const [thread] = groupEmailsByThread(emails);
