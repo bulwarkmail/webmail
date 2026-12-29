@@ -113,9 +113,22 @@ function quickReplyDraft(input: QuickReplyDraftInput) {
 /**
  * The JMAP account each of these drafts was saved in, by the client that saved
  * it. Ids repeat across accounts, so a draft that is not in here is neither
- * replaced nor deleted.
+ * replaced nor deleted, nor is one whose id two of its accounts gave out.
  */
 const savedIn = new WeakMap<IJMAPClient, Map<string, string | undefined>>();
+const inTwoAccounts = new WeakMap<IJMAPClient, Set<string>>();
+
+function noteSaved(client: IJMAPClient, saved: Map<string, string | undefined>, id: string, accountId: string | undefined): void {
+  const placeOf = (account: string | undefined) => account ?? client.getAccountId();
+  const twice = inTwoAccounts.get(client) ?? new Set<string>();
+  if (twice.has(id)) return;
+  if (saved.has(id) && placeOf(saved.get(id)) !== placeOf(accountId)) {
+    saved.delete(id);
+    inTwoAccounts.set(client, twice.add(id));
+  } else {
+    saved.set(id, accountId);
+  }
+}
 
 /**
  * Saves the text of a quick reply as a draft reply: before an automatic
@@ -149,7 +162,7 @@ export async function saveQuickReplyDraft({ client, draftId, ...input }: QuickRe
     ...(accountId || replaces ? [{ accountId, ...(replaces ? { previousDraftAccountId: saved.get(replaces) } : {}) }] : []),
   );
   if (replaces) saved.delete(replaces);
-  saved.set(id, accountId);
+  noteSaved(client, saved, id, accountId);
   return id;
 }
 
