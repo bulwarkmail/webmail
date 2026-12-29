@@ -5,6 +5,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useUIStore } from '@/stores/ui-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { stubAppStart } from './helpers/app-start';
 
@@ -82,6 +83,8 @@ beforeEach(() => {
     getAllConnectedClients: () => new Map([['login', client]]) as never,
   });
   useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', interfaceLayout: 'mountain-view' } as never);
+  // On a phone that puts the reader over the list.
+  useUIStore.setState({ activeView: 'viewer' });
   useEmailStore.setState({
     // The conversation's newest message is open (selected with `j`).
     emails: [...conversation, single], selectedEmail: conversation[0], selectedMailbox: inbox.id, mailboxes: [inbox],
@@ -97,6 +100,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   useEmailStore.getState().collapseAllThreads();
+  useUIStore.setState({ activeView: 'list' });
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
