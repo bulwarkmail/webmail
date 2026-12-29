@@ -119,6 +119,28 @@ describe('saving a quick reply as a draft before an automatic sign-out', () => {
     expect(client.deleteEmail).not.toHaveBeenCalled();
   });
 
+  it('touches neither of two drafts that got the same id in two accounts', async () => {
+    const account = { 'org-alice@example.org': undefined, 'org-team@example.org': 'team' } as Record<string, string | undefined>;
+    const client = {
+      getAccountId: () => 'me', resolveSendAccountId: async (from: string) => account[from],
+      createDraft: vi.fn().mockResolvedValueOnce('d1').mockResolvedValueOnce('d1').mockResolvedValueOnce('d2').mockResolvedValue('d1'), deleteEmail: vi.fn(),
+    };
+    const save = (id: string, body: string, draftId?: string) =>
+      saveQuickReplyDraft({ client: client as never, email: message, identities: [me, team], body, replyPrefix: 'Re:', pluginIdentityId: id, draftId });
+    await save('id-me', 'Mine');
+    await save('id-team', "The team's");
+    // Which of the two it is, nobody can tell: a new one is saved and both stay.
+    await save('id-me', 'Mine, longer', 'd1');
+    expect(client.createDraft.mock.calls[2][7]).toBeUndefined();
+    await removeQuickReplyDraft(client as never, 'd1');
+    await save('id-me', 'Another');
+    await removeQuickReplyDraft(client as never, 'd1');
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    // The new one is its own.
+    await removeQuickReplyDraft(client as never, 'd2');
+    expect(client.deleteEmail).toHaveBeenCalledExactlyOnceWith('d2', undefined);
+  });
+
   it('saves it from the identity a plugin picked', async () => {
     const createDraft = vi.fn().mockResolvedValue('d1');
     await saveQuickReplyDraft({ client: { createDraft } as never, email: message, identities: [me, team], body: 'On it.', replyPrefix: 'Re:', pluginIdentityId: 'id-me' });

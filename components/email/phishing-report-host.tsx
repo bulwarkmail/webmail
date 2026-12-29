@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, type KeyboardEvent } from 'react';
 import { unconfirmedWithoutCopy } from '@/lib/outgoing/unconfirmed';
 import { displayText } from '@/lib/bidi';
 import { useTranslations } from 'next-intl';
@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button';
 import { reportEmailsAsPhishing, undoPhishingReports, type PhishingReportOutcome } from '@/lib/phishing-report-flow';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { toast } from '@/stores/toast-store';
+import { useEmailStore } from '@/stores/email-store';
 import { useEmailStoreApi } from '@/hooks/use-email-store-api';
+import { shownList } from './mail-ask';
 
 /**
  * "Report phishing?" with the address the report goes to, then the
@@ -21,10 +23,16 @@ export function PhishingReportHost() {
   const emailStore = useEmailStoreApi();
   const t = useTranslations('phishing_report');
   const tViewer = useTranslations('email_viewer');
-  const tDeepLink = useTranslations('deep_link');
   const pending = usePhishingReportStore((s) => s.pending);
   const busy = usePhishingReportStore((s) => s.busy);
   const id = useId();
+  // Messages without an account of their own are in the list shown: the question goes with it.
+  const list = useEmailStore(shownList);
+  const askedIn = useMemo(() => (pending?.emails.some((email) => !email.sourceAccountId) ? shownList(emailStore.getState()) : null), [pending, emailStore]);
+  const isOver = () => askedIn !== null && shownList(emailStore.getState()) !== askedIn;
+  useEffect(() => {
+    if (!busy && askedIn !== null && list !== askedIn) usePhishingReportStore.getState().close();
+  }, [busy, list, askedIn]);
 
 
   const cancel = () => {
@@ -39,7 +47,7 @@ export function PhishingReportHost() {
         ? {
             label: t('undo'),
             onClick: () => {
-              void undoPhishingReports(outcome).then((back) => {
+              void undoPhishingReports(emailStore.getState, outcome).then((back) => {
                 if (back > 0) toast.info(t('undone', { count: back }));
                 else toast.error(t('undo_failed'));
               });
@@ -67,15 +75,11 @@ export function PhishingReportHost() {
   const confirm = async () => {
     const state = usePhishingReportStore.getState();
     if (!state.pending || state.busy) return;
-    if (state.pending.answered?.().gone) {
-      state.close();
-      toast.error(tDeepLink('message_not_found'));
-      return;
-    }
+    if (isOver()) return state.close();
     state.setBusy(true);
     let outcome: PhishingReportOutcome | null = null;
     try {
-      outcome = await reportEmailsAsPhishing(emailStore.getState, state.pending.emails, state.pending.answered);
+      outcome = await reportEmailsAsPhishing(emailStore.getState, state.pending.emails);
     } catch {
       outcome = null;
     }

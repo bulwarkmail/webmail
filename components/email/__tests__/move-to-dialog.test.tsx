@@ -1,3 +1,4 @@
+import { Profiler } from 'react';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -56,25 +57,6 @@ describe('the Move dialog', () => {
 
     expect(onMove).toHaveBeenCalledWith('travel');
     expect(useMoveDialogStore.getState().request).toBeNull();
-  });
-
-  it.each([
-    ['a row', email],
-    ['a row that names its account', { ...email, sourceClientAccountId: 'me', sourceAccountId: 'A' }],
-  ])('goes with the folder its messages are in: %s', (_what, moved) => {
-    useAuthStore.setState({ activeAccountId: 'me', client: {} as never });
-    render(<MoveToDialogHost selectedMailbox="inbox" />);
-    const onMove = vi.fn();
-    act(() => useMoveDialogStore.getState().open({ emails: [moved], onMove }));
-    act(() => {
-      useEmailStore.getState().selectMailbox('work');
-      fireEvent.click(screen.getAllByTestId('move-to:travel')[0]);
-    });
-    expect(onMove).not.toHaveBeenCalled();
-
-    act(() => useMoveDialogStore.getState().open({ emails: [email], onMove }));
-    act(() => useEmailStore.getState().selectMailbox('inbox'));
-    expect(screen.queryByTestId('move-filter')).toBeNull();
   });
 
   it('opens at the message\'s row when no button asked for it, not in the middle', () => {
@@ -156,5 +138,28 @@ describe('the Move dialog with two logins', () => {
     expect(screen.queryByTestId('move-dialog')).toBeNull();
     expect(screen.queryByText('Work')).toBeNull();
     expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain('not_connected');
+  });
+
+  it.each([['another folder', { selectedMailbox: 'projects' }], ['a tag', { selectedKeyword: 'work' }]])('closes when %s is opened behind it', (_what, open) => {
+    render(<MoveToDialogHost selectedMailbox="inbox" />);
+    act(() => { useMoveDialogStore.getState().open({ emails: [email], onMove: vi.fn() }); });
+    expect(useMoveDialogStore.getState().request).not.toBeNull();
+    act(() => { useEmailStore.setState(open); });
+    expect(useMoveDialogStore.getState().request).toBeNull();
+  });
+
+  it('draws nothing for another folder while it is closed', () => {
+    const onRender = vi.fn();
+    render(<Profiler id="host" onRender={onRender}><MoveToDialogHost selectedMailbox="inbox" /></Profiler>);
+    onRender.mockClear();
+    act(() => { useEmailStore.setState({ selectedMailbox: 'projects' }); });
+    expect(onRender).not.toHaveBeenCalled();
+  });
+
+  it("stays when it was asked for in a folder's own tab", () => {
+    render(<MoveToDialogHost selectedMailbox="inbox" />);
+    act(() => { useMoveDialogStore.getState().open({ emails: [email], onMove: vi.fn(), mailboxes: [], selectedMailbox: 'projects' }); });
+    act(() => { useEmailStore.setState({ selectedMailbox: 'archive' }); });
+    expect(useMoveDialogStore.getState().request).not.toBeNull();
   });
 });

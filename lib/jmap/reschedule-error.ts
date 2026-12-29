@@ -1,4 +1,15 @@
 /**
+ * The original submission could not be read well enough to replace it safely
+ * (missing send time or envelope). Nothing was changed.
+ */
+export class RescheduleReadError extends Error {
+  constructor(message = 'Could not read the original scheduled send') {
+    super(message);
+    this.name = 'RescheduleReadError';
+  }
+}
+
+/**
  * A reschedule canceled the original submission, could not create the
  * replacement, and put the original back. The message still goes out at its
  * old time, under a new submission id. `reason` is why the replacement

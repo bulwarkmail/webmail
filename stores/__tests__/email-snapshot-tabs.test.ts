@@ -20,7 +20,7 @@ describe('the list kept for the next start', () => {
     vi.advanceTimersByTime(1500);
   });
   afterEach(() => {
-    useEmailStore.setState({ mailboxes: [], emails: [], searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS } });
+    useEmailStore.setState({ mailboxes: [], emails: [], oldRows: false, searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS } });
     useAuthStore.setState({ activeAccountId: null });
     vi.useRealTimers();
   });
@@ -44,6 +44,12 @@ describe('the list kept for the next start', () => {
     useEmailStore.setState({ ...search, emails: rows('hit') });
     vi.advanceTimersByTime(1500);
     expect(kept()?.emails.map((email) => email.subject)).toEqual(['first']);
+  });
+
+  it('stays as it is while the rows are still those of the folder left', () => {
+    useEmailStore.setState({ selectedMailbox: 'b', oldRows: 'loading', totalEmails: 5 });
+    vi.advanceTimersByTime(1500);
+    expect(kept()).toMatchObject({ selectedMailbox: 'a', emails: [{ subject: 'first' }] });
   });
 
   it('stays as it is while a pop-out shows one message of the folder', () => {

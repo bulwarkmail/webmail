@@ -1,6 +1,6 @@
 import { groupByOwner, type OwnerGroups } from "@/stores/email/source-batches";
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
-import { setForThisLogin } from "@/stores/email/list-requests";
+import { captureOpenFolder, setForThisLogin } from "@/stores/email/list-requests";
 import type { Email } from "@/lib/jmap/types";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -13,7 +13,7 @@ import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { isClientOnScreen, resolveEmailActionContext } from "@/stores/email/routing";
-import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
+import { messagesMatcher, setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { loadThreadEmails } from "@/stores/email/thread-emails";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -70,12 +70,12 @@ function threadReadPatch(state: EmailStore, threadKey: string, markedIds: string
     ));
   }
   const affectedEmails = members.filter(e => unreadSet.has(e.id));
-  const affectedKeys = new Set(affectedEmails.map(emailKeyFor));
+  const isAffected = messagesMatcher(affectedEmails);
   const known = knownMessages(state);
   const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true, known)(mailbox));
   return {
     tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
-    ...withRowKeywords(state, (e) => affectedKeys.has(emailKeyFor(e)), setKeyword(KEYWORD_SEEN, true)),
+    ...withRowKeywords(state, isAffected, setKeyword(KEYWORD_SEEN, true)),
     retainedInViewIds: retainingCrossView(state) === 'unread'
       ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', emailKeyFor(e)), state.retainedInViewIds)
       : state.retainedInViewIds,
@@ -116,9 +116,16 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
 
       // Set loading state
       set({ isLoadingThread: threadKey });
+      const folder = captureOpenFolder(get);
+      const endLoading = () => { if (folder.ownsLoading() && get().isLoadingThread === threadKey) setHere({ isLoadingThread: null }); };
 
       try {
         const emails = await loadThreadEmails(get, client, threadKey);
+        // Its row went with the folder.
+        if (!folder.stillOpen()) {
+          endLoading();
+          return emails;
+        }
 
         // Update cache
         const newCache = new Map(get().threadEmailsCache);
@@ -132,7 +139,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         return emails;
       } catch (error) {
         console.error('Failed to fetch thread emails:', error);
-        setHere({ isLoadingThread: null });
+        endLoading();
         return [];
       }
     },

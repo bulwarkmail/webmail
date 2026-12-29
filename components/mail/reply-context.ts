@@ -35,8 +35,9 @@ export function mailPageReplyContext(email: Email, place: ReplyPlace): ProReplyC
     ...getQuoteBodies(email, place.mode === "forward" ? "forward" : "reply"),
     receivedAt: email.receivedAt,
     // The login that holds the message, so the reply defaults to that
-    // account's identity (#1104). Same resolution as the invitation banner.
-    accountId: email.sourceClientAccountId ?? place.state.viewingAccountId ?? undefined,
+    // account's identity (#1104). `source` comes before the folder on screen:
+    // another login's may be open by now.
+    accountId: email.sourceClientAccountId ?? source?.clientAccountId ?? place.state.viewingAccountId ?? undefined,
     sourceAccountId: email.sourceAccountId ?? (takesOverFiles ? source?.accountId : undefined),
     sourceClientAccountId: email.sourceClientAccountId ?? (takesOverFiles ? source?.clientAccountId : undefined),
     ...(attachOriginals ? { attachOriginals: true } : {}),

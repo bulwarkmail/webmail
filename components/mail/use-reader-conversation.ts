@@ -7,6 +7,8 @@ import { annotateScheduledEmails } from "@/stores/email/scheduled";
 import { useEffect, useRef } from "react";
 import { settleSent, mergeEchoes, raiseThreadCount, sentEcho, addEcho } from "@/lib/held-send";
 import { threadKeyFor, emailKeyFor, withoutTrashed } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
+import { singleEmailMatcher } from "@/stores/email/row-patches";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
@@ -251,10 +253,10 @@ export function useReaderConversation({
   const handleMarkConversationEmailRead = async (target: Email) => {
     if (!client || target.keywords?.$seen) return;
     try {
-      if (emailStore.getState().emails.some((e) => e.id === target.id)) {
-        await markAsRead(client, target.id, true, emailKeyFor(target));
+      if (emailStore.getState().emails.some(singleEmailMatcher(target.id, actionKeyFor(target)))) {
+        await markAsRead(client, target.id, true, actionKeyFor(target));
         // Still unread: a plugin stopped it, so the copy here stays unread too.
-        if (!emailStore.getState().emails.find((e) => emailKeyFor(e) === emailKeyFor(target))?.keywords?.$seen) return;
+        if (!emailStore.getState().emails.find(singleEmailMatcher(target.id, actionKeyFor(target)))?.keywords?.$seen) return;
       } else {
         // Not in the store's list, so the store action can't ask plugins.
         if (emailHooks.onBeforeEmailReadStateChange.size > 0

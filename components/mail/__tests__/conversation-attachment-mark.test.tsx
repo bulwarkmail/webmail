@@ -3,7 +3,6 @@
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
-import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 
 const openAttachment = vi.hoisted(() => vi.fn(async () => false));
 vi.mock('../use-open-attachment', () => ({ useOpenAttachment: () => ({ openAttachment }) }));
@@ -29,7 +28,7 @@ describe('an attachment of a message in a conversation', () => {
   it.each([[true, false], [false, true]])('opens by its own mark (%s), not the selected message\'s (%s)', async (reported, selected) => {
     openAttachment.mockClear();
     const { result } = renderHook(() => useMailAttachments({
-      client: null, emails: [], viewMailboxes: [], searchFilters: DEFAULT_SEARCH_FILTERS, selectedEmail: mail('selected', selected ? { $phishing: true } : {}),
+      client: null, selectedEmail: mail('selected', selected ? { $phishing: true } : {}),
     } as unknown as Parameters<typeof useMailAttachments>[0]));
     await result.current.handleDownloadConversationAttachment('blob-other', 'a.pdf', 'application/pdf', { client: null, message: { id: 'other', reported } });
     expect(openAttachment).toHaveBeenCalledWith(expect.objectContaining({ messageId: 'other' }), expect.anything(), expect.objectContaining({ linksOff: reported }));

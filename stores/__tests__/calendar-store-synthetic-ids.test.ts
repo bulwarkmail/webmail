@@ -5,6 +5,7 @@ import { setClientLookup } from '../client-registry';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { jmapError, jmapErrorType, jmapSetError } from '@/lib/jmap/core/errors';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 
 // Occurrences produced by server-side recurrence expansion carry synthetic
 // ids (lib/recurrence-instances.ts). The store writes "this occurrence only"
@@ -439,6 +440,22 @@ describe('rsvpEvent on an expanded occurrence', () => {
       sequence: 2,
       participants: { p1: { ...occ.participants!.p1, participationStatus: 'declined' } },
     }, true, undefined, { keepSequence: true });
+    expect(useCalendarStore.getState().events[0].participants?.p1.participationStatus).toBe('declined');
+  });
+
+  // mayRSVP takes the people and nothing else, on 1.0.3, 1.3.2 and 1.4.0.
+  it('answers one occurrence with the people only where the user may do no more than answer', async () => {
+    const client = fakeClient();
+    client.updateCalendarEvent.mockRejectedValueOnce(new SchedulingDeniedError('You are not allowed to modify this event.'));
+    const occ = occurrence({ sequence: 2 });
+    useCalendarStore.setState({ events: [occ] });
+
+    await useCalendarStore.getState().rsvpEvent(client, 'maaaaab', 'p1', 'declined', undefined, 'occurrence');
+
+    expect(client.updateCalendarEvent).toHaveBeenCalledTimes(2);
+    expect(client.updateCalendarEvent).toHaveBeenLastCalledWith('maaaaab', {
+      participants: { p1: { ...occ.participants!.p1, participationStatus: 'declined' } },
+    }, true, undefined, undefined);
     expect(useCalendarStore.getState().events[0].participants?.p1.participationStatus).toBe('declined');
   });
 

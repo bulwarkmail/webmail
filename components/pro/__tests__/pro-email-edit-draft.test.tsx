@@ -53,7 +53,7 @@ const { selectorStore } = await vi.hoisted(() => import('./helpers/selector-stor
 
 // userb on the 0.16.23 server is the active login.
 const auth = vi.hoisted(() => ({
-  state: { client: null as unknown, activeAccountId: 'userb@v016', getClientForAccount: () => undefined },
+  state: { client: null as unknown, activeAccountId: 'userb@v016', getClientForAccount: () => undefined, getAllConnectedClients: () => new Map() },
 }));
 vi.mock('@/stores/auth-store', () => ({
   useAuthStore: selectorStore(auth.state),
@@ -95,6 +95,7 @@ vi.mock('@/stores/pro-tab-store', () => ({
 
 import { ProEmailView } from '../pro-email-view';
 import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 
 const DRAFT = {
   id: 'eaaaaab',
@@ -115,7 +116,7 @@ describe('Pro email view - editing a draft', () => {
     viewerProps.current = null;
     openComposeTab.mockClear();
     multiAccount.value = { enabled: false, groups: [], allIdentities: [] };
-    auth.state.client = null;
+    Object.assign(auth.state, { client: null, getClientForAccount: () => undefined, getAllConnectedClients: () => new Map() });
     store.fetched = null;
     store.fetchEmailContent.mockClear();
   });
@@ -220,6 +221,22 @@ describe('Pro email view - editing a draft', () => {
     expect(initialData.draftLocalAccountId).toBeUndefined();
     // The draft's From decides, as for a draft of unknown origin.
     expect(initialData.selectedIdentityId).toBe('userb@v10::d');
+  });
+
+  // The message says where it was read, whatever the main list shows.
+  it('names where a draft was read from, in a view without a login of its own', async () => {
+    const v10 = { getAccountId: () => 'e', getServerUrl: () => 'https://v10.example' };
+    Object.assign(auth.state, {
+      client: { getEmail: vi.fn(), getUsername: () => 'userb@example.org', getAccountId: () => 'e', getServerUrl: () => 'https://v016.example' },
+      getClientForAccount: (id: string) => (id === 'userb@v10' ? v10 : undefined), getAllConnectedClients: () => new Map([['userb@v10', v10]]),
+    });
+    store.fetched = markOrigin({ ...DRAFT }, mailOrigin('https://v10.example', 'e', 'c'));
+
+    render(<ProEmailView emailId="eaaaaab" onClose={vi.fn()} />);
+    await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
+    (viewerProps.current!.onEditDraft as () => void)();
+
+    expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftId: 'eaaaaab', draftLocalAccountId: 'userb@v10', draftAccountId: 'c', composerLogin: 'userb@v10' });
   });
 
   // A text-only draft went to the rich editor (newlines collapsed, "<you>"

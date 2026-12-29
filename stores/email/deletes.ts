@@ -14,7 +14,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
-import { inAccountFolder, mailboxesInView, namespacedFolder, resolveEmailActionContext, sourceMailboxesKey } from "@/stores/email/routing";
+import { inAccountFolder, mailboxesInView, namespacedFolder, resolveEmailActionContext, sourceMailboxesKey, withOwnSource } from "@/stores/email/routing";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 
 /** The store's error when the server refused part of a delete without saying why. */
@@ -353,8 +353,6 @@ export interface PermanentDeletePlan {
   initial: EmailStore;
   epoch: number;
   isCurrentView: () => boolean;
-  /** Another list was on screen when the user said yes (`view`). */
-  answeredElsewhere: boolean;
   rows: Email[];
   failures: BatchFailure[];
   viewClient: IJMAPClient | undefined;
@@ -363,26 +361,22 @@ export interface PermanentDeletePlan {
   groups: DeleteGroup[];
 }
 
-/**
- * Captures the routing/view snapshot for permanent deletion before plugin approval can yield to
- * navigation. `view`: the list the user was asked in, when another one is on screen by now.
- */
-export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPClient, keys?: Set<string>, view?: EmailStore): PermanentDeletePlan {
-  const initial = view ?? get();
-  const asked: StoreGet = () => initial;
+/** Captures the routing/view snapshot for permanent deletion before plugin approval can yield to navigation. */
+export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPClient, keys?: Set<string>): PermanentDeletePlan {
+  const initial = get();
   const epoch = currentStoreEpoch();
-  const isSameList = view ? () => false : captureEmailListView(get);
+  const isSameList = captureEmailListView(get);
   const tabId = useMessageListTabsStore.getState().activeTabId;
   const isCurrentView = () => currentStoreEpoch() === epoch && isSameList()
     && get().viewToken === initial.viewToken && get().searchQuery === initial.searchQuery
     && get().searchFilters === initial.searchFilters && get().searchMailboxId === initial.searchMailboxId
     && useMessageListTabsStore.getState().activeTabId === tabId;
-  const { rows: selection, unknown } = resolveSelectionRows(asked, keys);
-  const rows = selection.map(email => ({ ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
+  const { rows: selection, unknown } = resolveSelectionRows(get, keys);
+  const rows = selection.map(email => withOwnSource(initial, { ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
   const failures = notFoundFailures(unknown);
   const viewClient = initial.viewingAccountId
     ? useAuthStore.getState().getClientForAccount(initial.viewingAccountId) : passedClient;
-  const viewMailbox = mailboxesInView(initial).find(m => m.id === initial.selectedMailbox);
+  const viewMailbox = mailboxesInView(get()).find(m => m.id === initial.selectedMailbox);
   const viewOwner = viewMailbox?.isShared ? viewMailbox.accountId : undefined;
   const clients = new Map<string, IJMAPClient | undefined>();
   const clientFor = (login: string) => {
@@ -394,7 +388,7 @@ export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPCli
   });
   const viewerLogin = initial.selectedEmail?.sourceClientAccountId;
   if (viewerLogin) clientFor(viewerLogin);
-  return { passedClient, initial, epoch, isCurrentView, answeredElsewhere: !!view, rows, failures, viewClient, viewOwner, clientFor, groups };
+  return { passedClient, initial, epoch, isCurrentView, rows, failures, viewClient, viewOwner, clientFor, groups };
 }
 
 /** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
@@ -406,7 +400,8 @@ export async function permanentlyDeleteSelection(get: StoreGet, set: StoreSet, p
   if (isCurrentView()) set({ isLoading: true, error: null });
   await Promise.all(groups.map(group => destroyGroup(group, !!initial.viewingAccountId, failures)));
   const confirmed = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id)));
-  const wasDeleted = (email: Email) => {
+  const wasDeleted = (listed: Email) => {
+    const email = withOwnSource(initial, listed);
     const stamped = !!email.sourceAccountId;
     const client = stamped ? (email.sourceClientAccountId ? clientFor(email.sourceClientAccountId) : undefined) : viewClient;
     const owner = stamped ? email.sourceAccountId : viewOwner ?? viewClient?.getAccountId();
@@ -438,7 +433,5 @@ export async function permanentlyDeleteSelection(get: StoreGet, set: StoreSet, p
   }
   const error = failures.length > 0 ? batchFailureMessage(failures, 'delete') : null;
   if (isCurrentView()) set({ isLoading: false, error });
-  // The yes came with another list on screen already: what failed is said there.
-  else if (error && resolved.answeredElsewhere && currentStoreEpoch() === epoch) set({ error });
   return failures.length === 0;
 }

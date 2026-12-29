@@ -9,8 +9,7 @@ import { rowBadgeGeneration, subscribeRowBadges } from "@/lib/plugin-sandbox/row
 import { PLUGIN_ICON_RE } from "@/lib/plugin-sandbox/actions";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { useEmailStore } from "@/stores/email-store";
-import { mailboxesInView } from "@/stores/email/routing";
-import { isSameRow, listedRowsAccount } from "@/stores/email/rows-account";
+import { mailboxesInView, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/cn";
 import { cleanText } from "@/lib/clean-text";
@@ -67,19 +66,16 @@ function cacheKey(email: Email, source: string, listeners: number, generation: n
  * The login and JMAP account a row's message is in, as one string. A stamped
  * row (merged views) says where it is from; an unstamped row is in the shared
  * account of the folder listed, or else the browsed login's own account.
- * Taken with the message: a click on another folder selects it at once, while
- * the old rows stay until its own come, also when one is starred or read
- * meanwhile, and an answer about one of them must not be kept as the other
- * account's. Without a badge handler it reads nothing: every list row runs this.
+ * Without a badge handler it reads nothing: every list row runs this.
  */
 export function useRowSource(email: Email, enabled: boolean): string {
   const activeLogin = useAuthStore((state) => state.activeAccountId);
-  const current = useEmailStore((state) => {
+  return useEmailStore((state) => {
     if (!enabled) return "";
     if (email.sourceClientAccountId && email.sourceAccountId) {
       return `${email.sourceClientAccountId}/${email.sourceAccountId}`;
     }
-    const account = listedRowsAccount({
+    const account = resolveUnstampedEmailAccountId({
       mailboxes: mailboxesInView(state),
       selectedMailbox: state.selectedMailbox,
       searchActive: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
@@ -87,12 +83,6 @@ export function useRowSource(email: Email, enabled: boolean): string {
     });
     return `${state.viewingAccountId ?? activeLogin ?? ""}/${account ?? ""}`;
   });
-  const [row, setRow] = useState({ email, enabled, activeLogin, source: current });
-  if (row.email !== email || row.enabled !== enabled || row.activeLogin !== activeLogin) {
-    const same = row.enabled === enabled && row.activeLogin === activeLogin && isSameRow(row.email, email);
-    setRow({ email, enabled, activeLogin, source: same ? row.source : current });
-  }
-  return row.source;
 }
 
 // A colour the badge may use: hex, rgb()/hsl() with plain numbers, a CSS

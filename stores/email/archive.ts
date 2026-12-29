@@ -1,5 +1,4 @@
-import { captureListPlace } from "@/stores/email/asked-view";
-import { listLoading, setForThisLogin } from "@/stores/email/list-requests";
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { isSharedOut } from '@/lib/mailbox-shared-out';
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
@@ -251,24 +250,20 @@ function withoutSourceRows(state: EmailStore, rows: Email[], keys: Set<string>):
  * Each group reads its folders through its own login and creates its Archive
  * when the account has none, as the folder view does (Stalwart makes no
  * Archive). Plugins are asked per group, each about its own Archive.
- * `view`: the list the user was asked in, when another is on screen by now.
  */
-export async function archiveAggregateSelection(get: StoreGet, set: StoreSet, passedClient: IJMAPClient, selected: Email[], notFound: string[] = [], view?: EmailStore): Promise<boolean> {
+export async function archiveAggregateSelection(get: StoreGet, set: StoreSet, passedClient: IJMAPClient, selected: Email[], notFound: string[] = []): Promise<boolean> {
   // The answer is about this login: after an account switch it touches nothing.
   const write = setForThisLogin(setEmailState);
   if (selected.length === 0 && notFound.length === 0) return true;
   const mode = useSettingsStore.getState().archiveMode;
-  const from: StoreGet = view ? () => view : get;
-  const { selectedMailbox } = from();
-  const isShown = view ? () => false : captureListPlace(get);
-  const loading = listLoading(get, isShown());
-  set({ ...loading(true), error: null });
+  const { selectedMailbox } = get();
+  set({ isLoading: true, error: null });
 
   const archived: Email[] = [];
   const failures: BatchFailure[] = [];
   let stoppedByPlugin = false;
   await Promise.all(groupBySource(selected).map(async (batch) => {
-    const outcome = await archiveBatch(from, set, batch, passedClient, selectedMailbox, mode);
+    const outcome = await archiveBatch(get, set, batch, passedClient, selectedMailbox, mode);
     archived.push(...outcome.archived);
     if (outcome.failure) failures.push(outcome.failure);
     if (outcome.stopped) stoppedByPlugin = true;
@@ -277,12 +272,12 @@ export async function archiveAggregateSelection(get: StoreGet, set: StoreSet, pa
 
   const error = failures.length > 0 ? batchFailureMessage(failures, 'archive') : null;
   if (archived.length === 0) {
-    write({ error, ...loading(false) });
+    write({ error, isLoading: false });
     if (failures.length > 0) throw failures[0].error;
     return false;
   }
   const archivedKeys = new Set(archived.map(sourceRowKey));
-  write((state) => ({ ...(isShown() ? withoutSourceRows(state, archived, archivedKeys) : {}), ...loading(false), error }));
+  write((state) => ({ ...withoutSourceRows(state, archived, archivedKeys), isLoading: false, error }));
 
   // A year/month archive can create new sub-folders.
   await refreshMailboxesForViewingAccount(get, set, passedClient);

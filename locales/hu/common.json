@@ -5664,6 +5664,7 @@
       "calendar_created": "Naptár létrehozva",
       "calendar_deleted": "Naptár törölve",
       "event_move_error": "Nem sikerült áthelyezni az eseményt",
+      "event_move_other_account": "A naptár egy másik fiókhoz tartozik, ezért az esemény nem helyezhető át oda. Semmi sem lett mentve.",
       "event_resize_error": "Nem sikerült átméretezni az eseményt",
       "alert_title": "Közelgő esemény",
       "alert_now": "Most kezdődik",

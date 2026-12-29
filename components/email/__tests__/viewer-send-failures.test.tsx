@@ -794,8 +794,45 @@ describe('a quick reply typed and left without sending it', () => {
     view.rerender(<EmailViewer email={makeEmail({ id: 'e2' })} {...props} />);
     await settle();
     expect(save).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+    expect(closeWindow()).toBe(true);
     view.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
     await waitFor(() => expect(box().value).toBe('Half a thought'));
+    fireEvent.change(box(), { target: { value: 'The whole thought' } });
+    await act(async () => { expect((await flushComposers(1000)).failed).toBe(0); });
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith('The whole thought', { email: expect.objectContaining({ id: 'e1' }), login: 'login-a' });
+  });
+
+  it('saves interrupted typing separately on sign-out even after leaving the reader', async () => {
+    const { rerender, unmount } = typed();
+    rerender(<EmailViewer email={makeEmail()} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox"
+      onQuickReply={vi.fn()} onSaveQuickReplyDraft={save} replyDraft={{ preview: 'Already saved', onEdit: vi.fn(), onDiscard: vi.fn() }} />);
+    unmount();
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    expect(await flushComposers(1000)).toMatchObject({ failed: 0, settled: 1 });
+    expect(save).toHaveBeenCalledExactlyOnceWith('Half a thought', { email: expect.objectContaining({ id: 'e1' }), login: 'login-a' });
+    expect(closeWindow()).toBe(false);
+  });
+
+  it('keeps interrupted typing from two open readers for the same message on sign-out', async () => {
+    const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' as const, onQuickReply: vi.fn(), onSaveQuickReplyDraft: save };
+    const replyDraft = { preview: 'Already saved', onEdit: vi.fn(), onDiscard: vi.fn() };
+    const first = render(<EmailViewer email={makeEmail()} {...props} />);
+    const second = render(<EmailViewer email={makeEmail()} {...props} />);
+    const boxes = screen.getAllByPlaceholderText('quick_reply_to') as HTMLTextAreaElement[];
+    fireEvent.change(boxes[0], { target: { value: 'First reader thought' } });
+    fireEvent.change(boxes[1], { target: { value: 'Second reader thought' } });
+    first.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
+    second.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
+    first.unmount();
+    second.unmount();
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    expect(await flushComposers(1000)).toMatchObject({ failed: 0, settled: 2 });
+    expect(save.mock.calls.map(([text]) => text)).toEqual(['First reader thought', 'Second reader thought']);
+    expect(closeWindow()).toBe(false);
   });
 
   it('is saved when the reader closes', async () => {

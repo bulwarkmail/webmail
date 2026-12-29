@@ -14,7 +14,7 @@ import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { jmapErrorType } from "@/lib/jmap/core/errors";
 import { splitScopedId } from "@/lib/jmap/scoped-ids";
-import { canDropFolderOnTarget, validateFolderMove } from "@/lib/folder-tree-dnd";
+import { canDropFolderOnTarget, isTrashOrBelow, validateFolderMove } from "@/lib/folder-tree-dnd";
 import { toastWithUndo, undoLabels } from "@/lib/email-action-toast";
 import { confirmUndone } from "@/lib/undo-deck";
 import { folderPlace, listPlace, type MailAsk } from "@/components/email/mail-ask";
@@ -376,6 +376,7 @@ export function useFolderActions({
       ownerAccountId,
       jmapMailboxId,
       jmapParentId: previousParentJmapId,
+      undo: { from: nextParentJmapId, wasInTrash: isTrashOrBelow(previousParentId, folders) },
     };
     try {
       await moveMailbox(client, mailboxId, newParentId, undefined, moveScope);

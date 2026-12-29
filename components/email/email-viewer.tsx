@@ -131,7 +131,7 @@ import { useIsPaneScoped, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
+import { isOfOpenFolder, resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
 import { useDeleteDestroys } from "@/hooks/use-delete-destroys";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { trashRestoreTarget } from "@/lib/trash-restore-target";
@@ -210,10 +210,6 @@ const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
   'read', 'star', 'pin', 'tag', 'spam', 'report_phishing', 'copy_message_link',
   'copy_conversation_link', 'create_event', 'open_window', 'export',
 ];
-
-// A draft found after typing started and the text in the box are separate.
-// Keep the latter only for this signed-in client and this message.
-const interruptedReplies = new WeakMap<object, Map<string, string>>();
 
 export interface EmailViewerProps {
   email: Email | null;
@@ -729,10 +725,7 @@ export function EmailViewer({
     ? sharedMailboxEmailOf(state, email, { clientAccountId: blobSource?.clientAccountId })
     : undefined));
   const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply,
-    // A reply found after typing started belongs to the full editor. Never
-    // replace it with the box's text or save another draft alongside it.
-    onSaveQuickReplyDraft: replyDraft ? async () => undefined : onSaveQuickReplyDraft,
-    onHandOverQuickReply: replyDraft ? undefined : onHandOverQuickReply, onOpenQuickReplyDraft,
+    hasReplyDraft: !!replyDraft, onSaveQuickReplyDraft, onHandOverQuickReply, onOpenQuickReplyDraft,
   });
   const {
     boxRef: quickReplyBoxRef,
@@ -883,8 +876,9 @@ export function EmailViewer({
     ? rememberedTrashOrigin(emailStore.getState, email, mailboxes) ?? trashRestoreTarget(email, mailboxes, identities, moveOwnerAccountId)
     : undefined;
   // In Archive "Move to Inbox" takes Archive's place (mail-p3-4). A message
-  // window browses no folder: there the message's own folder decides.
-  const archiveInbox = onMoveToMailbox && email
+  // window browses no folder: there the message's own folder decides. A message that is
+  // not of the folder shown goes to its own Archive.
+  const archiveInbox = onMoveToMailbox && email && (!selectedMailbox || isOfOpenFolder(emailStore.getState(), email))
     ? archiveInboxTarget(mailboxes, selectedMailbox || mailboxes.find((m) => emailInMailbox(email, m))?.id)
     : undefined;
 
@@ -1292,29 +1286,6 @@ export function EmailViewer({
     const timer = setTimeout(place, 250);
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [replyComposerOpen, email?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per reply opened
-
-  // If a draft arrived while typing, keep the box in place until the user
-  // finishes. On navigation keep that separate text with this message.
-  const [localReader] = useState(() => ({}));
-  const replyClient = messageSource?.client ?? localReader;
-  const { key: boxKey, setText: restoreText } = quickReply;
-  useEffect(() => {
-    const held = interruptedReplies.get(replyClient);
-    const text = held?.get(boxKey);
-    if (text) {
-      held?.delete(boxKey);
-      restoreText(text);
-    }
-  }, [replyClient, boxKey, restoreText]);
-  useEffect(() => {
-    if (!replyDraft || !quickReply.text.trim() || quickReply.sending) {
-      interruptedReplies.get(replyClient)?.delete(boxKey);
-      return;
-    }
-    const held = interruptedReplies.get(replyClient) ?? new Map<string, string>();
-    held.set(boxKey, quickReply.text);
-    interruptedReplies.set(replyClient, held);
-  }, [replyClient, replyDraft, boxKey, quickReply.text, quickReply.sending]);
 
   // Mountain View shows it above Reply, until it opens in place (#1937).
   const showReplyDraft = !!email && !!replyDraft && !quickReply.started && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;

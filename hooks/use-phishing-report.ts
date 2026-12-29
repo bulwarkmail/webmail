@@ -11,7 +11,6 @@ import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useEmailStore } from '@/stores/email-store';
-import { askedAbout } from '@/stores/email/asked-view';
 import { mailboxesInView } from '@/stores/email/routing';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { useEmailStoreApi } from '@/hooks/use-email-store-api';
@@ -28,7 +27,7 @@ export function requestPhishingReport(get: StoreGet, emails: Email[], mailboxRol
   if (list.length === 0) return;
   // A selection across accounts may go to more than one address: name each.
   const addresses = [...new Set(list.map((email) => phishingSetupForEmail(email)!.address))];
-  usePhishingReportStore.getState().ask(list, addresses, askedAbout(get, list));
+  usePhishingReportStore.getState().ask(list, addresses);
 }
 
 /**

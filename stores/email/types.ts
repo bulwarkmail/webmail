@@ -8,6 +8,7 @@ import type { HeldKeywords, SortLevel } from "@/lib/message-list-order";
 import type { SearchFilters } from "@/lib/jmap/search-utils";
 import type { ProvidedSearchResult } from "@/lib/plugin-search-results";
 import type { StorageQuota } from "@/lib/quota";
+import type { LeaveView } from "@/stores/email/deletes";
 import type { UnreadSection } from "@/lib/unread-first";
 import type { UnifiedAccountClient, UnifiedMailboxCounts } from "@/lib/unified-mailbox";
 
@@ -103,6 +104,12 @@ export interface BatchActionTarget {
 
 export interface EmailStore {
   emails: Email[];
+  /**
+   * The open folder's (tag's, view's) list isn't in: the rows are left from the one before, or
+   * there are none (noList). 'loading': its first page is on its way, and the rows can't be used
+   * (hasOldRows). 'left': nothing loads. Nothing builds on such a list or remembers it.
+   */
+  oldRows: false | 'left' | 'loading';
   mailboxes: Mailbox[];
   /**
    * Mailbox caches keyed by accountId. Populated for every connected account
@@ -383,10 +390,9 @@ export interface EmailStore {
    * nothing else, and never one the question said would go to the Trash.
    * 'anywhere': the user was asked to delete it for good (Shift+Delete), so it is
    * destroyed in whatever folder it is.
-   * `view`: the list the user was asked in, when another one is on screen by now
-   * (askedAbout): the message, its account and its folder are the ones there.
+   * `view`: with `source`, the folder open when the user was asked.
    */
-  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource, view?: EmailStore) => Promise<boolean>;
+  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource, view?: LeaveView) => Promise<boolean>;
   /** As deleteEmail. */
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. With `source`, `mailboxId` is one of that account's folders. */
@@ -398,8 +404,8 @@ export interface EmailStore {
    * equivalent of what drag-and-drop already does. Falls back to the plain
    * single-account `moveToMailbox` when source and destination share an account.
    */
-  /** `receipts` collects what went to another account, for Undo. */
-  moveToMailboxCrossAware: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, receipts?: CrossAccountMoveReceipt[]) => Promise<boolean>;
+  /** `receipts` collects what went to another account, for Undo. `held`: messageRef's, for a message the list doesn't hold. */
+  moveToMailboxCrossAware: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, receipts?: CrossAccountMoveReceipt[], held?: HeldMessage) => Promise<boolean>;
   /**
    * `destLocalAccountId`: the login whose folder list `mailboxId` is from (a
    * drop target in the multi-account sidebar); by default the active one's.
@@ -412,9 +418,10 @@ export interface EmailStore {
    * (the open folder, else the one folder the message is in); the others,
    * such as your own message in Sent, stay where they are. `emailKey`
    * (emailKeyFor of the row) picks the right row when the id repeats across
-   * accounts. `onMoved` gets where the moved messages were, for Undo. `view` as for deleteEmail.
+   * accounts. `onMoved` gets where the moved messages were, for Undo.
+   * `held` as for moveToMailboxCrossAware.
    */
-  moveThreadToMailbox: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, onMoved?: (restore: EmailRestoreBatch[]) => void, view?: EmailStore) => Promise<boolean>;
+  moveThreadToMailbox: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, onMoved?: (restore: EmailRestoreBatch[]) => void, held?: HeldMessage) => Promise<boolean>;
   /** Undo for a move: put the messages back (restoreBatchesFor) and reload the list and counts. */
   restoreEmails: (client: IJMAPClient, batches: EmailRestoreBatch[]) => Promise<void>;
   /**
@@ -531,9 +538,8 @@ export interface EmailStore {
    * keys the user's question said would be destroyed; one that went to
    * Trash while the question was open is never destroyed unasked.
    * `anywhere`: those keys are destroyed in whatever folder they are (Shift+Delete).
-   * `view` as for deleteEmail.
    */
-  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>, anywhere?: boolean, view?: EmailStore) => Promise<boolean>;
+  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>, anywhere?: boolean) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.
@@ -542,23 +548,24 @@ export interface EmailStore {
   /** Moves the ticked rows, or the messages `keys` names (leaving the ticks of others alone). */
   batchMoveToMailbox: (client: IJMAPClient, mailboxId: string, target?: BatchActionTarget, receipts?: CrossAccountMoveReceipt[], keys?: Set<string>) => Promise<boolean>;
   /** `target`: these messages (target.emails) of one account instead of the selection. */
-  /** Archives the ticked rows, or the messages `keys` names (leaving the ticks of others alone). `view` as for deleteEmail. */
-  batchArchive: (client: IJMAPClient, target?: BatchActionTarget, keys?: Set<string>, view?: EmailStore) => Promise<boolean>;
+  /** Archives the ticked rows, or the messages `keys` names (leaving the ticks of others alone). */
+  batchArchive: (client: IJMAPClient, target?: BatchActionTarget, keys?: Set<string>) => Promise<boolean>;
 
   // Spam operations
   // For unified-view emails the undo must hit the same account: `accountId` is the
   // owning JMAP account (passed to JMAP), `sourceClientAccountId` is the login the
   // email is reachable through (used to pick the right client). (#281)
-  spamUndoCache: Map<string, { emailId: string; originalMailboxId: string; accountId?: string; sourceClientAccountId?: string }>;
+  spamUndoCache: Map<string, SpamUndoRecord>;
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts. `options.keywords`: more keywords set with the
    * move, `options.markRead` marks it read too ($phishing and $seen for a
    * phishing report, lib/phishing-report.ts).
    */
-  markAsSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { keywords?: string[]; markRead?: boolean }) => Promise<boolean>;
+  /** `onRecord`: told what the undo record is kept under, for undoSpam's `record`. */
+  markAsSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { keywords?: string[]; markRead?: boolean; onRecord?: (key: string) => void; held?: HeldMessage }) => Promise<boolean>;
   /** `emailKey` as for markAsSpam; `options.clearKeywords` are removed with the move back. */
-  undoSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { clearKeywords?: string[] }) => Promise<boolean>;
+  undoSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { clearKeywords?: string[]; record?: string; held?: HeldMessage }) => Promise<boolean>;
   batchMarkAsSpam: (client: IJMAPClient, emailIds: string[]) => Promise<boolean>;
   batchUndoSpam: (client: IJMAPClient, emailIds: string[]) => Promise<boolean>;
 
@@ -704,6 +711,7 @@ export interface MailboxMoveScope {
   ownerAccountId?: string;
   jmapMailboxId: string;
   jmapParentId: string | null;
+  undo?: { from: string | null; wasInTrash: boolean };
 }
 
 /** Resolve blobs from the message's source, or the folder being browsed. */
@@ -735,6 +743,12 @@ export interface EmailActionSource {
   /** The message as the caller holds it: its flags and folders when no list row is the same message. */
   email?: Pick<Email, 'keywords' | 'mailboxIds'> & Partial<Pick<Email, 'threadId' | 'sourceAccountId'>>;
 }
+
+/** Where a message marked as spam came from, and the login it was reached through. */
+export interface SpamUndoRecord { emailId: string; originalMailboxId: string; accountId?: string; sourceClientAccountId?: string }
+
+/** A message the list may not hold, as the caller holds it (messageRef). */
+export interface HeldMessage extends EmailActionSource { email: Email }
 
 export type StoreGet = () => EmailStore;
 export type StoreSet = (partial: Partial<EmailStore> | ((state: EmailStore) => Partial<EmailStore>)) => void;

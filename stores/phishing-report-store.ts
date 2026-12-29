@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
 import { registerAccountStore } from '@/lib/account-state-manager';
-import type { AskedView } from '@/stores/email/asked-view';
 
 /**
  * The "Report phishing?" question waiting for an answer. Any menu or
@@ -10,8 +9,8 @@ import type { AskedView } from '@/stores/email/asked-view';
  * sends the reports and shows the outcome.
  */
 interface PhishingReportState {
-  /** The messages, every address their reports go to (one per account policy), and where the messages are (askedAbout). */
-  pending: { emails: Email[]; addresses: string[]; answered?: () => AskedView } | null;
+  /** The messages and every address their reports go to (one per account policy). */
+  pending: { emails: Email[]; addresses: string[] } | null;
   /** The reports are on their way; the dialog stays open and can't be sent twice. */
   busy: boolean;
   /** Where the focus goes back to when the dialog closes. */
@@ -22,7 +21,7 @@ interface PhishingReportState {
    * links off at once, before the server's $phishing reaches it.
    */
   reported: Record<string, true>;
-  ask: (emails: Email[], addresses: string[], answered?: () => AskedView) => void;
+  ask: (emails: Email[], addresses: string[]) => void;
   close: () => void;
   setBusy: (busy: boolean) => void;
   markReported: (keys: string[], reported: boolean) => void;
@@ -44,10 +43,10 @@ export const usePhishingReportStore = create<PhishingReportState>()((set, get) =
   busy: false,
   opener: null,
   reported: {},
-  ask: (emails, addresses, answered) => {
+  ask: (emails, addresses) => {
     if (get().busy || emails.length === 0) return;
     const active = typeof document !== 'undefined' ? document.activeElement : null;
-    set({ pending: { emails, addresses, ...(answered ? { answered } : {}) }, opener: openerOf(active) });
+    set({ pending: { emails, addresses }, opener: openerOf(active) });
   },
   close: () => {
     const { opener } = get();

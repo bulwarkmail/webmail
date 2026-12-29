@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { create } from "zustand";
 import { Dialog } from "@/components/ui/dialog";
@@ -13,10 +13,9 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import { registerAccountStore } from "@/lib/account-state-manager";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
-import { toast } from "@/stores/toast-store";
 import { useEmailStore } from "@/stores/email-store";
-import { captureListPlace } from "@/stores/email/asked-view";
-import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { useCloseOnFolderChange } from "@/hooks/use-close-on-folder-change";
+import { toast } from "@/stores/toast-store";
 import { MoveFolderList, useMoveMenu } from "./move-target-list";
 
 interface MoveDialogRequest {
@@ -190,16 +189,12 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
   const hint = useMoveUnavailableHint();
   const offered = useMoveFolders(request?.emails ?? NO_EMAILS);
   const refused = !!request && !request.mailboxes && !!offered.unavailable;
-  // Its messages are the list's, so the dialog goes with the folder or search shown. A tab's
-  // reader brings its folders.
-  const emailStore = useEmailStoreApi();
-  const isSameList = useMemo(() => (request && !request.mailboxes ? captureListPlace(emailStore.getState) : () => true), [request, emailStore]);
-  const isOver = useEmailStore(() => !isSameList());
-  useEffect(() => { if (isOver) close(); }, [isOver, close]);
   useEffect(() => {
     useMoveDialogStore.setState((s) => ({ hosts: s.hosts + 1 }));
     return () => useMoveDialogStore.setState((s) => ({ hosts: s.hosts - 1, request: s.hosts <= 1 ? null : s.request }));
   }, []);
+  // A folder tab's own stays: it shows that folder still.
+  useCloseOnFolderChange(useEmailStore, !!request && !request.mailboxes, close);
   const reason = offered.unavailable;
   useEffect(() => {
     if (!refused) return;
@@ -216,7 +211,7 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
       selectedMailbox={request.mailboxes ? request.selectedMailbox ?? "" : selectedMailbox}
       heading={request.mailboxes ? request.heading : offered.owner}
       onClose={close}
-      onMove={(mailboxId) => { if (isSameList()) request.onMove(mailboxId); }}
+      onMove={request.onMove}
       anchorRect={request.anchorRect}
       anchorRef={request.anchorRef}
     />

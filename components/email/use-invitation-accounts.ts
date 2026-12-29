@@ -5,12 +5,14 @@ import { useShallow } from "zustand/react/shallow";
 import type { CalendarEvent, Email } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { readSource } from "@/stores/email/routing";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useInternalMailDomains } from "@/components/email/external-sender-chip";
 import { useAccountOwner } from "@/components/calendar/answer-bars";
 import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
 import { resolveTimeZone } from "@/lib/timezone";
+import { inInvitationAccount } from "@/lib/invitation-update";
 
 /**
  * Who the invitation is read and answered for: the login the message is
@@ -38,7 +40,9 @@ export function useInvitationAccounts({ email }: {
   // owning JMAP account. Against any other account Stalwart answers
   // CalendarEvent/parse with an error. Never through another login: the same
   // blob id is another file there. (#867)
-  const sourceClientId = email.sourceClientAccountId ?? viewingAccountId ?? null;
+  // Another folder can be open by now: a message that says where it was read goes by that.
+  const from = readSource(email, viewingAccountId);
+  const sourceClientId = email.sourceClientAccountId ?? from?.localAccountId ?? viewingAccountId ?? null;
   const parseClient = sourceClientId
     ? getClientForAccount?.(sourceClientId) ?? (sourceClientId === activeLocalAccountId ? activeClient : null)
     : activeClient;
@@ -54,7 +58,7 @@ export function useInvitationAccounts({ email }: {
   // resolveViewAccountId in the email store. Otherwise the blob is in the
   // client's own mail account.
   const viewedMailbox = viewMailboxes.find((m) => m.id === selectedMailboxId);
-  const sharedOwnerAccountId = viewedMailbox?.isShared ? viewedMailbox.accountId : undefined;
+  const sharedOwnerAccountId = from ? from.accountId : viewedMailbox?.isShared ? viewedMailbox.accountId : undefined;
   const blobAccountId = email.sourceAccountId ?? sharedOwnerAccountId ?? parseClient?.getAccountId();
   // Every address the user sends as, primary first: an invite may be
   // addressed to an alias identity (#1283). For a message of another login,
@@ -84,7 +88,9 @@ export function useInvitationAccounts({ email }: {
   const sharedMailAccount = mailAccountId && parseClient === client && !ownAccountIds.includes(mailAccountId)
     ? mailAccountId
     : null;
-  const sharedAccountCalendars = sharedMailAccount ? storeCalendars.filter((c) => c.accountId === sharedMailAccount && !c.isTasksOnly) : [];
+  const sharedAccountCalendars = sharedMailAccount
+    ? storeCalendars.filter((c) => inInvitationAccount(c, activeLocalAccountId, sharedMailAccount) && !c.isTasksOnly)
+    : [];
   const sharedCalendar = sharedAccountCalendars.find((c) => c.isDefault) ?? sharedAccountCalendars[0] ?? null;
   const mailOwner = useAccountOwner(
     client,

@@ -10,7 +10,7 @@ import { jmapIdOf } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useAuthStore } from "@/stores/auth-store";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, arrivalCounts, countOut, knownMessages, movedCounts, shiftCounts } from "@/stores/email/counters";
-import { mailboxesInView, resolveActionClient, resolveViewAccountId } from "@/stores/email/routing";
+import { isInAccountOf, mailboxesInView, resolveActionClient, resolveViewAccountId } from "@/stores/email/routing";
 import { withoutRows } from "@/stores/email/row-patches";
 import type { BatchFailure, SourceBatch, SourceStamped} from "@/stores/email/source-batches";
 import { groupBySource, isOneOfRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
@@ -40,7 +40,8 @@ export function resolveMoveDestination(get: StoreGet, passedClient: IJMAPClient,
   const auth = useAuthStore.getState();
   const login = localAccountId ?? auth.activeAccountId;
   const isActive = login === auth.activeAccountId;
-  const mailboxes = (isActive ? state.mailboxes : (login ? state.accountMailboxes[login] : undefined)) ?? [];
+  const mailboxes = isActive ? state.mailboxes
+    : login ? [...(state.accountMailboxes[login] ?? []), ...(state.accountSharedMailboxes[login] ?? [])] : [];
   const mailbox = mailboxes.find((mb) => mb.id === storeId);
   const client = (login ? auth.getClientForAccount(login) : undefined) ?? (isActive ? passedClient : undefined);
   return {
@@ -134,6 +135,7 @@ async function moveSourceBatches<T extends SourceStamped>(
   });
 
   // One at a time: each run reports through the store's loading state.
+  const listedBefore = new Set(get().emails.map(sourceRowKey));
   for (const { batch, login } of across) {
     try {
       if (!destination.localAccountId) throw new Error('Destination account is not connected');
@@ -147,8 +149,10 @@ async function moveSourceBatches<T extends SourceStamped>(
         ...(receipts ? [{ receipts }] : []),
       );
     } catch (error) {
-      const listed = new Set(get().emails.map((email) => email.id));
-      failures.push({ ids: batch.ids.filter((id) => listed.has(id)), error });
+      // What moved has left the list; of a message that wasn't in it nothing is known.
+      const listed = new Set(get().emails.map(sourceRowKey));
+      const stayed = batch.messages.filter((message) => listed.has(sourceRowKey(message)) || !listedBefore.has(sourceRowKey(message)));
+      failures.push({ ids: stayed.map((message) => message.id), error });
     }
   }
   return { moved, failures };
@@ -192,12 +196,13 @@ export async function moveRowsToMailbox(get: StoreGet, rows: Email[], destinatio
 
 /**
  * The folder messages are moved out of, for the move hooks: the open folder,
- * or in an aggregate view (unified, tag, search across folders) the one
- * folder they all share, else null.
+ * or in an aggregate view (unified, tag, search across folders) and for messages
+ * of another account the one folder they all share, else null.
  */
-export function moveSourceMailboxId(get: StoreGet, emails: Array<Pick<Email, 'mailboxIds' | 'sourceAccountId'>>, mailboxes: Mailbox[]): string | null {
-  const open = removalFolder(get());
-  if (open && mailboxes.some(mb => mb.id === open.id)) return open.id;
+export function moveSourceMailboxId(get: StoreGet, emails: Array<Pick<Email, 'mailboxIds' | 'sourceClientAccountId' | 'sourceAccountId'>>, mailboxes: Mailbox[]): string | null {
+  const state = get();
+  const open = removalFolder(state);
+  if (open && mailboxes.some(mb => mb.id === open.id) && emails.every(email => isInAccountOf(state, email, open))) return open.id;
   const sources = new Set<string>();
   for (const email of emails) {
     const mailbox = mailboxes.find(mb => emailInMailbox(email, mb));

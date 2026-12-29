@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { listEmailFor, stampOpenedEmail } from '@/components/mail/opened-email';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { holdSend, resetHeldSends } from '@/lib/outgoing/held-registry';
@@ -202,6 +203,58 @@ describe('scheduled annotation', () => {
       expect(annotated.emailSubmissionId).toBe('sub-1');
       expect(annotated.scheduledUndoStatus).toBe('pending');
       expect(annotated.scheduledAccountId).toBe('acc-1');
+    });
+
+    it('stamps a shared scheduled email with its own submission when the primary account shares the email id', () => {
+      const client = { getAccountId: () => 'acc-1' } as unknown as IJMAPClient;
+      useAuthStore.setState({
+        activeAccountId: 'login-1',
+        client: client as never,
+        getClientForAccount: (id: string) => (id === 'login-1' ? client : undefined) as never,
+      } as never);
+      useEmailStore.setState({ isScheduledView: true, selectedMailbox: '__scheduled__', viewingAccountId: null });
+      const row: Email = {
+        ...makeEmail('email-scheduled'),
+        sourceClientAccountId: undefined,
+        sourceAccountId: 'team',
+        isScheduled: true,
+        emailSubmissionId: 'team-send',
+        scheduledAccountId: 'team',
+        scheduledIdentityId: 'team-id',
+        scheduledSendAt: '2026-10-31T10:00:00Z',
+        scheduledUndoStatus: 'pending',
+      };
+      // Email/get returns the full body without sourceAccountId or scheduled fields.
+      const full: Email = {
+        ...makeEmail('email-scheduled'),
+        sourceClientAccountId: undefined,
+        sourceAccountId: undefined,
+      };
+      const submissions = new Map(metadataMap);
+      submissions.set('login-1|team|email-scheduled', {
+        submissionId: 'team-send',
+        sendAt: '2026-10-31T10:00:00Z',
+        identityId: 'team-id',
+        undoStatus: 'pending',
+        accountId: 'team',
+      });
+
+      stampOpenedEmail(useEmailStore.getState, full, row, submissions);
+
+      expect(full).toMatchObject({
+        sourceAccountId: 'team',
+        scheduledAccountId: 'team',
+        emailSubmissionId: 'team-send',
+        scheduledIdentityId: 'team-id',
+      });
+    });
+
+    it('matches the unstamped personal row instead of an earlier shared row with the same id', () => {
+      const sharedRow: Email = { ...makeEmail('same-id'), sourceClientAccountId: undefined, sourceAccountId: 'team', subject: 'shared' };
+      const personalRow: Email = { ...makeEmail('same-id'), sourceClientAccountId: undefined, sourceAccountId: undefined, subject: 'personal' };
+
+      expect(listEmailFor([sharedRow, personalRow], { id: 'same-id' })).toBe(personalRow);
+      expect(listEmailFor([sharedRow, personalRow], { id: 'same-id', sourceAccountId: 'team' })).toBe(sharedRow);
     });
 
     it('returns identical reference when email is not scheduled and not in metadata', () => {
@@ -871,6 +924,28 @@ describe('undo shared submission', () => {
 
     beforeEach(() => {
       useEmailStore.setState({ refreshScheduledMetadata, fetchScheduledEmails, scheduledEmails: [own, team], pendingUndoSend: null, isScheduledView: true });
+    });
+
+    it('refuses to cancel when the row source account disagrees with the submission account', async () => {
+      const client = makeClient();
+      const cancelEmailSubmission = vi.fn();
+      (client as unknown as { cancelEmailSubmission: unknown }).cancelEmailSubmission = cancelEmailSubmission;
+      const mismatched = { ...own, sourceAccountId: GROUP, scheduledAccountId: PRIMARY } as ScheduledEmail;
+
+      await expect(useEmailStore.getState().cancelScheduledEmailForEdit(client, mismatched)).rejects.toThrow();
+      expect(cancelEmailSubmission).not.toHaveBeenCalled();
+    });
+
+    it('keeps an open personal scheduled email untouched when rescheduling a shared one with the same id', async () => {
+      const client = makeClient();
+      (client as unknown as { rescheduleEmailSubmission: unknown }).rescheduleEmailSubmission = vi.fn().mockResolvedValue({ scheduled: true, emailSubmissionId: 'g', sendAt: '2099-01-02T10:00:00Z' });
+      const updatedTeam = { ...team, emailSubmissionId: 'g', scheduledSendAt: '2099-01-02T10:00:00Z' };
+      (client.getScheduledEmails as ReturnType<typeof vi.fn>).mockResolvedValue({ emails: [own, updatedTeam], hasMore: false, total: 2, nextPosition: 2 });
+      useEmailStore.setState({ selectedEmail: own });
+
+      await useEmailStore.getState().rescheduleScheduledEmail(client, 'f', 'maaaaad', 'b', '2099-01-02T10:00:00Z', GROUP);
+
+      expect(useEmailStore.getState().selectedEmail).toMatchObject({ subject: 'own', scheduledAccountId: PRIMARY, emailSubmissionId: 'f' });
     });
 
     it('reschedules the row it was asked for, in its account', async () => {

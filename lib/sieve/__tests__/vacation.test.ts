@@ -31,6 +31,23 @@ function readAndWrite(script: string, extensions: string[]) {
   };
 }
 
+describe('vacation metadata', () => {
+  const script = (vacation: unknown) =>
+    '/* @metadata:begin\n' + JSON.stringify({ version: 1, rules: [], vacation }) + '\n@metadata:end */\nrequire "vacation";\nvacation "Away";';
+
+  it('treats a missing subject as empty and writes the reply once', () => {
+    const { parsed, script: saved } = readAndWrite(script({ isEnabled: true, textBody: 'Away' }), ['vacation']);
+    expect(parsed.vacation?.subject).toBe('');
+    expect(saved.match(/vacation "Away";/g)).toHaveLength(1);
+  });
+
+  it.each([null, { isEnabled: true, subject: 4, textBody: 'Away' }, { isEnabled: true, textBody: [] }])(
+    'leaves malformed vacation metadata in the raw editor (%j)', vacation => {
+      expect(parseScript(script(vacation)).isOpaque).toBe(true);
+    },
+  );
+});
+
 describe('comments inside vacation commands', () => {
   const extensions = ['include', 'envelope', 'date', 'relational', 'copy'];
   const reply = generateScript([], { isEnabled: true, subject: 'Away', textBody: 'Back soon' });

@@ -57,7 +57,7 @@ beforeEach(() => {
     if (url.includes('/api/config')) return Response.json(createConfig());
     if (method === 'POST') return Response.json({ access_token: 'fresh', expires_in: 3600 });
     if (method === 'DELETE') return Response.json({});
-    return Response.json({}, { status: 401 });
+    return Response.json({ error: 'No session' }, { status: 401 });
   }));
   connectedClients.clear();
   refusedAtConnect.clear();

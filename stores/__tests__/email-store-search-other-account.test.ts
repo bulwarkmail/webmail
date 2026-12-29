@@ -313,16 +313,3 @@ describe('a hit of a search in a folder of the open folder\'s account', () => {
     expect(emailKeyFor(hit)).toBe('m1');
   });
 });
-
-describe('a hit found before the folder list is there', () => {
-  it('is acted on in the account that was asked once the list is in', async () => {
-    useEmailStore.setState({ mailboxes: [] });
-    const hit = await search(WAYS[1]);
-    expect(hit.subject).toBe('Own m1');
-    useEmailStore.setState({ mailboxes: folders });
-    const before = structuredClone(mail);
-    await store().deleteEmail(client, hit.id, 'anywhere', emailKeyFor(hit));
-    expect(mail.team).toEqual(before.team);
-    expect(mail.me.map((m) => m.id)).toEqual(['m2', 'm3']);
-  });
-});

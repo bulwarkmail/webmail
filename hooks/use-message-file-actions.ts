@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { readSource, resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
@@ -185,7 +185,7 @@ export function useCopyToAccount(source: Pick<Email, "sourceClientAccountId"> | 
   const copyToFolder = useEmailStore((state) => state.copyToFolder);
   const viewingAccountId = useEmailStore((state) => state.viewingAccountId);
   const activeAccountId = useAuthStore((state) => state.activeAccountId);
-  const sourceLogin = source ? source.sourceClientAccountId ?? viewingAccountId ?? activeAccountId : null;
+  const sourceLogin = source ? source.sourceClientAccountId ?? readSource(source, viewingAccountId)?.localAccountId ?? viewingAccountId ?? activeAccountId : null;
   // Re-checked when the policy changes: the device policies decide where a copy may go.
   const policyVersion = usePolicyStore((state) => state.rawPolicy);
 

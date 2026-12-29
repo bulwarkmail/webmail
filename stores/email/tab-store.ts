@@ -130,8 +130,8 @@ export function createTabEmailStore(main: StoreApi<EmailStore>, { login, mailbox
       useAuthStore.subscribe((auth, prev) => {
         if (auth.activeAccountId === prev.activeAccountId || !auth.isAuthenticated) return;
         own({ viewingAccountId: viewing(), isLoadingMore: false });
-        const { isLoading, selectedMailbox, fetchEmails } = store.getState();
-        if (isLoading && auth.client) void fetchEmails(auth.client, selectedMailbox);
+        const { isLoading, oldRows, selectedMailbox, fetchEmails } = store.getState();
+        if ((isLoading || oldRows === 'loading') && auth.client) void fetchEmails(auth.client, selectedMailbox);
       }),
       subscribePushStateChanges((change, client) => {
         const auth = useAuthStore.getState();

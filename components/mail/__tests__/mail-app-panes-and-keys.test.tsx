@@ -22,6 +22,8 @@ const device = vi.hoisted(() => ({ current: { isMobile: false, isCompact: false 
 const seen = vi.hoisted(() => ({
   viewer: null as Record<string, unknown> | null,
   list: null as Record<string, unknown> | null,
+  conversation: null as Record<string, unknown> | null,
+  composer: null as Record<string, unknown> | null,
   composerMode: null as string | null,
 }));
 
@@ -33,8 +35,15 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
 } }));
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: (props: Record<string, unknown>) => {
+    seen.composer = props;
     seen.composerMode = String(props.mode);
     return <div data-testid="composer" />;
+  },
+}));
+vi.mock('@/components/email/thread-conversation-view', () => ({
+  ThreadConversationView: (props: Record<string, unknown>) => {
+    seen.conversation = props;
+    return <div data-testid="thread">{(props.thread as { threadId: string }).threadId}</div>;
   },
 }));
 vi.mock('@/components/email/email-viewer', () => ({
@@ -101,6 +110,7 @@ const message = (id: string, minute: number, seen = true): Email => ({
 
 let client: Record<string, unknown>;
 let toggleStar: ReturnType<typeof vi.fn>;
+let deleteEmail: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
@@ -113,6 +123,8 @@ beforeEach(() => {
   device.current = { isMobile: false, isCompact: false };
   seen.viewer = null;
   seen.list = null;
+  seen.conversation = null;
+  seen.composer = null;
   seen.composerMode = null;
   client = {
     getAccountId: () => 'acc', getUsername: () => 'me@example.org',
@@ -131,6 +143,7 @@ beforeEach(() => {
   } as never);
   useUIStore.setState({ activeView: 'list', sidebarOpen: false });
   toggleStar = vi.fn().mockResolvedValue(true);
+  deleteEmail = vi.fn().mockResolvedValue(true);
   useEmailStore.setState({
     emails: [message('m1', 30), message('m2', 20, false), message('m3', 10, false)],
     listRows: null, selectedEmail: null, selectedMailbox: 'inbox', mailboxes: folders,
@@ -143,6 +156,7 @@ beforeEach(() => {
     refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
     fetchEmailContent: vi.fn().mockResolvedValue(undefined),
     toggleStar,
+    deleteEmail,
   } as never);
 });
 afterEach(() => {
@@ -159,6 +173,14 @@ const press = async (key: string, init: Partial<KeyboardEventInit> = {}) =>
   act(async () => { fireEvent.keyDown(window, { key, ...init }); });
 const openId = () => useEmailStore.getState().selectedEmail?.id ?? null;
 const pane = () => useUIStore.getState().activeView;
+const openThread = async (id = 'm1') => {
+  const latestEmail = useEmailStore.getState().emails.find((e) => e.id === id)!;
+  const thread = { threadId: latestEmail.threadId, threadKey: latestEmail.threadId, latestEmail, emails: [latestEmail] };
+  client.getThreadEmails = vi.fn().mockResolvedValue([latestEmail]);
+  await act(async () => { await (seen.list!.onOpenConversation as (row: typeof thread) => Promise<void>)(thread); });
+  await screen.findByTestId('thread');
+  return latestEmail;
+};
 
 describe('panes on a phone', () => {
   beforeEach(() => { device.current = { isMobile: true, isCompact: false }; });
@@ -196,6 +218,68 @@ describe('panes on a phone', () => {
     await press('Escape');
     expect(openId()).toBeNull();
     expect(pane()).toBe('list');
+  });
+
+  it('shows the newly opened single message after leaving a conversation with Escape, so Delete hits what is on screen', async () => {
+    render(<MailApp />);
+    await ready();
+    await openThread('m1');
+    await press('Escape');
+    expect(pane()).toBe('list');
+
+    await open('m2');
+    expect(openId()).toBe('m2');
+    expect(screen.queryByTestId('thread')).toBeNull();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
+
+    await press('Delete');
+    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith(client, 'm2', false, expect.any(String)));
+  });
+
+  it('clears the conversation when closing Reply with X on a phone, so Delete does not target a hidden or mismatched mail', async () => {
+    render(<MailApp />);
+    await ready();
+    const m1 = await openThread('m1');
+    await act(async () => { await (seen.conversation!.onReply as (e: Email) => Promise<void>)(m1); });
+    await screen.findByTestId('composer');
+
+    // Close the composer with X: returns to the list with nothing open behind it.
+    act(() => { (seen.composer!.onClose as () => void)(); });
+    expect(pane()).toBe('list');
+    await press('Delete');
+    expect(deleteEmail).not.toHaveBeenCalled();
+
+    // Now open single message m2: reader must show m2 (not old conversation m1).
+    await open('m2');
+    expect(screen.queryByTestId('thread')).toBeNull();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
+  });
+
+  it('targets the open phone conversation when Delete is pressed on a hardware keyboard', async () => {
+    render(<MailApp />);
+    await ready();
+    await openThread('m1');
+
+    await press('Delete');
+    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith(client, 'm1', false, expect.any(String)));
+    expect(pane()).toBe('list');
+    expect(screen.queryByTestId('thread')).toBeNull();
+  });
+
+  it('drops an in-flight conversation load when a single message is opened over it', async () => {
+    let finishThread!: (emails: Email[]) => void;
+    client.getThreadEmails = vi.fn().mockImplementation(() => new Promise<Email[]>((resolve) => { finishThread = resolve; }));
+    render(<MailApp />);
+    await ready();
+    const m1 = useEmailStore.getState().emails[0];
+    const thread = { threadId: m1.threadId, threadKey: m1.threadId, latestEmail: m1, emails: [m1] };
+    act(() => { void (seen.list!.onOpenConversation as (row: typeof thread) => Promise<void>)(thread); });
+    await screen.findByTestId('thread');
+
+    await open('m2');
+    await act(async () => { finishThread([m1]); });
+    expect(screen.queryByTestId('thread')).toBeNull();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
   });
 });
 

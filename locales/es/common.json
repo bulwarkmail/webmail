@@ -5648,6 +5648,7 @@
       "calendar_created": "Calendario creado",
       "calendar_deleted": "Calendario eliminado",
       "event_move_error": "Error al mover el evento",
+      "event_move_other_account": "El calendario pertenece a otra cuenta, así que el evento no se puede mover ahí. No se ha guardado nada.",
       "event_resize_error": "Error al redimensionar el evento",
       "alert_title": "Evento próximo",
       "alert_now": "Comienza ahora",

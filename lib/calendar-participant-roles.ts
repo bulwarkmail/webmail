@@ -9,7 +9,7 @@
  */
 
 import { calendarEmail, normalizedParticipantEmail, participantMatchesEmail } from './calendar-address';
-import { pointerTokenValue } from './jmap/patch-pointer';
+import { pointerToken, pointerTokenValue } from './jmap/patch-pointer';
 import type { CalendarEvent, CalendarParticipant } from './jmap/types';
 
 type Participants = NonNullable<CalendarEvent['participants']>;
@@ -50,6 +50,21 @@ export function hasOwnerMark(p: RoleFields): boolean {
 
 function addressOf(calendarAddress: unknown): string | null {
   return typeof calendarAddress === 'string' && calendarAddress ? calendarEmail(calendarAddress).trim().toLowerCase() : null;
+}
+
+/** Who a participant in a file is: their calendar address, whatever its EMAIL parameter (`email`) says. */
+function fileAddress(p: CalendarParticipant): string | null {
+  return addressOf(p.calendarAddress) ?? normalizedParticipantEmail(p);
+}
+
+/** `p` without the other addresses `drop` picks: an owner found by those would be somebody else. */
+function withoutAddresses(p: CalendarParticipant, drop: (address: string) => boolean): CalendarParticipant {
+  const own = fileAddress(p);
+  const dropped = (address: unknown) => { const a = addressOf(address); return !!a && a !== own && drop(a); };
+  if (!dropped(p.email) && !Object.values(p.sendTo ?? {}).some(dropped)) return p;
+  const { email, sendTo, ...rest } = p;
+  const kept = Object.entries(sendTo ?? {}).filter(([, address]) => !dropped(address));
+  return { ...rest, ...(email && !dropped(email) ? { email } : {}), ...(kept.length > 0 ? { sendTo: Object.fromEntries(kept) } : {}) } as CalendarParticipant;
 }
 
 function withoutNewForm(p: CalendarParticipant): CalendarParticipant {
@@ -94,15 +109,28 @@ function readRoles(p: CalendarParticipant, isOwner: boolean): CalendarParticipan
   return result;
 }
 
-function readParticipants(given: Participants, organizer: string | null, source: EventSource | undefined): Participants {
+/** Everybody an event names, on its single dates as well. */
+function everybodyIn(series: Participants, overrides: Overrides | null | undefined): CalendarParticipant[] {
+  const onDates = Object.values(overrides ?? {}).flatMap((entry) => Object.entries(entry ?? {}).flatMap(([key, value]): unknown[] =>
+    (key === 'participants' ? Object.values(value ?? {}) : /^participants\/[^/]+$/.test(key) ? [value] : [])));
+  return [...Object.values(series), ...onDates.filter((p): p is CalendarParticipant => !!p && typeof p === 'object')];
+}
+
+function readParticipants(given: Participants, organizer: string | null, source: EventSource | undefined, overrides?: Overrides | null): Participants {
   const byRoles = goesByRoles(given, organizer);
+  const file = source === 'file';
+  const everybody = file ? everybodyIn(given, overrides) : [];
+  const isBoss = (p: CalendarParticipant) => !!organizer && (file ? fileAddress(p) === organizer : participantMatchesEmail(p, [organizer]));
   let changed = false;
   const participants: Participants = {};
   for (const [id, raw] of Object.entries(given)) {
     const p = byRoles ? withoutNewForm(raw) : raw;
     const isOwner = isMarkedOwner(p)
-      && (organizer ? participantMatchesEmail(p, [organizer]) : source !== 'file' || !!p.roles?.owner);
-    const read = source === 'file' && !isOwner ? withoutMark(readRoles(p, false)) : readRoles(p, isOwner);
+      && (organizer ? isBoss(p) : !file || !!p.roles?.owner);
+    let read = readRoles(p, isOwner);
+    // An organizer's `email` that no guest has stays on purpose: it may be their
+    // real address behind a technical one, as iCloud writes it.
+    if (file) read = isOwner ? withoutAddresses(read, (address) => everybody.some((other) => other !== raw && fileAddress(other) === address)) : withoutMark(read);
     if (source === 'server' && read.roles && !asGiven.has(read.roles)) {
       asGiven.set(read.roles, Object.fromEntries(Object.entries(raw).filter(([name]) => name === 'roles' || name === 'role' || name === 'isOwner')));
     }
@@ -112,22 +140,43 @@ function readParticipants(given: Participants, organizer: string | null, source:
   return changed ? participants : given;
 }
 
+/** What says who somebody is, as a member of a participant or a pointer into one. */
+const OWNER_IDENTITY = /^(?:name|calendarAddress|email|sendTo)(?:\/|$)/;
+
 /**
  * A file's changes to single dates, with the mark of an owner on nobody but the
  * series' own owners, and without another organizer: a date has those of its
- * series.
+ * series, with their address and name.
  */
 function withoutStrangeOwners(overrides: Overrides, series: Participants, organizer: string | null): Overrides {
   const ownerIds = new Set(Object.keys(series).filter((id) => series[id].roles?.owner));
-  const owners = organizer ? [organizer] : [...ownerIds].map((id) => normalizedParticipantEmail(series[id])).filter((email) => email !== null);
+  const owners = organizer ? [organizer] : [...ownerIds].map((id) => fileAddress(series[id])).filter((email) => email !== null);
+  const emailOf = (value: unknown) => value && typeof value === 'object' ? fileAddress(value as CalendarParticipant) : null;
+  const ownerIdOf = (id: string, value: unknown) => {
+    const email = emailOf(value);
+    return email ? [...ownerIds].find((owner) => fileAddress(series[owner]) === email) : ownerIds.has(id) ? id : undefined;
+  };
+  // An owner is called and reached as in the series.
   const person = (id: string, value: unknown): unknown => {
     if (!value || typeof value !== 'object') return value;
     const p = value as CalendarParticipant;
-    return (normalizedParticipantEmail(p) ? participantMatchesEmail(p, owners) : ownerIds.has(id)) ? p : withoutMark(p);
+    const ownerId = ownerIdOf(id, p);
+    if (ownerId === undefined) return owners.includes(fileAddress(p) ?? '') ? withoutAddresses(p, () => true) : withoutMark(p);
+    const rest = Object.fromEntries(Object.entries(p).filter(([name]) => !OWNER_IDENTITY.test(name)));
+    return { ...rest, ...Object.fromEntries(Object.entries(series[ownerId]).filter(([name]) => OWNER_IDENTITY.test(name))) };
+  };
+  // Under an owner's id, somebody else would get the owner's roles from the series.
+  const idOf = (id: string, p: unknown, date: Record<string, unknown>) => {
+    if (!ownerIds.has(id) || !emailOf(p) || ownerIdOf(id, p) !== undefined) return id;
+    const taken = new Set([...Object.keys(series), ...Object.keys((date.participants ?? {}) as object),
+      ...Object.keys(date).flatMap((key) => (key.startsWith('participants/') ? [pointerTokenValue(key.split('/')[1])] : []))]);
+    let free = `${id}-other`;
+    while (taken.has(free)) free += '-other';
+    return free;
   };
   const entryOf = (entry: Record<string, unknown>) => Object.fromEntries(Object.entries(entry).flatMap(([key, value]): [string, unknown][] => {
     if (key === 'participants' && value && typeof value === 'object') {
-      return [[key, Object.fromEntries(Object.entries(value).map(([id, p]) => [id, person(id, p)]))]];
+      return [[key, Object.fromEntries(Object.entries(value).map(([id, p]) => [idOf(id, p, entry), person(id, p)]))]];
     }
     if (key === 'organizerCalendarAddress') return addressOf(value) === organizer ? [[key, value]] : [];
     // What named the organizer before (RFC 8984).
@@ -135,8 +184,8 @@ function withoutStrangeOwners(overrides: Overrides, series: Participants, organi
     const [, token, member] = /^participants\/([^/]+)(?:\/(.+))?$/.exec(key) ?? [];
     if (token === undefined) return [[key, value]];
     const id = pointerTokenValue(token);
-    if (member === undefined) return [[key, person(id, value)]];
-    if (ownerIds.has(id)) return [[key, value]];
+    if (member === undefined) return [[`participants/${pointerToken(idOf(id, value, entry))}`, person(id, value)]];
+    if (ownerIds.has(id)) return OWNER_IDENTITY.test(member) ? [] : [[key, value]];
     if (member === 'isOwner' || member === 'roles/owner') return [];
     if (member !== 'roles') return [[key, value]];
     const { roles } = withoutMark({ roles: value as RoleFields['roles'] });
@@ -161,7 +210,7 @@ export function readParticipantRoles<T extends Partial<CalendarEvent>>(event: T,
   const organizer = addressOf(event.organizerCalendarAddress);
   const updates: Partial<CalendarEvent> = {};
   if (event.participants) {
-    const participants = readParticipants(event.participants, organizer, source);
+    const participants = readParticipants(event.participants, organizer, source, event.recurrenceOverrides);
     if (participants !== event.participants) updates.participants = participants;
   }
   if (source === 'file' && event.recurrenceOverrides) {

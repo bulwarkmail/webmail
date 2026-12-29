@@ -5668,6 +5668,7 @@
       "calendar_created": "Calendar creat",
       "calendar_deleted": "Calendar șters",
       "event_move_error": "Nu s-a putut muta evenimentul",
+      "event_move_other_account": "Calendarul aparține altui cont, așa că evenimentul nu poate fi mutat acolo. Nu s-a salvat nimic.",
       "event_resize_error": "Eșec la redimensionarea evenimentului",
       "alert_title": "Eveniment viitor",
       "alert_now": "Începând de acum",

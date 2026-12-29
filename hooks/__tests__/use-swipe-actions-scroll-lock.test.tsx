@@ -10,7 +10,7 @@ function Row({ enabled = true }: { enabled?: boolean }) {
     onCommit: vi.fn(),
   });
   return (
-    <div data-testid="row" data-offset={offsetX} style={{ touchAction: "pan-y" }} {...swipeHandlers}>
+    <div data-testid="row" data-offset={offsetX} style={{ touchAction: "pan-y pinch-zoom" }} {...swipeHandlers}>
       row
     </div>
   );
@@ -65,6 +65,14 @@ describe("useSwipeActions scroll lock", () => {
   it("never blocks scrolling when swiping is off", () => {
     const row = setup(false);
     expect(fireEvent.touchMove(row, at(130, 104))).toBe(true);
+  });
+
+  it("lets a two-finger pinch through without blocking native movement", () => {
+    const row = setup();
+    const two = { touches: [{ identifier: 0, clientX: 200, clientY: 100 }, { identifier: 1, clientX: 240, clientY: 100 }] };
+    fireEvent.touchStart(row, two);
+    expect(fireEvent.touchMove(row, { touches: [{ identifier: 0, clientX: 50, clientY: 100 }, { identifier: 1, clientX: 350, clientY: 100 }] })).toBe(true);
+    expect(Number(row.dataset.offset)).toBe(0);
   });
 
   it("shares one window listener between all rows and drops it with the last one", () => {

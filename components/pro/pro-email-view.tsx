@@ -10,9 +10,8 @@ import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
+import { readSource, resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
-import { askedAbout } from "@/stores/email/asked-view";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
@@ -644,7 +643,6 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     if (!client || !email) return;
     if (!actionSource) return;
     const confirm = confirmAt(askConfirm, readerPlace(email));
-    const answered = askedAbout(useEmailStore.getState);
     // The folder the message is in: the one browsed when it is there, else
     // its own (a message window has no list, mail-p3-1). Only a folder of
     // the message's own account.
@@ -658,7 +656,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = forGood || (destroying && deleteDestroysIn(email, sourceFolders));
     // The folder it leaves instead, as the store decides it (folderToLeave).
-    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState, useEmailStore.getState()), () => false);
+    const view = currentLeaveView(useEmailStore.getState, useEmailStore.getState());
+    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, view, () => false);
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
@@ -676,9 +675,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const restore = permanent ? null : restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
-      // `view`: the folder open beside the tab when it was asked says which one the message leaves.
-      const { view } = answered();
-      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email }, ...(view ? [view] : []))) {
+      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email }, view)) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
         leave(shownKey);
       }
@@ -968,6 +965,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const handleEditDraft = useCallback(() => {
     if (!email) return;
 
+    // A host that names no login reads through the main list, but the message says where from.
+    const draftPlace = readSource(email, localAccountId);
+    const draftLogin = draftPlace?.localAccountId ?? localAccountId;
     const { body, bodyText, plainTextMode } = getDraftComposerBody(email);
 
     // Preserve the identity the draft was composed with — match name + address
@@ -976,7 +976,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const composerIdentities = multiAccountIdentities.enabled
       ? multiAccountIdentities.allIdentities
       : identities;
-    const matchedIdentityId = findDraftIdentityIdForLogin(composerIdentities, email.from?.[0], localAccountId);
+    const matchedIdentityId = findDraftIdentityIdForLogin(composerIdentities, email.from?.[0], draftLogin);
 
     // Drafts saved before #1189 stored an empty subject as the composer's
     // "(No Subject)" placeholder; reopen those with an empty field.
@@ -1004,15 +1004,15 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         // A draft in a shared or group folder is removed there when the
         // composer replaces, sends or discards it, through the login this
         // view names (see ComposerDraftData).
-        draftAccountId: shown?.accountId,
-        draftLocalAccountId: localAccountId,
-        composerLogin: localAccountId,
+        draftAccountId: draftPlace ? draftPlace.accountId : shown?.accountId,
+        draftLocalAccountId: draftLogin,
+        composerLogin: draftLogin,
         // The draft's already-uploaded parts - the classic path carries them
         // since #849; without this the Pro draft tab still opened the
         // composer without its files and the next save stripped them.
         attachments: email.attachments,
         priority: messagePriorityFromHeaders(email.headers),
-        classification: reopenedLabelChoice(email.headers, localAccountId),
+        classification: reopenedLabelChoice(email.headers, draftLogin),
       },
     }, { to: addresses(email.to), cc: addresses(email.cc), subject: draftSubject, body: bodyText }, () => leave(shownKey));
   }, [email, shown?.accountId, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);

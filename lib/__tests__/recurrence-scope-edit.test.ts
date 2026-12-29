@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { onNotTold } from '@/lib/jmap/not-told';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { addDays, addHours, addMinutes, startOfDay } from 'date-fns';
+import { getParticipantList, movedEventUpdates } from '@/lib/calendar-participants';
 import { followingSeriesData, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from '@/lib/recurrence-series-changes';
 import { deleteOccurrence, saveOccurrenceEdit, type OccurrenceEditActions } from '@/lib/recurrence-scope-edit';
 import { expandRecurringEvents } from '@/lib/recurrence-expansion';
@@ -989,6 +990,30 @@ describe.each(occurrences)('an attendee editing one occurrence on Stalwart %s', 
   });
 });
 
+// Stalwart mails every guest about the first change to one occurrence, a colour too (1.3.2 and 1.4.0).
+describe('an own change to one occurrence', () => {
+  const sent = async (change: Partial<CalendarEvent>) => {
+    const event = { ...serverOccurrence('1.0'), recurrenceOverrides: null } as CalendarEvent;
+    const deps = actions(series('1.0'));
+    await saveOccurrenceEdit('this', { event, updates: editorUpdates(event, change), sendScheduling: true, userEmails: [ORGANIZER], editor: editorOn(event) }, deps);
+    return deps.updateEvent.mock.calls.some(([, , , send]) => send === true);
+  };
+  const people = () => serverOccurrence('1.0').participants!;
+
+  it('is told to nobody', async () => {
+    expect(await sent({ color: '#ef4444' })).toBe(false);
+    expect(await sent({ alerts: { a: { '@type': 'Alert', action: 'display' } } } as unknown as Partial<CalendarEvent>)).toBe(false);
+  });
+
+  it('is told with anything the guests need to know', async () => {
+    expect(await sent({ color: '#ef4444', title: 'Review' })).toBe(true);
+    expect(await sent({ start: '2026-10-19T12:00:00' })).toBe(true);
+    expect(await sent({ duration: 'PT2H' })).toBe(true);
+    expect(await sent({ participants: { ...people(), c: participant('1.0', 'new@example.org', false, 'needs-action') } })).toBe(true);
+    expect(await sent({ participants: { ...people(), b: { ...people().b, roles: { attendee: true, optional: true } } } })).toBe(true);
+  });
+});
+
 describe('a series with guests but no organizer', () => {
   const master = {
     ...series('1.0'), organizerCalendarAddress: null, recurrenceOverrides: null,
@@ -1452,6 +1477,34 @@ describe.each(occurrences)('saving this and the following occurrences on Stalwar
     expect(send).toBe(true);
     expect(statusOf(created.participants, ORGANIZER)).toBe('accepted');
     expect(statusOf(created.participants, ATTENDEE)).toBe('needs-action');
+  });
+});
+
+// use-calendar-save.ts, handleMoveEvent: a drag writes when it happens, and the participants only when someone is asked again.
+describe('dragging a series nobody has answered', () => {
+  const optional = { ...participant('1.0', ATTENDEE, false, 'needs-action'), roles: { attendee: true, optional: true } };
+  const master = { ...series('1.0'), recurrenceOverrides: null, participants: { org: participant('1.0', ORGANIZER, true, 'accepted'), b: optional } } as CalendarEvent;
+  const occurrence = { ...serverOccurrence('1.0'), recurrenceOverrides: null, participants: master.participants } as CalendarEvent;
+  const drag = async (scope: 'this' | 'this_and_future' | 'all') => {
+    const deps = actions(master);
+    const { updates } = movedEventUpdates(occurrence, { start: '2026-10-19T12:00:00' } as Partial<CalendarEvent>, [ORGANIZER]);
+    const attendees = getParticipantList(occurrence).filter((p) => !p.isOrganizer).map((p) => ({ name: p.name, email: p.email }));
+    await saveOccurrenceEdit(scope, { event: occurrence, updates, sendScheduling: true, userEmails: [ORGANIZER], editor: { ...editorOn(occurrence, { when: whenAfterMove(occurrence, updates) }), initialAttendees: attendees, attendees } }, deps);
+    return deps;
+  };
+
+  it('keeps the guests on this and the following ones', async () => {
+    const deps = await drag('this_and_future');
+    const [, created] = deps.createEvent.mock.calls[0];
+    expect(created.organizerCalendarAddress).toBe(`mailto:${ORGANIZER}`);
+    expect(Object.values(created.participants ?? {}).map((p) => (p as CalendarParticipant).calendarAddress)).toEqual([`mailto:${ORGANIZER}`, `mailto:${ATTENDEE}`]);
+    expect(created.participants?.b.roles).toMatchObject({ optional: true });
+  });
+
+  it('keeps who is optional on all of them', async () => {
+    const deps = await drag('all');
+    const patch = deps.updateEvent.mock.calls[0][2];
+    expect(patch.participants ? patch.participants.b.roles : { optional: true }).toMatchObject({ optional: true });
   });
 });
 

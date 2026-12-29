@@ -4,7 +4,7 @@ import { useCallback, useState, DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Mailbox, Email } from "@/lib/jmap/types";
 import { useEmailStore } from "@/stores/email-store";
-import { isAggregateListView, mailboxesInView } from "@/stores/email/routing";
+import { isAggregateListView, mailboxesInView, withOwnSource } from "@/stores/email/routing";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { useShallow } from "zustand/react/shallow";
@@ -154,6 +154,8 @@ export function useMailboxDrop({ mailbox, accountId, onSuccess, onError }: UseMa
         }
       }
       markDropped();
+      // Another folder can be open by now: a row that isn't of it says its own login and account.
+      draggedEmails = draggedEmails.map((row) => withOwnSource(emailStore.getState(), row));
 
       // The local account the folder belongs to: the one whose list it is in.
       const destAccountId = accountId ?? useAuthStore.getState().activeAccountId;
@@ -163,13 +165,14 @@ export function useMailboxDrop({ mailbox, accountId, onSuccess, onError }: UseMa
       let restore: EmailRestoreBatch[] | null = null;
       // The messages taken to another account, so Undo can move them back.
       const receipts: CrossAccountMoveReceipt[] = [];
-      if (isAggregateListView(emailStore.getState)) {
+      if (isAggregateListView(emailStore.getState) || isAggregateListView(emailStore.getState, draggedEmails)) {
         restore = restoreBatchesFor(emailStore.getState, draggedEmails, client);
         // A list that mixes accounts (unified, tag and "All folders" views)
         // stamps every row with its login and account. The store moves each
         // of those groups apart - in place only in the folder's own account,
         // across accounts for the others. It gets the dragged rows: their
-        // ids alone can name other accounts' rows too.
+        // ids alone can name other accounts' rows too. So do rows whose
+        // folder is no longer the open one.
         moved = await moveEmailsToMailbox(client, emailIds, mailbox.id, destAccountId, draggedEmails, receipts);
       } else {
         // Group dragged emails by source account. In single-account flows this
@@ -189,8 +192,8 @@ export function useMailboxDrop({ mailbox, accountId, onSuccess, onError }: UseMa
         //   1. Destination is a delegated/shared mailbox whose owner JMAP
         //      account differs from the source mailbox's JMAP account. There's
         //      no atomic Email/set across accounts, even via the same client.
-        //   2. Destination is a primary mailbox on a different connected local
-        //      account than the source — the historical multi-account case.
+        //   2. Destination is in the list of a different connected local account
+        //      than the source, own or shared.
         // The folder on screen, in the list of the login on screen (the
         // browsed one's): the same id is another folder in the active login's.
         const sourceMb = mailboxesInView(emailStore.getState()).find(mb => mb.id === sourceMailboxId);
@@ -203,7 +206,6 @@ export function useMailboxDrop({ mailbox, accountId, onSuccess, onError }: UseMa
           !!destJmapAccountId &&
           sourceJmapAccountId !== destJmapAccountId;
         const isLocalCrossAccount =
-          !mailbox.isShared &&
           !!destAccountId &&
           sourceAccountIds.some((src) => src !== destAccountId);
         isCrossAccount = isJmapCrossAccount || isLocalCrossAccount;
@@ -226,7 +228,7 @@ export function useMailboxDrop({ mailbox, accountId, onSuccess, onError }: UseMa
         } else {
           // Single-account or same-account-shared move: bulk JMAP request.
           restore = restoreBatchesFor(emailStore.getState, draggedEmails.filter(em => emailIds.includes(em.id)), client);
-          moved = await moveEmailsToMailbox(client, emailIds, mailbox.id);
+          moved = await moveEmailsToMailbox(client, emailIds, mailbox.id, destAccountId, draggedEmails, receipts);
         }
       }
       // Nothing moved: a plugin stopped it (and said why), so no drop

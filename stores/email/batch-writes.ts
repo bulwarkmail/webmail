@@ -1,5 +1,4 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
-import { captureListPlace } from "@/stores/email/asked-view";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -12,6 +11,7 @@ import { findRoleMailbox } from "@/stores/email/moves";
 import { isMergedList, mailboxesInView, resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import type { StoreGet, StoreSet } from "@/stores/email/types";
+import { messagesMatcher } from "@/stores/email/row-patches";
 
 /**
  * Mark every unread message matching `filter` read. The server-side bulk
@@ -70,9 +70,7 @@ export async function runBatchSpamAction(
   // Act on the selected emails themselves: bare ids collide across accounts,
   // so looking them up in the list could pick another account's namesake.
   const wanted = new Set(emailIds);
-  // The list it starts in, until the last request is out.
   const state = get();
-  const isSameList = captureListPlace(get);
   const selected = resolveSelectedEmails(state).filter(e => wanted.has(e.id));
   const targets = selected.length > 0 ? selected : state.emails.filter(e => wanted.has(e.id));
   if (targets.length === 0) {
@@ -101,7 +99,7 @@ export async function runBatchSpamAction(
       failures.push(new Error('Not connected'));
       continue;
     }
-    const { client: actionClient, mailboxes, accountId } = resolveEmailActionContext(() => state, email, client);
+    const { client: actionClient, mailboxes, accountId } = resolveEmailActionContext(get, email, client);
     const destination = findRoleMailbox(mailboxes, role, accountId);
     if (!destination && role === 'inbox') {
       failures.push(new Error('Inbox not found'));
@@ -121,13 +119,11 @@ export async function runBatchSpamAction(
       // Counters change in the email's own account list (#281).
       const patch = applyBatchMailboxCounterUpdate(s, moved, (mb, group) =>
         movedCounts(group, e => destinationByKey.get(emailKeyFor(e)), arrivesUnread, undefined, knownMessages(s))(mb));
-      const isMoved = (e: Email) => destinationByKey.has(emailKeyFor(e));
+      const isMoved = messagesMatcher(moved);
       return {
-        ...(isSameList() ? {
-          emails: s.emails.filter(e => !isMoved(e)),
-          selectedEmail: s.selectedEmail && isMoved(s.selectedEmail) ? null : s.selectedEmail,
-          selectedEmailKeys: new Set<string>(),
-        } : {}),
+        emails: s.emails.filter(e => !isMoved(e)),
+        selectedEmail: s.selectedEmail && isMoved(s.selectedEmail) ? null : s.selectedEmail,
+        selectedEmailKeys: new Set(),
         ...patch,
       };
     });

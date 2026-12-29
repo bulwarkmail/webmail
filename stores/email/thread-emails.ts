@@ -2,7 +2,7 @@ import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { resolveThreadRoute } from "@/lib/thread-routing";
 import { threadIdFromKey, threadKeyFor } from "@/lib/thread-utils";
-import { isAggregateListView, loginClient, mailboxesInView, resolveActionClient } from "@/stores/email/routing";
+import { isAggregateListView, loginClient, mailboxesInView, resolveActionClient, withOwnSource } from "@/stores/email/routing";
 import type { StoreGet } from "@/stores/email/types";
 import { sourceStamps } from "@/lib/source-stamps";
 
@@ -19,9 +19,11 @@ export async function loadThreadEmails(get: StoreGet, client: IJMAPClient, threa
   const aggregate = isAggregateListView(get);
   const threadEmail = get().emails.find(e => threadKeyFor(e) === threadKey);
   const threadId = threadEmail?.threadId ?? threadIdFromKey(threadKey);
+  // A row that isn't of the open folder says its own login and account.
+  const ref = threadEmail && withOwnSource(get(), threadEmail);
   const route = resolveThreadRoute({
-    isUnifiedView: aggregate,
-    ref: threadEmail,
+    isUnifiedView: aggregate || ref !== threadEmail,
+    ref,
     mailboxes: mailboxesInView(get()),
     selectedMailbox: get().selectedMailbox,
   });

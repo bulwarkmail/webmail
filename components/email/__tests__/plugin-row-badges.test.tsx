@@ -215,28 +215,6 @@ describe('plugin badges in message-list rows', () => {
     expect(screen.queryByText('Badge')).toBeNull();
   });
 
-  it("does not take the answer about a row for another account's message listed next", async () => {
-    // A click on a shared folder selects it while the old rows still show.
-    useEmailStore.setState({ mailboxes: [
-      { id: 'inbox' }, { id: 'team:inbox', originalId: 'inbox', isShared: true, accountId: 'team' },
-    ] as unknown as Mailbox[] });
-    renderHooks.onEmailListItemRender.register('p', (_badges, ctx) => {
-      const { subject } = (ctx as { email: { subject: string } }).email;
-      return [{ key: 'k', label: `about ${subject}` }];
-    });
-    const own = makeEmail({ subject: 'Own' });
-    const starred = { keywords: { $flagged: true } };
-    const { rerender } = render(row([own]));
-    expect(await screen.findByText('about Own')).toBeInTheDocument();
-    await act(async () => { useEmailStore.getState().selectMailbox('team:inbox'); });
-    // Starred before the new rows are there.
-    rerender(row([{ ...own, ...starred }]));
-    expect(await screen.findByText('about Own')).toBeInTheDocument();
-    rerender(row([makeEmail({ subject: 'Team', ...starred })]));
-    expect(await screen.findByText('about Team')).toBeInTheDocument();
-    expect(screen.queryByText('about Own')).toBeNull();
-  });
-
   it('does nothing without a handler', async () => {
     const transform = vi.spyOn(renderHooks.onEmailListItemRender, 'transform');
     render(row([makeEmail()]));

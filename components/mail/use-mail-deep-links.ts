@@ -15,6 +15,7 @@ import { consumePendingReplyText } from "@/lib/pwa-notify/worker-state";
 import { requestNoteFocus } from "@/components/team-mailboxes/use-team";
 import { teamKey } from "@/lib/team-mailboxes/team";
 import { useProTabStore } from "@/stores/pro-tab-store";
+import { captureOpenFolder } from "@/stores/email/list-requests";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { groupEmailsByThread } from "@/lib/thread-utils";
 import { subscribePendingDeepLink } from "@/lib/deep-link-handoff";
@@ -213,6 +214,9 @@ export function useMailDeepLinks({
         )
         : null;
       if (folder && !isFolderShown(folder)) void selectFolderRef.current(folder);
+      // Left before the message is in, the folder takes it along. A link that names none brings its folder below.
+      const opened = captureOpenFolder(emailStore.getState);
+      const folderLeft = () => !!folder && !opened.stillOpen();
       setLoadingEmail(true);
       try {
         // With the conversation in the reader, the message waits for it, as on
@@ -222,9 +226,10 @@ export function useMailDeepLinks({
         // is told so, or a listed row with the id from another account is
         // taken for it.
         const owner = link.ownerAccountId ?? activeClient.getAccountId();
-        const email = withConversation
+        const email = withConversation || folder
           ? await fetchEmailContent(activeClient, link.id, owner, { select: false })
           : await fetchEmailContent(activeClient, link.id, owner);
+        if (folderLeft()) return;
         if (!email) {
           toast.error(t('deep_link.message_not_found'));
           return;
@@ -239,14 +244,15 @@ export function useMailDeepLinks({
             loadMvConversation(email, activeClient, source),
             new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MV_CONVERSATION_WAIT_MS)),
           ]);
+          if (folderLeft()) return;
           if (conversation !== undefined) {
             setMvConversationResult((prev) => conversation ? { emails: withLoadedBodies(conversation, email.threadId)(prev), source, threadId: email.threadId } : null);
             mvConversationSettledRef.current = {
               emailId: email.id, threadId: email.threadId, client: source.client, accountId: source.accountId,
             };
           }
-          emailStore.setState({ selectedEmail: email });
         }
+        if (withConversation || folder) emailStore.setState({ selectedEmail: email });
         if (!folder) showInOwningFolder(activeClient, email, owner);
         // A mention's notification: the conversation shows that note.
         if (link.note) requestNoteFocus(teamKey(useAuthStore.getState().activeAccountId ?? '', owner), email.id, link.note);
@@ -264,7 +270,7 @@ export function useMailDeepLinks({
           setPendingNotificationReply({ emailId: email.id, text: opts?.replyText ?? await consumePendingReplyText(email.id) });
         }
       } finally {
-        setLoadingEmail(false);
+        if (opened.ownsLoading()) setLoadingEmail(false);
       }
       return;
     }

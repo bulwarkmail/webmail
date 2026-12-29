@@ -38,8 +38,9 @@ test.describe('Multi-account calendar', () => {
 
     // Both accounts' (default) calendars aggregate into one list with distinct
     // names, and every row is initially visible.
+    // The second account's come in after the first one's.
+    await expect.poll(async () => (await calendarRows(page)).length).toBeGreaterThanOrEqual(2);
     const rows = await calendarRows(page);
-    expect(rows.length).toBeGreaterThanOrEqual(2);
     expect(new Set(rows.map((r) => r.name)).size).toBeGreaterThanOrEqual(2);
 
     // Deselect one calendar; remember it by name.

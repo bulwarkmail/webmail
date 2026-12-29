@@ -11,7 +11,7 @@ import { useComposerSession } from "@/components/mail/use-composer-session";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, isAggregateListView, sharedMailboxEmailOf, trashIdsInView } from "@/stores/email/routing";
+import { readSource, resolveEmailBlobContext, isAggregateListView, sharedMailboxEmailOf, trashIdsInView } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { toast } from "@/stores/toast-store";
@@ -26,7 +26,9 @@ import { groupReplyAddressesForClients, ownIdentitiesFor, withoutOpenMailbox } f
 import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import { sourceStamps } from "@/lib/source-stamps";
 import { readerLoginOf } from "@/components/mail/reader-login";
+import { keepOrigins } from "@/lib/mail-origin";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { messageMatcher } from "@/stores/email/row-patches";
 import { clientForLogin } from "@/lib/login-client";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
 import { parseRecipientList } from '@/lib/email-composer-utils';
@@ -587,7 +589,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     const composerWasOpen = showComposer;
     const run = ++replyRunRef.current;
     const openBefore = emailStore.getState().selectedEmail;
-    const isOpenMessage = !!email && !!openBefore && emailKeyFor(openBefore) === emailKeyFor(email);
+    const isOpenMessage = !!email && !!openBefore && messageMatcher(email)(openBefore);
     await closeOpenComposer();
     const session = composerSessionRef.current;
     // Only a string is text to start with: a click event handed on by a
@@ -614,6 +616,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
         if (fetched) full = { ...email, ...fetched };
       }
       source = await hooks.enrich(full);
+      keepOrigins([full], [source]);
       const ok = await hooks.ask({
         originalEmailId: email.id,
         originalEmail: emailToReadView(email),
@@ -630,7 +633,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       // The composer answers the open message. Another one opened since, or the
       // reader closed this one because its body didn't come: it goes back first.
       const open = emailStore.getState().selectedEmail;
-      if (source && (!open || emailKeyFor(open) !== emailKeyFor(source))) selectEmail(source);
+      if (source && (!open || !messageMatcher(source)(open))) selectEmail(source);
       openFreshComposer(mode, { draftText: text, attachOriginals });
     });
   };
@@ -661,7 +664,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // discards: email ids repeat across accounts and servers, so another
     // account may hold an unrelated message under the same id.
     const { localAccountId, accountId } = resolveDraftSource(draft, {
-      source,
+      source: source ?? readSource(draft, viewingAccountId),
       aggregate: isAggregateListView(emailStore.getState, [draft]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
@@ -745,6 +748,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     if (!client) return;
     await closeOpenComposer();
     const { localAccountId, accountId } = resolveDraftSource(email, {
+      source: readSource(email, viewingAccountId),
       aggregate: isAggregateListView(emailStore.getState, [email]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,

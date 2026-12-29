@@ -114,7 +114,7 @@ export interface OwnBlocks {
  * each rule that is on, one include, one auto-reply and one forwarding. A
  * second one is a row like any other block, unless 1.26.1 left it behind.
  */
-export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata, belowExternalHeader = ''): OwnBlocks {
+export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata, belowExternalHeader = ''): OwnBlocks | null {
   const own = new Set<FilterRule>();
   const found: OwnBlocks = { own, byBlock: new Map() };
   const { vacation, vacationAudience: audience, vacationForward: forward } = metadata;
@@ -166,9 +166,13 @@ export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata, be
   // version's: the one that wrote most of them, the newest of several. A block
   // that only another version would have written was changed since.
   found.byBlock = rulesWritten(ruleBlocks, waiting, PRESENT);
+  // Only recent versions write this marker. A missing or edited block for an
+  // enabled rule means the script was changed by hand; leave it in the raw
+  // editor instead of rebuilding the old rule alongside or in place of the edit.
+  if (metadata.externalRulesChecked && found.byBlock.size < waiting.length) return null;
   const most = Math.min(waiting.length, ruleBlocks.size);
   for (const version of EARLIER) {
-    if (found.byBlock.size === most) break;
+    if (metadata.externalRulesChecked || found.byBlock.size === most) break;
     const then = rulesWritten(ruleBlocks, waiting, version);
     if (then.size > found.byBlock.size) found.byBlock = then;
   }

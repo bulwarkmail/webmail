@@ -10,7 +10,6 @@ import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { type ComposerDraftData } from "@/components/email/email-composer";
 import { type ComposePrefill } from "@/lib/plugin-compose-gate";
 import { type ComposerMessage } from "@/lib/outgoing/send-composer-message";
-import { type ActiveView } from "@/stores/ui-store";
 import { type QuoteHeader } from "@/lib/plugin-types";
 import dynamic from "next/dynamic";
 import type { StoreGet } from "@/stores/email/types";
@@ -26,6 +25,7 @@ export interface MailComposerProps {
   activeAccountId: string | null;
   answeredEmailId: string | undefined;
   clearComposer: () => void;
+  closeMessage: () => void;
   client: IJMAPClient | null;
   closeOpenComposer: () => Promise<void>;
   composerDraftText: string;
@@ -47,6 +47,7 @@ export interface MailComposerProps {
   handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
   handleEmailSend: (data: ComposerMessage, composerState?: ComposerDraftData | undefined) => Promise<false | undefined>;
   handleForward: (email?: Email | null) => Promise<void>;
+  hasConversation: boolean;
   inlineComposerReplyTo: { from?: { email?: string | undefined; name?: string | undefined; }[] | undefined; replyToAddresses?: { email?: string | undefined; name?: string | undefined; }[] | undefined; to?: { email?: string | undefined; name?: string | undefined; }[] | undefined; cc?: { email?: string | undefined; name?: string | undefined; }[] | undefined; bcc?: { email?: string | undefined; name?: string | undefined; }[] | undefined; deliveredTo?: string[] | undefined; sharedMailboxEmail?: string | undefined; subject?: string | undefined; body?: string | undefined; htmlBody?: string | undefined; receivedAt?: string | undefined; accountId?: string | undefined; sourceAccountId?: string | undefined; sourceClientAccountId?: string | undefined; attachments?: { blobId: string; name?: string | undefined; type: string; size: number; cid?: string | undefined; disposition?: string | undefined; sourceAccountId?: string | undefined; }[] | undefined; messageId?: string | undefined; inReplyTo?: string[] | undefined; references?: string[] | undefined; quoteHeaderHtml?: string | undefined; quoteHeaderText?: string | undefined; quoteWrapInBlockquote?: boolean | undefined; headers?: Record<string, string | string[]> | undefined; phishingMarked?: boolean | undefined; originalFrom?: { email?: string | undefined; name?: string | undefined; }[] | undefined; keywords?: Record<string, boolean> | undefined; tags?: string[] | undefined; } | { receivedAt: string; accountId: string | undefined; sourceAccountId: string | undefined; sourceClientAccountId: string | undefined; attachments: Attachment[] | undefined; messageId: string | undefined; inReplyTo: string[] | undefined; references: string[] | undefined; keywords: Record<string, boolean>; headers: Record<string, string | string[]> | undefined; quoteHeaderHtml: string | undefined; quoteHeaderText: string | undefined; quoteWrapInBlockquote: boolean | undefined; body: string; htmlBody?: string | undefined; from: EmailAddress[] | undefined; replyToAddresses: EmailAddress[] | undefined; to: EmailAddress[] | undefined; cc: EmailAddress[] | undefined; bcc: EmailAddress[] | undefined; deliveredTo: string[]; sharedMailboxEmail: string | undefined; subject: string | undefined; phishingMarked: boolean; } | undefined;
   isEmbedded: boolean;
   isMobile: boolean;
@@ -62,7 +63,6 @@ export interface MailComposerProps {
   scanReplyDrafts: () => void;
   selectedEmail: Email | null;
   selectedMailbox: string;
-  setActiveView: (view: ActiveView) => void;
   setComposerMode: React.Dispatch<React.SetStateAction<ComposerMode>>;
   setComposerPrefill: React.Dispatch<React.SetStateAction<ComposePrefill | null>>;
   setComposerQuoteHeader: React.Dispatch<React.SetStateAction<QuoteHeader | null>>;
@@ -87,13 +87,13 @@ export interface MailComposerProps {
  * compose window.
  */
 export function renderMailComposer(get: StoreGet, {
-  activeAccountId, answeredEmailId, clearComposer, client, closeOpenComposer,
+  activeAccountId, answeredEmailId, clearComposer, closeMessage, client, closeOpenComposer,
   composerDraftText, composerFileTargets, composerHost, composerHostRef, composerInitialFiles, composerMode,
   composerPopOut, composerPrefill, composerRemount, composerRemountRef, composerRequestCloseRef,
   composerSessionId, composerSessionRef, composerSourceEmail, fetchScheduledEmails, forgetDiscardingDraft,
-  handleDiscardDraft, handleEmailSend, handleForward, inlineComposerReplyTo, isEmbedded, isMobile,
+  handleDiscardDraft, handleEmailSend, handleForward, hasConversation, inlineComposerReplyTo, isEmbedded, isMobile,
   isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
-  refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
+  refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox,
   setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
   setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, hostGone, keepWaitingDraft, openInTab,
 }: MailComposerProps) {
@@ -186,11 +186,11 @@ export function renderMailComposer(get: StoreGet, {
           }
           setShowComposer(false);
           setPendingDraft(null);
-          if (isMobile && !get().selectedEmail) setActiveView('list');
+          if (isMobile && !get().selectedEmail && !hasConversation) closeMessage();
         }}
         onClose={() => {
           clearComposer();
-          if (isMobile) setActiveView('list');
+          if (isMobile) closeMessage();
         }}
         requestCloseRef={composerRequestCloseRef}
         onDiscardDraft={(draftId, draft) => {

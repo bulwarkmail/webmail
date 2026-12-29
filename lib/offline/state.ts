@@ -53,6 +53,8 @@ export interface AreaConflict {
   detail: string | null;
   /** Why the others can't be told, when that is what the server refused it for. */
   telling?: TellingReason | null;
+  /** The retry action belongs to a later write in the same refusal. */
+  hasLaterWrite?: boolean;
   /** It isn't given up: it goes on being tried until the others can be told. */
   waiting?: boolean;
 }

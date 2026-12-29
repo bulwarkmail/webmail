@@ -641,6 +641,13 @@ export function crossViewForId(id: string): CrossView | undefined {
   return isCustomView(id) ? id : Object.hasOwn(CROSS_VIEW_BY_ID, id) ? CROSS_VIEW_BY_ID[id] : undefined;
 }
 
+/** The merged view a virtual folder id stands for, as the store has it; nothing for a folder's id. */
+export function mergedViewOf(id: string): { isUnifiedView: true; crossView: CrossView | null; unifiedRole: UnifiedMailboxRole | null } | undefined {
+  const crossView = crossViewForId(id) ?? null;
+  const unifiedRole = Object.hasOwn(UNIFIED_ROLE_BY_ID, id) ? UNIFIED_ROLE_BY_ID[id] : null;
+  return crossView || unifiedRole ? { isUnifiedView: true, crossView, unifiedRole } : undefined;
+}
+
 export const CROSS_VIEW_IDS: Record<StandardCrossView, string> = {
   unread: '__cross_unread__',
   starred: '__cross_starred__',

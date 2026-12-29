@@ -793,22 +793,27 @@ function withUniqueNames(resources: FileResource[]): FileResource[] {
 }
 
 /**
- * Destroys `node`, and where the server refuses that, what is up to `levels`
- * below it one by one. Stalwart 1.4 refuses a folder as long as anything in it
- * has a role, which another program may have given it. Returns the first error
- * about an item that stayed, with its name.
+ * Destroys what is in the trash item by item: Stalwart 1.4 refuses the whole
+ * folder as long as anything in it has a role, which another program may have
+ * given it. The trash is read again for it, so that an item somebody restored
+ * in the meantime stays. Returns the refusal of the first item that is still
+ * there, with its name.
  */
-async function destroyWhatGoes(client: IJMAPClient, nodes: FileNode[], node: FileNode, levels: number): Promise<unknown> {
+async function destroyTrashedItems(client: IJMAPClient): Promise<unknown> {
+  const nodes = await client.listAllFileNodes();
+  const items = trashedItems(nodes, findTrashFolder(nodes));
+  let refusal: unknown = null;
   try {
-    await client.destroyFileNodes([node.id]);
-    return null;
+    await client.destroyFileNodes(items.map(({ node }) => node.id));
   } catch (error) {
-    if (jmapErrorType(error) !== 'forbidden') throw error;
-    if (levels === 0) return aboutItem(error, node.name);
-    let kept: unknown = null;
-    for (const child of childrenOf(nodes, node.id)) kept = await destroyWhatGoes(client, nodes, child, levels - 1) ?? kept;
-    return kept ?? error;
+    if (!jmapErrorType(error)) throw error;
+    refusal = error;
   }
+  const left = await client.listAllFileNodes();
+  const emptied = [...new Set(items.map(({ batchId }) => batchId))].filter((id): id is string => !!id && !left.some(n => n.parentId === id));
+  if (emptied.length > 0) await client.destroyFileNodes(emptied);
+  const stayed = items.find(({ node }) => left.some(n => n.id === node.id && n.parentId === node.parentId));
+  return stayed ? aboutItem(refusal, stayed.node.name) : null;
 }
 
 // Display path of a folder ("/A/B") from the folder list, or null if unknown.
@@ -2136,11 +2141,17 @@ export const useFileStore = create<FileState>((set, get) => ({
   emptyTrash: async () => {
     const { client, refresh } = get();
     if (!client) return;
-    const nodes = await client.listAllFileNodes();
-    const trash = findTrashFolder(nodes);
-    // The folder goes with everything in it; the next delete makes a new one.
-    const kept = trash ? await destroyWhatGoes(client, nodes, trash, 2) : null;
-    await refresh();
+    const trash = findTrashFolder(await client.listAllFileNodes());
+    let kept: unknown = null;
+    try {
+      // The folder goes with everything in it; the next delete makes a new one.
+      if (trash) await client.destroyFileNodes([trash.id]);
+    } catch (error) {
+      if (jmapErrorType(error) !== 'forbidden') throw error;
+      kept = await destroyTrashedItems(client);
+    } finally {
+      await refresh();
+    }
     if (kept) throw kept;
   },
 
