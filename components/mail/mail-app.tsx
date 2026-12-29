@@ -1819,9 +1819,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const {
     handleOpenListAttachment, loadListAttachments, handleDownloadAttachment, handleDownloadConversationAttachment,
     previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent,
-  } = useMailAttachments({
-    client, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
-  });
+  } = useMailAttachments({ client, selectedEmail });
 
   const {
     mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,

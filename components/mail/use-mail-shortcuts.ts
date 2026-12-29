@@ -26,7 +26,7 @@ import { useDesktopCommands } from "@/lib/desktop/commands";
 import { usePolicyStore } from "@/stores/policy-store";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
 import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionStarredWithUndo, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
-import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
+import { batchToastTitle, nothingArchivedTitle, selectionRowCount } from "@/lib/selection-toast";
 import { useKeyboardShortcuts, type GoToMailboxTarget, type KeyboardShortcutHandlers } from "@/hooks/use-keyboard-shortcuts";
 import { useUndoShortcut } from "@/hooks/use-undo-shortcut";
 import { useOpenEmailInWindow } from "@/hooks/use-popouts-available";
@@ -42,9 +42,9 @@ import { useProTabStore } from "@/stores/pro-tab-store";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
 import { moveFoldersFor } from "@/stores/email/routing";
 import { pickedEmail } from "@/stores/email/slices/selection";
-import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { askedSelection, resolveSelectedEmails } from "@/stores/email/source-batches";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
-import { ruleSelection } from "@/stores/email/row-where";
+import { ruleKeys, ruleSelection } from "@/stores/email/row-where";
 import type { CrossAccountMoveReceipt } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
@@ -325,12 +325,23 @@ export function useMailShortcuts({
         return;
       }
       if (shortcutsTargetSelection && client) {
-        const count = selectedEmailKeys.size;
-        if (!(await confirmMailRemoval('archive', count, confirmAt(ask.confirm, selectionPlace(emailStore.getState().selectedEmailKeys)), tRemove))) return;
+        const ticked = emailStore.getState().selectedEmailKeys;
+        const keys = ruleKeys(emailStore.getState, client, 'archive') ?? ticked;
+        if (keys.size === 0) {
+          toast.info(nothingArchivedTitle(t, resolveSelectedEmails(emailStore.getState()), ticked.size));
+          return;
+        }
+        const asked = askedSelection(emailStore.getState, keys);
+        if (!(await confirmMailRemoval('archive', keys.size, confirmAt(ask.confirm, selectionPlace(ticked)), tRemove))) return;
+        const now = asked();
+        if (!now) {
+          toast.error(t('deep_link.message_not_found'));
+          return;
+        }
         // Counted as the selection bar counts: conversations (mail-18).
-        const rows = selectionRowCount(resolveSelectedEmails(emailStore.getState()), count, disableThreading);
-        const restore = restoreBatchesForSelection(emailStore.getState, client);
-        await runBatchEmailAction(emailStore.getState, emailStore.setState, () => batchArchive(client), {
+        const rows = selectionRowCount(now.messages, now.keys.size, disableThreading);
+        const restore = restoreBatchesFor(emailStore.getState, now.messages, client);
+        await runBatchEmailAction(emailStore.getState, emailStore.setState, () => batchArchive(client, undefined, now.keys), {
           success: batchToastTitle(t, 'archive', rows, disableThreading),
           undo: undoMoveAction(emailStore.getState, client, restore, undo),
           error: t('notifications.error_archiving'),

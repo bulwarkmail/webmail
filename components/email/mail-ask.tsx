@@ -51,8 +51,8 @@ export const MailAskProvider = MailAskContext.Provider;
 export const useMailAsk = () => useContext(MailAskContext);
 
 /** The folder, tag, merged view or search the list shows. */
-export const shownList = (s: EmailStore) => JSON.stringify([
-  s.selectedMailbox, s.selectedKeyword, s.isUnifiedView, s.unifiedRole, s.crossView, s.searchQuery, s.searchFilters, s.searchMailboxId,
+const shownList = (s: EmailStore) => JSON.stringify([
+  s.selectedMailbox, s.selectedKeyword, s.selectedKeywordAccountId, s.isUnifiedView, s.unifiedRole, s.crossView, s.searchQuery, s.searchFilters, s.searchMailboxId,
 ]);
 
 /** Whether what was asked at `at` is still about what is on screen: the login, and for a message the list it is in. */
@@ -73,11 +73,12 @@ export function useMailAskOwner({ ownMessage = false }: { ownMessage?: boolean }
   const { confirm: open, place, askingAt: openAt, dismiss, fallback } = useAskInPlace();
   const [asked, setAsked] = useState({ round: 0, login: "", list: "" });
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
-  const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
-  const list = useEmailStore((s) => (ownMessage ? "" : shownList(s)));
+  const viewingAccountId = useEmailStore((s) => (ownMessage ? null : s.viewingAccountId));
+  // Nothing to compare without a question.
+  const list = useEmailStore((s) => (ownMessage || openAt === null ? "" : shownList(s)));
   const confirm = useCallback<AskInPlace["confirm"]>(async (options) => {
     const onScreen = () => ({
-      login: loginKey(useAuthStore.getState().activeAccountId, emailStore.getState().viewingAccountId),
+      login: loginKey(useAuthStore.getState().activeAccountId, ownMessage ? null : emailStore.getState().viewingAccountId),
       list: ownMessage ? "" : shownList(emailStore.getState()),
     });
     const before = onScreen();

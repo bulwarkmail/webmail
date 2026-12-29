@@ -5,10 +5,10 @@ import type { MoveFolders } from "@/stores/email/types";
 import type { Email } from "@/lib/jmap/types";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { useMemo } from "react";
-import { batchToastTitle } from "@/lib/selection-toast";
+import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { useEmailStore } from "@/stores/email-store";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
-import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { askedSelection, resolveSelectedEmails } from "@/stores/email/source-batches";
 import { deleteMessages } from "@/lib/delete-messages";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { listSelectionFor } from "@/stores/email/row-where";
@@ -196,12 +196,18 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
       sayNothingTaken('archive');
       return;
     }
+    const asked = askedSelection(emailStore.getState, keys);
     if (!(await confirmMailRemoval('archive', keys.size, confirm(), tRemove))) return;
+    const now = asked();
+    if (!now) {
+      toast.error(tRoot('deep_link.message_not_found'));
+      return;
+    }
     setIsProcessing(true);
-    const rows = selectionRows;
-    const restore = restoreBatchesFor(emailStore.getState, messagesOf(keys), client);
+    const rows = selectionRowCount(now.messages, now.keys.size, disableThreading);
+    const restore = restoreBatchesFor(emailStore.getState, now.messages, client);
     try {
-      await runBatchEmailAction(emailStore.getState, emailStore.setState, () => batchArchive(client, undefined, keys), {
+      await runBatchEmailAction(emailStore.getState, emailStore.setState, () => batchArchive(client, undefined, now.keys), {
         success: batchToastTitle(tRoot, 'archive', rows, disableThreading),
         error: tNotifications('error_archiving'),
         describeError: (error) => error instanceof ArchiveMailboxNotFoundError

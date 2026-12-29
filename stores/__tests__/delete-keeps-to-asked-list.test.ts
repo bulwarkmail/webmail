@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { currentLeaveView } from '@/stores/email/deletes';
+import { beginEmailListRequest } from '@/stores/email/list-requests';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // A delete keeps to the messages and the folder its question named.
@@ -55,9 +57,68 @@ describe('a delete', () => {
     const email = message('a', 'trash', 'inbox');
     useEmailStore.setState({ selectedMailbox: 'trash', emails: [email] });
     const view = currentLeaveView(useEmailStore.getState);
-    open('work', []);
+    open('inbox', [email]);
     await useEmailStore.getState().deleteEmail(client as never, 'a', false, 'a', { clientAccountId: 'carol', email }, view);
     expect(client.removeEmailsFromMailbox.mock.calls).toEqual([[['a'], 'trash', undefined]]);
     expect(client.moveToTrash).not.toHaveBeenCalled();
+    // It is still in the folder shown.
+    expect(useEmailStore.getState().emails).toHaveLength(1);
+  });
+
+  const shown = () => {
+    const { emails, selectedEmail, selectedEmailKeys, isLoading } = useEmailStore.getState();
+    return [emails.map((e) => e.id), selectedEmail?.id, [...selectedEmailKeys], isLoading];
+  };
+  /** Another list is shown: one row open, one ticked, more on the way. */
+  const openOther = (id: string) => {
+    const rows = ['a', 'b', 'c'].map((row) => message(row, 'inbox'));
+    open(id, rows);
+    beginEmailListRequest(useEmailStore.getState);
+    useEmailStore.setState({ selectedEmail: rows[1], selectedEmailKeys: new Set(['c']), isLoading: true });
+  };
+
+  it('leaves a list opened meanwhile as it is', async () => {
+    useEmailStore.setState({
+      selectedMailbox: 'trash', emails: [message('a', 'trash'), message('b', 'trash', 'inbox'), message('c', 'work')], selectedEmailKeys: new Set(['a', 'b', 'c']),
+    });
+    client.batchDeleteEmails.mockImplementation(async () => openOther('team:inbox'));
+    await useEmailStore.getState().batchDelete(client as never, undefined, new Set(['a']));
+    expect(client.batchMoveEmails).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual([['a', 'b', 'c'], 'b', ['c'], true]);
+  });
+
+  it('leaves it as it is after one message, too', async () => {
+    useEmailStore.setState({ selectedMailbox: 'inbox', emails: [message('a', 'inbox')] });
+    client.moveToTrash.mockImplementation(async () => openOther('team:inbox'));
+    await useEmailStore.getState().deleteEmail(client as never, 'a', false, 'a');
+    expect(shown()).toEqual([['a', 'b', 'c'], 'b', ['c'], true]);
+  });
+
+  it('of one message that stays in another folder counts in the login it was asked in', async () => {
+    const dave = [folder('inbox', 'inbox', { totalEmails: 5 }), folder('trash', 'trash', { totalEmails: 5 })];
+    useEmailStore.setState({ viewingAccountId: 'dave', accountMailboxes: { dave }, selectedMailbox: 'trash', emails: [message('a', 'trash', 'inbox')] });
+    useAuthStore.setState({ getClientForAccount: (() => client) as never });
+    client.removeEmailsFromMailbox.mockImplementation(async () => useEmailStore.getState().selectAccountMailbox(null, 'trash'));
+    const before = useEmailStore.getState().mailboxes;
+    await useEmailStore.getState().deleteEmail(client as never, 'a', false, 'a');
+    expect(useEmailStore.getState().accountMailboxes.dave.map((m) => m.totalEmails)).toEqual([5, 4]);
+    expect(useEmailStore.getState().mailboxes).toEqual(before);
+  });
+
+  it('counts in the login it was asked in, and Restore finds the folder there', async () => {
+    const dave = [folder('inbox', 'inbox', { totalEmails: 5 }), folder('trash', 'trash', { totalEmails: 5 }), folder('work', undefined, { totalEmails: 5 })];
+    const read = (...of: Parameters<typeof message>) => markOrigin(message(...of), mailOrigin('https://dave.example', 'own', 'own'));
+    useEmailStore.setState({ viewingAccountId: 'dave', accountMailboxes: { dave }, selectedMailbox: 'trash', emails: [read('a', 'trash'), read('b', 'trash', 'inbox'), read('c', 'work')] });
+    const his = { ...client, getServerUrl: vi.fn(() => 'https://dave.example'), getMailboxes: vi.fn().mockResolvedValue(dave) };
+    client.getServerUrl = vi.fn(() => 'https://carol.example');
+    useAuthStore.setState({ getClientForAccount: ((id: string) => (id === 'dave' ? his : client)) as never, getAllConnectedClients: (() => new Map([['carol', client], ['dave', his]])) as never });
+    client.batchDeleteEmails.mockImplementation(async () => useEmailStore.getState().selectAccountMailbox(null, 'trash'));
+    const before = useEmailStore.getState().mailboxes;
+    await useEmailStore.getState().batchDelete(client as never, new Set(['a', 'b', 'c']), new Set(['a']));
+    const counts = Object.fromEntries(useEmailStore.getState().accountMailboxes.dave.map((m) => [m.id, m.totalEmails]));
+    // b left the Trash and c came in; the destroyed one's count is the server's.
+    expect(counts).toMatchObject({ work: 4, trash: 5 });
+    expect(useEmailStore.getState().mailboxes.map((m) => m.totalEmails)).toEqual(before.map((m) => m.totalEmails));
+    expect(JSON.stringify(Object.values({ ...localStorage }))).toContain('dave');
   });
 });

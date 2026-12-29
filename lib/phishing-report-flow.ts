@@ -15,6 +15,7 @@ import { policyForAccount } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { actionKeyFor } from '@/lib/mail-origin';
 import { debug } from '@/lib/debug';
+import { splitScopedId } from '@/lib/jmap/scoped-ids';
 import { useAuthStore } from '@/stores/auth-store';
 import { resolveEmailActionContext } from '@/stores/email/routing';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
@@ -70,16 +71,17 @@ function firstMailboxId(email: Email): string | null {
 
 /**
  * Reports each message on its own, then moves it to Junk. Messages that
- * can't be reported (reporting off for their account) count as failed.
+ * can't be reported (reporting off for their account) count as failed, and so
+ * do the rest once the list they were in is no longer shown (`isOver`).
  */
-export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[]): Promise<PhishingReportOutcome> {
+export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[], isOver = () => false): Promise<PhishingReportOutcome> {
   const active = useAuthStore.getState().client;
   if (!active) throw new Error('Not signed in');
   const outcome: PhishingReportOutcome = { addresses: [], reported: [], unconfirmed: [], failed: [], notMoved: [], moved: [] };
   let buildArf: ((input: ArfInput) => Promise<Blob>) | undefined;
 
   for (const email of emails) {
-    const setup = phishingSetupForEmail(email);
+    const setup = isOver() ? null : phishingSetupForEmail(email);
     if (!setup) {
       outcome.failed.push(email);
       continue;
@@ -110,12 +112,12 @@ export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[]): Pr
     }
     outcome.reported.push(email);
     // Every open view of it shows the banner and turns its links off now.
-    usePhishingReportStore.getState().markReported([emailKeyFor(email)], true);
+    if (!isOver()) usePhishingReportStore.getState().markReported([emailKeyFor(email)], true);
 
     // Like "Mark as spam" (plugins' onBeforeEmailSpamToggle still runs),
     // with $phishing, and read: it shouldn't count as new mail in Junk.
     const store = get();
-    const known = !!listedOrOpen(store, singleEmailMatcher(email.id, actionKeyFor(email)));
+    const known = !isOver() && !!listedOrOpen(store, singleEmailMatcher(email.id, actionKeyFor(email)));
     try {
       if (known) {
         let record: string | undefined;
@@ -131,7 +133,9 @@ export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[]): Pr
           outcome.notMoved.push(email);
           continue;
         }
-        const mailboxId = firstMailboxId(email);
+        // A shared account's folder is listed under its account, too: the server wants its own id.
+        const listedId = firstMailboxId(email);
+        const mailboxId = listedId && (splitScopedId(listedId)?.id ?? listedId);
         await client.markAsSpam(email.id, accountId, true, [PHISHING_KEYWORD]);
         void emailHooks.onEmailSpamToggle.emit(toggle);
         if (mailboxId) outcome.moved.push({ email, via: { client, accountId, mailboxId } });

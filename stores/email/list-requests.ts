@@ -107,6 +107,16 @@ export function captureEmailListRequest(get: StoreGet): () => boolean {
   return () => request === listRequestOf(get) && isCurrentView();
 }
 
+/**
+ * The loading flag of an action on the list, for as long as its request is out. Left alone when
+ * another list is shown from the start (`shown` false), and once a first page is asked for,
+ * which has the flag to itself.
+ */
+export function listLoading(get: StoreGet, shown: boolean): (isLoading: boolean) => Partial<EmailStore> {
+  const request = listRequestOf(get);
+  return (isLoading) => (shown && request === listRequestOf(get) ? { isLoading } : {});
+}
+
 function captureSearch(get: StoreGet): () => boolean {
   const { searchQuery, searchFilters, searchMailboxId } = get();
   return () => {
@@ -129,6 +139,19 @@ export function captureShownList(get: StoreGet): () => boolean {
   const isCurrentView = captureEmailListView(get);
   const isCurrentSearch = captureSearch(get);
   return () => isCurrentView() && isCurrentSearch();
+}
+
+/** What the list shows: the login, the folder, tag or merged view, and the search. */
+const listPlace = (s: EmailStore) => [
+  s.viewingAccountId, s.selectedMailbox, s.selectedKeyword, s.selectedKeywordAccountId, s.isUnifiedView, s.unifiedRole, s.crossView,
+  s.searchQuery, s.searchFilters, s.searchMailboxId,
+];
+
+/** Whether the list still shows the same, in the same login. Reading it again changes nothing about it. */
+export function captureListPlace(get: StoreGet): () => boolean {
+  const place = listPlace(get());
+  const epoch = currentStoreEpoch();
+  return () => currentStoreEpoch() === epoch && listPlace(get()).every((part, i) => part === place[i]);
 }
 
 export function beginEmailListRequest(get: StoreGet): () => boolean {

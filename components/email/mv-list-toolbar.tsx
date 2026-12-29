@@ -25,14 +25,14 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useShallow } from "zustand/react/shallow";
 import { useEmailStore } from "@/stores/email-store";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
-import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { askedSelection, resolveSelectedEmails } from "@/stores/email/source-batches";
 import { deleteMessages } from "@/lib/delete-messages";
 import { useSettingsStore } from "@/stores/settings-store";
-import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
+import { batchToastTitle, nothingArchivedTitle, selectionRowCount } from "@/lib/selection-toast";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
-import { ruleSelection } from "@/stores/email/row-where";
+import { ruleKeys, ruleSelection } from "@/stores/email/row-where";
 import { type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
@@ -294,14 +294,26 @@ export function MvListToolbar({
   };
 
   const handleArchive = async () => {
-    if (!client || isProcessing || !(await confirmMailRemoval("archive", selectionCount, confirmAt(ask.confirm, selectionAt), tRemove))) return;
-    await run(() => batchArchive(client), {
-      success: batchToastTitle(tRoot, "archive", selectionRows, disableThreading),
+    if (!client || isProcessing) return;
+    const keys = ruleKeys(emailStore.getState, client, "archive") ?? emailStore.getState().selectedEmailKeys;
+    if (keys.size === 0) {
+      toast.info(nothingArchivedTitle(tRoot, selectedEmails, selectionCount));
+      return;
+    }
+    const asked = askedSelection(emailStore.getState, keys);
+    if (!(await confirmMailRemoval("archive", keys.size, confirmAt(ask.confirm, selectionAt), tRemove))) return;
+    const now = asked();
+    if (!now) {
+      toast.error(tRoot("deep_link.message_not_found"));
+      return;
+    }
+    await run(() => batchArchive(client, undefined, now.keys), {
+      success: batchToastTitle(tRoot, "archive", selectionRowCount(now.messages, now.keys.size, disableThreading), disableThreading),
       error: tNotifications("error_archiving"),
       describeError: (error) => error instanceof ArchiveMailboxNotFoundError
         ? tViewer("archive_mailbox_not_found")
         : undefined,
-      undo: undoMoveAction(emailStore.getState, client, restoreBatchesForSelection(emailStore.getState, client), undo),
+      undo: undoMoveAction(emailStore.getState, client, restoreBatchesFor(emailStore.getState, now.messages, client), undo),
     });
   };
 

@@ -4,6 +4,8 @@ import { originOf } from "@/lib/mail-origin";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { listRowSource, mailboxesInView, sourceElsewhere, sourceMailboxes, viewedClient } from "@/stores/email/routing";
+import { messagesMatcher } from "@/stores/email/row-patches";
+import { emailStoreOf } from "@/stores/email/store-handle";
 import type { EmailStore, StoreGet } from "@/stores/email/types";
 
 /**
@@ -26,6 +28,47 @@ export function resolveSelectedEmails(state: {
   state.emails.forEach(visit);
   for (const members of state.threadEmailsCache.values()) members.forEach(visit);
   return [...found.values()];
+}
+
+/**
+ * For a question about `messages`: call the result once the user said yes. It gives them as they
+ * are by then, with the folders and flags Undo puts back. One that has left the list meanwhile
+ * is not among them; null when none is left.
+ */
+export function askedMessages(get: StoreGet, messages: Email[]): () => Email[] | null {
+  const keys = new Set(messages.map(emailKeyFor));
+  const isAsked = messagesMatcher(messages);
+  const held = () => {
+    const state = get();
+    const open = state.selectedEmail ? [state.selectedEmail] : [];
+    const found = [...open, ...resolveSelectedEmails({ ...state, selectedEmailKeys: keys })].filter(isAsked);
+    return new Map(found.map((email) => [emailKeyFor(email), email]));
+  };
+  const before = held();
+  return () => {
+    const now = held();
+    if (before.size > 0 && now.size === 0) return null;
+    return messages.flatMap((message) => now.get(emailKeyFor(message)) ?? (before.has(emailKeyFor(message)) ? [] : [message]));
+  };
+}
+
+/**
+ * askedMessages for the ticks `keys` names: the messages asked about that are still there and
+ * their keys, whatever is ticked by the time of the yes. Null when none is left. One that has
+ * left the list takes its tick along.
+ */
+export function askedSelection(get: StoreGet, keys: Set<string>): () => { messages: Email[]; keys: Set<string> } | null {
+  const before = resolveSelectedEmails({ ...get(), selectedEmailKeys: keys });
+  const asked = askedMessages(get, before);
+  return () => {
+    const messages = asked();
+    const here = new Set(messages?.map(emailKeyFor));
+    const gone = new Set(before.map(emailKeyFor).filter((key) => !here.has(key)));
+    const ticks = get().selectedEmailKeys;
+    const ticked = [...ticks].filter((key) => !gone.has(key));
+    if (ticked.length < ticks.size) emailStoreOf(get)?.setState({ selectedEmailKeys: new Set(ticked) });
+    return messages && { messages, keys: new Set([...keys].filter((key) => !gone.has(key))) };
+  };
 }
 
 /** A batch write's share for one source of an aggregate list (see groupBySource). */

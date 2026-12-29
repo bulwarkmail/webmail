@@ -56,7 +56,7 @@ vi.mock('@/stores/auth-store', () => {
 vi.mock('@/stores/email-store', () => ({
   useEmailStore: Object.assign(
     (sel?: (s: typeof hoisted.store) => unknown) => (sel ? sel(hoisted.store) : hoisted.store),
-    { getState: () => hoisted.store },
+    { getState: () => hoisted.store, getInitialState: () => hoisted.store, subscribe: () => () => {} },
   ),
 }));
 vi.mock('@/stores/email/routing', async (importOriginal) => ({
