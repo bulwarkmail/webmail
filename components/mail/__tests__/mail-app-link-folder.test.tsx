@@ -1,0 +1,401 @@
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { clearAllStores } from '@/lib/account-state-manager';
+import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
+import { parseMailPath, type MailDeepLink } from '@/lib/deep-links';
+import { EmbeddedContext } from '@/hooks/use-is-embedded';
+import { openHit } from '@/lib/global-search/open-hit';
+import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
+import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { useAuthStore } from '@/stores/auth-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
+import { clearUndoHistory, undoHistory } from '@/lib/undo-history';
+import { useEmailStore } from '@/stores/email-store';
+import { usePluginStore } from '@/stores/plugin-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { useThemeStore } from '@/stores/theme-store';
+import { useToastStore } from '@/stores/toast-store';
+import { useUIStore } from '@/stores/ui-store';
+
+// A link opens a message inside the running app, over whatever is on screen.
+// Folder and message ids repeat between accounts, so what is done to the
+// message has to reach its own account.
+
+vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
+const seen = vi.hoisted(() => ({ list: null as Record<string, unknown> | null, sidebar: null as Record<string, unknown> | null, reader: null as Record<string, unknown> | null, conversation: null as Record<string, unknown> | null, history: null as Record<string, unknown> | null }));
+vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: (props: Record<string, unknown>) => { seen.reader = props; return <div>reader</div>; } }));
+vi.mock('@/components/email/thread-conversation-view', () => ({ ThreadConversationView: (props: Record<string, unknown>) => { seen.conversation = props; return <div>conversation</div>; } }));
+vi.mock('@/components/email/email-list', () => ({ EmailList: (props: Record<string, unknown>) => { seen.list = props; return <div>message list</div>; } }));
+vi.mock('@/components/layout/sidebar', () => ({ Sidebar: (props: Record<string, unknown>) => { seen.sidebar = props; return null; } }));
+vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
+vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
+vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
+vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
+vi.mock('@/components/layout/mobile-header', () => ({ MobileHeader: () => null }));
+vi.mock('@/components/email/message-list-tabs', () => ({ useMessageListPanelProps: (id: string) => ({ id }), MessageListTabs: () => null }));
+vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
+vi.mock('@/components/tour/tour-provider', () => ({ useTour: () => ({ activeTour: null, registerStep: vi.fn() }) }));
+vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
+vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }) }));
+vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
+vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
+vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
+vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
+vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: (props: Record<string, unknown>) => { seen.history = props; } }));
+const screenSize = vi.hoisted(() => ({ phone: false }));
+vi.mock('@/hooks/use-media-query', () => ({
+  useDeviceDetection: () => ({ isMobile: screenSize.phone, isTablet: false, isDesktop: !screenSize.phone }),
+  useMediaQuery: () => false,
+  useIsDesktop: () => !screenSize.phone,
+}));
+vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
+
+const { MailApp } = await import('../mail-app');
+
+const mailbox = (id: string, role: string, account = 'own') => ({
+  id: account === 'team' ? `team:${id}` : id, originalId: id, name: role, role, accountId: account, isShared: account === 'team',
+  sortOrder: 0, totalEmails: 2, unreadEmails: 0, totalThreads: 2, unreadThreads: 0, isSubscribed: true,
+}) as Mailbox;
+const own = [mailbox('a', 'inbox'), mailbox('b', 'trash'), mailbox('c', 'archive')];
+const team = [mailbox('a', 'inbox', 'team'), mailbox('b', 'trash', 'team'), mailbox('c', 'archive', 'team')];
+/** A message as a login reads it: marked with where it is from. */
+const message = (id: string, account = 'own', extra: Partial<Email> = {}) => markOrigin({
+  id, threadId: `t-${id}`, subject: `${account} ${id}`, receivedAt: '2026-11-11T10:00:00Z', keywords: {}, mailboxIds: { a: true },
+  from: [{ email: 'sam@example.org' }], to: [{ email: 'me@example.org' }], size: 10, ...extra,
+}, mailOrigin('https://mail.example', account === 'team' ? 'own' : account, account)) as unknown as Email;
+const withBody = (email: Email) => ({
+  ...email, bodyValues: { 1: { value: email.subject } }, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [{ partId: '1', type: 'text/plain' }],
+}) as unknown as Email;
+
+/** A login whose own account is `account`; its answers come after `slow` ms. */
+let slow = 0;
+const clientOf = (account: string) => makeClientDouble({
+  getAccountId: () => account, getMailboxes: async () => [...own, ...team],
+  getEmails: async (_folder: string, owner?: string) => {
+    await new Promise((resolve) => setTimeout(resolve, slow));
+    return { emails: ['m1', 'm2'].map((id) => message(id, owner ?? account)), hasMore: false, total: 2 };
+  },
+  getEmail: async (id: string, owner?: string) => withBody(message(id, owner ?? account)),
+  getThreadEmails: async (id: string, owner?: string) => [withBody(message(id.slice(2), owner ?? account))],
+});
+let client: ClientDouble;
+let otherClient: ClientDouble;
+const state = () => useEmailStore.getState();
+const wait = (ms = 60) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const show = async (page = <MailApp />) => { render(page); await screen.findByText('message list', {}, { timeout: 8000 }); await wait(); };
+const follow = async (link: MailDeepLink) => { await act(async () => { openMailLink(link, undefined, () => {}); }); await wait(); };
+const toTeam: MailDeepLink = { kind: 'message', id: 'm1', ownerAccountId: 'team' };
+const press = async (props: Record<string, unknown> | null, name: string, ...args: unknown[]) => {
+  await act(async () => { void (props?.[name] as (...given: unknown[]) => unknown)(...args); });
+  await wait();
+};
+const openConversation = async (id = 'm2') => {
+  const latestEmail = state().emails.find((email) => email.id === id)!;
+  await press(seen.list, 'onOpenConversation', { threadId: latestEmail.threadId, threadKey: latestEmail.threadId, latestEmail, emails: [latestEmail] });
+};
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
+  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  useToastStore.setState({ toasts: [] });
+  useUIStore.setState({ activeView: 'list' });
+  clearAllHooks();
+  resetMailLinks();
+  clearUndoHistory();
+  forgetEmailPrefetches();
+  slow = 0;
+  screenSize.phone = false;
+  client = clientOf('own');
+  otherClient = clientOf('other');
+  const clients = new Map([['me', client], ['other', otherClient]]);
+  useAuthStore.setState({
+    isAuthenticated: true, isLoading: false, client, activeAccountId: 'me', identities: [],
+    getClientForAccount: ((id: string) => clients.get(id)) as never, getAllConnectedClients: (() => clients) as never,
+  });
+  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', deleteAction: 'trash', archiveMode: 'single', confirmDelete: false, returnToListAfterAction: false, markAsReadDelay: 0 } as never);
+  useEmailStore.setState({
+    ...useEmailStore.getInitialState(), emails: ['m1', 'm2'].map((id) => message(id)), selectedMailbox: 'a', mailboxes: [...own, ...team],
+    fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchQuota: vi.fn().mockResolvedValue(undefined),
+    fetchTagCounts: vi.fn().mockResolvedValue(undefined), refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
+  } as never, true);
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
+
+/** The accounts m1 was marked read and put in the Trash in, `own` for the login's own. */
+const sent = () => {
+  const accounts = (calls: unknown[][]) => calls.filter(([id]) => id === 'm1').map((call) => call[2] ?? 'own');
+  return { read: accounts(client.markAsRead.mock.calls), trash: accounts(client.moveToTrash.mock.calls) };
+};
+
+describe.each([['a phone', true], ['a desktop', false]])('a link on %s', (_name, phone) => {
+  beforeEach(() => { screenSize.phone = phone; });
+
+  it.each([['with its folder', { folderRef: 'inbox' }], ['without a folder', {}]])('marks the message read and deletes it in its account, %s', async (_how, folder) => {
+    slow = 200;
+    await show();
+    await follow({ ...toTeam, ...folder });
+    expect(state()).toMatchObject({ selectedMailbox: 'team:a', selectedEmail: { subject: 'team m1' } });
+    await press(seen.reader, 'onDelete');
+    expect(sent()).toEqual({ read: ['team'], trash: ['team'] });
+  });
+
+  const filed = () => [...client.moveEmail.mock.calls, ...client.batchMoveEmails.mock.calls, ...client.copyEmailAcrossAccounts.mock.calls];
+
+  describe.each([['its folders', [...own, ...team]], ['only the own folders', own]])('with %s listed', (_listed, folders) => {
+    it.each([['onMoveToMailbox', ['team:c']], ['onArchive', []]])('files a message the list does not hold in its account, %s', async (button, args) => {
+      useEmailStore.setState({ mailboxes: folders });
+      await show();
+      await follow({ ...toTeam, id: 'm9' });
+      // Its folders come later.
+      useEmailStore.setState({ mailboxes: [...own, ...team] });
+      await press(seen.reader, button, ...args);
+      expect(filed()).toEqual([['m9', 'c', 'team']]);
+    });
+  });
+
+  it('acts in its account when none of its folders is listed', async () => {
+    useEmailStore.setState({ mailboxes: own });
+    await show();
+    await follow(toTeam);
+    expect(state().selectedEmail?.subject).toBe('team m1');
+    // Its folders come later.
+    useEmailStore.setState({ mailboxes: [...own, ...team] });
+    await press(seen.reader, 'onDelete');
+    expect(sent()).toEqual({ read: ['team'], trash: ['team'] });
+  });
+});
+
+describe('a link while a conversation is open on a phone', () => {
+  beforeEach(() => { screenSize.phone = true; });
+  const covered = () => screen.queryByText('conversation') !== null;
+
+  it.each([
+    ['a message of another account', toTeam, 'team m1'],
+    ['a message of the folder open', { kind: 'message', id: 'm1' }, 'own m1'],
+  ] as [string, MailDeepLink, string][])('shows %s', async (_what, link, subject) => {
+    await show();
+    await openConversation();
+    expect(covered()).toBe(true);
+    await follow(link);
+    expect(covered()).toBe(false);
+    expect(screen.queryByText('reader')).not.toBeNull();
+    expect((seen.reader?.email as Email).subject).toBe(subject);
+    expect(useUIStore.getState().activeView).toBe('viewer');
+  });
+
+  it('leaves it for a folder, and drops what still loads of it', async () => {
+    let late: (emails: Email[]) => void = () => {};
+    client.getThreadEmails.mockImplementation(() => new Promise((resolve) => { late = resolve; }));
+    await show();
+    await openConversation();
+    await follow({ kind: 'folder', ref: 'inbox', ownerAccountId: 'team' });
+    expect(useUIStore.getState().activeView).toBe('list');
+    await act(async () => { late([withBody(message('m2'))]); });
+    await wait();
+    expect(covered()).toBe(false);
+  });
+});
+
+describe('a link while the folder of another login is open', () => {
+  beforeEach(() => {
+    useEmailStore.setState({ viewingAccountId: 'other', accountMailboxes: { other: own }, emails: ['m1', 'm2'].map((id) => message(id, 'other')) });
+  });
+
+  it('opens its message in the active login, with its folder', async () => {
+    await show(<EmbeddedContext.Provider value><MailApp /></EmbeddedContext.Provider>);
+    await follow({ kind: 'message', id: 'm1', folderRef: 'inbox' });
+    expect(state()).toMatchObject({ viewingAccountId: null, selectedMailbox: 'a', selectedEmail: { subject: 'own m1' } });
+    await press(seen.reader, 'onDelete');
+    expect(sent()).toEqual({ read: ['own'], trash: ['own'] });
+    expect(otherClient.markAsRead).not.toHaveBeenCalled();
+    expect(otherClient.moveToTrash).not.toHaveBeenCalled();
+  });
+});
+
+it.each([['a phone', true], ['a desktop', false]])('a linked message does not open in a login switched to meanwhile, on %s', async (_name, phone) => {
+  screenSize.phone = phone;
+  let late: (email: Email) => void = () => {};
+  client.getEmail.mockImplementation(() => new Promise((resolve) => { late = resolve; }));
+  await show();
+  await follow({ kind: 'message', id: 'm1' });
+  await act(async () => {
+    clearAllStores();
+    useAuthStore.setState({ activeAccountId: 'other', client: otherClient });
+    useEmailStore.setState({ mailboxes: own, selectedMailbox: 'a', emails: [message('m1', 'other')] });
+  });
+  await act(async () => { late(withBody(message('m1'))); });
+  await wait();
+  expect(state().selectedEmail).toBeNull();
+  expect(otherClient.markAsRead).not.toHaveBeenCalled();
+});
+
+it('a message found by the search is marked read in its account', async () => {
+  screenSize.phone = true;
+  let address = '';
+  await openHit(
+    { kind: 'mail', id: 'm1', localAccountId: 'me', jmapAccountId: 'team', title: 'team m1' } as never,
+    { proShell: false, navigate: (path) => { address = path; } },
+  );
+  window.history.replaceState(null, '', address);
+  const [path] = address.split('?');
+  const segments = path.split('/mail/')[1].split('/');
+  expect(parseMailPath(segments, new URLSearchParams(window.location.search))).toMatchObject(toTeam);
+  await show(<MailApp linkSegments={segments} />);
+  await wait();
+  expect(state()).toMatchObject({ selectedMailbox: 'team:a', selectedEmail: { subject: 'team m1' } });
+  expect(sent().read).toEqual(['team']);
+});
+
+it('a message linked into the unified inbox is deleted in its account', async () => {
+  await show();
+  await follow({ ...toTeam, folderRef: 'unified-inbox' });
+  expect(state()).toMatchObject({ selectedMailbox: UNIFIED_MAILBOX_IDS.inbox, selectedEmail: { subject: 'team m1' } });
+  await press(seen.reader, 'onDelete');
+  expect(sent()).toEqual({ read: ['team'], trash: ['team'] });
+});
+
+describe('what the page shows and does around a linked message', () => {
+  const junk = [mailbox('j', 'junk'), mailbox('j', 'junk', 'team')];
+  /** Follows the link before the team's folders are listed; they come right after. */
+  const followEarly = async (link: MailDeepLink = toTeam) => {
+    useEmailStore.setState({ mailboxes: [...own, junk[0]] });
+    await show();
+    await follow(link);
+    await act(async () => { useEmailStore.setState({ mailboxes: [...own, ...team, ...junk] }); });
+  };
+  /** The same in Tabs, with the inbox of another login open. */
+  const followEarlyOverLogin = async () => {
+    useEmailStore.setState({ viewingAccountId: 'other', accountMailboxes: { other: own }, mailboxes: own, emails: [message('m1', 'other')] });
+    await show(<EmbeddedContext.Provider value><MailApp /></EmbeddedContext.Provider>);
+    await follow({ ...toTeam, folderRef: 'inbox' });
+    expect(state().selectedEmail?.subject).toBe('team m1');
+    await act(async () => { useEmailStore.setState({ mailboxes: [...own, ...team, ...junk] }); });
+  };
+  const filed = () => [...client.moveEmail.mock.calls, ...client.batchMoveEmails.mock.calls].map((call) => [call[1], call[2] ?? 'own']);
+
+  it('takes back "read" on a message the list does not hold', async () => {
+    useSettingsStore.setState({ markAsReadDelay: -1 });
+    await show();
+    await follow({ ...toTeam, id: 'm9' });
+    await press(seen.reader, 'onMarkAsRead', 'm9', true);
+    expect(undoHistory()).toHaveLength(1);
+  });
+
+  it('keeps it open and offers no Undo when "unread" was refused', async () => {
+    useSettingsStore.setState({ markAsReadDelay: -1, returnToListAfterAction: true } as never);
+    client.getEmail.mockImplementation(async (id: string) => withBody(message(id, 'team', { keywords: { $seen: true } })));
+    emailHooks.onBeforeEmailReadStateChange.register('test', () => false);
+    await show();
+    await follow({ ...toTeam, id: 'm9' });
+    await press(seen.reader, 'onMarkAsRead', 'm9', false);
+    expect(state().selectedEmail?.subject).toBe('team m9');
+    expect(undoHistory()).toHaveLength(0);
+  });
+
+  it('archives it in its account beside the Archive of another', async () => {
+    useEmailStore.setState({ selectedMailbox: 'c' });
+    await followEarly();
+    await press(seen.reader, 'onArchive');
+    expect(client.copyEmailAcrossAccounts).not.toHaveBeenCalled();
+    expect(filed()).toEqual([['c', 'team']]);
+  });
+
+  it('takes it out of Junk in its account beside the Junk of another', async () => {
+    useEmailStore.setState({ selectedMailbox: 'j' });
+    await followEarly();
+    await press(seen.reader, 'onUndoSpam');
+    expect(client.undoSpam.mock.calls.map((call) => call[2])).toEqual(['team']);
+  });
+
+  it('takes it out of Junk in its account over the folder of another login', async () => {
+    await followEarlyOverLogin();
+    await press(seen.reader, 'onUndoSpam');
+    expect(client.undoSpam.mock.calls.map((call) => call[2])).toEqual(['team']);
+    expect(otherClient.undoSpam).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a search in all folders', { searchQuery: 'report', searchMailboxId: '' }],
+    ['a tag', { selectedKeyword: 'work', selectedKeywordAccountId: null }],
+  ])('leaves %s for the folder it is in, also when that is the one behind it', async (_what, view) => {
+    useEmailStore.setState({ selectedMailbox: 'team:a', emails: [] });
+    await show();
+    await act(async () => { useEmailStore.setState(view as never); });
+    await follow(toTeam);
+    expect(state()).toMatchObject({ selectedMailbox: 'team:a', selectedKeyword: null, searchQuery: '', selectedEmail: { subject: 'team m1' } });
+    expect(resolveEmailBlobContext(useEmailStore.getState, state().selectedEmail, client)).toMatchObject({ client, accountId: 'team' });
+  });
+
+  it('leaves the folder of another login when none of its own is listed', async () => {
+    client.getEmail.mockImplementation(async (id: string) => withBody(message(id, 'team', { mailboxIds: { a: true, c: true } })));
+    await followEarlyOverLogin();
+    expect(state().viewingAccountId).toBeNull();
+    if (seen.reader?.onRemoveFromFolder) await press(seen.reader, 'onRemoveFromFolder');
+    expect(otherClient.removeEmailsFromMailbox).not.toHaveBeenCalled();
+  });
+
+  describe('a link to a conversation', () => {
+    const thread = (ownerAccountId?: string): MailDeepLink => ({ kind: 'thread', id: 't-m1', ...(ownerAccountId ? { ownerAccountId } : {}) });
+
+    it.each([['own', 'team:a', undefined], ['team', 'a', 'team']])('acts in the %s account on a phone', async (account, open, owner) => {
+      screenSize.phone = true;
+      useEmailStore.setState({ selectedMailbox: open });
+      await show();
+      await follow(thread(owner));
+      await press((seen.conversation?.actions ?? null) as Record<string, unknown> | null, 'onDelete');
+      expect(sent().trash).toEqual([account]);
+    });
+
+    it('acts in its account on a desktop when none of its folders is listed', async () => {
+      await followEarly(thread('team'));
+      expect(state().selectedEmail?.subject).toBe('team m1');
+      await press(seen.reader, 'onDelete');
+      expect(sent()).toEqual({ read: ['team'], trash: ['team'] });
+    });
+
+    it('does not open in a login switched to meanwhile', async () => {
+      let late: (email: Email) => void = () => {};
+      client.getEmail.mockImplementation(() => new Promise((resolve) => { late = resolve; }));
+      await show();
+      await follow(thread());
+      await act(async () => {
+        clearAllStores();
+        useAuthStore.setState({ activeAccountId: 'other', client: otherClient });
+        useEmailStore.setState({ mailboxes: own, selectedMailbox: 'a', emails: [message('m2', 'other')], isLoadingEmail: true });
+      });
+      await act(async () => { late(withBody(message('m1'))); });
+      await wait();
+      expect(state().selectedEmail).toBeNull();
+      expect(state().isLoadingEmail).toBe(true);
+    });
+  });
+
+  it.each([['onDelete', []], ['onMoveToMailbox', ['team:c']], ['onArchive', []]])('goes back to the list on a phone after %s of a message the list does not hold', async (button, args) => {
+    screenSize.phone = true;
+    await followEarly({ ...toTeam, id: 'm9' });
+    expect(useUIStore.getState().activeView).toBe('viewer');
+    await press(seen.reader, button, ...args);
+    expect(state().selectedEmail).toBeNull();
+    expect(useUIStore.getState().activeView).toBe('list');
+  });
+});
+
+it('Back does not bring a message over a tag opened meanwhile', async () => {
+  let late: (email: Email) => void = () => {};
+  client.getEmail.mockImplementation(() => new Promise((resolve) => { late = resolve; }));
+  await show();
+  await act(async () => {
+    void (seen.history?.onRestore as (entry: object) => unknown)({ mailboxId: 'a', emailId: 'm9', threadId: null, composerOpen: false, sidebarOpen: false, login: 'me' });
+  });
+  await act(async () => { state().selectKeyword('work'); });
+  await act(async () => { late(withBody(message('m9'))); });
+  await wait();
+  expect(state().selectedEmail).toBeNull();
+});

@@ -1114,13 +1114,14 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   });
 
   const { deepLinkHandledRef, applyMailDeepLinkRef } = useMailDeepLinks({
-    conversationOpenSeqRef, cursorOnly, fetchEmailContent, fetchEmails, isEmbedded, isMobile,
-    mvConversationSettledRef, readerConversationView, selectEmail, selectMailbox, setActiveView,
+    conversationOpenSeqRef, cursorOnly, fetchEmailContent, isEmbedded, isMobile,
+    mvConversationSettledRef, readerConversationView, selectEmail, setActiveView,
     setFullscreenReading, setLoadingEmail, setMvConversationResult, setPendingNotificationReply,
     showPhoneConversation, switchAccount, t,
     later: {
       handleMailboxSelect: (...args) => handleMailboxSelect(...args),
       loadMvConversation: (...args) => loadMvConversation(...args),
+      showListOnPhone: () => showListOnPhone(),
       withLoadedBodies: (...args) => withLoadedBodies(...args),
     },
   });

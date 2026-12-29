@@ -18,7 +18,7 @@ import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { listBesideReader, returnToListAfterAction } from "@/lib/return-to-list";
 import { stepListEmail } from "@/lib/list-step";
 import { emailKeyFor, getThreadTagIds, starToggleTargets, threadKeyFor, tagChanges } from "@/lib/thread-utils";
-import { actionKeyFor } from "@/lib/mail-origin";
+import { actionKeyFor, originOf } from "@/lib/mail-origin";
 import { captureListPlace } from "@/stores/email/list-requests";
 import { listedOrOpen, messageMatcher, messagesMatcher, singleEmailMatcher } from "@/stores/email/row-patches";
 import { askedMessages } from "@/stores/email/source-batches";
@@ -184,10 +184,10 @@ export function useEmailActions({
   // the action is confirmed and right before the store removes the row: with
   // nothing selected its remove-and-advance opens nothing, so the next message
   // is not loaded and marked read on the way. A Mountain View cursor is no
-  // open message and moves on to the next row. A message the list no longer
-  // holds (a quick filter dropped it) stays selected: the store finds it
-  // through the selection (#695), and with no row to go on from it opens
-  // nothing after it anyway. (#1458)
+  // open message and moves on to the next row. A message the list doesn't
+  // hold (a quick filter dropped it, or a link opened it) has no next row
+  // either. It is closed too when it says where it was read from; else it
+  // stays selected, and the store finds it through that (#695). (#1458)
   //
   // Left alone, the setting follows the layout (lib/return-to-list): with the
   // list beside the reading pane the next message opens instead, as in
@@ -201,12 +201,14 @@ export function useEmailActions({
     const key = emailKeyFor(email);
     const isIt = messageMatcher(email);
     if (!open || !isIt(open) || cursorOnly) return;
-    if (!rows.some(isIt)) return;
-    if (returnsToList()) {
+    const listed = rows.some(isIt);
+    if (!listed && !originOf(email)) return;
+    // Without a next one a phone would keep an empty reader.
+    if (returnsToList() || (!listed && isMobile)) {
       backToList();
       return;
     }
-    if (!paneConversationView || !listRows) return;
+    if (!listed || !paneConversationView || !listRows) return;
     const below = stepListEmail(rows, key, 1, listRows);
     const next = below && emailKeyFor(below) !== key ? below : stepListEmail(rows, key, -1, listRows);
     if (!next || emailKeyFor(next) === key || threadKeyFor(next) === threadKeyFor(email)) return;
@@ -632,8 +634,10 @@ export function useEmailActions({
     const restore = email ? restoreBatchesFor(emailStore.getState, [email], client) : null;
     const receipts: CrossAccountMoveReceipt[] = [];
     if (email) leaveIfOpen(email);
+    // Not open any more by now, perhaps.
+    const source = email ? messageRef(emailStore.getState, email)[1] : undefined;
     try {
-      if (!(await moveToMailboxCrossAware(client, emailId, mailboxId, key, receipts, ...(held ? [held] : [])))) return;
+      if (!(await moveToMailboxCrossAware(client, emailId, mailboxId, key, receipts, ...(source ? [source] : [])))) return;
       // One line: "Moved to Family", not "Email moved. Moved to Family." (mail-18)
       toastWithUndo(
         destination
