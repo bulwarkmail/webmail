@@ -663,6 +663,22 @@ describe('filter scripts beside an automatic reply', () => {
     expect(server.writes()).toBe(0);
   });
 
+  it.each([
+    ['unsupported metadata', '/* @metadata:begin\n{"version":99}\n@metadata:end */\nrequire ["include","envelope"];\n' +
+      'if envelope :domain :is "from" "example.org" { include "vacation"; }'],
+    ['supported metadata with a wrapped include', generateScript([], undefined, { includeVacation: true, extensions: ['include'] })
+      .replace('require ["include"];', 'require ["include", "envelope"];')
+      .replace('include :personal :optional "vacation";', 'if envelope :domain :is "from" "example.org" { include :personal :optional "vacation"; }')],
+  ])('warns before removing a conditional reply instead of sending it to everyone (%s)', async (_label, content) => {
+    const server = await openScripts([{ ...reply, isActive: false }, { ...old, content, isActive: true }]);
+    fireEvent.click(screen.getByText('reset_to_visual'));
+    await screen.findByText(/reset_reply_off/);
+    expect(server.writes()).toBe(0);
+    fireEvent.click(screen.getByText('confirm_reset'));
+    await waitFor(() => expect(server.writes()).toBe(1));
+    expect(server.content()).not.toContain('include');
+  });
+
   it('keeps the server reply through a reset', async () => {
     const server = await openScripts([{ ...reply, isActive: false },
       { ...old, content: 'require "include";\ninclude "vacation";\n/* @metadata:begin\n{corrupt\n@metadata:end */', isActive: true }]);

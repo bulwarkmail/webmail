@@ -200,11 +200,6 @@ export async function autoReplyIsOff(
   }
 }
 
-/** Whether `content` runs the script the server keeps the auto-reply in. */
-export function runsServerReply(content: string): boolean {
-  return includedNames(content).some(isServerVacationScript);
-}
-
 /** Whether switching to this script stops a reply in the active script or one it includes. */
 export async function replyStopsWith(client: IJMAPClient, accountId: string, content: string): Promise<boolean> {
   const scripts = await client.getSieveScripts(accountId, { fresh: true });

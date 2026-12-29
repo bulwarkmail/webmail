@@ -4,7 +4,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
 import { parseScript, withVacationInclude, type ParseResult, type ScriptComments } from '@/lib/sieve/parser';
-import { includedNames } from '@/lib/sieve/script-actions';
+import { includedNames, leadingInclude } from '@/lib/sieve/script-actions';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
@@ -13,7 +13,7 @@ import {
 import {
   FiltersChangedError, FiltersNotLoadedError, OpaqueFiltersError, UnsureFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff,
   deleteFiltersScript, filterRuleToView, isScriptUnchanged, isVacationAudienceIdle, type KnownScript,
-  readAccountFilters, renderFiltersScript, runsServerReply, supportsInclude, vacationScriptToInclude, writeFiltersScript,
+  readAccountFilters, renderFiltersScript, supportsInclude, vacationScriptToInclude, writeFiltersScript,
   writeReadFilters,
 } from '@/lib/filters/account-filters';
 import { pickFiltersScript } from '@/lib/filters/pick-script';
@@ -242,13 +242,17 @@ export async function readFiltersIfChanged(client: IJMAPClient): Promise<void> {
 /** What the filter view holds for a parsed script, on load and after a raw save. */
 function stateFromScript(result: ParseResult, vacationActive: boolean, content: string, capabilities: SieveCapabilities | null) {
   if (result.isOpaque) {
+    // A conditional include would answer everyone after a reset. Leave it
+    // out so both reset dialogs ask before switching the reply off.
+    const name = supportsInclude(capabilities) && !vacationActive ? leadingInclude(content) : null;
+    const include = name && isServerVacationScript(name) ? name : null;
     return {
       isOpaque: true,
       rules: [] as FilterRule[],
       vacationSettings: result.vacation || null,
       externalRequires: result.externalRequires,
-      // A reset to visual rules keeps the reply, whether it ran alone or by include.
-      includeVacation: vacationActive || (supportsInclude(capabilities) && runsServerReply(content)),
+      includeVacation: vacationActive || !!include,
+      ...(include ? { vacationScriptName: include } : {}),
       vacationForward: null,
       vacationAudience: null,
       vacationAudienceIdle: false,
