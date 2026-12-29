@@ -70,6 +70,8 @@ function noLockAfterAll(): Promise<void> {
 
 function loadController(): Promise<AppLockController> {
   if (loadedController) return Promise.resolve(loadedController);
+  // Also one turned on between the head script's look and this page's start.
+  if (readAppLockFile().on || appLockRequired()) codeRequired = true;
   if (!loadingController) {
     loadingController = import("@/lib/app-lock/controller").then(
       (mod) => {

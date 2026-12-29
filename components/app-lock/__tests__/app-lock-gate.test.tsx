@@ -498,6 +498,17 @@ describe("a first load where the lock's code fails", () => {
     expect(shown()).toBe(false);
   });
 
+  it("a lock turned on before the page has started keeps it covered, also once the storage is cleared", async () => {
+    load(false);
+    page[NO_VAULT] = true;
+    localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ on: true, locked: true }));
+    await openFresh();
+    localStorage.clear();
+    await later(400);
+    expect(failed()?.textContent).toBe("reload");
+    expect(effects).toBe(0);
+  });
+
   it("a signal hides the mail also where this tab can't read the lock's file", async () => {
     load(false);
     await openFresh();
