@@ -10046,6 +10046,7 @@
       "attention_session_secret": "SESSION_SECRET non è impostato o usa un valore predefinito. Le sessioni non sono sicure.",
       "attention_admin_password": "ADMIN_PASSWORD è ancora impostata nelle variabili d'ambiente. Rimuovila, ora che l'hash è salvato in modo sicuro.",
       "attention_node": "Questo server usa Node.js {version}, che ha una grave falla di sicurezza: una richiesta dall'esterno può bloccarlo o eseguirvi codice. Aggiorna Node.js alla versione 26.15.1 o successiva, oppure usa Node.js 24, e riavvia Bulwark.",
+      "attention_mixed_build": "Questo server esegue ancora {running}, anche se la sua cartella contiene file di {installed}: la cartella nascosta .next non è stata sostituita. Estrai {installed} in una cartella vuota e riavvia Bulwark.",
       "licence_attention": "Licenza: {parts}. Non viene disattivato nulla.",
       "licence_expired": "scaduta",
       "licence_ends_in": "{count, plural, one {termina tra # giorno} other {termina tra # giorni}}",

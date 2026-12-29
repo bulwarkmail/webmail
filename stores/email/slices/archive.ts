@@ -12,7 +12,7 @@ import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { ArchiveMailboxNotFoundError, archiveAggregateSelection, archiveTarget, ensureArchiveMailbox, findArchiveMailbox } from "@/stores/email/archive";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { moveSourceMailboxId } from "@/stores/email/moves";
-import { isAggregateListView, resolveEmailActionContext } from "@/stores/email/routing";
+import { isMergedList, resolveEmailActionContext } from "@/stores/email/routing";
 import { ruleKeys } from "@/stores/email/row-where";
 import { resolveSelectedEmails, resolveSelectionRows } from "@/stores/email/source-batches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -247,7 +247,7 @@ function withFailedRowsKept(state: EmailStore, failedEmails: Email[], failedRows
 }
 
 /**
- * Archives the selection of a list of one account (or the messages `keys` names), each owner
+ * Archives the selection of a folder or of a search in one (or the messages `keys` names), each owner
  * into its own Archive. `view`: the list the user was asked in, when another is on screen by now.
  */
 async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGet, keys?: Set<string>, view?: EmailStore): Promise<boolean> {
@@ -332,7 +332,7 @@ export function createArchiveSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       // The ticks as the conversation rule lets Archive take them.
       const keys = named ?? ruleKeys(from, client, 'archive');
       if ((keys ?? from().selectedEmailKeys).size === 0) return true;
-      if (isAggregateListView(from)) {
+      if (isMergedList(from())) {
         // The listed rows and the members of expanded threads the selection
         // names; a selected row found in neither is reported (resolveSelectionRows).
         const { rows, unknown } = resolveSelectionRows(from, keys);

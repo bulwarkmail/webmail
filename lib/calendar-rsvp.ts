@@ -189,10 +189,18 @@ export async function answerInvitation(req: RsvpRequest, status: RsvpStatus): Pr
   return (await rsvp(newEvent.id, participant.id)) ? 'answered' : 'stopped';
 }
 
-/** The user's participant, unless the user only organises the event (then no answer is due). */
-export function attendeeOf(match: ParticipantMatch | null): { participant: ParticipantMatch | null; isOrganizer: boolean } {
+/**
+ * The user's participant in `event`, unless the user only organises it (then
+ * no answer is due). Next to a named organizer, a chair is one of the guests.
+ */
+export function attendeeOf(
+  match: ParticipantMatch | null,
+  event: Pick<Partial<CalendarEvent>, 'organizerCalendarAddress'> | null | undefined,
+): { participant: ParticipantMatch | null; isOrganizer: boolean } {
   const roles = match?.participant.roles;
-  const isOrganizer = roles ? Boolean((roles.owner || roles.chair) && !roles.attendee) : false;
+  const isOrganizer = roles
+    ? Boolean((roles.owner || (roles.chair && !event?.organizerCalendarAddress)) && !roles.attendee)
+    : false;
   return { participant: match && !isOrganizer ? match : null, isOrganizer };
 }
 

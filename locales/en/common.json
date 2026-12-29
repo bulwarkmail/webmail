@@ -10046,6 +10046,7 @@
       "attention_session_secret": "SESSION_SECRET is not set or using a default value. Sessions are insecure.",
       "attention_admin_password": "ADMIN_PASSWORD is still set in environment variables. Remove it now that the hash is stored securely.",
       "attention_node": "This server runs Node.js {version}, which has a serious security hole: a request from outside can crash it or run code on it. Update Node.js to 26.15.1 or later, or use Node.js 24, and restart Bulwark.",
+      "attention_mixed_build": "This server still runs {running}, although its folder has files of {installed}: the hidden .next folder was not replaced. Unpack {installed} into an empty folder and restart Bulwark.",
       "licence_attention": "Licence: {parts}. Nothing is switched off.",
       "licence_expired": "expired",
       "licence_ends_in": "{count, plural, one {ends in # day} other {ends in # days}}",

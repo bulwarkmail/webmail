@@ -1052,7 +1052,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onForward={handleForward}
           onReplyWithAttachments={handleReplyWithAttachments}
           onForwardAsAttachment={handleForwardAsAttachment}
-          onDelete={handleDelete}
+          // The toolbar hands over its click event, which must not count as "for good".
+          onDelete={() => handleDelete()}
           onArchive={archiveActionEnabled ? handleArchive : undefined}
           onMarkAsSpam={() => void handleSpam()}
           onUndoSpam={() => void handleSpam()}

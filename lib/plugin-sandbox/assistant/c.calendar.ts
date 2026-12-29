@@ -100,6 +100,7 @@ export async function doCalendarRespond(emailIdArg: unknown, statusArg: unknown)
   }
   const { participant: myParticipant, isOrganizer } = attendeeOf(
     (existing ? findParticipantByEmails(existing, emails) : null) ?? findParticipantByEmails(parsedEvent, emails),
+    parsedEvent,
   );
   if (isOrganizer) throw new Error(`${method}: the user organises this event`);
   const calendars = ownCalendars();

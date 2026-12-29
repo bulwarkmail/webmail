@@ -386,8 +386,11 @@ describe('the draft row on coming back to the message', () => {
     await screen.findByTestId('stub-composer');
     await go('m2');
     saved('d1');
+    // The message can open in the same millisecond.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
     act(() => server.composer!.onClose());
     await go('m1');
+    clock.mockRestore();
     expect(readsOfThread()).toBe(before + 1);
     await go('m2');
     await go('m1');

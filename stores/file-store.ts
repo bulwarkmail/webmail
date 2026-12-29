@@ -9,9 +9,10 @@ import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { migrateLegacyFlatNodes } from '@/lib/files-legacy-migration';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
-import { jmapError } from '@/lib/jmap/core/errors';
+import { jmapError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
 import { aboutItem, folderDepthError } from '@/lib/file-errors';
+import { composedName } from '@/lib/file-name-rules';
 import { imageBlobUrl } from '@/lib/file-preview';
 import { fileHooks } from '@/lib/plugin-hooks';
 import { fileToView } from '@/lib/plugin-projection';
@@ -696,7 +697,7 @@ class UploadFolders {
     private readonly client: IJMAPClient,
     private readonly target: string | null,
     private readonly targetPath: string,
-    /** Nodes in the target to replace, by "folder:<name>" or "file:<name>". */
+    /** Nodes in the target to replace, by "folder:<name>" or "file:<name>", names in NFC. */
     private readonly replacing: Map<string, string>,
   ) {
     this.ids = new Map([['', target]]);
@@ -711,7 +712,7 @@ class UploadFolders {
 
   private async childNamed(parentId: string | null, name: string, kind: 'file' | 'directory'): Promise<string | undefined> {
     this.tree ??= await this.listNodes();
-    return this.tree.find(n => (n.parentId ?? null) === parentId && n.name === name && fileNodeKind(n) === kind)?.id;
+    return this.tree.find(n => (n.parentId ?? null) === parentId && composedName(n.name) === composedName(name) && fileNodeKind(n) === kind)?.id;
   }
 
   // Stalwart 1.0 refuses nodes deeper than maxFileNodeDepth (64). Find out
@@ -747,7 +748,7 @@ class UploadFolders {
       }
       try {
         const existingId = parentPath === ''
-          ? this.replacing.get(`folder:${dirName}`)
+          ? this.replacing.get(`folder:${composedName(dirName)}`)
           : this.merged.has(parentPath) ? await this.childNamed(parentId, dirName, 'directory') : undefined;
         if (existingId) {
           this.ids.set(dir, existingId);
@@ -774,7 +775,7 @@ class UploadFolders {
   /** The file a new one of that name replaces in folder `dirPath`, if any. */
   async fileToReplace(dirPath: string, name: string, parentId: string | null): Promise<string | undefined> {
     return dirPath === ''
-      ? this.replacing.get(`file:${name}`)
+      ? this.replacing.get(`file:${composedName(name)}`)
       : this.merged.has(dirPath) ? this.childNamed(parentId, name, 'file') : undefined;
   }
 }
@@ -789,6 +790,25 @@ function withUniqueNames(resources: FileResource[]): FileResource[] {
     used.add(name);
     return name === r.name ? r : { ...r, name };
   });
+}
+
+/**
+ * Destroys `node`, and where the server refuses that, what is up to `levels`
+ * below it one by one. Stalwart 1.4 refuses a folder as long as anything in it
+ * has a role, which another program may have given it. Returns the first error
+ * about an item that stayed, with its name.
+ */
+async function destroyWhatGoes(client: IJMAPClient, nodes: FileNode[], node: FileNode, levels: number): Promise<unknown> {
+  try {
+    await client.destroyFileNodes([node.id]);
+    return null;
+  } catch (error) {
+    if (jmapErrorType(error) !== 'forbidden') throw error;
+    if (levels === 0) return aboutItem(error, node.name);
+    let kept: unknown = null;
+    for (const child of childrenOf(nodes, node.id)) kept = await destroyWhatGoes(client, nodes, child, levels - 1) ?? kept;
+    return kept ?? error;
+  }
 }
 
 // Display path of a folder ("/A/B") from the folder list, or null if unknown.
@@ -1393,22 +1413,23 @@ export const useFileStore = create<FileState>((set, get) => ({
         return report;
       }
       const resources = choices.size > 0 ? await existingNow(client, currentParentId, existing) : existing;
-      const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [r.serverName ?? r.name, r.id]));
+      const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [composedName(r.serverName ?? r.name), r.id]));
       const kept = files.filter(f => choices.get(f.name) !== 'skip');
       if (kept.length < files.length) report.skipped = files.length - kept.length;
       if (kept.length === 0) return report;
 
       const progress = showUpload();
-      const existingNames = new Set(resources.map(r => r.name));
+      const existingNames = new Set(resources.map(r => composedName(r.name)));
 
       for (let i = 0; i < kept.length; i++) {
         if (progress.signal.aborted) break;
         const file = kept[i];
+        const name = composedName(file.name);
         // New content for the node that is there: same id, same shares.
-        const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
+        const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(name) : undefined;
         // Replaced once: another picked file of the same name is added beside it.
-        if (replaceId) replaceIds.delete(file.name);
-        const freeName = replaceId ? file.name : uniqueName(file.name, (taken) => existingNames.has(taken));
+        if (replaceId) replaceIds.delete(name);
+        const freeName = replaceId ? name : uniqueName(name, (taken) => existingNames.has(taken));
         existingNames.add(freeName);
         try {
           const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: i + 1, totalFiles: kept.length },
@@ -1461,9 +1482,10 @@ export const useFileStore = create<FileState>((set, get) => ({
       if (kept.length < files.length) report.skipped = files.length - kept.length;
       if (kept.length === 0) return report;
       const resources = choices.size > 0 ? await existingNow(client, currentParentId, existing) : existing;
+      const toReplace = new Set([...choices].filter(([, choice]) => choice === 'replace').map(([name]) => composedName(name)));
       const replacing = new Map(resources
-        .filter(r => !r.isSymlink && choices.get(r.serverName ?? r.name) === 'replace')
-        .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${r.serverName ?? r.name}`, r.id]));
+        .filter(r => !r.isSymlink && toReplace.has(composedName(r.serverName ?? r.name)))
+        .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${composedName(r.serverName ?? r.name)}`, r.id]));
 
       const progress = showUpload();
       const folders = new UploadFolders(client, currentParentId, currentPath, replacing);
@@ -2114,10 +2136,12 @@ export const useFileStore = create<FileState>((set, get) => ({
   emptyTrash: async () => {
     const { client, refresh } = get();
     if (!client) return;
-    const trash = findTrashFolder(await client.listAllFileNodes());
+    const nodes = await client.listAllFileNodes();
+    const trash = findTrashFolder(nodes);
     // The folder goes with everything in it; the next delete makes a new one.
-    if (trash) await client.destroyFileNodes([trash.id]);
+    const kept = trash ? await destroyWhatGoes(client, nodes, trash, 2) : null;
     await refresh();
+    if (kept) throw kept;
   },
 
   downloadNode: async (id: string) => {

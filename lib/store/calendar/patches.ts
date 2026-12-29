@@ -8,8 +8,13 @@
  * 0.16 holds the whole entry, with an `updated` that moves on any change of the
  * series. So a value counts as held when the
  * server's has what was sent, and an override is read as its occurrence.
+ * A participant's roles count by what they say, and a delegate's address without
+ * its `mailto:`: Stalwart 1.4 answers `role` and `isOwner` for the `roles` an
+ * older one stored, and from 1.3 on `sentBy` comes back bare.
  */
 
+import { calendarEmail } from '@/lib/calendar-address';
+import { isMarkedOwner, participantPlace } from '@/lib/calendar-participant-roles';
 import { applyPatchObject } from '@/lib/jmap/patch-object';
 import { pointerToken, pointerTokenValue, valueAtPointer } from '@/lib/jmap/patch-pointer';
 import { applyOverridePatch } from '@/lib/recurrence-instances';
@@ -20,24 +25,37 @@ type Patch = Record<string, unknown>;
 const OVERRIDE_POINTER = /^recurrenceOverrides\/([^/]+)(?:\/(.+))?$/;
 const IGNORED_MEMBERS = new Set(['@type']);
 
+function isParticipant(value: object): boolean {
+  return 'roles' in value || 'role' in value || 'isOwner' in value || 'calendarAddress' in value
+    || (value as Patch)['@type'] === 'Participant';
+}
+
+/** `value`, which is at `key`, in one form whichever server or version of the app wrote it. For comparing only. */
+function plain(value: unknown, key = ''): unknown {
+  if (typeof value === 'string') return /(?:^|\/)sentBy$/.test(key) ? calendarEmail(value) : value;
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => plain(item));
+  const members = Object.fromEntries(Object.entries(value).map(([name, member]) => [name, plain(member, name)]));
+  if (!isParticipant(value)) return members;
+  const { roles: _roles, role: _role, isOwner: _isOwner, ...rest } = members;
+  return { ...rest, place: participantPlace(value) ?? 'required', owner: isMarkedOwner(value) };
+}
+
 function isEmptyDefault(value: unknown): boolean {
   if (value === null || value === undefined || value === false || value === 0 || value === '') return true;
   return typeof value === 'object' && Object.keys(value as object).length === 0;
 }
 
 /** Whether `actual` has what `sent` says. Extra members in `actual` don't matter. */
-function contains(actual: unknown, sent: unknown, member?: string): boolean {
-  if (actual === null || actual === undefined) {
-    if (isEmptyDefault(sent)) return true;
-    return member === 'roles' && stableJson(sent) === stableJson({ attendee: true });
-  }
+function contains(actual: unknown, sent: unknown): boolean {
+  if (actual === null || actual === undefined) return isEmptyDefault(sent);
   if (Array.isArray(sent)) {
     return Array.isArray(actual) && actual.length === sent.length && sent.every((item, i) => contains(actual[i], item));
   }
   if (sent !== null && typeof sent === 'object') {
     if (typeof actual !== 'object' || Array.isArray(actual)) return false;
     return Object.entries(sent).every(([name, value]) => IGNORED_MEMBERS.has(name)
-      || contains((actual as Record<string, unknown>)[name], value, name));
+      || contains((actual as Record<string, unknown>)[name], value));
   }
   return actual === sent;
 }
@@ -54,7 +72,7 @@ export function holdsValue(server: Patch, key: string, value: unknown): boolean 
     return entries.every(([id, entry]) => holdsValue(server, `recurrenceOverrides/${pointerToken(id)}`, entry));
   }
   const match = OVERRIDE_POINTER.exec(key);
-  if (!match) return contains(valueAtPointer(server, key), value);
+  if (!match) return contains(plain(valueAtPointer(server, key), key), plain(value, key));
   const id = pointerTokenValue(match[1]);
   const entry = overrideEntry(server, id);
   const inEntry = match[2];
@@ -63,7 +81,7 @@ export function holdsValue(server: Patch, key: string, value: unknown): boolean 
   if (!inEntry && (entry.excluded || (value as Patch).excluded)) return Boolean(entry.excluded) === Boolean((value as Patch).excluded);
   // `start` as the rule puts it: a server leaves it out of an unmoved override.
   const occurrence = applyOverridePatch({ ...server, start: id } as Patch, entry);
-  return contains(inEntry ? valueAtPointer(occurrence, inEntry) : occurrence, value);
+  return contains(plain(inEntry ? valueAtPointer(occurrence, inEntry) : occurrence, inEntry), plain(value, inEntry));
 }
 
 /** Whether a row's write is already on the server, whoever put it there. */
@@ -75,9 +93,9 @@ export function holdsPatch(server: Patch, patch: Patch): boolean {
 function comparable(key: string, value: unknown): string {
   if (OVERRIDE_POINTER.test(key) && value && typeof value === 'object') {
     const { updated: _updated, ...rest } = value as Patch;
-    return stableJson(rest);
+    return stableJson(plain(rest));
   }
-  return stableJson(value);
+  return stableJson(plain(value, key));
 }
 
 export interface PatchState {

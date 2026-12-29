@@ -181,7 +181,7 @@ export interface SourceActionContext {
  * from. An unstamped row is in the account of the folder it is listed in,
  * reached through the login browsed.
  */
-export function listRowSource(state: EmailStore): (email: Email) => { login: string | undefined; account: string | undefined } {
+export function listRowSource(state: EmailStore): (email: SourceStamps) => { login: string | undefined; account: string | undefined } {
   const auth = useAuthStore.getState();
   const viewLogin = state.viewingAccountId ?? auth.activeAccountId ?? undefined;
   const viewAccount = resolveUnstampedEmailAccountId({
@@ -461,13 +461,23 @@ export function resolveDestLocalAccountId(mailbox: Mailbox, listedBy: string | n
 }
 
 /**
- * Whether the current list mixes messages from several accounts, so actions
- * must route by each email's source stamps rather than by the selected
- * folder: the unified / cross-account views, a tag view (#1038) and an
- * "All folders" search (#1082).
+ * Whether actions must route by each email's source stamps rather than by the
+ * selected folder: the unified / cross-account views, a tag view (#1038) and
+ * an "All folders" search (#1082) mix messages of several accounts, and the
+ * hits of a search limited to a folder of another account than the open one's
+ * are all of that account (withHitSource). Rows with stamps say so themselves,
+ * whatever the list is called by then: once a search is cleared, its hits can
+ * stand below rows of the open folder, which have none. `rows`: the ones asked
+ * about, the whole list by default.
  */
-export function isAggregateListView(get: StoreGet): boolean {
-  const s = get();
+export function isAggregateListView(get: StoreGet, rows: SourceStamps[] = get().emails): boolean {
+  return isMergedList(get()) || rows.some((e) => !!e.sourceClientAccountId && !!e.sourceAccountId);
+}
+
+type SourceStamps = Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>;
+
+/** Whether the list is one that mixes accounts by what it shows: a unified or tag view, or an "All folders" search. */
+export function isMergedList(s: EmailStore): boolean {
   return s.isUnifiedView || !!s.selectedKeyword || isUnscopedSearchActive(s);
 }
 

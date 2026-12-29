@@ -238,7 +238,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const [mvConversationLoading, setMvConversationLoading] = useQuietState<string | null>(null);
   const mvConversationLoadRef = useRef<{
     client: NonNullable<EmailBlobContext['client']>; accountId?: string;
-    threadId: string; emailId: string; startedAt: number; promise: Promise<Email[] | null>;
+    threadId: string; emailId: string; startedAt: number; order: number; promise: Promise<Email[] | null>;
   } | null>(null);
   // The open that put a message on screen together with its conversation (or
   // with none, a message alone in its thread). The effect below then has
@@ -267,9 +267,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     next.delete(draftId);
     return next;
   });
-  const conversationDraftsRef = useRef<{ threadId: string; emailKey: string; startedAt: number; drafts: Email[] } | null>(null);
+  const conversationDraftsRef = useRef<{ threadId: string; emailKey: string; order: number; drafts: Email[] } | null>(null);
   const replyDraftLookedRef = useRef<string | null>(null);
-  const draftsChangedRef = useRef<DraftsChanged>({ at: 0, messages: new Map() });
+  const draftsChangedRef = useRef<DraftsChanged>({ order: 0, messages: new Map() });
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
   const [pendingMailtoAccountChoice, setPendingMailtoAccountChoice] = useState<DraftRequest | null>(null);
   const [isProtocolAccountSwitching, setIsProtocolAccountSwitching] = useState(false);
