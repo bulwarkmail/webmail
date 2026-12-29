@@ -9,7 +9,7 @@ import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
-import { hasOldRows } from '@/stores/email/list-requests';
+import { hasOldRows, openListKey } from '@/stores/email/list-requests';
 import { useSettingsStore } from '@/stores/settings-store';
 import { makeEmail, makeMailbox } from './helpers/mail-rows';
 
@@ -403,6 +403,14 @@ describe('nothing builds on rows left of another folder', () => {
     await loading;
     expect(store().oldRows).toBe(false);
   });
+});
+
+it('tells a tag from a folder, also of a login or folder by that name', () => {
+  const place = (login: string, folder: string, tag: string | null, tagAccount: string | null = null) => openListKey({ viewingAccountId: login, selectedMailbox: folder, selectedKeyword: tag, selectedKeywordAccountId: tagAccount });
+  const places = [place('login', 'a', null), place('login', 'a', 'a'), place('login', 'tag', null), place('tag', 'a', null), place('tag', 'a', 'a'), place('tag', 'tag', 'tag'), place('login', 'a', 'a', 'team')];
+  expect(new Set(places).size).toBe(places.length);
+  // The folder behind a tag is not on screen.
+  expect(place('login', 'b', 'a')).toBe(place('login', 'a', 'a'));
 });
 
 describe('a list that is right is not locked while it loads again', () => {

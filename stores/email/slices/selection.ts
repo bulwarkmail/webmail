@@ -4,7 +4,7 @@ import { emailToReadView } from "@/lib/plugin-projection";
 import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { NO_SELECTION } from "@/stores/email/row-patches";
-import { hasOldRows } from "@/stores/email/list-requests";
+import { hasOldRows, withoutOldRows } from "@/stores/email/list-requests";
 import type { EmailStore, ListRow, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** The row a key belongs to: the row it names, else the first row holding it. */
@@ -97,7 +97,7 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     selectEmail: (email) => {
       selectingEmail = true;
       try {
-        set({ selectedEmail: email, opening: null, lastSelectedEmailKey: email ? emailKeyFor(email) : get().lastSelectedEmailKey });
+        set({ ...(email ? withoutOldRows(get()) : {}), selectedEmail: email, opening: null, lastSelectedEmailKey: email ? emailKeyFor(email) : get().lastSelectedEmailKey });
       } finally {
         selectingEmail = false;
       }
@@ -116,7 +116,7 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     finishOpenEmail: (email) => {
       openingRow = null;
-      set({ selectedEmail: email, opening: null, lastSelectedEmailKey: emailKeyFor(email), isLoadingEmail: false });
+      set({ ...withoutOldRows(get()), selectedEmail: email, opening: null, lastSelectedEmailKey: emailKeyFor(email), isLoadingEmail: false });
     },
 
     abandonOpenEmail: (previous) => {

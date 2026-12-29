@@ -54,6 +54,12 @@ export function openListKey({ viewingAccountId, selectedMailbox, selectedKeyword
 export const hasOldRows = (state: Pick<EmailStore, 'oldRows' | 'emails' | 'isScheduledView'>): boolean =>
   state.oldRows === 'loading' && state.emails.length > 0 && !state.isScheduledView;
 
+/**
+ * What a message that opens takes with it: rows left of another folder. They may hold it as it
+ * was, or another one, and what is done to the open message looks for its row first.
+ */
+export const withoutOldRows = (state: EmailStore): Partial<EmailStore> => (hasOldRows(state) ? { emails: [] } : {});
+
 /** The open folder's list as it came in, in place of what was there: its rows, and no old ones any more. */
 export const newList = (emails: Email[]) => ({ emails, oldRows: false }) satisfies Partial<EmailStore>;
 

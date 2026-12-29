@@ -7,6 +7,7 @@ import { parseMailPath, type MailDeepLink } from '@/lib/deep-links';
 import { EmbeddedContext } from '@/hooks/use-is-embedded';
 import { openHit } from '@/lib/global-search/open-hit';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
@@ -112,6 +113,7 @@ beforeEach(() => {
   resetMailLinks();
   clearUndoHistory();
   forgetEmailPrefetches();
+  forgetFolderLists();
   slow = 0;
   screenSize.phone = false;
   client = clientOf('own');
@@ -172,6 +174,44 @@ describe.each([['a phone', true], ['a desktop', false]])('a link on %s', (_name,
     await press(seen.reader, 'onDelete');
     expect(sent()).toEqual({ read: ['team'], trash: ['team'] });
   });
+});
+
+describe.each([['a phone', true], ['a desktop', false]])('a link to a message of the folder that is open while its list still loads, on %s', (_name, phone) => {
+  const flags = { $seen: true, $flagged: true };
+  const filed = () => [...client.moveEmail.mock.calls, ...client.batchMoveEmails.mock.calls].map(([ids, to, account]) => [[ids].flat(), to, account]);
+  beforeEach(() => {
+    screenSize.phone = phone;
+    client.getEmails.mockImplementation(() => new Promise(() => {}));
+  });
+
+  it.each([
+    // The folder before has another message with that id, read and starred, in a conversation of its own.
+    ['of another account', 'team:a', { ...toTeam, folderRef: 'inbox' }, 'team', message('m1', 'own', { threadId: 't-other', keywords: flags })],
+    // The message is in both folders. Read and starred when the list of the one before came in, and not any more.
+    ['in two folders', 'b', { kind: 'message', id: 'm1', folderRef: 'trash' }, undefined, message('m1', 'own', { mailboxIds: { a: true, b: true }, keywords: flags })],
+  ] as [string, string, MailDeepLink, string | undefined, Email][])('acts on it as it is now, not on a row of the folder before: %s', async (_what, folder, link, account, row) => {
+    if (!account) client.getEmail.mockImplementation(async (id: string) => withBody(message(id, 'own', { mailboxIds: { a: true, b: true } })));
+    useEmailStore.setState({ emails: [row, message('m2')] });
+    await show();
+    await press(seen.sidebar, 'onMailboxSelect', folder);
+    expect(state()).toMatchObject({ selectedMailbox: folder, oldRows: 'loading' });
+    await follow(link);
+    expect(state()).toMatchObject({ selectedMailbox: folder, selectedEmail: { id: 'm1', threadId: 't-m1' } });
+    expect(client.markAsRead.mock.calls.map((call) => call.slice(0, 3))).toEqual([['m1', true, account]]);
+    await press(seen.reader, 'onToggleStar');
+    expect(client.toggleStar.mock.calls.map((call) => call.slice(0, 3))).toEqual([['m1', true, account]]);
+    await press(seen.reader, 'onArchive');
+    expect(filed()).toEqual([[['m1'], 'c', account]]);
+    expect(client.getThread.mock.calls.filter(([id]) => id === 't-other')).toEqual([]);
+    expect(state().selectedEmail).toBeNull();
+  });
+});
+
+it('a message held from another account is opened from there, beside a folder that lists one with its id', async () => {
+  await show();
+  await press(seen.list, 'onEmailSelect', message('m1', 'team'));
+  expect(client.getEmail.mock.calls.map((call) => call.slice(0, 2))).toEqual([['m1', 'team']]);
+  expect(state().selectedEmail?.subject).toBe('team m1');
 });
 
 describe('a link while a conversation is open on a phone', () => {
