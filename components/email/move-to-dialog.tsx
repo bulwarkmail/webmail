@@ -194,10 +194,12 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
     return () => useMoveDialogStore.setState((s) => ({ hosts: s.hosts - 1, request: s.hosts <= 1 ? null : s.request }));
   }, []);
   // Asked for messages of a folder left since. A folder tab's own stays: it shows that folder still.
-  const openList = useEmailStore(openListKey);
+  // Watched only while the dialog is open: closed, a click on a folder draws nothing here.
   useEffect(() => {
-    if (useMoveDialogStore.getState().request?.mailboxes === undefined) close();
-  }, [openList, close]);
+    if (!request || request.mailboxes) return;
+    const askedIn = openListKey(useEmailStore.getState());
+    return useEmailStore.subscribe((state) => { if (openListKey(state) !== askedIn) close(); });
+  }, [request, close]);
   const reason = offered.unavailable;
   useEffect(() => {
     if (!refused) return;

@@ -1,3 +1,4 @@
+import { Profiler } from 'react';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -145,6 +146,14 @@ describe('the Move dialog with two logins', () => {
     expect(useMoveDialogStore.getState().request).not.toBeNull();
     act(() => { useEmailStore.setState(open); });
     expect(useMoveDialogStore.getState().request).toBeNull();
+  });
+
+  it('draws nothing for another folder while it is closed', () => {
+    const onRender = vi.fn();
+    render(<Profiler id="host" onRender={onRender}><MoveToDialogHost selectedMailbox="inbox" /></Profiler>);
+    onRender.mockClear();
+    act(() => { useEmailStore.setState({ selectedMailbox: 'projects' }); });
+    expect(onRender).not.toHaveBeenCalled();
   });
 
   it("stays when it was asked for in a folder's own tab", () => {
