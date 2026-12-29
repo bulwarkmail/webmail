@@ -279,10 +279,10 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
     });
   }, [closeTab, docked, requestCloseRef]);
 
-  const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
+  const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string; blobId?: string }) => {
     if (!client) return;
     // As the mail page's discard: through the login the draft was saved with.
-    await discardSavedDraft(draftId, draft, client, () => toast.error(t('email_composer.discard_signed_out')));
+    await discardSavedDraft(draftId, draft, () => toast.error(t('email_composer.discard_signed_out')), () => toast.info(t('email_viewer.quick_reply_copy_in_drafts')));
   }, [client, t]);
 
   const noteComposeDraft = useProTabStore((s) => s.noteComposeDraft);

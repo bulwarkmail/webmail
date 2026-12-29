@@ -133,6 +133,58 @@ export class SubmissionSteps {
   private submissionRoomRecheckAt = new Map<string, number>();
   /** Identities per candidate account for resolveSendAccountId, briefly cached. */
   private sendIdentitiesCache: { key: string; identitiesByAccount: Array<[string, Identity[]]>; expires: number } | null = null;
+  /** The blob ids of the draft versions saved here, by account and id. */
+  private savedDrafts = new Map<string, string | undefined>();
+  #draftKey(draftId: string, accountId: string | undefined): string {
+    return JSON.stringify([accountId || this.c.accountId, draftId]);
+  }
+  /** The blob id of a draft version saved here, for whoever goes on with it. Read when the server's answer to the save had none. */
+  async draftBlobIdOf(draftId: string, accountId?: string): Promise<string | undefined> {
+    const key = this.#draftKey(draftId, accountId);
+    if (this.savedDrafts.has(key) && !this.savedDrafts.get(key)) {
+      const read = await invoke(this.c.transport,
+        call("Email/get", { accountId: accountId || this.c.accountId, ids: [draftId], properties: ["id", "blobId"] }),
+        { onError: 'empty', empty: undefined },
+      ).catch(() => undefined);
+      this.savedDrafts.set(key, (read?.list?.[0] as Pick<Email, 'blobId'> | undefined)?.blobId);
+    }
+    return this.savedDrafts.get(key);
+  }
+  /**
+   * Whether `draftId` in that account is the draft whose blob id was `blobId`
+   * when it was opened or saved. No when it can't be read, and when its account
+   * or blob id isn't known: nothing stands in for either.
+   *
+   * A draft made on this device has a stand-in for both ids. Read by it, it
+   * answers with the stand-in while it is only here, and with the server's id
+   * once it is there: then it has to be a draft in that account.
+   */
+  async isDraftVersion(draftId: string, accountId: string | undefined, blobId: string | undefined): Promise<boolean> {
+    if (!accountId || !draftId) return false;
+    const standIn = isStandInId(draftId);
+    const known = blobId && !isStandInId(blobId) ? blobId : undefined;
+    if (!standIn && !known) return false;
+    try {
+      const response = await invoke(this.c.transport,
+        call("Email/get", { accountId, ids: [draftId], properties: ["id", "blobId", "keywords"] }),
+        { onError: 'empty', empty: undefined },
+      );
+      const email = response?.list?.[0] as Pick<Email, 'id' | 'blobId' | 'keywords'> | undefined;
+      if (!email) return false;
+      if (standIn && email.id === draftId) return true;
+      return email.keywords?.[KEYWORD_DRAFT] === true && (!known || email.blobId === known);
+    } catch (error) {
+      debug.warn('email', 'Could not read the old version of a draft, it stays:', error);
+      return false;
+    }
+  }
+  /** Removes a draft version, only when it is that draft (isDraftVersion). False when it stays. */
+  async removeDraftVersion(draftId: string, accountId: string | undefined, blobId: string | undefined): Promise<boolean> {
+    if (!(await this.isDraftVersion(draftId, accountId, blobId))) return false;
+    await this.c.api.deleteEmail(draftId, accountId);
+    this.savedDrafts.delete(this.#draftKey(draftId, accountId));
+    return true;
+  }
   async createDraft(
     to: string[],
     subject: string,
@@ -149,7 +201,7 @@ export class SubmissionSteps {
     references?: string[],
     // `classification`: the composer's label choice (an id, null for none),
     // kept in X-Bulwark-Label so a re-opened draft restores it.
-    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[]; signatureAtEnd?: boolean; draftsMailboxId?: string },
+    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; previousDraftBlobId?: string; classification?: string | null; keywords?: string[]; signatureAtEnd?: boolean; draftsMailboxId?: string },
   ): Promise<string> {
     // A draft for a group identity belongs in the group's Drafts, like its
     // Sent copy (#1090).
@@ -289,19 +341,24 @@ export class SubmissionSteps {
 
       if (result.created?.[emailId]) {
         const newDraftId = result.created[emailId].id;
+        this.savedDrafts.set(this.#draftKey(newDraftId, draftAccountId), result.created[emailId].blobId);
 
-        if (draftId) {
+        // A version saved on the device replaces the old one when it reaches the
+        // server, not before: the old one stays there until then. The device
+        // is told which one it was.
+        const onDevice = isStandInId(newDraftId);
+        const oldAccountId = options?.previousDraftAccountId;
+        const oldBlobId = options?.previousDraftBlobId;
+        if (draftId && oldAccountId && (onDevice ? !!oldBlobId || isStandInId(draftId) : await this.isDraftVersion(draftId, oldAccountId, oldBlobId))) {
           try {
-            // A version saved on the device replaces the old one when it
-            // reaches the server, not before: the old one stays there until then.
-            const onDevice = isStandInId(newDraftId);
             const destroyResponse = await sendBatch(this.c.transport, [
-              call("Email/set", { accountId: options?.previousDraftAccountId || this.c.accountId, destroy: [draftId], ...(onDevice ? { replacedBy: newDraftId } : {}) }),
+              call("Email/set", { accountId: oldAccountId, destroy: [draftId], ...(onDevice ? { replacedBy: newDraftId, replacedBlobId: oldBlobId } : {}) }),
             ], undefined, onDevice ? { deviceOnly: true } : undefined);
             const destroyResult = answerAt(destroyResponse)?.[1];
             if (destroyResult?.notDestroyed) {
               console.warn('Failed to destroy old draft:', destroyResult.notDestroyed);
             }
+            this.savedDrafts.delete(this.#draftKey(draftId, oldAccountId));
           } catch (err) {
             console.warn('Failed to destroy old draft:', err);
           }
@@ -872,14 +929,14 @@ export class SubmissionSteps {
     // draft. A failure here leaves an orphan in Drafts, which is reported as
     // a filing warning rather than a failed send (#849). The submission
     // record rides along, and nothing about it may turn into a warning.
-    if (draftId && createdEmailId) {
+    if (draftId && createdEmailId && await this.isDraftVersion(draftId, options?.draftAccountId, options?.draftBlobId)) {
       // A draft still on the device is answered by the device, which can't
       // remove a record on the server: that one goes on its own.
       const recordAlongside = submissionToDestroy && !isStandInId(draftId) ? submissionToDestroy : undefined;
       if (submissionToDestroy && !recordAlongside) await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);
       try {
         const cleanupCalls: Call[] = [
-          call("Email/set", { accountId: options?.draftAccountId || this.c.accountId, destroy: [draftId] }),
+          call("Email/set", { accountId: options!.draftAccountId!, destroy: [draftId] }),
         ];
         if (recordAlongside) {
           cleanupCalls.push(submissionDestroyCall([recordAlongside], submissionAccountId, "1"));

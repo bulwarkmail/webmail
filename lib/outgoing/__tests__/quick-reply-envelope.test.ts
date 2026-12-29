@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { quickReplyEnvelope, removeQuickReplyDraft, saveQuickReplyDraft } from '../quick-reply-envelope';
 import type { Email, Identity } from '@/lib/jmap/types';
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 
 const me: Identity = { id: 'id-me', name: 'Org Alice', email: 'org-alice@example.org', mayDelete: false };
 const team: Identity = { id: 'id-team', name: 'Org Team', email: 'org-team@example.org', mayDelete: false };
@@ -121,9 +122,10 @@ describe('saving a quick reply as a draft before an automatic sign-out', () => {
 
   it('touches neither of two drafts that got the same id in two accounts', async () => {
     const account = { 'org-alice@example.org': undefined, 'org-team@example.org': 'team' } as Record<string, string | undefined>;
+    const deleteEmail = vi.fn();
     const client = {
-      getAccountId: () => 'me', resolveSendAccountId: async (from: string) => account[from],
-      createDraft: vi.fn().mockResolvedValueOnce('d1').mockResolvedValueOnce('d1').mockResolvedValueOnce('d2').mockResolvedValue('d1'), deleteEmail: vi.fn(),
+      getAccountId: () => 'me', resolveSendAccountId: async (from: string) => account[from], ...draftMethods(deleteEmail),
+      createDraft: vi.fn().mockResolvedValueOnce('d1').mockResolvedValueOnce('d1').mockResolvedValueOnce('d2').mockResolvedValue('d1'), deleteEmail,
     };
     const save = (id: string, body: string, draftId?: string) =>
       saveQuickReplyDraft({ client: client as never, email: message, identities: [me, team], body, replyPrefix: 'Re:', pluginIdentityId: id, draftId });

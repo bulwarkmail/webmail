@@ -153,7 +153,7 @@ type LazyDomainInstances = {
 };
 
 const SUBMISSION_METHODS: readonly (keyof AsyncMethods<SubmissionSteps> & string)[] = [
-  'createDraft', 'sendEmail', 'sendReadReceipt', 'resolveSendAccountId',
+  'createDraft', 'draftBlobIdOf', 'isDraftVersion', 'removeDraftVersion', 'sendEmail', 'sendReadReceipt', 'resolveSendAccountId',
   'copyEmailAcrossAccounts', 'importRawEmail', 'importUploadedEmails',
   'submitEmail', 'sendRawEmail', 'submitRawEmail', 'getScheduledEmails',
   'cancelEmailSubmission', 'rescheduleEmailSubmission', 'restoreEmailToDraft',

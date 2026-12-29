@@ -48,6 +48,8 @@ export function useDraftVersion(initialData: ComposerDraftData | null | undefine
   // Where draftId lives, when not in the own account; kept in step with it.
   const [draftAccountId, setDraftAccountId] = useState<string | undefined>(initialData?.draftAccountId);
   const draftAccountIdRef = useRef<string | undefined>(initialData?.draftAccountId);
+  // What draftId looked like when it was opened or saved; kept in step with it.
+  const draftBlobIdRef = useRef<string | undefined>(initialData?.draftBlobId);
   // The login draftId was saved through (see ComposerDraftData); kept in step with it.
   const draftLocalAccountIdRef = useRef<string | undefined>(initialData?.draftLocalAccountId);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -71,7 +73,7 @@ export function useDraftVersion(initialData: ComposerDraftData | null | undefine
   const isSendingRef = useRef(false);
   const saveCloseAttemptRef = useRef<{ cancelled: boolean; saving: boolean } | null>(null);
   return {
-    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
+    draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
     inflightSaveRef, saveFailedRef, saveDraftRef, lastDraftIdRef, rescueRequestRef, isSendingRef,
     saveCloseAttemptRef, draftId, setDraftId, draftAccountId, setDraftAccountId,
     saveStatus, setSaveStatus, savedOnDevice,
@@ -218,7 +220,8 @@ export function useDraftSession(version: Version, session: Session) {
     else noteOpenDraft(effectiveSessionKey, draft);
   });
   useEffect(() => {
-    if (draftIdRef.current) noteDraftRef.current({ draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
+    // Only with its login: after a restart it is read by that and its id.
+    if (draftIdRef.current && draftLocalAccountIdRef.current) noteDraftRef.current({ draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current, ownerAccountId: draftAccountIdRef.current });
     return () => {
       noteOpenDraft(effectiveSessionKey, null);
       heldRef.current?.release();
@@ -334,7 +337,7 @@ interface DraftFields {
   attachmentsRef: RefObject<ComposerAttachment[]>;
   setAttachments: Dispatch<SetStateAction<ComposerAttachment[]>>;
   rehomeForeignBlobs: (accountId?: string, cids?: ReadonlySet<string>, copied?: Map<string, string>) => Promise<void>;
-  removeDraftVersion: (id: string, localAccountId?: string, accountId?: string) => Promise<void>;
+  removeDraftVersion: (id: string, localAccountId?: string, accountId?: string, blobId?: string) => Promise<void>;
   toStr: string;
   ccStr: string;
   bccStr: string;
@@ -347,7 +350,7 @@ interface DraftFields {
 export function useDraftSaving(version: Version, session: ReturnType<typeof useDraftSession>, fields: DraftFields) {
   const t = useTranslations('email_composer');
   const {
-    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
+    draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
     inflightSaveRef, saveFailedRef, saveDraftRef, lastDraftIdRef, rescueRequestRef,
     saveCloseAttemptRef, setDraftId, setDraftAccountId, setSaveStatus,
     setSavedOnDevice,
@@ -418,8 +421,8 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     const { fromEmail, fromName } = sender;
     const login = fields.login;
     const previousLogin = draftLocalAccountIdRef.current;
-    // A version saved through another login can't be replaced from this one.
-    const replaces = !previousLogin || previousLogin === login;
+    // A version saved through another login, or one not known, can't be replaced from this one.
+    const replaces = previousLogin === login;
     return {
       localAccountId: login,
       to: toAddresses,
@@ -438,6 +441,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       options: {
         ...draftOptions(),
         previousDraftAccountId: replaces ? draftAccountIdRef.current : undefined,
+        ...(replaces && draftBlobIdRef.current ? { previousDraftBlobId: draftBlobIdRef.current } : {}),
       },
       state: snapshotStateRef.current(),
     };
@@ -482,13 +486,14 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     attachmentSources: Source[],
     previousDraftLogin: string | undefined,
     previousDraftAccountId: string | undefined,
+    previousDraftBlobId: string | undefined,
     savingLogin: string | undefined,
   ) {
     // The previous version was saved through another login - From has been
     // switched to another account's identity since. The saving login would
     // destroy whatever has its id on its own server, so that version goes
-    // through its own login, once the new one exists.
-    const replacedElsewhere = !!savedDraft.draftId && !!previousDraftLogin && previousDraftLogin !== savingLogin;
+    // through its own login, once the new one exists. Where that isn't known, it stays.
+    const replacedElsewhere = !!savedDraft.draftId && previousDraftLogin !== savingLogin;
 
     // Use the JMAP client and raw identity id for the *owning* account
     // - falls back to active client for single-account / same-account
@@ -528,15 +533,19 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
         ...draftOptions(),
         accountId: draftAccountId,
         previousDraftAccountId: replacedElsewhere ? undefined : previousDraftAccountId,
+        ...(previousDraftBlobId && !replacedElsewhere ? { previousDraftBlobId } : {}),
         ...(ownDraftsId ? { draftsMailboxId: ownDraftsId } : {}),
       },
     );
     if (replacedElsewhere) {
       if (isStandInId(savedDraftId) && savingLogin) {
         // The new version is only on this device: the old one stays until it's up.
-        await noteDraftReplacedElsewhere(savingLogin, savedDraftId, { login: previousDraftLogin!, jmap: previousDraftAccountId, id: savedDraft.draftId! });
+        const previousClient = previousDraftLogin ? useAuthStore.getState().getClientForAccount(previousDraftLogin) : undefined;
+        if (await previousClient?.isDraftVersion(savedDraft.draftId!, previousDraftAccountId, previousDraftBlobId)) {
+          await noteDraftReplacedElsewhere(savingLogin, savedDraftId, { login: previousDraftLogin!, jmap: previousDraftAccountId, id: savedDraft.draftId!, blobId: previousDraftBlobId });
+        }
       } else {
-        await removeDraftVersion(savedDraft.draftId!, previousDraftLogin, previousDraftAccountId);
+        await removeDraftVersion(savedDraft.draftId!, previousDraftLogin, previousDraftAccountId, previousDraftBlobId);
       }
     }
 
@@ -681,6 +690,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       const previousDraftId = draftIdRef.current;
       const previousDraftAccountId = draftAccountIdRef.current;
       const previousDraftLogin = draftLocalAccountIdRef.current;
+      const previousDraftBlobId = draftBlobIdRef.current;
       const savingLogin = fields.login;
       const prepared = buildDraft(recipients, content, attachmentSources, previousDraftId);
       const { hookAttachmentSources } = prepared;
@@ -703,17 +713,20 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
           setSaveStatus('idle');
           return draftIdRef.current;
         }
-        if (outcome.allowed) savedDraft = outcome.value;
+        // Which version this one replaces is the composer's to say, not a plugin's.
+        if (outcome.allowed) savedDraft = { ...outcome.value, draftId: previousDraftId || undefined };
       }
       const { savedDraftId, draftAccountId, savedAttachments } = await replaceDraft(
         composerClient, savedDraft, hookAttachmentSources, attachmentSources,
-        previousDraftLogin, previousDraftAccountId, savingLogin,
+        previousDraftLogin, previousDraftAccountId, previousDraftBlobId, savingLogin,
       );
+      const savedBlobId = await composerClient.draftBlobIdOf?.(savedDraftId, draftAccountId);
       // Update the ref synchronously so a queued save sees the new id and
       // doesn't try to destroy the just-replaced draft. The new version is in
       // the account owning the From identity, through the saving login.
       draftIdRef.current = savedDraftId;
       draftAccountIdRef.current = draftAccountId;
+      draftBlobIdRef.current = savedBlobId;
       draftLocalAccountIdRef.current = savingLogin;
       // Before a save's promise settles: quitting waits for it, then keeps this list.
       noteDraftRef.current({ draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });

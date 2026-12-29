@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -859,9 +860,11 @@ describe('a quick reply typed and left without sending it', () => {
 
   it('is one draft when the user types on after a sign-out that did not happen, and none once the reply is out', async () => {
     let next = 0;
+    const deleteEmail = vi.fn(async () => {});
     const client = {
+      ...draftMethods(deleteEmail),
       getAccountId: () => 'acc-a', resolveSendAccountId: async () => 'acc-a',
-      createDraft: vi.fn(async (...args: unknown[]) => { void args; next += 1; return `draft-${next}`; }), deleteEmail: vi.fn(async () => {}),
+      createDraft: vi.fn(async (...args: unknown[]) => { void args; next += 1; return `draft-${next}`; }), deleteEmail,
     };
     useAuthStore.setState({ getClientForAccount: () => client } as never);
     save.mockImplementation((body, extra) => saveQuickReplyDraft({

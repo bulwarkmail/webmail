@@ -339,6 +339,8 @@ export interface SubmissionSendOptions {
   headers?: Record<string, string>;
   /** The account the replaced draft (`draftId`) lives in; default the primary. */
   draftAccountId?: string;
+  /** The blob id that draft had when it was opened or saved; without it the draft stays. */
+  draftBlobId?: string;
   /**
    * Leave no copy in Sent: the copy made for the send is destroyed once it
    * has gone (a phishing report, which the user doesn't keep).

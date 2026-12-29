@@ -167,7 +167,8 @@ describe('a draft in the list (compose-p2-8)', () => {
   it('saved of a quick reply is opened where it was saved, and not at all when that is not known', async () => {
     client.resolveSendAccountId = vi.fn(async () => 'team');
     client.createDraft = vi.fn(async () => 'qr1');
-    client.getEmail = vi.fn(async (id: string) => (id === 'qr1' ? { ...FULL_DRAFT, id } : null));
+    client.draftBlobIdOf = vi.fn(async () => 'qr1-blob');
+    client.getEmail = vi.fn(async (id: string) => (id === 'qr1' ? { ...FULL_DRAFT, id, blobId: 'qr1-blob' } : null));
     const askedOf = () => client.getEmail.mock.calls.filter(([id]) => id === 'qr1').map(([, account]) => account);
     render(<MailApp />);
     fireEvent.click(await screen.findByText('stub open quick reply'));

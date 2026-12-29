@@ -85,6 +85,7 @@ export function composerDataFromDraft(
     mode: 'compose',
     draftId: draft.id,
     draftAccountId: accountId,
+    draftBlobId: draft.blobId,
     draftLocalAccountId: localAccountId,
     composerLogin: localAccountId,
     // A reply draft re-opens in compose mode; its threading headers must
@@ -138,6 +139,7 @@ export function composerDataForEditAsNew(
     ...(ownSender ? {} : { to: '', cc: '', bcc: '', showCc: false, showBcc: false, classification: undefined }),
     draftId: null,
     draftAccountId: undefined,
+    draftBlobId: undefined,
     draftLocalAccountId: undefined,
     inReplyTo: undefined,
     references: undefined,

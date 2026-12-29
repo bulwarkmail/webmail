@@ -371,11 +371,11 @@ describe('PopoutComposeApp', () => {
   it('after a reload, takes up the id its text was saved under, so no second draft appears', async () => {
     rememberComposePayload('h1', PAYLOAD);
     const main = openPopoutChannel((message) => {
-      if (message.type === 'rescue-query') main.post({ type: 'rescue-answer', rescueKey: message.rescueKey, draftId: 'saved-by-main' });
+      if (message.type === 'rescue-query') main.post({ type: 'rescue-answer', rescueKey: message.rescueKey, draftId: 'saved-by-main', localAccountId: 'bob', accountId: 'group', blobId: 'b2' });
     })!;
     openAt('h1');
     await until(() => expect(composer?.initialData?.draftId).toBe('saved-by-main'));
-    expect(composer?.initialData?.unsaved).toBe(false);
+    expect(composer?.initialData).toMatchObject({ unsaved: false, draftLocalAccountId: 'bob', draftAccountId: 'group', draftBlobId: 'b2' });
     main.close();
   });
 

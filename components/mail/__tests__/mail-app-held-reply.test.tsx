@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,7 +106,7 @@ const row = (id: string, minute: number, extra: Partial<Email> = {}) => ({
   to: [{ name: 'Me', email: 'a@example.org' }], ...extra,
 }) as unknown as Email;
 
-let client: Record<string, ReturnType<typeof vi.fn> | (() => unknown)>;
+let client: Record<string, ReturnType<typeof vi.fn> | ((...args: never[]) => unknown)>;
 let sendEmail: ReturnType<typeof vi.fn>;
 let markEmailKeyword: ReturnType<typeof vi.fn>;
 let cancelUndoSend: ReturnType<typeof vi.fn>;
@@ -125,14 +126,16 @@ beforeEach(() => {
   forgetEmailPrefetches();
   folders = [mailbox('inbox', 'inbox'), mailbox('sent', 'sent', 51), mailbox('drafts', 'drafts')];
   const thread = [row('m0', 0, { mailboxIds: { inbox: true } }), row('m1', 30)];
+  const deleteEmail = vi.fn().mockResolvedValue(undefined);
   client = {
+    ...draftMethods(deleteEmail),
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => true, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(folders),
     getThread: vi.fn(async (threadId: string) => ({ id: threadId, emailIds: ['m0', 'm1'] })),
     getSomeEmails: vi.fn(async (ids: string[]) => thread.filter((e) => ids.includes(e.id))),
     getEmail: vi.fn(async (id: string) => ({ ...thread.find((e) => e.id === id)!, bodyValues: {} })),
-    deleteEmail: vi.fn().mockResolvedValue(undefined),
+    deleteEmail,
     markAsRead: vi.fn().mockResolvedValue(undefined),
   };
   useAuthStore.setState({
@@ -283,7 +286,7 @@ describe('a quick reply in its Undo window', () => {
     await waitFor(() => expect(reader).toHaveTextContent(/^m0,m1$/));
     // Back in the box of the message it answered, and the draft the undone send left goes.
     await waitFor(() => expect(quickBox.text).toBe('Thanks, see you there'));
-    expect(client.deleteEmail).toHaveBeenCalledWith('sent-1', undefined);
+    expect(client.deleteEmail).toHaveBeenCalledWith('sent-1', 'acc');
     expect(markEmailKeyword).not.toHaveBeenCalled();
   });
 
@@ -314,7 +317,7 @@ describe('a quick reply in its Undo window', () => {
     expect(client.deleteEmail).not.toHaveBeenCalled();
 
     openOtherLogin();
-    const readDraft = vi.fn(async (id: string, _account?: string) => ({ ...row(id, 40), bodyValues: {} }));
+    const readDraft = vi.fn(async (id: string, _account?: string) => ({ ...row(id, 40, { keywords: { $draft: true } }), bodyValues: {} }));
     client.getEmail = readDraft;
     act(() => notice.action!.onClick());
     const composer = await screen.findByTestId('composer');

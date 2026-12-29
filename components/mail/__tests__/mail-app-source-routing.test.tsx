@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -187,7 +188,8 @@ describe('a send from the identity of a login that has no client', () => {
 
 describe('discarding a draft another login saved', () => {
   it('deletes it through that login', async () => {
-    const other = { deleteEmail: vi.fn().mockResolvedValue(undefined) };
+    const deleteEmail = vi.fn().mockResolvedValue(undefined);
+    const other = { deleteEmail, ...draftMethods(deleteEmail) };
     client.deleteEmail = vi.fn();
     useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? other : undefined) as never });
 

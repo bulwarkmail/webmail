@@ -28,6 +28,7 @@
 
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { JMAPClient } from '@/lib/jmap/client';
+import type { LocalDraftSummary } from '@/lib/store/drafts/calls';
 import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
@@ -299,18 +300,35 @@ async function lookUp(client: JMAPClient, entry: OutboxEntry): Promise<RetryDeci
   });
 }
 
-/** The draft the send was meant to replace: the lost response left it behind. Best effort. */
-async function dropOldDraft(client: JMAPClient, entry: OutboxEntry): Promise<void> {
+/**
+ * The draft the send was meant to replace: the lost response left it behind.
+ * After a `canceled` one only what is still on this device goes. Best effort.
+ */
+async function dropOldDraft(client: JMAPClient, entry: OutboxEntry, canceled: boolean): Promise<void> {
   if (entry.item.kind !== 'email' || typeof entry.item.args[7] !== 'string') return;
-  const options = entry.item.args[15] as { draftAccountId?: string } | undefined;
-  const jmap = options?.draftAccountId || client.getAccountId();
+  const options = entry.item.args[15] as { draftAccountId?: string; draftBlobId?: string } | undefined;
+  // Nothing stands in for an account the send didn't carry.
+  if (!options?.draftAccountId) return;
+  const jmap = options.draftAccountId;
+  const id = entry.item.args[7];
   try {
-    if (isStandInId(entry.item.args[7])) {
-      // Never reached the server: it only has to stop going there.
-      await getStore().area(entry.account, 'drafts.discard', { jmap, id: entry.item.args[7] });
+    if (isStandInId(id)) {
+      const waiting = await getStore().area<LocalDraftSummary[] | undefined>(entry.account, 'drafts.list');
+      if (waiting?.some((draft) => draft.localId === id && draft.jmap === jmap)) {
+        // Never reached the server: it only has to stop going there.
+        await getStore().area(entry.account, 'drafts.discard', { jmap, id });
+      } else if (!canceled) {
+        // On the server by now: read and removed like any other version.
+        await client.removeDraftVersion(id, jmap, options.draftBlobId);
+      }
       return;
     }
-    await client.requestNetworkOnly([['Email/set', { accountId: jmap, destroy: [entry.item.args[7]] }, '0']]);
+    // Only that draft (JMAPClient.isDraftVersion).
+    if (canceled || !options.draftBlobId) return;
+    const response = await client.requestNetworkOnly([['Email/get', { accountId: jmap, ids: [id], properties: ['blobId', 'keywords'] }, '0']]);
+    const old = response.methodResponses?.[0]?.[1]?.list?.[0] as { blobId?: string; keywords?: Record<string, boolean> } | undefined;
+    if (old?.blobId !== options.draftBlobId || !old.keywords?.$draft) return;
+    await client.requestNetworkOnly([['Email/set', { accountId: jmap, destroy: [id] }, '0']]);
   } catch {
     // An orphan in Drafts, nothing worse.
   }
@@ -338,7 +356,7 @@ async function settleUncertain(account: string, client: JMAPClient, deps: FlushD
     switch (decision.action) {
       case 'done':
         await removeOutboxEntry(entry);
-        await dropOldDraft(client, entry);
+        await dropOldDraft(client, entry, decision.why === 'canceled');
         void client.pruneEmailSubmissions();
         // A canceled one wasn't sent: someone decided that, and it's in Drafts.
         if (decision.why !== 'canceled') {

@@ -20,6 +20,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import type { EmailViewerProps } from "@/components/email/email-viewer";
 import { EmptyReaderSkeleton, MailMessageSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { cn } from "@/lib/cn";
+import { toast } from "@/stores/toast-store";
 import { loginClientOf } from "@/lib/login-client";
 import { quickReplyDraftPlace } from "@/lib/outgoing/quick-reply-envelope";
 import type { StoreGet } from "@/stores/email/types";
@@ -272,8 +273,8 @@ export function renderMailReader(get: StoreGet, {
         onSaveQuickReplyDraft={handleSaveQuickReplyDraft}
         onOpenQuickReplyDraft={(draftId, login, answers) => {
           const place = quickReplyDraftPlace(loginClientOf(login), draftId);
-          if (place) void handleEditDraft({ id: draftId } as Email, { localAccountId: login, ...place }, { answers }).catch(reportDraftOpenFailure);
-          else reportDraftOpenFailure(new Error('The draft is not one saved here'));
+          if (place) void handleEditDraft({ id: draftId, blobId: place.blobId } as Email, { localAccountId: login, accountId: place.accountId }, { answers }).catch(reportDraftOpenFailure);
+          else toast.info(t('email_viewer.quick_reply_copy_in_drafts'));
         }}
         onBack={handleMobileBack}
         onNavigateNext={handleNavigateNext}

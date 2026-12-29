@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findDraftIdentityIdForLogin, listRowSource, resolveDraftSource } from '../draft-source';
+import { findDraftIdentityIdForLogin, isSameMessage, listRowSource, resolveDraftSource } from '../draft-source';
 import type { Identity } from '../jmap/types';
 
 // userb is account `e` on the Stalwart 0.16.23 and the 1.0 test server alike,
@@ -116,5 +116,24 @@ describe('findDraftIdentityIdForLogin', () => {
     expect(findDraftIdentityIdForLogin(identities, { email: 'team@example.org', name: 'Team' }, 'userb@v016')).toBe('userb@v10::b');
     // One account's identities carry no login prefix.
     expect(findDraftIdentityIdForLogin([{ id: 'b', email: 'userb@example.org', name: 'userb' } as Identity], { email: 'userb@example.org' }, 'userb@v016')).toBe('b');
+  });
+});
+
+describe('isSameMessage', () => {
+  const read = { id: 'x1', blobId: 'b1', threadId: 't1', receivedAt: '2026-12-01T10:00:00Z', size: 10 };
+  it.each([
+    ['the same blob id', { id: 'x1', blobId: 'b1', size: 99 }, true],
+    ['another blob id', { ...read, blobId: 'b2' }, false],
+    ['no blob id, and the rest agrees', { id: 'x1', threadId: 't1', size: 10 }, true],
+    ['no blob id, and the rest does not', { id: 'x1', threadId: 't1', size: 11 }, false],
+    ['an id and nothing else', { id: 'x1' }, false],
+    ['a stand-in for the blob id of a draft made here', { id: 'x1', blobId: 'local-1', threadId: 't1' }, true],
+    ['a stand-in id, read under the id it has on the server', { id: 'local-1', blobId: 'local-1', threadId: 'local-1' }, false],
+  ])('%s', (_what, shown, same) => {
+    expect(isSameMessage(shown, read)).toBe(same);
+  });
+
+  it('a draft that is only on this device', () => {
+    expect(isSameMessage({ id: 'local-1' }, { id: 'local-1', blobId: 'local-1' })).toBe(true);
   });
 });

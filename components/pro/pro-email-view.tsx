@@ -10,7 +10,7 @@ import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { readSource, resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
+import { originSource, resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
@@ -163,6 +163,9 @@ interface ProEmailViewProps {
  */
 export function stampProSource(email: Email, source: EmailBlobContext, loginId: string | undefined): Email {
   if (email.sourceClientAccountId && email.sourceAccountId) return email;
+  // Where it was read, when it says so.
+  const from = originSource(email, loginId);
+  if (from) return { ...email, sourceClientAccountId: from.login, sourceAccountId: from.account };
   const activeLogin = useAuthStore.getState().activeAccountId ?? undefined;
   const login = loginId ?? source.clientAccountId ?? activeLogin;
   const account = source.accountId ?? source.client?.getAccountId?.();
@@ -966,9 +969,11 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const handleEditDraft = useCallback(() => {
     if (!email) return;
 
-    // A host that names no login reads through the main list, but the message says where from.
-    const draftPlace = readSource(email, localAccountId);
-    const draftLogin = draftPlace?.localAccountId ?? localAccountId;
+    // Where it was read, also when this view names no login: the message says, else the
+    // login of the list it came from, or the active one when it was read through its client.
+    const from = originSource(email, localAccountId);
+    const draftLogin = from?.login ?? localAccountId ?? writeSource.clientAccountId ?? (client && client === activeClient ? activeAccountId ?? undefined : undefined);
+    const draftAccount = from?.account || shown?.accountId || writeSource.accountId || (draftLogin ? sourceClient?.getAccountId?.() : undefined);
     const { body, bodyText, plainTextMode } = getDraftComposerBody(email);
 
     // Preserve the identity the draft was composed with — match name + address
@@ -1003,9 +1008,10 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         mode: 'compose',
         draftId: email.id,
         // A draft in a shared or group folder is removed there when the
-        // composer replaces, sends or discards it, through the login this
-        // view names (see ComposerDraftData).
-        draftAccountId: draftPlace ? draftPlace.accountId : shown?.accountId,
+        // composer replaces, sends or discards it, through the login it was
+        // read with (see ComposerDraftData).
+        draftAccountId: draftAccount,
+        draftBlobId: email.blobId,
         draftLocalAccountId: draftLogin,
         composerLogin: draftLogin,
         // The draft's already-uploaded parts - the classic path carries them
@@ -1016,7 +1022,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         classification: reopenedLabelChoice(email.headers, draftLogin),
       },
     }, { to: addresses(email.to), cc: addresses(email.cc), subject: draftSubject, body: bodyText }, () => leave(shownKey));
-  }, [email, shown?.accountId, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);
+  }, [email, shown?.accountId, client, sourceClient, activeClient, activeAccountId, writeSource, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);
 
   return (
     <div ref={viewRef} aria-busy={(isLoading && !!shown) || undefined} className={cn("relative flex h-full flex-col bg-background", className)}>

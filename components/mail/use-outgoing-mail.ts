@@ -276,7 +276,7 @@ export function useOutgoingMail({
       if (outcome === 'box') {
         // In the box again, so the draft the server made of it goes.
         try {
-          await undoClient.deleteEmail(restored.id, pending.submissionAccountId);
+          await undoClient.removeDraftVersion(restored.id, pending.submissionAccountId ?? undoClient.getAccountId(), restored.blobId);
         } catch (error) {
           debug.error('Undid a quick reply, but removing its draft failed:', error);
         }
@@ -286,7 +286,8 @@ export function useOutgoingMail({
     const state: ComposerDraftData = {
       ...origin.state,
       draftId: restored.id,
-      draftAccountId: pending.submissionAccountId,
+      draftAccountId: pending.submissionAccountId ?? undoClient.getAccountId(),
+      draftBlobId: restored.blobId,
       draftLocalAccountId: undoLogin,
       composerLogin: undoLogin,
     };
@@ -649,9 +650,9 @@ export function useOutgoingMail({
     }
   };
 
-  const handleDiscardDraft = async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
+  const handleDiscardDraft = async (draftId: string, draft?: { accountId?: string; localAccountId?: string; blobId?: string }) => {
     if (!client) return;
-    await discardSavedDraft(draftId, draft, client, () => toast.error(t('email_composer.discard_signed_out')));
+    await discardSavedDraft(draftId, draft, () => toast.error(t('email_composer.discard_signed_out')), () => toast.info(t('email_viewer.quick_reply_copy_in_drafts')));
   };
 
   // Before an automatic sign-out: the typed quick reply is kept as a draft.

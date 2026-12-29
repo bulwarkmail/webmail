@@ -631,7 +631,7 @@ describe('one message per Send', () => {
     const held = deferred();
     const takeOver = vi.spyOn(emailHooks.onComposeSend, 'takeOver')
       .mockImplementation(async () => { await held.promise; return 'handled'; });
-    const removed = vi.spyOn(client, 'deleteEmail').mockResolvedValue(undefined as never);
+    const removed = vi.spyOn(client, 'removeDraftVersion').mockResolvedValue(true);
     const c = await openComposer(false);
     await c.sendNow();
     await advance(1000);

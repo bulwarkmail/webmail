@@ -35,7 +35,7 @@ export interface ReplyDraftsInput {
   conversationDraftsRef: React.RefObject<{ threadId: string; emailKey: string; order: number; drafts: Email[]; } | null>;
   draftsChangedRef: React.RefObject<DraftsChanged>;
   forgetDiscardingDraft: (draftId: string) => void;
-  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
+  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; blobId?: string } | undefined) => Promise<void>;
   /** The list's cursor is on the message, which isn't open. */
   cursorOnly: boolean;
   isScheduledView: boolean;
@@ -129,7 +129,7 @@ export function useReplyDrafts({
       setReplyDraft(found ? {
         emailKey: key,
         draft: { ...found, sourceClientAccountId: open.sourceClientAccountId, sourceAccountId: open.sourceAccountId },
-        source: { accountId, localAccountId: clientAccountId ?? activeAccountId ?? undefined },
+        source: { accountId: accountId ?? threadClient.getAccountId(), localAccountId: clientAccountId ?? activeAccountId ?? undefined },
       } : null);
     })();
     return () => { cancelled = true; };
@@ -155,7 +155,7 @@ export function useReplyDrafts({
     setReplyDraft(null);
     noteDiscardingDraft(kept.draft.id);
     discardWithUndo(() => {
-      void handleDiscardDraft(kept.draft.id, kept.source).then(() => {
+      void handleDiscardDraft(kept.draft.id, { ...kept.source, blobId: kept.draft.blobId }).then(() => {
         forgetDiscardingDraft(kept.draft.id);
         scanReplyDrafts(kept.emailKey);
       });

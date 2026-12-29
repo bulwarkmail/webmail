@@ -119,8 +119,12 @@ afterEach(() => {
   setOfflineHooks(null);
 });
 
-const saveDraft = (text: string, previous?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number }>) =>
-  client.createDraft(['b@example.org'], 'Subject', text, undefined, undefined, undefined, 'a@example.org', previous, attachments);
+/** What the composer notes of a version: as the client saved it, or as it was read when it was opened. */
+const blobIdOf = async (id: string) => await client.draftBlobIdOf(id, JMAP_ACCOUNT) ?? server.emails.get(id)?.blobId as string | undefined;
+
+const saveDraft = async (text: string, previous?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number }>) =>
+  client.createDraft(['b@example.org'], 'Subject', text, undefined, undefined, undefined, 'a@example.org', previous, attachments, undefined, undefined, undefined, undefined,
+    previous ? { previousDraftAccountId: JMAP_ACCOUNT, previousDraftBlobId: await blobIdOf(previous) } : undefined);
 
 async function flushAll(): Promise<void> {
   await flushDrafts(draftFlushIo(engine, server, NOW, { onRefused: () => {}, onConflict: () => {}, onSent: () => {} }));
@@ -312,7 +316,8 @@ describe('an open composer\'s attachment after a flush', () => {
 
   it('survives the next send', async () => {
     const { standIn, part } = await flushedWithOldPart();
-    const result = await client.sendEmail(['b@example.org'], 'Subject', 'Text', undefined, undefined, undefined, 'a@example.org', standIn, undefined, undefined, [{ ...FILE, blobId: part }]);
+    const result = await client.sendEmail(['b@example.org'], 'Subject', 'Text', undefined, undefined, undefined, 'a@example.org', standIn, undefined, undefined, [{ ...FILE, blobId: part }],
+      undefined, undefined, undefined, undefined, { draftAccountId: JMAP_ACCOUNT, draftBlobId: await blobIdOf(standIn) });
     expect(result.emailId).toBeTruthy();
     expect(server.drafts()).toEqual([]);
     expect((server.emails.get(result.emailId as string)?.attachments as unknown[])).toHaveLength(1);
@@ -329,7 +334,8 @@ describe('an open composer\'s attachment after a flush', () => {
   it('retries a send that says a part is gone under a real id', async () => {
     const { part } = await flushedWithOldPart();
     const real = server.drafts()[0].id;
-    const result = await client.sendEmail(['b@example.org'], 'Subject', 'Text', undefined, undefined, undefined, 'a@example.org', real, undefined, undefined, [{ ...FILE, blobId: part }]);
+    const result = await client.sendEmail(['b@example.org'], 'Subject', 'Text', undefined, undefined, undefined, 'a@example.org', real, undefined, undefined, [{ ...FILE, blobId: part }],
+      undefined, undefined, undefined, undefined, { draftAccountId: JMAP_ACCOUNT, draftBlobId: await blobIdOf(real) });
     expect(result.emailId).toBeTruthy();
   });
 
@@ -353,7 +359,8 @@ describe('an online send of a draft still on the device', () => {
     online = false;
     const id = await saveDraft('Only here');
     online = true;
-    const result = await client.sendEmail(['b@example.org'], 'Subject', 'Text', undefined, undefined, undefined, 'a@example.org', id);
+    const result = await client.sendEmail(['b@example.org'], 'Subject', 'Text', undefined, undefined, undefined, 'a@example.org', id, undefined, undefined, undefined,
+      undefined, undefined, undefined, undefined, { draftAccountId: JMAP_ACCOUNT, draftBlobId: await blobIdOf(id) });
     expect(result.emailId).toBeTruthy();
     expect(await engine.areaCall('drafts.list', {})).toEqual([]);
     expect(server.submissionsDestroyed()).toHaveLength(1);

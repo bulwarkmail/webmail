@@ -200,6 +200,8 @@ function fakeStalwart(options: FakeOptions = {}) {
           return {
             id, threadId: stored?.threadId ?? 'thread-1', mailboxIds: stored?.mailboxIds ?? { 'mb-drafts': true }, keywords: stored?.keywords ?? {},
             to: [{ email: 'bob@example.net' }], subject: 'Subject',
+            // The user's own draft, as it was when it was opened.
+            ...(id.includes('draft') ? { blobId: `blob-of-${id}`, keywords: { $draft: true } } : {}),
             ...(stored ? { blobId: stored.blobId, size: stored.size, messageId: stored.messageId } : {}),
           };
         }), notFound: ((args.ids as string[] | undefined) ?? []).filter((id) => goneEmails.has(id)) }, callId]];
@@ -500,6 +502,8 @@ function send(client: JMAPClient, opts: { to?: string[]; draftId?: string; delay
     opts.draftId,
     undefined, undefined, undefined, undefined, undefined,
     opts.delayedUntil,
+    undefined,
+    opts.draftId ? { draftAccountId: 'account-1', draftBlobId: `blob-of-${opts.draftId}` } : undefined,
   );
 }
 
@@ -785,6 +789,8 @@ describe('overQuota on EmailSubmission/set create', () => {
       'x:AccountSettings/get',
       'EmailSubmission/set destroy',
       'EmailSubmission/set create + EmailSubmission/get',
+      // The old draft is read before it goes.
+      'Email/get',
       'Email/set + EmailSubmission/set destroy',
     ]);
     expect(server.calls('EmailSubmission/changes')[0]).toEqual({ accountId: 'account-1', sinceState: 'n' });
@@ -1912,7 +1918,7 @@ describe('the Sent copy under encryption at rest', () => {
         return closed ? 'before' : undefined;
       },
     });
-    server.emails.set('draft-old-1', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
+    server.emails.set('draft-old-1', { accountId: 'account-1', blobId: 'blob-of-draft-old-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
 
     await send(createClient(), { draftId: 'draft-old-1' });
 
@@ -1928,7 +1934,7 @@ describe('the Sent copy under encryption at rest', () => {
       // The page closed once the submission returned: its filing never reaches the server.
       dropConnection: (calls) => (!pageOpen && calls.some(([name]) => name === 'Mailbox/get') && calls.some(([name]) => name === 'Email/get') ? 'before' : undefined),
     });
-    server.emails.set('draft-old-1', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
+    server.emails.set('draft-old-1', { accountId: 'account-1', blobId: 'blob-of-draft-old-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
 
     const result = await send(createClient(), { draftId: 'draft-old-1' });
 

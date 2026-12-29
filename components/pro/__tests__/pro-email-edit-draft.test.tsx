@@ -83,7 +83,7 @@ vi.mock('@/stores/email-store', () => ({
 vi.mock('@/stores/email/routing', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   // Where the viewer downloads parts from; not what this file tests.
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
+  resolveEmailBlobContext: (_get: unknown, _email: unknown, client: unknown) => ({ client }),
 }));
 vi.mock('@/stores/identity-store', () => ({
   useIdentityStore: selectorStore({ identities: [{ id: 'b', email: 'team@example.org', name: 'Team' }] }),
@@ -184,11 +184,11 @@ describe('Pro email view - editing a draft', () => {
     });
   });
 
-  it('opens an own draft without an account, as before', async () => {
+  it('names no login when it was read through a client nobody named', async () => {
     const initialData = await openAndEdit(undefined);
 
     expect(initialData.draftId).toBe('eaaaaab');
-    expect(initialData.draftAccountId).toBeUndefined();
+    expect(initialData.draftLocalAccountId).toBeUndefined();
   });
 
   // The ticks in the main list are another view's: the tab's side panel doesn't get them.
@@ -197,11 +197,9 @@ describe('Pro email view - editing a draft', () => {
     expect(viewerProps.current?.withListSelection).toBe(false);
   });
 
-  // Pro shell with the 0.16.23 login active and the 1.0 login's Drafts
-  // browsed: the store reads a row of that list through the 1.0 login. A
-  // view that names no login can't tell, so it names none - the active one
-  // made the composer destroy the draft's id in the 0.16.23 account.
-  it('names no login for a draft of a view without a login of its own', async () => {
+  // A view that names no login gives the one the message was read with, and
+  // what the draft was then, or every edit would leave its old version behind.
+  it('names the login the draft was read with when the view names none', async () => {
     auth.state.client = { getEmail: vi.fn(), getUsername: () => 'userb@example.org', getAccountId: () => 'e' };
     multiAccount.value = {
       enabled: true,
@@ -211,32 +209,32 @@ describe('Pro email view - editing a draft', () => {
         { id: 'userb@v10::d', email: 'me@v10.example.org', name: 'Me' },
       ],
     };
-    store.fetched = { ...DRAFT, from: [{ email: 'me@v10.example.org', name: 'Me' }] };
+    store.fetched = { ...DRAFT, blobId: 'blob-of-the-draft', from: [{ email: 'me@v10.example.org', name: 'Me' }] };
 
     render(<ProEmailView emailId="eaaaaab" onClose={vi.fn()} />);
     await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
     (viewerProps.current!.onEditDraft as () => void)();
     const initialData = openComposeTab.mock.calls[0][0].initialData as Record<string, unknown>;
 
-    expect(initialData.draftLocalAccountId).toBeUndefined();
+    expect(initialData).toMatchObject({ draftLocalAccountId: 'userb@v016', draftAccountId: 'e', draftBlobId: 'blob-of-the-draft' });
     // The draft's From decides, as for a draft of unknown origin.
     expect(initialData.selectedIdentityId).toBe('userb@v10::d');
   });
 
   // The message says where it was read, whatever the main list shows.
-  it('names where a draft was read from, in a view without a login of its own', async () => {
-    const v10 = { getAccountId: () => 'e', getServerUrl: () => 'https://v10.example' };
+  it.each([['a shared folder', 'a', 'c'], ['its own account', 'a', 'a']])('names where a draft was read from, in a view without a login of its own: %s', async (_what, own, account) => {
+    const v10 = { getAccountId: () => own, getServerUrl: () => 'https://v10.example' };
     Object.assign(auth.state, {
       client: { getEmail: vi.fn(), getUsername: () => 'userb@example.org', getAccountId: () => 'e', getServerUrl: () => 'https://v016.example' },
       getClientForAccount: (id: string) => (id === 'userb@v10' ? v10 : undefined), getAllConnectedClients: () => new Map([['userb@v10', v10]]),
     });
-    store.fetched = markOrigin({ ...DRAFT }, mailOrigin('https://v10.example', 'e', 'c'));
+    store.fetched = markOrigin({ ...DRAFT }, mailOrigin('https://v10.example', own, account));
 
     render(<ProEmailView emailId="eaaaaab" onClose={vi.fn()} />);
     await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
     (viewerProps.current!.onEditDraft as () => void)();
 
-    expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftId: 'eaaaaab', draftLocalAccountId: 'userb@v10', draftAccountId: 'c', composerLogin: 'userb@v10' });
+    expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftId: 'eaaaaab', draftLocalAccountId: 'userb@v10', draftAccountId: account, composerLogin: 'userb@v10' });
   });
 
   // A text-only draft went to the rich editor (newlines collapsed, "<you>"
@@ -271,7 +269,7 @@ describe('Pro email view - editing a draft', () => {
     expect(client.getEmail).toHaveBeenCalledWith('eaaaaab', 'e', { throwOnError: true });
     expect(store.fetchEmailContent).not.toHaveBeenCalled();
     (viewerProps.current!.onEditDraft as () => void)();
-    expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftLocalAccountId: 'userb@v10', draftAccountId: undefined });
+    expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftLocalAccountId: 'userb@v10', draftAccountId: 'e' });
   });
 });
 
