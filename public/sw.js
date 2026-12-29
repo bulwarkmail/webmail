@@ -111,7 +111,7 @@ if (typeof caches !== "undefined" && caches && typeof caches.open === "function"
   readOfflineShell();
 }
 
-const APP_SECTIONS = new Set(["", "mail", "settings", "calendar", "contacts", "files", "pro", "apps", "protocol", "popout"]);
+const APP_SECTIONS = new Set(["", "mail", "settings", "calendar", "tasks", "contacts", "files", "pro", "apps", "protocol", "popout"]);
 
 /** The page path inside the app ("/mail/inbox"), or null for anything that isn't a page of the app. */
 function appPagePath(url) {
@@ -488,6 +488,16 @@ async function writeClientBuilds(map) {
   }
 }
 
+/** Whether a window shows one of Bulwark's own pages (also sign-in, setup and admin), which all tell their build. */
+function loadsTheApp(client) {
+  if (!client.url || client.frameType === "nested") return false;
+  const url = new URL(client.url);
+  if (appPagePath(url) !== null) return true;
+  if (url.origin !== self.location.origin || !(url.pathname + "/").startsWith(BASE_PATH + "/")) return false;
+  const path = url.pathname.slice(BASE_PATH.length);
+  return !/^\/(api|_next)\/|\.[a-z0-9]+$/i.test(path);
+}
+
 /**
  * The builds whose files stay: this worker's and those of the open tabs. Null while a page of the
  * app hasn't said yet which one it runs (it still loads): it may need the files of any. It says so
@@ -500,7 +510,7 @@ async function buildsInUse() {
   for (const client of open) {
     const build = map[client.id];
     if (typeof build === "string") inUse.add(build);
-    else if (client.url && appPagePath(new URL(client.url)) !== null) return null;
+    else if (loadsTheApp(client)) return null;
   }
   return inUse;
 }

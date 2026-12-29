@@ -436,10 +436,10 @@ describe('the caches of each build', () => {
       expect(await caches.has('bulwark-shell-a')).toBe(false);
     });
 
-    it("keeps every build's files while a page of the app still loads and hasn't said which one it runs", async () => {
+    it.each(['/de/mail', '/mail/folder/v1.2', '/tasks', '/en/login', '/admin/users'])("keeps every build's files while a page of the app still loads and hasn't said which one it runs: %s", async (path) => {
       const caches = new FakeCaches();
       await caches.open('bulwark-shell-a');
-      const clients = [{ id: 'loading', url: 'https://mail.example.com/de/mail' }, { id: 'other', url: 'https://mail.example.com/api/files/1' }];
+      const clients = [{ id: 'loading', url: `https://mail.example.com${path}` }, ...['/api/files/1', '/manual.pdf'].map((other) => ({ id: other, url: `https://mail.example.com${other}` }))];
       const next = loadWorker({ buildId: 'b', caches, clients });
       await next.dispatch('activate');
       expect(await caches.has('bulwark-shell-a')).toBe(true);
