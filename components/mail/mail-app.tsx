@@ -2502,12 +2502,16 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Opens it in the same tick as the message, and its list loads after: the
   // message never stands beside another account's folder, nor beside a search
   // or a tag, which say something else about its account.
-  const openFolderOfLinked = (activeClient: Parameters<typeof fetchEmails>[0], folder: Mailbox) => {
+  const openFolderOfLinked = (activeClient: Parameters<typeof fetchEmails>[0], folder: Mailbox, email: Email) => {
     if (isPlainFolderOpen(folder.id)) return;
     setSearchQuery("");
     clearSearchFilters();
     selectAccountMailbox(null, folder.id);
     void fetchEmails(activeClient, folder.id);
+    // The rows of the folder before can be another account's, with the same
+    // ids. Until its own come, the message is the only one. Not before the load
+    // has begun: the change would be remembered as the list of the folder.
+    if (useEmailStore.getState().isLoading) useEmailStore.setState({ emails: [email] });
   };
   // What a link names is on its way. Tells whether something else was opened
   // since, a folder, a tag, a login or another message: that one stays then.
@@ -2643,7 +2647,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             };
           }
         }
-        openFolderOfLinked(activeClient, folder);
+        openFolderOfLinked(activeClient, folder, email);
         selectEmail(email);
         // A mention's notification: the conversation shows that note.
         if (link.note) requestNoteFocus(email.id, link.note);
@@ -2683,7 +2687,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         return;
       }
       if (isMobile) {
-        openFolderOfLinked(activeClient, folder);
+        openFolderOfLinked(activeClient, folder, group.latestEmail);
         conversationFolderRef.current = captureOpenFolder();
         setConversationThread(group);
         setConversationBlobSource(source);
@@ -2692,7 +2696,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       } else {
         const email = await fetchEmailContent(activeClient, group.latestEmail.id, owner, { select: false });
         if (!email || overtaken()) return;
-        openFolderOfLinked(activeClient, folder);
+        openFolderOfLinked(activeClient, folder, email);
         selectEmail(email);
       }
     } finally {

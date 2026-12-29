@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAllStores } from '@/lib/account-state-manager';
 import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { forgetFolderLists } from '@/lib/folder-list-cache';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
@@ -69,7 +70,7 @@ const withBody = (email: Email) => ({
 }) as unknown as Email;
 
 type Method = ReturnType<typeof vi.fn>;
-let client: Record<'getAllMailboxesWithState' | 'getEmail' | 'getEmails' | 'getThread' | 'getThreadEmails' | 'hasDelayedSend' | 'markAsRead' | 'moveToTrash', Method> & IJMAPClient;
+let client: Record<'getAllMailboxesWithState' | 'getEmail' | 'getEmailChanges' | 'getEmails' | 'getThread' | 'getThreadEmails' | 'hasDelayedSend' | 'markAsRead' | 'moveEmail' | 'moveToTrash' | 'toggleStar', Method> & IJMAPClient;
 /** A login's client: `given`, and a mock that resolves to nothing for every other method. */
 const makeClient = (given: Record<string, (...args: never[]) => unknown>) => {
   const methods = new Map<string, Method>(Object.entries(given).map(([name, run]) => [name, vi.fn(run)]));
@@ -102,6 +103,7 @@ beforeEach(() => {
   useAccountStore.setState({ accounts: [] });
   useToastStore.setState({ toasts: [] });
   forgetEmailPrefetches();
+  forgetFolderLists();
   const none = () => null;
   client = makeClient({
     getAccountId: () => 'own', getUsername: () => 'me@example.org', getServerUrl: () => 'https://mail.example', getSieveAccountId: none, getSession: none,
@@ -361,8 +363,65 @@ describe('a message a link names', () => {
     expect([open(), useEmailStore.getState().selectedMailbox]).toEqual([subject, folder]);
     await remove();
     expect(client.moveToTrash.mock.calls).toEqual([['m1', 'b', account, false]]);
+    expect(open()).toBeNull();
     await lists();
     expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual([subject, subject.replace('m1', 'm2')]);
+  });
+
+  it.each([['message', { id: 'm1', ownerAccountId: 'team' }], ['conversation', { kind: 'thread' as const, id: 't-m1', ownerAccountId: 'team' }]])('is read, starred and archived as itself before the list is there: a %s', async (_what, link) => {
+    client.getThreadEmails.mockImplementation((async (_id: string, owner?: string) => [message('m1', owner ?? 'own')]) as never);
+    useEmailStore.setState({
+      mailboxes: [...folders, mailbox('c', 'archive'), mailbox('c', 'archive', 'team')],
+      emails: [message('m1', 'own', { threadId: 't-own', keywords: { $seen: true, $flagged: true } }), message('m2', 'own', { threadId: 't-own' })],
+    });
+    await show();
+    const lists = slowLists();
+    await followLink(link);
+    await arrive();
+    await act(async () => { (seen.reader?.onToggleStar as () => void)(); (seen.reader?.onArchive as () => void)(); });
+    await wait();
+    expect(client.markAsRead.mock.calls).toEqual([['m1', true, 'team']]);
+    expect(client.toggleStar.mock.calls).toEqual([['m1', true, 'team']]);
+    expect(client.moveEmail.mock.calls).toEqual([['m1', 'c', 'team']]);
+    await lists();
+  });
+
+  it('is not left as the only row when its list fails, and the list is there with the next try', async () => {
+    await show();
+    client.getEmails.mockRejectedValueOnce(new Error('timeout'));
+    await followLink({ id: 'm1', ownerAccountId: 'team' });
+    await arrive();
+    expect([open(), useEmailStore.getState().emails, useEmailStore.getState().error]).toEqual(['team m1', [], 'timeout']);
+    await openFolder('team:a');
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual(['team m1', 'team m2']);
+  });
+
+  it.each([['before', 0], ['after', 1]])('leaves the list of its folder whole when new mail comes %s it', async (_when, listFirst) => {
+    await show();
+    const lists = slowLists();
+    await followLink({ id: 'm1', ownerAccountId: 'team' });
+    await arrive();
+    client.getEmails.mockResolvedValue({ emails: ['new', 'm1', 'm2'].map((id) => message(id, 'team')), hasMore: false, total: 3 });
+    let refresh: Promise<void> | undefined;
+    await act(async () => { refresh = useEmailStore.getState().refreshCurrentMailbox(client); if (!listFirst) await refresh; });
+    await lists();
+    await act(async () => { await refresh; });
+    const subjects = () => useEmailStore.getState().emails.map((email) => email.subject);
+    expect(subjects()).toEqual(expect.arrayContaining(['team m1', 'team m2']));
+    await openFolder('b');
+    await openFolder('team:a');
+    expect(subjects()).toEqual(['team new', 'team m1', 'team m2']);
+  });
+
+  it('leaves the list of its folder whole when a search over it had not answered yet', async () => {
+    client.getEmails.mockImplementation(async (_folder: string, account?: string) => ({ emails: ['m1', 'm2'].map((id) => message(id, account)), hasMore: false, total: 2, state: 's1' }));
+    client.getEmailChanges.mockResolvedValue({ created: [], updated: [], destroyed: [], newState: 's1', hasMoreChanges: false });
+    await openInTeam();
+    await openFolder('a');
+    await act(async () => { useEmailStore.setState({ searchQuery: 'report' }); });
+    await followLink({ id: 'm1' });
+    await arrive();
+    expect([open(), ...useEmailStore.getState().emails.map((email) => email.subject)]).toEqual(['own m1', 'own m1', 'own m2']);
   });
 
   it('is the one of the account in the address, also when the app goes there itself', async () => {

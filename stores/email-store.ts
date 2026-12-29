@@ -10100,6 +10100,8 @@ if (typeof window !== 'undefined') {
       if (s.mailboxes.length === 0) return;
       // A pop-out's list is the one message it shows, not the folder's.
       if (isPopoutWindow()) return;
+      // Nor are the rows shown while a list loads. It is written when that is there.
+      if (s.isLoading) return;
       // Don't snapshot search results, keyword filters, the scheduled view, a
       // secondary account's view or a unified/cross-account list - the previous
       // plain listing stays in place for the next boot. A unified list mixes

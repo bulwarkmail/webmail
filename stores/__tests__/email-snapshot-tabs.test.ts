@@ -46,6 +46,15 @@ describe('the list kept for the next start', () => {
     expect(kept()?.emails.map((email) => email.subject)).toEqual(['first']);
   });
 
+  it('waits for the list of a folder that is still loading', () => {
+    useEmailStore.setState({ selectedMailbox: 'b', isLoading: true, emails: rows('opened from a link') });
+    vi.advanceTimersByTime(1500);
+    expect(kept()?.emails.map((email) => email.subject)).toEqual(['first']);
+    useEmailStore.setState({ isLoading: false, emails: rows('opened from a link', 'second') });
+    vi.advanceTimersByTime(1500);
+    expect(kept()?.emails.map((email) => email.subject)).toEqual(['opened from a link', 'second']);
+  });
+
   it('stays as it is while a pop-out shows one message of the folder', () => {
     useEmailStore.setState({ emails: rows('first', 'second') });
     vi.advanceTimersByTime(1500);
