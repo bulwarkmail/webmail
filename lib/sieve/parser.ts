@@ -970,6 +970,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   });
 
   const own = findOwnBlocks(external.rules, metadata, belowExternalHeader);
+  if (!own) return OPAQUE;
   const byRule = new Map<string, string>();
   const loose: string[] = [];
   for (const block of own.own) {
