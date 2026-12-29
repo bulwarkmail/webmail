@@ -167,6 +167,6 @@ describe('markAsSpam without a known source folder', () => {
     await useEmailStore.getState().markAsSpam(client, 'e1');
 
     expect(client.markAsSpam).toHaveBeenCalledWith('e1', undefined, false);
-    expect(useEmailStore.getState().spamUndoCache.has('e1')).toBe(false);
+    expect(useEmailStore.getState().spamUndoCache.size).toBe(0);
   });
 });

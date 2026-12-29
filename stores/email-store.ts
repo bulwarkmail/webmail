@@ -244,6 +244,9 @@ export interface BatchActionTarget {
   userArchive?: boolean;
 }
 
+/** Where a message marked as spam came from, and the login it was reached through. */
+interface SpamUndoRecord { emailId: string; originalMailboxId: string; accountId?: string; sourceClientAccountId?: string }
+
 interface EmailStore {
   emails: Email[];
   mailboxes: Mailbox[];
@@ -668,16 +671,17 @@ interface EmailStore {
   // For unified-view emails the undo must hit the same account: `accountId` is the
   // owning JMAP account (passed to JMAP), `sourceClientAccountId` is the login the
   // email is reachable through (used to pick the right client). (#281)
-  spamUndoCache: Map<string, { emailId: string; originalMailboxId: string; accountId?: string; sourceClientAccountId?: string }>;
+  spamUndoCache: Map<string, SpamUndoRecord>;
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts. `options.keywords`: more keywords set with the
    * move, `options.markRead` marks it read too ($phishing and $seen for a
    * phishing report, lib/phishing-report.ts).
    */
-  markAsSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { keywords?: string[]; markRead?: boolean }) => Promise<boolean>;
+  /** `onRecord`: told what the undo record is kept under, for undoSpam's `record`. */
+  markAsSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { keywords?: string[]; markRead?: boolean; onRecord?: (key: string) => void }) => Promise<boolean>;
   /** `emailKey` as for markAsSpam; `options.clearKeywords` are removed with the move back. */
-  undoSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { clearKeywords?: string[] }) => Promise<boolean>;
+  undoSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { clearKeywords?: string[]; record?: string }) => Promise<boolean>;
   batchMarkAsSpam: (client: IJMAPClient, emailIds: string[]) => Promise<boolean>;
   batchUndoSpam: (client: IJMAPClient, emailIds: string[]) => Promise<boolean>;
 
@@ -1821,6 +1825,22 @@ export function listRowSource(state: EmailStore): (email: SourceStamps) => { log
   return (email) => (email.sourceClientAccountId && email.sourceAccountId
     ? { login: email.sourceClientAccountId, account: email.sourceAccountId }
     : { login: viewLogin, account: viewAccount });
+}
+
+/** The login browsed in the Pro sidebar, else the active one. */
+function loginOnScreen(): string | undefined {
+  return useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? undefined;
+}
+
+/**
+ * What the undo record of a message marked as spam is kept under. Ids repeat
+ * between accounts and logins, and the records stay when the active login
+ * changes, so an unstamped message's key names the login on screen and the
+ * folder's account, as a stamped one's does (emailKeyFor).
+ */
+function spamRecordKey(email: Pick<Email, 'id' | 'sourceAccountId'>, emailKey: string | undefined): string {
+  if (email.sourceAccountId || (emailKey && emailKey !== email.id)) return emailKey ?? email.id;
+  return emailKeyFor({ id: email.id, sourceClientAccountId: loginOnScreen(), sourceAccountId: resolveViewAccountId() });
 }
 
 /** Matches the list rows that are message `emailId` of `login` and JMAP account `accountId` (listRowSource). */
@@ -7660,12 +7680,14 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     // still move the message, and undo falls back to the inbox. Returning
     // here let the caller show a success toast for a message never moved.
     if (currentMailbox) {
-      get().spamUndoCache.set(emailKey ?? emailId, {
+      const recordKey = spamRecordKey(email, emailKey);
+      get().spamUndoCache.set(recordKey, {
         emailId,
         originalMailboxId: currentMailbox.originalId || currentMailbox.id,
         accountId,
-        sourceClientAccountId: email.sourceClientAccountId,
+        sourceClientAccountId: email.sourceClientAccountId ?? loginOnScreen(),
       });
+      options?.onRecord?.(recordKey);
     }
 
     try {
@@ -7729,9 +7751,15 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     }
     const { selectedMailbox } = get();
     const mailboxes = resolveActionMailboxes();
+    const folder = captureOpenFolder();
+    const epoch = currentStoreEpoch();
 
     // Try cache first (preserves exact original mailbox for toast undo)
-    const cachedData = get().spamUndoCache.get(emailKey ?? emailId);
+    const row = get().emails.find(isTarget) ?? { id: emailId };
+    const recordKey = options?.record ?? spamRecordKey(row, emailKey);
+    const cachedData = get().spamUndoCache.get(recordKey);
+    // Undo of a move whose record is used up: the folder on screen says nothing about it.
+    if (options?.record && !cachedData) return false;
 
     let targetMailboxId: string;
     let accountId: string | undefined;
@@ -7743,10 +7771,11 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Use cached original mailbox (more accurate for immediate undo)
       targetMailboxId = cachedData.originalMailboxId;
       accountId = cachedData.accountId;
-      if (cachedData.sourceClientAccountId) {
-        undoClient = stampedClient(cachedData.sourceClientAccountId);
-      }
-      get().spamUndoCache.delete(emailKey ?? emailId);
+      // Through the login it was marked in, whichever is on screen by now, and no other.
+      const markedIn = cachedData.sourceClientAccountId ? loginClient(cachedData.sourceClientAccountId) : client;
+      if (!markedIn) throw new Error('Not connected');
+      undoClient = markedIn;
+      get().spamUndoCache.delete(recordKey);
     } else {
       // Generic "not spam" (button/menu, no undo cache). In aggregate views
       // (e.g. "All Junk") route to the email's own account so shared/group
@@ -7783,11 +7812,16 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Drop the restored mail from the current junk view and advance the open
       // message to the next one, mirroring markAsSpam. Without this the viewer
       // stays stuck on the mail that just left the folder.
-      set(state => ({
-        emails: state.emails.filter(e => !isTarget(e)),
-        selectedEmail: getNextSelectedEmailAfterRemovingRow(state, isTarget),
-      }));
+      // Undo can come with another account's list on screen, whose ids are the same.
+      if (recordKey === spamRecordKey(row, emailKey)) {
+        set(state => ({
+          emails: state.emails.filter(e => !isTarget(e)),
+          selectedEmail: getNextSelectedEmailAfterRemovingRow(state, isTarget),
+        }));
+      }
       void emailHooks.onEmailSpamToggle.emit({ emailIds: [emailId], spam: false });
+      // After an account switch the lists here are another login's.
+      if (currentStoreEpoch() !== epoch) return true;
 
       // Refresh the view the user is actually looking at. If they leave it
       // while the account list loads, skip the fetch rather than re-enter it.
@@ -7801,7 +7835,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         const role = get().unifiedRole!;
         const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
         if (isSameView()) await get().fetchUnifiedEmails(accounts, role);
-      } else {
+      } else if (folder.stillOpen()) {
         await get().fetchEmails(client, selectedMailbox);
       }
 

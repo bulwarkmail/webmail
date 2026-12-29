@@ -38,6 +38,8 @@ interface MovedReport {
   email: Email;
   /** Moved through the store (its undo cache knows the folder) or straight through the client. */
   via: 'store' | { client: IJMAPClient; accountId?: string; mailboxId: string };
+  /** What the store's undo record is kept under. */
+  record?: string;
 }
 
 export interface PhishingReportOutcome {
@@ -113,8 +115,9 @@ export async function reportEmailsAsPhishing(emails: Email[]): Promise<PhishingR
       || (!!store.selectedEmail && emailKeyFor(store.selectedEmail) === emailKeyFor(email));
     try {
       if (known) {
-        const moved = await store.markAsSpam(active, email.id, emailKeyFor(email), { keywords: [PHISHING_KEYWORD], markRead: true });
-        if (moved) outcome.moved.push({ email, via: 'store' });
+        let record: string | undefined;
+        const moved = await store.markAsSpam(active, email.id, emailKeyFor(email), { keywords: [PHISHING_KEYWORD], markRead: true, onRecord: (key) => { record = key; } });
+        if (moved) outcome.moved.push({ email, via: 'store', record });
         else outcome.notMoved.push(email);
       } else {
         // A message the list doesn't hold (a Pro tab, a conversation's older
@@ -143,11 +146,12 @@ export async function undoPhishingReports(outcome: PhishingReportOutcome): Promi
   const active = useAuthStore.getState().client;
   if (!active) return 0;
   let back = 0;
-  for (const { email, via } of outcome.moved) {
+  for (const { email, via, record } of outcome.moved) {
     try {
       let done = false;
       if (via === 'store') {
-        done = await useEmailStore.getState().undoSpam(active, email.id, emailKeyFor(email), { clearKeywords: [PHISHING_KEYWORD] });
+        // Without a record nobody knows which account's folder it goes back to.
+        done = !!record && await useEmailStore.getState().undoSpam(active, email.id, emailKeyFor(email), { clearKeywords: [PHISHING_KEYWORD], record });
       } else {
         const toggle = { emailIds: [email.id], spam: false };
         if (emailHooks.onBeforeEmailSpamToggle.size > 0 && !(await emailHooks.onBeforeEmailSpamToggle.intercept(toggle))) continue;

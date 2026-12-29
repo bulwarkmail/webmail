@@ -83,7 +83,7 @@ describe('markAsSpam from the viewer after the list dropped the message (#695)',
     await useEmailStore.getState().markAsSpam(client, 'e1');
 
     expect(client.markAsSpam).toHaveBeenCalledWith('e1', undefined, false);
-    expect(useEmailStore.getState().spamUndoCache.get('e1')).toMatchObject({
+    expect(useEmailStore.getState().spamUndoCache.get('account-a:e1')).toMatchObject({
       emailId: 'e1',
       originalMailboxId: 'inbox',
     });
