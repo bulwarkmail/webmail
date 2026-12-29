@@ -35,7 +35,7 @@ import { isUndoWindow as withinUndoDelay } from "@/lib/held-send";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
-import { sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
+import { loginClient, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { sendComposerMessage, type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { computeReplyThreadingHeaders } from "@/lib/email-threading";
@@ -56,6 +56,7 @@ import { emailWriteSource } from "@/stores/email/routing";
 import type { EmailWriteSource, PendingUndoSend } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { actionKeyFor } from "@/lib/mail-origin";
 
 /** Whether a reschedule is a "Send now": that one is to a second from the click (reader-toolbar.tsx). */
 const isSendNow = (sendAt: string, now = Date.now()) => Date.parse(sendAt) <= now + 1000;
@@ -248,9 +249,13 @@ export function useOutgoingMail({
     const origin = held?.origin;
     if (!origin || !restored) return false;
     const openNow = emailStore.getState().selectedEmail;
-    const reopen = async (emailId: string): Promise<boolean> => {
-      if (openNow?.id === emailId) return true;
-      const listed = emailStore.getState().emails.find((e) => e.id === emailId);
+    const reopen = async (emailId: string, source: EmailWriteSource | undefined): Promise<boolean> => {
+      const login = source?.clientAccountId;
+      const isAnswered = login
+        ? sourceRowMatcher(emailStore.getState(), emailId, login, source.accountId ?? loginClient(login)?.getAccountId())
+        : (e: Email) => e.id === emailId;
+      if (openNow && isAnswered(openNow)) return true;
+      const listed = emailStore.getState().emails.find(isAnswered);
       if (!listed) return false;
       return (await openEmail(listed)) === 'opened';
     };
@@ -286,7 +291,7 @@ export function useOutgoingMail({
     };
     // A reply docks under its message again; with that message gone from
     // view it opens in the pane, still as a reply.
-    if (origin.sourceEmailId && state.mode !== 'compose' && !(await reopen(origin.sourceEmailId))) selectEmail(null);
+    if (origin.sourceEmailId && state.mode !== 'compose' && !(await reopen(origin.sourceEmailId, origin.source))) selectEmail(null);
     openFreshComposer(state.mode, { draft: state });
     return true;
   };
@@ -576,7 +581,7 @@ export function useOutgoingMail({
             // account: another folder may be listed by now, whose ids are the same.
             const row = originalLogin && store.emails.find(
               sourceRowMatcher(store, originalEmailId, originalLogin, originalAccountId ?? originalClient.getAccountId()));
-            if (row) return store.moveToMailboxCrossAware(originalClient, originalEmailId, fileFolder.id, emailKeyFor(row));
+            if (row) return store.moveToMailboxCrossAware(originalClient, originalEmailId, fileFolder.id, actionKeyFor(row));
             await originalClient.moveEmail(originalEmailId, fileFolder.originalId ?? fileFolder.id, originalAccountId);
             return true;
           },
@@ -602,7 +607,7 @@ export function useOutgoingMail({
         if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource, result);
         else if (!originalEmailId && data.inReplyTo?.length) await markAnsweredByInReplyTo(sendClient, result, data.inReplyTo, data.localAccountId);
         await fileWithOriginal();
-      }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined, answers);
+      }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId, source: answeredSource } : undefined, answers);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
         const replied = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
         echoSentReply(replied, {

@@ -2613,7 +2613,7 @@ describe('chained fetch switch', () => {
     });
 
     it('not spam: a try after a failed one still goes to the folder it came from', async () => {
-      useEmailStore.setState({ spamUndoCache: new Map([['x', { emailId: 'x', originalMailboxId: 'archive' }]]) });
+      useEmailStore.setState({ spamUndoCache: new Map([[emailKeyFor({ id: 'x', sourceClientAccountId: 'login-a', sourceAccountId: (a as unknown as { getAccountId?: () => string }).getAccountId?.() }), { emailId: 'x', originalMailboxId: 'archive' }]]) });
       mk(a).undoSpam.mockRejectedValueOnce(new Error('offline'));
       await expect(useEmailStore.getState().undoSpam(a, 'x')).rejects.toThrow('offline');
       await useEmailStore.getState().undoSpam(a, 'x');

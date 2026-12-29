@@ -3,7 +3,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { PendingUndoSend } from '@/stores/email/types';
+import type { EmailWriteSource, PendingUndoSend } from '@/stores/email/types';
 import { isUndoWindow } from '@/lib/held-send';
 import { forgetHeldAnswer, rememberHeldAnswer, type HeldAnswer } from './held-answers';
 
@@ -18,7 +18,8 @@ export type HeldSendExtras = {
   origin?:
     // `key`: the open message's key in its quick reply box (messageKeyOf), for Undo to find that box.
     | { kind: 'quick-reply'; emailId: string; text: string; key?: string }
-    | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string };
+    // `source`: the login and account the answered message is in.
+    | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string; source?: EmailWriteSource };
 };
 
 // A tab can close and the client can reconnect before the mail page

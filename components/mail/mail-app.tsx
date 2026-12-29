@@ -38,6 +38,7 @@ import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
 import { captureOpenFolder, hasOldRows, type OpenFolder } from "@/stores/email/list-requests";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
+import { messageMatcher } from "@/stores/email/row-patches";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
@@ -78,6 +79,7 @@ import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcement
 import { cn } from "@/lib/cn";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { conversationInList, emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { clientForLogin } from "@/lib/login-client";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
@@ -763,7 +765,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // each neighbour exists: the page draws again when Next or Previous comes
   // or goes, not when the message it would open changes (a search's results
   // or a cleared search arriving, new mail, a date group folded).
-  const selectedEmailIndex = selectedEmail ? usableEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
+  const selectedEmailIndex = selectedEmail ? usableEmails.findIndex(messageMatcher(selectedEmail)) : -1;
   const readerStep = (direction: 1 | -1, listRows: ListRow[] | null): Email | null => {
     // From the one on its way: a second press goes on from there.
     if (!picked || (picked === selectedEmail ? selectedEmailIndex < 0 : !usableEmails.includes(picked))) return null;
@@ -1344,7 +1346,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
     // The server may refuse (a shared folder without the right to set seen);
     // the message then just stays unread.
-    const markRead = () => markAsRead(client, selectedEmail.id, true, emailKeyFor(selectedEmail)).catch((error) => {
+    const markRead = () => markAsRead(client, selectedEmail.id, true, actionKeyFor(selectedEmail)).catch((error) => {
       debug.warn('email', '[Mark as Read] Failed:', error);
     });
 
@@ -1731,10 +1733,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     const { selectedEmail: open, emails: rows, selectedEmailKeys: checked, listRows } = state;
     const key = emailKeyFor(email);
     const onIt = pickedEmail(state);
-    if (!open || emailKeyFor(open) !== key || !onIt || emailKeyFor(onIt) !== key || cursorOnly) return;
+    const isIt = messageMatcher(email);
+    if (!open || !isIt(open) || !onIt || !isIt(onIt) || cursorOnly) return;
     if (showComposer && composerHost === "pane") return;
     // A plugin or the server kept it read.
-    if ((rows.find((row) => emailKeyFor(row) === key) ?? open).keywords?.$seen) return;
+    if ((rows.find(isIt) ?? open).keywords?.$seen) return;
     // A ticked conversation would take the reading pane from the next message.
     const openRow = listRows?.find((r) => r.key === key || r.members.includes(key));
     const rowKeys = new Set(openRow ? [key, ...openRow.members] : [key]);

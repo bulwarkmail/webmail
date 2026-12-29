@@ -25,6 +25,7 @@ import { applyUnreadSection, draftThreadsPatch, hasDraftBaseline, loadDraftThrea
 import { beginFirstPage, captureEmailListQuery, newList, noList, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
+import { settleSavedRows } from "@/stores/email/snapshot";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
 import { endFirstPage } from "@/stores/email/reload-list";
@@ -627,6 +628,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     }),
 
     fetchEmails: async (client, mailboxId, opts) => {
+      settleSavedRows();
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
       if (!isClientOnScreen(get, client)) return;
       const cancelledSearch = cancelEmailSearch(get, get());

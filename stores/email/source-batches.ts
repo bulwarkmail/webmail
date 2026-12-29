@@ -1,8 +1,9 @@
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { originOf } from "@/lib/mail-origin";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
-import { listRowSource, mailboxesInView, sourceMailboxes, viewedClient } from "@/stores/email/routing";
+import { listRowSource, mailboxesInView, sourceElsewhere, sourceMailboxes, viewedClient } from "@/stores/email/routing";
 import type { EmailStore, StoreGet } from "@/stores/email/types";
 
 /**
@@ -54,12 +55,13 @@ export function sourceRowKey(message: SourceStamped): string {
 
 /**
  * Whether the open message is one of the rows `rowKeys` names (sourceRowKey).
- * A copy without the list's source stamps goes by its id.
+ * A copy without the list's source stamps goes by its id and the account it was read from.
  */
 export function isOneOfRows(email: SourceStamped | null | undefined, rowKeys: Set<string>): boolean {
   if (!email) return false;
   if (email.sourceAccountId) return rowKeys.has(sourceRowKey(email));
-  return [...rowKeys].some(key => key.endsWith(`#${email.id}`));
+  const readFrom = originOf(email)?.account;
+  return rowKeys.has(sourceRowKey(email)) || [...rowKeys].some(key => key.endsWith(`${readFrom ? `|${readFrom}` : ''}#${email.id}`));
 }
 
 /**
@@ -88,6 +90,14 @@ export function groupBySource<T extends SourceStamped>(messages: T[], state?: Em
     groups.set(key, group);
   }
   return [...groups.values()];
+}
+
+/**
+ * groupBySource for a write: rows without stamps stay in one group for the folder on
+ * screen, unless one of them was read elsewhere and the group has to say where it is.
+ */
+export function groupForWrite<T extends SourceStamped>(get: StoreGet, messages: T[]): SourceBatch<T>[] {
+  return groupBySource(messages, messages.some((message) => sourceElsewhere(get(), message)) ? get() : undefined);
 }
 
 /** Messages of a batch write that were left as they were, and why. */

@@ -14,7 +14,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
-import { inAccountFolder, mailboxesInView, namespacedFolder, resolveEmailActionContext, sourceMailboxesKey } from "@/stores/email/routing";
+import { inAccountFolder, mailboxesInView, namespacedFolder, resolveEmailActionContext, sourceMailboxesKey, withOwnSource } from "@/stores/email/routing";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 
 /** The store's error when the server refused part of a delete without saying why. */
@@ -372,7 +372,7 @@ export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPCli
     && get().searchFilters === initial.searchFilters && get().searchMailboxId === initial.searchMailboxId
     && useMessageListTabsStore.getState().activeTabId === tabId;
   const { rows: selection, unknown } = resolveSelectionRows(get, keys);
-  const rows = selection.map(email => ({ ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
+  const rows = selection.map(email => withOwnSource(initial, { ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
   const failures = notFoundFailures(unknown);
   const viewClient = initial.viewingAccountId
     ? useAuthStore.getState().getClientForAccount(initial.viewingAccountId) : passedClient;
@@ -400,7 +400,8 @@ export async function permanentlyDeleteSelection(get: StoreGet, set: StoreSet, p
   if (isCurrentView()) set({ isLoading: true, error: null });
   await Promise.all(groups.map(group => destroyGroup(group, !!initial.viewingAccountId, failures)));
   const confirmed = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id)));
-  const wasDeleted = (email: Email) => {
+  const wasDeleted = (listed: Email) => {
+    const email = withOwnSource(initial, listed);
     const stamped = !!email.sourceAccountId;
     const client = stamped ? (email.sourceClientAccountId ? clientFor(email.sourceClientAccountId) : undefined) : viewClient;
     const owner = stamped ? email.sourceAccountId : viewOwner ?? viewClient?.getAccountId();

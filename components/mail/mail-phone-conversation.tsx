@@ -2,6 +2,7 @@
 
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
 import { emailKeyFor, conversationInList } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
 import { debug } from "@/lib/debug";
 import { moveFoldersFor } from "@/stores/email/routing";
 import { type Email, type ThreadGroup, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
@@ -51,11 +52,11 @@ export interface PhoneConversationProps {
   handleSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMobileBack: () => void;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
-  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined) => Promise<void>;
+  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined, picked?: Email) => Promise<void>;
   handleTogglePinned: (emailToPin: Email) => Promise<void>;
   handleUndoSpam: (emailToRestore?: Email | null) => Promise<void>;
   isLoadingConversation: boolean;
@@ -170,7 +171,7 @@ export function renderPhoneConversation(get: StoreGet, {
             : undefined,
           onMoveToMailbox: offered.unavailable
             ? undefined
-            : (mailboxId: string) => leaving(() => handleMoveToMailbox(target.id, mailboxId, emailKeyFor(target)))(),
+            : (mailboxId: string) => leaving(() => handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target))(),
           onReplyWithAttachments: (all: boolean) => void handleReplyWithAttachments(all, target),
           onForwardAsAttachment: () => void handleForwardAsAttachment(target),
           onMarkAsRead: client ? (read: boolean) => {
@@ -180,7 +181,7 @@ export function renderPhoneConversation(get: StoreGet, {
           } : undefined,
           onToggleStar: client ? () => void toggleStarWithUndo(target).catch(toastUpdateFailure) : undefined,
           onTogglePinned: () => void handleTogglePinned(target),
-          onSetTag: (tagId: string | null) => void handleSetTag(target.id, tagId, emailKeyFor(target)),
+          onSetTag: (tagId: string | null) => void handleSetTag(target.id, tagId, actionKeyFor(target), undefined, target),
           onMarkAsSpam: conversationSpamApplicable && !conversationInJunk
             ? leaving(() => (members.length > 1 ? handleSpamRow(target, members) : handleMarkAsSpam(target)))
             : undefined,

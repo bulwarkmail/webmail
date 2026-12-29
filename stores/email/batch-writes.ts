@@ -11,6 +11,7 @@ import { findRoleMailbox } from "@/stores/email/moves";
 import { isMergedList, mailboxesInView, resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import type { StoreGet, StoreSet } from "@/stores/email/types";
+import { messagesMatcher } from "@/stores/email/row-patches";
 
 /**
  * Mark every unread message matching `filter` read. The server-side bulk
@@ -118,7 +119,7 @@ export async function runBatchSpamAction(
       // Counters change in the email's own account list (#281).
       const patch = applyBatchMailboxCounterUpdate(s, moved, (mb, group) =>
         movedCounts(group, e => destinationByKey.get(emailKeyFor(e)), arrivesUnread, undefined, knownMessages(s))(mb));
-      const isMoved = (e: Email) => destinationByKey.has(emailKeyFor(e));
+      const isMoved = messagesMatcher(moved);
       return {
         emails: s.emails.filter(e => !isMoved(e)),
         selectedEmail: s.selectedEmail && isMoved(s.selectedEmail) ? null : s.selectedEmail,

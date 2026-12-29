@@ -1,4 +1,4 @@
-import { namespacedFolder } from "@/stores/email/routing";
+import { namespacedFolder, withOwnSource } from "@/stores/email/routing";
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -60,7 +60,7 @@ function groupForArchive(selected: Email[], client: IJMAPClient, clientForSource
       group.stamped ||= stamped;
     } else groups.push({
       ...context, emails: [email], stamped, updatedIds: new Set(), createdArchive: false,
-      loginId: email.sourceClientAccountId ?? get().viewingAccountId ?? useAuthStore.getState().activeAccountId,
+      loginId: withOwnSource(get(), email).sourceClientAccountId ?? get().viewingAccountId ?? useAuthStore.getState().activeAccountId,
     });
   }
   return groups;
@@ -271,7 +271,8 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
     ?? unstampedContext.mailboxes.find(m => !m.isShared)?.accountId;
   // Match the actual authenticated client and owner, including an unstamped
   // list row whose open viewer carries source stamps for that same account.
-  const groupForEmail = (email: Email) => {
+  const groupForEmail = (listed: Email) => {
+    const email = withOwnSource(get(), listed);
     const stamped = !!(email.sourceClientAccountId && email.sourceAccountId);
     const actionClient = stamped
       ? clientForSource(email.sourceClientAccountId!)

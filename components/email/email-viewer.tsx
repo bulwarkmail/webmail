@@ -131,7 +131,7 @@ import { useIsPaneScoped, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
+import { isOfOpenFolder, resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
 import { useDeleteDestroys } from "@/hooks/use-delete-destroys";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { trashRestoreTarget } from "@/lib/trash-restore-target";
@@ -876,8 +876,9 @@ export function EmailViewer({
     ? rememberedTrashOrigin(emailStore.getState, email, mailboxes) ?? trashRestoreTarget(email, mailboxes, identities, moveOwnerAccountId)
     : undefined;
   // In Archive "Move to Inbox" takes Archive's place (mail-p3-4). A message
-  // window browses no folder: there the message's own folder decides.
-  const archiveInbox = onMoveToMailbox && email
+  // window browses no folder: there the message's own folder decides. A message that is
+  // not of the folder shown goes to its own Archive.
+  const archiveInbox = onMoveToMailbox && email && (!selectedMailbox || isOfOpenFolder(emailStore.getState(), email))
     ? archiveInboxTarget(mailboxes, selectedMailbox || mailboxes.find((m) => emailInMailbox(email, m))?.id)
     : undefined;
 

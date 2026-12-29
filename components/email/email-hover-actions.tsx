@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass, type FlagColor } from "@/lib/flag-colors";
 import { Trash2, Star, Mail, MailOpen, Archive, Inbox, Tag, ShieldAlert, ShieldCheck } from "@/components/icons";
 import { useEmailStore } from "@/stores/email-store";
-import { mailboxesInView } from "@/stores/email/routing";
+import { isOfOpenFolder, mailboxesInView } from "@/stores/email/routing";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { useArchiveActionEnabled, withoutArchiveIfOff } from "@/lib/archive-gate";
 import { useTranslations } from "next-intl";
@@ -240,7 +240,7 @@ export function EmailHoverActions({
   // In Archive the archive button brings mail back to the Inbox, as the row
   // menu's entry in its place does (mail-p3-4). The folder on screen is one
   // of the browsed login's (mailboxesInView), as Archive itself decides.
-  const archiveMovesToInbox = useEmailStore((state) => !!archiveInboxTarget(mailboxesInView(state), state.selectedMailbox));
+  const archiveMovesToInbox = useEmailStore((state) => !!archiveInboxTarget(mailboxesInView(state), state.selectedMailbox) && isOfOpenFolder(state, email));
   const isMobile = useIsMobile();
   // Buttons plugins add to the row (message-row-actions), where the user put
   // them among the app's own (#2136), else after them.

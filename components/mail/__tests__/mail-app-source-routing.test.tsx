@@ -7,6 +7,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { stubAppStart } from './helpers/app-start';
 
@@ -17,10 +18,11 @@ import { stubAppStart } from './helpers/app-start';
 
 vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onArchive, onDelete, onReply }: { onArchive?: () => void; onDelete?: () => void; onReply?: () => void }) => (
+  EmailViewer: ({ email, onArchive, onDelete, onReply, onSetTag }: { email?: { id: string }; onArchive?: () => void; onDelete?: () => void; onReply?: () => void; onSetTag?: (id: string, tag: string) => void }) => (
     <div>
       <button onClick={() => onArchive?.()}>stub archive</button>
       <button onClick={() => onDelete?.()}>stub delete</button>
+      <button onClick={() => email && onSetTag?.(email.id, 'blue')}>stub tag</button>
       <button onClick={() => onReply?.()}>stub reply</button>
     </div>
   ),
@@ -223,6 +225,65 @@ describe('the open message of a group account in a tag view', () => {
     fireEvent.click(await screen.findByText('stub delete', {}, { timeout: 5000 }));
     await waitFor(() => expect(client.moveToTrash).toHaveBeenCalled());
     expect(client.moveToTrash).toHaveBeenCalledWith('eaaaaab', 'b', 'ce', false);
+  });
+
+  it('is tagged in its account', async () => {
+    client.batchUpdateKeywords = vi.fn().mockResolvedValue(undefined);
+    const ownMessage = { ...groupMessage, subject: 'A own one', mailboxIds: { a: true }, sourceClientAccountId: undefined, sourceAccountId: undefined } as Email;
+    useEmailStore.setState({ selectedMailbox: 'a', selectedKeyword: null, emails: [ownMessage] } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub tag', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchUpdateKeywords).toHaveBeenCalled());
+    expect(vi.mocked(client.batchUpdateKeywords as () => void).mock.calls.map((call: unknown[]) => [call[0], call[2]])).toEqual([[['eaaaaab'], 'ce']]);
+  });
+
+  it('is deleted from its own folder, whatever folder is open, and says so', async () => {
+    const theirs = { getAccountId: () => 'cf', getServerUrl: () => 'https://other.example', moveToTrash: vi.fn().mockResolvedValue(undefined) };
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => ({ 'login-a': client, 'login-b': theirs }[id]) as never,
+      getAllConnectedClients: () => new Map([['login-a', client], ['login-b', theirs]]) as never,
+    });
+    client.getServerUrl = () => 'https://mail.example';
+    // In its Inbox and its Trash; the Trash open here is not that one.
+    const other = markOrigin({ ...groupMessage, mailboxIds: { a: true, b: true }, bodyValues: {}, sourceClientAccountId: undefined, sourceAccountId: undefined }, mailOrigin('https://other.example', 'cf', 'cf'));
+    useEmailStore.setState({ selectedMailbox: 'b', selectedKeyword: null, emails: [], selectedEmail: other, accountMailboxes: { 'login-b': [mailbox('a', 'inbox', 'cf'), mailbox('b', 'trash', 'cf')] } } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub delete', {}, { timeout: 5000 }));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['mail_list_extra.moved_to_trash']));
+    expect(theirs.moveToTrash).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays where it is, and says so, once its login is signed out', async () => {
+    const other = markOrigin({ ...groupMessage, bodyValues: {}, sourceClientAccountId: undefined, sourceAccountId: undefined }, mailOrigin('https://other.example', 'x', 'x'));
+    useEmailStore.setState({ selectedMailbox: 'a', selectedKeyword: null, emails: [other], selectedEmail: other } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => [t.title, t.message])).toEqual([['notifications.error_archiving', 'notifications.not_connected']]));
+    expect(moveThreadToMailbox).not.toHaveBeenCalled();
+  });
+
+  describe('before the group\'s folders are loaded', () => {
+    beforeEach(() => {
+      client.createMailbox = vi.fn();
+      useEmailStore.setState({ mailboxes: folders.filter((folder) => !folder.isShared) } as never);
+    });
+
+    it('is archived into the group\'s Archive', async () => {
+      render(<MailApp />);
+      fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+      await waitFor(() => expect(moveThreadToMailbox).toHaveBeenCalled());
+      expect(vi.mocked(moveThreadToMailbox).mock.calls[0].slice(1, 3)).toEqual(['eaaaaab', 'ce:k']);
+      expect(client.createMailbox).not.toHaveBeenCalled();
+    });
+
+    it('stays where it is, and says so, when they can\'t be read', async () => {
+      client.getMailboxes = vi.fn().mockRejectedValue(new Error('offline'));
+      render(<MailApp />);
+      fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+      await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('notifications.error_archiving'));
+      expect(client.createMailbox).not.toHaveBeenCalled();
+      expect(moveThreadToMailbox).not.toHaveBeenCalled();
+    });
   });
 });
 

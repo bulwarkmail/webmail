@@ -5,7 +5,7 @@ import { EmailList } from "@/components/email/email-list";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useProTabStore, type ProEmailTabData, type ProPaneId } from "@/stores/pro-tab-store";
 import { listRowSource, type DraftSource } from "@/lib/draft-source";
-import { resolveUnstampedEmailAccountId } from "@/stores/email/routing";
+import { readSource, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
 import { type Email, type ThreadGroup, type Attachment, type Mailbox } from "@/lib/jmap/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
@@ -124,7 +124,8 @@ export function renderMailList(get: StoreGet, {
       searchMailboxId,
     });
     const toTab = (row: Email): ProEmailTabData => {
-      const source = listRowSource(row, { isScheduledView, viewingAccountId, activeAccountId, accountId });
+      const source = (isScheduledView ? undefined : readSource(row, viewingAccountId))
+        ?? listRowSource(row, { isScheduledView, viewingAccountId, activeAccountId, accountId });
       return {
         accountId: source.accountId ?? "",
         clientAccountId: source.localAccountId,

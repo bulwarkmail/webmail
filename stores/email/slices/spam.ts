@@ -10,9 +10,22 @@ import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/
 import { runBatchSpamAction } from "@/stores/email/batch-writes";
 import { applyMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
 import { captureViewToken } from "@/stores/email/list-requests";
-import { isAggregateListView, mailboxesInView, resolveActionClient, resolveEmailActionContext, sourceMailboxes, stampedClient } from "@/stores/email/routing";
-import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
-import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import { inAccountFolder, isAggregateListView, listRowSource, loginClient, mailboxesInView, resolveActionClient, resolveEmailActionContext, sourceElsewhere, sourceMailboxes, type SourceStamps, stampedClient } from "@/stores/email/routing";
+import { listedOrOpen, messageMatcher, singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
+import type { EmailStore, SpamUndoRecord, StoreGet, StoreSet } from "@/stores/email/types";
+import { markOrigin, splitActionKey } from "@/lib/mail-origin";
+import { emailKeyFor } from "@/lib/thread-utils";
+
+/**
+ * What the undo record of a message is kept under. Ids repeat between accounts and logins, and
+ * the records stay when the active login changes, so an unstamped message's key names its
+ * login and account (listRowSource), as a stamped one's does (emailKeyFor).
+ */
+function spamRecordKey(get: StoreGet, email: SourceStamps & { id: string }, emailKey: string | undefined): string {
+  if (email.sourceAccountId || (emailKey && splitActionKey(emailKey).rowKey !== email.id)) return emailKey ?? email.id;
+  const { login, account } = listRowSource(get())(email);
+  return emailKeyFor({ id: email.id, sourceClientAccountId: login, sourceAccountId: account });
+}
 
 /**
  * Where "not spam" puts a message back, and through which login and account.
@@ -22,28 +35,21 @@ import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
  * message's own login and account, so shared and group messages go back to
  * their Inbox through their client; else the account of the folder on screen.
  */
-function spamRestoreTarget(get: StoreGet, client: IJMAPClient, emailId: string, emailKey: string | undefined, isTarget: (email: Email) => boolean, selectedMailbox: string, mailboxes: Mailbox[]): { undoClient: IJMAPClient; targetMailboxId: string; accountId: string | undefined } {
-  let undoClient: IJMAPClient = resolveActionClient(get, client);
-  const cachedData = get().spamUndoCache.get(emailKey ?? emailId);
-  if (cachedData) {
-    if (cachedData.sourceClientAccountId) undoClient = stampedClient(cachedData.sourceClientAccountId);
-    return { undoClient, targetMailboxId: cachedData.originalMailboxId, accountId: cachedData.accountId };
+function spamRestoreTarget(get: StoreGet, client: IJMAPClient, record: SpamUndoRecord | undefined, email: Email | undefined, selectedMailbox: string, mailboxes: Mailbox[]): { undoClient: IJMAPClient; targetMailboxId: string; accountId: string | undefined } {
+  // Through the login it was marked in, whichever is on screen by now, and no other.
+  if (record) {
+    const undoClient = record.sourceClientAccountId ? loginClient(record.sourceClientAccountId) : client;
+    if (!undoClient) throw new Error('Not connected');
+    return { undoClient, targetMailboxId: record.originalMailboxId, accountId: record.accountId };
   }
-
-  const listEmail = get().emails.find(isTarget);
-  let accountId: string | undefined;
-  let inboxMailboxes = mailboxes;
-  if (listEmail?.sourceClientAccountId && listEmail?.sourceAccountId) {
-    undoClient = stampedClient(listEmail.sourceClientAccountId);
-    accountId = listEmail.sourceAccountId;
-    inboxMailboxes = sourceMailboxes(get(), listEmail.sourceClientAccountId, listEmail.sourceAccountId);
-  } else {
-    accountId = mailboxes.find(m => m.id === selectedMailbox)?.accountId;
-  }
-  const inboxMailbox = inboxMailboxes.find(m =>
-    m.role === 'inbox' &&
-    (accountId ? m.accountId === accountId : !m.accountId)
-  );
+  const stamped = email?.sourceClientAccountId && email.sourceAccountId
+    ? { login: email.sourceClientAccountId, account: email.sourceAccountId } : undefined;
+  const source = stamped ?? sourceElsewhere(get(), email);
+  const undoClient = source ? stampedClient(source.login) : resolveActionClient(get, client);
+  const accountId = source ? source.account : mailboxes.find(m => m.id === selectedMailbox)?.accountId;
+  const inAccount = source ? sourceMailboxes(get(), source.login, source.account)
+    : mailboxes.filter(m => (accountId ? m.accountId === accountId : !m.accountId));
+  const inboxMailbox = inAccount.find(m => m.role === 'inbox');
   if (!inboxMailbox) {
     throw new Error('Inbox not found');
   }
@@ -79,17 +85,17 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     markAsSpam: async (client, emailId, emailKey, options): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const isTarget = singleEmailMatcher(emailId, emailKey);
+      let isTarget = singleEmailMatcher(emailId, emailKey);
       // The viewer may show an email the list no longer holds (e.g. the unread
       // quick-filter dropped it once it was read), so fall back to the selected
       // email like moveThreadToMailbox does. Throw rather than no-op so the
       // caller's success toast cannot fire for a message that was not moved. (#695)
       const state = get();
-      const email = state.emails.find(isTarget)
-        ?? ((!!state.selectedEmail && isTarget(state.selectedEmail)) ? state.selectedEmail : null);
+      const email = options?.held?.email ?? listedOrOpen(state, isTarget);
       if (!email) {
         throw new Error('Email not found - cannot mark as spam');
       }
+      isTarget = messageMatcher(email);
       if (emailHooks.onBeforeEmailSpamToggle.size > 0
         && !(await emailHooks.onBeforeEmailSpamToggle.intercept({ emailIds: [emailId], spam: true }))) {
         return false;
@@ -105,18 +111,21 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       const currentMailbox = isAggregateListView(get, [email])
         ? (mailboxes.find(mb => emailInMailbox(email, mb) && mb.role === get().unifiedRole)
             ?? mailboxes.find(mb => emailInMailbox(email, mb)))
-        : mailboxes.find(m => m.id === get().selectedMailbox);
+        : options?.held || sourceElsewhere(get(), email) ? mailboxes.find(mb => inAccountFolder(email, mb))
+          : mailboxes.find(m => m.id === get().selectedMailbox);
 
       // Without a known source folder there is nothing for undo to restore to;
       // still move the message, and undo falls back to the inbox. Returning
       // here let the caller show a success toast for a message never moved.
       if (currentMailbox) {
-        get().spamUndoCache.set(emailKey ?? emailId, {
+        const recordKey = spamRecordKey(get, email, emailKey);
+        get().spamUndoCache.set(recordKey, {
           emailId,
           originalMailboxId: jmapIdOf(currentMailbox),
           accountId,
-          sourceClientAccountId: email.sourceClientAccountId,
+          sourceClientAccountId: listRowSource(get())(email).login,
         });
+        options?.onRecord?.(recordKey);
       }
 
       try {
@@ -151,7 +160,9 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     undoSpam: async (client, emailId, emailKey, options): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const isTarget = singleEmailMatcher(emailId, emailKey);
+      let isTarget = singleEmailMatcher(emailId, emailKey);
+      const email = options?.held?.email ?? listedOrOpen(get(), isTarget);
+      if (email) isTarget = messageMatcher(email);
       if (emailHooks.onBeforeEmailSpamToggle.size > 0
         && !(await emailHooks.onBeforeEmailSpamToggle.intercept({ emailIds: [emailId], spam: false }))) {
         return false;
@@ -159,9 +170,12 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       const { selectedMailbox } = get();
       const mailboxes = mailboxesInView(get());
 
-      const recordKey = emailKey ?? emailId;
+      const origin = emailKey ? splitActionKey(emailKey).origin : undefined;
+      const recordKey = options?.record ?? spamRecordKey(get, email ?? (origin ? markOrigin({ id: emailId }, origin) : { id: emailId }), emailKey);
       const record = get().spamUndoCache.get(recordKey);
-      const { undoClient, targetMailboxId, accountId } = spamRestoreTarget(get, client, emailId, emailKey, isTarget, selectedMailbox, mailboxes);
+      // Undo of a move whose record is used up: the folder on screen says nothing about it.
+      if (options?.record && !record) return false;
+      const { undoClient, targetMailboxId, accountId } = spamRestoreTarget(get, client, record, email, selectedMailbox, mailboxes);
 
       try {
         if (options?.clearKeywords?.length) await undoClient.undoSpam(emailId, targetMailboxId, accountId, options.clearKeywords);
@@ -172,7 +186,9 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         // Drop the restored mail from the current junk view and advance the open
         // message to the next one, mirroring markAsSpam. Without this the viewer
         // stays stuck on the mail that just left the folder.
-        setHere(state => withoutRows(state, isTarget));
+        // Undo can come with another list on screen.
+        const isListed = !options?.record || options.record === spamRecordKey(get, { id: emailId }, emailKey);
+        if (isListed) setHere(state => withoutRows(state, isTarget));
         void emailHooks.onEmailSpamToggle.emit({ emailIds: [emailId], spam: false });
 
         await refreshShownList(get, client, selectedMailbox);

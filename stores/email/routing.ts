@@ -8,10 +8,12 @@ import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
-import { singleEmailMatcher } from "@/stores/email/row-patches";
+import { actionKeyFor, markOrigin, originOf, serverOf, splitActionKey, type MailOrigin } from "@/lib/mail-origin";
+import { listedOrOpen, singleEmailMatcher } from "@/stores/email/row-patches";
+import type { DraftSource } from "@/lib/draft-source";
 import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
-import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, MoveFolders, MoveUnavailableReason, StoreGet } from "@/stores/email/types";
+import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, HeldMessage, MoveFolders, MoveUnavailableReason, StoreGet } from "@/stores/email/types";
 
 /**
  * The client of `login`: its own, never another login's. The active login's
@@ -20,6 +22,48 @@ import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource,
 export function loginClient(login: string): IJMAPClient | undefined {
   const auth = useAuthStore.getState();
   return auth.getClientForAccount(login) ?? (login === auth.activeAccountId ? auth.client ?? undefined : undefined);
+}
+
+// No login has it. Not an empty name: that reads as none given, which is the active login.
+const LOGIN_GONE = 'signed-out';
+
+/**
+ * The login and account a message was read from (lib/mail-origin.ts); undefined when it
+ * doesn't say. The same mailbox can be signed in twice: `browsed` first, then the active
+ * login. A login that is gone has no name and no client, so what is asked of it is refused.
+ */
+export function originSource(email: object | null | undefined, browsed?: string | null): { login: string; account: string; own: boolean } | undefined {
+  const origin = originOf(email);
+  if (!origin) return undefined;
+  const auth = useAuthStore.getState();
+  const isIts = (client: IJMAPClient | null | undefined) => !!client && client.getAccountId() === origin.own && serverOf(client.getServerUrl()) === origin.server;
+  const login = [browsed, auth.activeAccountId].find((id) => !!id && isIts(loginClient(id)))
+    ?? [...auth.getAllConnectedClients()].find(([, client]) => isIts(client))?.[0] ?? LOGIN_GONE;
+  return { login, account: origin.account, own: origin.account === origin.own };
+}
+
+/** originSource as a DraftSource names it; undefined for a message with stamps, or one that doesn't say. */
+export function readSource(email: SourceStamps, browsed?: string | null): DraftSource | undefined {
+  const from = email.sourceAccountId ? undefined : originSource(email, browsed);
+  return from && { localAccountId: from.login, accountId: from.own ? undefined : from.account };
+}
+
+/**
+ * Where an unstamped message is, when that is not the open folder's login and account: the
+ * folder says where a row is from only as long as the row is from it.
+ */
+export function sourceElsewhere(state: EmailStore, email: SourceStamps | null | undefined): { login: string; account: string; own: boolean } | undefined {
+  if (!email || (email.sourceClientAccountId && email.sourceAccountId)) return undefined;
+  const from = originSource(email, state.viewingAccountId);
+  if (!from) return undefined;
+  const view = viewSource(state);
+  return from.login === view.login && from.account === view.account ? undefined : from;
+}
+
+/** `row` with its login and account on it, as in a list that mixes accounts, when it isn't of the open folder. */
+export function withOwnSource<T extends SourceStamps>(state: EmailStore, row: T): T {
+  const from = sourceElsewhere(state, row);
+  return from ? { ...row, sourceClientAccountId: from.login, sourceAccountId: from.account } : row;
 }
 
 /**
@@ -106,10 +150,11 @@ export function moveFoldersFor(
 ): MoveFolders {
   const auth = useAuthStore.getState();
   const loginOf = (email: Pick<Email, 'sourceClientAccountId'> | null) =>
-    email?.sourceClientAccountId ?? state.viewingAccountId ?? auth.activeAccountId ?? null;
+    email?.sourceClientAccountId ?? originSource(email, state.viewingAccountId)?.login ?? state.viewingAccountId ?? auth.activeAccountId ?? null;
   const logins = new Set(emails.length > 0 ? emails.map(loginOf) : [loginOf(null)]);
   if (logins.size > 1) return { login: null, mailboxes: [], unavailable: 'several_logins' };
   const [login] = [...logins];
+  if (login === LOGIN_GONE) return { login: null, mailboxes: [], unavailable: 'not_connected' };
   // No login named anywhere: the only folders there are.
   if (!login) return { login: null, mailboxes: state.mailboxes };
   const isActive = login === auth.activeAccountId;
@@ -138,6 +183,10 @@ export function resolveEmailBlobContext(
   // store. There is then no browsed login, folder or search to go by.
   const state = get?.();
   const auth = useAuthStore.getState();
+  const elsewhere = state ? sourceElsewhere(state, email) : undefined;
+  if (elsewhere) {
+    return { client: loginClient(elsewhere.login) ?? null, accountId: elsewhere.own ? undefined : elsewhere.account, clientAccountId: elsewhere.login };
+  }
   const clientAccountId = email?.sourceClientAccountId ?? state?.viewingAccountId ?? undefined;
   // A stamped login must never fall back to another account: blob ids can collide.
   const client = clientAccountId
@@ -154,6 +203,23 @@ export function resolveEmailBlobContext(
     accountId,
     clientAccountId: clientAccountId ?? (client === auth.client ? auth.activeAccountId ?? undefined : undefined),
   };
+}
+
+/**
+ * Names the message an action is about, for the store: its key and, when it is neither
+ * listed nor open there any more, where it is and the message as the caller holds it. The
+ * action then goes to its own login and account, whatever the list shows.
+ */
+export function messageRef(get: StoreGet, email: Email): [emailKey: string, source?: HeldMessage] {
+  const state = get();
+  const key = actionKeyFor(email);
+  const row = listedOrOpen(state, singleEmailMatcher(email.id, key));
+  // A row that doesn't say where it is from is the open folder's.
+  if (row && (originOf(row) || row.sourceAccountId || !sourceElsewhere(state, email))) return [key];
+  const stamped = email.sourceClientAccountId && email.sourceAccountId;
+  const from = stamped ? undefined : originSource(email, state.viewingAccountId);
+  if (stamped) return [key, { clientAccountId: email.sourceClientAccountId!, accountId: email.sourceAccountId, email }];
+  return from ? [key, { clientAccountId: from.login, accountId: from.own ? undefined : from.account, email }] : [key];
 }
 
 /** Where a single-message action with an EmailActionSource goes. */
@@ -182,6 +248,32 @@ export interface SourceActionContext {
  * reached through the login browsed.
  */
 export function listRowSource(state: EmailStore): (email: SourceStamps) => { login: string | undefined; account: string | undefined } {
+  const view = viewSource(state);
+  const seen = new Map<MailOrigin | undefined, { login: string | undefined; account: string | undefined }>();
+  return (email) => {
+    if (email.sourceClientAccountId && email.sourceAccountId) return { login: email.sourceClientAccountId, account: email.sourceAccountId };
+    const origin = originOf(email);
+    let source = seen.get(origin);
+    if (!source) seen.set(origin, source = originSource(email, state.viewingAccountId) ?? view);
+    return source;
+  };
+}
+
+/** Whether a message is of the login and account of the open folder, by its stamps or where it was read. */
+export function isOfOpenFolder(state: EmailStore, email: SourceStamps): boolean {
+  const { login, account } = listRowSource(state)(email);
+  const view = viewSource(state);
+  return login === view.login && (!account || !view.account || account === view.account);
+}
+
+/** Whether `folder`, one of the login on screen, is of the message's login and account. */
+export function isInAccountOf(state: EmailStore, email: SourceStamps, folder: Mailbox): boolean {
+  const { login, account } = listRowSource(state)(email);
+  return login === viewSource(state).login && (!account || !folder.accountId || account === folder.accountId);
+}
+
+/** The login and account of the open folder. */
+function viewSource(state: EmailStore): { login: string | undefined; account: string | undefined } {
   const auth = useAuthStore.getState();
   const viewLogin = state.viewingAccountId ?? auth.activeAccountId ?? undefined;
   const viewAccount = resolveUnstampedEmailAccountId({
@@ -189,10 +281,8 @@ export function listRowSource(state: EmailStore): (email: SourceStamps) => { log
     selectedMailbox: state.selectedMailbox,
     searchActive: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
     searchMailboxId: state.searchMailboxId,
-  }) ?? (viewLogin ? loginClient(viewLogin)?.getAccountId() : undefined);
-  return (email) => (email.sourceClientAccountId && email.sourceAccountId
-    ? { login: email.sourceClientAccountId, account: email.sourceAccountId }
-    : { login: viewLogin, account: viewAccount });
+  }) ?? (viewLogin ? loginClient(viewLogin)?.getAccountId?.() : undefined);
+  return { login: viewLogin, account: viewAccount };
 }
 
 /** Matches the list rows that are message `emailId` of `login` and JMAP account `accountId` (listRowSource). */
@@ -209,7 +299,7 @@ export function sourceRowMatcher(state: EmailStore, emailId: string, login: stri
  * The folders of JMAP account `accountId` as `login` lists them. A folder
  * without an account id is one of the login's own account.
  */
-export function accountFolders(state: EmailStore, login: string, accountId: string, ownAccountId: string): Mailbox[] {
+export function accountFolders(state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'>, login: string, accountId: string, ownAccountId: string | undefined): Mailbox[] {
   const cached = state.accountMailboxes[sourceMailboxesKey(login, accountId)];
   if (cached) return cached;
   const list = login === useAuthStore.getState().activeAccountId ? state.mailboxes : state.accountMailboxes[login];
@@ -240,7 +330,7 @@ export function resolveSourceActionContext(get: StoreGet, source: EmailActionSou
 /** The source account's folders, asked from its server when this login's list isn't loaded. */
 export async function sourceActionFolders(context: SourceActionContext): Promise<Mailbox[]> {
   if (context.mailboxes.length > 0) return context.mailboxes;
-  return await context.client.getMailboxes(context.accountId);
+  return (await context.client.getMailboxes(context.accountId)).map(m => m.isShared ? namespacedFolder(m) : m);
 }
 
 /** Whether a message is in `mailbox`, a folder of the message's own account. */
@@ -402,6 +492,14 @@ export function resolveEmailActionContext(
       accountId: email.sourceAccountId,
     };
   }
+  const elsewhere = sourceElsewhere(state, email);
+  if (elsewhere) {
+    return {
+      client: stampedClient(elsewhere.login),
+      mailboxes: accountFolders(state, elsewhere.login, elsewhere.account, elsewhere.own ? elsewhere.account : ""),
+      accountId: elsewhere.own ? undefined : elsewhere.account,
+    };
+  }
   const mailboxes = mailboxesInView(get());
   const currentMailbox = mailboxes.find((mb) => mb.id === state.selectedMailbox);
   return {
@@ -434,7 +532,14 @@ export function resolveKeywordActionContext(
   const isTarget = singleEmailMatcher(emailId, emailKey);
   const email = state.emails.find(isTarget)
     ?? (state.selectedEmail && isTarget(state.selectedEmail) ? state.selectedEmail : undefined);
-  if (!email) return { client: passedClient, accountId: undefined };
+  if (!email) {
+    // Not listed any more: its key still says where it is.
+    const origin = emailKey ? splitActionKey(emailKey).origin : undefined;
+    if (origin) return resolveEmailActionContext(get, markOrigin({}, origin), passedClient);
+    // It names a login and account of its own: never the ones on screen instead.
+    if (emailKey && emailKey !== emailId) throw new Error('Message not found in the list');
+    return { client: passedClient, accountId: undefined };
+  }
   const { client, accountId } = resolveEmailActionContext(get, email, passedClient);
   return { client, accountId };
 }
@@ -474,7 +579,7 @@ export function isAggregateListView(get: StoreGet, rows: SourceStamps[] = get().
   return isMergedList(get()) || rows.some((e) => !!e.sourceClientAccountId && !!e.sourceAccountId);
 }
 
-type SourceStamps = Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>;
+export type SourceStamps = Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>;
 
 /** Whether the list is one that mixes accounts by what it shows: a unified or tag view, or an "All folders" search. */
 export function isMergedList(s: EmailStore): boolean {
@@ -504,12 +609,7 @@ export function sourceMailboxes(
   clientAccountId: string,
   jmapAccountId: string,
 ): Mailbox[] {
-  const cached = state.accountMailboxes[sourceMailboxesKey(clientAccountId, jmapAccountId)];
-  if (cached) return cached;
-  const loginMailboxes = clientAccountId === useAuthStore.getState().activeAccountId
-    ? state.mailboxes
-    : state.accountMailboxes[clientAccountId];
-  return (loginMailboxes ?? []).filter((mailbox) => mailbox.accountId === jmapAccountId);
+  return accountFolders(state, clientAccountId, jmapAccountId, loginClient(clientAccountId)?.getAccountId?.());
 }
 
 /**

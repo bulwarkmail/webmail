@@ -4,7 +4,7 @@ import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MoveToDialogHost, MoveToDialog } from "@/components/email/move-to-dialog";
 import { moveFoldersFor } from "@/stores/email/routing";
-import { emailKeyFor } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
 import { FolderNameFallback, type FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type AccountEntry } from "@/stores/account-store";
@@ -32,7 +32,7 @@ export interface MailDialogsProps {
   folderNaming: FolderNaming | null;
   getMailtoProtocolAccounts: () => AccountEntry[];
   getPreviewAttachmentContent: () => Promise<{ blob: Blob; contentType: string; }>;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<void>;
   handlePreviewAttachmentDownload: () => Promise<void>;
   isProtocolAccountSwitching: boolean;
   moveDialogEmail: Email | null;
@@ -108,7 +108,7 @@ export function renderMailDialogs(get: StoreGet, {
         selectedMailbox={selectedMailbox}
         onClose={() => setMoveDialogEmail(null)}
         onMove={(mailboxId) => {
-          if (moveDialogEmail) void handleMoveToMailbox(moveDialogEmail.id, mailboxId, emailKeyFor(moveDialogEmail));
+          if (moveDialogEmail) void handleMoveToMailbox(moveDialogEmail.id, mailboxId, actionKeyFor(moveDialogEmail), moveDialogEmail);
         }}
       />}
       {rescheduleTarget && (

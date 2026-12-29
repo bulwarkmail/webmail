@@ -15,6 +15,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
+import { originOf } from '@/lib/mail-origin';
 import { confirmGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import { anyTeamMailboxOn } from '@/lib/team-mailboxes/host-flag';
 import { teamFor, type TeamRef } from '@/lib/team-mailboxes/team';
@@ -62,11 +63,12 @@ export function useTeamOf(email: Stamped): TeamContext | null {
   const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
   const source = email?.sourceClientAccountId ?? '';
   const owner = email?.sourceAccountId ?? '';
+  const readFrom = originOf(email);
   const resolved = useMemo(() => {
     void selectedMailbox; void viewingAccountId;
     return email ? safeContext(emailStore.getState, email, authClient) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the stamps, not the object
-  }, [source, owner, !!email, authClient, selectedMailbox, viewingAccountId]);
+  }, [source, owner, readFrom, !!email, authClient, selectedMailbox, viewingAccountId]);
   const context = useMemo(() => {
     void groupsRevision;
     if (!resolved) return null;

@@ -166,6 +166,12 @@ export async function saveQuickReplyDraft({ client, draftId, ...input }: QuickRe
   return id;
 }
 
+/** The JMAP account saveQuickReplyDraft saved this draft in (undefined: the login's own). Null when it isn't known. */
+export function quickReplyDraftPlace(client: IJMAPClient | undefined, draftId: string): { accountId: string | undefined } | null {
+  const saved = client && savedIn.get(client);
+  return saved?.has(draftId) ? { accountId: saved.get(draftId) } : null;
+}
+
 /** Deletes a draft saveQuickReplyDraft made, once its reply is out. Best effort: it stays when that fails. */
 export async function removeQuickReplyDraft(client: IJMAPClient, draftId: string): Promise<void> {
   const saved = savedIn.get(client);

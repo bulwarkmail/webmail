@@ -19,6 +19,7 @@ import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { preloadEmailViewer } from "@/components/mail/mail-reader";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 import { mailboxesInView } from "@/stores/email/routing";
+import { settleSavedRows } from "@/stores/email/snapshot";
 
 /** The unified views list every login's mail, so a background login's push reaches the list (#1350). */
 const UNIFIED_LIST_PUSH = {
@@ -134,6 +135,8 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           }
         }
 
+        // Also when nothing changed since and the list isn't read again.
+        settleSavedRows();
         const state = emailStore.getState();
         const selectedMailboxId = state.selectedMailbox;
 
