@@ -16,6 +16,7 @@
 
 import { jmapError } from '@/lib/jmap/core/errors';
 import { exceedsLimit, notToldReasons, tellingReason, type TellingReason } from '@/lib/jmap/not-told';
+import { refusesSentBy, withBareSentBy } from '@/lib/jmap/sent-by';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { isOverrideSeriesKeyRejection, withoutOverrideSeriesKeys } from '@/lib/recurrence-instances';
 import type { SyncContext } from '../area';
@@ -85,6 +86,8 @@ async function sendSet(ctx: SyncContext, row: PendingRow, args: Record<string, u
     ...args,
   }, 's']], calendarUsing(ctx.session));
   const result = responseFor(response, 's')[1] as SetResult;
+  const bare = refusesSentBy(result) ? withBareSentBy(args) : null;
+  if (bare) return sendSet(ctx, row, bare);
   const reasons = notToldReasons(result);
   if (reasons.length > 0) ctx.emit({ type: 'notTold', account: ctx.account, reasons });
   return result;
@@ -124,9 +127,10 @@ async function sendCreate(ctx: SyncContext, row: PendingRow): Promise<Outcome> {
     realId = result.created?.c?.id ?? null;
     const refusal = result.notCreated?.c;
     if (!realId) {
-      // Both Stalwarts refuse a second event with one uid. Nothing of ours went
-      // in then, so what the server holds is compared as a whole.
-      if (refusal?.type === 'invalidProperties' && refusal.properties?.includes('uid')) {
+      // Stalwart refuses a second event with one uid, from 1.4 on as
+      // alreadyExists. Nothing of ours went in then, so what the server holds
+      // is compared as a whole.
+      if (refusal?.type === 'alreadyExists' || (refusal?.type === 'invalidProperties' && refusal.properties?.includes('uid'))) {
         ctx.db.transaction(() => ctx.db.run('UPDATE calendar_pending SET sent = NULL WHERE seq = ?', [row.seq]));
         realId = await findByUid(ctx, row.jmap, row.uid);
       }

@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, isSameDay } from 'date-fns';
-import type { CalendarEvent } from '@/lib/jmap/types';
+import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from '@/lib/calendar-utils';
 import { formatTimedDuration, parseDurationSeconds } from '@/lib/calendar-duration';
 import {
@@ -822,10 +822,14 @@ export function followingSeriesData(
     // owner participant (live); without the address a server may make the
     // user who created the rest its organizer instead (0.16.23 did).
     data.organizerCalendarAddress ??= master.organizerCalendarAddress;
-    data.participants = participantsAskedAgain({
-      participants: data.participants,
-      organizerCalendarAddress: data.organizerCalendarAddress,
-    }) ?? data.participants;
+    // What the old series' invitations and answers left on them stays there.
+    const participants = Object.fromEntries(Object.entries(data.participants).map(([id, p]) => {
+      const { participationComment: _comment, scheduleStatus: _status, scheduleUpdated: _updated, scheduleSequence: _sequence, sentBy, isOwner, ...rest } = p;
+      // A guest's sentBy is who answered for them, the organizer's who organizes for them.
+      const own = p.roles?.owner ? { ...(sentBy ? { sentBy } : {}), ...(isOwner ? { isOwner } : {}) } : {};
+      return [id, { ...rest, ...own } as CalendarParticipant];
+    }));
+    data.participants = participantsAskedAgain({ participants, organizerCalendarAddress: data.organizerCalendarAddress }) ?? participants;
   }
   const overrides = followingOverrides(
     options.overrides, splitKey,

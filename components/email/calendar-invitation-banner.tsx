@@ -1,6 +1,6 @@
 'use client';
 
-import { answerInvitation, joinAddress, joinedInvitation } from '@/lib/calendar-rsvp';
+import { answerInvitation, attendeeOf, joinAddress, joinedInvitation } from '@/lib/calendar-rsvp';
 import { uninvitedReplier } from '@/lib/calendar-forward';
 
 import {
@@ -174,20 +174,13 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     : null;
 
   const participantForUser = currentUserParticipant || fallbackParsedParticipant;
-  // Accept participant if they have attendee role OR if they are not exclusively an organizer
-  // Some JMAP servers may not set roles.attendee explicitly in CalendarEvent/parse results
-  const isOnlyOrganizer = participantForUser?.participant.roles
-    ? (participantForUser.participant.roles.owner || participantForUser.participant.roles.chair)
-      && !participantForUser.participant.roles.attendee
-    : false;
-  const myParticipant = participantForUser && !isOnlyOrganizer ? participantForUser : null;
+  const { participant: myParticipant, isOrganizer: userIsOrganizer } = attendeeOf(participantForUser, parsedEvent);
   // The organizer marked the user as not required (ROLE=OPT-PARTICIPANT).
   const userIsOptional = !!myParticipant?.participant.roles?.optional;
 
   const currentRsvp = rsvpStatus
     || myParticipant?.participant.participationStatus
     || null;
-  const userIsOrganizer = Boolean(isOnlyOrganizer);
   const senderAddress = email.from?.[0]?.email?.toLowerCase();
   const userIsSender = Boolean(senderAddress && identityEmails.includes(senderAddress));
   const bannerTitle = getBannerTitle(t, method);

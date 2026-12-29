@@ -204,6 +204,44 @@ describe('scheduling', () => {
     });
   });
 
+  // 1.0 copies sentBy into SENT-BY, which needs the mailto:, and 1.4 refuses it
+  // with one (measured on 1.0.3, 1.3.2 and 1.4.0 on 2026-12-28).
+  describe('a delegate in sentBy', () => {
+    const REFUSAL = { type: 'invalidProperties', description: 'The email and sentBy properties must be valid email addresses.', properties: ['participants'] };
+    const boss = { calendarAddress: 'mailto:boss@example.com', sentBy: 'mailto:me@example.com' };
+
+    function serverTaking(form: RegExp) {
+      const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
+      vi.spyOn(client, 'getCalendarsAccountId').mockReturnValue('me');
+      const sent: string[] = [];
+      vi.spyOn(client as unknown as { request: (c: Call[]) => Promise<unknown> }, 'request').mockImplementation(async ([[method, args, id]]) => {
+        if (method !== 'CalendarEvent/set') return { methodResponses: [[method, { list: [] }, id]] };
+        const sentBy = /sentBy":"([^"]*)"/.exec(JSON.stringify(args))![1];
+        sent.push(sentBy);
+        const [key] = Object.keys((args.create ?? args.update) as object);
+        const taken = form.test(sentBy);
+        const result = args.create
+          ? (taken ? { created: { [key]: { id: 'e1' } } } : { notCreated: { [key]: REFUSAL } })
+          : (taken ? { updated: { [key]: null } } : { notUpdated: { [key]: REFUSAL } });
+        return { methodResponses: [[method, result, id]] };
+      });
+      return { client, sent };
+    }
+
+    it('goes out bare once the server refuses the mailto: form', async () => {
+      const { client, sent } = serverTaking(/^me@/);
+      expect((await client.createCalendarEvent({ participants: { boss } } as never, true)).id).toBe('e1');
+      await client.updateCalendarEvent('e1', { 'participants/boss/sentBy': boss.sentBy } as never, true);
+      expect(sent).toEqual(['mailto:me@example.com', 'me@example.com', 'mailto:me@example.com', 'me@example.com']);
+    });
+
+    it('goes out once, with mailto:, to a server that takes it', async () => {
+      const { client, sent } = serverTaking(/^mailto:/);
+      await client.updateCalendarEvent('e1', { 'participants/boss/sentBy': boss.sentBy } as never, true);
+      expect(sent).toEqual(['mailto:me@example.com']);
+    });
+  });
+
   // Stalwart 1.0 enforces maxParticipantsPerEvent (default 20) on every JMAP
   // create and update, an answer to an invitation included:
   //   invalidProperties on `participants`, "An event cannot have more than 20

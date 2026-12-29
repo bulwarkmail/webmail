@@ -22,6 +22,19 @@ describe('file name rules', () => {
     expect(acceptedFileName('a:b', null)).toBe('a:b');
   });
 
+  // 1.4.0 refuses the same names without listing them (measured 2026-12-28).
+  it('knows the reserved names of a server that no longer lists them', () => {
+    const rules = fileNameRulesFrom({ maxSizeFileNodeName: 255, forbiddenNameChars: '/<>:"\\|?*' });
+    expect([...rules!.forbiddenNames].sort()).toEqual([...RESERVED].sort());
+    expect(acceptedFileName('con.txt', rules)).toBe('con_.txt');
+    expect(fileNameProblem('AUX', rules)).toEqual({ kind: 'reserved' });
+  });
+
+  it('writes accents in one form, with or without rules', () => {
+    expect(acceptedFileName('Mu\u0308ller.txt', STALWART_10)).toBe('M\u00fcller.txt');
+    expect(acceptedFileName('Mu\u0308ller.txt', null)).toBe('M\u00fcller.txt');
+  });
+
   it('reads the byte limit from the capability', () => {
     expect(STALWART_10?.maxNameBytes).toBe(255);
     expect(fileNameRulesFrom({ forbiddenNameChars: '/', maxSizeFileNodeName: 100 })?.maxNameBytes).toBe(100);

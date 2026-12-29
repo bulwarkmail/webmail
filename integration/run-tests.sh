@@ -20,7 +20,7 @@
 #   STALWART_IMAGE=<image>
 #                 the Stalwart image the test server is built on (default
 #                 stalwartlabs/stalwart:v1.0, the 1.0.3 release Bulwark needs
-#                 at least), e.g. stalwartlabs/stalwart:v1.2. A release line,
+#                 at least), e.g. stalwartlabs/stalwart:v1.4. A release line,
 #                 never latest. Switching releases needs fresh volumes: run
 #                 `docker compose down -v` in integration/ first.
 #   CI            passed through, so a CI run gets the config's one retry.

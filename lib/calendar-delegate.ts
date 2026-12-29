@@ -114,8 +114,9 @@ export function resolveAnswerTargets(input: ResolveAnswerInput): AnswerView {
         participantId: ownerId!,
         status: participant.participationStatus ?? null,
         ownerName: owner.name,
-        // Always the mailto: form: Stalwart passes sentBy through unchecked,
-        // and RFC 5545's SENT-BY needs a cal-address.
+        // The mailto: form, which RFC 5545's SENT-BY needs: Stalwart 1.0
+        // writes there what it gets. 1.4 takes only a bare address and gets
+        // that once it refuses this one (lib/jmap/sent-by.ts).
         ...(!owner.isGroup && delegate ? { sentBy: `mailto:${delegate}` } : {}),
       };
       return { targets: [ownerTarget, ...(alsoInvited ? ownCopyTarget() : [])], note: null, answeredBy };
