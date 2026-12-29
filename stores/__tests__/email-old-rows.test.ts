@@ -20,7 +20,11 @@ import { makeEmail, makeMailbox } from './helpers/mail-rows';
 const rows = (folder: string, count = 3) => Array.from({ length: count }, (_, i) => makeEmail({
   id: `${folder}-${i}`, threadId: `t-${folder}-${i}`, receivedAt: new Date(Date.UTC(2026, 10, 28, 0, -i)).toISOString(), mailboxIds: { [folder]: true },
 }));
-const folders = [makeMailbox({ id: 'inbox', role: 'inbox', accountId: 'me' }), makeMailbox({ id: 'projects', name: 'Projects', accountId: 'me' })];
+const folders = [
+  makeMailbox({ id: 'inbox', role: 'inbox', accountId: 'me' }),
+  makeMailbox({ id: 'projects', name: 'Projects', accountId: 'me' }),
+  makeMailbox({ id: 'trash', role: 'trash', accountId: 'me' }),
+];
 
 let client: ClientDouble;
 let next: Email[];
@@ -68,6 +72,15 @@ describe('the list is usable again once it is in', () => {
     ['a search', open('projects'), () => store().searchEmails(client, 'report')],
     ['a search with filters', open('projects'), () => { store().setSearchFilters({ from: 'sam' }); return store().advancedSearch(client); }],
     ['a refresh', open('projects'), () => store().refreshCurrentMailbox(client)],
+    ['the inbox, as the folder just opened is deleted', open('projects'), async () => {
+      await store().deleteMailbox(client, 'projects');
+      await vi.waitFor(() => expect(store().emails).toHaveLength(3));
+    }],
+    ['a folder emptied before its list was in', open('projects'), async () => {
+      await store().emptyMailbox(client, 'projects');
+      expect(store().oldRows).toBe(false);
+      await store().fetchEmails(client, 'projects');
+    }],
   ])('%s', async (_what, leave, load) => {
     leave();
     expect(isLocked()).toBe(true);

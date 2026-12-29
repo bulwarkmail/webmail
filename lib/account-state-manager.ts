@@ -145,7 +145,7 @@ export function forgetAccountRows(accountId: string, activeClient: IJMAPClient |
   if (state.viewingAccountId === accountId) {
     const inbox = state.mailboxes.find((m) => m.role === 'inbox' && !m.isShared);
     state.selectAccountMailbox(null, inbox?.id ?? '');
-    store.setState({ emails: [] });
+    store.setState({ emails: [], oldRows: false });
     if (activeClient && inbox) void store.getState().fetchEmails(activeClient, inbox.id);
     return;
   }

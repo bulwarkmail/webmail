@@ -85,7 +85,7 @@ export function withoutListLeft(state: EmailStore, next: Partial<OpenList> = {})
 /** What a list whose folder is gone leaves: nothing, until the rows of the folder that took its place are in. A search in it ends too. */
 export function withoutGoneFolder(state: EmailStore) {
   return {
-    ...withoutListLeft(state), emails: [], hasMoreEmails: false, totalEmails: 0,
+    ...withoutListLeft(state), ...newList([]), hasMoreEmails: false, totalEmails: 0,
     searchQuery: "", searchFilters: { ...DEFAULT_SEARCH_FILTERS }, externalSearchResults: [], externalSearchPending: [],
   } satisfies Partial<EmailStore>;
 }
