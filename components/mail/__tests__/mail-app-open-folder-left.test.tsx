@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useInsertionEffect } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAllStores } from '@/lib/account-state-manager';
+import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
@@ -10,7 +11,7 @@ import { CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { resolveEmailBlobContext, useEmailStore } from '@/stores/email-store';
+import { hasOldRows, invalidateUnifiedMailboxes, resolveEmailBlobContext, useEmailStore } from '@/stores/email-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -56,6 +57,7 @@ vi.mock('@/hooks/use-media-query', () => ({
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
 
 const { MailApp } = await import('../mail-app');
+const { useMoveDialogStore } = await import('@/components/email/move-to-dialog');
 
 const mailbox = (id: string, role: string, account = 'own') => ({
   id: account === 'own' ? id : `${account}:${id}`, originalId: id, name: role, role, accountId: account, isShared: account !== 'own',
@@ -656,6 +658,109 @@ describe('the next message after a delete', () => {
     });
     await arrive();
     expect(useEmailStore.getState().selectedEmail).toMatchObject({ bodyValues: { 1: { value: 'own m1' } } });
+  });
+});
+
+describe('the rows of the folder before, while the next one loads', () => {
+  const locked = () => hasOldRows(useEmailStore.getState());
+
+  it('open nothing, by click or key, and its own do', async () => {
+    await show();
+    const lists = slowLists();
+    await openFolder('team:a');
+    expect(locked()).toBe(true);
+    client.getEmail.mockClear();
+    await click('m1');
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'j' }); });
+    await wait();
+    expect(client.getEmail).not.toHaveBeenCalled();
+    expect(open()).toBeNull();
+    await lists();
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'j' }); });
+    await arrive();
+    expect(open()).toBe('team m1');
+  });
+
+  it('are gone at once from a merged view, whose accounts are asked for their folders first', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'me', isConnected: true }] as never });
+    let folderLists = () => {};
+    await show();
+    await openFolder('team:a');
+    invalidateUnifiedMailboxes();
+    client.getAllMailboxes.mockImplementation(() => new Promise((resolve) => { folderLists = () => resolve(folders); }));
+    await act(async () => { void (seen.sidebar?.onMailboxSelect as (id: string) => unknown)(UNIFIED_MAILBOX_IDS.inbox); });
+    expect(useEmailStore.getState()).toMatchObject({ emails: [], isLoading: true, isUnifiedView: true, unifiedRole: 'inbox' });
+    await act(async () => { folderLists(); });
+    await wait();
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toContain('team m1');
+    expect(useEmailStore.getState().isLoading).toBe(false);
+  });
+
+  it('make room for the message of a link that comes meanwhile', async () => {
+    await show();
+    const lists = slowLists();
+    await openFolder('b');
+    expect(locked()).toBe(true);
+    await followLink({ id: 'm1', ownerAccountId: 'team' });
+    await arrive();
+    expect([open(), useEmailStore.getState().emails.map((email) => email.subject), locked()]).toEqual(['team m1', ['team m1'], false]);
+    await lists();
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual(['team m1', 'team m2']);
+  });
+
+  it("are the linked message too, once a folder is clicked before its list is there", async () => {
+    await show();
+    const lists = slowLists();
+    await followLink({ id: 'm1', ownerAccountId: 'team' });
+    await arrive();
+    expect(locked()).toBe(false);
+    await openFolder('b');
+    expect([open(), locked()]).toEqual([null, true]);
+    await lists();
+    expect([useEmailStore.getState().emails.map((email) => email.subject), locked()]).toEqual([['own m1', 'own m2'], false]);
+  });
+
+  it('make room for the message Back brings while they are there', async () => {
+    await show();
+    const lists = slowLists();
+    await openFolder('team:a');
+    await act(async () => { void (seen.history?.onRestore as (entry: unknown) => unknown)({ mailboxId: 'team:a', emailId: 'm1', emailKey: 'm1', threadId: null, composerOpen: false, sidebarOpen: false, login: 'me' }); });
+    await arrive();
+    expect([open(), useEmailStore.getState().emails.map((email) => email.subject)]).toEqual(['team m1', ['team m1']]);
+    await lists();
+  });
+});
+
+describe('a Move dialog', () => {
+  const ask = (more = {}) => act(async () => { useMoveDialogStore.getState().open({ emails: [message('m1')], onMove: () => {}, ...more }); });
+  const isOpen = () => useMoveDialogStore.getState().request !== null;
+
+  it('closes when another folder opens', async () => {
+    await show();
+    await ask();
+    expect(isOpen()).toBe(true);
+    await openFolder('team:a');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('closes with the one message it was opened for', async () => {
+    let groups: ReturnType<typeof useRegisteredCommandGroups> = [];
+    const Palette = () => { useEmailStore((state) => state.selectedEmail); groups = useRegisteredCommandGroups(); return null; };
+    await show(<><MailApp /><Palette /></>);
+    await click('m1');
+    await arrive();
+    await act(async () => { groups.flatMap((group) => group.commands).find(({ id }) => id === 'move')?.run(); });
+    expect(await screen.findByRole('dialog')).not.toBeNull();
+    await openFolder('team:a');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('stays for the messages of a folder tab', async () => {
+    await show();
+    await ask({ mailboxes: folders });
+    await openFolder('team:a');
+    expect(isOpen()).toBe(true);
+    act(() => useMoveDialogStore.getState().close());
   });
 });
 

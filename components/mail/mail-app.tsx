@@ -60,7 +60,7 @@ const ProtocolAccountPicker = lazyComponent(() => import("@/components/protocol/
 const ScheduleSendDialog = lazyComponent(() => import("@/components/email/schedule-send-dialog").then((m) => m.ScheduleSendDialog));
 const MailboxShareDialog = lazyComponent(() => import("@/components/layout/mailbox-share-dialog").then((m) => m.MailboxShareDialog));
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, isUnifiedMailboxId, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID, CROSS_VIEW_IDS, isCrossViewId } from "@/lib/jmap/types";
+import { ThreadGroup, Email, Mailbox, type CrossView, isUnifiedMailboxId, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID, CROSS_VIEW_IDS, isCrossViewId } from "@/lib/jmap/types";
 import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store";
 import { severalLogins, soleLogin } from "@/lib/sole-login";
 import { useShallow } from "zustand/react/shallow";
@@ -71,7 +71,7 @@ import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbo
 import { messagePriorityFromHeaders, type MessagePriority } from "@/lib/message-priority";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
-import { useEmailStore, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
+import { useEmailStore, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { findDraftIdentityIdForLogin, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
@@ -877,6 +877,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     else setMoveDialogEmail(email);
   };
 
+  // A Move dialog asks about messages of the folder it was opened in. A folder
+  // tab's own stays: it shows that folder still.
+  const place = useEmailStore(openPlace);
+  useEffect(() => {
+    setMoveDialogEmail(null);
+    const { request, close } = useMoveDialogStore.getState();
+    if (request && !request.mailboxes) close();
+  }, [place]);
+
   // Search panel's Folder dropdown: own folders flat, shared/group folders
   // under their owner account so a group's "Inbox" is not mistaken for the
   // user's own (#1082).
@@ -933,6 +942,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     [scheduledEmails, scheduledAccountScope],
   );
   const activeEmails = isScheduledView ? scopedScheduledEmails : emails;
+  // What the keys, Next and Previous and a conversation's actions go by: none
+  // while the rows are still those of the folder open before.
+  const usableEmails = useEmailStore(hasOldRows) ? NO_EMAILS : activeEmails;
   // The default layout reads a thread as one conversation in the reading pane
   // too, as Mountain View does, on every width but a phone's (those keep their
   // own conversation view). The list then has one row per conversation.
@@ -1010,7 +1022,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     conversationThreadId: null as string | null,
   });
   navRestoreStateRef.current.client = client;
-  navRestoreStateRef.current.emails = activeEmails;
+  navRestoreStateRef.current.emails = usableEmails;
   navRestoreStateRef.current.mailboxes = mailboxes;
   navRestoreStateRef.current.selectedMailbox = selectedMailbox;
   navRestoreStateRef.current.selectedEmailId = selectedEmail?.id ?? null;
@@ -1049,6 +1061,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const restoreEmail = (email: Email | null) => {
       ++emailOpenSeqRef.current;
       setLoadingEmail(false);
+      // The only row until the list is there, as beside a link (openFolderOfLinked).
+      if (email && hasOldRows(useEmailStore.getState())) useEmailStore.setState(newList([email]));
       selectEmail(email);
       // A conversation that closed with its folder left the list there.
       if (email) setActiveView("viewer");
@@ -1090,7 +1104,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const crossView = CROSS_VIEW_BY_ID[state.mailboxId] ?? null;
       const unifiedRole = UNIFIED_ROLE_BY_ID[state.mailboxId] ?? null;
       if (crossView || unifiedRole) {
-        useEmailStore.setState({ isUnifiedView: true, crossView, unifiedRole, emails: [], totalEmails: 0, hasMoreEmails: false });
+        useEmailStore.setState({ isUnifiedView: true, crossView, unifiedRole, ...newList([]), totalEmails: 0, hasMoreEmails: false });
       }
       if (ctx.client) {
         const folder = captureOpenFolder();
@@ -1240,8 +1254,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const selectedRowEmails = useMemo((): Email[] => {
     if (!selectedEmail) return [];
     if (!readerConversationView || disableThreading || isScheduledView) return [selectedEmail];
-    return conversationInList(selectedEmail, activeEmails);
-  }, [selectedEmail, readerConversationView, disableThreading, isScheduledView, activeEmails]);
+    return conversationInList(selectedEmail, usableEmails);
+  }, [selectedEmail, readerConversationView, disableThreading, isScheduledView, usableEmails]);
   const toggleStarWithUndo = async (email: Email): Promise<void> => {
     if (!client) return;
     const wasStarred = email.keywords?.$flagged === true;
@@ -1268,7 +1282,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const stepFrom = (direction: 1 | -1) => {
     const listRows = useEmailStore.getState().listRows;
     return stepListEmail(
-      shownListEmails(activeEmails, listRows),
+      shownListEmails(usableEmails, listRows),
       selectedEmail ? emailKeyFor(selectedEmail) : lastOpenedKeyRef.current,
       direction,
       stepByRows ? listRows : null,
@@ -1329,12 +1343,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // the list has loaded. Only the loaded rows count; say so when none is
     // left instead of wrapping to the top. (#514)
     onNextUnread: () => {
-      const nextIndex = findNextUnreadIndex(activeEmails, selectedEmail?.id);
+      const nextIndex = findNextUnreadIndex(usableEmails, selectedEmail?.id);
       if (nextIndex === -1) {
         toast.info(t('shortcuts.navigation.no_more_unread'));
         return;
       }
-      void handleEmailSelect(activeEmails[nextIndex]);
+      void handleEmailSelect(usableEmails[nextIndex]);
     },
     onOpenEmail: () => {
       // Outside Mountain View the email is already open by virtue of being
@@ -1551,7 +1565,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const wasExpanded = store.expandedThreadIds.has(threadKey);
       store.toggleThreadExpansion(threadKey);
       const members = () => useEmailStore.getState().threadEmailsCache.get(threadKey)
-        ?? activeEmails.filter((e) => e.threadId && threadKeyFor(e) === threadKey);
+        ?? usableEmails.filter((e) => e.threadId && threadKeyFor(e) === threadKey);
       if (!wasExpanded) {
         void store.fetchThreadEmails(client, threadKey).then(() => {
           emitThreadExpand(threadKey, members(), true);
@@ -1562,7 +1576,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [activeEmails, selectedEmail, selectedRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, isScheduledView, mvShell, cursorOnly, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading]);
+  }), [usableEmails, selectedEmail, selectedRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, isScheduledView, mvShell, cursorOnly, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading]);
 
   // Initialize keyboard shortcuts
   // Mountain View keeps the ticked rows while a message is read (#1231). The
@@ -1597,7 +1611,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   useKeyboardShortcuts({
     enabled: isAuthenticated && !showComposer && mailShortcutsApply,
     singleKeyShortcuts,
-    emails: activeEmails,
+    emails: usableEmails,
     // The message that didn't open is still what the keys are about.
     selectedEmailId: selectedEmail?.id ?? openFailure?.target.id,
     selectionCount: selectedEmailKeys.size,
@@ -2539,7 +2553,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // The rows of the folder before can be another account's, with the same
     // ids. Until its own come, the message is the only one. Not before the load
     // has begun: the change would be remembered as the list of the folder.
-    if (useEmailStore.getState().isLoading) useEmailStore.setState({ emails: [email] });
+    if (useEmailStore.getState().isLoading) useEmailStore.setState(newList([email]));
   };
   // What a link names is on its way. Tells whether something else was opened
   // since, a folder, a tag, a login or another message: that one stays then.
@@ -4891,6 +4905,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     await handleAccountMailboxSelect(null, mailboxId, useAuthStore.getState().client ?? undefined);
   };
 
+  // Its list waits for every login's folders first. The rows of the folder
+  // before don't: nothing tells their account under a merged view.
+  const nameMergedView = (view: { unifiedRole: UnifiedMailboxRole | null; crossView: CrossView | null }) => useEmailStore.setState((state) => ({
+    isUnifiedView: true, ...view,
+    ...(state.oldRows ? { ...newList([]), totalEmails: 0, hasMoreEmails: false, isLoading: true } : {}),
+  }));
+
   const handleMailboxSelect = async (mailboxId: string) => {
     closePhoneConversation();
     const sameFolder = mailboxId === selectedMailbox;
@@ -4921,6 +4942,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (!role) return;
 
       selectMailbox(mailboxId);
+      nameMergedView({ unifiedRole: role, crossView: null });
       selectEmail(null);
 
       if (isMobile) {
@@ -4956,6 +4978,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (!view) return;
 
       selectMailbox(mailboxId);
+      nameMergedView({ unifiedRole: null, crossView: view });
       selectEmail(null);
 
       if (isMobile) {
@@ -6311,6 +6334,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     opts?: { cursor?: boolean },
   ): Promise<OpenEmailOutcome> => {
     if (!client || !email) return new Error('the mail page is not ready');
+    if (hasOldRows(useEmailStore.getState())) return new Error('the list is still loading');
     setCursorOnly(false);
     setOpenFailure(null);
 
@@ -6514,14 +6538,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
 
   // Navigate to next/previous email in the list
-  const selectedEmailIndex = selectedEmail ? activeEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
+  const selectedEmailIndex = selectedEmail ? usableEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
 
-  const handleNavigateNext = selectedEmailIndex >= 0 && selectedEmailIndex < activeEmails.length - 1
-    ? () => handleEmailSelect(activeEmails[selectedEmailIndex + 1])
+  const handleNavigateNext = selectedEmailIndex >= 0 && selectedEmailIndex < usableEmails.length - 1
+    ? () => handleEmailSelect(usableEmails[selectedEmailIndex + 1])
     : undefined;
 
   const handleNavigatePrev = selectedEmailIndex > 0
-    ? () => handleEmailSelect(activeEmails[selectedEmailIndex - 1])
+    ? () => handleEmailSelect(usableEmails[selectedEmailIndex - 1])
     : undefined;
 
   // Handle opening conversation view on mobile
@@ -7547,7 +7571,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   // The folders of the conversation's own login (moveFoldersFor).
                   const offered = moveFoldersFor([target]);
                   // What its row in the list stands for (#1885).
-                  const members = disableThreading ? [] : conversationInList(target, activeEmails);
+                  const members = disableThreading ? [] : conversationInList(target, usableEmails);
                   return {
                     mailboxes: offered.mailboxes,
                     moveHeading: offered.owner,

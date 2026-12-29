@@ -55,6 +55,7 @@ export function snapshotAccount(accountId: string): void {
   cache.set(accountId, {
     email: {
       emails: [...emailState.emails],
+      oldRows: emailState.oldRows,
       mailboxes: [...emailState.mailboxes],
       selectedEmail: emailState.selectedEmail,
       selectedMailbox: emailState.selectedMailbox,
@@ -131,6 +132,8 @@ export function clearAllStores(): void {
   bumpStoreEpoch();
   useEmailStore.setState({
     emails: [],
+    oldRows: false,
+    listRequested: false,
     mailboxes: [],
     selectedEmail: null,
     isLoadingEmail: false,
@@ -205,7 +208,7 @@ export function forgetAccountRows(accountId: string, activeClient: IJMAPClient |
   if (state.viewingAccountId === accountId) {
     const inbox = state.mailboxes.find((m) => m.role === 'inbox' && !m.isShared);
     state.selectAccountMailbox(null, inbox?.id ?? '');
-    useEmailStore.setState({ emails: [] });
+    useEmailStore.setState({ emails: [], oldRows: false });
     if (activeClient && inbox) void useEmailStore.getState().fetchEmails(activeClient, inbox.id);
     return;
   }

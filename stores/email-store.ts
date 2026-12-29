@@ -249,6 +249,10 @@ interface SpamUndoRecord { emailId: string; originalMailboxId: string; accountId
 
 interface EmailStore {
   emails: Email[];
+  /** The rows are those of the folder, tag or view open before (hasOldRows). */
+  oldRows: boolean;
+  /** The first page of the open list is on its way (beginEmailListRequest). */
+  listRequested: boolean;
   mailboxes: Mailbox[];
   /**
    * Mailbox caches keyed by accountId. Populated for every connected account
@@ -2070,8 +2074,50 @@ function captureEmailListQuery(): () => boolean {
 
 function beginEmailListRequest(): () => boolean {
   emailListRequest++;
-  return captureEmailListRequest();
+  useEmailStore.setState({ listRequested: true });
+  return newestListRequest = captureEmailListRequest();
 }
+
+let newestListRequest: (() => boolean) | null = null;
+
+/**
+ * The request is over, however it ended. Rows still those of the folder
+ * before by then (it failed quietly, or was broken off) go: nothing would tell
+ * them from the open folder's own. One overtaken by a newer one ends nothing.
+ */
+function endEmailListRequest(request: () => boolean): void {
+  if (request !== newestListRequest) return;
+  useEmailStore.setState((state) => ({
+    listRequested: false,
+    ...(state.oldRows ? { ...newList([]), hasMoreEmails: false, totalEmails: 0 } : {}),
+  }));
+}
+
+/** The folder or tag open, as a key to compare. The folder behind a tag is not on screen, and changes without it. */
+export function openPlace(state: Pick<EmailStore, 'viewingAccountId' | 'selectedMailbox' | 'selectedKeyword' | 'selectedKeywordAccountId' | 'scheduledAccountScope'>): string {
+  const login = state.viewingAccountId ?? useAuthStore.getState().activeAccountId;
+  // Every account's Scheduled has the one folder id, and its own scope.
+  return JSON.stringify(state.selectedKeyword
+    ? [login, state.selectedKeyword, state.selectedKeywordAccountId]
+    : [login, state.selectedMailbox, state.scheduledAccountScope]);
+}
+
+/** Notes, as another folder or tag opens (`next`), that the rows listed are not its own. */
+function leavingRows(state: EmailStore, next: Partial<EmailStore>): Pick<EmailStore, 'oldRows'> {
+  return { oldRows: state.oldRows || (state.emails.length > 0 && openPlace(state) !== openPlace({ ...state, ...next })) };
+}
+
+/**
+ * Whether the rows are those of the folder open before, while the list of
+ * this one is on its way. They stay in sight for a moment, so a quick switch
+ * doesn't flicker, and in the store until the server answers. Nothing may be
+ * done to them: the open folder doesn't show them.
+ */
+export const hasOldRows = (state: Pick<EmailStore, 'oldRows' | 'listRequested' | 'emails' | 'isScheduledView'>): boolean =>
+  state.oldRows && state.listRequested && state.emails.length > 0 && !state.isScheduledView;
+
+/** The rows of the open list, in place of what was there. */
+export const newList = (emails: Email[]): Pick<EmailStore, 'emails' | 'oldRows'> => ({ emails, oldRows: false });
 
 // captureEmailListQuery drops a page in flight once the search input
 // changes, so whatever changes it has to clear the page's loading flag too.
@@ -2109,7 +2155,7 @@ function withoutGoneFolder(state: EmailStore): Partial<EmailStore> {
   return {
     ...NO_SELECTION(state),
     selectionFocus: null,
-    emails: [],
+    ...newList([]),
     hasMoreEmails: false,
     totalEmails: 0,
     isLoadingMore: false,
@@ -2141,12 +2187,7 @@ export interface OpenFolder {
 
 export function captureOpenFolder(): OpenFolder {
   const login = () => useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId;
-  const place = () => {
-    // Every account's Scheduled has the one folder id, and its own scope.
-    const { selectedMailbox, selectedKeyword, selectedKeywordAccountId, scheduledAccountScope } = useEmailStore.getState();
-    // The folder behind a tag is not on screen, and changes without it.
-    return JSON.stringify(selectedKeyword ? [login(), selectedKeyword, selectedKeywordAccountId] : [login(), selectedMailbox, scheduledAccountScope]);
-  };
+  const place = () => openPlace(useEmailStore.getState());
   const opened = place();
   const openedBy = login();
   const epoch = currentStoreEpoch();
@@ -4037,6 +4078,8 @@ function startProvidedSearchResults(
 
 export const useEmailStore = create<EmailStore>((set, get) => ({
   emails: [],
+  oldRows: false,
+  listRequested: false,
   mailboxes: [],
   accountMailboxes: {},
   accountSharedMailboxes: {},
@@ -4157,6 +4200,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   })),
   selectAccountMailbox: (accountId, mailboxId) => set(state => ({
     ...cancelEmailSearch(state),
+    ...leavingRows(state, { viewingAccountId: accountId, selectedMailbox: mailboxId, selectedKeyword: null, scheduledAccountScope: null }),
     viewingAccountId: accountId,
     selectedMailbox: mailboxId,
     // The search panel's folder scope names a folder of the account we are
@@ -4276,6 +4320,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   },
   selectKeyword: (keyword, accountId = null) => set(state => ({
     ...cancelEmailSearch(state),
+    ...leavingRows(state, { selectedKeyword: keyword, selectedKeywordAccountId: keyword ? accountId : null }),
     selectedKeyword: keyword,
     selectedKeywordAccountId: keyword ? accountId : null,
     isLoadingMore: false,
@@ -4333,6 +4378,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     const scopeFollows = state.searchScopeFollowsFolder && mailboxes.some(m => m.id === mailboxId);
     return {
       ...cancelEmailSearch(state),
+      ...leavingRows(state, { selectedMailbox: mailboxId, selectedKeyword: null }),
       selectedMailbox: mailboxId,
       ...(scopeFollows
         ? { searchMailboxId: mailboxId }
@@ -4377,6 +4423,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   setQuota: (quota) => set({ quota }),
 
   toggleEmailSelection: (email) => {
+    if (hasOldRows(get())) return;
     const key = emailKeyFor(email);
     const { selectedEmailKeys } = get();
     const newSelection = new Set(selectedEmailKeys);
@@ -4391,6 +4438,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   setListRows: (rows) => set({ listRows: rows }),
 
   selectRangeEmails: (target) => {
+    if (hasOldRows(get())) return;
     const { emails, lastSelectedEmailKey, selectedEmailKeys, listRows } = get();
     const anchorKey = lastSelectedEmailKey || (emails[0] && emailKeyFor(emails[0]));
     if (!anchorKey) return;
@@ -4421,6 +4469,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   },
 
   extendSelection: (direction) => {
+    if (hasOldRows(get())) return;
     const { emails, listRows, lastSelectedEmailKey, selectedEmail, selectedEmailKeys, selectionFocus } = get();
     // Walk the rows on screen, as shift-click does; without them, the emails.
     const rows: ListRow[] = listRows && listRows.length > 0
@@ -4462,6 +4511,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   },
 
   selectAllEmails: () => {
+    if (hasOldRows(get())) return;
     const { emails } = get();
     set({ selectedEmailKeys: new Set(emails.map(emailKeyFor)) });
   },
@@ -4604,7 +4654,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     try {
       const targetMailboxId = mailboxId || get().selectedMailbox;
       if (targetMailboxId === VIRTUAL_SCHEDULED_MAILBOX_ID) {
-        set({ isLoading: false, emails: [], hasMoreEmails: false, totalEmails: 0 });
+        set({ isLoading: false, ...newList([]), hasMoreEmails: false, totalEmails: 0 });
         await get().fetchScheduledEmails(client);
         return;
       }
@@ -4641,7 +4691,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         const enrichedEmails = await emailHooks.onEmailsFetched.transform(result.emails);
         if (!isCurrentView()) return;
         set({
-          emails: annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId),
+          ...newList(annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId)),
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           listOrder: crossView || hasFilters || searchQuery ? [] : getMessageListOrderFor(unifiedRole),
@@ -4684,7 +4734,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         const enrichedEmails = await emailHooks.onEmailsFetched.transform(result.emails);
         if (!isCurrentView()) return;
         set({
-          emails: annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId),
+          ...newList(annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId)),
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           listOrder: order,
@@ -4748,7 +4798,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       if (remembered) {
         background = true;
         set({
-          emails: annotateScheduledEmails(remembered.emails, get().scheduledSubmissionByEmailId),
+          ...newList(annotateScheduledEmails(remembered.emails, get().scheduledSubmissionByEmailId)),
           hasMoreEmails: remembered.hasMoreEmails,
           totalEmails: remembered.totalEmails,
           listOrder: order,
@@ -4775,7 +4825,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // this order (an account switch or boot restoring its snapshot), can
       // start from their baseline too instead of replacing every row.
       const shownSync = get().emailListSync;
-      const refreshesShownRows = background && !remembered && !!shownSync
+      const refreshesShownRows = background && !remembered && !get().oldRows && !!shownSync
         && shownSync.mailboxId === targetMailboxId
         && JSON.stringify(get().listOrder) === JSON.stringify(order);
       if (refreshesShownRows) shownFolderList = { key: listKey, mailboxId: targetMailboxId, pageSize: emailsPerPage };
@@ -4829,7 +4879,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       const threadCounts = threadCountsPatch(enrichedEmails, result.threadCounts, get().threadEmailCounts);
       set({
         ...draftThreadsPatch(result.draftThreads),
-        emails: annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId),
+        ...newList(annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId)),
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         listOrder: order,
@@ -4860,11 +4910,13 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         set({
           error: error instanceof Error ? error.message : "Failed to fetch emails",
           isLoading: false,
-          emails: [],
+          ...newList([]),
           hasMoreEmails: false,
           totalEmails: 0
         });
       }
+    } finally {
+      endEmailListRequest(isCurrentView);
     }
   },
 
@@ -6375,7 +6427,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       result.emails = await emailHooks.onEmailsFetched.transform(result.emails);
       if (!isCurrentSearch()) return;
       set({
-        emails: annotateScheduledEmails(result.emails, get().scheduledSubmissionByEmailId),
+        ...newList(annotateScheduledEmails(result.emails, get().scheduledSubmissionByEmailId)),
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         // Also here: a fast answer can land before the deferred loading write.
@@ -6395,13 +6447,15 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         searchQuery: typedQuery,
         ...(get().searchQuery !== typedQuery ? { isLoadingMore: false } : {}),
         isLoading: false,
-        emails: [],
+        ...newList([]),
         externalSearchResults: [],
         externalSearchPending: [],
         hasMoreEmails: false,
         totalEmails: 0,
         searchAbortController: null,
       });
+    } finally {
+      endEmailListRequest(isCurrentView);
     }
   },
 
@@ -6522,7 +6576,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       result.emails = await emailHooks.onEmailsFetched.transform(result.emails);
       if (!isCurrentSearch()) return;
       set({
-        emails: annotateScheduledEmails(result.emails, get().scheduledSubmissionByEmailId),
+        ...newList(annotateScheduledEmails(result.emails, get().scheduledSubmissionByEmailId)),
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         isLoading: false,
@@ -6537,13 +6591,15 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       set({
         error: error instanceof Error ? error.message : "Failed to search emails",
         isLoading: false,
-        emails: [],
+        ...newList([]),
         externalSearchResults: [],
         externalSearchPending: [],
         hasMoreEmails: false,
         totalEmails: 0,
         searchAbortController: null,
       });
+    } finally {
+      endEmailListRequest(isCurrentView);
     }
   },
 
@@ -8089,7 +8145,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     }
 
     // The rows shown before the query goes out; see removedWhileQuerying.
-    const listedBeforeQuery = get().emails.map(e => e.id);
+    // Not those of the folder before: this page takes their place.
+    const replacesOld = get().oldRows;
+    const listedBeforeQuery = replacesOld ? [] : get().emails.map(e => e.id);
 
     try {
       // Get emails per page from settings
@@ -8217,7 +8275,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         result = { ...result, emails: page, total: Math.max(0, (result.total || 0) - dropped) };
       }
 
-      const currentEmails = get().emails;
+      const currentEmails = replacesOld ? [] : get().emails;
       const previousTotal = get().totalEmails;
       const insertedCount = Math.max((result.total || 0) - previousTotal, 0);
 
@@ -8248,6 +8306,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         ) ?? result.emails[0];
       if (
         newFirst &&
+        !replacesOld &&
         !selectedKeyword &&
         mailbox?.role === 'inbox' &&
         !currentEmails.some(e => e.id === newFirst.id) &&
@@ -8336,6 +8395,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // Check if anything actually changed to avoid unnecessary re-renders
       const hasChanged =
+        replacesOld ||
         currentEmails.length !== merged.length ||
         merged.some((email, i) => {
           const curr = currentEmails[i];
@@ -8403,7 +8463,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             newCache.delete(tid);
           }
           return {
-            emails: merged,
+            ...newList(merged),
             hasMoreEmails: hasMore,
             totalEmails: effectiveTotal,
             threadEmailsCache: newCache,
@@ -9202,7 +9262,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Clear emails from local state if we're viewing this mailbox
       const currentMailbox = get().selectedMailbox;
       if (currentMailbox === mailboxId) {
-        set({ emails: [], selectedEmail: null });
+        set({ ...newList([]), selectedEmail: null });
       }
 
       const updateCounters = (mb: Mailbox): Mailbox => {
@@ -9314,7 +9374,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // while this was in flight — don't let a stale response overwrite it.
       if (!isCurrentView()) return;
       set({
-        emails: result.emails,
+        ...newList(result.emails),
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         listOrder: order,
@@ -9328,10 +9388,12 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       set({
         error: error instanceof Error ? error.message : "Failed to fetch unified emails",
         isLoading: false,
-        emails: [],
+        ...newList([]),
         hasMoreEmails: false,
         totalEmails: 0,
       });
+    } finally {
+      endEmailListRequest(isCurrentView);
     }
   },
 
@@ -9495,7 +9557,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // while this was in flight — don't let a stale response overwrite it.
       if (!isCurrentView()) return;
       set({
-        emails: result.emails,
+        ...newList(result.emails),
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         isLoading: false,
@@ -9507,10 +9569,12 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       set({
         error: error instanceof Error ? error.message : "Failed to fetch cross-account view",
         isLoading: false,
-        emails: [],
+        ...newList([]),
         hasMoreEmails: false,
         totalEmails: 0,
       });
+    } finally {
+      endEmailListRequest(isCurrentView);
     }
   },
 
@@ -10052,6 +10116,8 @@ useEmailStore.subscribe((state, prev) => {
   if (state.emails === prev.emails || !shownFolderList) return;
   if (
     state.selectedMailbox !== shownFolderList.mailboxId ||
+    // Another login's folder can have the same id: the rows left are not its.
+    state.oldRows || prev.oldRows ||
     state.searchQuery ||
     !isFilterEmpty(state.searchFilters) ||
     state.selectedKeyword ||

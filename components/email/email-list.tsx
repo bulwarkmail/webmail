@@ -40,7 +40,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useEmailStore, resolveEmailBlobContext, ArchiveMailboxNotFoundError, resolveSelectedEmails, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, removalFolder, canRemoveFromFolder, restoreBatchesForSelection, type ListRow , type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore, hasOldRows, resolveEmailBlobContext, ArchiveMailboxNotFoundError, resolveSelectedEmails, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, removalFolder, canRemoveFromFolder, restoreBatchesForSelection, type ListRow , type CrossAccountMoveReceipt } from "@/stores/email-store";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";
@@ -203,6 +203,12 @@ const NO_GROUPS: ReadonlySet<string> = new Set();
  * before the skeleton rows replace them.
  */
 const SWITCH_SKELETON_DELAY_MS = 300;
+
+/** What a row can do, by mouse or key: nothing while it is one of the folder open before. */
+function exceptOnOldRows<T extends object>(handlers: T): T {
+  return Object.fromEntries(Object.entries(handlers).map(([name, run]) => [name, run && ((...args: unknown[]) =>
+    (hasOldRows(useEmailStore.getState()) ? undefined : run(...args)))])) as T;
+}
 
 /** Rows per page in simple mode's paged list. */
 const LIST_PAGE_SIZE = 50;
@@ -458,6 +464,8 @@ export function EmailList({
   }, [switchingPlace, placeKey]);
   const showSkeleton = isLoading && (emails.length === 0 || (switchingPlace && skeletonPlaceKey === placeKey));
   const showLoadingOverlay = isLoading && emails.length > 0 && !switchingPlace;
+  // In sight for that moment, but the mouse passes through them.
+  const hasRowsLeft = useEmailStore(hasOldRows);
 
   // "Group by date": headers for Today, Yesterday, the weekdays, Last week,
   // Last month and Older, only while the list runs by date. Search, filter
@@ -536,6 +544,8 @@ export function EmailList({
   const totalEmails = useEmailStore((state) => state.totalEmails);
 
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<Email>();
+  // Its message is one of the folder it was opened in.
+  useEffect(() => { closeContextMenu(); }, [placeKey, closeContextMenu]);
   const archiveActionEnabled = useArchiveActionEnabled();
   /**
    * The row the menu was opened on, as the list currently has it. The menu holds
@@ -1240,7 +1250,7 @@ export function EmailList({
 
   // Rows are memoised (MemoizedThreadListItem), which only pays off if what
   // they are handed keeps its identity from one render to the next.
-  const rowHandlers = useStableHandlers({
+  const rowHandlers = useStableHandlers(exceptOnOldRows({
     onToggleExpandKey: handleToggleThreadExpansion,
     onCollapseAllThreads: collapseAllThreadsAndNotify,
     onEmailSelect: (email: Email) => {
@@ -1267,7 +1277,7 @@ export function EmailList({
     onMarkAsSpam,
     onUndoSpam,
     onOpenAttachment,
-  });
+  }));
   // One expand toggle per thread, kept for as long as the list lives.
   const toggleExpandByThread = useRef(new Map<string, () => void>());
   const toggleExpandFor = (threadKey: string) => {
@@ -1742,6 +1752,7 @@ export function EmailList({
                 aria-multiselectable
                 aria-busy={isLoading || undefined}
                 data-setsize={footerHasMore ? -1 : itemOfThread.length}
+                className={cn(hasRowsLeft && "pointer-events-none")}
               >
                 {pageItems.map((index) => (
                   <div key={items[index]?.kind === 'row' ? (items[index] as { thread: ThreadGroup }).thread.threadKey : `item-${index}`} role="presentation" data-pos={rowPosOfItem.get(index)}>
@@ -1770,7 +1781,7 @@ export function EmailList({
               // Rows report where they are in the whole list (useListboxFocus);
               // -1 while more can still load.
               data-setsize={footerHasMore ? -1 : itemOfThread.length}
-              className={cn("transition-opacity duration-200", showLoadingOverlay && "opacity-50")}
+              className={cn("transition-opacity duration-200", showLoadingOverlay && "opacity-50", hasRowsLeft && "pointer-events-none")}
               style={{
                 height: `${virtualizer.getTotalSize()}px`,
                 width: '100%',

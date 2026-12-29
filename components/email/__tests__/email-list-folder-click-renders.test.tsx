@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { Profiler } from 'react';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -23,7 +23,7 @@ vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
 vi.mock('@/stores/auth-store', async () => {
   const { create } = await import('zustand');
   return {
-    useAuthStore: create(() => ({ client: null, identities: [], username: null, activeAccountId: 'acct-1', getClientForAccount: () => undefined })),
+    useAuthStore: create(() => ({ client: null, identities: [], username: null, activeAccountId: 'acct-1', getClientForAccount: () => undefined, getAllConnectedClients: () => new Map() })),
   };
 });
 vi.mock('@/stores/account-store', () => {
@@ -65,7 +65,7 @@ afterAll(() => { delete element.scrollTo; });
 beforeEach(() => {
   useEmailStore.setState({
     selectedMailbox: 'inbox', mailboxes: [folder('inbox', 'inbox'), folder('sent', 'sent')],
-    isUnifiedView: false, unifiedRole: null, selectedEmailKeys: new Set(),
+    isUnifiedView: false, unifiedRole: null, selectedEmailKeys: new Set(), emails: [], oldRows: false, listRequested: false, isLoading: false,
   });
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
@@ -99,6 +99,44 @@ describe('rows during a folder switch', () => {
     // Sent's rows came: they show their recipients.
     rerender(<List emails={SENT} />);
     expect(await screen.findByText('Recipient c')).toBeInTheDocument();
+  });
+
+  it("don't open, tick or show a menu while the next folder's list is on its way, and its own do", async () => {
+    const onEmailSelect = vi.fn();
+    const list = (emails: Email[]) => <EmailList emails={emails} onEmailSelect={onEmailSelect} />;
+    act(() => { useEmailStore.setState({ emails: INBOX }); });
+    const { rerender, container } = render(list(INBOX));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const rowOf = (id: string) => container.querySelector<HTMLElement>(`[data-email-id="${id}"]`)!;
+    const use = (id: string) => {
+      fireEvent.click(rowOf(id));
+      fireEvent.contextMenu(rowOf(id));
+    };
+
+    act(() => { useEmailStore.setState({ selectedMailbox: 'sent', oldRows: true, listRequested: true, isLoading: true }); });
+    rerender(list(INBOX));
+    expect(rowOf('a').closest('[role="treegrid"]')).toHaveClass('pointer-events-none');
+    use('a');
+    fireEvent.click(rowOf('a').querySelector('[role="checkbox"], input')!);
+    expect(onEmailSelect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
+
+    act(() => { useEmailStore.setState({ emails: SENT, oldRows: false, listRequested: false, isLoading: false }); });
+    rerender(list(SENT));
+    expect(rowOf('c').closest('[role="treegrid"]')).not.toHaveClass('pointer-events-none');
+    use('c');
+    expect(onEmailSelect).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+
+  it('close their menu when another folder opens', async () => {
+    const { container } = render(<List emails={INBOX} />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    fireEvent.contextMenu(container.querySelector('[data-email-id="a"]')!);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    act(() => { useEmailStore.setState({ selectedMailbox: 'sent' }); });
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('a tick draws only the row ticked', async () => {
