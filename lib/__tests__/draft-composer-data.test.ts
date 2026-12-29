@@ -12,7 +12,7 @@ const DRAFT = {
   textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], bodyValues: { '1': { value: 'Hi' } },
 } as unknown as Email;
 
-const open = (draft: Email) => composerDataFromDraft(draft, { identities: [], noSubject: '(no subject)' });
+const open = (draft: Email) => composerDataFromDraft(draft, { version: undefined, identities: [], noSubject: '(no subject)' });
 
 // compose-p3-6: a re-opened draft showed bare addresses and sent without the names.
 describe('composerDataFromDraft', () => {

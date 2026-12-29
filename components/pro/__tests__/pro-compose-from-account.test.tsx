@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
+import type { DraftVersion } from '@/lib/draft-version';
 
 /**
  * The Pro shell hoists every "show composer" intent - including `mailto:`
@@ -128,13 +129,13 @@ describe('Pro compose tab - From defaults to the open mailbox', () => {
  */
 describe('Pro compose tab - a draft that lives in a group account', () => {
   const saved = { client: authState.client, getClientForAccount: authState.getClientForAccount, sendEmail: emailState.sendEmail };
-  const activeClient = { getAccountId: () => 'jmap-1', deleteEmail: vi.fn().mockResolvedValue(undefined) };
-  const secondLogin = { getAccountId: () => 'e', deleteEmail: vi.fn().mockResolvedValue(undefined) };
+  const activeClient = { getAccountId: () => 'jmap-1', removeDraftVersion: vi.fn().mockResolvedValue(true) };
+  const secondLogin = { getAccountId: () => 'e', removeDraftVersion: vi.fn().mockResolvedValue(true) };
 
   beforeEach(() => {
     composerProps.current = null;
-    activeClient.deleteEmail.mockClear();
-    secondLogin.deleteEmail.mockClear();
+    activeClient.removeDraftVersion.mockClear();
+    secondLogin.removeDraftVersion.mockClear();
     Object.assign(authState, {
       client: activeClient,
       getClientForAccount: (id: string) => (id === 'local-2' ? secondLogin : undefined),
@@ -148,15 +149,18 @@ describe('Pro compose tab - a draft that lives in a group account', () => {
 
   it('discards the draft in its account, through the login it was saved with', async () => {
     render(<ProComposeTabBody tabId="tab-1" data={TAB_DATA} />);
-    const onDiscardDraft = composerProps.current?.onDiscardDraft as (id: string, draft?: { accountId?: string; localAccountId?: string }) => Promise<void>;
+    const onDiscardDraft = composerProps.current?.onDiscardDraft as (id: string, draft?: { version?: DraftVersion }) => void;
 
-    await onDiscardDraft('eaaaaab', { accountId: 'c', localAccountId: 'local-2' });
-    expect(secondLogin.deleteEmail).toHaveBeenCalledWith('eaaaaab', 'c');
-    expect(activeClient.deleteEmail).not.toHaveBeenCalled();
+    const version = { localAccountId: 'local-2', accountId: 'c', id: 'eaaaaab', blobId: 'blob' };
+    onDiscardDraft('eaaaaab', { version });
+    expect(secondLogin.removeDraftVersion).toHaveBeenCalledWith(version);
+    expect(activeClient.removeDraftVersion).not.toHaveBeenCalled();
 
-    // An own draft of the active login, as before.
-    await onDiscardDraft('draft-1');
-    expect(activeClient.deleteEmail).toHaveBeenCalledWith('draft-1', undefined);
+    // Without a version nothing says what to remove, not even in the active login.
+    onDiscardDraft('draft-1');
+    await Promise.resolve();
+    expect(secondLogin.removeDraftVersion).toHaveBeenCalledTimes(1);
+    expect(activeClient.removeDraftVersion).not.toHaveBeenCalled();
   });
 
   it('passes the draft account on to the send', async () => {

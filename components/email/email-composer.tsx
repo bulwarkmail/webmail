@@ -222,6 +222,7 @@ import { RecentFilesMenuSection } from "@/components/email/recent-files-menu-sec
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
 import { noteOpenDraft } from "@/lib/desktop/window-restore";
+import { draftVersionOf, removeDraftVersion, type DraftVersion } from "@/lib/draft-version";
 import type { RescuedDraft } from "@/lib/popout/channel";
 import { toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
@@ -330,6 +331,8 @@ export interface ComposerDraftData {
    * login it went through.
    */
   draftLocalAccountId?: string;
+  /** What `draftId` was when it was read or saved: its old version is removed by this alone. */
+  draftVersion?: DraftVersion;
   /**
    * Server-side attachments of a re-opened draft (blobId references, no local
    * File). Without these the composer starts with zero attachments and the
@@ -407,6 +410,8 @@ interface EmailComposerProps {
     draftId?: string;
     /** Account `draftId` lives in, when not the own one (see ComposerDraftData). */
     draftAccountId?: string;
+    /** The draft this was written in, to remove once it is out. */
+    draftVersion?: DraftVersion;
     fromEmail?: string;
     fromName?: string;
     identityId?: string;
@@ -462,9 +467,9 @@ interface EmailComposerProps {
   /**
    * `accountId`: the account the draft lives in, when not the own one (see
    * ComposerDraftData.draftAccountId). `localAccountId`: the login it was
-   * saved through, as for onSend.
+   * saved through, as for onSend. `version`: what to remove, when that is known.
    */
-  onDiscardDraft?: (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => void;
+  onDiscardDraft?: (draftId: string, draft?: { accountId?: string; localAccountId?: string; version?: DraftVersion }) => void;
   onSaveState?: (data: ComposerDraftData) => void;
   /**
    * Undo after the bin: opens a composer again with what this one held. The
@@ -519,12 +524,12 @@ interface EmailComposerProps {
      * The window closes with its draft kept: another window says so, as
      * this one is gone before a toast here could be read.
      */
-    onDraftKept?: (draftId: string, where: { accountId?: string; localAccountId?: string }) => void;
+    onDraftKept?: (draftId: string, where: { accountId?: string; localAccountId?: string; version?: DraftVersion }) => void;
     /**
      * The bin closed the window: another window says "Draft discarded" with Undo. `draftId` is
      * null before the first save; `state` is the composer as it was, for Undo to bring back.
      */
-    onDraftDiscarded?: (draftId: string | null, where: { accountId?: string; localAccountId?: string }, state: ComposerDraftData) => void;
+    onDraftDiscarded?: (draftId: string | null, where: { accountId?: string; localAccountId?: string; version?: DraftVersion }, state: ComposerDraftData) => void;
   };
   /** The subject as typed, for a host that shows it (a Pro compose tab's title). */
   onSubjectChange?: (subject: string) => void;
@@ -1258,6 +1263,8 @@ export function EmailComposer({
   // The login draftId was saved through (see ComposerDraftData); kept in step with it.
   const [draftLocalAccountId, setDraftLocalAccountId] = useState<string | undefined>(initialData?.draftLocalAccountId);
   const draftLocalAccountIdRef = useRef<string | undefined>(initialData?.draftLocalAccountId);
+  // What was read or saved under draftId; kept in step with it.
+  const draftVersionRef = useRef<DraftVersion | undefined>(initialData?.draftVersion);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   // The last save stayed on this device: the server wasn't there.
   const [savedOnDevice, setSavedOnDevice] = useState(false);
@@ -1570,19 +1577,6 @@ export function EmailComposer({
   const loginFor = (localAccountId: string | null | undefined): string | undefined =>
     localAccountId ?? activeAccountId ?? undefined;
 
-  // Removes a draft version through the login it was saved with (the
-  // composing one when that is not known), never through another: the same
-  // id names another message on another server. Best effort, as createDraft
-  // removes the previous version: a leftover copy in Drafts is the worst case.
-  const removeDraftVersion = async (id: string, localAccountId: string | undefined, accountId: string | undefined) => {
-    const owner = localAccountId ? useAuthStore.getState().getClientForAccount(localAccountId) : composerClientRef.current;
-    if (!owner) return;
-    try {
-      await owner.deleteEmail(id, accountId);
-    } catch (err) {
-      debug.warn('email', 'Failed to remove the replaced draft version:', err);
-    }
-  };
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
 
@@ -2341,6 +2335,7 @@ export function EmailComposer({
     ...stateRef.current,
     attachments: snapshotAttachments(attachmentsRef.current),
     draftAccountId: draftAccountIdRef.current,
+    draftVersion: draftVersionRef.current,
     mode,
     replyTo,
     priority: priorityRef.current,
@@ -3601,7 +3596,9 @@ export function EmailComposer({
     try {
       const previousDraftId = draftIdRef.current;
       const previousDraftAccountId = draftAccountIdRef.current;
-      const previousDraftLogin = draftLocalAccountIdRef.current;
+      // The composer's own record, whatever a plugin makes of the draft below.
+      const previousDraft = draftVersionRef.current;
+      const previousDraftLogin = previousDraft?.localAccountId ?? draftLocalAccountIdRef.current;
       const savingLogin = loginFor(currentIdentityParts.localAccountId);
       const hookAttachmentSources = emailHooks.onBeforeDraftAutoSave.size > 0
         ? new Map<string, ComposerAttachment>()
@@ -3697,14 +3694,14 @@ export function EmailComposer({
         savedDraft.htmlBody,
         replyThreadingHeaders?.inReplyTo,
         replyThreadingHeaders?.references,
-        { priority, accountId: draftAccountId, previousDraftAccountId: replacedElsewhere ? undefined : previousDraftAccountId, classification: classificationRef.current.draftChoice, ...(selectedTagIds.length > 0 ? { keywords: selectedTagIds.map((id) => KEYWORD_PREFIX + id) } : {}) },
+        { priority, accountId: draftAccountId, previousDraftAccountId: replacedElsewhere ? undefined : previousDraftAccountId, ...(previousDraft?.localAccountId === savingLogin ? { previousDraft } : {}), classification: classificationRef.current.draftChoice, ...(selectedTagIds.length > 0 ? { keywords: selectedTagIds.map((id) => KEYWORD_PREFIX + id) } : {}) },
       );
       if (replacedElsewhere) {
         if (isStandInId(savedDraftId) && savingLogin) {
           // The new version is only on this device: the old one stays until it's up.
           await noteDraftReplacedElsewhere(savingLogin, savedDraftId, { login: previousDraftLogin!, jmap: previousDraftAccountId, id: savedDraft.draftId! });
         } else {
-          await removeDraftVersion(savedDraft.draftId!, previousDraftLogin, previousDraftAccountId);
+          await removeDraftVersion(previousDraft);
         }
       }
 
@@ -3714,6 +3711,10 @@ export function EmailComposer({
       draftIdRef.current = savedDraftId;
       draftAccountIdRef.current = draftAccountId;
       draftLocalAccountIdRef.current = savingLogin;
+      draftVersionRef.current = draftVersionOf(
+        { id: savedDraftId, blobId: composerClient.draftBlobIdOf?.(savedDraftId, draftAccountId) },
+        { accountId: draftAccountId ?? composerClient.getAccountId?.(), localAccountId: savingLogin },
+      );
       // Before a save's promise settles: quitting waits for it, then keeps this list.
       noteOpenDraft(effectiveSessionKey, { draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });
       setDraftId(savedDraftId);
@@ -4897,11 +4898,7 @@ export function EmailComposer({
       const sendHandledByPlugin = pluginOutcome === 'handled';
       if (sendHandledByPlugin) {
         sentRef.current = true;
-        if (finalDraftId) {
-          // Through the login the draft was saved with (see saveDraft) - not
-          // the active account, where the id doesn't resolve (#461).
-          void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
-        }
+        if (finalDraftId) void removeDraftVersion(draftVersionRef.current);
         if (effectiveDelayedUntil) await onScheduledSendCreated?.();
       } else {
         // Standard JMAP send path
@@ -4972,7 +4969,8 @@ export function EmailComposer({
         // handed to the send, which removes it on the sending server - where
         // its id names another message, if any. It is removed through its
         // own login once the message is out.
-        const draftLogin = draftLocalAccountIdRef.current;
+        const draftVersion = finalDraftId ? draftVersionRef.current : undefined;
+        const draftLogin = draftVersion?.localAccountId ?? draftLocalAccountIdRef.current;
         const draftAccountAtSend = draftAccountIdRef.current;
         const draftElsewhere = !!finalDraftId && !!draftLogin && draftLogin !== loginFor(identityLocalAccountId);
 
@@ -4990,6 +4988,7 @@ export function EmailComposer({
           draftId: draftIdRef.current,
           draftAccountId: draftAccountIdRef.current,
           draftLocalAccountId: draftLocalAccountIdRef.current,
+          draftVersion: draftVersionRef.current,
         };
         // A second check may have asked again: the Undo time starts now.
         effectiveDelayedUntil = sendDelayTime();
@@ -5002,6 +5001,7 @@ export function EmailComposer({
           htmlBody: sealedOutgoing.html || undefined,
           draftId: finalDraftId && !draftElsewhere ? finalDraftId : undefined,
           draftAccountId: finalDraftId && !draftElsewhere ? draftAccountAtSend : undefined,
+          draftVersion: draftElsewhere ? undefined : draftVersion,
           fromEmail,
           fromName,
           identityId: rawId,
@@ -5033,7 +5033,7 @@ export function EmailComposer({
           return;
         }
         // Not when nothing went: no host.
-        if (draftElsewhere && onSend) await removeDraftVersion(finalDraftId!, draftLogin, draftAccountAtSend);
+        if (draftElsewhere && onSend) await removeDraftVersion(draftVersion);
 
         // Replying trusts the recipients, but not while the organisation
         // blocks remote content: the list would take effect the moment the
@@ -5063,6 +5063,7 @@ export function EmailComposer({
       draftIdRef.current = null;
       draftAccountIdRef.current = undefined;
       draftLocalAccountIdRef.current = undefined;
+      draftVersionRef.current = undefined;
       setDraftId(null);
       setDraftAccountId(undefined);
       setDraftLocalAccountId(undefined);
@@ -5178,7 +5179,7 @@ export function EmailComposer({
   const announceKeptDraft = () => {
     const draftId = draftIdRef.current;
     if (!draftId) return;
-    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
+    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current, version: draftVersionRef.current };
     const ownWindowKept = ownWindowRef.current?.onDraftKept;
     if (ownWindowKept) {
       ownWindowKept(draftId, where);
@@ -5520,6 +5521,7 @@ export function EmailComposer({
       onDiscardDraft(discardedDraftId, {
         accountId: draftAccountIdRef.current,
         localAccountId: draftLocalAccountIdRef.current,
+        version: draftVersionRef.current,
       });
     }
     stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
@@ -5590,7 +5592,7 @@ export function EmailComposer({
     }
     afterCloseRef.current = null;
     const draftId = draftIdRef.current;
-    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
+    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current, version: draftVersionRef.current };
     const snapshot = snapshotStateRef.current();
     const discard = onDiscardDraft;
     const restore = onRestoreDiscarded;

@@ -87,8 +87,9 @@ function makeClient() {
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMaxDelayedSend: () => 0,
     deleteEmail: vi.fn().mockResolvedValue(undefined),
+    removeDraftVersion: vi.fn().mockResolvedValue(true),
     createDraft: vi.fn(async (...args: Parameters<IJMAPClient['createDraft']>) => `saved-${args[1]}`),
-    getEmail: vi.fn().mockResolvedValue(null),
+    getEmail: vi.fn(async (id: string) => (id === synthetic.draft?.id ? synthetic.draft : null)),
     uploadBlob: vi.fn().mockResolvedValue({ blobId: 'completed-B-blob', size: 12, type: 'text/plain', accountId: 'acc' }),
     sendEmail: submit, sendRawEmail: submit,
   };
@@ -164,7 +165,7 @@ beforeEach(() => {
   useIdentityStore.setState({ identities: [{ id: 'me', email: 'a@example.org', name: 'A', mayDelete: false }] });
   useUIStore.getState().setDeviceType(false, false, true);
   useProTabStore.setState({ tabs: [], activeTabId: '' });
-  synthetic.draft = { id: 'draft-B', sourceAccountId: 'acc', sourceClientAccountId: 'login-a', subject: 'B subject',
+  synthetic.draft = { id: 'draft-B', blobId: 'blob-B', sourceAccountId: 'acc', sourceClientAccountId: 'login-a', subject: 'B subject',
     from: [{ email: 'a@example.org' }], to: [{ email: 'b@example.test' }], cc: [], bcc: [],
     keywords: { $draft: true }, mailboxIds: { drafts: true }, textBody: [{ partId: 'body', type: 'text/plain' }],
     bodyValues: { body: { value: 'B body' } }, attachments: [] } as unknown as Email;
@@ -224,7 +225,7 @@ describe.each([false, true])('composer recovery ownership (Strict Mode: %s)', st
     await waitFor(expectB);
     expect(document.querySelector('[data-mv-compose-window]')).toBeInTheDocument();
     if (attachment) expect(screen.getByText('B-existing.txt')).toBeInTheDocument();
-    expect(client.createDraft).not.toHaveBeenCalled(); expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(client.createDraft).not.toHaveBeenCalled(); expect(client.removeDraftVersion).not.toHaveBeenCalled();
   });
   it('keeps fresh edited text through repeated desktop/phone round trips', async () => {
     await openFresh(strict); edit('A edited', 'A body edited');
@@ -282,10 +283,10 @@ describe.each([false, true])('composer recovery ownership (Strict Mode: %s)', st
     fireEvent.click(screen.getByRole('button', { name: 'discard' }));
     expect(screen.queryByTestId('composer-subject')).toBeNull();
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(client.removeDraftVersion).not.toHaveBeenCalled();
     const discarded = useToastStore.getState().toasts.find(toast => toast.title === 'draft_discarded')!;
     await act(async () => { await vi.advanceTimersByTimeAsync(discarded.duration! + 1); });
-    expect(client.deleteEmail).toHaveBeenCalledWith('draft-B', 'acc');
+    expect(client.removeDraftVersion).toHaveBeenCalledWith(expect.objectContaining({ id: 'draft-B', accountId: 'acc' }));
     expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
     fireEvent.click(screen.getByText('stub compose'));
     await waitFor(() => expect(subject()).toHaveValue(''));
@@ -304,7 +305,7 @@ describe.each([false, true])('composer recovery ownership (Strict Mode: %s)', st
       expect(screen.getByText('B-existing.txt')).toBeInTheDocument();
     }
     await act(async () => { await vi.advanceTimersByTimeAsync(discarded.duration! + 1); });
-    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(client.removeDraftVersion).not.toHaveBeenCalled();
   });
   it('intentional rescued-draft adoption and Continue preserve the snapshot', async () => {
     render(strict ? <React.StrictMode><MailApp /></React.StrictMode> : <MailApp />);

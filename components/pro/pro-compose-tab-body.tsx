@@ -7,6 +7,7 @@ import { ErrorBoundary, ComposerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useAccountStore } from "@/stores/account-store";
+import { discardDraftVersion, type DraftVersion } from "@/lib/draft-version";
 import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
@@ -171,24 +172,9 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
     });
   }, [closeTab]);
 
-  const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
-    if (!client) return;
-    // Same routing as the inline composer's discard: the login the draft was
-    // saved with, and the account it lives in (see ComposerDraftData), never
-    // another login once that one is gone.
-    const draftClient = draft?.localAccountId
-      ? useAuthStore.getState().getClientForAccount(draft.localAccountId)
-      : client;
-    if (!draftClient) {
-      toast.error(t('email_composer.discard_signed_out'));
-      return;
-    }
-    try {
-      await draftClient.deleteEmail(draftId, draft?.accountId);
-    } catch (error) {
-      console.error('Failed to discard draft:', error);
-    }
-  }, [client, t]);
+  const handleDiscardDraft = useCallback((_draftId: string, draft?: { version?: DraftVersion }) => {
+    void discardDraftVersion(draft?.version, t);
+  }, [t]);
 
   const handleSaveState = useCallback((state: ComposerDraftData) => {
     updateComposeDraft(tabIdRef.current, state);

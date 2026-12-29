@@ -1,3 +1,4 @@
+import type { DraftVersion } from '@/lib/draft-version';
 import type { MessagePriority } from '@/lib/message-priority';
 
 /** What the composer's onSend hands its host beyond the message itself. */
@@ -10,6 +11,8 @@ export interface ComposerSendExtras {
   labelHeaders?: Record<string, string>;
   localAccountId?: string;
   draftAccountId?: string;
+  /** The draft the message was written in, removed once it is out. */
+  draftVersion?: DraftVersion;
   /** Keywords plugins set for the Sent copy (lib/outgoing/outgoing-keywords.ts). */
   keywords?: string[];
 }
@@ -33,6 +36,7 @@ export function composerSendOptions(data: ComposerSendExtras): ComposerSendExtra
     labelHeaders: data.labelHeaders,
     localAccountId: data.localAccountId,
     draftAccountId: data.draftAccountId,
+    draftVersion: data.draftVersion,
     ...(data.keywords?.length ? { keywords: data.keywords } : {}),
   };
 }

@@ -48,6 +48,8 @@ function mockServer(options: ServerOptions = {}) {
         methodResponses.push([name, { list: [{ id: 'mb-drafts', name: 'Drafts', role: 'drafts' }, { id: 'mb-sent', name: 'Sent', role: 'sent' }] }, callId]);
       } else if (name === 'Identity/get') {
         methodResponses.push([name, { list: IDENTITIES }, callId]);
+      } else if (name === 'Email/get') {
+        methodResponses.push([name, { list: (args.ids as string[]).map((id) => ({ id, blobId: 'draft-blob', keywords: { $draft: true } })) }, callId]);
       } else if (name === 'Email/set' || name === 'Email/import') {
         const ids = Object.keys((args.create ?? args.emails ?? {}) as object);
         destroyed.push(...((args.destroy ?? []) as string[]));
@@ -107,6 +109,7 @@ function send(client: JMAPClient, options: { draftId?: string; envelopeMailFrom?
     undefined, undefined,
     options.delayedUntil,
     options.envelopeMailFrom,
+    options.draftId ? { draftVersion: { localAccountId: 'me', accountId: 'account-1', id: options.draftId, blobId: 'draft-blob' } } : undefined,
   );
 }
 

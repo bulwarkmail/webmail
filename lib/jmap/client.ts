@@ -1,4 +1,5 @@
 import { recordJmapCall, reportJmapFailure } from "@/lib/error-reporting/client";
+import type { DraftVersion } from "@/lib/draft-version";
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { onConnectionsReset } from '@/lib/desktop/connections-reset';
 import { desktopJmapBase, desktopJmapOrigin, isDesktopProxiedServer, withDesktopBlobType } from '@/lib/desktop/jmap-route';
@@ -1641,8 +1642,10 @@ export interface SubmissionSendOptions {
   priority?: MessagePriority;
   /** Extra headers plugins added; see lib/outgoing/custom-headers.ts. */
   headers?: Record<string, string>;
-  /** The account the replaced draft (`draftId`) lives in; default the primary. */
+  /** The account `draftId` lives in, for its attachments; default the primary. */
   draftAccountId?: string;
+  /** The draft the message was written in, removed once it is out. */
+  draftVersion?: DraftVersion;
   /**
    * Leave no copy in Sent: the copy made for the send is destroyed once it
    * has gone (a phishing report, which the user doesn't keep).
@@ -5673,6 +5676,74 @@ export class JMAPClient implements IJMAPClient {
     throw new Error("Failed to update vacation response");
   }
 
+  /** The blob ids of the draft versions saved through this client, by account and id. */
+  private savedDrafts = new Map<string, string | undefined>();
+
+  /** The blob id of a draft saved through this client, for its DraftVersion. */
+  draftBlobIdOf(draftId: string, accountId?: string): string | undefined {
+    return this.savedDrafts.get(JSON.stringify([accountId || this.accountId, draftId]));
+  }
+
+  /**
+   * Destroys a draft version, only while it is that draft. True when it's gone,
+   * false when it stays: another message has its id, it's no draft any more, or
+   * that can't be told. `replacedBy`: the version saved on this device in its
+   * place. Never throws.
+   */
+  async removeDraftVersion(version: DraftVersion, options?: { replacedBy?: string }): Promise<boolean> {
+    return (await this.destroyDraftVersion(version, options)).gone;
+  }
+
+  /**
+   * The only place that destroys a draft. What its id names is read first: what
+   * is destroyed is gone for good, and a leftover draft is the worst the other
+   * way. A version saved here needs no reading. The server answers both, or
+   * this device both while the server is away: the device never queues the
+   * removal of a message it doesn't know. `alongside` goes with the removal
+   * when the server gets it; `response` is its answer then.
+   */
+  private async destroyDraftVersion(
+    { accountId, id, blobId }: DraftVersion,
+    { replacedBy, alongside = [] }: { replacedBy?: string; alongside?: JMAPMethodCall[] } = {},
+  ): Promise<{ gone: boolean; failure?: string; response?: JMAPResponse }> {
+    const key = JSON.stringify([accountId, id]);
+    // A stand-in is made up on this device, once: nothing else has it.
+    const standIn = isStandInId(id);
+    const server = { networkOnly: true }, device = { deviceOnly: true };
+    const routes: Array<{ networkOnly?: boolean; deviceOnly?: boolean }> = replacedBy ? [device] : standIn ? [{}] : [server, device];
+    let failure: string | undefined;
+    for (const route of routes) {
+      try {
+        if (!standIn && !(route === server && blobId && this.savedDrafts.get(key) === blobId)) {
+          const answer = await this.request([["Email/get", { accountId, ids: [id], properties: ["id", "blobId", "keywords"] }, "0"]], undefined, route);
+          const [name, result] = answer.methodResponses?.[0] ?? [];
+          if (name !== "Email/get") return { gone: false };
+          const email = result?.list?.[0] as Pick<Email, "blobId" | "keywords"> | undefined;
+          if (!email) return { gone: route === server };
+          if (!blobId || email.blobId !== blobId || !email.keywords?.["$draft"]) return { gone: false };
+        }
+        const response = await this.request(
+          [["Email/set", { accountId, destroy: [id], ...(replacedBy ? { replacedBy } : {}) }, "0"], ...(route === server ? alongside : [])],
+          undefined, route,
+        );
+        this.savedDrafts.delete(key);
+        const [name, result] = response.methodResponses?.find(([, , callId]) => callId === "0") ?? [];
+        const refused = (name === "Email/set" ? result?.notDestroyed?.[id] : result ?? {}) as { type?: string; description?: string } | undefined;
+        const stays = !!refused && refused.type !== 'notFound';
+        if (stays) console.warn('Failed to destroy a draft version:', refused);
+        return {
+          gone: !stays, response: route === server ? response : undefined,
+          ...(stays ? { failure: refused.description || refused.type || 'old draft cleanup failed' } : {}),
+        };
+      } catch (error) {
+        failure = 'old draft cleanup failed';
+        console.warn('Failed to destroy a draft version:', error);
+        if (!isNetworkFailure(error)) break;
+      }
+    }
+    return { gone: false, failure };
+  }
+
   async createDraft(
     to: string[],
     subject: string,
@@ -5689,7 +5760,7 @@ export class JMAPClient implements IJMAPClient {
     references?: string[],
     // `classification`: the composer's label choice (an id, null for none),
     // kept in X-Bulwark-Label so a re-opened draft restores it.
-    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[] },
+    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; previousDraft?: DraftVersion; classification?: string | null; keywords?: string[] },
   ): Promise<string> {
     // A draft for a group identity belongs in the group's Drafts, like its
     // Sent copy (#1090).
@@ -5820,22 +5891,13 @@ export class JMAPClient implements IJMAPClient {
 
       if (result.created?.[emailId]) {
         const newDraftId = result.created[emailId].id;
+        const onDevice = isStandInId(newDraftId);
+        if (!onDevice) this.savedDrafts.set(JSON.stringify([draftAccountId, newDraftId]), result.created[emailId].blobId);
 
-        if (draftId) {
-          try {
-            // A version saved on the device replaces the old one when it
-            // reaches the server, not before: the old one stays there until then.
-            const onDevice = isStandInId(newDraftId);
-            const destroyResponse = await this.request([
-              ["Email/set", { accountId: options?.previousDraftAccountId || this.accountId, destroy: [draftId], ...(onDevice ? { replacedBy: newDraftId } : {}) }, "0"],
-            ], undefined, onDevice ? { deviceOnly: true } : undefined);
-            const destroyResult = destroyResponse.methodResponses?.[0]?.[1];
-            if (destroyResult?.notDestroyed) {
-              console.warn('Failed to destroy old draft:', destroyResult.notDestroyed);
-            }
-          } catch (err) {
-            console.warn('Failed to destroy old draft:', err);
-          }
+        if (options?.previousDraft) {
+          // A version saved on the device replaces the old one when it
+          // reaches the server, not before: the old one stays there until then.
+          await this.removeDraftVersion(options.previousDraft, onDevice ? { replacedBy: newDraftId } : undefined);
         }
 
         return newDraftId;
@@ -6315,29 +6377,18 @@ export class JMAPClient implements IJMAPClient {
     // draft. A failure here leaves an orphan in Drafts, which is reported as
     // a filing warning rather than a failed send (#849). The submission
     // record rides along, and nothing about it may turn into a warning.
-    if (draftId && createdEmailId) {
-      // A draft still on the device is answered by the device, which can't
-      // remove a record on the server: that one goes on its own.
-      const recordAlongside = submissionToDestroy && !isStandInId(draftId) ? submissionToDestroy : undefined;
-      if (submissionToDestroy && !recordAlongside) await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);
-      try {
-        const cleanupCalls: JMAPMethodCall[] = [
-          ["Email/set", { accountId: options?.draftAccountId || this.accountId, destroy: [draftId] }, "0"],
-        ];
-        if (recordAlongside) {
-          cleanupCalls.push(submissionDestroyCall([recordAlongside], submissionAccountId, "1"));
-        }
-        const destroyResponse = await this.request(cleanupCalls);
-        const destroyResult = destroyResponse.methodResponses?.find(([, , callId]) => callId === "0")?.[1];
-        if (destroyResult?.notDestroyed && Object.keys(destroyResult.notDestroyed).length) {
-          console.error('[sendEmail] old draft cleanup notDestroyed:', JSON.stringify(destroyResult.notDestroyed, null, 2));
-          const first = Object.values(destroyResult.notDestroyed as Record<string, { type?: string; description?: string }>)[0];
-          filingError = filingError ?? (first?.description || first?.type || 'old draft cleanup failed');
-        }
-        if (recordAlongside) readSubmissionDestroy(destroyResponse, "1");
-      } catch (err) {
-        console.error('[sendEmail] old draft cleanup failed:', err);
-        filingError = filingError ?? 'old draft cleanup failed';
+    if (options?.draftVersion && createdEmailId) {
+      const { failure: leftover, response: cleanup } = await this.destroyDraftVersion(options.draftVersion, {
+        alongside: submissionToDestroy ? [submissionDestroyCall([submissionToDestroy], submissionAccountId, "1")] : [],
+      });
+      if (leftover) {
+        console.error('[sendEmail] old draft cleanup failed:', leftover);
+        filingError = filingError ?? leftover;
+      }
+      // The record goes on its own when the draft stays, or is on the device.
+      if (submissionToDestroy) {
+        if (cleanup) readSubmissionDestroy(cleanup, "1");
+        else await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);
       }
     } else if (submissionToDestroy) {
       await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);

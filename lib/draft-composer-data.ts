@@ -1,5 +1,6 @@
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { findDraftIdentityIdForLogin, type DraftSource } from '@/lib/draft-source';
+import type { DraftVersion } from '@/lib/draft-version';
 import { getDraftComposerBody } from '@/lib/email-body-selection';
 import type { Email, Identity, Mailbox } from '@/lib/jmap/types';
 import { messagePriorityFromHeaders } from '@/lib/message-priority';
@@ -53,11 +54,12 @@ const addressList = (list: Email['to']): string =>
 
 /**
  * What a composer starts from when a saved draft is opened: from the list, or from
- * last time the desktop app was running. `draft` has its full body.
+ * last time the desktop app was running. `draft` has its full body. `version`: what was
+ * read, before a plugin had a say in it.
  */
 export function composerDataFromDraft(
   draft: Email,
-  { accountId, localAccountId, identities, noSubject }: DraftSource & { identities: Identity[]; noSubject: string },
+  { accountId, localAccountId, version, identities, noSubject }: DraftSource & { version: DraftVersion | undefined; identities: Identity[]; noSubject: string },
 ): ComposerDraftData {
   const { body, plainTextMode } = getDraftComposerBody(draft);
   return {
@@ -83,6 +85,7 @@ export function composerDataFromDraft(
     draftId: draft.id,
     draftAccountId: accountId,
     draftLocalAccountId: localAccountId,
+    draftVersion: version,
     // A reply draft re-opens in compose mode; its threading headers must
     // come along or the reply leaves its thread.
     inReplyTo: draft.inReplyTo ?? undefined,
@@ -121,7 +124,7 @@ export function composerDataForEditAsNew(
   sent: Email,
   source: DraftSource & { identities: Identity[]; noSubject: string },
 ): ComposerDraftData {
-  const data = composerDataFromDraft(sent, source);
+  const data = composerDataFromDraft(sent, { ...source, version: undefined });
   return {
     ...data,
     draftId: null,

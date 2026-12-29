@@ -121,7 +121,7 @@ beforeEach(() => {
     getMailboxes: vi.fn().mockResolvedValue(folders),
     getThread: vi.fn(async (threadId: string) => ({ id: threadId, emailIds: ['m0', 'm1'] })),
     getSomeEmails: vi.fn(async (ids: string[]) => thread.filter((e) => ids.includes(e.id))),
-    getEmail: vi.fn(async (id: string) => ({ ...thread.find((e) => e.id === id)!, bodyValues: {} })),
+    getEmail: vi.fn(async (id: string) => ({ ...(id === 'sent-1' ? { ...row('sent-1', 40), mailboxIds: { drafts: true }, keywords: { $draft: true } } : thread.find((e) => e.id === id)!), bodyValues: {} })),
     deleteEmail: vi.fn().mockResolvedValue(undefined),
     markAsRead: vi.fn().mockResolvedValue(undefined),
   };

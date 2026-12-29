@@ -61,6 +61,7 @@ function mockServer(identities = IDENTITIES): Recorded {
         ] }, callId];
       }
       if (name === 'Identity/get') return [name, { list: identities[accountId] ?? [] }, callId];
+      if (name === 'Email/get') return [name, { list: (args.ids as string[]).map((id) => ({ id, blobId: 'draft-blob', keywords: { $draft: true } })) }, callId];
       if (name === 'Email/set') {
         if (args.create) {
           rec.emailSetAccount = accountId;
@@ -191,7 +192,7 @@ describe('JMAPClient.sendEmail picks the account that owns the From identity (#1
   });
 
   describe('drafts', () => {
-    const draft = (client: JMAPClient, fromEmail: string, draftId?: string, options?: { accountId?: string; previousDraftAccountId?: string }) =>
+    const draft = (client: JMAPClient, fromEmail: string, draftId?: string, options?: Parameters<JMAPClient['createDraft']>[13]) =>
       client.createDraft(['rcpt@example.net'], 'Subject', 'body', undefined, undefined, 'b', fromEmail, draftId,
         undefined, undefined, undefined, undefined, undefined, options);
 
@@ -213,21 +214,21 @@ describe('JMAPClient.sendEmail picks the account that owns the From identity (#1
       const rec = mockServer();
       // Identity switched from carol to team: the new version goes to the
       // group, the old one is destroyed in carol's account.
-      await draft(createClient({ me: 'carol@example.org', grp: 'team' }), 'team@example.org', 'old-1', { previousDraftAccountId: 'me' });
+      await draft(createClient({ me: 'carol@example.org', grp: 'team' }), 'team@example.org', 'old-1', { previousDraft: { localAccountId: 'me', accountId: 'me', id: 'old-1', blobId: 'draft-blob' } });
       expect(rec.emailSetAccount).toBe('grp');
       expect(rec.destroyAccount).toBe('me');
 
       vi.restoreAllMocks();
       const again = mockServer();
-      await draft(createClient({ me: 'carol@example.org', grp: 'team' }), 'team@example.org', 'old-2', { previousDraftAccountId: 'grp' });
+      await draft(createClient({ me: 'carol@example.org', grp: 'team' }), 'team@example.org', 'old-2', { previousDraft: { localAccountId: 'me', accountId: 'grp', id: 'old-2', blobId: 'draft-blob' } });
       expect(again.destroyAccount).toBe('grp');
     });
 
-    it('sendEmail destroys the sent draft in the account named by draftAccountId', async () => {
+    it('sendEmail destroys the sent draft in the account it lives in', async () => {
       const rec = mockServer();
       await createClient({ me: 'carol@example.org', grp: 'team' }).sendEmail(
         ['rcpt@example.net'], 'Subject', 'body', undefined, undefined, 'b', 'team@example.org', 'draft-7',
-        undefined, undefined, undefined, undefined, undefined, undefined, undefined, { draftAccountId: 'grp' },
+        undefined, undefined, undefined, undefined, undefined, undefined, undefined, { draftVersion: { localAccountId: 'me', accountId: 'grp', id: 'draft-7', blobId: 'draft-blob' } },
       );
       expectAccount(rec, 'grp');
       expect(rec.destroyAccount).toBe('grp');

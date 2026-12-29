@@ -1,4 +1,5 @@
 import type { ShareChange, ShareChangeResult, ShareTarget } from "./share-batch";
+import type { DraftVersion } from "@/lib/draft-version";
 import type { ShareKind } from "./share-rights";
 import type { DownloadKind } from "@/lib/download-guard";
 import type { ArchiveListResult, ArchiveQueryPage, RestoreResult } from "@/lib/recovery/archived-items";
@@ -485,12 +486,13 @@ export interface IJMAPClient {
      * its priority (#970). `accountId`: the account to save the draft in
      * (default: the account that owns the From identity, see
      * resolveSendAccountId). `previousDraftAccountId`: where `draftId` lives,
-     * so the replaced version is destroyed there (default: the primary
-     * account). Draft ids are only unique within one account.
+     * to look its attachments up (default: the primary account).
+     * `previousDraft`: the version this one replaces, removed once it is
+     * saved; without it none is.
      * `classification`: the label choice (an id, null for none) kept in
      * X-Bulwark-Label.
      */
-    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[] },
+    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; previousDraft?: DraftVersion; classification?: string | null; keywords?: string[] },
   ): Promise<string>;
 
   /**
@@ -500,6 +502,13 @@ export interface IJMAPClient {
    * account.
    */
   resolveSendAccountId?(fromEmail?: string): Promise<string>;
+  /** The blob id of a draft saved through this client, for its DraftVersion. */
+  draftBlobIdOf?(draftId: string, accountId?: string): string | undefined;
+  /**
+   * Destroys a draft version, only while it is that draft. True when it's gone, false when
+   * it stays. `replacedBy`: the version saved on this device in its place. Never throws.
+   */
+  removeDraftVersion(version: DraftVersion, options?: { replacedBy?: string }): Promise<boolean>;
 
   sendEmail(
     to: string[],
@@ -523,10 +532,11 @@ export interface IJMAPClient {
     // requestDsn / requireTls map to RFC 3461 / RFC 8689 envelope parameters
     // and need the matching `submissionExtensions` entry (see
     // supportsSubmissionExtension).
-    // `draftAccountId`: the account `draftId` lives in, so the sent draft is
-    // destroyed there (default: the primary account). `noSentCopy`: no copy
+    // `draftAccountId`: the account `draftId` lives in, to look its
+    // attachments up (default: the primary account). `draftVersion`: the draft
+    // the message was written in, removed once it is out. `noSentCopy`: no copy
     // stays in Sent (a phishing report).
-    options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; draftAccountId?: string; noSentCopy?: boolean; labelHeaders?: Record<string, string>; keywords?: string[] },
+    options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; draftAccountId?: string; draftVersion?: DraftVersion; noSentCopy?: boolean; labelHeaders?: Record<string, string>; keywords?: string[] },
   ): Promise<SendEmailResult>;
   /** Whether the submission account advertises an SMTP extension ("DSN", "REQUIRETLS", …). */
   supportsSubmissionExtension?(extension: string, accountId?: string): boolean;

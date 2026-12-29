@@ -316,6 +316,7 @@ describe('Composer Tags menu', () => {
     const data = composerDataFromDraft(mockEmail, {
       accountId: 'acc1',
       localAccountId: 'acc1',
+      version: undefined,
       identities: [],
       noSubject: '(No Subject)',
     });

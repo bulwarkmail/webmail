@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { DraftVersion } from '../draft-version';
 import { JMAPClient, SendUnconfirmedError } from '../jmap/client';
 
 /**
@@ -19,6 +20,9 @@ function createClient(): JMAPClient {
   });
   return client;
 }
+
+/** A draft as it was when it was opened: what a save or a send removes. */
+const opened = (id = 'draft-old-1', accountId = 'account-1'): DraftVersion => ({ localAccountId: 'login', accountId, id, blobId: `blob of ${id}` });
 
 interface JMAPMethodCall { 0: string; 1: Record<string, unknown>; 2: string }
 interface CapturedRequest { methodCalls: JMAPMethodCall[] }
@@ -46,6 +50,8 @@ function mockFlow({ failCreate = false, failSubmission = false, methodError = fa
         }, callId]);
       } else if (method === 'Identity/get') {
         methodResponses.push(['Identity/get', { list: [{ id: 'identity-1', email: 'user@example.com' }] }, callId]);
+      } else if (method === 'Email/get') {
+        methodResponses.push(['Email/get', { list: (args.ids as string[]).map((id) => ({ id, blobId: `blob of ${id}`, keywords: { $draft: true } })) }, callId]);
       } else if (method === 'Email/set') {
         const result: Record<string, unknown> = {};
         if (args.create) {
@@ -132,6 +138,7 @@ describe('draft replace lifecycle (#849)', () => {
       undefined, undefined, undefined, undefined,
       'draft-old-1',
       [{ blobId: 'blob-part-1', name: 'report.pdf', type: 'application/pdf', size: 1234 }],
+      undefined, undefined, undefined, undefined, { previousDraft: opened() },
     );
 
     expect(id).toBe('email-new-1');
@@ -154,6 +161,7 @@ describe('draft replace lifecycle (#849)', () => {
       undefined, undefined, undefined, undefined,
       'draft-old-1',
       [{ blobId: 'blob-dead', name: 'report.pdf', type: 'application/pdf', size: 1234 }],
+      undefined, undefined, undefined, undefined, { previousDraft: opened() },
     )).rejects.toThrow(/blobId does not exist/);
 
     for (const set of emailSetCalls(captured)) {
@@ -168,7 +176,8 @@ describe('draft replace lifecycle (#849)', () => {
     const result = await client.sendEmail(
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, 'identity-1', 'user@example.com',
-      'draft-old-1',
+      'draft-old-1', undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+      { draftVersion: opened() },
     );
 
     expect(result.emailId).toBe('email-new-1');
@@ -190,7 +199,8 @@ describe('draft replace lifecycle (#849)', () => {
     await expect(client.sendEmail(
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, 'identity-1', 'user@example.com',
-      'draft-old-1',
+      'draft-old-1', undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+      { draftVersion: opened() },
     )).rejects.toThrow();
 
     for (const set of emailSetCalls(captured)) {
@@ -205,7 +215,8 @@ describe('draft replace lifecycle (#849)', () => {
     await expect(client.sendEmail(
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, 'identity-1', 'user@example.com',
-      'draft-old-1',
+      'draft-old-1', undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+      { draftVersion: opened() },
     )).rejects.toThrow();
 
     // Every attempt creates a fresh copy to submit; left behind, each failed
@@ -232,7 +243,8 @@ describe('draft replace lifecycle (#849)', () => {
     await expect(client.sendEmail(
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, 'identity-1', 'user@example.com',
-      'draft-old-1',
+      'draft-old-1', undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+      { draftVersion: opened() },
     )).rejects.toThrow('Temporary failure');
 
     const destroyed = emailSetCalls(captured).flatMap(set => (set.destroy as string[] | undefined) ?? []);
@@ -246,7 +258,7 @@ describe('draft replace lifecycle (#849)', () => {
     await client.createDraft(
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, undefined, undefined,
-      'draft-old-1',
+      'draft-old-1', undefined, undefined, undefined, undefined, undefined, { previousDraft: opened() },
     );
 
     const sets = emailSetCalls(captured);
@@ -317,7 +329,7 @@ describe('a draft that lives in a group account', () => {
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, undefined, 'user@example.com',
       'eaaaaab', undefined, undefined, undefined,
-      undefined, undefined, { previousDraftAccountId: 'c' },
+      undefined, undefined, { previousDraftAccountId: 'c', previousDraft: opened('eaaaaab', 'c') },
     );
 
     expect(id).toBe('email-new-1');
@@ -336,7 +348,7 @@ describe('a draft that lives in a group account', () => {
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, 'identity-1', 'team@example.org',
       'eaaaaab', undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-      { draftAccountId: 'c' },
+      { draftAccountId: 'c', draftVersion: opened('eaaaaab', 'c') },
     );
 
     const sets = emailSetCalls(captured);
@@ -355,7 +367,7 @@ describe('a draft that lives in a group account', () => {
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, 'identity-1', 'user@example.com',
       'eaaaaab', undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-      { draftAccountId: 'c' },
+      { draftAccountId: 'c', draftVersion: opened('eaaaaab', 'c') },
     );
 
     const sets = emailSetCalls(captured);
@@ -370,7 +382,8 @@ describe('a draft that lives in a group account', () => {
     await client.sendEmail(
       ['bob@example.com'], 'Subject', 'body',
       undefined, undefined, 'identity-1', 'team@example.org',
-      'draft-old-1',
+      'draft-old-1', undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+      { draftVersion: opened() },
     );
 
     expect(emailSetCalls(captured)[1]).toEqual({ accountId: 'account-1', destroy: ['draft-old-1'] });
@@ -381,7 +394,7 @@ describe('compose failure recovery', () => {
   beforeEach(() => { vi.restoreAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
   it.each([{ methodError: true }, { missingSubmission: true }])('does not claim success or delete the old draft without confirmation: %j', async options => {
     const client = createClient(); const captured = mockFlow(options);
-    await expect(client.sendEmail(['bob@example.com'], 'Subject', 'body', undefined, undefined, 'identity-1', 'user@example.com', 'old-draft')).rejects.toThrow(
+    await expect(client.sendEmail(['bob@example.com'], 'Subject', 'body', undefined, undefined, 'identity-1', 'user@example.com', 'old-draft', undefined, undefined, undefined, undefined, undefined, undefined, undefined, { draftVersion: opened('old-draft') })).rejects.toThrow(
       // Only the missing submission is unconfirmed; a method error is a plain failure.
       options.missingSubmission ? SendUnconfirmedError : Error,
     );

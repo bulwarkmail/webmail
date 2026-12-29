@@ -1,4 +1,5 @@
 import type { IJMAPClient, KeywordDiscoveryResult, KeywordMigration } from '@/lib/jmap/client-interface';
+import type { DraftVersion } from '@/lib/draft-version';
 import type { AccountInfo, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from '@/lib/jmap/types';
 import type { SieveScript, SieveCapabilities } from '@/lib/jmap/sieve-types';
 import type { ShareChange, ShareChangeResult, ShareTarget } from '@/lib/jmap/share-batch';
@@ -1158,6 +1159,15 @@ export class DemoJMAPClient implements IJMAPClient {
     return this.getAccountId();
   }
 
+  draftBlobIdOf(draftId: string): string | undefined {
+    return this.data.emails.find((email) => email.id === draftId)?.blobId;
+  }
+
+  async removeDraftVersion({ id }: DraftVersion): Promise<boolean> {
+    await this.deleteEmail(id);
+    return true;
+  }
+
   async createDraft(
     to: string[],
     subject: string,
@@ -1172,7 +1182,7 @@ export class DemoJMAPClient implements IJMAPClient {
     htmlBody?: string,
     inReplyTo?: string[],
     references?: string[],
-    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[] },
+    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; previousDraft?: DraftVersion; classification?: string | null; keywords?: string[] },
   ): Promise<string> {
     const draftsMb = this.data.mailboxes.find(m => m.role === 'drafts');
     const id = draftId || generateDemoId('email');

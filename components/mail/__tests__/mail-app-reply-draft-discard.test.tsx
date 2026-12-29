@@ -99,12 +99,13 @@ const DRAFT = {
   hasAttachment: false, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], bodyValues: { '1': { value: 'My answer' } },
 };
 
-const deleteEmail = vi.fn(async (id: string) => { server.drafts = server.drafts.filter((d) => d.id !== id); });
+const VERSION = { localAccountId: 'login-a', accountId: 'acc', id: 'd1', blobId: 'blob-d1' };
+const removeDraftVersion = vi.fn(async ({ id }: { id: string }) => { server.drafts = server.drafts.filter((d) => d.id !== id); return true; });
 
 beforeEach(() => {
   server.drafts = [];
   server.composer = null;
-  deleteEmail.mockClear();
+  removeDraftVersion.mockClear();
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
@@ -113,7 +114,7 @@ beforeEach(() => {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getEmail: vi.fn(async (id: string) => server.drafts.find((d) => d.id === id) ?? null),
-    deleteEmail,
+    removeDraftVersion,
     getThread: async () => ({ emailIds: ['m1', ...server.drafts.map((d) => d.id)] }),
     getSomeEmails: async () => server.drafts,
   };
@@ -175,8 +176,8 @@ describe('the bin on a resumed reply draft (compose-p3-2)', () => {
     expect(screen.queryByTestId('reply-draft-edit')).toBeNull();
 
     // Undo is over: the draft goes, and the card stays away.
-    act(() => composer.onDiscardDraft?.('d1', {}));
-    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith('d1', undefined));
+    act(() => composer.onDiscardDraft?.('d1', { version: VERSION }));
+    await waitFor(() => expect(removeDraftVersion).toHaveBeenCalledWith(VERSION));
     await settle();
     expect(screen.queryByTestId('reply-draft-edit')).toBeNull();
     // Reply starts a new reply, not the deleted draft.
@@ -195,7 +196,7 @@ describe('the bin on a resumed reply draft (compose-p3-2)', () => {
     await waitFor(() => expect(composerDraft()).toBe('d1'));
     act(() => server.composer!.onClose());
     expect(await screen.findByTestId('reply-draft-edit')).toBeTruthy();
-    expect(deleteEmail).not.toHaveBeenCalled();
+    expect(removeDraftVersion).not.toHaveBeenCalled();
   });
 });
 

@@ -11,6 +11,7 @@ import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
+import { draftVersionOf } from "@/lib/draft-version";
 import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
 import { deliveryAddresses } from "@/lib/reply-identity";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -770,6 +771,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         // view names (see ComposerDraftData).
         draftAccountId: accountId,
         draftLocalAccountId: localAccountId,
+        draftVersion: draftVersionOf(email, { accountId: writeSource.accountId, localAccountId: writeSource.clientAccountId }),
         // The draft's already-uploaded parts - the classic path carries them
         // since #849; without this the Pro draft tab still opened the
         // composer without its files and the next save stripped them.
@@ -778,7 +780,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         classification: reopenedLabelChoice(email.headers, localAccountId),
       },
     }, { to: addresses(email.to), cc: addresses(email.cc), subject: draftSubject, body: bodyText }, onClose);
-  }, [email, accountId, localAccountId, identities, multiAccountIdentities, openComposeTab, onClose, t]);
+  }, [email, accountId, localAccountId, writeSource, identities, multiAccountIdentities, openComposeTab, onClose, t]);
 
   return (
     <div className={cn("flex h-full flex-col bg-background", className)}>

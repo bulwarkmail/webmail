@@ -30,6 +30,7 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { Button } from "@/components/ui/button";
 import { composeOptionsFor, runBeforeCompose } from "@/lib/plugin-compose-gate";
 import { composerDataFromDraft, isRestorableDraft } from "@/lib/draft-composer-data";
+import { discardDraftVersion, draftVersionOf, type DraftVersion } from "@/lib/draft-version";
 import { noteOpenDraft } from "@/lib/desktop/window-restore";
 import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
 import { emailHooks } from "@/lib/plugin-hooks";
@@ -209,7 +210,7 @@ function RestoredDraft({ draftId, accountId, ownerAccountId, onReady }: {
   const ownIdentities = useIdentityStore((s) => s.identities);
   const multi = useProMultiAccountIdentities();
   const identities = multi.enabled ? multi.allIdentities : ownIdentities;
-  const [draft, setDraft] = useState<Email | null>(null);
+  const [draft, setDraft] = useState<{ email: Email; version: DraftVersion | undefined } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [waitOver, setWaitOver] = useState(false);
@@ -235,8 +236,9 @@ function RestoredDraft({ draftId, accountId, ownerAccountId, onReady }: {
         closePopoutWindow();
         return;
       }
+      const version = draftVersionOf(found, { accountId: ownerAccountId, localAccountId: accountId });
       const transformed = await emailHooks.onBeforeEditDraft.transform(found);
-      if (!cancelled) setDraft(transformed);
+      if (!cancelled) setDraft({ email: transformed, version });
     }).catch((error) => {
       debug.error("Failed to reopen a draft:", error);
       if (!cancelled) setFailed(true);
@@ -261,13 +263,14 @@ function RestoredDraft({ draftId, accountId, ownerAccountId, onReady }: {
 
   useEffect(() => {
     if (!draft) return;
-    const from = draft.from?.[0];
+    const from = draft.email.from?.[0];
     const matched = findDraftIdentityIdForLogin(identities, from, accountId);
     // The identity may still be on its way: wait for it, then keep the address as it was.
     if (!matched && from && !waitOver) return;
-    const data = composerDataFromDraft(draft, {
+    const data = composerDataFromDraft(draft.email, {
       accountId: ownerAccountId,
       localAccountId: accountId,
+      version: draft.version,
       identities,
       noSubject: t("email_composer.no_subject"),
     });
@@ -457,22 +460,9 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     }
   }, [client, sendFromWindow]);
 
-  const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
-    if (!client) return;
-    // Through the login the draft was saved with, and never another: the id names another message there.
-    const draftClient = draft?.localAccountId
-      ? useAuthStore.getState().getClientForAccount(draft.localAccountId)
-      : client;
-    if (!draftClient) {
-      toast.error(t("email_composer.discard_signed_out"));
-      return;
-    }
-    try {
-      await draftClient.deleteEmail(draftId, draft?.accountId);
-    } catch (error) {
-      console.error("Failed to discard draft:", error);
-    }
-  }, [client, t]);
+  const handleDiscardDraft = useCallback((_draftId: string, draft?: { version?: DraftVersion }) => {
+    void discardDraftVersion(draft?.version, t);
+  }, [t]);
 
   // A send held for undo, kept in this window until it runs out.
   const heldRef = useRef<HeldSend | null>(null);
@@ -555,10 +545,10 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     onUnloadState: (state: ComposerDraftData) => {
       if (handoffId) rememberComposePayload(handoffId, { ...payload, initialData: state, prefill: null });
     },
-    onDraftKept: (draftId: string, where: { accountId?: string; localAccountId?: string }) => {
+    onDraftKept: (draftId: string, where: { accountId?: string; localAccountId?: string; version?: DraftVersion }) => {
       announceDraftKept({ draftId, ...where, localAccountId: where.localAccountId ?? useAuthStore.getState().activeAccountId ?? undefined });
     },
-    onDraftDiscarded: (draftId: string | null, where: { accountId?: string; localAccountId?: string }, state?: ComposerDraftData) => {
+    onDraftDiscarded: (draftId: string | null, where: { accountId?: string; localAccountId?: string; version?: DraftVersion }, state?: ComposerDraftData) => {
       announceDraftKept({
         ...(draftId ? { draftId } : {}),
         ...where,

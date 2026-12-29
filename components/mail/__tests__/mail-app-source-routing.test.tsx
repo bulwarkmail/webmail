@@ -10,6 +10,7 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import type { DraftVersion } from '@/lib/draft-version';
 
 // Actions on the open message act in its own login and account. Stalwart
 // numbers every account's folders and messages alike (Inbox `a`, Deleted
@@ -35,7 +36,7 @@ const sendOutcome = vi.hoisted(() => ({ current: null as Promise<unknown> | null
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: ({ onSend, onDiscardDraft }: {
     onSend?: (data: unknown) => Promise<unknown>;
-    onDiscardDraft?: (id: string, draft?: { accountId?: string; localAccountId?: string }) => void;
+    onDiscardDraft?: (id: string, draft?: { version?: DraftVersion }) => void;
   }) => (
     <div>
       <button onClick={() => { void onSend?.({ to: ['c@example.org'], cc: [], bcc: [], subject: 'Re: GRP one', body: 'Hi' }); }}>
@@ -46,7 +47,7 @@ vi.mock('@/components/email/email-composer', () => ({
         stub send as b
       </button>
       {/* A draft login B saved in its own account `cg`. */}
-      <button onClick={() => onDiscardDraft?.('maaaaad', { accountId: 'cg', localAccountId: 'login-b' })}>stub discard</button>
+      <button onClick={() => onDiscardDraft?.('maaaaad', { version: { localAccountId: 'login-b', accountId: 'cg', id: 'maaaaad', blobId: 'blob' } })}>stub discard</button>
     </div>
   ),
 }));
@@ -180,27 +181,27 @@ describe('a send from the identity of a login that has no client', () => {
 
 describe('discarding a draft another login saved', () => {
   it('deletes it through that login', async () => {
-    const other = { deleteEmail: vi.fn().mockResolvedValue(undefined) };
-    client.deleteEmail = vi.fn();
+    const other = { removeDraftVersion: vi.fn().mockResolvedValue(true) };
+    client.removeDraftVersion = vi.fn();
     useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? other : undefined) as never });
 
     render(<MailApp />);
     fireEvent.click(await screen.findByText('stub reply', {}, { timeout: 5000 }));
     fireEvent.click(await screen.findByText('stub discard', {}, { timeout: 5000 }));
 
-    await waitFor(() => expect(other.deleteEmail).toHaveBeenCalledWith('maaaaad', 'cg'));
-    expect(client.deleteEmail).not.toHaveBeenCalled();
+    await waitFor(() => expect(other.removeDraftVersion).toHaveBeenCalledWith(expect.objectContaining({ id: 'maaaaad', accountId: 'cg' })));
+    expect(client.removeDraftVersion).not.toHaveBeenCalled();
   });
 
   it('leaves it alone, and says so, once that login is gone', async () => {
-    client.deleteEmail = vi.fn();
+    client.removeDraftVersion = vi.fn();
 
     render(<MailApp />);
     fireEvent.click(await screen.findByText('stub reply', {}, { timeout: 5000 }));
     fireEvent.click(await screen.findByText('stub discard', {}, { timeout: 5000 }));
 
     await waitFor(() => expect(useToastStore.getState().toasts.map(t => t.title)).toContain('email_composer.discard_signed_out'));
-    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(client.removeDraftVersion).not.toHaveBeenCalled();
   });
 });
 

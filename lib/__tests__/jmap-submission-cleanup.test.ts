@@ -127,7 +127,7 @@ function fakeStalwart(options: FakeOptions = {}) {
         return [[name, { accountId, list: [{ id: 'identity-1', email: 'user@example.com', mayDelete: false }] }, callId]];
       case 'Email/get':
         return [[name, { accountId, list: ((args.ids as string[] | undefined) ?? []).map((id) => ({
-          id, threadId: 'thread-1', mailboxIds: { 'mb-drafts': true }, keywords: {}, to: [{ email: 'bob@example.net' }], subject: 'Subject',
+          id, threadId: 'thread-1', blobId: 'draft-blob', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true }, to: [{ email: 'bob@example.net' }], subject: 'Subject',
         })), notFound: [] }, callId]];
       case 'Email/import': {
         const created: Record<string, { id: string }> = {};
@@ -164,7 +164,7 @@ function fakeStalwart(options: FakeOptions = {}) {
           const notDestroyed: Record<string, SetError> = {};
           for (const id of args.destroy as string[]) {
             if (emails.delete(id) || id.startsWith('draft-')) destroyed.push(id);
-            else notDestroyed[id] = { type: 'notFound' };
+            else notDestroyed[id] = { type: id === 'kept-draft' ? 'forbidden' : 'notFound' };
           }
           result.destroyed = destroyed;
           if (Object.keys(notDestroyed).length) result.notDestroyed = notDestroyed;
@@ -383,6 +383,8 @@ function send(client: JMAPClient, opts: { draftId?: string; delayedUntil?: strin
     opts.draftId,
     undefined, undefined, undefined, undefined, undefined,
     opts.delayedUntil,
+    undefined,
+    opts.draftId ? { draftVersion: { localAccountId: 'me', accountId: 'account-1', id: opts.draftId, blobId: 'draft-blob' } } : undefined,
   );
 }
 
@@ -450,10 +452,10 @@ describe('destroying the record of an immediate send', () => {
   it('still reports a refused old-draft destroy riding with it on Stalwart 1.0', async () => {
     const server = fakeStalwart({ version: '1.0' });
 
-    // 'kept-draft' is unknown to the fake, so its destroy comes back notFound.
+    // The fake refuses to destroy 'kept-draft'.
     const result = await send(createClient(), { draftId: 'kept-draft' });
 
-    expect(result.filingError).toBe('notFound');
+    expect(result.filingError).toBe('forbidden');
     expect(server.destroyedIds()).toEqual([result.emailSubmissionId]);
   });
 
@@ -665,6 +667,8 @@ describe('overQuota on EmailSubmission/set create', () => {
       'EmailSubmission/get',
       'EmailSubmission/set destroy',
       'EmailSubmission/set create + EmailSubmission/get',
+      // What the draft's id names is looked at before it is destroyed.
+      'Email/get',
       'Email/set + EmailSubmission/set destroy',
     ]);
     expect(server.calls('EmailSubmission/changes')[0]).toEqual({ accountId: 'account-1', sinceState: 'n' });
@@ -1165,6 +1169,8 @@ describe('recipients the server refuses', () => {
       opts.draftId,
       undefined, undefined, undefined, undefined, undefined,
       opts.delayedUntil,
+      undefined,
+      opts.draftId ? { draftVersion: { localAccountId: 'me', accountId: 'account-1', id: opts.draftId, blobId: 'draft-blob' } } : undefined,
     );
   }
 

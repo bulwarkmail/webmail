@@ -34,7 +34,7 @@ vi.mock('@/components/email/email-composer', async () => {
         if (requestCloseRef && stub.requestClose) requestCloseRef.current = stub.requestClose;
         return () => {
           if (requestCloseRef) requestCloseRef.current = null;
-          onSaveState({ subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' });
+          onSaveState({ subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', draftVersion: { localAccountId: 'login-a', accountId: 'acc', id: 'draft-7', blobId: 'blob' }, mode: 'compose' });
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
@@ -78,7 +78,7 @@ vi.mock('@/components/email/email-list', () => ({
 const { MailApp } = await import('../mail-app');
 
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 0, unreadEmails: 0 } as Mailbox;
-let deleteEmail: ReturnType<typeof vi.fn>;
+let removeDraftVersion: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   device.current = { isMobile: false, isTablet: false, isDesktop: true };
@@ -87,11 +87,11 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
-  deleteEmail = vi.fn().mockResolvedValue(undefined);
+  removeDraftVersion = vi.fn().mockResolvedValue(true);
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
-    deleteEmail,
+    removeDraftVersion,
     getEmail: vi.fn().mockResolvedValue(null),
   };
   useAuthStore.setState({
@@ -143,9 +143,9 @@ describe('the Continue draft bar', () => {
     expect(screen.queryByText('email_composer.continue_draft')).toBeNull();
     const undoToast = useToastStore.getState().toasts.find((t) => t.title === 'draft_discarded');
     expect(undoToast?.action?.label).toBe('undo');
-    expect(deleteEmail).not.toHaveBeenCalled();
+    expect(removeDraftVersion).not.toHaveBeenCalled();
     await act(async () => { await vi.advanceTimersByTimeAsync(undoToast!.duration! + 10); });
-    expect(deleteEmail).toHaveBeenCalledWith('draft-7', 'acc');
+    expect(removeDraftVersion).toHaveBeenCalledWith(expect.objectContaining({ id: 'draft-7', accountId: 'acc' }));
   });
 
   it('brings the bar back on Undo and keeps the draft', async () => {
@@ -156,7 +156,7 @@ describe('the Continue draft bar', () => {
     act(() => undoToast.action!.onClick());
     expect(await screen.findByText('email_composer.continue_draft')).toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
-    expect(deleteEmail).not.toHaveBeenCalled();
+    expect(removeDraftVersion).not.toHaveBeenCalled();
   });
 });
 

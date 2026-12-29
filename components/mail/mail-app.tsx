@@ -73,7 +73,8 @@ import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts
 import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
-import { findDraftIdentityIdForLogin, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
+import { findDraftIdentityIdForLogin, isSameMessage, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
+import { discardDraftVersion, draftVersionOf } from "@/lib/draft-version";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { groupSearchScopeFolders, SEARCH_SCOPE_ALL_FOLDERS } from "@/lib/search-scope-folders";
 import { toast } from "@/stores/toast-store";
@@ -3462,28 +3463,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
   };
 
-  const handleDiscardDraft = async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
-    if (!client) return;
-    // Through the login the draft was saved with, as a send is (#461), and in
-    // the account it lives in: a draft back from an undone group send is in
-    // the group's Drafts, and the own account may hold another message under
-    // the same id. Never through another login, also not once that one is
-    // gone: the id names another message there (as removeDraftVersion).
-    const draftClient = draft?.localAccountId
-      ? useAuthStore.getState().getClientForAccount(draft.localAccountId)
-      : client;
-    if (!draftClient) {
-      toast.error(t('email_composer.discard_signed_out'));
-      return;
-    }
-
-    try {
-      await draftClient.deleteEmail(draftId, draft?.accountId);
-    } catch (error) {
-      console.error("Failed to discard draft:", error);
-    }
-  };
-
   // Build the quote header for a reply/forward open, running it through the
   // emailHooks.onBuildQuoteHeader transform so plugins can replace it. Stores
   // the result in composerQuoteHeader; the render site spreads it into
@@ -3647,28 +3626,30 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // composer removes the old version there when it saves, sends or
     // discards: email ids repeat across accounts and servers, so another
     // account may hold an unrelated message under the same id.
-    const { localAccountId, accountId } = resolveDraftSource(draft, {
+    const place = resolveDraftSource(draft, {
       source,
       aggregate: isAggregateListView([draft]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
     });
-    const draftClient = localAccountId ? loginClientOf(localAccountId) : client;
+    const { accountId } = place;
+    const localAccountId = place.localAccountId ?? activeAccountId ?? undefined;
+    const draftClient = place.localAccountId ? loginClientOf(place.localAccountId) : client;
     if (!draftClient) {
       toast.error(t('notifications.not_connected'));
       return;
     }
 
-    // The email list only fetches limited properties (no bodyValues/htmlBody/bcc).
-    // Fetch the full email so the composer gets all draft content.
-    if (!draft.bodyValues) {
-      const fullDraft = await draftClient.getEmail(draft.id, accountId);
-      if (!fullDraft) return;
-      draft = { ...fullDraft, sourceClientAccountId: draft.sourceClientAccountId, sourceAccountId: draft.sourceAccountId };
+    // Read there every time, also with its body loaded: the list has no body
+    // or Bcc, and only what is read there shows that the draft is in that place.
+    const found = await draftClient.getEmail(draft.id, accountId);
+    if (!found?.keywords?.$draft || !isSameMessage(draft, found)) {
+      toast.error(t('deep_link.message_not_found'));
+      return;
     }
-
-    draft = await emailHooks.onBeforeEditDraft.transform(draft);
+    const version = draftVersionOf(found, { accountId, localAccountId });
+    draft = await emailHooks.onBeforeEditDraft.transform({ ...found, sourceClientAccountId: draft.sourceClientAccountId, sourceAccountId: draft.sourceAccountId });
 
     const { bodyText } = getDraftComposerBody(draft);
 
@@ -3693,6 +3674,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const opened = composerDataFromDraft(draft, {
       accountId,
       localAccountId,
+      version,
       identities: composerIdentities,
       noSubject: t('email_composer.no_subject'),
     });
@@ -3922,6 +3904,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       draftId: restored.id,
       draftAccountId: pending.submissionAccountId,
       draftLocalAccountId: undoLogin,
+      draftVersion: draftVersionOf(restored, { accountId: pending.submissionAccountId, localAccountId: undoLogin }),
     };
     // A reply docks under its message again; with that message gone from
     // view it opens in the pane, still as a reply.
@@ -6106,7 +6089,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!kept) return;
     setReplyDraft(null);
     discardWithUndo(() => {
-      void handleDiscardDraft(kept.draft.id, kept.source).then(scanReplyDrafts);
+      void discardDraftVersion(draftVersionOf(kept.draft, kept.source), t).then(scanReplyDrafts);
     }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setReplyDraft(kept));
   };
 
@@ -6784,7 +6767,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         requestCloseRef={composerRequestCloseRef}
         onDiscardDraft={(draftId, draft) => {
           // Once it is gone, the card under its message goes too (compose-p3-2).
-          void handleDiscardDraft(draftId, draft).finally(() => {
+          void discardDraftVersion(draft?.version, t).finally(() => {
             forgetDiscardingDraft(draftId);
             scanReplyDrafts();
           });
@@ -7512,7 +7495,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                     const draft = pendingDraft;
                     setPendingDraft(null);
                     discardWithUndo(() => {
-                      if (draft.draftId) void handleDiscardDraft(draft.draftId, { accountId: draft.draftAccountId, localAccountId: draft.draftLocalAccountId });
+                      if (draft.draftId) void discardDraftVersion(draft.draftVersion, t);
                     }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setPendingDraft(draft));
                   }}
                   className="grid h-9 w-9 shrink-0 place-items-center me-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-primary/15 transition-colors"
@@ -7548,10 +7531,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   const before = conversationEmails;
                   setConversationEmails(before.filter((e) => e.id !== draft.id));
                   discardWithUndo(() => {
-                    void handleDiscardDraft(draft.id, {
+                    void discardDraftVersion(draftVersionOf(draft, {
                       accountId: conversationBlobSource?.accountId,
                       localAccountId: conversationBlobSource?.clientAccountId ?? activeAccountId ?? undefined,
-                    });
+                    }), t);
                   }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setConversationEmails(before));
                 }}
                 blobSource={conversationBlobSource}

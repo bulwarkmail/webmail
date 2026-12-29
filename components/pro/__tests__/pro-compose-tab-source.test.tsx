@@ -1,16 +1,17 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
+import type { DraftVersion } from '@/lib/draft-version';
 
 // A Pro compose tab acts on the message it answers, and on its draft, in the
 // login and account they are in. Email ids repeat across accounts and
 // servers, so the active login's client would act on its own namesake.
 
-const { activeClient, otherClient, markEmailKeyword, toastError, sendResult } = vi.hoisted(() => {
+const { activeClient, otherClient, markEmailKeyword, toastError, sendResult, VERSION } = vi.hoisted(() => {
   const makeClient = (label: string) => ({
     label,
     getAccountId: () => `jmap-${label}`,
-    deleteEmail: vi.fn(async () => {}),
+    removeDraftVersion: vi.fn(async () => true),
     getThreadEmails: async () => [],
   });
   return {
@@ -19,16 +20,17 @@ const { activeClient, otherClient, markEmailKeyword, toastError, sendResult } = 
     markEmailKeyword: vi.fn(async () => {}),
     toastError: vi.fn(),
     sendResult: { scheduled: false },
+    VERSION: { localAccountId: 'local-2', accountId: 'jmap-account-2', id: 'maaaaad', blobId: 'blob' },
   };
 });
 
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: ({ onSend, onDiscardDraft }: {
     onSend?: (d: Record<string, unknown>) => Promise<unknown>;
-    onDiscardDraft?: (id: string, draft?: { accountId?: string; localAccountId?: string }) => void;
+    onDiscardDraft?: (id: string, draft?: { version?: DraftVersion }) => void;
   }) => React.createElement('div', null,
     React.createElement('button', { onClick: () => { void onSend?.({ to: ['c@example.org'], cc: [], bcc: [], subject: 'Re', body: 'x' }); } }, 'send'),
-    React.createElement('button', { onClick: () => onDiscardDraft?.('maaaaad', { accountId: 'jmap-account-2', localAccountId: 'local-2' }) }, 'discard'),
+    React.createElement('button', { onClick: () => onDiscardDraft?.('maaaaad', { version: VERSION }) }, 'discard'),
   ),
 }));
 vi.mock('@/components/error', () => ({
@@ -80,8 +82,8 @@ beforeEach(() => {
   markEmailKeyword.mockClear();
   sendResult.scheduled = false;
   toastError.mockClear();
-  activeClient.deleteEmail.mockClear();
-  otherClient.deleteEmail.mockClear();
+  activeClient.removeDraftVersion.mockClear();
+  otherClient.removeDraftVersion.mockClear();
   auth.connected = new Set(['local-2']);
 });
 
@@ -114,8 +116,8 @@ describe('Pro compose tab', () => {
 
     fireEvent.click(screen.getByText('discard'));
 
-    await waitFor(() => expect(otherClient.deleteEmail).toHaveBeenCalledWith('maaaaad', 'jmap-account-2'));
-    expect(activeClient.deleteEmail).not.toHaveBeenCalled();
+    await waitFor(() => expect(otherClient.removeDraftVersion).toHaveBeenCalledWith(VERSION));
+    expect(activeClient.removeDraftVersion).not.toHaveBeenCalled();
   });
 
   it('leaves the draft alone, and says so, when the login that saved it is gone', async () => {
@@ -125,7 +127,7 @@ describe('Pro compose tab', () => {
     fireEvent.click(screen.getByText('discard'));
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('email_composer.discard_signed_out'));
-    expect(activeClient.deleteEmail).not.toHaveBeenCalled();
-    expect(otherClient.deleteEmail).not.toHaveBeenCalled();
+    expect(activeClient.removeDraftVersion).not.toHaveBeenCalled();
+    expect(otherClient.removeDraftVersion).not.toHaveBeenCalled();
   });
 });

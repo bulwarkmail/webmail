@@ -211,15 +211,18 @@ vi.mock('@/lib/template-utils', () => ({ substitutePlaceholders: (s: string) => 
  * login of the current From.
  */
 describe('a draft and the login it was saved with', () => {
-  let clientA: Record<string, ReturnType<typeof vi.fn> | (() => unknown)>;
-  let clientB: Record<string, ReturnType<typeof vi.fn> | (() => unknown)>;
+  let clientA: Record<string, ReturnType<typeof vi.fn> | ((id: string) => unknown)>;
+  let clientB: Record<string, ReturnType<typeof vi.fn> | ((id: string) => unknown)>;
 
   const makeClient = (ids: string[]) => {
     const createDraft = vi.fn();
     for (const id of ids) createDraft.mockResolvedValueOnce(id);
     return {
       createDraft,
-      deleteEmail: vi.fn().mockResolvedValue(undefined),
+      removeDraftVersion: vi.fn().mockResolvedValue(true),
+      isDraftVersion: vi.fn().mockResolvedValue(true),
+      draftBlobIdOf: (id: string) => `blob of ${id}`,
+      getAccountId: () => 'e',
       getEmail: vi.fn(async () => null),
       hasDelayedSend: () => false,
       getMaxDelayedSend: () => 0,
@@ -243,9 +246,12 @@ describe('a draft and the login it was saved with', () => {
     vi.clearAllMocks();
   });
 
+  /** A draft as it was when it was read or saved. */
+  const version = (localAccountId: string, id: string, accountId = 'e') => ({ localAccountId, accountId, id, blobId: `blob of ${id}` });
   const DRAFT: ComposerDraftData = {
     to: 'bob@example.com', cc: '', bcc: '', subject: 'Hello', body: '<p>x</p>', showCc: false, showBcc: false,
-    selectedIdentityId: 'login-a::id-a', subAddressTag: '', mode: 'compose', draftId: 'draft-a1',
+    selectedIdentityId: 'login-a::id-a', subAddressTag: '', mode: 'compose', draftId: 'draft-a1', draftLocalAccountId: 'login-a',
+    draftVersion: version('login-a', 'draft-a1'),
   };
 
   function open(initialData: ComposerDraftData, props: Partial<React.ComponentProps<typeof EmailComposer>> = {}) {
@@ -281,7 +287,7 @@ describe('a draft and the login it was saved with', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
     await composer.discard(onDiscardDraft);
 
-    expect(onDiscardDraft).toHaveBeenCalledWith('draft-a2', { accountId: undefined, localAccountId: 'login-a' });
+    expect(onDiscardDraft).toHaveBeenCalledWith('draft-a2', { accountId: undefined, localAccountId: 'login-a', version: version('login-a', 'draft-a2') });
   });
 
   it('saves a new version through the new login and removes the old one through its own', async () => {
@@ -295,13 +301,13 @@ describe('a draft and the login it was saved with', () => {
     // Created through B with nothing for B to remove ...
     expect(clientB.createDraft).toHaveBeenCalledTimes(1);
     expect((clientB.createDraft as ReturnType<typeof vi.fn>).mock.calls[0][7]).toBeUndefined();
-    expect((clientB.createDraft as ReturnType<typeof vi.fn>).mock.calls[0][13]?.previousDraftAccountId).toBeUndefined();
+    expect((clientB.createDraft as ReturnType<typeof vi.fn>).mock.calls[0][13]?.previousDraft).toBeUndefined();
     // ... the version A saved goes through A, and B removes nothing.
-    expect(clientA.deleteEmail).toHaveBeenCalledWith('draft-a2', undefined);
-    expect(clientB.deleteEmail).not.toHaveBeenCalled();
+    expect(clientA.removeDraftVersion).toHaveBeenCalledWith(version('login-a', 'draft-a2'));
+    expect(clientB.removeDraftVersion).not.toHaveBeenCalled();
 
     await composer.discard(onDiscardDraft);
-    expect(onDiscardDraft).toHaveBeenCalledWith('draft-b2', { accountId: undefined, localAccountId: 'login-b' });
+    expect(onDiscardDraft).toHaveBeenCalledWith('draft-b2', { accountId: undefined, localAccountId: 'login-b', version: version('login-b', 'draft-b2') });
   });
 
   it('leaves the old version in its own login while the new one is only on the device', async () => {
@@ -313,18 +319,18 @@ describe('a draft and the login it was saved with', () => {
     await composer.editSubject('Hello 2', 'Hello 3');
 
     expect(clientB.createDraft).toHaveBeenCalledTimes(1);
-    expect(clientA.deleteEmail).not.toHaveBeenCalled();
+    expect(clientA.removeDraftVersion).not.toHaveBeenCalled();
     expect(offlineQueue.noteDraftReplacedElsewhere).toHaveBeenCalledWith('login-b', 'local-standin', { login: 'login-a', jmap: undefined, id: 'draft-a2' });
   });
 
   it('keeps replacing versions through createDraft while the login stays the same', async () => {
-    const composer = open({ ...DRAFT, draftLocalAccountId: 'login-a' });
+    const composer = open(DRAFT);
 
     await composer.editSubject('Hello', 'Hello 2');
     await composer.editSubject('Hello 2', 'Hello 3');
 
-    expect((clientA.createDraft as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[7])).toEqual(['draft-a1', 'draft-a2']);
-    expect(clientA.deleteEmail).not.toHaveBeenCalled();
+    expect((clientA.createDraft as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[13].previousDraft)).toEqual([version('login-a', 'draft-a1'), version('login-a', 'draft-a2')]);
+    expect(clientA.removeDraftVersion).not.toHaveBeenCalled();
   });
 
   it('sends without handing the draft to the new login, then removes it through the one that saved it', async () => {
@@ -335,9 +341,25 @@ describe('a draft and the login it was saved with', () => {
     composer.switchFrom('login-b::id-b');
     await composer.send();
 
-    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ localAccountId: 'login-b', draftId: undefined, draftAccountId: undefined }), expect.anything());
-    expect(clientA.deleteEmail).toHaveBeenCalledWith('draft-a2', undefined);
-    expect(clientB.deleteEmail).not.toHaveBeenCalled();
+    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ localAccountId: 'login-b', draftId: undefined, draftAccountId: undefined, draftVersion: undefined }), expect.anything());
+    expect(clientA.removeDraftVersion).toHaveBeenCalledWith(version('login-a', 'draft-a2'));
+    expect(clientB.removeDraftVersion).not.toHaveBeenCalled();
+  });
+
+  it('removes nothing when it was not told what the draft was', async () => {
+    const composer = open({ ...DRAFT, draftVersion: undefined, draftAccountId: 'c' });
+    await composer.editSubject('Hello', 'Hello 2');
+    expect((clientA.createDraft as ReturnType<typeof vi.fn>).mock.calls[0][13].previousDraft).toBeUndefined();
+    expect(clientA.removeDraftVersion).not.toHaveBeenCalled();
+  });
+
+  it('goes by what it opened, whatever a plugin hands back as the draft', async () => {
+    const { emailHooks } = await import('@/lib/plugin-hooks');
+    Object.assign(emailHooks.onBeforeDraftAutoSave, { size: 1, interceptWithValue: async (draft: object) => ({ allowed: true, value: { ...draft, draftId: 'draft-x9' } }) });
+    const composer = open(DRAFT);
+    await composer.editSubject('Hello', 'Hello 2');
+    Object.assign(emailHooks.onBeforeDraftAutoSave, { size: 0 });
+    expect((clientA.createDraft as ReturnType<typeof vi.fn>).mock.calls[0][13].previousDraft).toEqual(version('login-a', 'draft-a1'));
   });
 
   it('keeps a draft whose send failed', async () => {
@@ -349,7 +371,7 @@ describe('a draft and the login it was saved with', () => {
     await composer.send();
 
     expect(onSend).toHaveBeenCalled();
-    expect(clientA.deleteEmail).not.toHaveBeenCalled();
+    expect(clientA.removeDraftVersion).not.toHaveBeenCalled();
   });
 
   it('keeps a draft saved through another login when the host sent nothing', async () => {
@@ -362,34 +384,34 @@ describe('a draft and the login it was saved with', () => {
     await composer.send();
 
     expect(onSend).toHaveBeenCalled();
-    expect(clientA.deleteEmail).not.toHaveBeenCalled();
-    expect(clientB.deleteEmail).not.toHaveBeenCalled();
+    expect(clientA.removeDraftVersion).not.toHaveBeenCalled();
+    expect(clientB.removeDraftVersion).not.toHaveBeenCalled();
   });
 
   it('removes a draft opened from another login\'s group account through that login', async () => {
     const onDiscardDraft = vi.fn();
     // Opened from login B's unified-view row in the team account `c`; the
     // composer writes as A.
-    const composer = open({ ...DRAFT, draftId: 'draft-b1', draftAccountId: 'c', draftLocalAccountId: 'login-b' }, { onDiscardDraft });
+    const composer = open({ ...DRAFT, draftId: 'draft-b1', draftAccountId: 'c', draftLocalAccountId: 'login-b', draftVersion: version('login-b', 'draft-b1', 'c') }, { onDiscardDraft });
 
     await composer.editSubject('Hello', 'Hello 2');
 
     expect((clientA.createDraft as ReturnType<typeof vi.fn>).mock.calls[0][7]).toBeUndefined();
-    expect(clientB.deleteEmail).toHaveBeenCalledWith('draft-b1', 'c');
-    expect(clientA.deleteEmail).not.toHaveBeenCalled();
+    expect(clientB.removeDraftVersion).toHaveBeenCalledWith(version('login-b', 'draft-b1', 'c'));
+    expect(clientA.removeDraftVersion).not.toHaveBeenCalled();
 
     await composer.discard(onDiscardDraft);
-    expect(onDiscardDraft).toHaveBeenCalledWith('draft-a2', { accountId: undefined, localAccountId: 'login-a' });
+    expect(onDiscardDraft).toHaveBeenCalledWith('draft-a2', { accountId: undefined, localAccountId: 'login-a', version: version('login-a', 'draft-a2') });
   });
 
   it('discards an unsaved draft opened from another login through that login and account', async () => {
     const onDiscardDraft = vi.fn();
-    const composer = open({ ...DRAFT, draftId: 'draft-b1', draftAccountId: 'c', draftLocalAccountId: 'login-b' }, { onDiscardDraft });
+    const composer = open({ ...DRAFT, draftId: 'draft-b1', draftAccountId: 'c', draftLocalAccountId: 'login-b', draftVersion: version('login-b', 'draft-b1', 'c') }, { onDiscardDraft });
 
     fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'Hello 2' } });
     await composer.discard(onDiscardDraft);
 
-    expect(onDiscardDraft).toHaveBeenCalledWith('draft-b1', { accountId: 'c', localAccountId: 'login-b' });
+    expect(onDiscardDraft).toHaveBeenCalledWith('draft-b1', { accountId: 'c', localAccountId: 'login-b', version: version('login-b', 'draft-b1', 'c') });
   });
 
   // The From address belongs to login B, which has no client (signed out on
