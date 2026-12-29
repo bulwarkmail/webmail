@@ -189,6 +189,8 @@ describe('a drop once another folder is open', () => {
     return {
       getAccountId: () => own, getServerUrl: () => `https://${own}.example`,
       moveEmail: note('move'), batchMoveEmails: note('move'), copyEmailAcrossAccounts: note('copy'),
+      getEmail: async (id: string) => ({ id, blobId: `blob-${id}`, keywords: {} }), fetchBlob: async () => new Blob(['mail']),
+      importRawEmail: note('import'), deleteEmail: note('delete'),
     } as unknown as IJMAPClient;
   };
 
@@ -229,5 +231,30 @@ describe('a drop once another folder is open', () => {
     expect([state.emails.map((e) => e.subject), state.selectedEmail?.subject, [...state.selectedEmailKeys]])
       .toEqual([['m1', 'm2', 'm3'].map((id) => `${shown} ${id}`), `${shown} m1`, ['m1']]);
     expect(undo.mock.calls[0][0].map((batch: { accountId?: string; points: { id: string }[] }) => [batch.accountId, batch.points.map((p) => p.id)])).toEqual([[from, ids]]);
+  });
+
+  // The folder is listed under the other login.
+  it.each<[string, Place, boolean]>([
+    ['from a folder', 'team', false],
+    ['from the own folder', 'own', false],
+    ['from a list that mixes accounts', 'team', true],
+  ])('moves into the folder dropped on, %s', async (_name, from, isMerged) => {
+    useEmailStore.setState({ accountSharedMailboxes: { other: foldersOf('team') } });
+    open(from);
+    drag.sourceMailboxId = folderIn(from, 'a').id;
+    if (isMerged) {
+      useEmailStore.setState((state) => ({ isUnifiedView: true, emails: state.emails.map((e) => ({ ...e, sourceClientAccountId: 'me', sourceAccountId: from })) }));
+    }
+    drag.draggedEmails = [useEmailStore.getState().emails[0]];
+    const errors: string[] = [];
+    const { result } = renderHook(() => useMailboxDrop({ mailbox: folderIn('team', 'p'), accountId: 'other', onSuccess: () => {}, onError: (error) => { errors.push(error); } }));
+    await act(async () => { result.current.dropHandlers.onDrop(dropEvent(['m1'])); });
+
+    expect(errors).toEqual([]);
+    expect(requests.map(([login, method, ...args]) => (method === 'import' ? [login, method, args[1], args[3]] : [login, method, ...args]))).toEqual([
+      ['other', 'import', { p: true }, 'team'],
+      ['me', 'delete', 'm1', from === 'own' && !isMerged ? undefined : from],
+    ]);
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2', 'm3']);
   });
 });
