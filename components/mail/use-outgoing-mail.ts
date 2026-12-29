@@ -664,6 +664,7 @@ export function useOutgoingMail({
   // when the text goes on in the full composer.
   const handleQuickReply = async (body: string, extra?: QuickReplyExtras): Promise<boolean | void> => {
     if (!client || !selectedEmail) return false;
+    const originalSource = emailWriteSource(emailStore.getState, selectedEmail, client);
 
     // The quick reply sends through the active login, from its identities.
     // A message of another login (a row of the unified inbox, that login's
@@ -784,7 +785,8 @@ export function useOutgoingMail({
         const embedded = await embedSignatureImages(html, url => fetchSignatureImage(url, extra?.signal), {
           scope: 'signature', signature: sendingIdentity?.htmlSignature, defer: deferSignatureImages(client), ...signatureImageLimits(client),
         });
-        if (extra?.signal?.aborted) return null;
+        // Leaving the reader stops the download. The confirmed reply can
+        // still go through the remaining checks with the picture linked.
         if (embedded.failed.length > 0 && reportSignatureLinks()) {
           toast.warning(t('email_composer.signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
         }
@@ -810,7 +812,6 @@ export function useOutgoingMail({
     const { html: finalHtmlBody, text: finalBody } = prepared;
 
     const originalEmailId = selectedEmail.id;
-    const originalSource = emailWriteSource(emailStore.getState, selectedEmail, client);
     const quickAnswer = replyAnswer(originalEmailId, 'reply', originalSource);
     const sendDelaySeconds = useSettingsStore.getState().sendDelaySeconds;
     let delayedUntil: string | undefined;
@@ -848,6 +849,10 @@ export function useOutgoingMail({
       },
     })) return false;
 
+    // A login that ended while the reader was closing cannot send.
+    const auth = useAuthStore.getState();
+    if (!auth.isAuthenticated || clientForLogin(activeAccountId, auth.client) !== client) return false;
+
     // Send reply with just the body text
     const result = await sendEmail(
       client,
@@ -872,6 +877,7 @@ export function useOutgoingMail({
         // It has no options of its own: "Require secure delivery by default" holds.
         ...(settings.requireTlsDefault && client.supportsSubmissionExtension?.('REQUIRETLS') ? { requireTls: true } : {}),
         outbox: true,
+        localAccountId: activeAccountId ?? undefined,
         answers: quickAnswer,
       },
     );

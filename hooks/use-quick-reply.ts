@@ -58,6 +58,7 @@ export interface QuickReplyExtras {
   composerId?: string;
   identityId?: string;
   quickReplyKey?: string;
+  /** Stops outstanding picture downloads when the reader moves on. */
   signal?: AbortSignal;
 }
 
