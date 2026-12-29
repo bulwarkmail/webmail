@@ -1,7 +1,7 @@
 import type { EmailActionSource } from "@/stores/email/types";
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { captureListPlace } from "@/stores/email/asked-view";
-import { setForThisLogin } from "@/stores/email/list-requests";
+import { listLoading, setForThisLogin } from "@/stores/email/list-requests";
 import { jmapErrorFailedIds, type JmapError } from "@/lib/jmap/core/errors";
 import { rememberTrashOrigins } from "@/lib/trash-origin";
 import type { Email, Mailbox } from "@/lib/jmap/types";
@@ -13,7 +13,7 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
 import { jmapIdOf } from "@/lib/unified-mailbox";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts, patchViewedFolders } from "@/stores/email/counters";
+import { applyListCounterUpdate, countOut, knownMessages, movedCounts } from "@/stores/email/counters";
 import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, listRowSource, mailboxesInView, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, sourceRowMatcher } from "@/stores/email/routing";
@@ -33,7 +33,7 @@ interface DeleteTarget {
   currentMailbox: Mailbox | undefined;
   /** The rows that are the message in the list as it is when the request comes back. */
   matcherFor: SourceActionContext['matcherFor'];
-  /** The message's row there; the row itself while the list is the one it was taken from. */
+  /** The row the folder counts go by: the one the delete started from, or with a source the one listed when the request comes back. */
   rowIn: (state: EmailStore) => Email | undefined;
 }
 
@@ -53,7 +53,10 @@ async function sourceDeleteTarget(get: StoreGet, source: EmailActionSource, emai
   return {
     row: context.row, email, client: context.client, mailboxes, accountId: context.accountId,
     currentMailbox: mailboxes.find(mb => inAccountFolder(email, mb)), matcherFor: context.matcherFor,
-    rowIn: (state) => state.emails.find(context.matcherFor(state)),
+    rowIn: (state) => {
+      const listed = state.emails.find(context.matcherFor(state));
+      return listed && { ...listed, sourceClientAccountId: source.clientAccountId };
+    },
   };
 }
 
@@ -85,8 +88,7 @@ function listDeleteTarget(client: IJMAPClient, emailId: string, emailKey: string
     return sourceRowMatcher(state, emailId, login ?? '', account);
   };
   return {
-    row, email: row, client: effectiveClient, mailboxes, accountId, currentMailbox, matcherFor,
-    rowIn: (state) => (isSameList() ? row : state.emails.find(matcherFor(state))),
+    row, email: row, client: effectiveClient, mailboxes, accountId, currentMailbox, matcherFor, rowIn: () => row,
   };
 }
 
@@ -94,14 +96,14 @@ function listDeleteTarget(client: IJMAPClient, emailId: string, emailKey: string
  * The list without the deleted message and the open message moved on to the
  * next. Counter changes go to the message's own account list (#281), only
  * for a listed row: out of its folders, into `destination` (the Trash, or
- * none for a permanent delete).
+ * none for a permanent delete). `from`: the list the delete is about.
  */
-function deletedRowPatch(state: EmailStore, target: DeleteTarget, destination: string | null, arrivesUnread: boolean, isUnread: boolean): Partial<EmailStore> {
+function deletedRowPatch(state: EmailStore, target: DeleteTarget, destination: string | null, arrivesUnread: boolean, isUnread: boolean, from: DeleteList): Partial<EmailStore> {
   const matches = target.matcherFor(state);
   const listedRow = target.rowIn(state);
-  const mailboxPatch = listedRow?.mailboxIds
-    ? applyMailboxCounterUpdate(state, listedRow, movedCounts([listedRow], () => destination, () => arrivesUnread, () => isUnread, knownMessages(state)))
-    : {};
+  if (!listedRow?.mailboxIds) return withoutRows(state, matches);
+  const count = movedCounts([listedRow], () => destination, () => arrivesUnread, () => isUnread, from.known(state));
+  const mailboxPatch = applyListCounterUpdate(state, [listedRow], from.get().viewingAccountId, (mb) => count(mb));
   return { ...withoutRows(state, matches), ...mailboxPatch };
 }
 
@@ -111,12 +113,15 @@ interface DeleteList {
   get: StoreGet;
   /** Whether it is still the one on screen. */
   isShown: () => boolean;
+  /** The messages known beside those deleted (knownMessages): that list's, as `state` has it while it is shown. */
+  known: (state: EmailStore) => Email[];
 }
 
 /** The list on screen as it is now, or `view`, the one the user was asked in when another is on screen by now. */
 function deleteList(get: StoreGet, view: EmailStore | undefined): DeleteList {
-  const state = view ?? get();
-  return { get: () => state, isShown: view ? () => false : captureListPlace(get) };
+  const list = view ?? get();
+  const isShown = view ? () => false : captureListPlace(get);
+  return { get: () => list, isShown, known: (state) => knownMessages(isShown() ? state : list) };
 }
 
 /** What moving a selection to the Trash did. */
@@ -228,18 +233,12 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const leftFrom = new Map(succeeded.map(l => [emailKeyFor(l.row), l.folder.id]));
       setHere((state) => {
         // Each leaves its folder's counters as it leaves the folder; its other
-        // folder keeps it. A stamped row's in its own login's list, an
-        // unstamped one's in the list of the login browsed (patchViewedFolders).
-        const staying = knownMessages(state).filter(e => !gone.has(emailKeyFor(e)));
-        const countFor = (group: Email[]) => (mb: Mailbox) => {
+        // folder keeps it.
+        const staying = from.known(state).filter(e => !gone.has(emailKeyFor(e)));
+        const lists = applyListCounterUpdate(state, succeededRows, browsed, (mb, group) => {
           const out = group.filter(e => leftFrom.get(emailKeyFor(e)) === mb.id);
           return out.length > 0 ? countOut(mb, out, staying) : mb;
-        };
-        const stamped = succeededRows.filter(e => e.sourceClientAccountId);
-        const unstamped = succeededRows.filter(e => !e.sourceClientAccountId);
-        let lists: Pick<EmailStore, 'mailboxes' | 'accountMailboxes'> = { mailboxes: state.mailboxes, accountMailboxes: state.accountMailboxes };
-        if (stamped.length > 0) lists = { ...lists, ...applyBatchMailboxCounterUpdate(lists, stamped, (mb, group) => countFor(group)(mb)) };
-        if (unstamped.length > 0) lists = { ...lists, ...patchViewedFolders(lists, browsed, countFor(unstamped)) };
+        });
         // Another list is shown by now: it stays as it is.
         if (!from.isShown()) return lists;
         return {
@@ -293,7 +292,10 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         ...openAfter(gone),
       } : {});
 
-      setHere({ isLoading: true, error: null });
+      const loading = listLoading(get, from.isShown());
+      const browsed = from.get().viewingAccountId;
+
+      setHere({ ...loading(true), error: null });
       try {
         // The selection is keyed by owning account; JMAP takes the bare ids of
         // exactly those emails, never the keys and never a lookup by id (which
@@ -304,10 +306,10 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const notFound = isAggregateListView(from.get) ? unknown.filter(key => keys.has(key)) : [];
         if (selectedEmails.length === 0) {
           if (notFound.length > 0) {
-            setHere({ error: NOT_IN_LIST, isLoading: false });
+            setHere({ error: NOT_IN_LIST, ...loading(false) });
             return false;
           }
-          setHere({ ...(from.isShown() ? { selectedEmailKeys: ticksAfter(() => false, []) } : {}), isLoading: false });
+          setHere({ ...(from.isShown() ? { selectedEmailKeys: ticksAfter(() => false, []) } : {}), ...loading(false) });
           return true;
         }
 
@@ -322,7 +324,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const viewAccountId = currentMailbox?.isShared ? currentMailbox.accountId : undefined;
         const { deletedIds, movedKeys, failedAccounts, refusal } = await moveSelectionToTrash(from.get, client, groupBySource(selectedEmails), mailboxes, viewAccountId, alsoMarkRead);
         const intoTrash = (mailbox: Mailbox, group: Email[]) =>
-          movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.[KEYWORD_SEEN], undefined, knownMessages(get()))(mailbox);
+          movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.[KEYWORD_SEEN], undefined, from.known(get()))(mailbox);
 
         if (failedAccounts > 0 && movedKeys.size === 0) {
           // Nothing moved - bail out so the UI doesn't drop the emails from view.
@@ -332,11 +334,11 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // Only remove successfully moved emails from local state.
         if (movedKeys.size < selectedEmails.length) {
           const deletedEmails = selectedEmails.filter(e => movedKeys.has(emailKeyFor(e)));
-          const mailboxPatch = applyBatchMailboxCounterUpdate(get(), deletedEmails, intoTrash);
+          const mailboxPatch = applyListCounterUpdate(get(), deletedEmails, browsed, intoTrash);
           setHere({
             ...mailboxPatch,
             ...listAfter((key) => movedKeys.has(key), notFound),
-            isLoading: false,
+            ...loading(false),
             // The server's reason when it refused some; otherwise an account had no Trash.
             error: refusal ?? TRASH_MISSING,
           });
@@ -347,12 +349,12 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
 
         // Update mailbox counters per the email's own account list (#281). The
         // selection's rows include the members of expanded threads.
-        const mailboxPatch = applyBatchMailboxCounterUpdate(get(), selectedEmails, intoTrash);
+        const mailboxPatch = applyListCounterUpdate(get(), selectedEmails, browsed, intoTrash);
 
         setHere({
           ...mailboxPatch,
           ...listAfter((key) => selectedEmailKeys.has(key), notFound),
-          isLoading: false,
+          ...loading(false),
           ...(notFound.length > 0 ? { error: NOT_IN_LIST } : {}),
         });
         if (deletedIds.size > 0) {
@@ -362,7 +364,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       } catch (error) {
         setHere({
           error: error instanceof Error ? error.message : "Failed to delete emails",
-          isLoading: false
+          ...loading(false),
         });
         return false;
       }
@@ -375,7 +377,6 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const setHere = setForThisLogin(set);
       const from = deleteList(get, view);
       const leaveView = currentLeaveView(from.get);
-      const browsed = from.get().viewingAccountId;
       try {
         const target = source ? await sourceDeleteTarget(get, source, emailId) : listDeleteTarget(client, emailId, emailKey, from.get, from.isShown);
         if (!target) return false;
@@ -416,16 +417,11 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
             // the message's fresh mailboxIds and login even when the list does not hold it (#2174).
             const counted = source ? target.email : target.row;
             const counterPatch = counted
-              ? (() => {
-                  const adjust = (mb: Mailbox) => (
-                    mb.id === leave.id || (!!leave.originalId && mb.originalId === leave.originalId && mb.accountId === leave.accountId)
-                      ? countOut(mb, [counted], knownMessages(state).filter(e => !matches(e)))
-                      : mb
-                  );
-                  return counted.sourceClientAccountId
-                    ? applyMailboxCounterUpdate(state, counted, adjust)
-                    : patchViewedFolders(state, browsed, adjust);
-                })()
+              ? applyListCounterUpdate(state, [counted], from.get().viewingAccountId, (mb) => (
+                  mb.id === leave.id || (!!leave.originalId && mb.originalId === leave.originalId && mb.accountId === leave.accountId)
+                    ? countOut(mb, [counted], from.known(state).filter(e => !matches(e)))
+                    : mb
+                ))
               : {};
             // It is still in the other folder, which may be the one shown by now.
             return { ...(from.isShown() ? withoutRows(state, matches) : {}), ...counterPatch };
@@ -446,7 +442,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           rememberTrashOrigins(from.get, [email], mailboxes);
           await effectiveClient.moveToTrash(emailId, jmapIdOf(trashMailbox), accountId, alsoMarkRead);
           // After marking read in the same request, the email arrives in trash as read.
-          setHere((state) => deletedRowPatch(state, target, trashMailbox.id, isUnread && !alsoMarkRead, isUnread));
+          setHere((state) => deletedRowPatch(state, target, trashMailbox.id, isUnread && !alsoMarkRead, isUnread, from));
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: false });
           noteDraftsDeleted({ ids: [emailId] });
           return true;
@@ -454,7 +450,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
 
         // Permanent delete - in the email's own account, like the batch path.
         await effectiveClient.deleteEmail(emailId, accountId);
-        setHere((state) => deletedRowPatch(state, target, null, false, isUnread));
+        setHere((state) => deletedRowPatch(state, target, null, false, isUnread, from));
         void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: true });
         noteDraftsDeleted({ ids: [emailId] });
       } catch (error) {

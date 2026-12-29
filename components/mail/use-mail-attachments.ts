@@ -12,7 +12,6 @@ import { clientForLogin } from "@/lib/login-client";
 import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { useOpenAttachment } from "./use-open-attachment";
 import { useAuthStore } from "@/stores/auth-store";
-import { useAccountStore } from "@/stores/account-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { isSameRow, listedRowsAccount } from "@/stores/email/rows-account";
 import type { EmailBlobContext } from "@/stores/email/types";
@@ -86,8 +85,8 @@ export function useMailAttachments({
     setListed(sameRows ? { ...listed, emails } : listNow);
   }
   const { login, accountId: listAccountId } = listed;
-  // The logins that have a client. Rows can be there before theirs has one.
-  const connected = useAccountStore((state) => state.accounts.filter((account) => account.isConnected).map((account) => account.id).join("\n"));
+  // Moves on when a login gets a client. Rows can be there before theirs has one.
+  const connected = useAuthStore((state) => state.connectedAccountsRevision);
   const hasClient = !!client;
 
   // Where a list row's attachment parts are fetched from: the row's own

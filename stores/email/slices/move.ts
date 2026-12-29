@@ -1,6 +1,6 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { captureListPlace } from "@/stores/email/asked-view";
-import { setForThisLogin } from "@/stores/email/list-requests";
+import { listLoading, setForThisLogin } from "@/stores/email/list-requests";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { allowEmailMove, emitEmailMove } from "@/lib/plugin-mail-hooks";
@@ -913,15 +913,17 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       };
       if (move.emailIds.length > 0 && !(await allowEmailMove(move, hookMailboxes))) return false;
 
-      setHere({ isLoading: true, error: null });
+      const loading = listLoading(get, isSameList());
+      setHere({ ...loading(true), error: null });
       try {
         // Ids of an account group whose move failed.
         const notMoved = new Set<string>();
 
         if (!target && isAggregateListView(from)) {
-          const outcome = await moveAggregateSelection(get, client, selectedEmails, selection?.unknown ?? [], toMailboxId, receipts);
+          // The rows left in the list say what could not be moved.
+          const outcome = await moveAggregateSelection(() => ({ ...state, emails: get().emails }), client, selectedEmails, selection?.unknown ?? [], toMailboxId, receipts);
           outcome.notMoved.forEach(id => notMoved.add(id));
-          setHere({ isLoading: false, error: outcome.error });
+          setHere({ ...loading(false), error: outcome.error });
         } else {
           await writeFolderMove(from, client, target, emailIdsArray, toMailboxId);
 
@@ -935,7 +937,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
               // A targeted or named call only drops the moved messages from the selection.
               selectedEmailKeys: target || keys ? dropFromSelection(get(), moved) : new Set<string>(),
             } : {}),
-            isLoading: false
+            ...loading(false),
           });
         }
 
@@ -948,7 +950,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       } catch (error) {
         setHere({
           error: error instanceof Error ? error.message : "Failed to move emails",
-          isLoading: false
+          ...loading(false),
         });
         return false;
       }

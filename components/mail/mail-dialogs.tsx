@@ -3,6 +3,7 @@
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MoveToDialogHost, MoveToDialog } from "@/components/email/move-to-dialog";
+import { captureListPlace } from "@/stores/email/asked-view";
 import { moveFoldersFor } from "@/stores/email/routing";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { FolderNameFallback, type FolderNaming } from "@/components/layout/sidebar/folder-naming";
@@ -67,6 +68,7 @@ export function renderMailDialogs(get: StoreGet, {
   setPreviewAttachment, setRescheduleTarget, setSharingMailboxId, setShowShortcutsModal, sharingMailbox,
   showAppsModal, showShortcutsModal, t,
 }: MailDialogsProps) {
+  const isSameList = captureListPlace(get);
   return (
     <>
       {/* Keyboard Shortcuts Modal */}
@@ -108,7 +110,7 @@ export function renderMailDialogs(get: StoreGet, {
         selectedMailbox={selectedMailbox}
         onClose={() => setMoveDialogEmail(null)}
         onMove={(mailboxId) => {
-          if (moveDialogEmail) void handleMoveToMailbox(moveDialogEmail.id, mailboxId, emailKeyFor(moveDialogEmail));
+          if (isSameList()) void handleMoveToMailbox(moveDialogEmail.id, mailboxId, emailKeyFor(moveDialogEmail));
         }}
       />}
       {rescheduleTarget && (

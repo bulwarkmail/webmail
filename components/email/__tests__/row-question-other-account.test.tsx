@@ -62,15 +62,16 @@ describe('a question in a list row', () => {
 // Nothing on the page shows the place: the dialog asks, and no row takes it along.
 describe('a question in the dialog', () => {
   it.each([
-    ['about the ticked rows goes', selectionPlace(new Set(['a'])), false, false],
-    ['about the open message goes', readerPlace(message), false, false],
-    ['of a tab with a message of its own stays', readerPlace(message), true, undefined],
-  ] as const)('%s when a folder of another account is opened', async (_what, at, ownMessage, expected) => {
+    ['about the ticked rows goes', selectionPlace(new Set(['a'])), false, () => useEmailStore.getState().selectMailbox('team:inbox'), false],
+    ['about the open message goes', readerPlace(message), false, () => useEmailStore.getState().selectMailbox('team:inbox'), false],
+    ['of a tab with a message of its own stays', readerPlace(message), true, () => useEmailStore.getState().selectMailbox('team:inbox'), undefined],
+    ['about the ticked rows goes for a search, too', selectionPlace(new Set(['a'])), false, () => useEmailStore.setState({ searchQuery: 'x', searchMailboxId: 'team:inbox' }), false],
+  ] as const)('%s when a folder of another account is shown', async (_what, at, ownMessage, show, expected) => {
     render(<Page ownMessage={ownMessage} />);
     let answer: boolean | undefined;
     await act(async () => { void ask.confirm({ at, title: 'Delete for good?', message: '' }).then((yes) => { answer = yes; }); });
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    await act(async () => { useEmailStore.getState().selectMailbox('team:inbox'); });
+    await act(async () => { show(); });
     expect(screen.queryByRole('alertdialog') === null).toBe(expected === false);
     expect(answer).toBe(expected);
   });

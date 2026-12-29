@@ -234,6 +234,25 @@ export function patchViewedFolders(
   return { mailboxes: state.mailboxes.map(adjust) };
 }
 
+/**
+ * applyBatchMailboxCounterUpdate for the rows of a list that may have been left meanwhile:
+ * stamped ones in their own login's folders, the others in those of `viewing`, the login
+ * browsed when the action started (patchViewedFolders).
+ */
+export function applyListCounterUpdate<T extends { sourceClientAccountId?: string }>(
+  state: MailboxLists,
+  emails: readonly T[],
+  viewing: string | null,
+  mapMailbox: (mb: Mailbox, emailsForList: T[]) => Mailbox,
+): MailboxLists {
+  const stamped = emails.filter((email) => email.sourceClientAccountId);
+  const unstamped = emails.filter((email) => !email.sourceClientAccountId);
+  const lists = stamped.length > 0
+    ? applyBatchMailboxCounterUpdate(state, stamped, mapMailbox)
+    : { mailboxes: state.mailboxes, accountMailboxes: state.accountMailboxes };
+  return unstamped.length > 0 ? { ...lists, ...patchViewedFolders(lists, viewing, (mb) => mapMailbox(mb, unstamped)) } : lists;
+}
+
 // Sidebar tag badges render from `tagCounts`, which is *fetched from the server*
 // (`fetchTagCounts` -> `getTagCounts`) rather than derived from `state.emails`.
 // So a read/unread mutation has to keep it in step locally, exactly as it does

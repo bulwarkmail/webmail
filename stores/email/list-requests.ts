@@ -63,6 +63,16 @@ export function captureEmailListRequest(get: StoreGet): () => boolean {
   return () => request === listRequestOf(get) && isCurrentView();
 }
 
+/**
+ * The loading flag of an action on the list, for as long as its request is out. Left alone when
+ * another list is shown from the start (`shown` false), and once a first page is asked for,
+ * which has the flag to itself.
+ */
+export function listLoading(get: StoreGet, shown: boolean): (isLoading: boolean) => Partial<EmailStore> {
+  const request = listRequestOf(get);
+  return (isLoading) => (shown && request === listRequestOf(get) ? { isLoading } : {});
+}
+
 function captureSearch(get: StoreGet): () => boolean {
   const { searchQuery, searchFilters, searchMailboxId } = get();
   return () => {

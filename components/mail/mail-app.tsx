@@ -608,6 +608,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     if (offered.unavailable) toast.error(t('notifications.move_failed'), moveUnavailableHint(offered.unavailable));
     else setMoveDialogEmail(email);
   };
+  // It is about a message of the list shown, and goes with it.
+  useEffect(() => setMoveDialogEmail(null), [selectedMailbox, viewingAccountId, searchQuery, searchFilters, searchMailboxId]);
 
 
   // Pro shell: populate per-account mailbox cache so the sidebar can render

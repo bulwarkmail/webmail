@@ -4,7 +4,6 @@ import type { Attachment, Email, Mailbox } from '@/lib/jmap/types';
 import { EmailList } from '@/components/email/email-list';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { reloadListAttachmentMemory } from '@/lib/list-attachment-memory';
-import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -67,7 +66,6 @@ const answered = () => act(async () => { await vi.advanceTimersByTimeAsync(200);
 
 const authAtStart = useAuthStore.getState();
 const mailAtStart = useEmailStore.getState();
-const accountsAtStart = useAccountStore.getState();
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
@@ -87,7 +85,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   useAuthStore.setState(authAtStart, true);
   useEmailStore.setState(mailAtStart, true);
-  useAccountStore.setState(accountsAtStart, true);
 });
 
 const carol = () => clientOf('carol-acc', { 'carol-acc': { a: [part('event.ics')] }, team: { a: [part('report.txt')] } });
@@ -169,8 +166,9 @@ describe('the attachments of a row kept for another account\'s message with the 
     await answered();
     expect(screen.queryByTitle('plan.pdf')).toBeNull();
     act(() => {
-      useAuthStore.setState({ getClientForAccount: (id: string) => ({ carol: mine, dave }[id]) } as never);
-      useAccountStore.setState({ accounts: [{ id: 'dave', isConnected: true }] } as never);
+      useAuthStore.setState((state) => ({
+        getClientForAccount: (id: string) => ({ carol: mine, dave }[id]), connectedAccountsRevision: state.connectedAccountsRevision + 1,
+      }) as never);
     });
     await answered();
     expect(screen.getByTitle('plan.pdf')).toBeInTheDocument();

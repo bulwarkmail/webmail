@@ -8,7 +8,9 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { resolveViewAccountId } from "@/stores/email/routing";
+import type { EmailStore } from "@/stores/email/types";
 
 // Where the mail page asks its questions: in the row, the selection bar, the reader's
 // toolbar, the line above the list or the folder list. The page owns the one question
@@ -53,6 +55,12 @@ export const useMailAsk = () => useContext(MailAskContext);
 /** Whose messages and folders a question is about. */
 interface AskedOf { login: string; account: string }
 
+/** The account of the open folder, and the folder a search of the list is limited to. */
+const accountShown = (state: EmailStore) => JSON.stringify([
+  resolveViewAccountId(() => state) ?? "",
+  state.searchQuery || !isFilterEmpty(state.searchFilters) ? state.searchMailboxId : null,
+]);
+
 /** The places that ask about messages of the open folder. */
 const asksAboutMessages = (at: string) => /^(row|selection|reader):/.test(at);
 
@@ -67,8 +75,9 @@ const isSameAsked = (at: string, asked: AskedOf, now: AskedOf) =>
  * It is about the login on screen. Ids repeat from login to login: after a switch the same
  * row is another message or folder, so the question is gone and a yes counts for nothing.
  * Message ids repeat between a login's accounts too: a question about messages goes with the
- * folder when one of another account is opened. `ownMessage`: the page shows one message with
- * a login and account of its own (a Pro tab), whatever folder the mail list opens beside it.
+ * folder when one of another account is opened, and when a search takes the folder's place.
+ * `ownMessage`: the page shows one message with a login and account of its own (a Pro tab),
+ * whatever folder the mail list opens beside it.
  */
 export function useMailAskOwner({ ownMessage = false }: { ownMessage?: boolean } = {}): { ask: MailAsk; fallback: ReactNode } {
   const emailStore = useEmailStoreApi();
@@ -76,11 +85,12 @@ export function useMailAskOwner({ ownMessage = false }: { ownMessage?: boolean }
   const [asked, setAsked] = useState({ round: 0, login: "", account: "" });
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const viewingAccountId = useEmailStore((s) => (ownMessage ? null : s.viewingAccountId));
-  const account = useEmailStore((s) => (ownMessage ? "" : resolveViewAccountId(() => s) ?? ""));
+  // Nothing to compare without a question.
+  const account = useEmailStore((s) => (ownMessage || openAt === null ? "" : accountShown(s)));
   const confirm = useCallback<AskInPlace["confirm"]>(async (options) => {
     const onScreen = (): AskedOf => ({
       login: loginKey(useAuthStore.getState().activeAccountId, ownMessage ? null : emailStore.getState().viewingAccountId),
-      account: ownMessage ? "" : resolveViewAccountId(emailStore.getState) ?? "",
+      account: ownMessage ? "" : accountShown(emailStore.getState()),
     });
     const before = onScreen();
     setAsked(({ round }) => ({ round: round + 1, ...before }));

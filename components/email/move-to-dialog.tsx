@@ -15,7 +15,7 @@ import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { toast } from "@/stores/toast-store";
 import { useEmailStore } from "@/stores/email-store";
-import type { EmailStore } from "@/stores/email/types";
+import { captureListPlace } from "@/stores/email/asked-view";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { MoveFolderList, useMoveMenu } from "./move-target-list";
 
@@ -190,16 +190,12 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
   const hint = useMoveUnavailableHint();
   const offered = useMoveFolders(request?.emails ?? NO_EMAILS);
   const refused = !!request && !request.mailboxes && !!offered.unavailable;
-  // Messages without an account of their own are the open folder's, so the dialog goes with the
-  // folder. A tab's reader brings its folders.
+  // Its messages are the list's, so the dialog goes with the folder or search shown. A tab's
+  // reader brings its folders.
   const emailStore = useEmailStoreApi();
-  const openFolder = useEmailStore(openFolderOf);
-  const isSameFolder = useMemo(() => {
-    if (!request || request.mailboxes || request.emails.every((email) => email.sourceAccountId)) return () => true;
-    const asked = openFolderOf(emailStore.getState());
-    return () => openFolderOf(emailStore.getState()) === asked;
-  }, [request, emailStore]);
-  useEffect(() => { if (request && !isSameFolder()) close(); }, [request, openFolder, isSameFolder, close]);
+  const isSameList = useMemo(() => (request && !request.mailboxes ? captureListPlace(emailStore.getState) : () => true), [request, emailStore]);
+  const isOver = useEmailStore(() => !isSameList());
+  useEffect(() => { if (isOver) close(); }, [isOver, close]);
   useEffect(() => {
     useMoveDialogStore.setState((s) => ({ hosts: s.hosts + 1 }));
     return () => useMoveDialogStore.setState((s) => ({ hosts: s.hosts - 1, request: s.hosts <= 1 ? null : s.request }));
@@ -220,7 +216,7 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
       selectedMailbox={request.mailboxes ? request.selectedMailbox ?? "" : selectedMailbox}
       heading={request.mailboxes ? request.heading : offered.owner}
       onClose={close}
-      onMove={(mailboxId) => { if (isSameFolder()) request.onMove(mailboxId); }}
+      onMove={(mailboxId) => { if (isSameList()) request.onMove(mailboxId); }}
       anchorRect={request.anchorRect}
       anchorRef={request.anchorRef}
     />
@@ -228,6 +224,3 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
 }
 
 const NO_EMAILS: Email[] = [];
-
-/** The folder on screen, with the login browsed. */
-const openFolderOf = (state: Pick<EmailStore, "viewingAccountId" | "selectedMailbox">) => JSON.stringify([state.viewingAccountId, state.selectedMailbox]);

@@ -1,15 +1,15 @@
 import { splitScopedId } from "@/lib/jmap/scoped-ids";
 import type { Email } from "@/lib/jmap/types";
-import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 
 /**
  * The account of the list's unstamped rows (resolveUnstampedEmailAccountId), also while the
- * login's folder list isn't in yet: the id of a shared folder names its account.
+ * login's folder list isn't in yet: the id of a shared folder names its account. Not for the
+ * hits of a search: without the list it asks the login's own account.
  */
 export function listedRowsAccount(view: Parameters<typeof resolveUnstampedEmailAccountId>[0]): string | undefined {
   if (view.mailboxes.some((mailbox) => mailbox.id === view.selectedMailbox)) return resolveUnstampedEmailAccountId(view);
-  if (view.searchActive && isAllFoldersSearchScope(view.searchMailboxId)) return undefined;
+  if (view.searchActive) return undefined;
   return splitScopedId(view.selectedMailbox ?? "")?.accountId;
 }
 

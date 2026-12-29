@@ -58,10 +58,14 @@ describe('the Move dialog', () => {
     expect(useMoveDialogStore.getState().request).toBeNull();
   });
 
-  it('goes with the folder its messages are in', () => {
+  it.each([
+    ['a row', email],
+    ['a row that names its account', { ...email, sourceClientAccountId: 'me', sourceAccountId: 'A' }],
+  ])('goes with the folder its messages are in: %s', (_what, moved) => {
+    useAuthStore.setState({ activeAccountId: 'me', client: {} as never });
     render(<MoveToDialogHost selectedMailbox="inbox" />);
     const onMove = vi.fn();
-    act(() => useMoveDialogStore.getState().open({ emails: [email], onMove }));
+    act(() => useMoveDialogStore.getState().open({ emails: [moved], onMove }));
     act(() => {
       useEmailStore.getState().selectMailbox('work');
       fireEvent.click(screen.getAllByTestId('move-to:travel')[0]);

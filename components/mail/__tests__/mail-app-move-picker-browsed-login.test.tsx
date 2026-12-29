@@ -9,6 +9,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
+import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { useMoveDialogStore } from '@/components/email/move-to-dialog';
@@ -143,6 +144,7 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  resetDesktopCommands();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -162,6 +164,16 @@ describe('"Move to" on a message of another login browsed in the sidebar', () =>
     await waitFor(() => expect(screen.queryAllByText(/Payroll|Projects/).length).toBeGreaterThan(0));
     expect(screen.queryByText('Projects')).toBeNull();
     expect(screen.getAllByText('Payroll').length).toBeGreaterThan(0);
+  });
+
+  it('the dialog of the Move command goes with the folder', async () => {
+    vi.stubGlobal('bulwarkDesktop', { version: 1, platform: 'win32', menu: { setState: () => {}, onCommand: () => () => {} }, windows: { setMenuName: () => {} } });
+    render(<MailApp />);
+    await screen.findByText('reader', {}, { timeout: 5000 });
+    await act(async () => { runDesktopCommand('message.move'); });
+    expect(await screen.findByTestId('move-dialog')).toBeInTheDocument();
+    await act(async () => { useEmailStore.getState().selectAccountMailbox('login-b', 'c'); });
+    expect(screen.queryByTestId('move-dialog')).toBeNull();
   });
 
   it('control: the active login\'s own message is offered the active login\'s folders', async () => {

@@ -1,5 +1,5 @@
 import { captureListPlace } from "@/stores/email/asked-view";
-import { setForThisLogin } from "@/stores/email/list-requests";
+import { listLoading, setForThisLogin } from "@/stores/email/list-requests";
 import { isSharedOut } from '@/lib/mailbox-shared-out';
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
@@ -261,7 +261,8 @@ export async function archiveAggregateSelection(get: StoreGet, set: StoreSet, pa
   const from: StoreGet = view ? () => view : get;
   const { selectedMailbox } = from();
   const isShown = view ? () => false : captureListPlace(get);
-  set({ isLoading: true, error: null });
+  const loading = listLoading(get, isShown());
+  set({ ...loading(true), error: null });
 
   const archived: Email[] = [];
   const failures: BatchFailure[] = [];
@@ -276,12 +277,12 @@ export async function archiveAggregateSelection(get: StoreGet, set: StoreSet, pa
 
   const error = failures.length > 0 ? batchFailureMessage(failures, 'archive') : null;
   if (archived.length === 0) {
-    write({ error, isLoading: false });
+    write({ error, ...loading(false) });
     if (failures.length > 0) throw failures[0].error;
     return false;
   }
   const archivedKeys = new Set(archived.map(sourceRowKey));
-  write((state) => ({ ...(isShown() ? withoutSourceRows(state, archived, archivedKeys) : {}), isLoading: false, error }));
+  write((state) => ({ ...(isShown() ? withoutSourceRows(state, archived, archivedKeys) : {}), ...loading(false), error }));
 
   // A year/month archive can create new sub-folders.
   await refreshMailboxesForViewingAccount(get, set, passedClient);
