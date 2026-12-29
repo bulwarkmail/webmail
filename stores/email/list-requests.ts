@@ -41,6 +41,8 @@ export function withoutListLeft(state: EmailStore) {
     isLoadingMore: false,
     listError: null,
     selectedEmail: null,
+    opening: null,
+    isLoadingEmail: false,
     selectedEmailKeys: new Set<string>(),
     expandedThreadIds: new Set<string>(),
     threadEmailsCache: new Map(),
@@ -204,6 +206,20 @@ export function dropPageOnSearchEdit(state: EmailStore, next: Partial<EmailStore
 export function captureViewToken(get: StoreGet): () => boolean {
   const token = get().viewToken;
   return () => get().viewToken === token;
+}
+
+/**
+ * Whether the folder, tag or view open now is still the one on screen, however
+ * often its list is read again or searched meanwhile. Not captureViewToken:
+ * reading a merged view again starts a new generation of the same view.
+ */
+export function captureOpenFolder(get: StoreGet): () => boolean {
+  const place = () => {
+    const { viewingAccountId, selectedMailbox, selectedKeyword, selectedKeywordAccountId } = get();
+    return JSON.stringify([viewingAccountId ?? useAuthStore.getState().activeAccountId, selectedMailbox, selectedKeyword, selectedKeywordAccountId]);
+  };
+  const opened = place();
+  return () => place() === opened;
 }
 
 /** `set` for an action's answer (setUntilSwitch). */

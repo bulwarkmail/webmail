@@ -36,6 +36,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
+import { captureOpenFolder, captureViewToken } from "@/stores/email/list-requests";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
@@ -1216,8 +1217,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // Only the newest of these fetches answers: one started later (by the
   // effect after a login switch reset the loading flag, or by an earlier
   // answer) supersedes it, and a message already being fetched is not asked
-  // for a second time.
-  const shownFetchRef = useRef<{ token: number; key: string; login: string | null; openSeq: number; pending: boolean }>({ token: 0, key: '', login: null, openSeq: -1, pending: false });
+  // for a second time while its folder is open.
+  const shownFetchRef = useRef<{ token: number; key: string; login: string | null; openSeq: number; pending: boolean; folderStillOpen: () => boolean }>({ token: 0, key: '', login: null, openSeq: -1, pending: false, folderStillOpen: () => false });
   const fetchShownBody = (email: Email, fetchClient: NonNullable<typeof client>) => {
     const openSeq = emailOpenSeqRef.current;
     const key = emailKeyFor(email);
@@ -1225,12 +1226,12 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     const last = shownFetchRef.current;
     // Its answer would be dropped once an open has started since, so only a
     // fetch of the same open is a duplicate.
-    if (last.pending && last.key === key && last.login === login && last.openSeq === openSeq) {
+    if (last.pending && last.key === key && last.login === login && last.openSeq === openSeq && last.folderStillOpen()) {
       setLoadingEmail(true);
       return;
     }
     const mine = last.token + 1;
-    shownFetchRef.current = { token: mine, key, login, openSeq, pending: true };
+    shownFetchRef.current = { token: mine, key, login, openSeq, pending: true, folderStillOpen: captureOpenFolder(emailStore.getState) };
     setLoadingEmail(true);
     // A request that failed is told from a message the server doesn't have
     // (null), as a click tells them apart.
@@ -2090,6 +2091,15 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     const openingLogin = readerLoginOf(emailStore.getState, listEmail);
     const fallbackEmail = () => (previousEmail && stillLoginsMessage(emailStore.getState, previousEmail, previousLogin) ? previousEmail : null);
     const openStillHolds = () => stillLoginsMessage(emailStore.getState, listEmail, openingLogin);
+    // Nor does it open once another folder is open. Opening one has emptied
+    // the reader, and what is open there now stays; a folder that went away
+    // by itself (deleted on another device) leaves that to be done here.
+    const folderStillOpen = captureOpenFolder(emailStore.getState);
+    const readerNotEmptied = captureViewToken(emailStore.getState);
+    const folderLeft = (): OpenEmailOutcome => {
+      if (readerNotEmptied()) abandonOpenEmail(null);
+      return new Error('another folder was opened');
+    };
     // Paint the header from the row at once (subject, sender and date are in
     // hand) and let the body follow; the viewer shows a row without body
     // values as loading. Mountain View shows the message inside its
@@ -2147,6 +2157,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       // The request a mouse press on the row already started, if any.
       const fullEmail = await requestEmailContent(fetchClient, email.id, accountId);
       if (openSeq !== emailOpenSeqRef.current) return fullEmail ? 'opened' : 'missing';
+      if (!folderStillOpen()) return folderLeft();
       if (!openStillHolds()) {
         abandonOpenEmail(fallbackEmail());
         return new Error('the login of the message went away');
@@ -2161,6 +2172,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), held ? HELD_CONVERSATION_WAIT_MS : MV_CONVERSATION_WAIT_MS)),
           ]);
           if (openSeq !== emailOpenSeqRef.current) return 'opened';
+          if (!folderStillOpen()) return folderLeft();
           if (!openStillHolds()) {
             abandonOpenEmail(fallbackEmail());
             return new Error('the login of the message went away');
@@ -2184,6 +2196,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     } catch (error) {
       console.error('Failed to fetch email content:', error);
       if (openSeq === emailOpenSeqRef.current) {
+        if (!folderStillOpen()) return folderLeft();
         if (opts?.cursor && paneCursor) cursorStays();
         else bodyDidNotCome(email, 'failed', fallbackEmail());
       }

@@ -1565,6 +1565,21 @@ describe('thread key', () => {
       expect(clientA.getThreadEmails.mock.calls).toEqual([['t7', 'acct-team']]);
     });
 
+    it('keeps a conversation that comes after its folder was left out of the next folder\'s list', async () => {
+      const teamInbox = makeInbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
+      let answer!: () => void;
+      const arrived = new Promise<void>((resolve) => { answer = resolve; });
+      Object.assign(clientA, { getThreadEmails: vi.fn(async () => { await arrived; return [inAccount('a', 'a-full-1')]; }) });
+      useEmailStore.setState({ isUnifiedView: false, crossView: null, selectedMailbox: 'inbox', mailboxes: [makeInbox(), teamInbox], emails: [inAccount('a', 'a1')] });
+
+      const unfolding = useEmailStore.getState().fetchThreadEmails(clientA, threadKeyFor(a1));
+      useEmailStore.getState().selectMailbox(teamInbox.id);
+      answer();
+      await unfolding;
+
+      expect(useEmailStore.getState().threadEmailsCache.size).toBe(0);
+    });
+
     it('marks only the owning account\'s messages read when a thread is expanded', async () => {
       await useEmailStore.getState().markThreadAsRead(clientA, threadKeyFor(a1));
 

@@ -1,6 +1,6 @@
 import { groupByOwner, type OwnerGroups } from "@/stores/email/source-batches";
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
-import { setForThisLogin } from "@/stores/email/list-requests";
+import { captureOpenFolder, setForThisLogin } from "@/stores/email/list-requests";
 import type { Email } from "@/lib/jmap/types";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -116,9 +116,12 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
 
       // Set loading state
       set({ isLoadingThread: threadKey });
+      const folderStillOpen = captureOpenFolder(get);
 
       try {
         const emails = await loadThreadEmails(get, client, threadKey);
+        // Its row went with the folder.
+        if (!folderStillOpen()) return emails;
 
         // Update cache
         const newCache = new Map(get().threadEmailsCache);
