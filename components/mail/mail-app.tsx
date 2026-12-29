@@ -71,7 +71,7 @@ import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbo
 import { messagePriorityFromHeaders, type MessagePriority } from "@/lib/message-priority";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
-import { useEmailStore, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
+import { useEmailStore, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { findDraftIdentityIdForLogin, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
@@ -1052,11 +1052,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       setScheduledView(false);
       selectMailbox(state.mailboxId);
       if (ctx.client) {
+        const folder = captureOpenFolder();
         try {
           await fetchEmails(ctx.client, state.mailboxId);
         } catch (error) {
           debug.error('Failed to fetch emails on history restore:', error);
         }
+        // Another folder picked meanwhile is what the user wants now.
+        if (!folder.stillOpen()) return;
       }
     }
 
@@ -1092,8 +1095,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           // a list that mixes accounts is not asked for by its id alone.
           try {
             const { client: source, accountId } = resolveEmailBlobContext(null, ctx.client);
+            const folder = captureOpenFolder();
             const fullEmail = source ? await source.getEmail(state.emailId, accountId) : null;
-            if (fullEmail) selectEmail(fullEmail);
+            if (fullEmail && folder.stillOpen()) selectEmail(fullEmail);
           } catch (error) {
             debug.error('Failed to fetch email on history restore:', error);
           }
@@ -2773,18 +2777,45 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     selectEmail(null);
   }, [mvShell, cursorOnly, selectEmail, setCursorOnly]);
 
+  // A message opens only while its folder is open. Another one opened has
+  // emptied the reader: what is there now stays, and gets its body if it
+  // still lacks it. One that went away by itself leaves the emptying to this.
+  const folderLeft = (folder: OpenFolder) => {
+    const { selectedEmail: shown, isLoadingEmail: loads } = useEmailStore.getState();
+    if (folder.ownsLoading()) {
+      abandonOpenEmail(null);
+      setActiveView("list");
+      return;
+    }
+    const nowClient = useAuthStore.getState().client;
+    if (shown && !shown.bodyValues && !loads && nowClient) fetchShownBody(shown, nowClient);
+  };
+  // The body of a message the store put in the reader without one (the
+  // neighbour after a delete, archive or move). The answer belongs to that
+  // message only: one opened since owns the reader, one the store moved on to
+  // is asked for in its place, and a reader closed meanwhile stays closed.
+  const fetchShownBody = (email: Email, fetchClient: NonNullable<typeof client>) => {
+    const openSeq = emailOpenSeqRef.current;
+    const folder = captureOpenFolder();
+    const key = emailKeyFor(email);
+    setLoadingEmail(true);
+    void fetchEmailContent(fetchClient, email.id, undefined, { select: false }).then((full) => {
+      if (openSeq !== emailOpenSeqRef.current) return;
+      if (!folder.stillOpen()) return folderLeft(folder);
+      const shown = useEmailStore.getState().selectedEmail;
+      if (shown && emailKeyFor(shown) !== key && !shown.bodyValues) return fetchShownBody(shown, fetchClient);
+      if (full && shown && emailKeyFor(shown) === key) useEmailStore.setState({ selectedEmail: full });
+      setLoadingEmail(false);
+    });
+  };
+
   // Auto-fetch full email content when an email is auto-selected (e.g. after delete/archive)
   useEffect(() => {
     if (!selectedEmail || !client) return;
     // If the email lacks bodyValues, it was auto-selected from the list and needs full content.
     // Skip when handleEmailSelect already started a fetch (it sets isLoadingEmail before
     // calling selectEmail on the stub), to avoid a duplicate request.
-    if (!selectedEmail.bodyValues && !isLoadingEmail) {
-      setLoadingEmail(true);
-      fetchEmailContent(client, selectedEmail.id).finally(() => {
-        setLoadingEmail(false);
-      });
-    }
+    if (!selectedEmail.bodyValues && !isLoadingEmail) fetchShownBody(selectedEmail, client);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEmail?.id, selectedEmail?.sourceClientAccountId, selectedEmail?.sourceAccountId]);
 
@@ -6250,6 +6281,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const openingLogin = readerLoginOf(listEmail);
     const fallbackEmail = () => (previousEmail && stillLoginsMessage(previousEmail, previousLogin) ? previousEmail : null);
     const openStillHolds = () => stillLoginsMessage(listEmail, openingLogin);
+    const folder = captureOpenFolder();
+    const cameTooLate = (): OpenEmailOutcome => {
+      folderLeft(folder);
+      return new Error('another folder was opened');
+    };
     // Paint the header from the row at once (subject, sender and date are in
     // hand) and let the body follow; the viewer shows a row without body
     // values as loading. Mountain View shows the message inside its
@@ -6291,6 +6327,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       // The request a mouse press on the row already started, if any.
       const fullEmail = await requestEmailContent(fetchClient, email.id, accountId);
       if (openSeq !== emailOpenSeqRef.current) return fullEmail ? 'opened' : 'missing';
+      if (!folder.stillOpen()) return cameTooLate();
       if (!openStillHolds()) {
         abandonOpenEmail(fallbackEmail());
         return new Error('the login of the message went away');
@@ -6333,6 +6370,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MV_CONVERSATION_WAIT_MS)),
           ]);
           if (openSeq !== emailOpenSeqRef.current) return 'opened';
+          if (!folder.stillOpen()) return cameTooLate();
           if (!openStillHolds()) {
             abandonOpenEmail(fallbackEmail());
             return new Error('the login of the message went away');
@@ -6363,6 +6401,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     } catch (error) {
       console.error('Failed to fetch email content:', error);
       if (openSeq === emailOpenSeqRef.current) {
+        if (!folder.stillOpen()) return cameTooLate();
         // Offline the reader says why instead of going blank or back to the
         // last message; another failure says so too when there's nothing to go back to.
         const offline = offlineNow(client);

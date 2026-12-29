@@ -2080,6 +2080,35 @@ export function captureViewToken(): () => boolean {
   return () => useEmailStore.getState().viewToken === token;
 }
 
+/** The folder, tag or view open when something was asked for that opens in it (captureOpenFolder). */
+export interface OpenFolder {
+  /** Whether it is still the one open, however often its list is read again or searched meanwhile. */
+  stillOpen: () => boolean;
+  /**
+   * Whether what loads is still what was asked for here. Opening another
+   * folder, tag or login ended that: what loads after it is the next one's. A
+   * folder that went away by itself, deleted on another device, ended nothing.
+   */
+  ownsLoading: () => boolean;
+}
+
+export function captureOpenFolder(): OpenFolder {
+  const login = () => useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId;
+  const place = () => {
+    // Every account's Scheduled has the one folder id, and its own scope.
+    const { selectedMailbox, selectedKeyword, selectedKeywordAccountId, scheduledAccountScope } = useEmailStore.getState();
+    // The folder behind a tag is not on screen, and changes without it.
+    return JSON.stringify(selectedKeyword ? [login(), selectedKeyword, selectedKeywordAccountId] : [login(), selectedMailbox, scheduledAccountScope]);
+  };
+  const opened = place();
+  const openedBy = login();
+  const epoch = currentStoreEpoch();
+  const isSameView = captureViewToken();
+  const stillOpen = () => place() === opened;
+  // The view token alone doesn't tell: reading a merged view again counts it on.
+  return { stillOpen, ownsLoading: () => stillOpen() || (isSameView() && login() === openedBy && currentStoreEpoch() === epoch) };
+}
+
 /**
  * The owner JMAP accountId of the shared/group folder currently being viewed
  * directly (the "Shared" sidebar section, non-unified), or `undefined` for a
@@ -4100,6 +4129,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       ),
     isLoadingMore: false,
     selectedEmail: null,
+    isLoadingEmail: false,
     selectedEmailKeys: new Set(),
     selectedKeyword: null,
     selectedKeywordAccountId: null,
@@ -4203,11 +4233,13 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     selectedKeywordAccountId: keyword ? accountId : null,
     isLoadingMore: false,
     selectedEmail: null,
+    isLoadingEmail: false,
     selectedEmailKeys: new Set(),
     expandedThreadIds: new Set(),
     threadEmailsCache: new Map(),
     threadEmailCounts: new Map(),
     draftThreads: new Map(),
+    isLoadingThread: null,
     viewToken: state.viewToken + 1,
     isUnifiedView: false,
     unifiedRole: null,
@@ -4260,6 +4292,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         : scopeIsDefault ? { searchMailboxId: currentSearchScopeDefault(mailboxes, mailboxId) } : {}),
       isLoadingMore: false,
       selectedEmail: null,
+      isLoadingEmail: false,
       selectedEmailKeys: new Set(),
       selectedKeyword: null,
       selectedKeywordAccountId: null,
@@ -4429,6 +4462,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // doesn't exist in the fetched list (e.g. after an account switch)
       const currentSelectedMailbox = get().selectedMailbox;
       const selectionValid = currentSelectedMailbox === VIRTUAL_SCHEDULED_MAILBOX_ID
+        // Another login's folder is open: these are not the folders it is one of.
+        || !!get().viewingAccountId
         // Unified per-role views (All Inbox/Drafts/Junk/…) and cross-account views
         // (All unread/starred/all) use a virtual id not present in the fetched
         // list. A background refresh after a delete must not clobber it and jump
@@ -8408,6 +8443,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
     // Set loading state
     set({ isLoadingThread: threadKey });
+    const folder = captureOpenFolder();
+    const endLoading = () => { if (folder.ownsLoading() && get().isLoadingThread === threadKey) set({ isLoadingThread: null }); };
 
     try {
       // Route to the thread's own account. In aggregate views `selectedMailbox`
@@ -8430,6 +8467,11 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // Fetch all emails in the thread
       const emails = await actionClient.getThreadEmails(threadId, route.accountId);
+      // Its row went with the folder.
+      if (!folder.stillOpen()) {
+        endLoading();
+        return emails;
+      }
 
       // Re-stamp the source reference so actions on thread emails resolve to the
       // right account (the fetched objects don't carry it).
@@ -8454,7 +8496,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       return emails;
     } catch (error) {
       console.error('Failed to fetch thread emails:', error);
-      set({ isLoadingThread: null });
+      endLoading();
       return [];
     }
   },

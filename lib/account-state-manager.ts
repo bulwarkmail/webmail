@@ -133,6 +133,7 @@ export function clearAllStores(): void {
     emails: [],
     mailboxes: [],
     selectedEmail: null,
+    isLoadingEmail: false,
     selectedMailbox: '',
     isLoading: false,
     error: null,
