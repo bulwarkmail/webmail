@@ -8,6 +8,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import type { EmailStore } from "@/stores/email/types";
 
 // Where the mail page asks its questions: in the row, the selection bar, the reader's
 // toolbar, the line above the list or the folder list. The page owns the one question
@@ -49,30 +50,51 @@ const MailAskContext = createContext<MailAsk | null>(null);
 export const MailAskProvider = MailAskContext.Provider;
 export const useMailAsk = () => useContext(MailAskContext);
 
+/** The folder, tag, merged view or search the list shows. */
+export const shownList = (s: EmailStore) => JSON.stringify([
+  s.selectedMailbox, s.selectedKeyword, s.isUnifiedView, s.unifiedRole, s.crossView, s.searchQuery, s.searchFilters, s.searchMailboxId,
+]);
+
+/** Whether what was asked at `at` is still about what is on screen: the login, and for a message the list it is in. */
+const isStillAsked = (at: string, asked: { login: string; list: string }, now: { login: string; list: string }) =>
+  asked.login === now.login && (asked.list === now.list || !/^(row|selection|reader):/.test(at));
+
 /**
  * The page's question. `ask` keeps its identity until something is asked or answered, so
  * the memoised list and folder rows draw nothing for the page's other renders.
  *
  * It is about the login on screen. Ids repeat from login to login: after a switch the same
  * row is another message or folder, so the question is gone and a yes counts for nothing.
+ * A question about a message goes with the list it is in, too. `ownMessage`: the page shows
+ * one message by itself (a tab, a window), whatever the mail list opens beside it.
  */
-export function useMailAskOwner(): { ask: MailAsk; fallback: ReactNode } {
+export function useMailAskOwner({ ownMessage = false }: { ownMessage?: boolean } = {}): { ask: MailAsk; fallback: ReactNode } {
   const emailStore = useEmailStoreApi();
   const { confirm: open, place, askingAt: openAt, dismiss, fallback } = useAskInPlace();
-  const [asked, setAsked] = useState({ round: 0, login: "" });
+  const [asked, setAsked] = useState({ round: 0, login: "", list: "" });
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
+  const list = useEmailStore((s) => (ownMessage ? "" : shownList(s)));
   const confirm = useCallback<AskInPlace["confirm"]>(async (options) => {
-    const loginNow = () => loginKey(useAuthStore.getState().activeAccountId, emailStore.getState().viewingAccountId);
-    const login = loginNow();
-    setAsked((before) => ({ round: before.round + 1, login }));
-    return (await open(options)) && loginNow() === login;
-  }, [open, emailStore]);
-  const login = loginKey(activeAccountId, viewingAccountId);
-  const askingAt = asked.login === login ? openAt : null;
+    const onScreen = () => ({
+      login: loginKey(useAuthStore.getState().activeAccountId, emailStore.getState().viewingAccountId),
+      list: ownMessage ? "" : shownList(emailStore.getState()),
+    });
+    const before = onScreen();
+    setAsked(({ round }) => ({ round: round + 1, ...before }));
+    let at = "";
+    const yes = await open(() => {
+      const question = typeof options === "function" ? options() : options;
+      at = question.at;
+      return question;
+    });
+    // The page notices another folder only once it has drawn again.
+    return yes && isStillAsked(at, before, onScreen());
+  }, [open, emailStore, ownMessage]);
+  const stillHere = isStillAsked(openAt ?? "", asked, { login: loginKey(activeAccountId, viewingAccountId), list });
+  const askingAt = stillHere ? openAt : null;
   // Also where the dialog asks, which no row takes along.
-  const askedFor = asked.login;
-  useEffect(() => { if (openAt !== null && askedFor !== login) dismiss(); }, [openAt, askedFor, login, dismiss]);
+  useEffect(() => { if (openAt !== null && !stillHere) dismiss(); }, [openAt, stillHere, dismiss]);
   // `place` is new on every render, but draws something else only once a question comes or goes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ask = useMemo<MailAsk>(() => ({ confirm, place: openAt === null || askingAt ? place : (_at, row) => row, askingAt }), [confirm, openAt, askingAt, asked]);

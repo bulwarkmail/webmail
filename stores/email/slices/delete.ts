@@ -159,7 +159,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
    * and stay in that other folder. Sent per account and folder. `named`: the
    * caller named them, so other ticks stay.
    */
-  async function takeOutOfFolder(client: IJMAPClient, leaving: Array<{ row: Email; folder: Mailbox }>, named: boolean, skipBeforeHook = false): Promise<boolean> {
+  async function takeOutOfFolder(client: IJMAPClient, leaving: Array<{ row: Email; folder: Mailbox }>, named: boolean, skipBeforeHook = false, from: StoreGet = get): Promise<boolean> {
     // The answer is about this login: after an account switch it touches nothing.
     const setHere = setForThisLogin(set);
     const rows = leaving.map(l => l.row);
@@ -175,7 +175,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     const groups: Array<{ client: IJMAPClient; accountId: string | undefined; folder: Mailbox; items: Array<{ row: Email; folder: Mailbox }> }> = [];
     for (const item of leaving) {
       const { row, folder } = item;
-      const context = resolveEmailActionContext(get, row, client);
+      const context = resolveEmailActionContext(from, row, client);
       const owner = folder.isShared ? folder.accountId : context.accountId;
       let group = groups.find(g => g.client === context.client && g.accountId === owner && g.folder.id === folder.id);
       if (!group) {
@@ -243,11 +243,11 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
    * named but found nowhere (`unknown`) is reported in a list that mixes
    * accounts. `named`: the caller named them, so other ticks stay.
    */
-  async function moveRowsToTrash(client: IJMAPClient, keys: Set<string>, unknown: string[], named: boolean, skipBeforeHook = false): Promise<boolean> {
+  async function moveRowsToTrash(client: IJMAPClient, keys: Set<string>, unknown: string[], named: boolean, skipBeforeHook = false, from: StoreGet = get): Promise<boolean> {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const { selectedMailbox } = get();
-      const mailboxes = mailboxesInView(get());
+      const { selectedMailbox } = from();
+      const mailboxes = mailboxesInView(from());
       const selectedEmailKeys = keys;
 
       if (!skipBeforeHook && emailHooks.onBeforeEmailDelete.size > 0) {
@@ -275,8 +275,8 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // is what let a namesake in another account ride along). In a list that
         // mixes accounts a selected row found nowhere is left alone and
         // reported (resolveSelectionRows).
-        const selectedEmails = resolveSelectedEmails({ ...get(), selectedEmailKeys: keys });
-        const notFound = isAggregateListView(get) ? unknown.filter(key => keys.has(key)) : [];
+        const selectedEmails = resolveSelectedEmails({ ...from(), selectedEmailKeys: keys });
+        const notFound = isAggregateListView(from) ? unknown.filter(key => keys.has(key)) : [];
         if (selectedEmails.length === 0) {
           if (notFound.length > 0) {
             setHere({ error: NOT_IN_LIST, isLoading: false });
@@ -295,7 +295,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // through the active client but must carry the owner accountId, or the
         // move silently no-ops on the user's own account (resolveViewAccountId).
         const viewAccountId = currentMailbox?.isShared ? currentMailbox.accountId : undefined;
-        const { deletedIds, movedKeys, failedAccounts, refusal } = await moveSelectionToTrash(get, client, groupBySource(selectedEmails), mailboxes, viewAccountId, alsoMarkRead);
+        const { deletedIds, movedKeys, failedAccounts, refusal } = await moveSelectionToTrash(from, client, groupBySource(selectedEmails), mailboxes, viewAccountId, alsoMarkRead);
         const intoTrash = (mailbox: Mailbox, group: Email[]) =>
           movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.[KEYWORD_SEEN], undefined, knownMessages(get()))(mailbox);
 
@@ -357,7 +357,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
   }
 
   return {
-    deleteEmail: async (client, emailId, forceDelete, emailKey, source): Promise<boolean> => {
+    deleteEmail: async (client, emailId, forceDelete, emailKey, source, view): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       try {
@@ -391,7 +391,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // among its account's folders.
         const leave = permanent ? undefined : listed
           ? folderToLeaveOnDelete(get, target.row!, client)
-          : folderToLeave(email, mailboxes, currentLeaveView(get), () => false);
+          : folderToLeave(email, mailboxes, view ?? currentLeaveView(get), () => false);
         if (leave) {
           await effectiveClient.removeEmailsFromMailbox([emailId], jmapIdOf(leave), accountId);
           setHere((state) => {
@@ -466,6 +466,9 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const selection = keys ?? selectedEmailKeys;
       if (selection.size === 0) return true;
       const { rows, unknown } = resolveSelectionRows(get, selection);
+      // The list of the yes, until the last request is out.
+      const asked = get();
+      const from: StoreGet = () => asked;
       // A message the question said goes to the Trash isn't destroyed, even
       // when it reached the Trash meanwhile (moved there on another device).
       const destroyKeys = new Set(rows.filter(e => (anywhere || deleteDestroys(get, e, client)) && (!mayDestroy || mayDestroy.has(emailKeyFor(e)))).map(emailKeyFor));
@@ -486,10 +489,10 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         }
       }
       if (destroyPlan && !(await permanentlyDeleteSelection(get, set, client, destroyKeys, destroyPlan))) return false;
-      if (leaving.length > 0 && !(await takeOutOfFolder(client, leaving, !!keys, true))) return false;
+      if (leaving.length > 0 && !(await takeOutOfFolder(client, leaving, !!keys, true, from))) return false;
       const trashKeys = new Set([...selection].filter(key => !destroyKeys.has(key) && !leaveKeys.has(key)));
       if (trashKeys.size === 0) return true;
-      return moveRowsToTrash(client, trashKeys, unknown, !!keys, true);
+      return moveRowsToTrash(client, trashKeys, unknown, !!keys, true, from);
     },
   };
 }
