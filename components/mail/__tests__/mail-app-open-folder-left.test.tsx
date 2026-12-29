@@ -485,6 +485,22 @@ describe('a message a link names', () => {
   });
 });
 
+describe('Back to a folder of another account', () => {
+  const back = async (entry: Record<string, unknown>) => {
+    await act(async () => { void (seen.history?.onRestore as (entry: unknown) => unknown)({ threadId: null, composerOpen: false, sidebarOpen: false, login: 'me', ...entry }); });
+    await wait();
+  };
+
+  it.each([['with its list', false], ['without its list', true]])('shows the message of that folder, %s', async (_how, fails) => {
+    await show();
+    if (fails) client.getEmails.mockRejectedValue(new Error('timeout'));
+    await back({ mailboxId: 'team:a', emailId: 'm1', emailKey: 'm1' });
+    expect(open()).not.toBe('own m1');
+    await arrive();
+    expect([open(), useEmailStore.getState().selectedMailbox]).toEqual(['team m1', 'team:a']);
+  });
+});
+
 describe('a conversation open on a phone', () => {
   const conversation = () => ({ threadId: 't-m1', threadKey: 't-m1', latestEmail: row('m1'), emails: [row('m1')], messageCount: 2 });
   const openConversation = async () => {

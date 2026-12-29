@@ -1067,6 +1067,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       selectMailbox(state.mailboxId);
       if (ctx.client) {
         const folder = captureOpenFolder();
+        const before = useEmailStore.getState().emails;
         try {
           await fetchEmails(ctx.client, state.mailboxId);
         } catch (error) {
@@ -1074,6 +1075,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         }
         // Another folder picked meanwhile is what the user wants now.
         if (!folder.stillOpen()) return;
+        // The rows of this folder only: another account's can have the same ids.
+        const listed = useEmailStore.getState().emails;
+        restoredEmails = listed === before ? [] : listed;
       }
     }
 
