@@ -192,8 +192,8 @@ export function useMailboxDrop({ mailbox, accountId, onSuccess, onError }: UseMa
         //   1. Destination is a delegated/shared mailbox whose owner JMAP
         //      account differs from the source mailbox's JMAP account. There's
         //      no atomic Email/set across accounts, even via the same client.
-        //   2. Destination is a primary mailbox on a different connected local
-        //      account than the source — the historical multi-account case.
+        //   2. Destination is in the list of a different connected local account
+        //      than the source, own or shared.
         // The folder on screen, in the list of the login on screen (the
         // browsed one's): the same id is another folder in the active login's.
         const sourceMb = mailboxesInView(emailStore.getState()).find(mb => mb.id === sourceMailboxId);
@@ -206,7 +206,6 @@ export function useMailboxDrop({ mailbox, accountId, onSuccess, onError }: UseMa
           !!destJmapAccountId &&
           sourceJmapAccountId !== destJmapAccountId;
         const isLocalCrossAccount =
-          !mailbox.isShared &&
           !!destAccountId &&
           sourceAccountIds.some((src) => src !== destAccountId);
         isCrossAccount = isJmapCrossAccount || isLocalCrossAccount;

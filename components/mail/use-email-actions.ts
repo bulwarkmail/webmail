@@ -543,6 +543,8 @@ export function useEmailActions({
           yearMailbox = await createMailboxWithHooks(archiveClient, year, archiveId, folderAccountId);
           if (!yearMailbox) return; // a plugin refused the folder
           await refreshMailboxes();
+          // As the login lists it: a shared account's folder has another id there than in the server's answer.
+          yearMailbox = readMailboxes().find(m => isFolder(m, year, archiveId)) ?? yearMailbox;
         }
 
         if (archiveMode === 'year') {
@@ -555,6 +557,7 @@ export function useEmailActions({
             monthMailbox = await createMailboxWithHooks(archiveClient, month, yearId, folderAccountId);
             if (!monthMailbox) return; // a plugin refused the folder
             await refreshMailboxes();
+            monthMailbox = readMailboxes().find(m => isFolder(m, month, yearId)) ?? monthMailbox;
           }
           destination = monthMailbox;
         }

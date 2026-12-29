@@ -335,6 +335,22 @@ describe('archiving a group message by month', () => {
     expect(moveThreadToMailbox).toHaveBeenCalledWith(client, 'eaaaaab', 'ce:m1', 'eaaaaab', expect.any(Function));
   });
 
+  it('archives into the year and month folders it had to create', async () => {
+    const made: Mailbox[] = [];
+    // The server names folders without their account.
+    const asOnServer = (folder: Mailbox): Mailbox => ({ ...folder, id: folder.originalId ?? folder.id, originalId: undefined });
+    client.getMailboxes = vi.fn(async () => [...folders.filter((folder) => folder.isShared).map(asOnServer), ...made]);
+    client.createMailbox = vi.fn(async (name: string, parentId: string) => {
+      made.push(asOnServer({ ...mailbox(`n${made.length + 1}`, undefined, 'ce', true), name, parentId }));
+      return made[made.length - 1];
+    });
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+    await waitFor(() => expect(moveThreadToMailbox).toHaveBeenCalled());
+    expect(made.map(({ id, name, parentId }) => [id, name, parentId])).toEqual([['n1', '2026', 'k'], ['n2', '10', 'n1']]);
+    expect(vi.mocked(moveThreadToMailbox).mock.calls[0].slice(1, 3)).toEqual(['eaaaaab', 'ce:n2']);
+  });
+
   it('creates a missing year folder in the group account with the group\'s Inbox open', async () => {
     const unstamped = { ...groupMessage, sourceClientAccountId: undefined, sourceAccountId: undefined } as Email;
     useSettingsStore.setState({ archiveMode: 'year' } as never);

@@ -40,7 +40,8 @@ export function resolveMoveDestination(get: StoreGet, passedClient: IJMAPClient,
   const auth = useAuthStore.getState();
   const login = localAccountId ?? auth.activeAccountId;
   const isActive = login === auth.activeAccountId;
-  const mailboxes = (isActive ? state.mailboxes : (login ? state.accountMailboxes[login] : undefined)) ?? [];
+  const mailboxes = isActive ? state.mailboxes
+    : login ? [...(state.accountMailboxes[login] ?? []), ...(state.accountSharedMailboxes[login] ?? [])] : [];
   const mailbox = mailboxes.find((mb) => mb.id === storeId);
   const client = (login ? auth.getClientForAccount(login) : undefined) ?? (isActive ? passedClient : undefined);
   return {
