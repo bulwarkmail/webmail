@@ -848,7 +848,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         }}
         onContextMenu={handleContextMenu}
         data-menu-row=""
-        style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y' : undefined }}
+        style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y pinch-zoom' : undefined }}
       >
         {showRowActionButton && onContextMenu && (
           <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />
@@ -1539,7 +1539,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           }}
           onContextMenu={handleContextMenu}
           data-menu-row=""
-          style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y' : undefined }}
+          style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y pinch-zoom' : undefined }}
         >
           {showRowActionButton && onContextMenu && (
             <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />
