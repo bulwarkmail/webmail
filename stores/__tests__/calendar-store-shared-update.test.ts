@@ -3,6 +3,7 @@ import { useCalendarStore } from '../calendar-store';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { OtherAccountCalendarError } from '../calendar/routing';
 import { makeCalendar } from './helpers/calendars';
 
 // Saving an event of a calendar shared with the user (#1970). Every Stalwart
@@ -40,6 +41,40 @@ describe('updateEvent in a shared calendar', () => {
     const stored = useCalendarStore.getState().events.find((e) => e.id === 'ei:e1');
     expect(stored?.title).toBe('Board meeting');
     expect(stored?.calendarIds).toEqual({ 'ei:b': true });
+  });
+});
+
+describe('updateEvent into a calendar of another account', () => {
+  const mine = { ...shared, id: 'e2', originalId: 'e2', calendarIds: { b: true }, accountId: 'me', isShared: false } as CalendarEvent;
+  const otherLogin = { ...shared, id: 'login-b::e3', originalId: 'e3', calendarIds: { 'login-b::b': true }, accountId: 'me', localAccountId: 'login-b' } as CalendarEvent;
+
+  // "b" exists in each of them, so the server would answer that it is done.
+  it.each([
+    ['from mine to a shared one', 'e2', 'ei:b'],
+    ['from a shared one to mine', 'ei:e1', 'b'],
+    ['between two logins', 'login-b::e3', 'login-a::b'],
+  ])('is refused before anything is written: %s', async (_name, id, calendarId) => {
+    const calendars = useCalendarStore.getState().calendars;
+    useCalendarStore.setState({
+      calendars: [...calendars, cal({ id: 'login-a::b', originalId: 'b', accountId: 'me', localAccountId: 'login-a' })],
+      events: [shared, mine, otherLogin],
+    });
+    const updateCalendarEvent = vi.fn(async () => undefined);
+    const client = { updateCalendarEvent, getCalendarsAccountId: () => 'me' } as unknown as IJMAPClient;
+
+    await expect(useCalendarStore.getState().updateEvent(client, id, { title: 'Moved', calendarIds: { [calendarId]: true } }))
+      .rejects.toBeInstanceOf(OtherAccountCalendarError);
+    expect(updateCalendarEvent).not.toHaveBeenCalled();
+    expect(useCalendarStore.getState().events).toEqual([shared, mine, otherLogin]);
+  });
+
+  it('still moves between two calendars of one account', async () => {
+    useCalendarStore.setState({ calendars: [...useCalendarStore.getState().calendars, cal({ id: 'ei:c', originalId: 'c', accountId: 'ei', isShared: true })] });
+    const updateCalendarEvent = vi.fn(async () => undefined);
+    const client = { updateCalendarEvent, getCalendarsAccountId: () => 'me' } as unknown as IJMAPClient;
+    await useCalendarStore.getState().updateEvent(client, 'ei:e1', { calendarIds: { 'ei:c': true } });
+    expect(updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({ calendarIds: { c: true } }), undefined, 'ei');
+    expect(useCalendarStore.getState().events[0].calendarIds).toEqual({ 'ei:c': true });
   });
 });
 

@@ -5641,6 +5641,7 @@
       "calendar_created": "已创建日历",
       "calendar_deleted": "日历已删除",
       "event_move_error": "移动事件失败",
+      "event_move_other_account": "该日历属于另一个账户，因此无法将活动移到那里。未保存任何更改。",
       "event_resize_error": "无法调整事件大小",
       "alert_title": "即将举行的活动",
       "alert_now": "现在开始",

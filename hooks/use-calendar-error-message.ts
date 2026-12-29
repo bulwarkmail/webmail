@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { participantLimitOf } from "@/lib/calendar-participants";
 import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
 import { useTellingReason } from "@/hooks/use-telling-reason";
+import { OtherAccountCalendarError } from "@/stores/calendar/routing";
 
 /**
  * The message for a failed calendar change: why the server refused it when
@@ -21,6 +22,7 @@ export function useCalendarErrorMessage(): (error: unknown, fallback: string) =>
       if (!why) return fallback;
       return /[\u3040-\u30ff\u4e00-\u9fff]$/.test(what) ? `${what}。${why}` : `${what}. ${why}`;
     }
+    if (error instanceof OtherAccountCalendarError) return t("event_move_other_account");
     const max = participantLimitOf(error);
     return max === null ? fallback : t("participant_limit", { max });
   }, [t, say]);

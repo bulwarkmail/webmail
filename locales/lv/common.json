@@ -5640,6 +5640,7 @@
       "calendar_created": "Kalendārs izveidots",
       "calendar_deleted": "Kalendārs izdzēsts",
       "event_move_error": "Neizdevās pārvietot pasākumu",
+      "event_move_other_account": "Kalendārs pieder citam kontam, tāpēc pasākumu nevar pārvietot uz to. Nekas netika saglabāts.",
       "event_resize_error": "Neizdevās mainīt pasākuma laiku",
       "alert_title": "Gaidāms pasākums",
       "alert_now": "Sākas tagad",

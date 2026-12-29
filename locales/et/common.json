@@ -5665,6 +5665,7 @@
       "calendar_created": "Kalender loodud",
       "calendar_deleted": "Kalender kustutatud",
       "event_move_error": "Sündmuse liigutamine ebaõnnestus",
+      "event_move_other_account": "Kalender kuulub teisele kontole, seega ei saa sündmust sinna liigutada. Midagi ei salvestatud.",
       "event_resize_error": "Sündmuse suuruse muutmine ebaõnnestus",
       "alert_title": "Eelseisev sündmus",
       "alert_now": "Algab kohe",

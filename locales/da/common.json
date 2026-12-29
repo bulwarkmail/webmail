@@ -5665,6 +5665,7 @@
       "calendar_created": "Kalender oprettet",
       "calendar_deleted": "Kalender slettet",
       "event_move_error": "Kunne ikke flytte begivenhed",
+      "event_move_other_account": "Kalenderen hører til en anden konto, så begivenheden kan ikke flyttes dertil. Intet blev gemt.",
       "event_resize_error": "Kunne ikke ændre størrelse på begivenhed",
       "alert_title": "Kommende begivenhed",
       "alert_now": "Starter nu",
