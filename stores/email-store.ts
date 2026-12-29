@@ -5073,10 +5073,11 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // listed row with its id is that message only when it is in that
       // account through this client.
       if (ownerAccountId && (actionClient !== client || (accountId ?? client.getAccountId()) !== ownerAccountId)) {
-        listEmail = undefined;
         actionClient = client;
         accountId = ownerAccountId;
       }
+      // It opens beside its plain folder, whose rows carry no stamps.
+      if (ownerAccountId) listEmail = undefined;
       if (!actionClient) throw new Error('No connected client for email source');
 
       const email = await actionClient.getEmail(emailId, accountId);

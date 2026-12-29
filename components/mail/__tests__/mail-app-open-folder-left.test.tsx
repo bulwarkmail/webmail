@@ -485,13 +485,16 @@ describe('a message a link names', () => {
   it.each([
     ['a search over all folders', { searchQuery: 'report', searchMailboxId: '' }],
     ['a tag', { selectedKeyword: 'work', selectedKeywordAccountId: 'team' }],
-  ])('ends %s that is open over its folder', async (_what, view) => {
+  ])('ends %s that is open over its folder, and is a message of the folder', async (_what, view) => {
     await openInTeam();
-    await act(async () => { useEmailStore.setState(view); });
+    await act(async () => { useEmailStore.setState({ ...view, emails: [message('m1', 'team', { ...stamps, sourceAccountId: 'team' })] }); });
     await followLink({ id: 'm1', ownerAccountId: 'team' });
     await arrive();
     expect(useEmailStore.getState()).toMatchObject({ selectedMailbox: 'team:a', searchQuery: '', selectedKeyword: null, selectedEmail: { subject: 'team m1' } });
     expect(resolveEmailBlobContext(useEmailStore.getState().selectedEmail, client).accountId).toBe('team');
+    await act(async () => { (seen.reader?.onToggleStar as () => void)(); });
+    expect(client.toggleStar.mock.calls).toEqual([['m1', true, 'team']]);
+    expect(seen.reader?.onNavigateNext).toBeDefined();
   });
 
   it('waits for the folders of the login it switches to', async () => {
