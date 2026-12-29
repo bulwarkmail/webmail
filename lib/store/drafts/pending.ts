@@ -10,7 +10,7 @@
  * over, and the answer got lost) leaves a ghost behind when it's replaced.
  */
 
-import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
+import { isStandInId, newStandInId, type RealRecord } from '@/lib/jmap/stand-in-ids';
 import type { MethodContext, RecordOverlay, StoreContext } from '../area';
 import { listObjects } from '../engine/core-schema';
 import { deleteEmail, storeBody, upsertEmail, type EmailObject } from '../mail/records';
@@ -150,13 +150,12 @@ export function updateLocalDraft(ctx: Pick<StoreContext, 'db' | 'now'>, id: stri
 }
 
 /** What `id` is now on the server, for a stand-in that made it there. */
-function mapped(db: StorageAdapter, id: string): { jmap: string; id: string } | null {
-  const row = db.get<{ jmap: string; server_id: string }>('SELECT jmap, server_id FROM draft_id_map WHERE local_id = ?', [id]);
-  return row ? { jmap: row.jmap, id: row.server_id } : null;
+function mapped(db: StorageAdapter, id: string): RealRecord | null {
+  return db.get<RealRecord>('SELECT jmap, server_id AS id FROM draft_id_map WHERE local_id = ?', [id]) ?? null;
 }
 
-export function resolveStandIns(db: StorageAdapter, ids: readonly string[]): Record<string, string | null> {
-  return Object.fromEntries(ids.map((id) => [id, mapped(db, id)?.id ?? null]));
+export function resolveStandIns(db: StorageAdapter, ids: readonly string[]): Record<string, RealRecord | null> {
+  return Object.fromEntries(ids.map((id) => [id, mapped(db, id)]));
 }
 
 function queueRemoval(db: StorageAdapter, target: ReplacedDraft, now: number): void {

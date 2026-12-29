@@ -148,7 +148,7 @@ describe('a draft made on this device that is on the server by now', () => {
   beforeEach(() => {
     setOfflineHooks({
       skipNetwork: () => false, answer: async () => null, record: () => {}, noteNetwork: () => {}, serverGone: async () => false,
-      resolveStandIns: async (_client: unknown, ids: string[]) => Object.fromEntries(ids.map((id) => [id, id === 'local-1' ? 'e1' : null])),
+      resolveStandIns: async (_client: unknown, ids: string[]) => Object.fromEntries(ids.map((id) => [id, id === 'local-1' ? { jmap: 'own', id: 'e1' } : null])),
     } as never);
   });
 
@@ -158,14 +158,18 @@ describe('a draft made on this device that is on the server by now', () => {
     expect(server.subjects('own', 'drafts')).toEqual(['edited']);
   });
 
-  it('goes only while it is a draft, whichever way it is removed', async () => {
-    server.put('other', 'e1', 'a mail');
-    const old = { ...madeHere, accountId: 'other' };
+  it.each([
+    ['is a mail by now', 'own', false],
+    ['is asked for in another account, where that id is a mail', 'other', false],
+    ['is asked for in another account, where that id is a draft too', 'other', true],
+  ])('stays when it %s, whichever way it is removed', async (_when, accountId, draft) => {
+    server.put(accountId, 'e1', 'a mail', { draft });
+    const old = { ...madeHere, accountId };
     await save('edited', old);
     await send('the mail', old);
     await discard(old);
     expect(kept).toHaveBeenCalledOnce();
-    expect(server.mail('other').get('e1')?.subject).toBe('a mail');
+    expect(server.mail(accountId).get('e1')?.subject).toBe('a mail');
   });
 });
 

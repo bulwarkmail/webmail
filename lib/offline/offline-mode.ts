@@ -63,6 +63,7 @@ import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { SendNotStartedError, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/offline-hooks';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import type { TellingReason } from '@/lib/jmap/not-told';
+import type { RealRecord } from '@/lib/jmap/stand-in-ids';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {
@@ -419,7 +420,7 @@ const hooks: OfflineHooks = {
   async resolveStandIns(client, ids) {
     const account = accountForClient(client);
     if (!keptCopyUsable(account) || !account) return {};
-    const ask = (call: string) => getStore().area<Record<string, string | null>>(account, call, { ids }).catch(() => ({} as Record<string, string | null>));
+    const ask = (call: string) => getStore().area<Record<string, RealRecord | null>>(account, call, { ids }).catch(() => ({} as Record<string, RealRecord | null>));
     const [drafts, events] = await Promise.all([ask('drafts.resolveStandIns'), ask('calendar.resolveStandIns')]);
     return Object.fromEntries(ids.map((id) => [id, events[id] ?? drafts[id] ?? null]));
   },

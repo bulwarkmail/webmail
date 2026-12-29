@@ -257,7 +257,7 @@ describe('a stand-in in a destroy', () => {
     const id = await save();
     await flush();
     const real = t.server.drafts()[0].id;
-    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id, 'local-unknown'] })).toEqual({ [id]: real, 'local-unknown': null });
+    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id, 'local-unknown'] })).toEqual({ [id]: { jmap: JMAP_ACCOUNT, id: real }, 'local-unknown': null });
     await t.engine.answer([['Email/set', { destroy: [id] }, 'd']]);
     await flushQueue();
     expect(t.server.emails.has(real)).toBe(false);
@@ -417,7 +417,7 @@ describe('a lost response', () => {
     expect(second.finished).toBe(true);
     expect(t.server.drafts()).toHaveLength(1);
     expect(await list()).toEqual([]);
-    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] })).toEqual({ [id]: t.server.drafts()[0].id });
+    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] })).toEqual({ [id]: { jmap: JMAP_ACCOUNT, id: t.server.drafts()[0].id } });
   });
 
   it('creates it when the lookup finds that it never arrived', async () => {
@@ -435,7 +435,7 @@ describe('a lost response', () => {
     expect((await list())[0].status).toBe('uncertain');
     await flush();
     expect(t.server.drafts().map((email) => email.id)).toEqual(['landed']);
-    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] })).toEqual({ [id]: 'landed' });
+    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] })).toEqual({ [id]: { jmap: JMAP_ACCOUNT, id: 'landed' } });
   });
 
   it('counts a tab closed on the way as uncertain', async () => {
@@ -830,8 +830,8 @@ describe('a version that may have reached the server, once replaced', () => {
     await flush();
     expect(t.server.emails.has('theirs')).toBe(true);
     expect(t.server.drafts().map((email) => email.subject).sort()).toEqual(['A draft', 'Theirs now']);
-    const resolved = await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] }) as Record<string, string>;
-    expect(resolved[id]).not.toBe('theirs');
+    const resolved = await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] }) as Record<string, { id: string }>;
+    expect(resolved[id].id).not.toBe('theirs');
   });
 });
 
