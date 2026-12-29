@@ -8038,6 +8038,13 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // changed - and only re-queried when the delta cannot be applied.
       const sync = get().emailListSync;
       const syncedAccountEmailState = sync ? change.changed[sync.accountId]?.Email : undefined;
+      // The open folder can be a shared account's, and so can the one a search
+      // is limited to. An emptied list, search hits and a list that failed to
+      // load have no state to read changes from: they are asked for again.
+      const { selectedMailbox, searchMailboxId, searchQuery, searchFilters } = get();
+      const searchedMailbox = searchQuery || !isFilterEmpty(searchFilters) ? searchMailboxId : undefined;
+      const sharedFolderChanged = mailboxesInView(get()).some((mb) => mb.isShared && !!mb.accountId
+        && (mb.id === selectedMailbox || mb.id === searchedMailbox) && !!change.changed[mb.accountId]?.Email);
       // A tag view and the sidebar tag badges span the own AND the group/shared
       // accounts (#1038), so an Email change in any of them concerns them.
       const anyEmailChanged = Object.values(change.changed).some((c) => c?.Email);
@@ -8047,7 +8054,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // And the unified and cross-account views, which include group and
       // shared accounts (#1350).
       const unifiedViewChanged = get().isUnifiedView && anyEmailChanged;
-      if (accountChanges?.Email || syncedAccountEmailState || tagViewChanged || unscopedSearchChanged || unifiedViewChanged) {
+      if (accountChanges?.Email || syncedAccountEmailState || sharedFolderChanged || tagViewChanged || unscopedSearchChanged || unifiedViewChanged) {
         // A delta that could not be read falls back to the full refresh.
         const applied = syncedAccountEmailState
           ? await get().applyEmailDelta(client, syncedAccountEmailState).catch(() => false)

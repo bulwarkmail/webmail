@@ -273,6 +273,25 @@ describe('Email/changes delta sync', () => {
     expect(useEmailStore.getState().emailListSync?.state).toBe('o2');
   });
 
+  // An emptied list, search hits and a list that failed to load have no baseline.
+  it.each([
+    ['open', { selectedMailbox: 'team:inbox', emails: [] }, true],
+    ['searched', { selectedMailbox: 'inbox', searchMailboxId: 'team:inbox', searchQuery: 'plans' }, true],
+    ['neither open nor searched', { selectedMailbox: 'inbox', searchMailboxId: 'team:inbox', searchQuery: '' }, false],
+  ])('asks again for new mail in a shared folder without a baseline that is %s', async (_which, state, asks) => {
+    const team = { ...inbox, id: 'team:inbox', accountId: 'team', isShared: true } as unknown as Mailbox;
+    const refreshCurrentMailbox = vi.fn(async () => {});
+    const own = useEmailStore.getState().refreshCurrentMailbox;
+    useEmailStore.setState({ mailboxes: [inbox, team], emailListSync: null, refreshCurrentMailbox, ...state } as never);
+    const client = makeClient();
+    await useEmailStore.getState().handleStateChange(push({ team: { Email: 's2' } } as never), client);
+    expect(refreshCurrentMailbox).toHaveBeenCalledTimes(asks ? 1 : 0);
+    refreshCurrentMailbox.mockClear();
+    await useEmailStore.getState().handleStateChange(push({ other: { Email: 's2' } } as never), client);
+    useEmailStore.setState({ refreshCurrentMailbox: own });
+    expect(refreshCurrentMailbox).not.toHaveBeenCalled();
+  });
+
   it('records the sync baseline when a folder is loaded', async () => {
     useEmailStore.setState({ emailListSync: null });
     const client = makeClient({
