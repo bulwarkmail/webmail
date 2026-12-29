@@ -360,6 +360,16 @@ describe('PopoutComposeApp', () => {
     main.close();
   });
 
+  it('after a reload, goes on in the login it was written in when nothing says more', async () => {
+    rememberComposePayload('h1b', { ...PAYLOAD, initialData: { subject: 'Moving', draftId: 'old', draftLocalAccountId: 'login', unsaved: true } as never });
+    const main = openPopoutChannel((message) => {
+      if (message.type === 'rescue-query') main.post({ type: 'rescue-answer', rescueKey: message.rescueKey, saved: { draftId: 'saved-by-main' } });
+    })!;
+    openAt('h1b');
+    await waitFor(() => expect(composer?.initialData).toMatchObject({ draftId: 'saved-by-main', draftLocalAccountId: 'login', draftVersion: undefined }));
+    main.close();
+  });
+
   it('after a reload with nothing handed over, keeps what it holds', async () => {
     rememberComposePayload('h2', PAYLOAD);
     openAt('h2');

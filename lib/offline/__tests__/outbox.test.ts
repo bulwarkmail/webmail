@@ -372,6 +372,7 @@ describe('a send whose response got lost', () => {
     expect(client.sendEmail).not.toHaveBeenCalled();
     expect((await readQueue('acc')).outbox).toEqual([]);
     expect(notify).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'sent' }));
+    expect(client.removeDraftVersion).not.toHaveBeenCalled();
   });
 
   it('a lookup that can\'t decide leaves it uncertain for the user, who can still send it', async () => {

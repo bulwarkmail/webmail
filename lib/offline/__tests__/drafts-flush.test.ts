@@ -159,7 +159,7 @@ describe('flushQueue and drafts', () => {
     expect(await readLocalDrafts('acc')).toEqual([]);
   });
 
-  it('drops the draft of a send the lookup found went out', async () => {
+  it.each([['went out', false], ['was cancelled', true]])('drops the draft begun here of a send the lookup found %s', async (_what, canceled) => {
     const id = await saveOffline('Went out');
     const draftVersion = { localAccountId: 'acc', accountId: JMAP_ACCOUNT, id };
     // What the client does for a draft that is on this device only.
@@ -168,7 +168,8 @@ describe('flushQueue and drafts', () => {
       return true;
     });
     const client = fakeClient({ removeDraftVersion });
-    server.addEmail({ id: 'in-sent', subject: 'Went out', mailboxIds: { sent: true }, messageId: ['fixed@example.org'], receivedAt: new Date().toISOString() });
+    server.addEmail({ id: 'copy', subject: 'Went out', mailboxIds: canceled ? { drafts: true } : { sent: true }, keywords: canceled ? { $draft: true } : {}, messageId: ['fixed@example.org'], receivedAt: new Date().toISOString() });
+    if (canceled) server.addSubmission('copy', 'canceled');
     const entryId = await queueSend('acc', { subject: 'Went out', to: [] }, {
       kind: 'email',
       args: [['b@example.org'], 'Went out', 'x', undefined, undefined, 'i', 'alice@example.org', id, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { draftVersion }],
@@ -181,7 +182,8 @@ describe('flushQueue and drafts', () => {
     clock.mockRestore();
     expect(removeDraftVersion).toHaveBeenCalledWith(draftVersion);
     expect(await readLocalDrafts('acc')).toEqual([]);
-    expect(server.drafts()).toEqual([]);
+    // Cancelled, the message is back in Drafts, once.
+    expect(server.drafts().map((email) => email.id)).toEqual(canceled ? ['copy'] : []);
   });
 
   it.each([['by what it was', true], ['not when the queue names only its id', false]])('drops the draft on the server of a send the lookup found went out %s', async (_how, noted) => {

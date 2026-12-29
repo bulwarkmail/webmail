@@ -3875,7 +3875,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     restored: Email | null | undefined,
     pending: { submissionAccountId?: string },
     undoLogin: string | undefined,
-    undoClient: NonNullable<typeof client>,
   ): Promise<boolean> => {
     const origin = held?.origin;
     if (!origin || !restored) return false;
@@ -4011,7 +4010,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             try {
               // Never left the server: plugins don't hear about it.
               cancelAnnouncedSend(pending.submissionId);
-              if (!pending.isSmime && await restoreUndoneSend(held, restored, pending, undoLogin, undoClient)) {
+              if (!pending.isSmime && await restoreUndoneSend(held, restored, pending, undoLogin)) {
                 // Back where it was written.
               } else if (restored && !pending.isSmime) {
                 // Back in the Drafts of the account it was sent from, through

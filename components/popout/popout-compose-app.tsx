@@ -652,7 +652,7 @@ export function PopoutComposeApp() {
       const saved = reloaded && received.initialData ? await askRescuedDraft(handoffId, RESCUE_ANSWER_MS) : null;
       if (cancelled) return;
       setPayload(saved && received.initialData
-        ? { ...received, initialData: { ...received.initialData, draftId: saved.draftId, draftAccountId: saved.accountId, draftLocalAccountId: saved.version?.localAccountId, draftVersion: saved.version, unsaved: false } }
+        ? { ...received, initialData: { ...received.initialData, draftId: saved.draftId, draftAccountId: saved.accountId, draftLocalAccountId: saved.version?.localAccountId ?? received.initialData.draftLocalAccountId, draftVersion: saved.version, unsaved: false } }
         : received);
     });
     // The opening window takes the draft back. Gone first, so that closing

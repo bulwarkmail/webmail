@@ -388,4 +388,25 @@ describe('an online send of a draft still on the device', () => {
     expect(await engine.areaCall('drafts.list', {})).toEqual([]);
     expect(server.submissionsDestroyed()).toHaveLength(1);
   });
+
+  it('drops the draft here too when the send it was written for was cancelled, so none goes up later', async () => {
+    online = false;
+    const id = await saveDraft('Only here');
+    online = true;
+    expect(await client.removeDraftVersion(version(id))).toBe(true);
+    expect(await engine.areaCall('drafts.list', {})).toEqual([]);
+    await flushAll();
+    expect(server.drafts()).toEqual([]);
+  });
+
+  it('removes it on the server when it got there in the meantime', async () => {
+    online = false;
+    const id = await saveDraft('Begun here');
+    online = true;
+    await flushAll();
+    expect(server.drafts()).toHaveLength(1);
+    expect(await client.removeDraftVersion(version(id))).toBe(true);
+    await flushAll();
+    expect(server.drafts()).toEqual([]);
+  });
 });

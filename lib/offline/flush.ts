@@ -27,6 +27,7 @@
  */
 
 import type { DraftVersion } from '@/lib/draft-version';
+import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { JMAPClient } from '@/lib/jmap/client';
 import { isNetworkFailure } from '@/lib/jmap/offline-hooks';
@@ -282,12 +283,16 @@ async function lookUp(client: JMAPClient, entry: OutboxEntry): Promise<RetryDeci
 }
 
 /** The draft the send was meant to replace: the lost response left it behind. Best effort. */
-async function dropOldDraft(client: JMAPClient, entry: OutboxEntry): Promise<void> {
+async function dropOldDraft(client: JMAPClient, entry: OutboxEntry, canceled: boolean): Promise<void> {
   if (entry.item.kind !== 'email') return;
   const version = (entry.item.args[15] as { draftVersion?: DraftVersion } | undefined)?.draftVersion;
   // Queued before a send carried it: nothing says what the id names. It stays,
   // an orphan in Drafts and nothing worse, as when it can't be removed.
-  if (version) await client.removeDraftVersion(version);
+  if (!version) return;
+  // Someone cancelled the send: what was on the server already is left as it is.
+  // One begun on this device would be a second draft beside the one put back.
+  if (canceled && !isStandInId(version.id)) return;
+  await client.removeDraftVersion(version);
 }
 
 /** Uncertain messages, looked up now that the server answers. False when the run stopped on an outage. */
@@ -311,7 +316,7 @@ async function settleUncertain(account: string, client: JMAPClient, deps: FlushD
     switch (decision.action) {
       case 'done':
         await removeOutboxEntry(entry);
-        await dropOldDraft(client, entry);
+        await dropOldDraft(client, entry, decision.why === 'canceled');
         void client.pruneEmailSubmissions();
         // A canceled one wasn't sent: someone decided that, and it's in Drafts.
         if (decision.why !== 'canceled') deps.notify({ kind: 'sent', subject: entry.summary.subject });
