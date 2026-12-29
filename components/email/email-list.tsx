@@ -39,7 +39,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useAccountStore } from "@/stores/account-store";
 import { usePhishingReport } from "@/hooks/use-phishing-report";
-import { memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent, type ReactElement } from "react";
+import { memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent, type ReactElement, type SyntheticEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { selectionRowCount } from "@/lib/selection-toast";
@@ -69,6 +69,7 @@ import { useUIStore } from "@/stores/ui-store";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getThreadTagIds } from "@/lib/thread-utils";
 import { listRowWhere } from "@/stores/email/row-where";
+import { hasOldRows } from "@/stores/email/rows-place";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -517,6 +518,10 @@ export const EmailList = memo(function EmailList({
   useEffect(() => { if (!isLoading) noteMailContentPainted(); }, [isLoading]);
   const showSkeleton = isLoading && (emails.length === 0 || (switchingPlace && skeletonPlaceKey === placeKey));
   const showLoadingOverlay = isLoading && emails.length > 0 && !switchingPlace;
+  // In sight for that moment, but not to be used (rows-place.ts): the mouse
+  // passes through them, and a press or menu by key ends here.
+  const hasRowsLeft = useEmailStore(hasOldRows);
+  const refuse = hasRowsLeft ? (event: SyntheticEvent) => { event.preventDefault(); event.stopPropagation(); } : undefined;
 
   // "Group by sort order": headers for Today, Yesterday, the weekdays, Last week,
   // Last month and Older while the list runs by date, else for each sender, subject,
@@ -1807,6 +1812,9 @@ export const EmailList = memo(function EmailList({
                 aria-multiselectable
                 aria-busy={isLoading || undefined}
                 data-setsize={footerHasMore ? -1 : itemOfThread.length}
+                className={cn(hasRowsLeft && "pointer-events-none")}
+                onClickCapture={refuse}
+                onContextMenuCapture={refuse}
               >
                 {pageItems.map((index) => (
                   <div key={items[index]?.kind === 'row' ? (items[index] as { thread: ThreadGroup }).thread.threadKey : `item-${index}`} role="presentation" data-pos={rowPosOfItem.get(index)}>
@@ -1835,7 +1843,9 @@ export const EmailList = memo(function EmailList({
               // Rows report where they are in the whole list (useListboxFocus);
               // -1 while more can still load.
               data-setsize={footerHasMore ? -1 : itemOfThread.length}
-              className={cn("transition-opacity duration-200", showLoadingOverlay && "opacity-50")}
+              className={cn("transition-opacity duration-200", showLoadingOverlay && "opacity-50", hasRowsLeft && "pointer-events-none")}
+              onClickCapture={refuse}
+              onContextMenuCapture={refuse}
               style={{
                 height: `${virtualizer.getTotalSize()}px`,
                 width: '100%',

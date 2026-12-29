@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { Profiler } from 'react';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -104,6 +104,38 @@ describe('rows during a folder switch', () => {
     rerender(<List emails={SENT} />);
     await wait(50);
     expect(screen.getByText('Recipient c')).toBeInTheDocument();
+  });
+
+  it('take no click, menu or drag until the new rows come, without another draw for it', async () => {
+    const onEmailSelect = vi.fn();
+    let commits = 0;
+    const tree = (emails: Email[]) => (
+      <Profiler id="list" onRender={() => { commits++; }}><EmailList emails={emails} onEmailSelect={onEmailSelect} /></Profiler>
+    );
+    act(() => { useEmailStore.setState({ emails: INBOX }); });
+    const { rerender, container } = render(tree(INBOX));
+    await wait(400);
+    commits = 0;
+    const drawn = useEmailDrag.mock.calls.length;
+    const row = () => container.querySelector('[data-testid="email-list-item"]')!;
+    const rows = () => container.querySelector('[role="treegrid"]')!;
+
+    act(() => { useEmailStore.setState({ selectedMailbox: 'sent' }); });
+    // One for the folder, one for where the list goes on from.
+    expect(commits).toBe(2);
+    expect(useEmailDrag.mock.calls.length).toBe(drawn);
+    expect(rows()).toHaveClass('pointer-events-none');
+    fireEvent.click(row());
+    expect(fireEvent.contextMenu(row())).toBe(false);
+    expect(onEmailSelect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    act(() => { useEmailStore.setState({ emails: SENT }); });
+    rerender(tree(SENT));
+    await wait(50);
+    expect(rows()).not.toHaveClass('pointer-events-none');
+    fireEvent.click(row());
+    expect(onEmailSelect).toHaveBeenCalledTimes(1);
   });
 
   it('a tick draws only the row ticked', async () => {

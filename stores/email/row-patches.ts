@@ -1,7 +1,9 @@
 import type { Email } from "@/lib/jmap/types";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { hasOldRows } from "@/stores/email/rows-place";
 
 type ListState = { emails: Email[]; selectedEmail: Email | null };
+type ShownListState = ListState & Parameters<typeof hasOldRows>[0];
 type CountedListState = ListState & { totalEmails: number };
 type Keywords = Record<string, boolean>;
 
@@ -34,10 +36,12 @@ export function singleEmailMatcher(emailId: string, emailKey?: string): (email: 
 /**
  * The message to show once the rows `isRemoved` matches leave the list: the
  * open one when it stays, else the next row that stays, else the one before.
+ * None while the rows are still those of the folder open before.
  */
-export function nextSelectedAfterRemoval(state: ListState, isRemoved: (email: Email) => boolean): Email | null {
+export function nextSelectedAfterRemoval(state: ShownListState, isRemoved: (email: Email) => boolean): Email | null {
   const selected = state.selectedEmail;
   if (!selected || !isRemoved(selected)) return selected;
+  if (hasOldRows(state)) return null;
 
   const selectedKey = emailKeyFor(selected);
   let idx = state.emails.findIndex(e => emailKeyFor(e) === selectedKey);
@@ -66,7 +70,7 @@ export function withNewRows(current: Email[], page: Email[]): Email[] {
 }
 
 /** The list without the rows `isRemoved` matches, how many it has in all by then, and the message shown next (nextSelectedAfterRemoval). */
-export function withoutRows(state: CountedListState, isRemoved: (email: Email) => boolean): CountedListState {
+export function withoutRows(state: CountedListState & ShownListState, isRemoved: (email: Email) => boolean): CountedListState {
   const emails = state.emails.filter(e => !isRemoved(e));
   return {
     emails,

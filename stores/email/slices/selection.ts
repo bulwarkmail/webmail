@@ -4,6 +4,7 @@ import { emailToReadView } from "@/lib/plugin-projection";
 import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { NO_SELECTION } from "@/stores/email/row-patches";
+import { hasOldRows } from "@/stores/email/rows-place";
 import type { EmailStore, ListRow, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** The row a key belongs to: the row it names, else the first row holding it. */
@@ -125,6 +126,7 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     toggleEmailSelection: (email) => {
+      if (hasOldRows(get())) return;
       const key = emailKeyFor(email);
       const { selectedEmailKeys } = get();
       const newSelection = new Set(selectedEmailKeys);
@@ -139,6 +141,7 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     setListRows: (rows, emails) => set({ listRows: rows, listRowsEmails: rows ? emails : null }),
 
     selectRangeEmails: (target, messageRow = false) => {
+      if (hasOldRows(get())) return;
       const { emails, lastSelectedEmailKey, selectedEmailKeys, listRows } = get();
       const anchorKey = lastSelectedEmailKey || (emails[0] && emailKeyFor(emails[0]));
       if (!anchorKey) return;
@@ -170,6 +173,7 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     extendSelection: (direction) => {
+      if (hasOldRows(get())) return;
       const { emails, listRows, lastSelectedEmailKey, selectedEmail, selectedEmailKeys, selectionFocus } = get();
       // Walk the rows on screen, as shift-click does; without them, the emails.
       const rows: ListRow[] = listRows && listRows.length > 0
@@ -211,6 +215,7 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     selectAllEmails: () => {
+      if (hasOldRows(get())) return;
       const { emails } = get();
       set({ selectedEmailKeys: new Set(emails.map(emailKeyFor)) });
     },

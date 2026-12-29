@@ -6,6 +6,7 @@ import { subscribePushStateChanges } from "@/lib/push-events";
 import { useAuthStore } from "@/stores/auth-store";
 import { createEmailActions } from "@/stores/email/actions";
 import { holdOpenedRows } from "@/stores/email/folder-list";
+import { followRowsPlace } from "@/stores/email/rows-place";
 import { initialEmailState } from "@/stores/email/initial-state";
 import { listRowSource } from "@/stores/email/routing";
 import { withRowKeywords } from "@/stores/email/row-patches";
@@ -106,6 +107,7 @@ export function createTabEmailStore(main: StoreApi<EmailStore>, { login, mailbox
   }) as typeof store.setState;
   registerEmailStore(store);
   holdOpenedRows(store);
+  followRowsPlace(store);
   followShownFolderList(store);
 
   /** What the main store has by now of what they share. */

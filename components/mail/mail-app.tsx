@@ -37,6 +37,7 @@ import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
 import { captureOpenFolder, type OpenFolder } from "@/stores/email/list-requests";
+import { hasOldRows } from "@/stores/email/rows-place";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
@@ -2063,6 +2064,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     opts?: { cursor?: boolean; source?: boolean },
   ): Promise<OpenEmailOutcome> => {
     if (!client || !email) return new Error('the mail page is not ready');
+    // A row of the folder open before, still there while this one loads.
+    if (hasOldRows(emailStore.getState()) && emailStore.getState().emails.some((row) => row === email)) return new Error('the list is still loading');
     setCursorOnly(false);
     setOpenFailure(null);
     if (!opts?.cursor) closePhoneConversation();
