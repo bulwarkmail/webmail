@@ -515,10 +515,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     setConversationEmails([]);
     setIsLoadingConversation(false);
   }, []);
-  // Also when the folder changes some other way: a jump in the history, a switch of logins.
-  useEffect(() => {
-    if (conversationThread && !conversationFolderRef.current?.stillOpen()) closePhoneConversation();
-  });
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
   // linksOff: the attachment of a message reported as phishing.
   const [previewAttachment, setPreviewAttachment] = useState<{ blobId: string; name: string; type?: string; accountId?: string; client: NonNullable<typeof client>; linksOff?: boolean; policyAccount?: string | null } | null>(null);
@@ -665,6 +661,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // Only when the device class changes; opening and closing set the view themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMobile, setActiveView]);
+  // The conversation closes too when the folder changes some other way: a jump
+  // in the history, a switch of logins. The list shows then, unless there is
+  // something else to read.
+  useEffect(() => {
+    if (!conversationThread || conversationFolderRef.current?.stillOpen()) return;
+    closePhoneConversation();
+    if (isMobile && !showComposer && !useEmailStore.getState().selectedEmail) setActiveView("list");
+  });
   const {
     emails,
     mailboxes,
@@ -1046,6 +1050,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       ++emailOpenSeqRef.current;
       setLoadingEmail(false);
       selectEmail(email);
+      // A conversation that closed with its folder left the list there.
+      if (email) setActiveView("viewer");
     };
 
     // Derive the mobile view from the saved snapshot. The view is a

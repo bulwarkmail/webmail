@@ -15,6 +15,7 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useUIStore } from '@/stores/ui-store';
 
 // A message takes a while to arrive, and the folder on screen changes, or is
 // only read again, before it does.
@@ -655,18 +656,28 @@ describe('a conversation open on a phone', () => {
     expect(client.moveToTrash.mock.calls[0]?.[0]).toBe('m2');
   });
 
+  const jump = async (emailId: string | null) => { void (seen.history?.onRestore as (entry: unknown) => unknown)({ mailboxId: 'team:a', emailId, emailKey: emailId, threadId: 't-m1', composerOpen: false, sidebarOpen: false, login: 'me' }); };
+
   it.each([
-    ['a jump in the history', async () => { void (seen.history?.onRestore as (entry: unknown) => unknown)({ mailboxId: 'team:a', emailId: null, emailKey: null, threadId: 't-m1', composerOpen: false, sidebarOpen: false, login: 'me' }); }],
+    ['a jump in the history', () => jump(null)],
     ['a switch of logins', async () => {
       clearAllStores();
       useAuthStore.setState({ activeAccountId: 'other', getClientForAccount: (() => client) as never });
       useEmailStore.setState({ mailboxes: folders, selectedMailbox: 'a', emails: [message('m1')] });
     }],
-  ])('goes with its folder after %s', async (_what, leave) => {
+  ])('goes with its folder after %s, and the list shows', async (_what, leave) => {
     await openConversation();
     await act(leave);
     await wait();
     expect(screen.queryByText('conversation')).toBeNull();
+    expect(useUIStore.getState().activeView).toBe('list');
+  });
+
+  it('goes with its folder, and the message a jump in the history names shows', async () => {
+    await openConversation();
+    await act(() => jump('m1'));
+    await arrive();
+    expect([open(), useUIStore.getState().activeView]).toEqual(['team m1', 'viewer']);
   });
 
   it('does not come back when its messages arrive late', async () => {
