@@ -264,6 +264,15 @@ describe('email-store selection', () => {
     });
   });
 
+  it('starts a range at the top of a folder just opened, not at a message of the last one with the same id', () => {
+    const { selectEmail, selectMailbox, selectRangeEmails } = useEmailStore.getState();
+    selectEmail(row('c'));
+    selectMailbox('team:inbox');
+    selectEmail(null);
+    selectRangeEmails(row('d'));
+    expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['a', 'b', 'c', 'd']);
+  });
+
   describe('clearSelection', () => {
     it('should clear all selections and reset anchor', () => {
       useEmailStore.getState().toggleEmailSelection({ id: 'a' });
