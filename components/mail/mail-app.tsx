@@ -5015,6 +5015,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
 
   const handleTagSelect = async (keywordId: string | null, accountId: string | null = null) => {
+    // The tag left the merged view it was opened over: without it, that one opens again.
+    if (!keywordId && (isUnifiedMailboxId(selectedMailbox) || isCrossViewId(selectedMailbox))) return handleMailboxSelect(selectedMailbox);
     setScheduledView(false);
     selectKeyword(keywordId, accountId);
     closePhoneConversation();

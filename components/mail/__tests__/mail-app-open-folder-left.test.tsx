@@ -108,7 +108,7 @@ beforeEach(() => {
   const none = () => null;
   client = makeClient({
     getAccountId: () => 'own', getUsername: () => 'me@example.org', getServerUrl: () => 'https://mail.example', getSieveAccountId: none, getSession: none,
-    getSharedAccounts: () => [], hasDelayedSend: () => false, hasCapability: () => false, keepsServerTextOrder: () => false, isOfflineOnly: () => false,
+    getSharedAccounts: () => [], hasDelayedSend: () => false, hasCapability: () => false, keepsServerTextOrder: () => false, isOfflineOnly: () => false, hiddenMailboxIds: () => [],
     getAccountCapability: () => undefined, onConnectionChange: () => undefined, onStateChange: () => undefined, getMaxDelayedSend: () => 0,
     getMailboxes: async () => folders, getThread: async () => null, getThreads: async () => [], getThreadEmails: async () => [], getSomeEmails: async () => [],
     getEmails: async (_folder: string, account?: string) => ({ emails: ['m1', 'm2'].map((id) => message(id, account)), hasMore: false, total: 2 }),
@@ -656,6 +656,25 @@ describe('the next message after a delete', () => {
     });
     await arrive();
     expect(useEmailStore.getState().selectedEmail).toMatchObject({ bodyValues: { 1: { value: 'own m1' } } });
+  });
+});
+
+describe('a tag opened over a merged view', () => {
+  it.each([['the unified inbox', UNIFIED_MAILBOX_IDS.inbox], ['the unread mail of every folder', CROSS_VIEW_IDS.unread]])('shows its own list, and %s again without it', async (_what, mailboxId) => {
+    useAccountStore.setState({ accounts: [{ id: 'me', isConnected: true }] as never });
+    client.getAllMailboxes.mockResolvedValue(folders);
+    client.advancedSearchEmails.mockImplementation(async (_filter: unknown, account: string) => ({ emails: [message('m1', account)], hasMore: false, total: 1 }));
+    client.getEmails.mockImplementation(async (_folder: string, account = 'own', _limit?: number, _position?: number, tag?: string) => ({ emails: [message(tag ? 'tagged' : 'm1', account)], hasMore: false, total: 1 }));
+    await show();
+    await openFolder(mailboxId);
+    const merged = useEmailStore.getState().emails.map((email) => email.subject);
+    expect(merged).toContain('own m1');
+    const pickTag = (tag: string | null) => act(async () => { await (seen.sidebar?.onTagSelect as (tag: string | null) => unknown)(tag); });
+    await pickTag('work');
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toContain('own tagged');
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).not.toContain('own m1');
+    await pickTag(null);
+    expect([useEmailStore.getState().isUnifiedView, useEmailStore.getState().selectedKeyword, useEmailStore.getState().emails.map((email) => email.subject)]).toEqual([true, null, merged]);
   });
 });
 

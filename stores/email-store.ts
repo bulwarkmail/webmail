@@ -4614,7 +4614,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Route them through the fan-out loaders (mirrors loadMoreEmails /
       // refreshCurrentMailbox) instead of sending the virtual id to getEmails,
       // which the server rejects and the catch below then empties the list (#791).
-      if (isCrossViewId(targetMailboxId) || isUnifiedMailboxId(targetMailboxId)) {
+      // Not with a tag open over one: the tag's list takes precedence below.
+      if (!get().selectedKeyword && (isCrossViewId(targetMailboxId) || isUnifiedMailboxId(targetMailboxId))) {
         const { crossView, unifiedRole, searchQuery, searchFilters } = get();
         // View state not resolved yet: don't send a virtual id and don't wipe
         // the current list - just stop the loading state.
