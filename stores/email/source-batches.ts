@@ -2,8 +2,8 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
-import { mailboxesInView, sourceMailboxes, viewedClient } from "@/stores/email/routing";
-import type { StoreGet } from "@/stores/email/types";
+import { listRowSource, mailboxesInView, sourceMailboxes, viewedClient } from "@/stores/email/routing";
+import type { EmailStore, StoreGet } from "@/stores/email/types";
 
 /**
  * The emails behind a key-based selection, each once. Looks in the list and in
@@ -69,14 +69,18 @@ export function isOneOfRows(email: SourceStamped | null | undefined, rowKeys: Se
  * c, d, ... on every install), and a group keyed on the account alone sent one
  * login's messages through the other's client - to a server where the same
  * message ids name other messages. Messages without source stamps (a plain
- * folder view) form one group without an account, for the caller's client.
+ * folder view) form one group without an account, for the caller's client -
+ * unless `state` is given, the list they are in: they are the open folder's
+ * then, in one group with those stamped with its login and account.
  */
-export function groupBySource<T extends SourceStamped>(messages: T[]): SourceBatch<T>[] {
+export function groupBySource<T extends SourceStamped>(messages: T[], state?: EmailStore): SourceBatch<T>[] {
   const groups = new Map<string, SourceBatch<T>>();
+  const sourceOf = state && listRowSource(state);
   for (const message of messages) {
-    const accountId = message.sourceAccountId || undefined;
-    const clientAccountId = accountId ? message.sourceClientAccountId : undefined;
-    const key = sourceKey(message);
+    const source = sourceOf?.(message);
+    const accountId = message.sourceAccountId || source?.account;
+    const clientAccountId = message.sourceAccountId ? message.sourceClientAccountId : source?.login;
+    const key = sourceKey({ sourceClientAccountId: clientAccountId, sourceAccountId: accountId });
     const group = groups.get(key) ?? { clientAccountId, accountId, ids: [], messages: [] };
     group.ids.push(message.id);
     group.messages.push(message);
