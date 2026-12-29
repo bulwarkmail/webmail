@@ -974,7 +974,7 @@ describe('ThreadListItem swipe on a conversation', () => {
     const row = container.querySelector('[data-unread]')!;
     fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
     fireEvent.touchMove(row, { touches: [{ clientX: 160, clientY: 12 }] });
-    fireEvent.touchEnd(row);
+    fireEvent.touchEnd(row, { touches: [], changedTouches: [{ clientX: 160, clientY: 12 }] });
     // The newest message and the conversation's messages, which the archive covers.
     expect(onArchive).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }), [expect.objectContaining({ id: 'b' }), expect.objectContaining({ id: 'a' })]);
   });
@@ -1009,7 +1009,7 @@ describe('ThreadListItem swipe on a conversation', () => {
       const row = container.querySelector('[data-unread]')!;
       fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
       fireEvent.touchMove(row, { touches: [{ clientX: 160, clientY: 12 }] });
-      fireEvent.touchEnd(row);
+      fireEvent.touchEnd(row, { touches: [], changedTouches: [{ clientX: 160, clientY: 12 }] });
       expect(onArchive).toHaveBeenCalledTimes(calls);
     } finally {
       spy.mockRestore();
