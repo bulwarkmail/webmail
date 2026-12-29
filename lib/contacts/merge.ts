@@ -19,15 +19,18 @@ function fold(text: string): string {
   return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-/** The name as a key: case, accents, order and commas don't count ("Müller, Anna" = "anna muller"). */
-export function nameKey(card: ContactCard): string {
+function nameWords(card: ContactCard): string[] {
   const components = card.name?.components ?? [];
   const parts = components
     .filter((c) => c.kind === 'given' || c.kind === 'surname' || c.kind === 'given2')
     .map((c) => c.value);
   const text = parts.length > 0 ? parts.join(' ') : card.name?.full ?? '';
-  const words = fold(text).split(/[\s,]+/).filter(Boolean).sort();
-  const key = words.join(' ');
+  return fold(text).split(/[\s,]+/).filter(Boolean);
+}
+
+/** The name as a key: case, accents, order and commas don't count ("Müller, Anna" = "anna muller"). */
+export function nameKey(card: ContactCard): string {
+  const key = nameWords(card).sort().join(' ');
   return key.length >= 3 ? key : '';
 }
 
@@ -42,7 +45,60 @@ export function ownerKey(card: Pick<ContactCard, 'localAccountId' | 'isShared' |
   return `${card.localAccountId ?? ''}|${card.isShared ? card.accountId ?? '' : ''}`;
 }
 
-/** Groups of likely duplicates: the same name, e-mail address or phone, within one account. */
+/** One letter changed, added or left out: "Meier" and "Meyer". */
+function oneLetterApart(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+}
+
+/** The same word, an initial or short form of it ("B", "Ben", "Benjamin"), or a spelling one letter off. */
+function sameNameWord(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (long.startsWith(short) && (short.length !== 2 || short === long)) return true;
+  return short.length >= 5 && oneLetterApart(short, long);
+}
+
+/** Whether two names can be one person's: every word of the shorter one is in the other. */
+function namesAlike(a: string[], b: string[]): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  const left = [...long];
+  return short.length > 0 && short.every((word) => {
+    const at = left.findIndex((other) => sameNameWord(word, other));
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  });
+}
+
+interface PhoneOwner {
+  index: number;
+  /** Empty when only the card's address or number stands in for a name. */
+  words: string[];
+  emails: Set<string>;
+}
+
+function phoneOwner(card: ContactCard, index: number, emails: Set<string>): PhoneOwner {
+  const unnamed = hasStandInName({ name: card.name, emails: card.emails, phones: card.phones });
+  // "Mueller" is "Müller" typed without the umlaut.
+  const words = unnamed ? [] : nameWords(card)
+    .map((word) => word.replace(/ß/g, 'ss').replace(/([aou])e/g, '$1').replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(Boolean);
+  return { index, words, emails };
+}
+
+/** Two people for sure: both have a name and an address, and neither fits the other's. */
+function differentPeople(a: PhoneOwner, b: PhoneOwner): boolean {
+  return a.words.length > 0 && b.words.length > 0 && a.emails.size > 0 && b.emails.size > 0
+    && ![...a.emails].some((address) => b.emails.has(address)) && !namesAlike(a.words, b.words);
+}
+
+/**
+ * Groups of likely duplicates within one account: the same name, e-mail
+ * address or phone. A number two different people have, such as a company's
+ * main line, says nothing about anybody: there the names have to be alike
+ * too. Fax numbers never count.
+ */
 export function findDuplicateGroups(contacts: ContactCard[]): ContactCard[][] {
   const cards = contacts.filter((c) => c.kind !== 'group');
   const parent = cards.map((_, i) => i);
@@ -53,19 +109,33 @@ export function findDuplicateGroups(contacts: ContactCard[]): ContactCard[][] {
     if (first === undefined) seen.set(key, i);
     else parent[find(i)] = find(first);
   };
+  const byPhone = new Map<string, PhoneOwner[]>();
   cards.forEach((card, i) => {
     const owner = ownerKey(card);
     const name = nameKey(card);
     if (name) link(`n|${owner}|${name}`, i);
+    const emails = new Set<string>();
     for (const email of Object.values(card.emails ?? {})) {
       const address = email?.address?.trim().toLowerCase();
-      if (address) link(`e|${owner}|${address}`, i);
+      if (!address) continue;
+      emails.add(address);
+      link(`e|${owner}|${address}`, i);
     }
+    const phones = new Set<string>();
     for (const phone of Object.values(card.phones ?? {})) {
-      const key = phone?.number ? phoneKey(phone.number) : '';
-      if (key) link(`p|${owner}|${key}`, i);
+      const key = phone?.number && !phone.features?.fax ? phoneKey(phone.number) : '';
+      if (key) phones.add(`${owner}|${key}`);
     }
+    for (const key of phones) byPhone.set(key, [...(byPhone.get(key) ?? []), phoneOwner(card, i, emails)]);
   });
+  for (const owners of byPhone.values()) {
+    const shared = owners.some((a, n) => owners.slice(n + 1).some((b) => differentPeople(a, b)));
+    owners.forEach((a, n) => {
+      for (const b of owners.slice(n + 1)) {
+        if (find(a.index) !== find(b.index) && (!shared || namesAlike(a.words, b.words))) parent[find(b.index)] = find(a.index);
+      }
+    });
+  }
   const groups = new Map<number, ContactCard[]>();
   cards.forEach((card, i) => {
     const root = find(i);
