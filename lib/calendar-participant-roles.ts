@@ -109,9 +109,17 @@ function readRoles(p: CalendarParticipant, isOwner: boolean): CalendarParticipan
   return result;
 }
 
-function readParticipants(given: Participants, organizer: string | null, source: EventSource | undefined): Participants {
+/** Everybody an event names, on its single dates as well. */
+function everybodyIn(series: Participants, overrides: Overrides | null | undefined): CalendarParticipant[] {
+  const onDates = Object.values(overrides ?? {}).flatMap((entry) => Object.entries(entry ?? {}).flatMap(([key, value]): unknown[] =>
+    (key === 'participants' ? Object.values(value ?? {}) : /^participants\/[^/]+$/.test(key) ? [value] : [])));
+  return [...Object.values(series), ...onDates.filter((p): p is CalendarParticipant => !!p && typeof p === 'object')];
+}
+
+function readParticipants(given: Participants, organizer: string | null, source: EventSource | undefined, overrides?: Overrides | null): Participants {
   const byRoles = goesByRoles(given, organizer);
   const file = source === 'file';
+  const everybody = file ? everybodyIn(given, overrides) : [];
   const isBoss = (p: CalendarParticipant) => !!organizer && (file ? fileAddress(p) === organizer : participantMatchesEmail(p, [organizer]));
   let changed = false;
   const participants: Participants = {};
@@ -120,8 +128,9 @@ function readParticipants(given: Participants, organizer: string | null, source:
     const isOwner = isMarkedOwner(p)
       && (organizer ? isBoss(p) : !file || !!p.roles?.owner);
     let read = readRoles(p, isOwner);
-    // The organizer's `email` may be their real address behind a technical one, but not a guest's.
-    if (file) read = isOwner ? withoutAddresses(read, (address) => Object.values(given).some((other) => other !== raw && fileAddress(other) === address)) : withoutMark(read);
+    // An organizer's `email` that no guest has stays on purpose: it may be their
+    // real address behind a technical one, as iCloud writes it.
+    if (file) read = isOwner ? withoutAddresses(read, (address) => everybody.some((other) => other !== raw && fileAddress(other) === address)) : withoutMark(read);
     if (source === 'server' && read.roles && !asGiven.has(read.roles)) {
       asGiven.set(read.roles, Object.fromEntries(Object.entries(raw).filter(([name]) => name === 'roles' || name === 'role' || name === 'isOwner')));
     }
@@ -201,7 +210,7 @@ export function readParticipantRoles<T extends Partial<CalendarEvent>>(event: T,
   const organizer = addressOf(event.organizerCalendarAddress);
   const updates: Partial<CalendarEvent> = {};
   if (event.participants) {
-    const participants = readParticipants(event.participants, organizer, source);
+    const participants = readParticipants(event.participants, organizer, source, event.recurrenceOverrides);
     if (participants !== event.participants) updates.participants = participants;
   }
   if (source === 'file' && event.recurrenceOverrides) {

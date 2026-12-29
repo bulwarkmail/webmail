@@ -504,6 +504,16 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
       expect(isOrganizer(date, ['boss@ext.test'])).toBe(true);
     });
 
+    it.each([
+      ['a whole participant', { 'participants/late': person('late@ext.test') }],
+      ['a whole map', { participants: { late: person('late@ext.test') } }],
+    ])('is not a guest of a single date, given by %s', (_form, entry) => {
+      const series = normalizeCalendarEventLike(event({ boss: person('boss@ext.test', { roles: { owner: true }, email: 'late@ext.test' }) }, { ...organizer, recurrenceOverrides: { [DATE]: entry } }), 'file');
+      const date = applyOverridePatch({ ...series, start: DATE }, series.recurrenceOverrides![DATE] as Record<string, unknown>);
+      expect(isOrganizer(series, ['late@ext.test'])).toBe(false);
+      expect(isOrganizer(date, ['late@ext.test'])).toBe(false);
+    });
+
     it('keeps the one that is their own', () => {
       expect(read('jane@icloud.test').participants!.boss).toMatchObject({ email: 'jane@icloud.test', sendTo: { imip: 'mailto:jane@icloud.test' } });
     });
