@@ -2545,15 +2545,19 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // message never stands beside another account's folder, nor beside a search
   // or a tag, which say something else about its account.
   const openFolderOfLinked = (activeClient: Parameters<typeof fetchEmails>[0], folder: Mailbox, email: Email) => {
-    if (isPlainFolderOpen(folder.id)) return;
-    setSearchQuery("");
-    clearSearchFilters();
-    selectAccountMailbox(null, folder.id);
-    void fetchEmails(activeClient, folder.id);
+    const opens = !isPlainFolderOpen(folder.id);
+    if (opens) {
+      setSearchQuery("");
+      clearSearchFilters();
+      selectAccountMailbox(null, folder.id);
+      void fetchEmails(activeClient, folder.id);
+    }
     // The rows of the folder before can be another account's, with the same
     // ids. Until its own come, the message is the only one. Not before the load
     // has begun: the change would be remembered as the list of the folder.
-    if (useEmailStore.getState().isLoading) useEmailStore.setState(newList([email]));
+    // Also in a folder that was open already and is still loading.
+    const state = useEmailStore.getState();
+    if (hasOldRows(state) || (state.isLoading && (opens || state.emails.length === 0))) useEmailStore.setState(newList([email]));
   };
   // What a link names is on its way. Tells whether something else was opened
   // since, a folder, a tag, a login or another message: that one stays then.

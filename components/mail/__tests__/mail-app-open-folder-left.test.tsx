@@ -708,6 +708,38 @@ describe('the rows of the folder before, while the next one loads', () => {
     expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual(['team m1', 'team m2']);
   });
 
+  it.each([
+    ["the folder it is in, another account's", 'team:a', { id: 'm1', ownerAccountId: 'team' }, 'team', 'team'],
+    ['the folder it is in, with one account', 'a', { id: 'm1' }, 'own', undefined],
+  ])('make room for the message of a link while %s is the one that loads', async (_what, folder, link, whose, account) => {
+    useEmailStore.setState({ selectedMailbox: 'b', emails: [message('m1', 'own', { threadId: 't-own', keywords: { $flagged: true, $seen: true } }), message('m9')] });
+    await show();
+    const lists = slowLists();
+    await openFolder(folder);
+    expect(locked()).toBe(true);
+    await followLink(link);
+    await arrive();
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual([`${whose} m1`]);
+    await act(async () => { (seen.reader?.onToggleStar as () => void)(); });
+    expect([client.markAsRead.mock.calls, client.toggleStar.mock.calls]).toEqual([[['m1', true, account]], [['m1', true, account]]]);
+    await lists();
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual([`${whose} m1`, `${whose} m2`]);
+  });
+
+  it('are none while the inbox loads in place of a deleted folder, and the message of a link is the first', async () => {
+    await show();
+    const lists = slowLists();
+    client.getAllMailboxesWithState.mockResolvedValue({ mailboxes: folders.slice(0, 3), states: {} });
+    act(() => useEmailStore.getState().selectMailbox('team:b'));
+    forgetFolderLists();
+    await act(async () => { await useEmailStore.getInitialState().fetchMailboxes(client); });
+    expect(useEmailStore.getState()).toMatchObject({ selectedMailbox: 'a', emails: [], isLoading: true });
+    await followLink({ id: 'm1' });
+    await arrive();
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual(['own m1']);
+    await lists();
+  });
+
   it("are the linked message too, once a folder is clicked before its list is there", async () => {
     await show();
     const lists = slowLists();
