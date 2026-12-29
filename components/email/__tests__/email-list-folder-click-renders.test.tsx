@@ -23,7 +23,7 @@ vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
 vi.mock('@/stores/auth-store', async () => {
   const { create } = await import('zustand');
   return {
-    useAuthStore: create(() => ({ client: null, identities: [], username: null, activeAccountId: 'acct-1', getClientForAccount: () => undefined })),
+    useAuthStore: create(() => ({ client: null, identities: [], username: null, activeAccountId: 'acct-1', getClientForAccount: () => undefined, getAllConnectedClients: () => new Map() })),
   };
 });
 vi.mock('@/stores/account-store', () => {
@@ -136,6 +136,19 @@ describe('rows during a folder switch', () => {
     expect(rows()).not.toHaveClass('pointer-events-none');
     fireEvent.click(row());
     expect(onEmailSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([['loads', INBOX], ['was opened before', SENT]])("closes a row's menu with its folder, when the next one %s", async (_how, next) => {
+    act(() => { useEmailStore.setState({ emails: INBOX }); });
+    const { rerender, container } = render(<List emails={INBOX} />);
+    await wait(50);
+    fireEvent.contextMenu(container.querySelector('[data-testid="email-list-item"]')!, { clientX: 5, clientY: 5 });
+    await wait(50);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    act(() => { useEmailStore.setState({ selectedMailbox: 'sent', emails: next }); });
+    rerender(<List emails={next} />);
+    await wait(50);
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('a tick draws only the row ticked', async () => {

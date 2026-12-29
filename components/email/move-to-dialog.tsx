@@ -13,6 +13,8 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import { registerAccountStore } from "@/lib/account-state-manager";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
+import { useEmailStore } from "@/stores/email-store";
+import { openListKey } from "@/stores/email/rows-place";
 import { toast } from "@/stores/toast-store";
 import { MoveFolderList, useMoveMenu } from "./move-target-list";
 
@@ -191,6 +193,11 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
     useMoveDialogStore.setState((s) => ({ hosts: s.hosts + 1 }));
     return () => useMoveDialogStore.setState((s) => ({ hosts: s.hosts - 1, request: s.hosts <= 1 ? null : s.request }));
   }, []);
+  // Asked for messages of a folder left since. A folder tab's own stays: it shows that folder still.
+  const openList = useEmailStore(openListKey);
+  useEffect(() => {
+    if (useMoveDialogStore.getState().request?.mailboxes === undefined) close();
+  }, [openList, close]);
   const reason = offered.unavailable;
   useEffect(() => {
     if (!refused) return;

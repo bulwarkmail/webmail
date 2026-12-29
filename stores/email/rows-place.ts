@@ -22,6 +22,12 @@ const placeOf = ({ viewingAccountId: viewing, selectedMailbox, selectedKeyword, 
   list: JSON.stringify(selectedKeyword ? ['tag', selectedKeyword, selectedKeywordAccountId] : ['folder', selectedMailbox]),
 });
 
+/** The folder or tag open, as a key to compare. */
+export function openListKey(state: OpenList): string {
+  const { login, list } = placeOf(state);
+  return `${login ?? ''}|${list}`;
+}
+
 // A login's folder stays the same one when that login becomes the active one
 // and goes by "the active login's" (null), and the other way round. The rows
 // kept for an account are put back a moment before it is the active one.

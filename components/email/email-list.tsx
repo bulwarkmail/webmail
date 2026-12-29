@@ -629,6 +629,8 @@ export const EmailList = memo(function EmailList({
       ?? emails.find(isRow)
       ?? [...threadEmailsCache.values()].flat().find(isRow);
   };
+  // The message is one of the folder left, also when the next one's rows are there at once.
+  useEffect(() => { closeContextMenu(); }, [placeKey, closeContextMenu]);
   const contextMenuEmail = contextMenu.data
     ? emails.find((email) => emailKeyFor(email) === emailKeyFor(contextMenu.data!)) ?? contextMenu.data
     : null;

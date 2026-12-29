@@ -138,4 +138,19 @@ describe('the Move dialog with two logins', () => {
     expect(screen.queryByText('Work')).toBeNull();
     expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain('not_connected');
   });
+
+  it.each([['another folder', { selectedMailbox: 'projects' }], ['a tag', { selectedKeyword: 'work' }]])('closes when %s is opened behind it', (_what, open) => {
+    render(<MoveToDialogHost selectedMailbox="inbox" />);
+    act(() => { useMoveDialogStore.getState().open({ emails: [email], onMove: vi.fn() }); });
+    expect(useMoveDialogStore.getState().request).not.toBeNull();
+    act(() => { useEmailStore.setState(open); });
+    expect(useMoveDialogStore.getState().request).toBeNull();
+  });
+
+  it("stays when it was asked for in a folder's own tab", () => {
+    render(<MoveToDialogHost selectedMailbox="inbox" />);
+    act(() => { useMoveDialogStore.getState().open({ emails: [email], onMove: vi.fn(), mailboxes: [], selectedMailbox: 'projects' }); });
+    act(() => { useEmailStore.setState({ selectedMailbox: 'archive' }); });
+    expect(useMoveDialogStore.getState().request).not.toBeNull();
+  });
 });
