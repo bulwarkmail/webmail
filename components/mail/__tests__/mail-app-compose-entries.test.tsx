@@ -428,6 +428,7 @@ describe("a row's Reply where the row's message has a reply draft", () => {
     const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
     client.getThread = vi.fn(async (threadId: string) => (threadId === 't-m2' ? { id: threadId, emailIds: ['m2', 'd2'] } : null));
     client.getSomeEmails = vi.fn(async () => [m2, d2]);
+    client.getEmail = vi.fn(async (id: string) => (id === 'd2' ? d2 : message(id, 30)));
     useEmailStore.setState({ emails: [message('m1', 30), m2] } as never);
     render(<MailApp />);
     await viewer();

@@ -70,7 +70,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
     setPendingDraft((current) => {
       if (!current || !draftWasDeleted(deleted, current)) return current;
       if (!current.unsaved) return null;
-      return { ...current, draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined };
+      return { ...current, draftId: null, draftAccountId: undefined, draftBlobId: undefined, draftLocalAccountId: undefined };
     });
   }), []);
   // "Always write messages in a new window": the next composer opens here all the same

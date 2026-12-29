@@ -23,6 +23,19 @@ export class DemoSubmission extends DemoDomain {
     return this.host.api.getAccountId();
   }
 
+  async draftBlobIdOf(draftId: string): Promise<string | undefined> {
+    return this.data.emails.find((email) => email.id === draftId)?.blobId;
+  }
+
+  async isDraftVersion(): Promise<boolean> {
+    return true;
+  }
+
+  async removeDraftVersion(draftId: string): Promise<boolean> {
+    await this.host.api.deleteEmail(draftId);
+    return true;
+  }
+
   async createDraft(
     to: string[],
     subject: string,

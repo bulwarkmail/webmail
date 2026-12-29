@@ -13,7 +13,8 @@ import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
 import { readSource, resolveEmailBlobContext, isAggregateListView, sharedMailboxEmailOf, trashIdsInView } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { resolveDraftSource, type DraftSource } from "@/lib/draft-source";
+import { isSameMessage, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
+import { isStandInId } from "@/lib/jmap/stand-in-ids";
 import { toast } from "@/stores/toast-store";
 import { findReplyDraft, messageIdsOf, threadDrafts } from "@/lib/reply-drafts";
 import { useAuthStore } from '@/stores/auth-store';
@@ -664,8 +665,9 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // composer removes the old version there when it saves, sends or
     // discards: email ids repeat across accounts and servers, so another
     // account may hold an unrelated message under the same id.
-    const { localAccountId, accountId } = resolveDraftSource(draft, {
-      source: source ?? readSource(draft, viewingAccountId),
+    const readFrom = source ?? readSource(draft, viewingAccountId);
+    const { localAccountId, accountId: listedIn } = resolveDraftSource(draft, {
+      source: readFrom,
       aggregate: isAggregateListView(emailStore.getState, [draft]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
@@ -678,23 +680,39 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     }
 
     // The email list only fetches limited properties (no bodyValues/htmlBody/bcc).
-    // Fetch the full email so the composer gets all draft content.
-    if (!draft.bodyValues) {
+    // Fetch the full email so the composer gets all draft content. One that doesn't
+    // say where it is from is read again too: the open folder is only a guess.
+    if (!draft.bodyValues || !(readFrom || (draft.sourceClientAccountId && draft.sourceAccountId))) {
       let fullDraft: Email | null;
       try {
-        fullDraft = await draftClient.getEmail(draft.id, accountId, { throwOnError: true });
+        fullDraft = await draftClient.getEmail(draft.id, listedIn, { throwOnError: true });
       } catch (error) {
         toastDraftOpenFailure(t, error);
         return;
       }
-      if (!fullDraft) {
+      if (!fullDraft?.keywords?.$draft || !isSameMessage(draft, fullDraft)) {
+        // Listed from before it reached the server.
+        if (isStandInId(draft.id)) void emailStore.getState().refreshCurrentMailbox(client);
         toast.error(t('deep_link.message_not_found'));
         return;
       }
       draft = { ...fullDraft, sourceClientAccountId: draft.sourceClientAccountId, sourceAccountId: draft.sourceAccountId };
     }
 
-    draft = await emailHooks.onBeforeEditDraft.transform(draft);
+    // Sent or changed since it was opened. Not asked of one whose place the caller
+    // names: a send brought back is a draft again by now, whatever its copy here
+    // says, and the reply draft under a message or in the phone's conversation was
+    // found as one just before.
+    if (!source && !draft.keywords?.$draft) {
+      toast.error(t('deep_link.message_not_found'));
+      return;
+    }
+
+    // The version the composer replaces: its account by name, and its ids from
+    // here, not from what a plugin hands back.
+    const accountId = listedIn ?? draftClient.getAccountId();
+    const { id, blobId } = draft;
+    draft = { ...await emailHooks.onBeforeEditDraft.transform(draft), id, blobId };
 
     const { bodyText } = getDraftComposerBody(draft);
 
@@ -718,8 +736,12 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     setResumedReplySession(underMessage ? nextSession : null);
     // Both named, also where the draft leaves them open: ids repeat across accounts.
     const place = { accountId: accountId ?? draftClient.getAccountId?.(), localAccountId: localAccountId ?? activeAccountId ?? undefined };
+    const waiting = takeWaitingDraft({ id: draft.id, ...place });
     const opened = {
-      ...(takeWaitingDraft({ id: draft.id, ...place }) ?? composerDataFromDraft(draft, {
+      ...(waiting ? {
+        ...waiting,
+        draftAccountId: waiting.draftAccountId ?? place.accountId, draftLocalAccountId: waiting.draftLocalAccountId ?? place.localAccountId, draftBlobId: waiting.draftBlobId ?? blobId,
+      } : composerDataFromDraft(draft, {
         accountId,
         localAccountId,
         identities: composerIdentities,
@@ -751,8 +773,9 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   const handleEditAsNew = async (email: Email) => {
     if (!client) return;
     await closeOpenComposer();
+    const readFrom = readSource(email, viewingAccountId);
     const { localAccountId, accountId } = resolveDraftSource(email, {
-      source: readSource(email, viewingAccountId),
+      source: readFrom,
       aggregate: isAggregateListView(emailStore.getState, [email]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
@@ -763,11 +786,12 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       toast.error(t('notifications.not_connected'));
       return;
     }
-    // The list has no body, Bcc or attachment parts.
+    // The list has no body, Bcc or attachment parts. A message that doesn't say
+    // where it is from is read again too: the open folder is only a guess.
     let sent = email;
-    if (!sent.bodyValues) {
+    if (!sent.bodyValues || !(readFrom || (email.sourceClientAccountId && email.sourceAccountId))) {
       const full = await sentClient.getEmail(sent.id, accountId, { throwOnError: true });
-      if (!full) {
+      if (!full || !isSameMessage(email, full)) {
         toast.error(t('deep_link.message_not_found'));
         return;
       }

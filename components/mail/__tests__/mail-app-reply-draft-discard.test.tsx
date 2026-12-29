@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -143,7 +144,7 @@ beforeEach(() => {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getEmail,
-    deleteEmail,
+    deleteEmail, ...draftMethods(deleteEmail),
     getThread,
     getSomeEmails: async () => [MESSAGE, ...server.drafts],
   };
@@ -205,8 +206,8 @@ describe('the bin on a resumed reply draft (compose-p3-2)', () => {
     expect(screen.queryByTestId('reply-draft-edit')).toBeNull();
 
     // Undo is over: the draft goes, and the card stays away.
-    act(() => composer.onDiscardDraft?.('d1', {}));
-    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith('d1', undefined));
+    act(() => composer.onDiscardDraft?.('d1', { accountId: 'acc', localAccountId: 'login-a', blobId: 'blob-d1' }));
+    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith('d1', 'acc'));
     await settle();
     expect(screen.queryByTestId('reply-draft-edit')).toBeNull();
     // Reply starts a new reply, not the deleted draft.

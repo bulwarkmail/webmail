@@ -286,6 +286,11 @@ export interface ComposerDraftData {
    */
   draftAccountId?: string;
   /**
+   * The blob id `draftId` had when it was opened or saved: what is removed as
+   * its old version has to be that draft (JMAPClient.isDraftVersion).
+   */
+  draftBlobId?: string;
+  /**
    * The connected account (login) `draftId` was saved through or opened
    * from; absent, the composing one. Email and account ids repeat across
    * servers - the same user on two servers is account `e` on both - so the
@@ -401,7 +406,7 @@ export interface EmailComposerProps {
    * ComposerDraftData.draftAccountId). `localAccountId`: the login it was
    * saved through, as for onSend.
    */
-  onDiscardDraft?: (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => void;
+  onDiscardDraft?: (draftId: string, draft?: { accountId?: string; localAccountId?: string; blobId?: string }) => void;
   onSaveState?: (data: ComposerDraftData) => void;
   /**
    * Whether the host is going away together with this composer, so what
@@ -466,7 +471,7 @@ export interface EmailComposerProps {
      * The window closes with its draft kept: another window says so, as
      * this one is gone before a toast here could be read.
      */
-    onDraftKept?: (draftId: string, where: { accountId?: string; localAccountId?: string }) => void;
+    onDraftKept?: (draftId: string, where: { accountId?: string; localAccountId?: string; blobId?: string }) => void;
     /**
      * The bin closed the window: another window says "Draft discarded" with Undo. `draftId` is
      * null before the first save; `state` is the composer as it was, for Undo to bring back.
@@ -1077,7 +1082,7 @@ function ComposerSession({
   priorityRef.current = priority;
   const draftVersion = useDraftVersion(initialData);
   const {
-    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, saveFailedRef,
+    draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveTimeoutRef, saveFailedRef,
     saveDraftRef, lastDraftIdRef, isSendingRef, saveCloseAttemptRef, draftId, setDraftId,
     draftAccountId, setDraftAccountId, saveStatus,
     setSaveStatus, savedOnDevice,
@@ -1346,15 +1351,14 @@ function ComposerSession({
   const loginFor = (localAccountId: string | null | undefined): string | undefined =>
     localAccountId ?? activeAccountId ?? undefined;
 
-  // Removes a draft version through the login it was saved with (the
-  // composing one when that is not known), never through another: the same
-  // id names another message on another server. Best effort, as createDraft
+  // Removes a draft version through the login it was saved with, never
+  // through another, and not at all when that is not known. Best effort, as createDraft
   // removes the previous version: a leftover copy in Drafts is the worst case.
-  const removeDraftVersion = async (id: string, localAccountId: string | undefined, accountId: string | undefined) => {
-    const owner = localAccountId ? useAuthStore.getState().getClientForAccount(localAccountId) : composerClientRef.current;
+  const removeDraftVersion = async (id: string, localAccountId: string | undefined, accountId: string | undefined, blobId: string | undefined) => {
+    const owner = localAccountId ? useAuthStore.getState().getClientForAccount(localAccountId) : undefined;
     if (!owner) return;
     try {
-      await owner.deleteEmail(id, accountId);
+      await owner.removeDraftVersion(id, accountId, blobId);
     } catch (err) {
       debug.warn('email', 'Failed to remove the replaced draft version:', err);
     }
@@ -2094,6 +2098,7 @@ function ComposerSession({
     // A replacement may have finished before React rendered its new id.
     draftId: draftIdRef.current,
     draftAccountId: draftAccountIdRef.current,
+    ...(draftBlobIdRef.current ? { draftBlobId: draftBlobIdRef.current } : {}),
     draftLocalAccountId: draftLocalAccountIdRef.current,
     composerLogin: composerAccountIdRef.current ?? undefined,
     mode,
@@ -3538,6 +3543,7 @@ function ComposerSession({
     setPlainSignatureAtEnd(false);
     draftIdRef.current = null;
     draftAccountIdRef.current = undefined;
+    draftBlobIdRef.current = undefined;
     draftLocalAccountIdRef.current = undefined;
     setDraftId(null);
     setDraftAccountId(undefined);
@@ -3700,10 +3706,11 @@ function ComposerSession({
     // switched to another account's identity after the last save) is not
     // handed to the send, which removes it on the sending server - where
     // its id names another message, if any. It is removed through its
-    // own login once the message is out.
+    // own login once the message is out; where that isn't known, it stays.
     const draftLogin = draftLocalAccountIdRef.current;
     const draftAccountAtSend = draftAccountIdRef.current;
-    const draftElsewhere = !!finalDraftId && !!draftLogin && draftLogin !== loginFor(identityLocalAccountId);
+    const draftBlobAtSend = draftBlobIdRef.current;
+    const draftElsewhere = !!finalDraftId && draftLogin !== loginFor(identityLocalAccountId);
 
     // The host closes the composer while onSend is still running. The
     // unmount auto-save must not hand it this message back as an unsent
@@ -3720,6 +3727,7 @@ function ComposerSession({
     const outcome = await onSend?.(buildComposerMessage(outgoing, labelled, sealedOutgoing, {
       draftId: finalDraftId && !draftElsewhere ? finalDraftId : undefined,
       draftAccountId: finalDraftId && !draftElsewhere ? draftAccountAtSend : undefined,
+      ...(finalDraftId && !draftElsewhere && draftBlobAtSend ? { draftBlobId: draftBlobAtSend } : {}),
       fromEmail, fromName, identityId: rawId, envelopeMailFrom,
       // Always the login the message is written from, even after switching login.
       localAccountId: identityLocalAccountId ?? composerAccountIdRef.current ?? undefined,
@@ -3741,7 +3749,7 @@ function ComposerSession({
       return false;
     }
     // Not when nothing went: no host.
-    if (draftElsewhere && onSend) await removeDraftVersion(finalDraftId!, draftLogin, draftAccountAtSend);
+    if (draftElsewhere && onSend) await removeDraftVersion(finalDraftId!, draftLogin, draftAccountAtSend, draftBlobAtSend);
 
     trustReplyRecipients(outgoing);
     return true;
@@ -3870,7 +3878,7 @@ function ComposerSession({
         if (finalDraftId) {
           // Through the login the draft was saved with (see saveDraft) - not
           // the active account, where the id doesn't resolve (#461).
-          void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
+          void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current, draftBlobIdRef.current);
         }
       }
       const offlineSignedImages = delivery.handled && delivery.offlineSignedImages;

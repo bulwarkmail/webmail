@@ -44,7 +44,7 @@ export interface PhoneConversationProps {
   handleDeleteConversation: (members: Email[], leave: () => void, reopen?: (() => void) | undefined) => Promise<void>;
   handleDeleteConversationMessage: (target: Email, source: EmailBlobContext, steps: { leave: () => unknown; restore: () => void }) => Promise<void>;
   handleMoveConversation: ((members: Email[], leave: () => void, reopen?: (() => void) | undefined) => void) | undefined;
-  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
+  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; blobId?: string } | undefined) => Promise<void>;
   handleDownloadConversationAttachment: (blobId: string, name: string, type: string | undefined, source: EmailBlobContext) => Promise<boolean>;
   handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; answers?: ReplyAnswer; }) => Promise<void>;
   handleForward: (email?: Email | null) => Promise<void>;
@@ -106,8 +106,9 @@ export function renderPhoneConversation(get: StoreGet, {
         setConversationEmails((prev) => prev.filter((e) => e.id !== draft.id));
         discardWithUndo(() => {
           void handleDiscardDraft(draft.id, {
-            accountId: conversationBlobSource?.accountId,
+            accountId: conversationBlobSource?.accountId ?? conversationBlobSource?.client?.getAccountId(),
             localAccountId: conversationBlobSource?.clientAccountId ?? activeAccountId ?? undefined,
+            blobId: draft.blobId,
           });
         }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => {
           // Opened again since, it was read with the draft still in it.

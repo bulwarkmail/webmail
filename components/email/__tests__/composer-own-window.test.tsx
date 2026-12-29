@@ -279,15 +279,17 @@ describe('a composer that is all its window shows', () => {
     expect(creations).toEqual([]);
   });
 
-  it('replaces the version it holds when another window saves it', () => {
+  it.each([
+    ['replaces the version it holds', 'login', 'saved-before'], ['leaves a version whose login is not known', undefined, undefined],
+  ])('%s when another window saves it', (_what, draftLocalAccountId, draftId) => {
     const rescueDraft = vi.fn(() => true);
     mount({
       ownWindow: { rescueDraft },
-      initialData: { to: '', cc: '', bcc: '', subject: 'Old', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', mode: 'compose', draftId: 'saved-before' },
+      initialData: { to: '', cc: '', bcc: '', subject: 'Old', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', mode: 'compose', draftId: 'saved-before', draftBlobId: 'blob-before', draftLocalAccountId },
     });
     fireEvent.change(subjectField(), { target: { value: 'New' } });
     unload();
-    expect(rescueDraft.mock.calls[0]).toEqual([expect.objectContaining({ subject: 'New', draftId: 'saved-before' })]);
+    expect(rescueDraft.mock.calls[0]).toEqual([expect.objectContaining({ subject: 'New', draftId })]);
   });
 
   it('asks and saves itself when no other window can take it', async () => {

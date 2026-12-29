@@ -4,6 +4,8 @@ import { computeReplyThreadingHeaders } from '@/lib/email-threading';
 import { DEMO_KEYWORDS } from '@/lib/demo/fixtures/keywords';
 import { buildJMAPFilter, DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { getEmailTagIds } from '@/lib/thread-utils';
+import { isSameMessage } from '@/lib/draft-source';
+import { quickReplyDraftPlace, saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 
 // Global search sends several text parts to CalendarEvent/query as an AND
 // (see calendarFilterFor). The demo client has to follow the operator: read
@@ -61,6 +63,14 @@ describe('DemoJMAPClient raw messages', () => {
     const draft = await client.getEmail(id);
     expect(draft?.blobId).toBeTruthy();
     expect(await (await client.fetchBlob(draft!.blobId!)).text()).toContain('Subject: Draft for export');
+  });
+
+  it('knows a quick reply saved as a draft again, so Open opens it', async () => {
+    const client = new DemoJMAPClient();
+    const { emails: [email] } = await client.getEmails(undefined, undefined, 1);
+    const id = await saveQuickReplyDraft({ client, email, identities: await client.getIdentities(), body: 'On it.', replyPrefix: 'Re:' });
+    const { accountId, blobId } = quickReplyDraftPlace(client, id)!;
+    expect(isSameMessage({ id, blobId }, (await client.getEmail(id, accountId))!)).toBe(true);
   });
 });
 

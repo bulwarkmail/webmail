@@ -33,7 +33,7 @@ export function useComposerClose(
     cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent, keptDraftToastRef,
   } = options;
   const {
-    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
+    draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
     saveTimeoutRef, saveFailedRef, saveDraftRef,
   } = version;
   const {
@@ -106,7 +106,7 @@ export function useComposerClose(
   const announceKeptDraft = () => {
     const draftId = draftIdRef.current;
     if (!draftId) return;
-    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
+    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current, ...(draftBlobIdRef.current ? { blobId: draftBlobIdRef.current } : {}) };
     const ownWindowKept = ownWindowRef.current?.onDraftKept;
     if (ownWindowKept) {
       ownWindowKept(draftId, where);
@@ -258,7 +258,7 @@ export function useComposerClose(
     const draftId = draftIdRef.current;
     // The login the draft was saved with, not the one the current From belongs
     // to: the same id names another message on another server.
-    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
+    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current, ...(draftBlobIdRef.current ? { blobId: draftBlobIdRef.current } : {}) };
     const snapshot = snapshotStateRef.current();
     const discard = onDiscardDraft;
     const restore = onRestoreDiscarded;

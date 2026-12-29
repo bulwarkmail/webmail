@@ -527,6 +527,7 @@ describe('what the composer sends', () => {
       mode: 'compose',
       draftId: 'draft-1',
       draftAccountId: 'shared-1',
+      draftLocalAccountId: 'acct-A',
       attachments: [
         { blobId: 'part-1', name: 'a.txt', type: 'text/plain', size: 5 },
         { blobId: 'part-2', name: 'img.png', type: 'image/png', size: 6, cid: 'img@x', disposition: 'inline' },
@@ -650,7 +651,7 @@ describe('what the composer saves as a draft', () => {
         initialData={{
           to: 'bob@example.com', cc: '', bcc: 'Secret <secret@example.com>', subject: 'Again', body: '<p>Body</p>',
           showCc: false, showBcc: true, selectedIdentityId: 'id-team', subAddressTag: 'x', mode: 'compose',
-          draftId: 'draft-1', draftAccountId: 'shared-1', tags: ['red'], priority: 'low',
+          draftId: 'draft-1', draftAccountId: 'shared-1', draftLocalAccountId: 'acct-A', tags: ['red'], priority: 'low',
           attachments: [{ blobId: 'part-1', name: 'a.txt', type: 'text/plain', size: 5 }],
         }}
       />,
@@ -879,7 +880,7 @@ describe('draft save timing', () => {
 
   const reopened: ComposerDraftData = {
     to: 'bob@example.com', cc: '', bcc: '', showCc: false, showBcc: false, subject: 'Existing subject',
-    body: '<p>Draft text</p>', mode: 'compose', draftId: 'old', selectedIdentityId: 'id-me', subAddressTag: '',
+    body: '<p>Draft text</p>', mode: 'compose', draftId: 'old', draftLocalAccountId: 'acct-A', selectedIdentityId: 'id-me', subAddressTag: '',
   };
 
   function unsignedDraft() {

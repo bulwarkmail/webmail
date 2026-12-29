@@ -44,7 +44,7 @@ export interface MailComposerProps {
   composerSourceEmail: Email | null;
   fetchScheduledEmails: (client: IJMAPClient) => Promise<void>;
   forgetDiscardingDraft: (draftId: string) => void;
-  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
+  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; blobId?: string } | undefined) => Promise<void>;
   handleEmailSend: (data: ComposerMessage, composerState?: ComposerDraftData | undefined) => Promise<false | undefined>;
   handleForward: (email?: Email | null) => Promise<void>;
   hasConversation: boolean;
