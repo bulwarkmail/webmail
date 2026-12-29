@@ -158,6 +158,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
         const selectedMb = state.mailboxes.find((mb) => mb.id === selectedMailboxId);
         const emailUnchanged = streamLive
           && state.emails.length > 0
+          && !state.oldRows
           && !!accountId
           && !selectedMb?.isShared
           && !!state.emailListSync

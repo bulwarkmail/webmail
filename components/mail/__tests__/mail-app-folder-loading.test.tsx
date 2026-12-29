@@ -200,6 +200,23 @@ describe('while the list of the folder just opened loads', () => {
     expect(state().emails.map((email) => email.id)).toEqual(['p1', 'p2']);
   });
 
+  it('the folder is read through the client that takes over meanwhile, also when nothing changed since its list was saved', async () => {
+    // Started offline from the saved list: the folder was left and is opened again when the connection is there.
+    await act(async () => { useEmailStore.setState({ emailListSync: { state: 's1', accountId: 'own', mailboxId: 'inbox' }, mailboxSyncStates: { own: 'f1' } }); });
+    await openFolder('projects');
+    await openFolder('inbox');
+    expect(state()).toMatchObject({ selectedMailbox: 'inbox', oldRows: 'loading' });
+    const connected = makeClientDouble({
+      getAccountId: () => 'own', getMailboxes: async () => folders, isPushStreamLive: () => true, getKnownState: (type: string) => (type === 'Mailbox' ? 'f1' : 's1'),
+      getEmails: async (folder: string) => ({ emails: lists[folder], hasMore: false, total: lists[folder].length, state: 's1' }),
+    });
+    await act(async () => { useAuthStore.setState({ client: connected, getClientForAccount: (() => connected) as never }); });
+    await wait();
+    await listsArrive();
+    expect(state()).toMatchObject({ isLoading: false, oldRows: false, listError: null });
+    expect(state().emails.map((email) => email.id)).toEqual(['m1', 'm2', 'm3']);
+  });
+
   it('Back to one of its messages does not take the row of the folder before', async () => {
     await openFolder('projects');
     client.getEmail.mockImplementation(() => new Promise(() => {}));
