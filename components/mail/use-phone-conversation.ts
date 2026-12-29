@@ -27,7 +27,7 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
     ++conversationOpenSeqRef.current;
     setConversationBlobSource(undefined);
     setConversationThread(null);
-    setConversationEmails([]);
+    setConversationEmails((prev) => (prev.length === 0 ? prev : []));
     setIsLoadingConversation(false);
   }, []);
 
