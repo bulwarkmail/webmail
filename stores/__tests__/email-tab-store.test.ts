@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { clearAllStores } from '@/lib/account-state-manager';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { emitPushStateChange } from '@/lib/push-events';
@@ -155,6 +156,23 @@ describe('its account', () => {
     expect(own().viewingAccountId).toBe('b');
     await own().refreshCurrentMailbox(a);
     expect(a.getEmails).not.toHaveBeenCalled();
+  });
+
+  it('reads the folder on its way again when that login becomes the active one, also after a delete said that nothing loads', async () => {
+    useAuthStore.setState({ activeAccountId: 'b', client: b as never });
+    open('a', 'inbox');
+    await own().fetchEmails(b, 'inbox');
+    own().selectMailbox('work');
+    let answer: (value: unknown) => void = () => {};
+    vi.mocked(a.getEmails).mockImplementationOnce((() => new Promise((resolve) => { answer = resolve; })) as never);
+    const loading = own().fetchEmails(b, 'work');
+    tab.store.setState({ isLoading: false });
+    clearAllStores();
+    useAuthStore.setState({ activeAccountId: 'a', client: a as never });
+    answer(page([mail('w1', 'work')]));
+    await loading;
+    await vi.waitFor(() => expect(ids(tab.store)).toEqual(['w1', 'w2']));
+    expect(own().oldRows).toBe(false);
   });
 
   it('is the one whose pushes it follows', async () => {

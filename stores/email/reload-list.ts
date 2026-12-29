@@ -36,10 +36,13 @@ export function reloadCurrentEmailList(get: StoreGet, client: IJMAPClient, opts?
   };
 
   const state = get();
-  if (state.mailboxes.length === 0 && !opts?.isScheduledView && !state.isScheduledView && !state.isUnifiedView) {
+  if (state.mailboxes.length === 0 && !state.viewingAccountId && !opts?.isScheduledView && !state.isScheduledView && !state.isUnifiedView) {
     void state.fetchMailboxes(client).then(() => {
       if (useAuthStore.getState().client !== client) return;
-      if (get().mailboxes.length === 0) return;
+      if (get().mailboxes.length === 0) {
+        emailStoreOf(get)?.setState({ isLoading: false });
+        return;
+      }
       dispatch();
     });
     return;
@@ -48,12 +51,13 @@ export function reloadCurrentEmailList(get: StoreGet, client: IJMAPClient, opts?
 }
 
 /**
- * Ends a first page's load. One that brought neither a list nor an error, such as a search
- * broken off by typing on, may leave the list without any rows: it is read again then, for what
- * is asked by now, instead of saying that nothing is there.
+ * Ends a first page's load. One that something else took the place of (`isCurrent`), such as a
+ * search broken off by typing on, may leave the folder without a list: it is read again then,
+ * for what is asked by now, instead of saying that nothing is there.
  */
-export function endFirstPage(end: () => boolean, get: StoreGet, client: IJMAPClient): void {
-  if (!end() || get().listError || !isClientOnScreen(get, client)) return;
+export function endFirstPage(end: () => boolean, isCurrent: () => boolean, get: StoreGet, client: IJMAPClient): void {
+  const isAsked = isCurrent();
+  if (!end() || isAsked || !isClientOnScreen(get, client)) return;
   emailStoreOf(get)?.setState({ isLoading: true });
   reloadCurrentEmailList(get, client);
 }

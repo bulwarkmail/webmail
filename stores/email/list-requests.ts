@@ -58,6 +58,12 @@ export const hasOldRows = (state: Pick<EmailStore, 'oldRows' | 'emails' | 'isSch
 export const newList = (emails: Email[]) => ({ emails, oldRows: false }) satisfies Partial<EmailStore>;
 
 /**
+ * No list of the open folder came in: its rows are not known, which an empty folder's are. So
+ * nothing takes this for the folder's list, and no baseline says that nothing changed in it.
+ */
+export const noList = () => ({ emails: [], oldRows: 'left', hasMoreEmails: false, totalEmails: 0, emailListSync: null }) satisfies Partial<EmailStore>;
+
+/**
  * What opening another folder or tag (`next`) drops of the list left. It
  * leaves any unified view, so a pending unified fetch or refresh can't take
  * the new list over (#1102). The rows stay until the next list is in, as old
@@ -90,7 +96,7 @@ export function withoutListLeft(state: EmailStore, next: Partial<OpenList> = {})
 /** What a list whose folder is gone leaves: nothing, until the rows of the folder that took its place are in. A search in it ends too. */
 export function withoutGoneFolder(state: EmailStore) {
   return {
-    ...withoutListLeft(state), ...newList([]), hasMoreEmails: false, totalEmails: 0,
+    ...withoutListLeft(state), ...noList(),
     searchQuery: "", searchFilters: { ...DEFAULT_SEARCH_FILTERS }, externalSearchResults: [], externalSearchPending: [],
   } satisfies Partial<EmailStore>;
 }
@@ -178,7 +184,7 @@ export function beginFirstPage(get: StoreGet): { isCurrentView: () => boolean; e
   if (get().oldRows === 'left') emailStoreOf(get)?.setState({ oldRows: 'loading' });
   const end = () => {
     const dropped = request === listRequestOf(get) && get().oldRows === 'loading';
-    if (dropped) emailStoreOf(get)?.setState({ ...newList([]), hasMoreEmails: false, totalEmails: 0 });
+    if (dropped) emailStoreOf(get)?.setState(noList());
     over();
     return dropped;
   };

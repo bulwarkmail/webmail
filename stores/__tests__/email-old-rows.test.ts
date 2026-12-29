@@ -131,11 +131,11 @@ describe('the rows of the folder before are locked while the next list loads', (
 
 describe('a request that ends without a list', () => {
   const offline = new Error('offline');
-  const notInbox = () => { expect(listed().filter((id) => id.startsWith('inbox'))).toEqual([]); expect(isLocked()).toBe(false); expect(store().oldRows).toBe(false); };
+  const notInbox = () => { expect(listed().filter((id) => id.startsWith('inbox'))).toEqual([]); expect(isLocked()).toBe(false); };
   /** What the page says for as long as it lasts: that there is nothing, without knowing it, or not. */
   const saysEmpty = () => {
     let said = false;
-    const look = () => { const { emails, isLoading, listError } = store(); if (emails.length === 0 && !isLoading && !listError) said = true; };
+    const look = () => { const { emails, isLoading, listError, oldRows } = store(); if (emails.length === 0 && !isLoading && !listError && oldRows !== 'loading') said = true; };
     // As the page draws: once the writes of one go are through.
     const stop = useEmailStore.subscribe(() => queueMicrotask(look));
     return () => { stop(); return said; };
@@ -146,10 +146,11 @@ describe('a request that ends without a list', () => {
     ['a search can not be read', async () => { store().setSearchMailboxId('projects'); const loading = store().searchEmails(client, 'report'); await answer(offline); await loading; }],
     ['a quiet load can not be read', async () => { const loading = load('projects', { background: true }); await answer(offline); await loading; }],
   ])('shows why, and none of the rows of the folder before, when %s', async (_how, goOn) => {
+    useEmailStore.setState({ emailListSync: { state: 's0', accountId: 'me', mailboxId: 'inbox' } });
     store().selectMailbox('projects');
     await goOn();
     notInbox();
-    expect(store()).toMatchObject({ emails: [], isLoading: false, listError: 'offline', hasMoreEmails: false, totalEmails: 0 });
+    expect(store()).toMatchObject({ emails: [], isLoading: false, listError: 'offline', hasMoreEmails: false, totalEmails: 0, emailListSync: null });
   });
 
   it.each<[string, () => Promise<unknown>, () => void]>([
@@ -171,6 +172,75 @@ describe('a request that ends without a list', () => {
     await vi.waitFor(() => expect(store().isLoading).toBe(false));
     expect(listed()).toEqual(['projects-0', 'projects-1', 'projects-2']);
     expect(said()).toBe(false);
+  });
+
+  it('reads it once more when a second edit breaks off that reading too', async () => {
+    store().selectMailbox('projects');
+    void store().searchEmails(client, 'report');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    const said = saysEmpty();
+    for (const query of ['reports', 'reports2']) {
+      store().setSearchQuery(query);
+      const [first] = answers.splice(0);
+      first();
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+    }
+    await answer();
+    await vi.waitFor(() => expect(listed()).toEqual(['projects-0', 'projects-1', 'projects-2']));
+    expect(said()).toBe(false);
+    expect(answers).toEqual([]);
+  });
+
+  it('stops saying that it loads when there are no folders to read from', async () => {
+    store().selectMailbox('projects');
+    const loading = store().searchEmails(client, 'report');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    store().setSearchQuery('reports');
+    useEmailStore.setState({ mailboxes: [] });
+    await answer();
+    await loading;
+    await vi.waitFor(() => expect(store().isLoading).toBe(false));
+    expect(store().fetchMailboxes).toHaveBeenCalled();
+  });
+
+  it('is read again for another login browsed, also when the active one has no folders yet', async () => {
+    useEmailStore.setState({ mailboxes: [], accountMailboxes: { other: folders } });
+    store().selectAccountMailbox('other', 'projects');
+    const loading = store().searchEmails(client, 'report');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    store().setSearchQuery('');
+    await answer();
+    await loading;
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await answer();
+    await vi.waitFor(() => expect(store().isLoading).toBe(false));
+    expect(listed()).toHaveLength(3);
+  });
+
+  it.each([['quiet', true], ['usual', false]])('does not leave the folder empty once the server is back, after a %s load that failed', async (_how, background) => {
+    // The server says what changed since a state, and nothing did.
+    Object.assign(client, { getAccountId: () => 'me', hasClientFeature: (feature: string) => feature === 'emailChanges', getEmailChanges: async () => ({ created: [], updated: [], destroyed: [], newState: 's1', hasMoreChanges: false }) });
+    next = rows('inbox');
+    await finish(load('inbox'));
+    store().selectMailbox('projects');
+    void load();
+    store().selectMailbox('inbox');
+    if (!background) forgetFolderLists();
+    const failed = load('inbox', { background });
+    await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0));
+    await answer(offline);
+    await failed;
+    expect(store()).toMatchObject({ emails: [], listError: 'offline' });
+    // As a push or a change of the order asks for it.
+    await finish(load('inbox', { background: true }));
+    expect(listed()).toEqual(['inbox-0', 'inbox-1', 'inbox-2']);
+    store().selectMailbox('projects');
+    next = rows('projects');
+    await finish(load());
+    store().selectMailbox('inbox');
+    next = rows('inbox');
+    await finish(load('inbox'));
+    expect(listed()).toEqual(['inbox-0', 'inbox-1', 'inbox-2']);
   });
 
   it('leaves the rows of the folder that is open alone while somebody types', async () => {
@@ -201,6 +271,8 @@ describe('a request that ends without a list', () => {
       const loading = load();
       const deleted = store().deleteMailbox(client, 'projects');
       await vi.waitFor(() => expect(store().selectedMailbox).toBe('inbox'));
+      // Not an empty folder: the inbox's list is on its way.
+      expect(store()).toMatchObject({ emails: [], oldRows: 'loading' });
       await answer();
       await Promise.all([loading, deleted]);
       await answer();

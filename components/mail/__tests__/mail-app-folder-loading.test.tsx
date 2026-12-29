@@ -227,7 +227,7 @@ describe('while the list of the folder just opened loads', () => {
       clients.mockImplementationOnce(() => { throw new Error('broken'); });
       await (seen.sidebar?.onMailboxSelect as (id: string) => Promise<unknown>)(UNIFIED_MAILBOX_IDS.inbox).catch(() => {});
     });
-    expect(state()).toMatchObject({ emails: [], isLoading: false, listError: 'broken', oldRows: false });
+    expect(state()).toMatchObject({ emails: [], isLoading: false, listError: 'broken', oldRows: 'left' });
   });
 
   describe.each([['the unified inbox', UNIFIED_MAILBOX_IDS.inbox], ['All mail', '__cross_all__']])('that is %s, and its logins are still asked for their folders', (_name, id) => {

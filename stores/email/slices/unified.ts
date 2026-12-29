@@ -1,5 +1,5 @@
 import { destroyTrashChildren, trashChildren } from '@/lib/folder-trash';
-import { beginFirstPage, captureEmailListQuery, newList, setForThisLogin } from "@/stores/email/list-requests";
+import { beginFirstPage, captureEmailListQuery, newList, noList, setForThisLogin } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
@@ -113,9 +113,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           error: message,
           listError: message,
           isLoading: false,
-          ...newList([]),
-          hasMoreEmails: false,
-          totalEmails: 0,
+          ...noList(),
         });
       } finally {
         end();
@@ -280,9 +278,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           error: message,
           listError: message,
           isLoading: false,
-          ...newList([]),
-          hasMoreEmails: false,
-          totalEmails: 0,
+          ...noList(),
         });
       } finally {
         end();

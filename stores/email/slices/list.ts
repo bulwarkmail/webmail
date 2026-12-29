@@ -22,7 +22,7 @@ import { applyEmailDeltaNow, seedNewMailBaseline } from "@/stores/email/delta-sy
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, hasDraftBaseline, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
-import { beginFirstPage, captureEmailListQuery, newList, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
+import { beginFirstPage, captureEmailListQuery, newList, noList, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
@@ -245,12 +245,13 @@ function paintRememberedList(load: FolderLoad, background: boolean, set: StoreSe
  */
 function canCatchUp(load: FolderLoad, background: boolean, remembered: FolderList | undefined, get: StoreGet): boolean {
   const { mailboxId, order, categoryFilter, listKey, emailsPerPage } = load;
-  const shownSync = get().emailListSync;
+  // Not while the rows are another folder's, or none came in: the baseline isn't theirs.
+  const shownSync = get().oldRows ? null : get().emailListSync;
   const refreshesShownRows = background && !remembered && !!shownSync
     && shownSync.mailboxId === mailboxId
     && JSON.stringify(get().listOrder) === JSON.stringify(order);
   if (refreshesShownRows) shownFolderLists.set(get, { key: listKey, mailboxId, pageSize: emailsPerPage });
-  return (!!remembered || refreshesShownRows) && !!get().emailListSync && !categoryFilter;
+  return (!!remembered || refreshesShownRows) && !!shownSync && !categoryFilter;
 }
 
 /**
@@ -671,13 +672,11 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
             error: message,
             listError: message,
             isLoading: false,
-            ...newList([]),
-            hasMoreEmails: false,
-            totalEmails: 0
+            ...noList(),
           });
         }
       } finally {
-        endFirstPage(end, get, client);
+        endFirstPage(end, isCurrentView, get, client);
       }
     },
 
@@ -789,7 +788,7 @@ export function followShownFolderList(store: StoreApi<EmailStore>): void {
     )
       return;
     if (
-      // Another folder is open by now, and may be left without a list.
+      // Not this folder's list: another one's rows, or none that came in.
       state.oldRows ||
       state.selectedMailbox !== shownFolderList.mailboxId ||
       state.searchQuery ||

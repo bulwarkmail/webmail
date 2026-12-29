@@ -8,7 +8,7 @@ import { registerProMailRestore, useProMailPlaceStore } from "@/stores/pro-mail-
 import { soleLogin, severalLogins } from "@/lib/sole-login";
 import { SCHEDULED_MAILBOX_ID, appPath, buildMailPath } from "@/lib/deep-links";
 import { debug } from "@/lib/debug";
-import { newList } from "@/stores/email/list-requests";
+import { noList } from "@/stores/email/list-requests";
 import { resolveEmailBlobContext, emailLinkSource } from "@/stores/email/routing";
 import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
 import { crossViewForId, UNIFIED_ROLE_BY_ID, type Email, type ThreadGroup, type Mailbox } from "@/lib/jmap/types";
@@ -178,7 +178,7 @@ export function useMailHistory({
       if (crossView || unifiedRole) {
         emailStore.setState({
           isUnifiedView: true, crossView, unifiedRole,
-          ...newList([]), totalEmails: 0, hasMoreEmails: false,
+          ...noList(),
         });
         restoredEmails = [];
       }

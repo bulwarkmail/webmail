@@ -11,7 +11,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { searchUnifiedEmails, advancedSearchUnifiedEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions, withHitSource } from "@/stores/email/account-clients";
-import { beginFirstPage, dropPageOnSearchEdit, newList } from "@/stores/email/list-requests";
+import { beginFirstPage, dropPageOnSearchEdit, newList, noList } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { NO_SELECTION } from "@/stores/email/row-patches";
 import { LIST_HOOK_BUDGET_MS, prepareFetchedRows } from "@/stores/email/scheduled";
@@ -209,11 +209,9 @@ function failedSearch(get: StoreGet, error: unknown): Partial<EmailStore> {
     error: message,
     listError: message,
     isLoading: false,
-    ...newList([]),
+    ...noList(),
     externalSearchResults: [],
     externalSearchPending: [],
-    hasMoreEmails: false,
-    totalEmails: 0,
     searchAbortController: null,
   };
 }
@@ -293,7 +291,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           ...(get().searchQuery !== typedQuery ? { isLoadingMore: false } : {}),
         });
       } finally {
-        endFirstPage(end, get, client);
+        endFirstPage(end, isCurrentSearch, get, client);
       }
     },
 
@@ -353,7 +351,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         if (!isCurrentSearch()) return;
         set(failedSearch(get, error));
       } finally {
-        endFirstPage(end, get, client);
+        endFirstPage(end, isCurrentSearch, get, client);
       }
     },
 

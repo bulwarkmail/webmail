@@ -297,10 +297,11 @@ export const EmailList = memo(function EmailList({
   selectionPaneHost = null,
 }: EmailListProps) {
   const emailStore = useEmailStoreApi();
-  // Rows of the folder before, in sight for a moment while this one's list loads, but not to be
-  // used. It loads then, whatever a delete or a mark that ends meanwhile says of the store.
+  // Rows of the folder before, in sight for a moment while this one's list loads, but not to be used.
   const hasRowsLeft = useEmailStore(hasOldRows);
-  const isLoading = isLoadingList || hasRowsLeft;
+  // It loads then, whatever a delete or a mark that ends meanwhile says of the store.
+  const listOnItsWay = useEmailStore((state) => state.oldRows === 'loading' && !state.isScheduledView);
+  const isLoading = isLoadingList || listOnItsWay;
   const isFolderTab = useIsFolderTab();
   const t = useTranslations('email_list');
   const tContextMenu = useTranslations('context_menu');

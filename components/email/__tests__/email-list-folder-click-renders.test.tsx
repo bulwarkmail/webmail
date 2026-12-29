@@ -143,15 +143,13 @@ describe('rows during a folder switch', () => {
     expect(onEmailSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('give way to the skeleton, also when a delete that ends meanwhile says that nothing loads', async () => {
+  it.each([['one of them', INBOX.slice(1)], ['the last of them', []]])('give way to the skeleton, also when a delete that ends meanwhile takes %s and says that nothing loads', async (_what, left) => {
     act(() => { useEmailStore.setState({ emails: INBOX }); });
     const { rerender } = render(<List emails={INBOX} />);
     await wait(50);
     openSent();
-    // The delete's answer takes its row out.
-    act(() => { useEmailStore.setState({ emails: INBOX.slice(1), isLoading: false }); });
-    rerender(<List emails={INBOX.slice(1)} />);
-    expect(screen.queryByTestId('email-list-skeleton')).toBeNull();
+    act(() => { useEmailStore.setState({ emails: left, isLoading: false }); });
+    rerender(<List emails={left} />);
     await wait(400);
     expect(screen.getByTestId('email-list-skeleton')).toBeInTheDocument();
   });
