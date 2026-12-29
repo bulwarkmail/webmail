@@ -69,7 +69,7 @@ const withBody = (email: Email) => ({
 }) as unknown as Email;
 
 type Method = ReturnType<typeof vi.fn>;
-let client: Record<'getAllMailboxesWithState' | 'getEmail' | 'getEmails' | 'getThread' | 'hasDelayedSend' | 'markAsRead' | 'moveToTrash', Method> & IJMAPClient;
+let client: Record<'getAllMailboxesWithState' | 'getEmail' | 'getEmails' | 'getThread' | 'getThreadEmails' | 'hasDelayedSend' | 'markAsRead' | 'moveToTrash', Method> & IJMAPClient;
 /** A login's client: `given`, and a mock that resolves to nothing for every other method. */
 const makeClient = (given: Record<string, (...args: never[]) => unknown>) => {
   const methods = new Map<string, Method>(Object.entries(given).map(([name, run]) => [name, vi.fn(run)]));
@@ -139,7 +139,7 @@ const AddressBar = ({ path }: { path: string }) => { useInsertionEffect(() => { 
 /** The list of a folder takes until `lists()`. */
 const slowLists = () => {
   const waiting: Array<() => void> = [];
-  const answerNow = client.getEmails.getMockImplementation()!;
+  const answerNow = client.getEmails.getMockImplementation() as (...args: unknown[]) => unknown;
   client.getEmails.mockImplementation(async (...args: unknown[]) => { await new Promise<void>((resolve) => { waiting.push(resolve); }); return answerNow(...args); });
   return async () => { await act(async () => { waiting.splice(0).forEach((go) => go()); }); await wait(); };
 };
