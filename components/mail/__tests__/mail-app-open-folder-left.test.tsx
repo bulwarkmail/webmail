@@ -6,7 +6,7 @@ import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
+import { CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -71,7 +71,7 @@ const withBody = (email: Email) => ({
 }) as unknown as Email;
 
 type Method = ReturnType<typeof vi.fn>;
-let client: Record<'getAllMailboxesWithState' | 'getEmail' | 'getEmailChanges' | 'getEmails' | 'getThread' | 'getThreadEmails' | 'hasDelayedSend' | 'markAsRead' | 'moveEmail' | 'moveToTrash' | 'toggleStar', Method> & IJMAPClient;
+let client: Record<'advancedSearchEmails' | 'getAllMailboxes' | 'getAllMailboxesWithState' | 'getEmail' | 'getEmailChanges' | 'getEmails' | 'getThread' | 'getThreadEmails' | 'hasDelayedSend' | 'markAsRead' | 'moveEmail' | 'moveToTrash' | 'toggleStar', Method> & IJMAPClient;
 /** A login's client: `given`, and a mock that resolves to nothing for every other method. */
 const makeClient = (given: Record<string, (...args: never[]) => unknown>) => {
   const methods = new Map<string, Method>(Object.entries(given).map(([name, run]) => [name, vi.fn(run)]));
@@ -581,6 +581,29 @@ describe('Back and Forward', () => {
     await act(async () => { late(); });
     await wait();
     expect([open(), useEmailStore.getState().isLoadingEmail]).toEqual([shown, false]);
+  });
+
+  it.each([
+    ['the unified inbox', UNIFIED_MAILBOX_IDS.inbox, { unifiedRole: 'inbox', crossView: null }, ['own m1', 'own m2', 'team m1', 'team m2']],
+    ['the unread mail of every folder', CROSS_VIEW_IDS.unread, { unifiedRole: null, crossView: 'unread' }, ['own m1', 'team m1']],
+  ])('bring back %s with its list and message', async (_what, mailboxId, view, listed) => {
+    useAccountStore.setState({ accounts: [{ id: 'me', isConnected: true }] as never });
+    useSettingsStore.setState({ includeGroupInUnified: true });
+    client.getAllMailboxes.mockResolvedValue(folders);
+    client.advancedSearchEmails.mockImplementation(async (_filter: unknown, account: string) => ({ emails: [message('m1', account)], hasMore: false, total: 1 }));
+    await show();
+    await openFolder('b');
+    await back({ mailboxId, emailId: 'm1', emailKey: 'me/team:m1' });
+    await arrive();
+    expect(useEmailStore.getState()).toMatchObject({ isUnifiedView: true, ...view, selectedEmail: { subject: 'team m1', sourceAccountId: 'team' } });
+    expect(useEmailStore.getState().emails.map((email) => email.subject).sort()).toEqual(listed);
+  });
+
+  it('bring back an empty merged view, not the rows of the folder before', async () => {
+    await show();
+    await openFolder('b');
+    await back({ mailboxId: UNIFIED_MAILBOX_IDS.inbox, emailId: null, emailKey: null });
+    expect([useEmailStore.getState().emails, useEmailStore.getState().isLoading]).toEqual([[], false]);
   });
 
   it('leave the scheduled messages behind when a folder is opened', async () => {

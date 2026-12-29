@@ -1085,6 +1085,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     } else if (state.mailboxId && state.mailboxId !== ctx.selectedMailbox) {
       setScheduledView(false);
       selectMailbox(state.mailboxId);
+      // That leaves any merged view. The entry's own has to be named before
+      // its list is loaded, and the rows of the folder before are not its.
+      const crossView = CROSS_VIEW_BY_ID[state.mailboxId] ?? null;
+      const unifiedRole = UNIFIED_ROLE_BY_ID[state.mailboxId] ?? null;
+      if (crossView || unifiedRole) {
+        useEmailStore.setState({ isUnifiedView: true, crossView, unifiedRole, emails: [], totalEmails: 0, hasMoreEmails: false });
+      }
       if (ctx.client) {
         const folder = captureOpenFolder();
         const before = useEmailStore.getState().emails;
@@ -1124,7 +1131,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         const found = restoredEmails.find(e => (entryKey !== null ? emailKeyFor(e) === entryKey : e.id === state.emailId));
         if (found) {
           restoreEmail(found);
-        } else if (ctx.client && (entryKey === null || entryKey === state.emailId)) {
+        } else if (ctx.client && !useEmailStore.getState().isUnifiedView && (entryKey === null || entryKey === state.emailId)) {
           // Email isn't in the current list (e.g. mailbox just changed).
           // Fetch it directly, where the list is read: through the login
           // browsed, in the account of the folder restored above. A row of
