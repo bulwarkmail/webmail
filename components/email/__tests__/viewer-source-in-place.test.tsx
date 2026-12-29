@@ -55,7 +55,7 @@ describe('the source of the open message', () => {
     expect(screen.queryByTestId('email-source')).not.toBeInTheDocument();
   });
 
-  it('is that of the message asked for, also when the open one has its id', async () => {
+  it('is that of the message asked for, and waits until it is open', async () => {
     const from = (account: string) => markOrigin(mail('m1'), mailOrigin('https://mail.example', 'own', account));
     const { rerender } = render(reader('m1', from('team')));
     await ask(actionKeyFor(from('own')));

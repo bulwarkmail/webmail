@@ -189,7 +189,8 @@ export function useMailHistory({
           debug.error('Failed to fetch emails on history restore:', error);
         }
         if (!stillWanted(before)) return;
-        if (crossView || unifiedRole) restoredEmails = emailStore.getState().emails;
+        // A plain folder's message is asked for below, in its account: the rows held are the folder's before.
+        restoredEmails = crossView || unifiedRole ? emailStore.getState().emails : [];
       }
     }
 

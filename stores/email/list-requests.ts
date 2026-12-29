@@ -55,8 +55,8 @@ export const hasOldRows = (state: Pick<EmailStore, 'oldRows' | 'emails' | 'isSch
   state.oldRows === 'loading' && state.emails.length > 0 && !state.isScheduledView;
 
 /**
- * What a message that opens takes with it: rows left of another folder. They may hold it as it
- * was, or another one, and what is done to the open message looks for its row first.
+ * What a message that opens takes with it: rows left of another folder. What is done to the open
+ * message looks for its row first, and that one is of the folder before.
  */
 export const withoutOldRows = (state: EmailStore): Partial<EmailStore> => (hasOldRows(state) ? { emails: [] } : {});
 

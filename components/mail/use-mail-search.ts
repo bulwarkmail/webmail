@@ -215,7 +215,8 @@ export function useMailSearch({
   const [searchToName, setSearchToName] = useState<{ viewToken: number; criteria: Omit<SavedSearch, "id" | "name"> } | null>(null);
   const storeSearch = ({ viewToken, criteria }: NonNullable<typeof searchToName>, named: { existing: SavedSearch } | { name: string }) => {
     const latest = emailStore.getState();
-    if (!activeAccountId || latest.viewToken !== viewToken || latest.searchFilters.pluginFilter
+    const ended = !latest.searchQuery && isFilterEmpty(latest.searchFilters);
+    if (!activeAccountId || ended || latest.viewToken !== viewToken || latest.searchFilters.pluginFilter
       || useAuthStore.getState().activeAccountId !== activeAccountId) return;
     const id = "existing" in named ? named.existing.id : generateUUID();
     changeSavedSearches((searches) => "existing" in named

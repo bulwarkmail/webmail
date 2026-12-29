@@ -24,9 +24,8 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useUIStore } from '@/stores/ui-store';
 
-// A link opens a message inside the running app, over whatever is on screen.
-// Folder and message ids repeat between accounts, so what is done to the
-// message has to reach its own account.
+// A link opens a message inside the running app, over whatever is on screen,
+// and the reader's buttons go on from there.
 
 vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
 const seen = vi.hoisted(() => ({ list: null as Record<string, unknown> | null, sidebar: null as Record<string, unknown> | null, reader: null as Record<string, unknown> | null, conversation: null as Record<string, unknown> | null, history: null as Record<string, unknown> | null }));
@@ -186,7 +185,7 @@ describe.each([['a phone', true], ['a desktop', false]])('a link to a message of
   });
 
   it.each([
-    // The folder before has another message with that id, read and starred, in a conversation of its own.
+    // The list of the folder before is still in: read and starred, in a conversation of its own.
     ['of another account', 'team:a', { ...toTeam, folderRef: 'inbox' }, 'team', message('m1', 'own', { threadId: 't-other', keywords: flags })],
     // The message is in both folders. Read and starred when the list of the one before came in, and not any more.
     ['in two folders', 'b', { kind: 'message', id: 'm1', folderRef: 'trash' }, undefined, message('m1', 'own', { mailboxIds: { a: true, b: true }, keywords: flags })],
@@ -208,7 +207,7 @@ describe.each([['a phone', true], ['a desktop', false]])('a link to a message of
   });
 });
 
-it('a message held from another account is opened from there, beside a folder that lists one with its id', async () => {
+it('a message handed to the reader is opened from where it was read', async () => {
   await show();
   await press(seen.list, 'onEmailSelect', message('m1', 'team'));
   expect(client.getEmail.mock.calls.map((call) => call.slice(0, 2))).toEqual([['m1', 'team']]);
@@ -311,6 +310,58 @@ describe('a link while the folder of another login is open', () => {
     expect(otherClient.markAsRead).not.toHaveBeenCalled();
     expect(otherClient.moveToTrash).not.toHaveBeenCalled();
   });
+});
+
+describe('the folder a link opens', () => {
+  it.each([
+    ['a folder', { kind: 'folder', ref: 'inbox' }],
+    ['a message and its folder', { kind: 'message', id: 'm1', folderRef: 'inbox' }],
+  ] as [string, MailDeepLink][])('is locked until its own list is in, over the folder of another login: %s', async (_what, link) => {
+    useEmailStore.setState({ accountMailboxes: { other: own } });
+    await show(<EmbeddedContext.Provider value><MailApp /></EmbeddedContext.Provider>);
+    await press(seen.sidebar, 'onAccountMailboxSelect', 'other', 'a');
+    expect(state().emails.map((email) => email.subject)).toEqual(['other m1', 'other m2']);
+    forgetFolderLists();
+    client.getEmail.mockImplementation(() => new Promise(() => {}));
+    client.getEmails.mockImplementation(() => new Promise(() => {}));
+    await follow(link);
+    expect(state()).toMatchObject({ viewingAccountId: null, selectedMailbox: 'a', oldRows: 'loading' });
+  });
+
+  it.each([
+    ['a folder', { kind: 'folder', ref: 'inbox', ownerAccountId: 'team' }],
+    ['a message', toTeam],
+    ['a message and its folder', { ...toTeam, folderRef: 'inbox' }],
+  ] as [string, MailDeepLink][])('is shown itself, not a search in it: %s', async (_what, link) => {
+    await show();
+    await act(async () => { useEmailStore.setState({ searchQuery: 'report' }); });
+    await follow(link);
+    expect(state()).toMatchObject({ selectedMailbox: 'team:a', searchQuery: '' });
+    expect(client.getEmails.mock.calls.map((call) => call.slice(0, 2))).toContainEqual(['a', 'team']);
+    expect(client.searchEmails).not.toHaveBeenCalled();
+  });
+});
+
+it('the newest of two links wins, whichever is in first', async () => {
+  const late = new Map<string, (email: Email) => void>();
+  client.getEmail.mockImplementation((id: string) => new Promise((resolve) => { late.set(id, resolve); }));
+  await show();
+  await follow({ kind: 'message', id: 'm1' });
+  await follow({ kind: 'message', id: 'm2' });
+  for (const id of ['m2', 'm1']) await act(async () => { late.get(id)!(withBody(message(id))); });
+  await wait();
+  expect(state().selectedEmail?.id).toBe('m2');
+});
+
+it('Back to another folder opens the message of that folder', async () => {
+  await show();
+  await follow({ ...toTeam, folderRef: 'inbox' });
+  expect(state().selectedEmail?.subject).toBe('team m1');
+  await act(async () => {
+    void (seen.history?.onRestore as (entry: object) => unknown)({ mailboxId: 'a', emailId: 'm1', emailKey: 'm1', threadId: null, composerOpen: false, sidebarOpen: false, login: 'me' });
+  });
+  await wait();
+  expect(state()).toMatchObject({ selectedMailbox: 'a', selectedEmail: { subject: 'own m1' } });
 });
 
 it.each([['a phone', true], ['a desktop', false]])('a linked message does not open in a login switched to meanwhile, on %s', async (_name, phone) => {
@@ -503,6 +554,18 @@ describe('what the page shows and does around a linked message', () => {
       await wait();
       expect(state().selectedEmail).toBeNull();
       expect(state().isLoadingEmail).toBe(true);
+    });
+
+    it('does not open in a login switched to meanwhile on a phone either', async () => {
+      screenSize.phone = true;
+      let late: (emails: Email[]) => void = () => {};
+      client.getThreadEmails.mockImplementation(() => new Promise((resolve) => { late = resolve; }));
+      await show();
+      await follow(thread());
+      await act(async () => { useAuthStore.setState({ activeAccountId: 'other', client: otherClient }); });
+      await act(async () => { late([withBody(message('m1'))]); });
+      await wait();
+      expect(screen.queryByText('conversation')).toBeNull();
     });
   });
 

@@ -43,7 +43,7 @@ export interface MailDeepLinksInput {
   t: ReturnType<typeof useTranslations>;
   /** Declared further down the page; called once it has rendered, each as that render's. */
   later: {
-    handleMailboxSelect: (mailboxId: string) => Promise<void>;
+    handleLinkedFolderSelect: (mailboxId: string) => Promise<void>;
     loadMvConversation: (ref: Email, fallback: IJMAPClient, source?: EmailBlobContext | undefined) => Promise<Email[] | null>;
     showListOnPhone: () => void;
     withLoadedBodies: (emails: Email[], threadId: string) => (prev: { emails: Email[]; source: EmailBlobContext; threadId: string; } | null) => Email[];
@@ -62,23 +62,25 @@ export function useMailDeepLinks({
 }: MailDeepLinksInput) {
   const emailStore = useEmailStoreApi();
   const isFolderTab = useIsFolderTab();
-  const { handleMailboxSelect, loadMvConversation, showListOnPhone, withLoadedBodies } = later;
+  const { handleLinkedFolderSelect, loadMvConversation, showListOnPhone, withLoadedBodies } = later;
   // The page's newest, for a link that switched logins on the way: the one of
   // the render it started in still reads through the login before.
-  const selectFolderRef = useRef(handleMailboxSelect);
-  selectFolderRef.current = handleMailboxSelect;
+  const openFolderRef = useRef(handleLinkedFolderSelect);
+  openFolderRef.current = handleLinkedFolderSelect;
   // Deep links (#733). Applies `/mail/folder|message|thread/<id>` - and the
   // legacy `?email=<id>` the push service worker used to emit - once the JMAP
   // session and the mailbox list are up. Runs at most once per mount: after
   // this, the URL is an output of the view (see buildMailUrl), not an input.
   const deepLinkHandledRef = useRef(false);
+  // Counts links, so one still loading can tell that another one followed.
+  const linkSeqRef = useRef(0);
   const mailAppMountedRef = useRef(false);
   useEffect(() => { mailAppMountedRef.current = true; return () => { mailAppMountedRef.current = false; }; }, []);
   /**
    * The folder to show behind a linked message, so "back" lands somewhere
    * useful: one that holds it, of the message's own JMAP account
-   * (`accountId`), as folder ids repeat across accounts. With none listed the
-   * list stays, unless it is another login's: then the inbox.
+   * (`accountId`). With none listed the list stays, unless it is another
+   * login's: then the inbox.
    */
   const folderBehind = (activeClient: IJMAPClient, email: Email, accountId: string): string | undefined => {
     const { mailboxes, viewingAccountId } = emailStore.getState();
@@ -86,11 +88,6 @@ export function useMailDeepLinks({
     const inAccount = mailboxes.filter((mb) => (mb.accountId ? mb.accountId === accountId : !mb.isShared && accountId === own));
     const holding = Object.keys(email.mailboxIds ?? {}).flatMap((id) => inAccount.find((mb) => mb.id === id || mb.originalId === id) ?? [])[0];
     return (holding ?? (viewingAccountId ? mailboxes.find((mb) => mb.role === 'inbox' && !mb.isShared) : undefined))?.id;
-  };
-  /** Opens a folder of the active login, which a link is read through: another one browsed (Pro sidebar) is left. */
-  const openLinkedFolder = (mailboxId: string) => {
-    emailStore.getState().setViewingAccount(null);
-    return selectFolderRef.current(mailboxId);
   };
   /** Whether the list shows this plain folder already. */
   const isFolderShown = (mailboxId: string) => {
@@ -111,13 +108,17 @@ export function useMailDeepLinks({
   const showLinkedMessage = (email: Email, folder: string | undefined) => {
     // A phone's conversation would cover the message.
     showListOnPhone();
-    if (folder && !isFolderShown(folder)) void openLinkedFolder(folder);
+    if (folder && !isFolderShown(folder)) void openFolderRef.current(folder);
     selectEmail(email);
   };
   const applyMailDeepLink = async (link: MailDeepLink, opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean }) => {
     // The folder list before an account switch, if one happened: until the
     // new mailbox's folders arrive the store still holds these (or nothing).
     let switchedFrom: Mailbox[] | null = null;
+    // One that opens in a tab of its own takes nothing from the one before.
+    const opensTab = isEmbedded && link.kind === 'message' && !link.folderRef;
+    const linkSeq = opensTab ? linkSeqRef.current : ++linkSeqRef.current;
+    const isNewest = () => linkSeq === linkSeqRef.current;
     // A permalink can name the account it belongs to. Ids are only meaningful
     // within their account, so switch first - but only to a login that is
     // actually connected; we can't authenticate on someone's behalf. A push
@@ -150,7 +151,7 @@ export function useMailDeepLinks({
       }
       // The user moved on while the login reconnected: don't pull them away.
       // A folder that went away by itself has closed its message.
-      if (!mailAppMountedRef.current
+      if (!mailAppMountedRef.current || !isNewest()
         || useAuthStore.getState().activeAccountId !== startedOn
         || !startedIn.ownsLoading()
         || (emailStore.getState().selectedEmail?.id ?? null) !== (startedIn.stillOpen() ? startedWith : null)) return;
@@ -182,7 +183,7 @@ export function useMailDeepLinks({
       // loaded; selecting it again re-fetched it under the loading overlay,
       // so the list flashed right after it appeared.
       if (opts?.onLoad && !switchesAccount && isFolderShown(mailboxId)) return;
-      await openLinkedFolder(mailboxId);
+      await openFolderRef.current(mailboxId);
       return;
     }
 
@@ -192,7 +193,7 @@ export function useMailDeepLinks({
       // An address that names a folder is the Mail tab's own view state
       // instead (a reload of it, mailTabPath): the message is restored in
       // the reader beside the list, as in the standard layout (#2239).
-      if (isEmbedded && !link.folderRef) {
+      if (opensTab) {
         // Through the active login, from the account the link names (#1351),
         // else the login's own: the tab names the login, or it reads the id
         // through the mail list, which may hold another account's message
@@ -220,12 +221,12 @@ export function useMailDeepLinks({
           activeClient.getAccountId(),
         )
         : null;
-      if (folder && !isFolderShown(folder)) void openLinkedFolder(folder);
+      if (folder && !isFolderShown(folder)) void openFolderRef.current(folder);
       // Left before the message is in, the folder takes it along, unless it went away by itself.
       // A link that names none brings its folder below.
       const opened = captureOpenFolder(emailStore.getState);
       const loginId = useAuthStore.getState().activeAccountId;
-      const left = () => useAuthStore.getState().activeAccountId !== loginId || (!!folder && !opened.ownsLoading());
+      const left = () => !isNewest() || useAuthStore.getState().activeAccountId !== loginId || (!!folder && !opened.ownsLoading());
       setLoadingEmail(true);
       try {
         // With the conversation in the reader, the message waits for it, as on
@@ -276,7 +277,7 @@ export function useMailDeepLinks({
           setPendingNotificationReply({ emailId: email.id, text: opts?.replyText ?? await consumePendingReplyText(email.id) });
         }
       } finally {
-        if (opened.ownsLoading()) setLoadingEmail(false);
+        if (isNewest() && opened.ownsLoading()) setLoadingEmail(false);
       }
       return;
     }
@@ -290,10 +291,12 @@ export function useMailDeepLinks({
       accountId: link.ownerAccountId,
     };
     const opened = captureOpenFolder(emailStore.getState);
+    const left = () => !isNewest() || openSeq !== conversationOpenSeqRef.current
+      || (useAuthStore.getState().activeAccountId ?? undefined) !== source.clientAccountId;
     setLoadingEmail(true);
     try {
       const threadEmails = await activeClient.getThreadEmails(link.id, link.ownerAccountId);
-      if (openSeq !== conversationOpenSeqRef.current) return;
+      if (left()) return;
       const [group] = groupEmailsByThread(threadEmails);
       if (!group) {
         toast.error(t('deep_link.thread_not_found'));
@@ -305,20 +308,20 @@ export function useMailDeepLinks({
         // The own account when the link names none (as for a message).
         const owner = link.ownerAccountId ?? activeClient.getAccountId();
         const email = await fetchEmailContent(activeClient, group.latestEmail.id, owner, { select: false });
-        if (openSeq !== conversationOpenSeqRef.current || (useAuthStore.getState().activeAccountId ?? undefined) !== source.clientAccountId) return;
+        if (left()) return;
         if (email) showLinkedMessage(email, folderBehind(activeClient, email, owner));
       }
     } catch (error) {
-      if (openSeq !== conversationOpenSeqRef.current) return;
+      if (left()) return;
       console.error('Failed to open the linked conversation:', error);
       toast.error(t('mail_p2_desk.reader_failed'));
     } finally {
-      if (opened.ownsLoading()) setLoadingEmail(false);
+      if (isNewest() && opened.ownsLoading()) setLoadingEmail(false);
     }
   };
 
   // Held in a ref rather than memoised: the handlers it calls (notably
-  // handleMailboxSelect) are rebuilt every render and close over the client and
+  // handleLinkedFolderSelect) are rebuilt every render and close over the client and
   // mailbox list, so a memoised copy would still be holding the empty
   // first-render ones by the time the session is up and the link is applied.
   const applyMailDeepLinkRef = useRef(applyMailDeepLink);

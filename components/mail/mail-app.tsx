@@ -38,7 +38,7 @@ import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
 import { captureOpenFolder, hasOldRows, type OpenFolder } from "@/stores/email/list-requests";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
-import { messageMatcher } from "@/stores/email/row-patches";
+import { messageMatcher, singleEmailMatcher } from "@/stores/email/row-patches";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
@@ -1119,7 +1119,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     setFullscreenReading, setLoadingEmail, setMvConversationResult, setPendingNotificationReply,
     showPhoneConversation, switchAccount, t,
     later: {
-      handleMailboxSelect: (...args) => handleMailboxSelect(...args),
+      handleLinkedFolderSelect: (...args) => handleLinkedFolderSelect(...args),
       loadMvConversation: (...args) => loadMvConversation(...args),
       showListOnPhone: () => showListOnPhone(),
       withLoadedBodies: (...args) => withLoadedBodies(...args),
@@ -1322,7 +1322,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   const shownKey = selectedEmail ? actionKeyFor(selectedEmail) : null;
   // Only its source is on screen: the message itself was not shown yet.
-  const openForSource = useSourceRequestStore((state) => state.unread !== null && state.unread === shownKey);
+  const openForSource = useSourceRequestStore((state) => state.unread !== null && !!selectedEmail && singleEmailMatcher(selectedEmail.id, state.unread)(selectedEmail));
   const messageShown = !!selectedEmail?.bodyValues && !(readerConversationView && mvConversationLoading === selectedEmail.threadId);
   // Handle mark-as-read with delay based on settings
   useEffect(() => {
@@ -1774,7 +1774,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     }
   }, [activeAccountId, viewingAccountId, setViewingAccount]);
 
-  const { handleMailboxSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone } = useMailboxNavigation({
+  const { handleMailboxSelect, handleLinkedFolderSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone } = useMailboxNavigation({
     client, isMobile, setSidebarOpen, setActiveView, closePhoneConversation, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
     delayedSendSupported, buildPopulatedUnifiedAccounts,
   });

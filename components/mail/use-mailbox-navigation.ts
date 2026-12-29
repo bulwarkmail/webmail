@@ -46,14 +46,14 @@ export function useMailboxNavigation({
   const t = useTranslations();
   const { switchAccount } = useAuthStore(useShallow((state) => ({ switchAccount: state.switchAccount })));
   const {
-    selectAccountMailbox, selectEmail, selectMailbox, selectKeyword, clearSelection, setScheduledView, exitUnifiedView,
+    selectAccountMailbox, selectEmail, selectMailbox, selectKeyword, clearSelection, setScheduledView, setViewingAccount, exitUnifiedView,
     setSearchQuery, clearSearchFilters, advancedSearch, searchEmails, fetchEmails, fetchScheduledEmails,
     fetchUnifiedEmails: fetchUnifiedEmailsAction, fetchCrossView: fetchCrossViewAction, refreshUnifiedCounts,
     refreshCrossCounts,
   } = useEmailStore(useShallow((state) => ({
     selectAccountMailbox: state.selectAccountMailbox, selectEmail: state.selectEmail,
     selectMailbox: state.selectMailbox, selectKeyword: state.selectKeyword, clearSelection: state.clearSelection,
-    setScheduledView: state.setScheduledView, exitUnifiedView: state.exitUnifiedView,
+    setScheduledView: state.setScheduledView, setViewingAccount: state.setViewingAccount, exitUnifiedView: state.exitUnifiedView,
     setSearchQuery: state.setSearchQuery, clearSearchFilters: state.clearSearchFilters,
     advancedSearch: state.advancedSearch, searchEmails: state.searchEmails, fetchEmails: state.fetchEmails,
     fetchScheduledEmails: state.fetchScheduledEmails, fetchUnifiedEmails: state.fetchUnifiedEmails,
@@ -81,7 +81,8 @@ export function useMailboxNavigation({
   // A click on the folder already open always leaves the search and shows
   // the folder, as in Gmail, Outlook and Thunderbird (mail-p3-3); another
   // folder keeps the search unless the user chose to reset it.
-  const clearSearchIfFolderChangeResets = (sameFolder = false): boolean => {
+  // A link shows its folder: what was searched for before isn't what it names.
+  const clearSearchIfFolderChangeResets = (sameFolder = false, linked = false): boolean => {
     // The quick filter is about the folder it was set in, unless it is pinned.
     const { quick, ...others } = searchFilters;
     if (isQuickFilterOn(quick) && !searchQuery && isFilterEmpty(others)) {
@@ -90,7 +91,7 @@ export function useMailboxNavigation({
       return true;
     }
     // A plugin's list of messages has no folder to follow: another folder ends it (#954).
-    if (!sameFolder && !useSettingsStore.getState().clearSearchOnFolderChange && !isPluginMessageList(searchFilters)) return false;
+    if (!sameFolder && !linked && !useSettingsStore.getState().clearSearchOnFolderChange && !isPluginMessageList(searchFilters)) return false;
     if (isFilterEmpty(searchFilters) && !searchQuery) return false;
     setSearchQuery("");
     clearSearchFilters();
@@ -165,11 +166,12 @@ export function useMailboxNavigation({
     }
   };
 
-  const handleMailboxSelect = async (mailboxId: string) => {
+  const openFolder = async (mailboxId: string, linked: boolean) => {
     const sameFolder = mailboxId === selectedMailbox;
     // A shared account's Scheduled row arrives as "__scheduled__:<accountId>";
     // the store only ever sees the plain virtual id plus the account scope.
     const scheduledSelection = parseScheduledMailboxId(mailboxId);
+    if (linked && (scheduledSelection.isScheduled || isUnifiedMailboxId(mailboxId) || isCrossViewId(mailboxId))) setViewingAccount(null);
     if (scheduledSelection.isScheduled) {
       if (!delayedSendSupported) {
         setScheduledView(false);
@@ -196,7 +198,7 @@ export function useMailboxNavigation({
       showListOnPhone();
 
       await openMergedView({ unifiedRole: role, crossView: null }, async (populated) => {
-        const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
+        const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
         // Keep an active search across the switch and re-run it in this view
         // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
         if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
@@ -224,7 +226,7 @@ export function useMailboxNavigation({
       showListOnPhone();
 
       await openMergedView({ crossView: view, unifiedRole: null }, async (populated) => {
-        const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
+        const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
         // Keep an active search across the switch and re-run it in this view
         // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
         if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
@@ -246,7 +248,9 @@ export function useMailboxNavigation({
     }
     setScheduledView(false);
 
-    selectMailbox(mailboxId);
+    // In one step out of another login's folder: the rows on screen are that one's until the new list is in.
+    if (linked) selectAccountMailbox(null, mailboxId);
+    else selectMailbox(mailboxId);
     selectEmail(null); // Clear selected email when switching mailboxes
 
     // On mobile, close sidebar and go to list view
@@ -258,7 +262,7 @@ export function useMailboxNavigation({
       // through advancedSearch (which also includes the text query) — falling
       // back to fetchEmails would silently drop them while the UI still shows
       // them as active (#553).
-      const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
+      const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
       if (!searchCleared && !isFilterEmpty(searchFilters)) {
         await advancedSearch(client);
       } else if (!searchCleared && searchQuery) {
@@ -268,6 +272,10 @@ export function useMailboxNavigation({
       }
     }
   };
+
+  const handleMailboxSelect = (mailboxId: string) => openFolder(mailboxId, false);
+  /** A link names a folder of the active login. A folder browsed of another one, and a search, are left for it. */
+  const handleLinkedFolderSelect = (mailboxId: string) => openFolder(mailboxId, true);
 
   const handleTagSelect = async (keywordId: string | null, accountId: string | null = null) => {
     setScheduledView(false);
@@ -281,5 +289,5 @@ export function useMailboxNavigation({
     }
   };
 
-  return { handleMailboxSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone };
+  return { handleMailboxSelect, handleLinkedFolderSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone };
 }

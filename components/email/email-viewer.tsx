@@ -79,6 +79,7 @@ import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useAccountTags, useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds, emailKeyFor } from "@/lib/thread-utils";
 import { actionKeyFor } from "@/lib/mail-origin";
+import { singleEmailMatcher } from "@/stores/email/row-patches";
 import { extractListHeaders } from "@/lib/email-headers";
 import { emailToReadView, readViewWith } from "@/lib/plugin-projection";
 import { EmailSourceView } from "./email-source-view";
@@ -749,18 +750,18 @@ export function EmailViewer({
     if (sourceFilled.current && !sourceFills && readerScrollRef.current) readerScrollRef.current.scrollTop = scrolledTo.current;
     sourceFilled.current = sourceFills;
   }, [sourceFills]);
-  // The message and where it was read from: another one can have its id.
+  // The message, and where it was read.
   const messageKey = email ? actionKeyFor(email) : null;
+  const isAskedFor = (key: string | null | undefined) => !!key && !!email && singleEmailMatcher(email.id, key)(email);
   // Opened for its source alone (useSourceRequestStore): nobody has read it yet.
-  const sourceRequest = useSourceRequestStore((state) => state.key);
-  const openForSource = useSourceRequestStore((state) => state.unread !== null && state.unread === messageKey);
+  const sourceAsked = useSourceRequestStore((state) => isAskedFor(state.key));
+  const openForSource = useSourceRequestStore((state) => isAskedFor(state.unread));
   const sourceShownFor = useRef<string | null>(null);
-  const openId = email?.id ?? null;
   useEffect(() => {
     // Back from its source: now the message itself is on screen.
-    if (!openSource && openForSource && sourceShownFor.current === openId) useSourceRequestStore.setState({ unread: null });
-    sourceShownFor.current = openSource ? openId : null;
-  }, [openForSource, openSource, openId]);
+    if (!openSource && openForSource && sourceShownFor.current === messageKey) useSourceRequestStore.setState({ unread: null });
+    sourceShownFor.current = openSource ? messageKey : null;
+  }, [openForSource, openSource, messageKey]);
   const [moreMenuOpen, setMoreMenuOpen] = useQuietState(false);
   // "Save to Files" for an attachment: where the Files app is on and the
   // message is in the login's own account, whose files hold the blob too.
@@ -1474,7 +1475,7 @@ export function EmailViewer({
 
   // Print from the list's row menu: the window waits for this message's body.
   const printRequest = usePrintRequestStore((state) => state.request);
-  const printReady = !!email && !isLoading && !!email.bodyValues && printRequest?.key === messageKey;
+  const printReady = !!email && !isLoading && !!email.bodyValues && isAskedFor(printRequest?.key);
   const handlePrintRef = useRef(handlePrint);
   handlePrintRef.current = handlePrint;
   useEffect(() => {
@@ -1485,7 +1486,7 @@ export function EmailViewer({
 
   const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
-    if (!sourceRequest || !ownsKeyboard || !email || sourceRequest !== messageKey) return;
+    if (!sourceAsked || !ownsKeyboard || !email) return;
     useSourceRequestStore.setState({ key: null });
     if (devices.noExport) {
       useSourceRequestStore.setState({ unread: null });
@@ -1493,7 +1494,7 @@ export function EmailViewer({
     }
     setMvOpenCollapsed(false);
     toggleSource(email.id);
-  }, [sourceRequest, ownsKeyboard, email, messageKey, devices.noExport, setMvOpenCollapsed, toggleSource]);
+  }, [sourceAsked, ownsKeyboard, email, devices.noExport, setMvOpenCollapsed, toggleSource]);
 
   // Ctrl+P and the browser's Print menu print the message alone (app/print.css),
   // not the app around it with its plugin panels and fixed heights. Only a

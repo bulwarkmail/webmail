@@ -27,7 +27,7 @@ describe('marking a shown message read', () => {
     expect(onMarkAsRead).toHaveBeenCalledTimes(1);
   });
 
-  it('marks the next message although it has the id of the one before', () => {
+  it('starts over with the next message', () => {
     const onMarkAsRead = vi.fn();
     const from = (account: string, seen = false) => markOrigin(message(seen), mailOrigin('https://mail.example', 'own', account));
     const { rerender } = renderHook(({ email }) => useMarkReadWhenShown(email, true, onMarkAsRead), { initialProps: { email: from('own') } });
