@@ -1115,7 +1115,7 @@ describe('ThreadListItem reporting a tick', () => {
   function setup(emails: Email[], selected: string[] = []) {
     useSettingsStore.setState({ interfaceLayout: 'mountain-view', mailLayout: 'split', density: 'regular' } as never);
     useUIStore.setState({ isMobile: false, isCompact: false, isDesktop: true });
-    useEmailStore.setState({ selectedEmailKeys: new Set(selected), selectedMailbox: 'inbox' });
+    useEmailStore.setState({ emails, selectedEmailKeys: new Set(selected), selectedMailbox: 'inbox' });
     const onTick = vi.fn();
     const onEmailSelect = vi.fn();
     const [thread] = groupEmailsByThread(emails);
