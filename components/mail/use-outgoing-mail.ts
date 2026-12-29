@@ -35,7 +35,7 @@ import { isUndoWindow as withinUndoDelay } from "@/lib/held-send";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
-import { sharedMailboxEmailOf } from "@/stores/email/routing";
+import { sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { sendComposerMessage, type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { computeReplyThreadingHeaders } from "@/lib/email-threading";
@@ -553,14 +553,14 @@ export function useOutgoingMail({
       const fileFolder = data.fileInMailboxId ? composerFileTargets?.find(m => m.id === data.fileInMailboxId) : undefined;
       const fileWithOriginal = async () => {
         if (!fileFolder || !originalEmailId) return;
-        const auth = useAuthStore.getState();
-        const originalLogin = answeredSource?.clientAccountId ?? auth.activeAccountId ?? undefined;
+        // The logins as they were at the send, as `client` is: once the Undo
+        // time is over, another one may be the active one.
+        const originalLogin = answeredSource?.clientAccountId ?? activeAccountId ?? undefined;
         const originalClient = clientForLogin(answeredSource?.clientAccountId, client);
         if (!originalClient) return;
         const originalAccountId = answeredSource?.accountId && answeredSource.accountId !== originalClient.getAccountId()
           ? answeredSource.accountId : undefined;
-        const sendLogin = data.localAccountId ?? auth.activeAccountId ?? undefined;
-        const sourceRow = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
+        const sendLogin = data.localAccountId ?? activeAccountId ?? undefined;
         const filed = await fileReplyWithOriginal({
           folder: fileFolder,
           client: originalClient,
@@ -568,12 +568,12 @@ export function useOutgoingMail({
           reply: result.emailId ? { id: result.emailId, accountId: result.emailAccountId, sameLogin: sendLogin === originalLogin } : undefined,
           moveOriginal: async () => {
             const store = emailStore.getState();
-            const key = sourceRow ? emailKeyFor(sourceRow) : undefined;
             // In the list on screen: moved like any other move, so the row goes
-            // and plugins hear of it. Otherwise straight by its id.
-            if (store.emails.some(e => (key ? emailKeyFor(e) === key : e.id === originalEmailId))) {
-              return store.moveToMailboxCrossAware(client, originalEmailId, fileFolder.id, key);
-            }
+            // and plugins hear of it. Otherwise straight by its id. By login and
+            // account: another folder may be listed by now, whose ids are the same.
+            const row = originalLogin && store.emails.find(
+              sourceRowMatcher(store, originalEmailId, originalLogin, originalAccountId ?? originalClient.getAccountId()));
+            if (row) return store.moveToMailboxCrossAware(originalClient, originalEmailId, fileFolder.id, emailKeyFor(row));
             await originalClient.moveEmail(originalEmailId, fileFolder.originalId ?? fileFolder.id, originalAccountId);
             return true;
           },
