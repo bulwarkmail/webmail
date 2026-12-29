@@ -39,7 +39,7 @@ export function PhishingReportHost() {
         ? {
             label: t('undo'),
             onClick: () => {
-              void undoPhishingReports(emailStore.getState, outcome).then((back) => {
+              void undoPhishingReports(outcome).then((back) => {
                 if (back > 0) toast.info(t('undone', { count: back }));
                 else toast.error(t('undo_failed'));
               });

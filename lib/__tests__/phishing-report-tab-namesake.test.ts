@@ -18,7 +18,11 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { stampProSource } from '@/components/pro/pro-email-view';
-import { reportEmailsAsPhishing } from '@/lib/phishing-report-flow';
+import { reportEmailsAsPhishing, undoPhishingReports } from '@/lib/phishing-report-flow';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
+import { askedAbout } from '@/stores/email/asked-view';
+import { createTabEmailStore } from '@/stores/email/tab-store';
+import { usePhishingReportStore } from '@/stores/phishing-report-store';
 
 const OWN = 'ee';
 const TEAM = 'ed';
@@ -42,14 +46,15 @@ const message = (subject: string, mailboxId: string) => ({
 const initial = { auth: useAuthStore.getState(), email: useEmailStore.getState(), settings: useSettingsStore.getState() };
 
 describe('Report phishing from a Pro message tab while another account\'s folder lists the same id', () => {
-  let client: { getAccountId: () => string; getServerUrl: () => string; markAsSpam: ReturnType<typeof vi.fn>; getSharedAccounts: () => unknown[] };
+  let client: { getAccountId: () => string; getServerUrl: () => string; markAsSpam: ReturnType<typeof vi.fn>; undoSpam: ReturnType<typeof vi.fn>; getSharedAccounts: () => unknown[] };
 
   beforeEach(() => {
     sent.reports.length = 0;
+    usePhishingReportStore.setState({ reported: {} });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     client = {
       getAccountId: () => OWN, getServerUrl: () => 'https://work.example',
-      markAsSpam: vi.fn().mockResolvedValue(undefined), getSharedAccounts: () => [],
+      markAsSpam: vi.fn().mockResolvedValue(undefined), undoSpam: vi.fn().mockResolvedValue(undefined), getSharedAccounts: () => [],
     };
     useAuthStore.setState({
       isAuthenticated: true, activeAccountId: 'login-a', client: client as never,
@@ -87,6 +92,53 @@ describe('Report phishing from a Pro message tab while another account\'s folder
     expect(sent.reports).toEqual([{ sourceAccountId: OWN }, { sourceAccountId: OWN }]);
     expect(client.markAsSpam.mock.calls.map(([id, account]) => [id, account])).toEqual([[ID, undefined], ['eaaaaac', undefined]]);
     expect(useEmailStore.getState().emails).toEqual(team);
+  });
+
+  it('goes by the store of the tab that asked, and so does its Undo', async () => {
+    useEmailStore.setState({ selectedMailbox: 'a', emails: [message('OWN private note', 'a')] });
+    const tab = createTabEmailStore(useEmailStore, { login: 'login-a', mailboxId: `${TEAM}:a` });
+    const asked = message('TEAM customer order', `${TEAM}:a`);
+    tab.store.setState({ emails: [asked] });
+    const outcome = await reportEmailsAsPhishing(useEmailStore.getState, [asked], askedAbout(tab.store.getState, [asked]));
+    expect(client.markAsSpam.mock.calls.map(([id, account]) => [id, account])).toEqual([[ID, TEAM]]);
+    expect([useEmailStore.getState().emails.length, tab.store.getState().emails.length]).toEqual([1, 0]);
+
+    expect(await undoPhishingReports(outcome)).toBe(1);
+    expect(client.undoSpam.mock.calls.map(([id, folderId, account]) => [id, folderId, account])).toEqual([[ID, 'a', TEAM]]);
+  });
+
+  it('undoes in the login it was in, whichever is browsed by then', async () => {
+    const asked = [message('OWN one', 'a')];
+    useEmailStore.setState({ selectedMailbox: 'a', emails: asked });
+    const outcome = await reportEmailsAsPhishing(useEmailStore.getState, asked);
+    const other = { ...client, undoSpam: vi.fn() };
+    useAuthStore.setState({ getClientForAccount: ((id: string) => (id === 'login-a' ? client : other)) as never });
+    useEmailStore.getState().selectAccountMailbox('login-b', 'a');
+    expect(await undoPhishingReports(outcome)).toBe(1);
+    expect(client.undoSpam.mock.calls.map(([id, folderId, account]) => [id, folderId, account])).toEqual([[ID, 'a', undefined]]);
+    expect(other.undoSpam).not.toHaveBeenCalled();
+  });
+
+  it('stops for the rest when the login changes, and finishes the one it sent', async () => {
+    const { sendPhishingReport } = await import('@/lib/phishing-report');
+    const asked = [message('OWN one', 'a'), { ...message('OWN two', 'a'), id: 'eaaaaac' }];
+    useEmailStore.setState({ selectedMailbox: 'a', emails: asked });
+    const next = { ...client, markAsSpam: vi.fn(), undoSpam: vi.fn() };
+    vi.mocked(sendPhishingReport).mockClear();
+    vi.mocked(sendPhishingReport).mockImplementationOnce(async () => {
+      bumpStoreEpoch();
+      useAuthStore.setState({ activeAccountId: 'login-b', client: next as never });
+    });
+    const outcome = await reportEmailsAsPhishing(useEmailStore.getState, asked);
+    expect([outcome.reported.length, outcome.failed.length, outcome.moved.length]).toEqual([1, 1, 1]);
+    expect(sendPhishingReport).toHaveBeenCalledTimes(1);
+    expect(client.markAsSpam.mock.calls.map(([id, account]) => [id, account])).toEqual([[ID, undefined]]);
+    expect(usePhishingReportStore.getState().reported).toEqual({});
+
+    await undoPhishingReports(outcome);
+    expect(client.undoSpam.mock.calls.map(([id, folderId, account]) => [id, folderId, account])).toEqual([[ID, 'a', undefined]]);
+    expect(next.markAsSpam).not.toHaveBeenCalled();
+    expect(next.undoSpam).not.toHaveBeenCalled();
   });
 
   it('counts an unconfirmed report separately and leaves the message in place', async () => {

@@ -14,6 +14,8 @@ import type { Email } from '@/lib/jmap/types';
 import { policyForAccount } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { debug } from '@/lib/debug';
+import { splitScopedId } from '@/lib/jmap/scoped-ids';
+import { currentStoreEpoch } from '@/lib/store-epoch';
 import { useAuthStore } from '@/stores/auth-store';
 import { askedAbout } from '@/stores/email/asked-view';
 import { resolveEmailActionContext } from '@/stores/email/routing';
@@ -35,8 +37,15 @@ export function phishingSetupForEmail(email: Pick<Email, 'sourceClientAccountId'
 
 interface MovedReport {
   email: Email;
-  /** Moved through the store (its undo cache knows the folder) or straight through the client. */
-  via: 'store' | { client: IJMAPClient; accountId?: string; mailboxId: string };
+  /** The login and account it is in, and the folder it was in (null: not known). */
+  client: IJMAPClient;
+  accountId?: string;
+  mailboxId: string | null;
+  /**
+   * Moved through this store (its undo cache knows the folder), with the login browsed then:
+   * good as long as neither login changes. Else straight through the client.
+   */
+  store?: { get: StoreGet; epoch: number; viewing: string | null };
 }
 
 export interface PhishingReportOutcome {
@@ -61,23 +70,27 @@ async function loadArfBuilder(): Promise<(input: ArfInput) => Promise<Blob>> {
 
 /** The folder a message is in, for a move back that the store can't do. */
 function firstMailboxId(email: Email): string | null {
-  const ids = Object.keys(email.mailboxIds ?? {}).filter((id) => email.mailboxIds[id]);
-  return ids[0] ?? null;
+  const id = Object.keys(email.mailboxIds ?? {}).find((folder) => email.mailboxIds[folder]);
+  return id ? splitScopedId(id)?.id ?? id : null;
 }
 
 /**
  * Reports each message on its own, then moves it to Junk. Messages that
- * can't be reported (reporting off for their account) count as failed.
- * `answered`: where they were when it was asked (askedAbout).
+ * can't be reported (reporting off for their account) count as failed, and
+ * so do the rest once their login is no longer on screen.
+ * `answered`: where they were when it was asked (askedAbout), in the store of
+ * the list or tab that asked.
  */
 export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[], answered = askedAbout(get, emails)): Promise<PhishingReportOutcome> {
   const active = useAuthStore.getState().client;
   if (!active) throw new Error('Not signed in');
   const outcome: PhishingReportOutcome = { addresses: [], reported: [], unconfirmed: [], failed: [], notMoved: [], moved: [] };
   let buildArf: ((input: ArfInput) => Promise<Blob>) | undefined;
+  const epoch = currentStoreEpoch();
 
   for (const email of emails) {
-    const setup = phishingSetupForEmail(email);
+    const asked = answered();
+    const setup = asked.gone ? null : phishingSetupForEmail(email);
     if (!setup) {
       outcome.failed.push(email);
       continue;
@@ -88,7 +101,7 @@ export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[], ans
     // client fails here: its ids name other messages through any other one.
     let route: ReturnType<typeof resolveEmailActionContext>;
     try {
-      route = resolveEmailActionContext(answered().get, email, active);
+      route = resolveEmailActionContext(asked.get, email, active);
     } catch (error) {
       debug.error('Phishing report failed:', error);
       outcome.failed.push(email);
@@ -107,32 +120,33 @@ export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[], ans
       continue;
     }
     outcome.reported.push(email);
+    const listed = answered();
     // Every open view of it shows the banner and turns its links off now.
-    usePhishingReportStore.getState().markReported([emailKeyFor(email)], true);
+    if (currentStoreEpoch() === epoch) usePhishingReportStore.getState().markReported([emailKeyFor(email)], true);
 
     // Like "Mark as spam" (plugins' onBeforeEmailSpamToggle still runs),
     // with $phishing, and read: it shouldn't count as new mail in Junk.
-    const store = get();
-    const known = !answered().view && (store.emails.some((e) => emailKeyFor(e) === emailKeyFor(email))
+    const store = listed.get();
+    const known = !listed.view && !listed.gone && (store.emails.some((e) => emailKeyFor(e) === emailKeyFor(email))
       || (!!store.selectedEmail && emailKeyFor(store.selectedEmail) === emailKeyFor(email)));
+    const mailboxId = firstMailboxId(email);
     try {
       if (known) {
         const moved = await store.markAsSpam(active, email.id, emailKeyFor(email), { keywords: [PHISHING_KEYWORD], markRead: true });
-        if (moved) outcome.moved.push({ email, via: 'store' });
+        if (moved) outcome.moved.push({ email, client, accountId, mailboxId, store: { get: listed.get, epoch, viewing: store.viewingAccountId } });
         else outcome.notMoved.push(email);
       } else {
         // A message the list doesn't hold (a Pro tab, a conversation's older
-        // message): straight to its account, with the plugins' spam hooks
+        // message) or no longer shows: straight to its account, with the plugins' spam hooks
         // as "Mark as spam" runs them.
         const toggle = { emailIds: [email.id], spam: true };
         if (emailHooks.onBeforeEmailSpamToggle.size > 0 && !(await emailHooks.onBeforeEmailSpamToggle.intercept(toggle))) {
           outcome.notMoved.push(email);
           continue;
         }
-        const mailboxId = firstMailboxId(email);
         await client.markAsSpam(email.id, accountId, true, [PHISHING_KEYWORD]);
         void emailHooks.onEmailSpamToggle.emit(toggle);
-        if (mailboxId) outcome.moved.push({ email, via: { client, accountId, mailboxId } });
+        if (mailboxId) outcome.moved.push({ email, client, accountId, mailboxId });
       }
     } catch (error) {
       debug.error('Moving a reported message to Junk failed:', error);
@@ -143,25 +157,26 @@ export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[], ans
 }
 
 /** Moves the reported messages back and clears $junk and $phishing. Resolves to how many came back. */
-export async function undoPhishingReports(get: StoreGet, outcome: PhishingReportOutcome): Promise<number> {
+export async function undoPhishingReports(outcome: PhishingReportOutcome): Promise<number> {
   const active = useAuthStore.getState().client;
   if (!active) return 0;
   let back = 0;
-  for (const { email, via } of outcome.moved) {
+  for (const { email, client, accountId, mailboxId, store } of outcome.moved) {
+    const sameLogin = !store || store.epoch === currentStoreEpoch();
     try {
       let done = false;
-      if (via === 'store') {
-        done = await get().undoSpam(active, email.id, emailKeyFor(email), { clearKeywords: [PHISHING_KEYWORD] });
-      } else {
+      if (store && sameLogin && store.get().viewingAccountId === store.viewing) {
+        done = await store.get().undoSpam(active, email.id, emailKeyFor(email), { clearKeywords: [PHISHING_KEYWORD] });
+      } else if (mailboxId) {
         const toggle = { emailIds: [email.id], spam: false };
         if (emailHooks.onBeforeEmailSpamToggle.size > 0 && !(await emailHooks.onBeforeEmailSpamToggle.intercept(toggle))) continue;
-        await via.client.undoSpam(email.id, via.mailboxId, via.accountId, [PHISHING_KEYWORD]);
+        await client.undoSpam(email.id, mailboxId, accountId, [PHISHING_KEYWORD]);
         void emailHooks.onEmailSpamToggle.emit(toggle);
         done = true;
       }
       if (done) {
         back++;
-        usePhishingReportStore.getState().markReported([emailKeyFor(email)], false);
+        if (sameLogin) usePhishingReportStore.getState().markReported([emailKeyFor(email)], false);
       }
     } catch (error) {
       debug.error('Moving a reported message back failed:', error);
