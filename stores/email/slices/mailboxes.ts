@@ -17,7 +17,7 @@ import { refreshMailboxesForViewingAccount } from "@/stores/email/archive";
 import { markReadAskingPlugins } from "@/stores/email/batch-writes";
 import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
-import { captureEmailListView, readFoldersInTurn, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
+import { captureEmailListView, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
 import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
@@ -350,8 +350,15 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
             ? { quota: fetched.quota }
             : {};
           seedUnifiedMailboxes(client, mailboxes);
-          set({ mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch });
+          // The open folder is gone: its message and rows go with it. A tag's list isn't
+          // the folder's behind it.
+          const folderGone = !isInitialLoad && !!currentSelectedMailbox && nextSelected !== currentSelectedMailbox && !get().selectedKeyword;
+          set((state) => ({
+            mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch,
+            ...(folderGone ? withoutGoneFolder(state) : {}),
+          }));
           turn.wrote();
+          if (folderGone && nextSelected) void get().fetchEmails(client, nextSelected);
           return mailboxes;
         } catch (error) {
           if (stale()) return;
@@ -559,6 +566,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     deleteMailbox: async (client, mailboxId, options): Promise<boolean> => {
+      const epoch = currentStoreEpoch();
+      // Whose folder it is, as the sidebar can be elsewhere by the time the server answers.
+      const viewingId = get().viewingAccountId;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       try {
@@ -576,25 +586,33 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           await target.client.deleteMailbox(target.mailboxId, target.accountId);
         }
         void emailHooks.onMailboxDelete.emit({ mailboxId, name: deletedName });
-        const { selectedMailbox, viewingAccountId: viewingId } = get();
+        const wasOpen = get().selectedMailbox === mailboxId && get().viewingAccountId === viewingId;
+        // The open folder's message and rows go with it. A tag's list isn't the folder's behind it.
+        const folderGone = wasOpen && !get().selectedKeyword;
+        const left = folderGone ? withoutGoneFolder(get()) : {};
         if (viewingId) {
           const updatedList = (get().accountMailboxes[viewingId] ?? []).filter(mb => mb.id !== mailboxId);
           const patch: Partial<EmailStore> = {
             accountMailboxes: { ...get().accountMailboxes, [viewingId]: updatedList },
+            ...left,
           };
-          if (selectedMailbox === mailboxId) {
+          if (wasOpen) {
             const inbox = updatedList.find(mb => mb.role === 'inbox' && !mb.isShared);
             if (inbox) patch.selectedMailbox = inbox.id;
           }
           setHere(patch);
         } else {
           const newMailboxes = get().mailboxes.filter(mb => mb.id !== mailboxId);
-          const updates: Partial<EmailStore> = { mailboxes: newMailboxes };
-          if (selectedMailbox === mailboxId) {
+          const updates: Partial<EmailStore> = { mailboxes: newMailboxes, ...left };
+          if (wasOpen) {
             const inbox = newMailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
             if (inbox) updates.selectedMailbox = inbox.id;
           }
           setHere(updates);
+        }
+        // The inbox that took its place, unless the user went elsewhere meanwhile.
+        if (folderGone && currentStoreEpoch() === epoch && get().selectedMailbox !== mailboxId) {
+          void get().fetchEmails(client, get().selectedMailbox);
         }
       } catch (error) {
         setHere({ error: error instanceof Error ? error.message : 'Failed to delete folder' });
