@@ -26,12 +26,14 @@ vi.mock('@/components/email/email-viewer', () => ({
   ),
 }));
 const sendOutcome = vi.hoisted(() => ({ current: null as Promise<unknown> | null }));
+const composer = vi.hoisted(() => ({ receivedLogin: undefined as string | undefined }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: ({ onSend, onDiscardDraft }: {
+  EmailComposer: ({ onSend, onDiscardDraft, replyTo }: {
+    replyTo?: { accountId?: string };
     onSend?: (data: unknown) => Promise<unknown>;
     onDiscardDraft?: (id: string, draft?: { accountId?: string; localAccountId?: string }) => void;
   }) => (
-    <div>
+    <div ref={() => { composer.receivedLogin = replyTo?.accountId; }}>
       <button onClick={() => { void onSend?.({ to: ['c@example.org'], cc: [], bcc: [], subject: 'Re: GRP one', body: 'Hi' }); }}>
         stub send
       </button>
@@ -146,6 +148,20 @@ describe('a reply to a message of the group\'s Inbox', () => {
 
     await waitFor(() => expect(batchUpdateKeywords).toHaveBeenCalled());
     expect(batchUpdateKeywords).toHaveBeenCalledWith(['eaaaaab'], { 'keywords/$answered': true, 'keywords/$seen': true }, 'ce');
+  });
+});
+
+describe('a reply while the inbox of another login is opened', () => {
+  // The question before sending names this login (composer-sending-account.test.tsx).
+  it('still says that the message came to the login it was opened in', async () => {
+    const own = { ...groupMessage, sourceClientAccountId: undefined, sourceAccountId: undefined, mailboxIds: { a: true } } as Email;
+    useEmailStore.setState({ selectedMailbox: 'a', selectedKeyword: null, emails: [own], selectedEmail: own } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub reply', {}, { timeout: 5000 }));
+    await screen.findByText('stub send', {}, { timeout: 5000 });
+    act(() => { useEmailStore.setState({ viewingAccountId: 'login-b', accountMailboxes: { 'login-b': [mailbox('a', 'inbox', 'cg')] }, emails: [], selectedEmail: null } as never); });
+    expect(screen.getByText('stub send')).toBeInTheDocument();
+    expect(composer.receivedLogin).toBe('login-a');
   });
 });
 
