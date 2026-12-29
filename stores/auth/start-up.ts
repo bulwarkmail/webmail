@@ -266,7 +266,7 @@ async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry,
   const identitiesLoaded = real.getIdentities()
     .then((raw) => {
       if (get().client !== real) return;
-      const { identities, primaryIdentity } = loadIdentities(raw, entry.username);
+      const { identities, primaryIdentity } = loadIdentities(raw, entry.username, entry.id);
       set({ identities, primaryIdentity });
       applyPreferredIdentity(set, entry.id);
     })
@@ -313,7 +313,7 @@ function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, 
       // Another account, or the real client in place of the local copy, took
       // over meanwhile, and asks for itself.
       if (get().client !== client) return;
-      const { identities, primaryIdentity } = loadIdentities(raw, account.username);
+      const { identities, primaryIdentity } = loadIdentities(raw, account.username, account.id);
       set({ identities, primaryIdentity });
     })
     .catch((err) => debug.error('Failed to load identities during restore:', err));
@@ -378,7 +378,7 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
     if (acc) {
       clearStoresOfOtherAccount(get, id);
       accountStore.setActiveAccount(id);
-      const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), acc.username);
+      const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), acc.username, id);
       initializeFeatureStores(client);
 
       set({ ...signedInState(acc, client), identities, primaryIdentity });

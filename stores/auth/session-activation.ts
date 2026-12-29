@@ -310,7 +310,7 @@ export async function activateSession(
   const [identities, contextStored] = await Promise.all([
     session.identities instanceof Promise
       ? session.identities.then((raw) => orderIdentities(raw, username, accountId))
-      : session.identities,
+      : orderIdentities(session.identities.identities, username, accountId),
     // The routes that issue tokens cleared the slot themselves, but for the
     // remembered session of an earlier sign-in.
     syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, authMode === 'oauth'

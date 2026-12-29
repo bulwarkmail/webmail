@@ -14,6 +14,9 @@ import { JMAPClient } from '@/lib/jmap/client';
 import * as browserNavigation from '@/lib/browser-navigation';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
+import { useIdentityStore } from '../identity-store';
+import { useSettingsStore } from '../settings-store';
+import { generateAccountId } from '@/lib/account-utils';
 import {
   cancelLiteLogin,
   LITE_LOGIN_TIMEOUT_MS,
@@ -532,6 +535,37 @@ describe('auth-store in the static Lite build', () => {
     expect(calls).toEqual([]);
     expect(readLiteRefreshToken(0)).toBeNull();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('keeps the chosen default sender identity after signing out and back in to the same account (#2691)', async () => {
+    const identities = [
+      { id: 'id-1', name: 'Alice', email: 'alice@example.com', mayDelete: false },
+      { id: 'id-2', name: 'Alice Sales', email: 'alice@example.com', mayDelete: true, textSignature: 'Sales' },
+      { id: 'id-3', name: 'Alice Support', email: 'alice@example.com', mayDelete: true, textSignature: 'Support' },
+    ];
+    vi.spyOn(JMAPClient.prototype, 'getIdentities').mockResolvedValue(identities as never);
+    const accountId = generateAccountId('alice@example.com', SERVER);
+    useSettingsStore.setState({ preferredIdentityIds: { [accountId]: 'id-3' } });
+    stalwartFetch();
+
+    expect(await useAuthStore.getState().login(SERVER, 'alice@example.com', 'pw', undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-3'));
+    expect(useAuthStore.getState().identities.map((identity) => identity.id)).toEqual(['id-3', 'id-1', 'id-2']);
+    expect(useIdentityStore.getState().preferredPrimaryId).toBe('id-3');
+
+    await useAuthStore.getState().logout();
+    // A fresh page after sign-out: identity-storage is gone, settings-storage stays.
+    expect(localStorage.getItem('identity-storage')).toBeNull();
+    useIdentityStore.setState({ identities: [], preferredPrimaryId: null, preferredPrimaryAccountId: null });
+    localStorage.removeItem('identity-storage');
+    expect(useSettingsStore.getState().preferredIdentityIds).toEqual({ [accountId]: 'id-3' });
+
+    stalwartFetch();
+    expect(await useAuthStore.getState().login(SERVER, 'alice@example.com', 'pw', undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-3'));
+    expect(useAuthStore.getState().identities.map((identity) => identity.id)).toEqual(['id-3', 'id-1', 'id-2']);
+    expect(useIdentityStore.getState().preferredPrimaryId).toBe('id-3');
+    expect(useIdentityStore.getState().preferredPrimaryAccountId).toBe(accountId);
   });
 
   it('logout revokes the refresh token where the mail server advertises revocation', async () => {

@@ -76,6 +76,8 @@ export interface OrderedIdentities {
   primaryIdentity: Identity | null;
   /** The browser-local default sender belongs to another account and goes. */
   dropLocalPreferred: boolean;
+  /** The per-account default from the settings store that was put first. */
+  storedPreferred?: { identityId: string; accountId: string };
 }
 
 /**
@@ -84,40 +86,53 @@ export interface OrderedIdentities {
  * out its name from them before that account's state is set aside.
  */
 export function orderIdentities(rawIdentities: Identity[], username: string, accountId?: string): OrderedIdentities {
-  // The synced per-account default sender identity (#507) is keyed by
-  // AccountEntry.id and re-applied by applyPreferredIdentity() once
-  // loadFromServer resolves (the accountId isn't known here). At load time we
-  // only honour the browser-local fallback (identity-storage) so the ordering
-  // is stable before - or entirely without - settings sync. It is honoured
-  // only for the account it was chosen for, and dropped for any other.
+  // The chosen default sender identity is kept per account in the settings
+  // store (`preferredIdentityIds`, keyed by AccountEntry.id). That store is
+  // device preferences and stays in this browser across a sign-out, also in
+  // Lite and with settings sync off, unlike the identity store's local
+  // fallback which goes with identity-storage (#507, #2691). The fallback
+  // still covers a value kept from before #507 (until it is migrated) and the
+  // few loads where the account is not known yet.
   const login = username.trim().toLowerCase();
-  let preferredPrimaryId = useIdentityStore.getState().preferredPrimaryId;
-  const dropLocalPreferred = !!preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.id === accountId || a.username.trim().toLowerCase() === login);
-  if (dropLocalPreferred) preferredPrimaryId = null;
+  const storedPreferred = accountId ? useSettingsStore.getState().preferredIdentityIds[accountId] ?? null : null;
+  let preferredPrimaryId = storedPreferred;
+  let dropLocalPreferred = false;
+  if (!preferredPrimaryId) {
+    preferredPrimaryId = useIdentityStore.getState().preferredPrimaryId;
+    dropLocalPreferred = !!preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.id === accountId || a.username.trim().toLowerCase() === login);
+    if (dropLocalPreferred) preferredPrimaryId = null;
+  }
 
   const identities = sortIdentities(rawIdentities, username);
 
-  // If a local preferred primary is set, move it to the front.
+  // If a preferred primary is set, move it to the front.
+  let storedApplied: OrderedIdentities['storedPreferred'];
   if (preferredPrimaryId) {
     const idx = identities.findIndex((id) => id.id === preferredPrimaryId);
     if (idx > 0) {
       const [preferred] = identities.splice(idx, 1);
       identities.unshift(preferred);
     }
+    if (idx >= 0 && storedPreferred && accountId) {
+      storedApplied = { identityId: storedPreferred, accountId };
+    }
   }
 
-  return { identities, primaryIdentity: identities[0] ?? null, dropLocalPreferred };
+  return { identities, primaryIdentity: identities[0] ?? null, dropLocalPreferred, ...(storedApplied ? { storedPreferred: storedApplied } : {}) };
 }
 
 /** Put ordered identities into the identity store, the composer's source. */
-export function storeIdentities({ identities, primaryIdentity, dropLocalPreferred }: OrderedIdentities): { identities: Identity[]; primaryIdentity: Identity | null } {
+export function storeIdentities({ identities, primaryIdentity, dropLocalPreferred, storedPreferred }: OrderedIdentities): { identities: Identity[]; primaryIdentity: Identity | null } {
   if (dropLocalPreferred) useIdentityStore.getState().setPreferredPrimary(null);
+  // Make the stored per-account default this account's browser-local one too,
+  // for the plugin API and loads that only know the login.
+  if (storedPreferred) useIdentityStore.getState().setPreferredPrimary(storedPreferred.identityId, storedPreferred.accountId);
   useIdentityStore.getState().setIdentities(identities);
   return { identities, primaryIdentity };
 }
 
-export function loadIdentities(rawIdentities: Identity[], username: string): { identities: Identity[]; primaryIdentity: Identity | null } {
-  return storeIdentities(orderIdentities(rawIdentities, username));
+export function loadIdentities(rawIdentities: Identity[], username: string, accountId?: string): { identities: Identity[]; primaryIdentity: Identity | null } {
+  return storeIdentities(orderIdentities(rawIdentities, username, accountId));
 }
 
 /** The auth store's copy of the identities, read from the identity store that owns them. */
@@ -141,10 +156,18 @@ export function resumeSettingsSync(
   // By the time an answer is here another account may be on screen, whose own
   // resume loads and syncs its settings.
   const isActive = () => useAccountStore.getState().activeAccountId === account.id;
+  // The per-account default sender identity (#507) is applied once the
+  // identities are in: after the server copy loads with sync on, or straight
+  // from this browser's settings store when sync is off (Lite included, #2691).
+  const applyStored = () => {
+    if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(set, account.id));
+    else applyPreferredIdentity(set, account.id);
+  };
   return fetchConfig().then(config => {
     if (!isActive()) return false;
     if (!config.settingsSyncEnabled) {
       useSettingsStore.getState().settleWithoutServerLoad?.(account.id, 'none');
+      applyStored();
       return false;
     }
     const load = useSettingsStore.getState().loadFromServer(account.username, account.serverUrl);
@@ -152,8 +175,7 @@ export function resumeSettingsSync(
     return load.finally(() => {
       if (turn !== settingsLoadTurn() || !isActive()) return;
       useSettingsStore.getState().enableSync(account.username, account.serverUrl);
-      if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(set, account.id));
-      else applyPreferredIdentity(set, account.id);
+      applyStored();
     });
   }).catch(() => {
     if (isActive()) useSettingsStore.getState().settleWithoutServerLoad?.(account.id, 'failed');
@@ -248,7 +270,7 @@ export function identityActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'sy
         // Another account became active while the list loaded: these
         // addresses are not its own.
         if (get().client !== client) throw new Error('the account changed while the addresses loaded');
-        const { identities, primaryIdentity } = loadIdentities(rawIdentities, username);
+        const { identities, primaryIdentity } = loadIdentities(rawIdentities, username, get().activeAccountId ?? undefined);
         set({ identities, primaryIdentity });
       } catch (error) {
         // The background sync keeps quiet; a caller waiting for the list hears why it failed.
