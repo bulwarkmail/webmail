@@ -26,11 +26,11 @@
  *   (a label now required, a send check now required) is held for the user.
  */
 
+import type { DraftVersion } from '@/lib/draft-version';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { JMAPClient } from '@/lib/jmap/client';
 import { isNetworkFailure } from '@/lib/jmap/offline-hooks';
 import type { SendEmailResult } from '@/lib/jmap/types';
-import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { useAuthStore } from '@/stores/auth-store';
 import type { DraftElsewhere } from '@/lib/store/drafts/calls';
 import { getStore } from '@/lib/store/client/api';
@@ -283,19 +283,11 @@ async function lookUp(client: JMAPClient, entry: OutboxEntry): Promise<RetryDeci
 
 /** The draft the send was meant to replace: the lost response left it behind. Best effort. */
 async function dropOldDraft(client: JMAPClient, entry: OutboxEntry): Promise<void> {
-  if (entry.item.kind !== 'email' || typeof entry.item.args[7] !== 'string') return;
-  const options = entry.item.args[15] as { draftAccountId?: string } | undefined;
-  const jmap = options?.draftAccountId || client.getAccountId();
-  try {
-    if (isStandInId(entry.item.args[7])) {
-      // Never reached the server: it only has to stop going there.
-      await getStore().area(entry.account, 'drafts.discard', { jmap, id: entry.item.args[7] });
-      return;
-    }
-    await client.requestNetworkOnly([['Email/set', { accountId: jmap, destroy: [entry.item.args[7]] }, '0']]);
-  } catch {
-    // An orphan in Drafts, nothing worse.
-  }
+  if (entry.item.kind !== 'email') return;
+  const version = (entry.item.args[15] as { draftVersion?: DraftVersion } | undefined)?.draftVersion;
+  // Queued before a send carried it: nothing says what the id names. It stays,
+  // an orphan in Drafts and nothing worse, as when it can't be removed.
+  if (version) await client.removeDraftVersion(version);
 }
 
 /** Uncertain messages, looked up now that the server answers. False when the run stopped on an outage. */

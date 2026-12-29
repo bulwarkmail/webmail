@@ -16,6 +16,11 @@ export function isStandInId(id: string): boolean {
   return id.startsWith(STAND_IN_PREFIX);
 }
 
+/** A message's blob id, when it has one: a draft made on this device answers with its stand-in id, which it doesn't keep. */
+export function blobIdOf({ blobId }: { blobId?: string }): string | undefined {
+  return blobId && !isStandInId(blobId) ? blobId : undefined;
+}
+
 export function newStandInId(): string {
   return `${STAND_IN_PREFIX}${crypto.randomUUID()}`;
 }

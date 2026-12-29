@@ -122,7 +122,7 @@ beforeEach(() => {
     getThread: vi.fn(async (threadId: string) => ({ id: threadId, emailIds: ['m0', 'm1'] })),
     getSomeEmails: vi.fn(async (ids: string[]) => thread.filter((e) => ids.includes(e.id))),
     getEmail: vi.fn(async (id: string) => ({ ...(id === 'sent-1' ? { ...row('sent-1', 40), mailboxIds: { drafts: true }, keywords: { $draft: true } } : thread.find((e) => e.id === id)!), bodyValues: {} })),
-    deleteEmail: vi.fn().mockResolvedValue(undefined),
+    removeDraftVersion: vi.fn().mockResolvedValue(true),
     markAsRead: vi.fn().mockResolvedValue(undefined),
   };
   useAuthStore.setState({
@@ -149,7 +149,7 @@ beforeEach(() => {
   markEmailKeyword = vi.fn().mockResolvedValue(undefined);
   cancelUndoSend = vi.fn(async () => {
     useEmailStore.setState({ pendingUndoSend: null } as never);
-    return { ...row('sent-1', 40), id: 'sent-1', mailboxIds: { drafts: true }, keywords: { $draft: true } };
+    return { ...row('sent-1', 40), id: 'sent-1', blobId: 'blob-1', mailboxIds: { drafts: true }, keywords: { $draft: true } };
   });
   const emails = [row('m1', 30)];
   useEmailStore.setState({
@@ -192,7 +192,7 @@ describe('a quick reply in its Undo window', () => {
     await waitFor(() => expect(cancelUndoSend).toHaveBeenCalled());
     await waitFor(() => expect(reader).toHaveTextContent(/^m0,m1$/));
     await waitFor(() => expect(useQuickReplyRestoreStore.getState().pending).toEqual({ emailId: 'm1', text: 'Thanks, see you there' }));
-    expect(client.deleteEmail).toHaveBeenCalledWith('sent-1', undefined);
+    expect(client.removeDraftVersion).toHaveBeenCalledWith(expect.objectContaining({ localAccountId: 'login-a', accountId: 'acc', id: 'sent-1' }));
     expect(markEmailKeyword).not.toHaveBeenCalled();
   });
 
@@ -205,7 +205,7 @@ describe('a quick reply in its Undo window', () => {
       expect(toast).toBeTruthy();
       return toast!;
     });
-    const clientB = { ...client, deleteEmail: vi.fn() };
+    const clientB = { ...client, removeDraftVersion: vi.fn() };
     act(() => useAuthStore.setState({
       client: clientB as never, activeAccountId: 'login-b',
       getClientForAccount: (id: string) => (id === 'login-a' ? client : clientB) as never,
@@ -215,8 +215,8 @@ describe('a quick reply in its Undo window', () => {
     // The draft opens in the composer, and nothing is deleted.
     expect(await screen.findByTestId('composer')).toBeInTheDocument();
     expect(useQuickReplyRestoreStore.getState().pending).toBeNull();
-    expect(client.deleteEmail).not.toHaveBeenCalled();
-    expect(clientB.deleteEmail).not.toHaveBeenCalled();
+    expect(client.removeDraftVersion).not.toHaveBeenCalled();
+    expect(clientB.removeDraftVersion).not.toHaveBeenCalled();
   });
 
   it('brings an undone reply back into the dock, as it was', async () => {

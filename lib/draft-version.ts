@@ -1,5 +1,5 @@
-import { blobIdOf, type DraftSource } from '@/lib/draft-source';
-import { isStandInId } from '@/lib/jmap/stand-in-ids';
+import type { DraftSource } from '@/lib/draft-source';
+import { blobIdOf, isStandInId } from '@/lib/jmap/stand-in-ids';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast } from '@/stores/toast-store';
 
@@ -38,11 +38,18 @@ export async function removeDraftVersion(version: DraftVersion | undefined): Pro
   return client ? client.removeDraftVersion(version) : false;
 }
 
+type Say = (key: 'email_composer.discard_signed_out' | 'email_composer.draft_saved' | 'notifications.error_deleting') => string;
+
+/** Discard didn't remove the draft. */
+export function sayDraftStays(t: Say): void {
+  toast.error(t('notifications.error_deleting'), { message: t('email_composer.draft_saved') });
+}
+
 /** Discard, as every host of the composer does it. A draft that stays is said to. */
-export async function discardDraftVersion(version: DraftVersion | undefined, t: (key: 'email_composer.discard_signed_out' | 'email_composer.draft_saved' | 'notifications.error_deleting') => string): Promise<void> {
+export async function discardDraftVersion(version: DraftVersion | undefined, t: Say): Promise<void> {
   if (version && !useAuthStore.getState().getClientForAccount(version.localAccountId)) {
     toast.error(t('email_composer.discard_signed_out'));
   } else if (!(await removeDraftVersion(version))) {
-    toast.error(t('notifications.error_deleting'), { message: t('email_composer.draft_saved') });
+    sayDraftStays(t);
   }
 }

@@ -11,6 +11,7 @@
  * see drafts anyway.
  */
 
+import type { DraftVersion } from '@/lib/draft-version';
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { MessagePriority } from '@/lib/message-priority';
@@ -91,11 +92,18 @@ export interface RescuedDraft {
   htmlBody?: string;
   inReplyTo?: string[];
   references?: string[];
-  options?: { priority?: MessagePriority; previousDraftAccountId?: string; classification?: string | null };
+  options?: { priority?: MessagePriority; previousDraftAccountId?: string; previousDraft?: DraftVersion; classification?: string | null };
   /** The composer's state: where the text goes when the save fails. */
   state: ComposerDraftData;
-  /** For a reload of that window to ask which draft id came of it. */
+  /** For a reload of that window to ask which draft came of it. */
   rescueKey?: string;
+}
+
+/** The draft a rescue made: its id, the account it is in when not the login's own, and what a later save removes. */
+export interface SavedRescue {
+  draftId: string;
+  accountId?: string;
+  version?: DraftVersion;
 }
 
 export type PopoutMessage =
@@ -113,7 +121,7 @@ export type PopoutMessage =
   | { type: 'state-change' }
   | { type: 'draft-rescue'; draft: RescuedDraft }
   | { type: 'rescue-query'; rescueKey: string }
-  | { type: 'rescue-answer'; rescueKey: string; draftId: string | null }
+  | { type: 'rescue-answer'; rescueKey: string; saved: SavedRescue | null }
   | { type: 'composer-return'; returnId: string; accountId?: string; payload: ComposePopoutPayload }
   | { type: 'composer-return-ready'; returnId: string }
   | { type: 'composer-return-commit'; returnId: string }
@@ -132,6 +140,8 @@ export interface DraftKeptNotice {
   accountId?: string;
   /** The login it was saved through. */
   localAccountId?: string;
+  /** What Discard removes, when that is known. */
+  version?: DraftVersion;
   /** Thrown away with the bin: "Draft discarded" with Undo, deleted after. */
   discarded?: boolean;
   /**
@@ -276,20 +286,20 @@ export function announceDraftKept(notice: DraftKeptNotice): void {
 }
 
 /**
- * The draft id a closing window's text was saved under, for the same window
+ * The draft a closing window's text was saved as, for the same window
  * after a reload, whose own copy still names the version that replaced. Null
  * when no window saved anything for it.
  */
-export function askRescuedDraftId(rescueKey: string, timeoutMs = 1500): Promise<string | null> {
+export function askRescuedDraft(rescueKey: string, timeoutMs = 1500): Promise<SavedRescue | null> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const channel = openPopoutChannel((message) => {
-      if (message.type === 'rescue-answer' && message.rescueKey === rescueKey) finish(message.draftId);
+      if (message.type === 'rescue-answer' && message.rescueKey === rescueKey) finish(message.saved ?? null);
     });
-    const finish = (draftId: string | null) => {
+    const finish = (saved: SavedRescue | null) => {
       if (timer) clearTimeout(timer);
       channel?.close();
-      resolve(draftId);
+      resolve(saved);
     };
     if (!channel) {
       resolve(null);

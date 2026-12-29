@@ -504,6 +504,8 @@ export interface IJMAPClient {
   resolveSendAccountId?(fromEmail?: string): Promise<string>;
   /** The blob id of a draft saved through this client, for its DraftVersion. */
   draftBlobIdOf?(draftId: string, accountId?: string): string | undefined;
+  /** Whether the version's id still names that draft. No when that can't be told. */
+  isDraftVersion(version: DraftVersion): Promise<boolean>;
   /**
    * Destroys a draft version, only while it is that draft. True when it's gone, false when
    * it stays. `replacedBy`: the version saved on this device in its place. Never throws.

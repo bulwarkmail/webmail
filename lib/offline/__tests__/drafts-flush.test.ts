@@ -161,17 +161,50 @@ describe('flushQueue and drafts', () => {
 
   it('drops the draft of a send the lookup found went out', async () => {
     const id = await saveOffline('Went out');
-    const client = fakeClient();
+    const draftVersion = { localAccountId: 'acc', accountId: JMAP_ACCOUNT, id };
+    // What the client does for a draft that is on this device only.
+    const removeDraftVersion = vi.fn(async (version: typeof draftVersion) => {
+      await store.answer('acc', [['Email/set', { accountId: version.accountId, destroy: [version.id] }, 'd']]);
+      return true;
+    });
+    const client = fakeClient({ removeDraftVersion });
     server.addEmail({ id: 'in-sent', subject: 'Went out', mailboxIds: { sent: true }, messageId: ['fixed@example.org'], receivedAt: new Date().toISOString() });
     const entryId = await queueSend('acc', { subject: 'Went out', to: [] }, {
       kind: 'email',
-      args: [['b@example.org'], 'Went out', 'x', undefined, undefined, 'i', 'alice@example.org', id],
+      args: [['b@example.org'], 'Went out', 'x', undefined, undefined, 'i', 'alice@example.org', id, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { draftVersion }],
     }, undefined, 'fixed@example.org');
     await store.area('acc', 'outbox.claim', { id: entryId });
     await store.area('acc', 'outbox.update', { id: entryId, status: 'uncertain' });
+    // Past the time an answer may still come in.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10 * 60 * 1000);
     await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
+    clock.mockRestore();
+    expect(removeDraftVersion).toHaveBeenCalledWith(draftVersion);
     expect(await readLocalDrafts('acc')).toEqual([]);
     expect(server.drafts()).toEqual([]);
+  });
+
+  it.each([['by what it was', true], ['not when the queue names only its id', false]])('drops the draft on the server of a send the lookup found went out %s', async (_how, noted) => {
+    const removeDraftVersion = vi.fn(async () => true);
+    const client = fakeClient({ removeDraftVersion });
+    server.addEmail({ id: 'old-draft', subject: 'Went out', mailboxIds: { drafts: true }, keywords: { $draft: true }, receivedAt: new Date().toISOString() });
+    server.addEmail({ id: 'in-sent', subject: 'Went out', mailboxIds: { sent: true }, messageId: ['fixed@example.org'], receivedAt: new Date().toISOString() });
+    const draftVersion = { localAccountId: 'acc', accountId: JMAP_ACCOUNT, id: 'old-draft', blobId: 'blob' };
+    const entryId = await queueSend('acc', { subject: 'Went out', to: [] }, {
+      kind: 'email',
+      args: [['b@example.org'], 'Went out', 'x', undefined, undefined, 'i', 'alice@example.org', 'old-draft', undefined, undefined, undefined, undefined, undefined, undefined, undefined, { draftAccountId: JMAP_ACCOUNT, ...(noted ? { draftVersion } : {}) }],
+    }, undefined, 'fixed@example.org');
+    await store.area('acc', 'outbox.claim', { id: entryId });
+    await store.area('acc', 'outbox.update', { id: entryId, status: 'uncertain' });
+    // Past the time an answer may still come in.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10 * 60 * 1000);
+    await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
+    clock.mockRestore();
+    await refreshQueueState();
+    expect(useOfflineStore.getState().outbox).toEqual([]);
+    expect(removeDraftVersion.mock.calls).toEqual(noted ? [[draftVersion]] : []);
+    // The client looks first; nothing here destroys it past that.
+    expect(server.emails.has('old-draft')).toBe(true);
   });
 
   it('cleans held files nothing needs, only long after', async () => {

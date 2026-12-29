@@ -1163,6 +1163,10 @@ export class DemoJMAPClient implements IJMAPClient {
     return this.data.emails.find((email) => email.id === draftId)?.blobId;
   }
 
+  async isDraftVersion(): Promise<boolean> {
+    return true;
+  }
+
   async removeDraftVersion({ id }: DraftVersion): Promise<boolean> {
     await this.deleteEmail(id);
     return true;

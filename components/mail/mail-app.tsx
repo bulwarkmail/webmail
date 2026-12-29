@@ -74,7 +74,7 @@ import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { findDraftIdentityIdForLogin, isSameMessage, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
-import { discardDraftVersion, draftVersionOf } from "@/lib/draft-version";
+import { discardDraftVersion, draftVersionOf, removeDraftVersion } from "@/lib/draft-version";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { groupSearchScopeFolders, SEARCH_SCOPE_ALL_FOLDERS } from "@/lib/search-scope-folders";
 import { toast } from "@/stores/toast-store";
@@ -3708,13 +3708,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       toast.error(t('notifications.not_connected'));
       return;
     }
-    // The list has no body, Bcc or attachment parts.
-    let sent = email;
-    if (!sent.bodyValues) {
-      const full = await sentClient.getEmail(sent.id, accountId);
-      if (!full) return;
-      sent = { ...full, sourceClientAccountId: email.sourceClientAccountId, sourceAccountId: email.sourceAccountId };
+    // Read there every time, as a draft is: the list has no body, Bcc or attachment parts.
+    const full = await sentClient.getEmail(email.id, accountId);
+    if (!full || !isSameMessage(email, full)) {
+      toast.error(t('deep_link.message_not_found'));
+      return;
     }
+    const sent: Email = { ...full, sourceClientAccountId: email.sourceClientAccountId, sourceAccountId: email.sourceAccountId };
     const composerIdentities = multiAccountIdentities.enabled
       ? multiAccountIdentities.allIdentities
       : identities;
@@ -3891,11 +3891,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (origin.kind === 'quick-reply') {
       if (!(await reopen(origin.emailId))) return false;
       // Back in the quick reply box, so the draft the server made of it goes.
-      try {
-        await undoClient.deleteEmail(restored.id, pending.submissionAccountId);
-      } catch (error) {
-        debug.error('Undid a quick reply, but removing its draft failed:', error);
-      }
+      await removeDraftVersion(draftVersionOf(restored, { accountId: pending.submissionAccountId, localAccountId: undoLogin }));
       useQuickReplyRestoreStore.getState().restore(origin.emailId, origin.text);
       return true;
     }

@@ -20,7 +20,7 @@ import { debug } from "@/lib/debug";
 import { composerSendOptions } from "@/lib/outgoing/composer-send-options";
 import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
 import { cancelFailureToast } from "@/lib/send-failure-message";
-import { announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraftId, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
+import { announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraft, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
 import { acknowledgeComposeHandoff, forgetComposePayload, receiveComposeHandoff, rememberComposePayload, rememberedComposePayload, watchHandoffCancel } from "@/lib/popout/compose-handoff";
 import type { ComposePopoutPayload } from "@/lib/popout/compose-payload";
 import { returnComposerToMain, type ReturnResult } from "@/lib/popout/return-to-main";
@@ -649,10 +649,10 @@ export function PopoutComposeApp() {
       }
       // Reloaded: the text may have gone to a main window on the way out, under
       // a new id. Saving under the old one would leave two drafts.
-      const draftId = reloaded && received.initialData ? await askRescuedDraftId(handoffId, RESCUE_ANSWER_MS) : null;
+      const saved = reloaded && received.initialData ? await askRescuedDraft(handoffId, RESCUE_ANSWER_MS) : null;
       if (cancelled) return;
-      setPayload(draftId && received.initialData
-        ? { ...received, initialData: { ...received.initialData, draftId, draftAccountId: undefined, unsaved: false } }
+      setPayload(saved && received.initialData
+        ? { ...received, initialData: { ...received.initialData, draftId: saved.draftId, draftAccountId: saved.accountId, draftLocalAccountId: saved.version?.localAccountId, draftVersion: saved.version, unsaved: false } }
         : received);
     });
     // The opening window takes the draft back. Gone first, so that closing

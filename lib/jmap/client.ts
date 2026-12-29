@@ -9,7 +9,7 @@ import { downloadAllowed, saveBlobAs, type DownloadKind } from "@/lib/download-g
 import { ArchiveEmailsError } from "./archive-error";
 import { generateUUID } from '@/lib/utils';
 import { applyListPriority, LIST_PRIORITY_PROPERTIES } from '@/lib/message-priority';
-import { isStandInId, standInsIn, withRealIds, withStandInsBack } from './stand-in-ids';
+import { blobIdOf, isStandInId, standInsIn, withRealIds, withStandInsBack } from './stand-in-ids';
 import { isLocalBlobId } from '@/lib/store/outbox/items';
 import { UNDO_HOLD_MARGIN_SECONDS, undoDelaySeconds } from '@/lib/outgoing/undo-delay';
 import type { Attachment, Email, Mailbox, MailboxRights, StateChange, AccountStates, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarComponentType, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeFilter, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, PushSubscription, EmailPushConfig, DeliveryStatus, EmailSubmission, RejectedRecipient, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
@@ -5686,12 +5686,42 @@ export class JMAPClient implements IJMAPClient {
 
   /**
    * Destroys a draft version, only while it is that draft. True when it's gone,
-   * false when it stays: another message has its id, it's no draft any more, or
+   * false when it stays: its id names something else, it's no draft any more, or
    * that can't be told. `replacedBy`: the version saved on this device in its
    * place. Never throws.
    */
   async removeDraftVersion(version: DraftVersion, options?: { replacedBy?: string }): Promise<boolean> {
     return (await this.destroyDraftVersion(version, options)).gone;
+  }
+
+  /** Whether the version's id still names that draft. No when that can't be told. */
+  async isDraftVersion(version: DraftVersion): Promise<boolean> {
+    for (const route of [{ networkOnly: true }, { deviceOnly: true }]) {
+      try {
+        return await this.lookAtDraft(version, route) === 'it';
+      } catch (error) {
+        if (!isNetworkFailure(error)) break;
+      }
+    }
+    return false;
+  }
+
+  /** What the version's id names by now: that draft (`it`), something else, or nothing. */
+  private async lookAtDraft(version: DraftVersion, route: { networkOnly?: boolean; deviceOnly?: boolean }): Promise<'it' | 'other' | 'nothing'> {
+    const { accountId, id } = version;
+    const blobId = blobIdOf(version);
+    const standIn = isStandInId(id);
+    if (!accountId || !id || (!standIn && !blobId)) return 'other';
+    const answer = await this.request([["Email/get", { accountId, ids: [id], properties: ["id", "blobId", "keywords"] }, "0"]], undefined, route);
+    const [name, result] = answer.methodResponses?.[0] ?? [];
+    if (name !== "Email/get") return 'other';
+    const email = result?.list?.[0] as Pick<Email, "id" | "blobId" | "keywords"> | undefined;
+    if (!email) return 'nothing';
+    // Read back under its stand-in id, the draft is on this device only. One
+    // that has reached the server answers under its id there, and its blob id
+    // is a new one: it has to be a draft.
+    if (standIn && email.id === id) return 'it';
+    return (standIn || email.blobId === blobId) && email.keywords?.["$draft"] ? 'it' : 'other';
   }
 
   /**
@@ -5703,24 +5733,18 @@ export class JMAPClient implements IJMAPClient {
    * when the server gets it; `response` is its answer then.
    */
   private async destroyDraftVersion(
-    { accountId, id, blobId }: DraftVersion,
+    version: DraftVersion,
     { replacedBy, alongside = [] }: { replacedBy?: string; alongside?: JMAPMethodCall[] } = {},
   ): Promise<{ gone: boolean; failure?: string; response?: JMAPResponse }> {
+    const { accountId, id, blobId } = version;
     const key = JSON.stringify([accountId, id]);
-    // A stand-in is made up on this device, once: nothing else has it.
-    const standIn = isStandInId(id);
     const server = { networkOnly: true }, device = { deviceOnly: true };
-    const routes: Array<{ networkOnly?: boolean; deviceOnly?: boolean }> = replacedBy ? [device] : standIn ? [{}] : [server, device];
     let failure: string | undefined;
-    for (const route of routes) {
+    for (const route of replacedBy ? [device] : [server, device]) {
       try {
-        if (!standIn && !(route === server && blobId && this.savedDrafts.get(key) === blobId)) {
-          const answer = await this.request([["Email/get", { accountId, ids: [id], properties: ["id", "blobId", "keywords"] }, "0"]], undefined, route);
-          const [name, result] = answer.methodResponses?.[0] ?? [];
-          if (name !== "Email/get") return { gone: false };
-          const email = result?.list?.[0] as Pick<Email, "blobId" | "keywords"> | undefined;
-          if (!email) return { gone: route === server };
-          if (!blobId || email.blobId !== blobId || !email.keywords?.["$draft"]) return { gone: false };
+        if (!(route === server && blobId && this.savedDrafts.get(key) === blobId)) {
+          const found = await this.lookAtDraft(version, route);
+          if (found !== 'it') return { gone: found === 'nothing' && route === server };
         }
         const response = await this.request(
           [["Email/set", { accountId, destroy: [id], ...(replacedBy ? { replacedBy } : {}) }, "0"], ...(route === server ? alongside : [])],
@@ -5737,8 +5761,10 @@ export class JMAPClient implements IJMAPClient {
         };
       } catch (error) {
         failure = 'old draft cleanup failed';
+        // Without the server: this device is asked next.
+        if (route === server && isNetworkFailure(error)) continue;
         console.warn('Failed to destroy a draft version:', error);
-        if (!isNetworkFailure(error)) break;
+        break;
       }
     }
     return { gone: false, failure };

@@ -2,7 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-channel';
 import { setLockedHere } from '@/lib/app-lock/state';
-import { announceMovedToMainWindow, openPopoutChannel, requestWindowSession, watchMainWindow, askRescuedDraftId, type PopoutMessage, type PopoutMovedNotice, type RescuedDraft } from '@/lib/popout/channel';
+import { announceMovedToMainWindow, openPopoutChannel, requestWindowSession, watchMainWindow, askRescuedDraft, type PopoutMessage, type PopoutMovedNotice, type RescuedDraft } from '@/lib/popout/channel';
 import { clearUndoHistory, undoHistory, undoLatest } from '@/lib/undo-history';
 import { takeRescuedDraft } from '@/lib/popout/rescued-drafts';
 import { takeReturnedComposer } from '@/lib/popout/return-to-main';
@@ -18,14 +18,16 @@ import { PopoutHost } from '../popout-host';
 
 const DRAFT: RescuedDraft = {
   localAccountId: 'alice',
-  to: ['a@example.test'], subject: 'Closing', body: 'text', cc: [], bcc: [], draftId: 'old', attachments: [],
+  to: ['a@example.test'], subject: 'Closing', body: 'text', cc: [], bcc: [], draftId: 'old', attachments: [], options: { previousDraft: { localAccountId: 'alice', accountId: 'acc', id: 'old', blobId: 'blob of old' } },
   state: { subject: 'Closing' } as never,
 };
 
 const original = { auth: useAuthStore.getState(), email: useEmailStore.getState(), accounts: useAccountStore.getState() };
 let heard: PopoutMessage[];
 let popout: NonNullable<ReturnType<typeof openPopoutChannel>>;
-let client: { createDraft: ReturnType<typeof vi.fn>; deleteEmail: ReturnType<typeof vi.fn>; moveEmail: ReturnType<typeof vi.fn>; getAuthHeader: () => string; isOfflineOnly: () => boolean };
+/** A draft as its window noted it. */
+const version = (id: string) => ({ localAccountId: 'alice', accountId: 'acc', id, blobId: `blob of ${id}` });
+let client: { createDraft: ReturnType<typeof vi.fn>; removeDraftVersion: ReturnType<typeof vi.fn>; isDraftVersion: ReturnType<typeof vi.fn>; moveEmail: ReturnType<typeof vi.fn>; getAuthHeader: () => string; isOfflineOnly: () => boolean };
 let lockRequests: string[];
 
 // Rounds, not one long wait: a message and its answer are two hops, and a busy
@@ -65,7 +67,7 @@ beforeEach(() => {
   heard = [];
   popout = openPopoutChannel((message) => heard.push(message))!;
   client = {
-    createDraft: vi.fn(async () => 'new'), deleteEmail: vi.fn(async () => {}), getAuthHeader: () => 'Bearer main', isOfflineOnly: () => false,
+    createDraft: vi.fn(async () => 'new'), removeDraftVersion: vi.fn(async () => true), isDraftVersion: vi.fn(async () => true), draftBlobIdOf: (id: string) => `blob of ${id}`, getAuthHeader: () => 'Bearer main', isOfflineOnly: () => false,
     moveEmail: vi.fn(async () => {}), getAccountId: () => 'acc',
     getAllMailboxes: vi.fn(async () => [{ id: 'trash-box', role: 'trash' }, { id: 'drafts-box', role: 'drafts' }]),
   } as never;
@@ -258,6 +260,7 @@ describe('PopoutHost', () => {
     expect(client.createDraft).toHaveBeenCalledTimes(1);
     expect(client.createDraft.mock.calls[0].slice(0, 2)).toEqual([['a@example.test'], 'Closing']);
     expect(client.createDraft.mock.calls[0][7]).toBe('old');
+    expect(client.createDraft.mock.calls[0][13].previousDraft).toEqual(version('old'));
   });
 
   it('saves it once with two main windows open', async () => {
@@ -289,13 +292,13 @@ describe('PopoutHost', () => {
     expect(takeRescuedDraft()).toMatchObject({ subject: 'Closing' });
   });
 
-  it('tells a reloaded pop-out which id its text was saved under', async () => {
+  it('tells a reloaded pop-out which draft its text was saved as', async () => {
     render(<PopoutHost />);
     await settle();
     popout.post({ type: 'draft-rescue', draft: { ...DRAFT, rescueKey: 'k1' } });
     await settle();
-    await expect(askRescuedDraftId('k1', 1000)).resolves.toBe('new');
-    await expect(askRescuedDraftId('nobody', 50)).resolves.toBeNull();
+    await expect(askRescuedDraft('k1', 1000)).resolves.toMatchObject({ draftId: 'new', version: version('new') });
+    await expect(askRescuedDraft('nobody', 50)).resolves.toBeNull();
   });
 
   it('takes over the send\'s outcome once, and offers Undo here', async () => {
@@ -363,16 +366,16 @@ describe('PopoutHost', () => {
   it('says a pop-out discarded its draft, with Undo', async () => {
     render(<PopoutHost />);
     await settle();
-    popout.post({ type: 'draft-kept', requestId: 'k2', notice: { draftId: 'd1', localAccountId: 'alice', discarded: true } });
+    popout.post({ type: 'draft-kept', requestId: 'k2', notice: { draftId: 'd1', localAccountId: 'alice', version: version('d1'), discarded: true } });
     await settle();
     const toasts = useToastStore.getState().toasts;
     expect(toasts).toHaveLength(1);
     expect(toasts[0].title).toBe('compose_ux.draft_discarded');
     expect(toasts[0].action?.label).toBe('compose_ux.undo');
     // Leaving the page ends the Undo: the draft is deleted then, not left behind.
-    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(client.removeDraftVersion).not.toHaveBeenCalled();
     await act(async () => { window.dispatchEvent(new Event('pagehide')); });
-    expect(client.deleteEmail).toHaveBeenCalledWith('d1', undefined);
+    expect(client.removeDraftVersion).toHaveBeenCalledWith(version('d1'));
   });
 
   // desktop-p3-1: quick compose is used with this window in the tray, where its toast goes unseen.
@@ -398,10 +401,10 @@ describe('PopoutHost', () => {
     it('moves the draft to Trash now and asks the OS for "Draft discarded" with Undo; the toast here has none', async () => {
       render(<PopoutHost />);
       await settle();
-      popout.post({ type: 'draft-kept', requestId: 'k3', notice: { draftId: 'd1', localAccountId: 'alice', discarded: true, restore: RESTORE } });
+      popout.post({ type: 'draft-kept', requestId: 'k3', notice: { draftId: 'd1', localAccountId: 'alice', version: version('d1'), discarded: true, restore: RESTORE } });
       await settle();
-      expect(client.moveEmail).toHaveBeenCalledWith('d1', 'trash-box', undefined);
-      expect(client.deleteEmail).not.toHaveBeenCalled();
+      expect(client.moveEmail).toHaveBeenCalledWith('d1', 'trash-box', 'acc');
+      expect(client.removeDraftVersion).not.toHaveBeenCalled();
       expect(notify).toHaveBeenCalledTimes(1);
       const request = notify.mock.calls[0][0] as { title: string; body: string; kind: string; actions: { id: string; label: string }[]; context: string };
       expect(request).toEqual(expect.objectContaining({ title: 'compose_ux.draft_discarded', body: 'Budget', kind: 'undo' }));
@@ -419,7 +422,7 @@ describe('PopoutHost', () => {
       await settle();
       popout.post({ type: 'draft-kept', requestId: 'k4', notice: { localAccountId: 'alice', discarded: true, restore: { ...RESTORE, initialData: { ...RESTORE.initialData, draftId: null } } } });
       await settle();
-      expect(client.deleteEmail).not.toHaveBeenCalled();
+      expect(client.removeDraftVersion).not.toHaveBeenCalled();
       expect(notify).toHaveBeenCalledTimes(1);
       const token = JSON.parse((notify.mock.calls[0][0] as { context: string }).context).discardedDraft as string;
 
@@ -445,11 +448,11 @@ describe('PopoutHost', () => {
       const { reopenDiscarded } = await import('@/lib/popout/discarded-undo');
       render(<PopoutHost />);
       await settle();
-      popout.post({ type: 'draft-kept', requestId: 'k6', notice: { draftId: 'd1', localAccountId: 'alice', discarded: true, restore: RESTORE } });
+      popout.post({ type: 'draft-kept', requestId: 'k6', notice: { draftId: 'd1', localAccountId: 'alice', version: version('d1'), discarded: true, restore: RESTORE } });
       await settle();
       const token = JSON.parse((notify.mock.calls[0][0] as { context: string }).context).discardedDraft as string;
       await act(async () => { expect(await reopenDiscarded(token)).toBe(true); });
-      expect(client.moveEmail).toHaveBeenLastCalledWith('d1', 'drafts-box', undefined);
+      expect(client.moveEmail).toHaveBeenLastCalledWith('d1', 'drafts-box', 'acc');
       const handoffId = new URL(opened[0].url, 'https://x.test').searchParams.get('handoff')!;
       const got: PopoutMessage[] = [];
       const window2 = openPopoutChannel((message) => got.push(message))!;
@@ -457,7 +460,7 @@ describe('PopoutHost', () => {
       await settle();
       const answer = got.find((message) => message.type === 'handoff-answer') as Extract<PopoutMessage, { type: 'handoff-answer' }>;
       expect(answer.payload?.initialData).toEqual(expect.objectContaining({ subject: 'Budget', draftId: 'd1', unsaved: true, attachments: [{ blobId: 'b1', name: 'q3.pdf', size: 10 }] }));
-      expect(client.deleteEmail).not.toHaveBeenCalled();
+      expect(client.removeDraftVersion).not.toHaveBeenCalled();
       // On screen: the opening side lets go, as with a real window.
       window2.post({ type: 'handoff-rendered', handoffId });
       await settle();
@@ -467,17 +470,32 @@ describe('PopoutHost', () => {
     it('destroys the draft in Trash when the page goes before an Undo', async () => {
       render(<PopoutHost />);
       await settle();
-      popout.post({ type: 'draft-kept', requestId: 'k7', notice: { draftId: 'd7', localAccountId: 'alice', discarded: true, restore: RESTORE } });
+      popout.post({ type: 'draft-kept', requestId: 'k7', notice: { draftId: 'd7', localAccountId: 'alice', version: version('d7'), discarded: true, restore: RESTORE } });
       await settle();
       await act(async () => { window.dispatchEvent(new Event('pagehide')); });
-      expect(client.deleteEmail).toHaveBeenCalledWith('d7', undefined);
+      expect(client.removeDraftVersion).toHaveBeenCalledWith(version('d7'));
+    });
+
+    it.each([
+      ['its id names something else by now', () => client.isDraftVersion.mockResolvedValue(false)],
+      ['it cannot be moved', () => client.moveEmail.mockRejectedValue(new Error('refused'))],
+    ])('leaves the draft where it is, and says so, when %s', async (_why, prepare) => {
+      prepare();
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      render(<PopoutHost />);
+      await settle();
+      popout.post({ type: 'draft-kept', requestId: 'k8', notice: { draftId: 'd1', localAccountId: 'alice', version: version('d1'), discarded: true, restore: RESTORE } });
+      await settle();
+      expect(useToastStore.getState().toasts.map((toast) => toast.title)).toContain('notifications.error_deleting');
+      await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+      expect(client.removeDraftVersion).not.toHaveBeenCalled();
     });
 
     it('offers Undo here when the OS did not show it', async () => {
       notify.mockResolvedValue({ shown: false, reason: 'failed', playSound: false });
       render(<PopoutHost />);
       await settle();
-      popout.post({ type: 'draft-kept', requestId: 'k5', notice: { draftId: 'd1', localAccountId: 'alice', discarded: true, restore: RESTORE } });
+      popout.post({ type: 'draft-kept', requestId: 'k5', notice: { draftId: 'd1', localAccountId: 'alice', version: version('d1'), discarded: true, restore: RESTORE } });
       await settle();
       const toasts = useToastStore.getState().toasts;
       expect(toasts).toHaveLength(1);

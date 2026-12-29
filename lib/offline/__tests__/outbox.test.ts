@@ -32,6 +32,7 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
     sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),
     uploadBlob: vi.fn(async (file: File) => ({ blobId: `server-${file.name}`, size: file.size, type: file.type })),
     requestNetworkOnly: vi.fn((calls: never) => server.request(calls)),
+    removeDraftVersion: vi.fn(async () => true),
     resolveSendAccountId: vi.fn(async () => 'acc1'),
     submissionAccountFor: () => 'acc1',
     pruneEmailSubmissions: vi.fn(async () => {}),
@@ -294,12 +295,13 @@ describe('the app locking during a flush', () => {
 });
 
 describe('a send whose response got lost', () => {
+  const DRAFT = { localAccountId: 'acc', accountId: 'jmap', id: 'draft-1', blobId: 'blob-of-draft-1' };
   async function uncertainSend(client: ReturnType<typeof fakeClient>) {
     useAuthStore.setState({ client: client as never, activeAccountId: 'acc' });
     writeEnabled(['acc']);
     stop = startOfflineMode();
     setOnline(false);
-    await sendArgs(client, { outbox: true });
+    await sendArgs(client, { outbox: true, draftVersion: DRAFT });
     setOnline(true);
     const entry = (await readQueue('acc')).outbox[0];
     await store.area('acc', 'outbox.claim', { id: entry.id });
@@ -342,12 +344,11 @@ describe('a send whose response got lost', () => {
     const client = fakeClient();
     const entry = await uncertainSend(client);
     copy(entry.messageId, { mailboxIds: { sent: true }, keywords: {} });
-    server.addEmail({ id: 'draft-1', mailboxIds: { drafts: true }, keywords: { $draft: true } });
     const notify = vi.fn();
     await flush(client, notify);
     expect(client.sendEmail).not.toHaveBeenCalled();
     expect((await readQueue('acc')).outbox).toEqual([]);
-    expect(server.emails.has('draft-1')).toBe(false);
+    expect(client.removeDraftVersion).toHaveBeenCalledWith(DRAFT);
     expect(notify).toHaveBeenCalledWith({ kind: 'sent', subject: 'Quarterly numbers' });
   });
 

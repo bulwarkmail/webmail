@@ -3530,7 +3530,7 @@ export function EmailComposer({
     const { uploadedAttachments, draftHtmlBody, draftTextBody } = draftContent();
     const { fromEmail, fromName } = draftSender();
     const login = loginFor(currentIdentityParts.localAccountId);
-    const previousLogin = draftLocalAccountIdRef.current;
+    const previousLogin = draftVersionRef.current?.localAccountId ?? draftLocalAccountIdRef.current;
     // A version saved through another login can't be replaced from this one.
     const replaces = !previousLogin || previousLogin === login;
     return {
@@ -3551,6 +3551,7 @@ export function EmailComposer({
       options: {
         priority,
         previousDraftAccountId: replaces ? draftAccountIdRef.current : undefined,
+        previousDraft: draftVersionRef.current?.localAccountId === login ? draftVersionRef.current : undefined,
         classification: classificationRef.current.draftChoice,
       },
       state: snapshotStateRef.current(),
@@ -3642,7 +3643,7 @@ export function EmailComposer({
       // switched to another account's identity since. The saving login would
       // destroy whatever has its id on its own server, so that version goes
       // through its own login, once the new one exists.
-      const replacedElsewhere = !!savedDraft.draftId && !!previousDraftLogin && previousDraftLogin !== savingLogin;
+      const replacedElsewhere = !!previousDraftId && !!previousDraftLogin && previousDraftLogin !== savingLogin;
 
       // Use the JMAP client and raw identity id for the *owning* account
       // - falls back to active client for single-account / same-account
@@ -3699,7 +3700,9 @@ export function EmailComposer({
       if (replacedElsewhere) {
         if (isStandInId(savedDraftId) && savingLogin) {
           // The new version is only on this device: the old one stays until it's up.
-          await noteDraftReplacedElsewhere(savingLogin, savedDraftId, { login: previousDraftLogin!, jmap: previousDraftAccountId, id: savedDraft.draftId! });
+          if (previousDraft && await useAuthStore.getState().getClientForAccount(previousDraft.localAccountId)?.isDraftVersion(previousDraft)) {
+            await noteDraftReplacedElsewhere(savingLogin, savedDraftId, { login: previousDraft.localAccountId, jmap: previousDraft.accountId, id: previousDraft.id });
+          }
         } else {
           await removeDraftVersion(previousDraft);
         }

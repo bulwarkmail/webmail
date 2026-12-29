@@ -1,5 +1,5 @@
 import type { Email, Identity, Mailbox } from '@/lib/jmap/types';
-import { isStandInId } from '@/lib/jmap/stand-in-ids';
+import { blobIdOf, isStandInId } from '@/lib/jmap/stand-in-ids';
 import { findDraftIdentityId } from '@/lib/reply-identity';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
 
@@ -53,18 +53,17 @@ export function resolveDraftSource(
   };
 }
 
-/** A message's blob id, when it has one: a draft made on this device answers with its stand-in id, which it doesn't keep. */
-export const blobIdOf = ({ blobId }: { blobId?: string }): string | undefined => (blobId && !isStandInId(blobId) ? blobId : undefined);
-
 /**
  * Whether `read` is the message `shown` stands for. A message keeps its blob
- * id; without one on both sides, what else never changes has to agree.
+ * id; without one on both sides, what else never changes has to agree, and
+ * there has to be something of it to compare. A draft that is still on this
+ * device only is read back under its stand-in id.
  */
 export function isSameMessage(shown: Partial<Email>, read: Partial<Email>): boolean {
-  if (shown.id && isStandInId(shown.id)) return true;
+  if (shown.id && isStandInId(shown.id) && shown.id === read.id) return true;
   if (blobIdOf(shown) && blobIdOf(read)) return shown.blobId === read.blobId;
-  return (['threadId', 'receivedAt', 'size'] as const).every((key) =>
-    shown[key] === undefined || read[key] === undefined || shown[key] === read[key]);
+  const known = (['threadId', 'receivedAt', 'size'] as const).filter((key) => shown[key] !== undefined && read[key] !== undefined);
+  return known.length > 0 && known.every((key) => shown[key] === read[key]);
 }
 
 /**

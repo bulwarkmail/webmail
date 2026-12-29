@@ -320,7 +320,20 @@ describe('a draft and the login it was saved with', () => {
 
     expect(clientB.createDraft).toHaveBeenCalledTimes(1);
     expect(clientA.removeDraftVersion).not.toHaveBeenCalled();
-    expect(offlineQueue.noteDraftReplacedElsewhere).toHaveBeenCalledWith('login-b', 'local-standin', { login: 'login-a', jmap: undefined, id: 'draft-a2' });
+    expect(offlineQueue.noteDraftReplacedElsewhere).toHaveBeenCalledWith('login-b', 'local-standin', { login: 'login-a', jmap: 'e', id: 'draft-a2' });
+  });
+
+  it('notes no old version that is something else by now', async () => {
+    offlineQueue.noteDraftReplacedElsewhere.mockClear();
+    (clientA.isDraftVersion as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+    const composer = open(DRAFT);
+    await composer.editSubject('Hello', 'Hello 2');
+    (clientB.createDraft as ReturnType<typeof vi.fn>).mockReset();
+    (clientB.createDraft as ReturnType<typeof vi.fn>).mockResolvedValue('local-standin');
+    composer.switchFrom('login-b::id-b');
+    await composer.editSubject('Hello 2', 'Hello 3');
+    expect(clientB.createDraft).toHaveBeenCalledTimes(1);
+    expect(offlineQueue.noteDraftReplacedElsewhere).not.toHaveBeenCalled();
   });
 
   it('keeps replacing versions through createDraft while the login stays the same', async () => {

@@ -13,6 +13,7 @@
  */
 
 import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { removeDraftVersion, type DraftVersion } from '@/lib/draft-version';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ComposePopoutPayload } from './compose-payload';
@@ -22,17 +23,11 @@ import { openComposerWindow } from './open';
 export const DISCARDED_KEEP_MS = 60 * 60 * 1000;
 const MAX_KEPT = 20;
 
-/** A saved draft, moved to Trash for as long as Undo can bring it back. */
-export interface TrashedDraft {
-  draftId: string;
-  /** The JMAP account it lives in, when not the login's own. */
-  accountId?: string;
-}
-
 interface Kept {
   payload: ComposePopoutPayload;
   login: string | null;
-  trashed?: TrashedDraft;
+  /** The saved draft, moved to Trash for as long as Undo can bring it back. */
+  trashed?: DraftVersion;
   at: number;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -60,9 +55,7 @@ async function mailboxWithRole(client: IJMAPClient, role: 'trash' | 'drafts', ac
 
 /** Gone for good: the Undo ran out, or the page is going. */
 function destroy(entry: Kept): void {
-  if (!entry.trashed) return;
-  const client = clientFor(entry.login);
-  void client?.deleteEmail(entry.trashed.draftId, entry.trashed.accountId).catch((error: unknown) => console.error('Failed to discard draft:', error));
+  void removeDraftVersion(entry.trashed);
 }
 
 function forget(token: string, destroyDraft: boolean): Kept | null {
@@ -84,20 +77,20 @@ function watchLeaving(): void {
 }
 
 /**
- * A saved draft to Trash, for Undo to bring back. False when that didn't work: the draft
- * is then deleted as before, and Undo brings the text back as a new draft.
+ * A saved draft to Trash, for Undo to bring back. False when that didn't work or its id
+ * names something else by now: it stays where it is, and Undo brings the text back as a
+ * new draft.
  */
-export async function trashDiscardedDraft(login: string | null, draft: TrashedDraft): Promise<boolean> {
-  const client = clientFor(login);
-  if (!client) return false;
+export async function trashDiscardedDraft(draft: DraftVersion | undefined): Promise<boolean> {
+  const client = draft && clientFor(draft.localAccountId);
+  if (!client || !(await client.isDraftVersion(draft))) return false;
   try {
     const trash = await mailboxWithRole(client, 'trash', draft.accountId);
     if (!trash) throw new Error('No Trash');
-    await client.moveEmail(draft.draftId, trash, draft.accountId);
+    await client.moveEmail(draft.id, trash, draft.accountId);
     return true;
   } catch (error) {
     console.warn('Could not move a discarded draft to Trash:', error);
-    await client.deleteEmail(draft.draftId, draft.accountId).catch((failed: unknown) => console.error('Failed to discard draft:', failed));
     return false;
   }
 }
@@ -106,7 +99,7 @@ export async function trashDiscardedDraft(login: string | null, draft: TrashedDr
  * What comes back: the composer as it was. On the draft moved back from Trash when there
  * is one, else as a new one. Either way it counts as unsaved, so it saves itself.
  */
-export function restoredPayload(payload: ComposePopoutPayload, trashed?: TrashedDraft): ComposePopoutPayload {
+export function restoredPayload(payload: ComposePopoutPayload, trashed?: DraftVersion): ComposePopoutPayload {
   const data = payload.initialData;
   return {
     ...payload,
@@ -115,14 +108,14 @@ export function restoredPayload(payload: ComposePopoutPayload, trashed?: Trashed
     initialFiles: undefined,
     initialData: data
       ? trashed
-        ? { ...data, draftId: trashed.draftId, draftAccountId: trashed.accountId, unedited: undefined, unsaved: true }
-        : { ...data, draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, unedited: undefined, unsaved: true }
+        ? { ...data, draftId: trashed.id, draftAccountId: trashed.accountId, draftLocalAccountId: trashed.localAccountId, draftVersion: trashed, unedited: undefined, unsaved: true }
+        : { ...data, draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, draftVersion: undefined, unedited: undefined, unsaved: true }
       : data,
   };
 }
 
 /** Keeps a discarded composer for Undo. Returns the token the notification hands back. */
-export function keepDiscarded(payload: ComposePopoutPayload, login: string | null, trashed?: TrashedDraft): string {
+export function keepDiscarded(payload: ComposePopoutPayload, login: string | null, trashed?: DraftVersion): string {
   watchLeaving();
   while (kept.size >= MAX_KEPT) {
     const oldest = kept.keys().next().value;
@@ -152,7 +145,7 @@ export async function reopenDiscarded(token: string): Promise<boolean> {
     try {
       const drafts = client ? await mailboxWithRole(client, 'drafts', trashed.accountId) : null;
       if (!client || !drafts) throw new Error('No Drafts');
-      await client.moveEmail(trashed.draftId, drafts, trashed.accountId);
+      await client.moveEmail(trashed.id, drafts, trashed.accountId);
     } catch (error) {
       console.warn('Could not move a discarded draft back to Drafts:', error);
       trashed = undefined;

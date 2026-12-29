@@ -12,7 +12,8 @@ import { toast } from "@/stores/toast-store";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { keepDiscarded, notifyDiscarded, reopenDiscarded, trashDiscardedDraft } from "@/lib/popout/discarded-undo";
-import { newPopoutId, openPopoutChannel, type PopoutChannel, type PopoutMessage, type PopoutSentNotice, type RescuedDraft, type SharedAccountSession } from "@/lib/popout/channel";
+import { discardDraftVersion, draftVersionOf, sayDraftStays } from "@/lib/draft-version";
+import { newPopoutId, openPopoutChannel, type PopoutChannel, type PopoutMessage, type PopoutSentNotice, type RescuedDraft, type SavedRescue, type SharedAccountSession } from "@/lib/popout/channel";
 import { takeOverMoved } from "@/lib/popout/moved-undo";
 import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { commitReturnedComposer, dropReturnedComposer, offerReturnedComposer } from "@/lib/popout/return-to-main";
@@ -90,7 +91,7 @@ export function PopoutHost() {
     let channel: PopoutChannel | null = null;
     const windowId = newPopoutId();
     let closing = false;
-    const rescues = new Map<string, Promise<string | null>>();
+    const rescues = new Map<string, Promise<SavedRescue | null>>();
 
     const answerSessionRequest = async (message: Extract<PopoutMessage, { type: "session-request" }>) => {
       const { accountId, rejectedFingerprint } = message;
@@ -161,17 +162,19 @@ export function PopoutHost() {
       refreshList();
     };
 
-    const saveRescuedDraft = async (draft: RescuedDraft): Promise<string | null> => {
+    const saveRescuedDraft = async (draft: RescuedDraft): Promise<SavedRescue | null> => {
       const auth = useAuthStore.getState();
       const client = draft.localAccountId ? auth.getClientForAccount(draft.localAccountId) : auth.client;
       try {
         if (!client) throw new Error("No login to save through");
+        const accountId = await client.resolveSendAccountId?.(draft.fromEmail);
         const draftId = await client.createDraft(
           draft.to, draft.subject, draft.body, draft.cc, draft.bcc, draft.identityId, draft.fromEmail, draft.draftId,
-          draft.attachments, draft.fromName, draft.htmlBody, draft.inReplyTo, draft.references, draft.options,
+          draft.attachments, draft.fromName, draft.htmlBody, draft.inReplyTo, draft.references, { ...draft.options, accountId },
         );
         refreshList();
-        return draftId;
+        const version = draftVersionOf({ id: draftId, blobId: client.draftBlobIdOf?.(draftId, accountId) }, { localAccountId: draft.localAccountId, accountId });
+        return { draftId, accountId, version };
       } catch (error) {
         // The text exists nowhere else now.
         console.error("Failed to save a closing window's draft:", error);
@@ -217,18 +220,11 @@ export function PopoutHost() {
           break;
         case "draft-kept": {
           // Said here, as the pop-out closes with its Escape or X.
-          const { draftId, accountId, localAccountId, discarded, restore } = message.notice;
+          const { draftId, accountId, localAccountId, version, discarded, restore } = message.notice;
           claimOnce(`bulwark-popout-kept:${message.requestId}`, () => {
             const tr = tRef.current;
             const discard = () => {
-              if (!draftId) return;
-              const auth = useAuthStore.getState();
-              const login = localAccountId ? auth.getClientForAccount(localAccountId) : auth.client;
-              if (!login) {
-                toast.error(tr("email_composer.discard_signed_out"));
-                return;
-              }
-              void login.deleteEmail(draftId, accountId).catch((error: unknown) => console.error("Failed to discard draft:", error));
+              if (draftId) void discardDraftVersion(version, tr);
             };
             const labels = {
               saved: tr("email_composer.draft_saved"),
@@ -250,7 +246,8 @@ export function PopoutHost() {
               const login = localAccountId ?? useAuthStore.getState().activeAccountId ?? null;
               void (async () => {
                 // A saved draft goes to Trash, where its attachments stay for Undo (lib/popout/discarded-undo.ts).
-                const trashed = draftId && await trashDiscardedDraft(login, { draftId, accountId }) ? { draftId, accountId } : undefined;
+                const trashed = draftId && await trashDiscardedDraft(version) ? version : undefined;
+                if (draftId && !trashed) sayDraftStays(tr);
                 const token = keepDiscarded(restore, login, trashed);
                 const shown = await notifyDiscarded(token, restore.initialData?.subject ?? "", labels);
                 // No word from the OS: the Undo has to be here, or the text is gone unsaid.
@@ -268,7 +265,7 @@ export function PopoutHost() {
         }
         case "rescue-query": {
           const rescue = rescues.get(message.rescueKey);
-          if (rescue) void rescue.then((draftId) => channel?.post({ type: "rescue-answer", rescueKey: message.rescueKey, draftId }));
+          if (rescue) void rescue.then((saved) => channel?.post({ type: "rescue-answer", rescueKey: message.rescueKey, saved }));
           break;
         }
         case "composer-return": {

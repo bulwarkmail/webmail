@@ -348,13 +348,14 @@ describe('PopoutComposeApp', () => {
     close.mockRestore();
   });
 
-  it('after a reload, takes up the id its text was saved under, so no second draft appears', async () => {
+  it('after a reload, takes up the draft its text was saved as, so no second draft appears', async () => {
+    const SAVED = { localAccountId: 'login', accountId: 'group', id: 'saved-by-main', blobId: 'blob' };
     rememberComposePayload('h1', PAYLOAD);
     const main = openPopoutChannel((message) => {
-      if (message.type === 'rescue-query') main.post({ type: 'rescue-answer', rescueKey: message.rescueKey, draftId: 'saved-by-main' });
+      if (message.type === 'rescue-query') main.post({ type: 'rescue-answer', rescueKey: message.rescueKey, saved: { draftId: 'saved-by-main', accountId: 'group', version: SAVED } });
     })!;
     openAt('h1');
-    await waitFor(() => expect(composer?.initialData?.draftId).toBe('saved-by-main'));
+    await waitFor(() => expect(composer?.initialData).toMatchObject({ draftId: 'saved-by-main', draftAccountId: 'group', draftLocalAccountId: 'login', draftVersion: SAVED }));
     expect(composer?.initialData?.unsaved).toBe(false);
     main.close();
   });

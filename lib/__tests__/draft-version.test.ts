@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isSameMessage } from '@/lib/draft-source';
 import { discardDraftVersion, draftVersionOf, removeDraftVersion, type DraftVersion } from '@/lib/draft-version';
 import type { JMAPClient } from '@/lib/jmap/client';
 import { setOfflineHooks, type OfflineHooks } from '@/lib/jmap/offline-hooks';
@@ -124,6 +125,22 @@ describe('a message that is not that draft', () => {
   });
 });
 
+describe('isSameMessage', () => {
+  const row = { id: 'x1', blobId: 'b1', threadId: 't1', receivedAt: '2026-12-01T10:00:00Z', size: 10 };
+  it.each([
+    ['the same blob id', row, { ...row, threadId: 't2' }, true],
+    ['another blob id', row, { ...row, blobId: 'b2' }, false],
+    ['no blob id on one side, and all else agrees', { ...row, blobId: undefined }, row, true],
+    ['no blob id on one side, and something else differs', { ...row, blobId: undefined, size: 11 }, row, false],
+    ['nothing to compare', { id: 'x1' }, row, false],
+    ['nothing to compare on the other side', row, { id: 'x1' }, false],
+    ['a draft still on this device', { id: 'local-1', blobId: 'local-1' }, { id: 'local-1', blobId: 'local-1' }, true],
+    ['a draft made here that answers under another id', { ...row, id: 'local-1', blobId: 'local-1', size: 9 }, row, false],
+  ])('%s', (_what, shown, read, same) => {
+    expect(isSameMessage(shown, read)).toBe(same);
+  });
+});
+
 describe('without the server', () => {
   // The device knows what it kept, and answers for the server while that is away.
   const known = new Map<string, Partial<StoredMessage>>();
@@ -171,8 +188,27 @@ describe('without the server', () => {
   });
 
   it('drops a draft that was only ever on this device', async () => {
+    known.set('own/local-7', { id: 'local-7', blobId: 'local-7', keywords: { $draft: true } });
     device();
     expect(await removeDraftVersion(draftVersionOf({ id: 'local-7' }, { localAccountId: 'me' }))).toBe(true);
     expect(queued).toEqual(['own/local-7']);
+  });
+
+  it.each([['is the draft', true, true], ['is no draft', false, false]])('looks at a draft made on this device that has reached the server: what is there %s', async (_what, draft, goes) => {
+    server.put('own', 'e5', 'begun offline', { draft });
+    device({ skipNetwork: () => false, resolveStandIns: async () => ({ 'local-7': 'e5' }) } as never);
+    const version = draftVersionOf({ id: 'local-7', blobId: 'local-7' }, { localAccountId: 'me' })!;
+    expect(version.blobId).toBeUndefined();
+    expect(await client.isDraftVersion(version)).toBe(goes);
+    expect(await removeDraftVersion(version)).toBe(goes);
+    expect(server.mail('own').has('e5')).toBe(!goes);
+    expect(queued).toEqual([]);
+  });
+
+  it.each([['account', { accountId: '' }], ['blob id', { blobId: undefined }], ['blob id of its own', { blobId: 'local-3' }], ['id', { id: '' }]])('asks for nothing without an %s', async (_what, missing) => {
+    server.put('own', 'e5', 'my draft', { draft: true });
+    device();
+    expect(await client.removeDraftVersion({ localAccountId: 'me', accountId: 'own', id: 'e5', blobId: 'b', ...missing } as DraftVersion)).toBe(false);
+    expect([server.calls, queued]).toEqual([[], []]);
   });
 });
