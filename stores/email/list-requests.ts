@@ -58,6 +58,12 @@ export const hasOldRows = (state: Pick<EmailStore, 'oldRows' | 'emails' | 'isSch
 export const newList = (emails: Email[]) => ({ emails, oldRows: false }) satisfies Partial<EmailStore>;
 
 /**
+ * No list of the open folder came in: its rows are not known, which an empty folder's are. So
+ * nothing takes this for the folder's list, and no baseline says that nothing changed in it.
+ */
+export const noList = () => ({ emails: [], oldRows: 'left', hasMoreEmails: false, totalEmails: 0, emailListSync: null }) satisfies Partial<EmailStore>;
+
+/**
  * What opening another folder or tag (`next`) drops of the list left. It
  * leaves any unified view, so a pending unified fetch or refresh can't take
  * the new list over (#1102). The rows stay until the next list is in, as old
@@ -90,7 +96,7 @@ export function withoutListLeft(state: EmailStore, next: Partial<OpenList> = {})
 /** What a list whose folder is gone leaves: nothing, until the rows of the folder that took its place are in. A search in it ends too. */
 export function withoutGoneFolder(state: EmailStore) {
   return {
-    ...withoutListLeft(state), ...newList([]), hasMoreEmails: false, totalEmails: 0,
+    ...withoutListLeft(state), ...noList(),
     searchQuery: "", searchFilters: { ...DEFAULT_SEARCH_FILTERS }, externalSearchResults: [], externalSearchPending: [],
   } satisfies Partial<EmailStore>;
 }
@@ -168,19 +174,19 @@ function startListReading(get: StoreGet, firstPage: boolean): () => void {
 
 /**
  * Starts a first page's load (beginEmailListRequest); `end` lets the readings that wait for it
- * go on. While the newest one is on its way, rows left from another folder can't be used.
+ * go on. While the newest one is on its way, rows left from another folder can't be used. If it
+ * ends without a list they go, as they can't stand for the folder that is open: `end` says so.
  */
-export function beginFirstPage(get: StoreGet): { isCurrentView: () => boolean; end: () => void } {
+export function beginFirstPage(get: StoreGet): { isCurrentView: () => boolean; end: () => boolean } {
   const isCurrentView = beginEmailListRequest(get);
   const request = listRequestOf(get);
   const over = startListReading(get, true);
-  const markOldRows = (from: 'left' | 'loading', to: 'left' | 'loading') => {
-    if (get().oldRows === from) emailStoreOf(get)?.setState({ oldRows: to });
-  };
-  markOldRows('left', 'loading');
+  if (get().oldRows === 'left') emailStoreOf(get)?.setState({ oldRows: 'loading' });
   const end = () => {
-    if (request === listRequestOf(get)) markOldRows('loading', 'left');
+    const dropped = request === listRequestOf(get) && get().oldRows === 'loading';
+    if (dropped) emailStoreOf(get)?.setState(noList());
     over();
+    return dropped;
   };
   return { isCurrentView, end };
 }
@@ -257,7 +263,9 @@ export function dropPageOnSearchEdit(state: EmailStore, next: Partial<EmailStore
 // is switched back on over the folder the user picked meanwhile (#1102).
 export function captureViewToken(get: StoreGet): () => boolean {
   const token = get().viewToken;
-  return () => get().viewToken === token;
+  // The token outlives a change of login, whose view is another one.
+  const epoch = currentStoreEpoch();
+  return () => get().viewToken === token && currentStoreEpoch() === epoch;
 }
 
 /** The folder, tag or view open when something was asked for that opens in it (captureOpenFolder). */
@@ -283,11 +291,10 @@ export function captureOpenFolder(get: StoreGet): OpenFolder {
   };
   const opened = place();
   const openedBy = login();
-  const epoch = currentStoreEpoch();
   const isSameView = captureViewToken(get);
   const stillOpen = () => place() === opened;
   // The view token alone doesn't tell: reading a merged view again counts it on.
-  return { stillOpen, ownsLoading: () => stillOpen() || (isSameView() && login() === openedBy && currentStoreEpoch() === epoch) };
+  return { stillOpen, ownsLoading: () => stillOpen() || (isSameView() && login() === openedBy) };
 }
 
 /** `set` for an action's answer (setUntilSwitch). */

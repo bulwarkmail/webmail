@@ -143,6 +143,17 @@ describe('rows during a folder switch', () => {
     expect(onEmailSelect).toHaveBeenCalledTimes(1);
   });
 
+  it.each([['one of them', INBOX.slice(1)], ['the last of them', []]])('give way to the skeleton, also when a delete that ends meanwhile takes %s and says that nothing loads', async (_what, left) => {
+    act(() => { useEmailStore.setState({ emails: INBOX }); });
+    const { rerender } = render(<List emails={INBOX} />);
+    await wait(50);
+    openSent();
+    act(() => { useEmailStore.setState({ emails: left, isLoading: false }); });
+    rerender(<List emails={left} />);
+    await wait(400);
+    expect(screen.getByTestId('email-list-skeleton')).toBeInTheDocument();
+  });
+
   it.each([['in the list', false], ['in Tabs', true]])('take no key on a row that has the focus, %s', async (_where, tabs) => {
     const conversation = [makeEmail('a', 'inbox'), { ...makeEmail('b', 'inbox'), threadId: 'thread-a' }];
     const [onEmailSelect, onOpenInTab] = [vi.fn(), vi.fn()];

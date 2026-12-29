@@ -260,7 +260,7 @@ export const EmailList = memo(function EmailList({
   onOpenInTab,
   onFindFromSender,
   className,
-  isLoading = false,
+  isLoading: isLoadingList = false,
   hasMore,
   isLoadingMoreItems,
   onOpenConversation,
@@ -297,6 +297,11 @@ export const EmailList = memo(function EmailList({
   selectionPaneHost = null,
 }: EmailListProps) {
   const emailStore = useEmailStoreApi();
+  // Rows of the folder before, in sight for a moment while this one's list loads, but not to be used.
+  const hasRowsLeft = useEmailStore(hasOldRows);
+  // It loads then, whatever a delete or a mark that ends meanwhile says of the store.
+  const listOnItsWay = useEmailStore((state) => state.oldRows === 'loading' && !state.isScheduledView);
+  const isLoading = isLoadingList || listOnItsWay;
   const isFolderTab = useIsFolderTab();
   const t = useTranslations('email_list');
   const tContextMenu = useTranslations('context_menu');
@@ -518,9 +523,7 @@ export const EmailList = memo(function EmailList({
   useEffect(() => { if (!isLoading) noteMailContentPainted(); }, [isLoading]);
   const showSkeleton = isLoading && (emails.length === 0 || (switchingPlace && skeletonPlaceKey === placeKey));
   const showLoadingOverlay = isLoading && emails.length > 0 && !switchingPlace;
-  // In sight for that moment, but not to be used: the mouse passes through
-  // them, and a press by key ends here.
-  const hasRowsLeft = useEmailStore(hasOldRows);
+  // The mouse passes through the rows left, and a press by key ends here.
   const refuse = hasRowsLeft ? (event: SyntheticEvent) => { event.preventDefault(); event.stopPropagation(); } : undefined;
 
   // "Group by sort order": headers for Today, Yesterday, the weekdays, Last week,

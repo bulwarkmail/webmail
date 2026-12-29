@@ -176,7 +176,7 @@ export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
   const client = sessionClient(method);
   const shown = frontMailView().getState();
   // Not the rows of the folder before, still there while this one loads.
-  const state = hasOldRows(shown) ? { ...shown, emails: [], totalEmails: 0 } : shown;
+  const state = hasOldRows(shown) ? { ...shown, emails: [], totalEmails: 0, hasMoreEmails: false } : shown;
   const own = client.getAccountId();
   const summaries = (emails: Email[], max: number) => {
     const out = [];

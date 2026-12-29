@@ -171,8 +171,9 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           // populated (an account switch
           // restored a cached snapshot, or login prefetched it), refresh in the
           // background so the visible mail doesn't flash a loading overlay; only
-          // a genuine empty first load shows the skeleton.
-          const background = state.emails.length > 0;
+          // a genuine empty first load shows the skeleton, or one over rows left
+          // of another folder.
+          const background = state.emails.length > 0 && !state.oldRows;
           if (!emailUnchanged) {
             await fetchEmails(client, selectedMailboxId, { background });
           }

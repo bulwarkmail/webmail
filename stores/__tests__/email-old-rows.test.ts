@@ -6,6 +6,7 @@ import { UNIFIED_MAILBOX_IDS, type Email } from '@/lib/jmap/types';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { saveTagEdit } from '@/lib/rename-tag';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { hasOldRows } from '@/stores/email/list-requests';
@@ -13,8 +14,8 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { makeEmail, makeMailbox } from './helpers/mail-rows';
 
 // Opening another folder leaves the rows of the one before in the list until
-// its own are in. While they load, the old ones can't be used. That ends with
-// the request, whatever ends it: a list that stays locked is worse.
+// its own are in. While they load, the old ones can't be used, and once that
+// request ends, whatever ends it, they are gone and nothing is locked.
 
 const rows = (folder: string, count = 3) => Array.from({ length: count }, (_, i) => makeEmail({
   id: `${folder}-${i}`, threadId: `t-${folder}-${i}`, receivedAt: new Date(Date.UTC(2026, 10, 28, 0, -i)).toISOString(), mailboxIds: { [folder]: true },
@@ -37,12 +38,15 @@ const finish = async (loading: Promise<unknown>) => {
   await vi.waitFor(() => { for (const give of answers.splice(0)) give(); expect(over).toBe(true); });
 };
 const store = () => useEmailStore.getState();
+/** Whether the rows can't be ticked: neither one, a range, on from one, nor all. */
 const isLocked = () => {
+  const locked = hasOldRows(store());
+  const [first, second = first] = store().emails;
+  const ticks = [() => store().toggleEmailSelection(first), () => store().selectRangeEmails(second), () => store().extendSelection(1), () => store().selectAllEmails()];
+  const ticked = first ? ticks.map((tick) => { store().clearSelection(); tick(); return store().selectedEmailKeys.size > 0; }) : [];
+  expect(ticked).toEqual(first ? Array(4).fill(!locked) : []);
   store().clearSelection();
-  store().selectAllEmails();
-  const ticked = store().selectedEmailKeys.size;
-  expect(ticked).toBe(hasOldRows(store()) ? 0 : store().emails.length);
-  return hasOldRows(store());
+  return locked;
 };
 const page = () => new Promise<{ emails: Email[]; hasMore: boolean; total: number; state: string }>((resolve, reject) => {
   answers.push((error) => (error ? reject(error) : resolve({ emails: next.map((email) => ({ ...email })), hasMore: false, total: next.length, state: 's1' })));
@@ -58,7 +62,7 @@ beforeEach(() => {
   clearAllHooks();
   next = rows('projects');
   answers = [];
-  client = makeClientDouble({ getMailboxes: async () => folders, getEmails: page, searchEmails: page, advancedSearchEmails: page, queryEmails: page });
+  client = makeClientDouble({ getMailboxes: async () => folders, getAllMailboxes: async () => folders, getEmails: page, searchEmails: page, advancedSearchEmails: page, queryEmails: page });
   useAuthStore.setState({
     isAuthenticated: true, client, activeAccountId: 'login',
     getClientForAccount: ((id: string) => (id === 'login' || id === 'other' ? client : undefined)) as never,
@@ -125,45 +129,213 @@ describe('the rows of the folder before are locked while the next list loads', (
   });
 });
 
-describe('the lock ends with the request', () => {
+describe('a request that ends without a list', () => {
   const offline = new Error('offline');
+  const notInbox = () => { expect(listed().filter((id) => id.startsWith('inbox'))).toEqual([]); expect(isLocked()).toBe(false); };
+  /** What the page says for as long as it lasts: that there is nothing, without knowing it, or not. */
+  const saysEmpty = () => {
+    let said = false;
+    const look = () => { const { emails, isLoading, listError, oldRows } = store(); if (emails.length === 0 && !isLoading && !listError && oldRows !== 'loading') said = true; };
+    // As the page draws: once the writes of one go are through.
+    const stop = useEmailStore.subscribe(() => queueMicrotask(look));
+    return () => { stop(); return said; };
+  };
 
   it.each<[string, () => Promise<unknown>]>([
     ['the server can not be reached', async () => { const loading = load(); await answer(offline); await loading; }],
-    ['a search can not be read', async () => { const loading = store().searchEmails(client, 'report'); await answer(offline); await loading; }],
+    ['a search can not be read', async () => { store().setSearchMailboxId('projects'); const loading = store().searchEmails(client, 'report'); await answer(offline); await loading; }],
     ['a quiet load can not be read', async () => { const loading = load('projects', { background: true }); await answer(offline); await loading; }],
-    ['a search is broken off by typing on', async () => {
-      const loading = store().searchEmails(client, 'report');
-      store().setSearchQuery('reports');
-      await answer();
-      await loading;
-    }],
+  ])('shows why, and none of the rows of the folder before, when %s', async (_how, goOn) => {
+    useEmailStore.setState({ emailListSync: { state: 's0', accountId: 'me', mailboxId: 'inbox' } });
+    store().selectMailbox('projects');
+    await goOn();
+    notInbox();
+    expect(store()).toMatchObject({ emails: [], isLoading: false, listError: 'offline', hasMoreEmails: false, totalEmails: 0, emailListSync: null });
+  });
+
+  it.each<[string, () => Promise<unknown>, () => void]>([
+    ['a search broken off by typing on', () => store().searchEmails(client, 'report'), () => store().setSearchQuery('reports')],
+    ['a search whose filters change', () => { store().setSearchFilters({ from: 'sam' }); return store().advancedSearch(client); }, () => store().setSearchFilters({ from: 'ann' })],
+    ['a tag renamed meanwhile', () => { store().selectKeyword('work'); return store().fetchEmails(client); }, () => useEmailStore.setState({ selectedKeyword: 'job' })],
+  ])('reads the list again for what is asked by then: %s', async (_what, start, change) => {
+    store().selectMailbox('projects');
+    const loading = start();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    change();
+    const said = saysEmpty();
+    await answer();
+    await loading;
+    notInbox();
+    expect(store()).toMatchObject({ emails: [], isLoading: true });
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await answer();
+    await vi.waitFor(() => expect(store().isLoading).toBe(false));
+    expect(listed()).toEqual(['projects-0', 'projects-1', 'projects-2']);
+    expect(said()).toBe(false);
+  });
+
+  it('reads it once more when a second edit breaks off that reading too', async () => {
+    store().selectMailbox('projects');
+    void store().searchEmails(client, 'report');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    const said = saysEmpty();
+    for (const query of ['reports', 'reports2']) {
+      store().setSearchQuery(query);
+      const [first] = answers.splice(0);
+      first();
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+    }
+    await answer();
+    await vi.waitFor(() => expect(listed()).toEqual(['projects-0', 'projects-1', 'projects-2']));
+    expect(said()).toBe(false);
+    expect(answers).toEqual([]);
+  });
+
+  it('stops saying that it loads when there are no folders to read from', async () => {
+    store().selectMailbox('projects');
+    const loading = store().searchEmails(client, 'report');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    store().setSearchQuery('reports');
+    useEmailStore.setState({ mailboxes: [] });
+    await answer();
+    await loading;
+    await vi.waitFor(() => expect(store().isLoading).toBe(false));
+    expect(store().fetchMailboxes).toHaveBeenCalled();
+  });
+
+  it('is read again for another login browsed, also when the active one has no folders yet', async () => {
+    useEmailStore.setState({ mailboxes: [], accountMailboxes: { other: folders } });
+    store().selectAccountMailbox('other', 'projects');
+    const loading = store().searchEmails(client, 'report');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    store().setSearchQuery('');
+    await answer();
+    await loading;
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await answer();
+    await vi.waitFor(() => expect(store().isLoading).toBe(false));
+    expect(listed()).toHaveLength(3);
+  });
+
+  it.each([['quiet', true], ['usual', false]])('does not leave the folder empty once the server is back, after a %s load that failed', async (_how, background) => {
+    // The server says what changed since a state, and nothing did.
+    Object.assign(client, { getAccountId: () => 'me', hasClientFeature: (feature: string) => feature === 'emailChanges', getEmailChanges: async () => ({ created: [], updated: [], destroyed: [], newState: 's1', hasMoreChanges: false }) });
+    next = rows('inbox');
+    await finish(load('inbox'));
+    store().selectMailbox('projects');
+    void load();
+    store().selectMailbox('inbox');
+    if (!background) forgetFolderLists();
+    const failed = load('inbox', { background });
+    await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0));
+    await answer(offline);
+    await failed;
+    expect(store()).toMatchObject({ emails: [], listError: 'offline' });
+    // As a push or a change of the order asks for it.
+    await finish(load('inbox', { background: true }));
+    expect(listed()).toEqual(['inbox-0', 'inbox-1', 'inbox-2']);
+    store().selectMailbox('projects');
+    next = rows('projects');
+    await finish(load());
+    store().selectMailbox('inbox');
+    next = rows('inbox');
+    await finish(load('inbox'));
+    expect(listed()).toEqual(['inbox-0', 'inbox-1', 'inbox-2']);
+  });
+
+  it('leaves the rows of the folder that is open alone while somebody types', async () => {
+    const seen = new Set<number>();
+    const stop = useEmailStore.subscribe((state) => { seen.add(state.emails.length); });
+    const loading = store().searchEmails(client, 'report');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    store().setSearchQuery('reports');
+    await answer();
+    await loading;
+    stop();
+    expect([...seen]).toEqual([3]);
+    expect(listed()[0]).toBe('inbox-0');
+    expect(answers).toEqual([]);
+  });
+
+  it('keeps the rows of the folder that is open when a quiet load of it fails', async () => {
+    const loading = load('inbox', { background: true });
+    await answer(offline);
+    await loading;
+    expect(listed()[0]).toBe('inbox-0');
+    expect(isLocked()).toBe(false);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
     ['a second load of it takes over', async () => { const loading = [load(), load()]; await answer(); await Promise.all(loading); }],
-    ['the tag it shows is renamed meanwhile', async () => {
-      store().selectKeyword('work');
-      const loading = store().fetchEmails(client);
-      useEmailStore.setState({ selectedKeyword: 'job' });
-      await answer();
-      await loading;
-    }],
-    ['a merged view has no scope yet', async () => { store().selectMailbox('__cross_all__'); await load('__cross_all__'); }],
-    ['nothing is asked, as that login is not on screen', async () => { await store().fetchEmails(makeClientDouble({}), 'projects'); }],
     ['the folder is deleted meanwhile', async () => {
       const loading = load();
       const deleted = store().deleteMailbox(client, 'projects');
       await vi.waitFor(() => expect(store().selectedMailbox).toBe('inbox'));
+      // Not an empty folder: the inbox's list is on its way.
+      expect(store()).toMatchObject({ emails: [], oldRows: 'loading' });
       await answer();
       await Promise.all([loading, deleted]);
       await answer();
     }],
-    ['the folder is emptied meanwhile', async () => { await store().emptyMailbox(client, 'projects'); }],
-  ])('when %s', async (_how, goOn) => {
+    ['the folder is emptied meanwhile', () => store().emptyMailbox(client, 'projects')],
+  ])('leaves nothing locked when %s', async (_how, goOn) => {
     store().selectMailbox('projects');
     await goOn();
-    await vi.waitFor(() => expect(hasOldRows(store())).toBe(false));
-    // Nor for the rows that come next, whoever writes them.
-    useEmailStore.setState({ emails: rows('projects') });
+    await vi.waitFor(notInbox);
+  });
+
+  it('is not remembered as the list of the folder before', async () => {
+    next = rows('inbox');
+    await finish(load('inbox'));
+    store().selectAccountMailbox('other', 'inbox');
+    const loading = store().searchEmails(client, 'report');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    store().setSearchQuery('');
+    await answer();
+    await loading;
+    store().selectAccountMailbox(null, 'inbox');
+    const back = load('inbox');
+    expect(listed()).toEqual(['inbox-0', 'inbox-1', 'inbox-2']);
+    await finish(back);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['a folder', () => load()],
+    ['a search', () => store().searchEmails(client, 'report')],
+    ['a search with filters', () => store().advancedSearch(client)],
+  ])('leaves nothing locked when the load of %s breaks as it starts', async (_what, start) => {
+    store().selectMailbox('projects');
+    store().setSearchFilters({ from: 'sam' });
+    const stop = useEmailStore.subscribe((state) => { if (state.oldRows === 'loading' && state.isLoadingMore === false) { stop(); throw new Error('broken'); } });
+    useEmailStore.setState({ isLoadingMore: true });
+    await start().catch(() => {});
+    expect(hasOldRows(store())).toBe(false);
+  });
+
+  it('does not lock the scheduled messages, which are rows of their own', () => {
+    store().selectMailbox('projects');
+    void load();
+    expect(isLocked()).toBe(true);
+    useEmailStore.setState({ isScheduledView: true });
+    expect(hasOldRows(store())).toBe(false);
+  });
+
+  it('locks nothing when a load is not for the login on screen', async () => {
+    store().selectMailbox('projects');
+    await store().fetchEmails(makeClientDouble({}), 'projects');
     expect(isLocked()).toBe(false);
+  });
+
+  it('a merged view left while it loads is read again when its login comes back', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'login', label: 'Me', email: 'me@example.org', isConnected: true }] } as never);
+    store().selectMailbox(UNIFIED_MAILBOX_IDS.inbox);
+    void store().fetchUnifiedEmails(accounts(), 'inbox');
+    snapshotAccount('login');
+    restoreAccount('login');
+    expect(store()).toMatchObject({ isUnifiedView: true, unifiedRole: 'inbox' });
+    await finish(load(UNIFIED_MAILBOX_IDS.inbox, { background: true }));
+    expect(listed()).toEqual(['projects-0', 'projects-1', 'projects-2']);
+    useAccountStore.setState({ accounts: [] });
   });
 
   it('at once for a folder opened before', async () => {
@@ -184,9 +356,6 @@ describe('nothing builds on rows left of another folder', () => {
   it('a refresh takes none of them over', async () => {
     useEmailStore.setState({ emails: rows('inbox', 60), totalEmails: 60 });
     store().selectMailbox('projects');
-    const loading = load('projects', { background: true });
-    await answer(new Error('offline'));
-    await loading;
     next = [rows('inbox')[0]];
     const refresh = store().refreshCurrentMailbox(client);
     await vi.waitFor(() => expect(answers).toHaveLength(1));
@@ -196,11 +365,15 @@ describe('nothing builds on rows left of another folder', () => {
     expect(store().oldRows).toBe(false);
   });
 
-  it('no further page is put below them', async () => {
+  it.each<[string, () => unknown]>([
+    ['a folder', () => store().loadMoreEmails(client)],
+    ['the unified inbox', () => { useEmailStore.setState({ isUnifiedView: true, unifiedRole: 'inbox' }); return store().loadMoreUnifiedEmails(accounts()); }],
+  ])('no further page of %s is put below them', async (_what, more) => {
     useEmailStore.setState({ hasMoreEmails: true });
     store().selectMailbox('projects');
-    await store().loadMoreEmails(client);
+    await more();
     expect(client.getEmails).not.toHaveBeenCalled();
+    expect(listed()).toHaveLength(3);
   });
 
   it('a baseline of the folder left and opened again is not taken for them', async () => {
@@ -217,11 +390,13 @@ describe('nothing builds on rows left of another folder', () => {
     expect(store().oldRows).toBe(false);
   });
 
-  it('a login come back to reads its list again', async () => {
+  it('a login come back to reads its list again, not only what changed in it', async () => {
+    useEmailStore.setState({ emailListSync: { state: 's0', accountId: 'me', mailboxId: 'projects' } });
     store().selectMailbox('projects');
     snapshotAccount('login');
     restoreAccount('login');
     expect(isLocked()).toBe(false);
+    expect(store().emailListSync).toBeNull();
     const loading = load('projects', { background: true });
     expect(isLocked()).toBe(true);
     await answer();

@@ -105,9 +105,9 @@ export interface BatchActionTarget {
 export interface EmailStore {
   emails: Email[];
   /**
-   * The rows are left from the folder, tag or view open before. 'loading': its successor's first
-   * page is on its way, and they can't be used (hasOldRows). 'left': nothing loads, or that
-   * brought no list. They can be used then, but nothing builds on them.
+   * The open folder's (tag's, view's) list isn't in: the rows are left from the one before, or
+   * there are none (noList). 'loading': its first page is on its way, and the rows can't be used
+   * (hasOldRows). 'left': nothing loads. Nothing builds on such a list or remembers it.
    */
   oldRows: false | 'left' | 'loading';
   mailboxes: Mailbox[];
