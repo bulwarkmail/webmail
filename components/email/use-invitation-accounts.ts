@@ -11,6 +11,7 @@ import { useInternalMailDomains } from "@/components/email/external-sender-chip"
 import { useAccountOwner } from "@/components/calendar/answer-bars";
 import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
 import { resolveTimeZone } from "@/lib/timezone";
+import { inInvitationAccount } from "@/lib/invitation-update";
 
 /**
  * Who the invitation is read and answered for: the login the message is
@@ -84,7 +85,9 @@ export function useInvitationAccounts({ email }: {
   const sharedMailAccount = mailAccountId && parseClient === client && !ownAccountIds.includes(mailAccountId)
     ? mailAccountId
     : null;
-  const sharedAccountCalendars = sharedMailAccount ? storeCalendars.filter((c) => c.accountId === sharedMailAccount && !c.isTasksOnly) : [];
+  const sharedAccountCalendars = sharedMailAccount
+    ? storeCalendars.filter((c) => inInvitationAccount(c, activeLocalAccountId, sharedMailAccount) && !c.isTasksOnly)
+    : [];
   const sharedCalendar = sharedAccountCalendars.find((c) => c.isDefault) ?? sharedAccountCalendars[0] ?? null;
   const mailOwner = useAccountOwner(
     client,

@@ -51,7 +51,7 @@ import { useStoredVersion } from './use-stored-version';
 import { useInvitationUpdate } from "./use-invitation-update";
 import { useGuestAnswer } from './use-guest-answer';
 import { answerLines, takeOverGuestAnswer } from '@/lib/guest-answer';
-import { applyInvitationUpdate, copyOf, isMailGone } from '@/lib/invitation-update';
+import { applyInvitationUpdate, copyOf, inInvitationAccount, isMailGone } from '@/lib/invitation-update';
 import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
@@ -110,7 +110,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   // #634). None for a message of another login: the store's copy with that
   // uid is the active login's.
   const storedCopies = parsedEvent?.uid && !otherLogin
-    ? storeEvents.filter((e) => e.uid === parsedEvent.uid && (sharedMailAccount ? e.accountId === sharedMailAccount : !e.isShared))
+    ? storeEvents.filter((e) => inInvitationAccount(e, activeLocalAccountId, sharedMailAccount) && e.uid === parsedEvent.uid)
     : [];
   // Where single days of a series are kept on their own, the day this is about.
   const takesUpdates = !!client?.hasCapability(INVITATION_UPDATES_CAPABILITY);
@@ -154,7 +154,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const showDetails = !isCollapsed;
   const allowsRsvp = method === 'request';
 
-  const loadSharedCopy = (uid: string) => loadSharedInvitationCopy(client, sharedMailAccount, uid);
+  const loadSharedCopy = (uid: string) => loadSharedInvitationCopy(client, sharedMailAccount, uid, activeLocalAccountId);
   loadSharedCopyRef.current = loadSharedCopy;
   const loadOwnCopy = () => loadOwnInvitationCopy(client, parsedEvent ?? {});
 
@@ -258,7 +258,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     && (Boolean(myParticipant) || method === 'request')
     && (!takesOver || canUpdate) && !otherDayOnly && !isDayGone;
   // A counter proposal applies to the occurrence it names, or to the meeting itself.
-  const proposalTarget = method === 'counter' && parsedEvent ? counterTarget(storeEvents, parsedEvent) : existingEvent;
+  const proposalTarget = method === 'counter' && parsedEvent ? counterTarget(storedCopies, parsedEvent) : existingEvent;
   const proposalPatch = proposalTarget && parsedEvent ? buildProposalPatch(proposalTarget, parsedEvent) : null;
   // Applying a proposal sends it to every attendee. It has to come from one
   // of the meeting's participants: anyone who learned the uid can write one,
@@ -392,6 +392,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       setIsProcessing(true);
       const outcome = await answerInvitation({
         client,
+        login: activeLocalAccountId,
         store: { rsvpEvent, updateEvent, importEvents, events: () => useCalendarStore.getState().events },
         parsedEvent,
         existingEvent: stored,
