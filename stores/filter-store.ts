@@ -982,8 +982,10 @@ export async function syncVacationWithFilters(
     : requestedAudience;
   const changed = !sameForward(storedForward, nextForward) || !sameAudience(storedAudience, nextAudience);
 
+  const staleVacation = !enabled && managed && scripts.some(s => s.name === VACATION_SCRIPT_NAME && s.isActive);
   if (unsure) {
     if (changed) throw new UnsureFiltersError();
+    if (staleVacation) await client.deactivateSieveScript(sieveAccountId);
     return;
   }
   if (changed) {
@@ -995,6 +997,7 @@ export async function syncVacationWithFilters(
     if (nextForward && !isValidVacationForward(nextForward)) throw new Error('Unusable vacation forwarding');
     if (nextAudience && !isValidVacationAudience(nextAudience)) throw new Error('Unusable vacation reply recipients');
   }
+  if (opaque && staleVacation) await client.deactivateSieveScript(sieveAccountId);
   if ((enabled && !canInclude) || opaque) return;
 
   const rules = parsed?.rules ?? [];
@@ -1029,7 +1032,6 @@ export async function syncVacationWithFilters(
     // A "vacation" script left over from before Stalwart 1.2 answers while
     // it is the active one: the server switches only its own "managed" off.
     // The filters take its place where they have something to run.
-    const staleVacation = managed ? scripts.find(s => s.name === VACATION_SCRIPT_NAME && s.isActive) : undefined;
     if (staleVacation) {
       if (target && (hasRules || forwarding || serverRules)) {
         await client.activateSieveScript(target.id, sieveAccountId);
