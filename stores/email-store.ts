@@ -1824,7 +1824,7 @@ export function listRowSource(state: EmailStore): (email: SourceStamps) => { log
 }
 
 /** Matches the list rows that are message `emailId` of `login` and JMAP account `accountId` (listRowSource). */
-function sourceRowMatcher(state: EmailStore, emailId: string, login: string, accountId: string | undefined): (email: Email) => boolean {
+export function sourceRowMatcher(state: EmailStore, emailId: string, login: string, accountId: string | undefined): (email: Email) => boolean {
   const sourceOf = listRowSource(state);
   return (email) => {
     if (!accountId || email.id !== emailId) return false;

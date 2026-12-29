@@ -34,8 +34,8 @@ vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: ({ fileTargets, onSend }: ComposerProps) => (
     <div data-testid="composer" data-file-targets={(fileTargets ?? []).map((m) => m.id).join(',')}>
       <button type="button" onClick={() => void onSend?.(
-        { to: ['sam@example.org'], cc: [], bcc: [], subject: 'Re: Lunch tomorrow?', body: 'Works for me', fileInMailboxId: 'projects' },
-        { mode: 'reply', body: '<p>Works for me</p>', to: 'sam@example.org', cc: '', bcc: '', subject: 'Re: Lunch tomorrow?', draftId: 'd-1', attachments: [], fileInMailboxId: 'projects' },
+        { to: ['sam@example.org'], cc: [], bcc: [], subject: 'Re: Lunch tomorrow?', body: 'Works for me', fileInMailboxId: fileTargets?.at(-1)?.id },
+        { mode: 'reply', body: '<p>Works for me</p>', to: 'sam@example.org', cc: '', bcc: '', subject: 'Re: Lunch tomorrow?', draftId: 'd-1', attachments: [], fileInMailboxId: fileTargets?.at(-1)?.id },
       )}>composer send</button>
     </div>
   ),
@@ -81,6 +81,7 @@ const original = {
   to: [{ name: 'Me', email: 'a@example.org' }],
 } as unknown as Email;
 
+const realMove = useEmailStore.getState().moveToMailboxCrossAware;
 let client: Record<string, ReturnType<typeof vi.fn> | (() => unknown)>;
 let sendEmail: ReturnType<typeof vi.fn>;
 let moveToMailboxCrossAware: ReturnType<typeof vi.fn>;
@@ -183,4 +184,78 @@ describe('File in folder with Undo send', () => {
     expect(client.addEmailToMailbox).not.toHaveBeenCalled();
     expect(moveToMailboxCrossAware).not.toHaveBeenCalled();
   });
+});
+
+// Another folder may be open by the time the message is filed: while it is
+// sent, or when the Undo time is over. Ids are the same in every account, so
+// its list can hold another message with the answered one's id.
+describe('File in folder once a folder of another account is open', () => {
+  const own = (id: string, role?: string) => ({ ...mailbox(id, role), accountId: 'acc', isShared: false }) as Mailbox;
+  const team = (id: string, role?: string) => ({ ...mailbox(id, role), id: `team:${id}`, originalId: id, accountId: 'team', isShared: true }) as Mailbox;
+  const folders = [own('inbox', 'inbox'), own('sent', 'sent'), own('projects'), team('inbox', 'inbox'), team('projects')];
+
+  /** The message answered is in the inbox `open`; every request that names a message is noted with the account it goes to. */
+  function setUpAccounts(open: string, sendDelaySeconds: number) {
+    setUp(sendDelaySeconds);
+    client.getServerUrl = () => 'https://mail.example';
+    for (const method of ['copyEmailAcrossAccounts', 'batchMoveEmails', 'batchDeleteEmails', 'deleteEmail']) client[method] = vi.fn().mockResolvedValue(undefined);
+    const answered = { ...original, mailboxIds: { [open]: true } };
+    useEmailStore.setState({ mailboxes: folders, selectedMailbox: open, emails: [answered], selectedEmail: answered, moveToMailboxCrossAware: realMove } as never);
+  }
+  const requests = () => Object.fromEntries(['moveEmail', 'copyEmailAcrossAccounts', 'batchMoveEmails', 'batchDeleteEmails', 'deleteEmail']
+    .map((method) => [method, (client[method] as ReturnType<typeof vi.fn>).mock.calls]).filter(([, calls]) => calls.length > 0));
+  /** Opens a folder that lists another message with the answered one's id. */
+  const openFolder = (id: string) => act(async () => {
+    useEmailStore.getState().selectMailbox(id);
+    useEmailStore.setState({ emails: [{ ...original, subject: 'Another message', mailboxIds: { [id]: true } }] } as never);
+  });
+  const overUndo = { timeout: 9000 };
+
+  it.each([
+    ['an own message, then the shared inbox', 'at once', 0, 'inbox', 'team:inbox', undefined],
+    ['an own message, then the shared inbox', 'after the Undo time', 1, 'inbox', 'team:inbox', undefined],
+    ['a shared message, then the own inbox', 'at once', 0, 'team:inbox', 'inbox', 'team'],
+    ['a shared message, then the own inbox', 'after the Undo time', 1, 'team:inbox', 'inbox', 'team'],
+  ])('files the message answered: %s, %s', async (_what, _when, delay, answeredIn, openedThen, account) => {
+    setUpAccounts(answeredIn, delay);
+    const send = sendEmail.getMockImplementation() as () => Promise<unknown>;
+    const sending = Promise.withResolvers<void>();
+    sendEmail.mockImplementation(async () => { await sending.promise; return send(); });
+    await replyAndSend();
+    await waitFor(() => expect(sendEmail).toHaveBeenCalled());
+    await openFolder(openedThen);
+    sending.resolve();
+    await waitFor(() => expect(requests()).not.toEqual({}), overUndo);
+    expect(requests()).toEqual({ moveEmail: [['m1', 'projects', account]] });
+    // The other message stays listed.
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual(['Another message']);
+  }, 20_000);
+
+  it('files the message answered with its folder still open, and takes it off the list', async () => {
+    setUpAccounts('team:inbox', 0);
+    await replyAndSend();
+    await waitFor(() => expect(requests()).toEqual({ moveEmail: [['m1', 'projects', 'team']] }));
+    await waitFor(() => expect(useEmailStore.getState().emails).toEqual([]));
+  });
+
+  it('files the message answered through its own login once another login is the active one', async () => {
+    setUpAccounts('inbox', 1);
+    await replyAndSend();
+    await waitFor(() => expect(sendEmail).toHaveBeenCalled());
+    // The other login's server numbers its accounts and messages the same.
+    const other = { ...client, moveEmail: vi.fn().mockResolvedValue(undefined) };
+    const first = client;
+    await act(async () => {
+      useAuthStore.setState({
+        activeAccountId: 'login-b', client: other as never,
+        getClientForAccount: (id: string) => ({ 'login-a': first, 'login-b': other })[id] as never,
+      });
+      useEmailStore.setState({ emails: [{ ...original, subject: 'Another message' }] } as never);
+    });
+    await waitFor(() => expect(requests()).not.toEqual({}), overUndo);
+    expect(requests()).toEqual({ moveEmail: [['m1', 'projects', undefined]] });
+    expect(other.moveEmail).not.toHaveBeenCalled();
+    // Nor does the other login's list lose the message with its id.
+    expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual(['Another message']);
+  }, 20_000);
 });
