@@ -1,4 +1,4 @@
-import { destroyTrashChildren, FolderTreeChanged, trashChildren } from '@/lib/folder-trash';
+import { destroyTrashChildren, FolderTreeChanged, trashChildren, trashIds } from '@/lib/folder-trash';
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import type { Email, Mailbox} from "@/lib/jmap/types";
@@ -730,10 +730,20 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           : (!auth.activeAccountId ? client : undefined);
         if (!scopedClient) throw new Error('Not connected');
         const target = resolveOwnerAccountTarget(scopedClient, scope.ownerAccountId);
+        if (scope.undo) {
+          // A hidden parent can still exist, or have been deleted to Trash since the move.
+          const all = await target.client.getMailboxes(target.accountId);
+          const source = all.find(m => m.id === scope.jmapMailboxId);
+          const trash = trashIds(all);
+          const parent = scope.jmapParentId;
+          if (!source || (source.parentId ?? null) !== scope.undo.from || trash.has(source.id)
+            || (parent && (!all.some(m => m.id === parent) || trash.has(parent) !== scope.undo.wasInTrash))
+            || (scope.loginId && loginClient(scope.loginId) !== scopedClient)) throw new FolderTreeChanged();
+        }
 
         // Patch only the folder list that belongs to `scope.loginId`, never
         // whichever account happens to be open on screen.
-        const isActiveLogin = scope.loginId === auth.activeAccountId;
+        const isActiveLogin = scope.loginId === useAuthStore.getState().activeAccountId;
         const preMoveList = isActiveLogin ? get().mailboxes : (scope.loginId ? get().accountMailboxes[scope.loginId] ?? [] : []);
         const prevParentId = preMoveList.find((mb) => mb.id === mailboxId)?.parentId;
         const restoreLocal = (list: Mailbox[]) =>

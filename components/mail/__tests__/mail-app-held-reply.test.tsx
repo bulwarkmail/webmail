@@ -13,6 +13,7 @@ import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { threadKeyFor } from '@/lib/thread-utils';
 import { stubAppStart } from './helpers/app-start';
+import * as signatureImages from '@/lib/signature-image-fetch';
 
 // mail-p2-1: a quick reply that went out shows in the open conversation at
 // once. mail-p2-8: during its Undo window it isn't counted in Sent or
@@ -21,9 +22,9 @@ import { stubAppStart } from './helpers/app-start';
 // draft behind.
 
 vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
-type ViewerProps = { mvConversation?: { id: string; isScheduled?: boolean }[]; onQuickReply?: (body: string, extra?: { quickReplyKey?: string }) => Promise<boolean | void>; onReply?: () => void; onSaveQuickReplyDraft?: (body: string, extra?: { email?: unknown; login?: string }) => Promise<string | void> };
+type ViewerProps = { mvConversation?: { id: string; isScheduled?: boolean }[]; onQuickReply?: (body: string, extra?: { quickReplyKey?: string; signal?: AbortSignal }) => Promise<boolean | void>; onReply?: () => void; onSaveQuickReplyDraft?: (body: string, extra?: { email?: unknown; login?: string }) => Promise<string | void> };
 // The reader's quick reply box, as lib/quick-reply-boxes.ts sees it.
-const quickBox = vi.hoisted(() => ({ key: 'm1-box', text: '', open: true }));
+const quickBox = vi.hoisted(() => ({ key: 'm1-box', text: '', open: true, pictures: new AbortController() }));
 // A quick reply that did not go out, saved by the reader after it moved on (useQuickReply).
 const savedReply = vi.hoisted(() => ({ text: 'Count me in', login: 'login-b', id: null as string | null | undefined }));
 vi.mock('@/components/email/thread-conversation-view', () => ({}));
@@ -37,7 +38,7 @@ vi.mock('@/components/email/email-viewer', async () => {
         <div>
           <div data-testid="reader">{mvConversation ? mvConversation.map((e) => e.id).join(',') : 'no conversation'}</div>
           <div data-testid="reader-scheduled">{(mvConversation ?? []).filter((e) => e.isScheduled).map((e) => e.id).join(',')}</div>
-          <button type="button" onClick={() => void onQuickReply?.('Thanks, see you there', { quickReplyKey: quickBox.key })}>quick send</button>
+          <button type="button" onClick={() => void onQuickReply?.('Thanks, see you there', { quickReplyKey: quickBox.key, signal: quickBox.pictures.signal })}>quick send</button>
           <button type="button" onClick={() => onReply?.()}>reply</button>
           <button type="button" onClick={() => void onSaveQuickReplyDraft?.(savedReply.text, { email: { id: 'm1', subject: 'Plans', from: [{ email: 'ben@example.org' }], to: [{ email: 'a@example.org' }], messageId: ['m1@example.org'] }, login: savedReply.login }).then((id) => { savedReply.id = id ?? null; })}>save unsent reply</button>
         </div>
@@ -108,7 +109,7 @@ let folders: Mailbox[];
 beforeEach(() => {
   stubAppStart();
   useToastStore.setState({ toasts: [] });
-  Object.assign(quickBox, { key: 'm1-box', text: '', open: true });
+  Object.assign(quickBox, { key: 'm1-box', text: '', open: true, pictures: new AbortController() });
   Object.assign(savedReply, { text: 'Count me in', login: 'login-b', id: undefined });
   clearAllHooks();
   forgetEmailPrefetches();
@@ -133,12 +134,14 @@ beforeEach(() => {
     enableUnifiedMailbox: false, interfaceLayout: 'default', mailLayout: 'split', disableThreading: false,
     sendDelaySeconds: 5, sendConfirmation: false, placeholderWarningEnabled: false, attachmentReminderEnabled: false,
   } as never);
-  sendEmail = vi.fn(async () => {
+  sendEmail = vi.fn(async (...args: unknown[]) => {
+    const options = args[16] as { localAccountId?: string } | undefined;
     const sendAt = new Date(Date.now() + 5000).toISOString();
     useEmailStore.setState({
       pendingUndoSend: {
         submissionId: 'sub-1', emailId: 'sent-1', identityId: 'i', sendAt, isSmime: false,
         countsBefore: { sent: 51, scheduled: 0 },
+        localAccountId: options?.localAccountId,
       },
     } as never);
     // The server files it in Sent and lists its submission at once.
@@ -169,6 +172,60 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('a web picture on a quick reply', () => {
+  const logo = 'https://brand.example/logo.png';
+  let original: ReturnType<typeof useIdentityStore.getState>['identities'];
+  beforeEach(() => {
+    original = useIdentityStore.getState().identities;
+    useIdentityStore.setState({ identities: [{
+      id: 'me', email: 'a@example.org', name: 'Me', mayDelete: false, htmlSignature: `<img class="bulwark-embed" src="${logo}">`,
+    }] });
+    useSettingsStore.setState({ signatureReplyForwardEnabled: true });
+  });
+  afterEach(() => { act(() => useIdentityStore.setState({ identities: original })); });
+
+  it('sends the reply with a link when leaving the message stops the picture request', async () => {
+    const fetchImage = vi.spyOn(signatureImages, 'fetchSignatureImage').mockImplementation((_url, signal) =>
+      new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('Closed')))));
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('quick send'));
+    await waitFor(() => expect(fetchImage).toHaveBeenCalledOnce());
+    await act(async () => {
+      useEmailStore.setState({ selectedEmail: row('m0', 0) });
+      quickBox.pictures.abort();
+    });
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledOnce());
+    expect(sendEmail.mock.calls[0][10]).toContain(logo);
+    expect(sendEmail.mock.calls[0][10]).not.toContain('bulwark-embed');
+  });
+
+  it('undoes through the sending login when the user switched accounts while the picture waited', async () => {
+    const clientB = { ...client, getAccountId: () => 'acc-b', getUsername: () => 'b@example.org' };
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? clientB : undefined) as never,
+      getAllConnectedClients: () => new Map([['login-a', client], ['login-b', clientB]]) as never,
+    });
+    const fetchImage = vi.spyOn(signatureImages, 'fetchSignatureImage').mockImplementation((_url, signal) =>
+      new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('Closed')))));
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('quick send'));
+    await waitFor(() => expect(fetchImage).toHaveBeenCalledOnce());
+    await act(async () => {
+      useAuthStore.setState({ activeAccountId: 'login-b', client: clientB as never });
+      quickBox.pictures.abort();
+    });
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledOnce());
+    const undo = await waitFor(() => {
+      const toast = useToastStore.getState().toasts.find((t) => t.action);
+      expect(toast).toBeTruthy();
+      return toast!;
+    });
+    await act(async () => { undo.action!.onClick(); });
+    await waitFor(() => expect(cancelUndoSend).toHaveBeenCalledOnce());
+    expect(cancelUndoSend.mock.calls[0][0]).toBe(client);
+  });
 });
 
 describe('a quick reply in its Undo window', () => {

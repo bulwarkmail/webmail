@@ -701,6 +701,7 @@ export interface MailboxMoveScope {
   ownerAccountId?: string;
   jmapMailboxId: string;
   jmapParentId: string | null;
+  undo?: { from: string | null; wasInTrash: boolean };
 }
 
 /** Resolve blobs from the message's source, or the folder being browsed. */
