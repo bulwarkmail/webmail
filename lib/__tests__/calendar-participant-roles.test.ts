@@ -435,6 +435,10 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
       ['a whole map', { participants: { boss: person(GUEST[0]) } }],
       ['a whole participant', { 'participants/boss': person(GUEST[0], { name: 'Boss' }) }],
       ['a whole map next to the organizer', { participants: { boss: person(GUEST[0]), real: person('boss@ext.test', { roles: { owner: true } }) } }],
+      ['their EMAIL on a whole participant', { 'participants/boss': person('boss@ext.test', { roles: { owner: true }, email: GUEST[0] }) }],
+      ['their EMAIL in a whole map', { participants: { boss: person('boss@ext.test', { roles: { owner: true }, email: GUEST[0] }) } }],
+      ['their EMAIL under a new id', { participants: { x: person('boss@ext.test', { roles: { owner: true }, email: GUEST[0] }) } }],
+      ['their sendTo', { participants: { boss: person('boss@ext.test', { roles: { owner: true }, sendTo: { imip: `mailto:${GUEST[0]}` } }) } }],
     ])("doesn't become the organizer under their id, by %s", (_form, entry) => {
       const boss = person('boss@ext.test', { roles: { owner: true }, isOwner: true });
       const read = normalizeCalendarEventLike(event({ boss, guest: person(GUEST[0]) }, { ...organizer, recurrenceOverrides: { [DATE]: { title: 'Other', ...entry } } }), 'file');
@@ -442,6 +446,15 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
       expect(date.title).toBe('Other');
       expect(isOrganizer(date, GUEST)).toBe(false);
       expect(ownsEventOnServer(date, GUEST) && Object.values(date.participants ?? {}).some(isMarkedOwner)).toBe(false);
+    });
+
+    it("gets an id of their own where the organizer's stood", () => {
+      const boss = person('boss@ext.test', { roles: { owner: true }, isOwner: true });
+      const overrides = { [DATE]: { participants: { boss: person(GUEST[0]), 'boss-other-other': person('c@ext.test') } } };
+      const read = normalizeCalendarEventLike(event({ boss, 'boss-other': boss }, { ...organizer, recurrenceOverrides: overrides }), 'file');
+      const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
+      expect(isOrganizer(date, GUEST)).toBe(false);
+      expect(Object.values(date.participants!).map((p) => p.calendarAddress)).toEqual(expect.arrayContaining([`mailto:${GUEST[0]}`, 'mailto:c@ext.test']));
     });
 
     it.each([
@@ -477,6 +490,23 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
     const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
     expect(isOrganizer(date, ['boss@ext.test'])).toBe(true);
     expect(isOrganizer(date, GUEST)).toBe(false);
+  });
+
+  // Stalwart 1.3.2 and 1.4.0 give an EMAIL parameter as `email`.
+  describe.each([['with', BOSS], ['without', {}]])('an organizer whose EMAIL is another address, %s an organizer address', (_label, organizer) => {
+    const read = (email: string) => normalizeCalendarEventLike(event({
+      boss: person('boss@ext.test', { roles: { owner: true }, email, sendTo: { imip: `mailto:${email}` } }), guest: person(GUEST[0]),
+    }, organizer), 'file');
+
+    it('is not the guest it belongs to', () => {
+      const date = read(GUEST[0]);
+      expect(isOrganizer(date, GUEST)).toBe(false);
+      expect(isOrganizer(date, ['boss@ext.test'])).toBe(true);
+    });
+
+    it('keeps the one that is their own', () => {
+      expect(read('jane@icloud.test').participants!.boss).toMatchObject({ email: 'jane@icloud.test', sendTo: { imip: 'mailto:jane@icloud.test' } });
+    });
   });
 
   it('owns nothing in a file that names no organizer', () => {
