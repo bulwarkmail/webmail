@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore } from '../email-store';
+import { newList, useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
 import { useAuthStore } from '../auth-store';
 import { useMessageListTabsStore } from '../message-list-tabs-store';
@@ -145,7 +145,7 @@ describe('label views during refresh and navigation', () => {
       const request = operation === 'refresh' ? state.refreshCurrentMailbox(client)
         : operation === 'fetch' ? state.fetchEmails(client) : state.loadMoreEmails(client);
       useEmailStore.getState().selectKeyword('Notes');
-      useEmailStore.setState({ emails: [notes], totalEmails: 1, hasMoreEmails: false, isLoading: false });
+      useEmailStore.setState({ ...newList([notes]), totalEmails: 1, hasMoreEmails: false, isLoading: false });
       pending.resolve({ emails: [voice], total: 3, hasMore: true });
       await request;
 

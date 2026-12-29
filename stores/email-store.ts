@@ -1259,6 +1259,7 @@ async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, 
   // cannot be re-evaluated from a list of changed ids, and the unified /
   // cross-account views fan out over several accounts.
   if (
+    s.oldRows ||
     s.isUnifiedView ||
     s.isScheduledView ||
     s.selectedKeyword ||
@@ -2098,8 +2099,8 @@ export function openPlace(state: Pick<EmailStore, 'viewingAccountId' | 'selected
   const login = state.viewingAccountId ?? useAuthStore.getState().activeAccountId;
   // Every account's Scheduled has the one folder id, and its own scope.
   return JSON.stringify(state.selectedKeyword
-    ? [login, state.selectedKeyword, state.selectedKeywordAccountId]
-    : [login, state.selectedMailbox, state.scheduledAccountScope]);
+    ? ['tag', login, state.selectedKeyword, state.selectedKeywordAccountId]
+    : ['folder', login, state.selectedMailbox, state.scheduledAccountScope]);
 }
 
 /** Notes, as another folder or tag opens (`next`), that the rows listed are not its own. */
@@ -2116,8 +2117,11 @@ function leavingRows(state: EmailStore, next: Partial<EmailStore>): Pick<EmailSt
 export const hasOldRows = (state: Pick<EmailStore, 'oldRows' | 'listRequested' | 'emails' | 'isScheduledView'>): boolean =>
   state.oldRows && state.listRequested && state.emails.length > 0 && !state.isScheduledView;
 
-/** The rows of the open list, in place of what was there. */
-export const newList = (emails: Email[]): Pick<EmailStore, 'emails' | 'oldRows'> => ({ emails, oldRows: false });
+/**
+ * The rows of the open list, in place of what was there. The state those were
+ * current at goes with them: a page read together with its own names it after.
+ */
+export const newList = (emails: Email[]): Pick<EmailStore, 'emails' | 'oldRows' | 'emailListSync'> => ({ emails, oldRows: false, emailListSync: null });
 
 // captureEmailListQuery drops a page in flight once the search input
 // changes, so whatever changes it has to clear the page's loading flag too.
@@ -8464,6 +8468,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           }
           return {
             ...newList(merged),
+            emailListSync: syncAfterRefresh,
             hasMoreEmails: hasMore,
             totalEmails: effectiveTotal,
             threadEmailsCache: newCache,
@@ -10244,7 +10249,7 @@ if (typeof window !== 'undefined') {
       // A pop-out's list is the one message it shows, not the folder's.
       if (isPopoutWindow()) return;
       // Nor are the rows shown while a list loads. It is written when that is there.
-      if (s.isLoading) return;
+      if (s.isLoading || s.oldRows) return;
       // Don't snapshot search results, keyword filters, the scheduled view, a
       // secondary account's view or a unified/cross-account list - the previous
       // plain listing stays in place for the next boot. A unified list mixes

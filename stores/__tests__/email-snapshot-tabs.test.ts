@@ -50,7 +50,11 @@ describe('the list kept for the next start', () => {
     useEmailStore.setState({ selectedMailbox: 'b', isLoading: true, emails: rows('opened from a link') });
     vi.advanceTimersByTime(1500);
     expect(kept()?.emails.map((email) => email.subject)).toEqual(['first']);
-    useEmailStore.setState({ isLoading: false, emails: rows('opened from a link', 'second') });
+    // A delete that is answered meanwhile ends the loading state, not the wait.
+    useEmailStore.setState({ isLoading: false, oldRows: true, emails: rows('of the folder before') });
+    vi.advanceTimersByTime(1500);
+    expect(kept()?.emails.map((email) => email.subject)).toEqual(['first']);
+    useEmailStore.setState({ isLoading: false, oldRows: false, emails: rows('opened from a link', 'second') });
     vi.advanceTimersByTime(1500);
     expect(kept()?.emails.map((email) => email.subject)).toEqual(['opened from a link', 'second']);
   });

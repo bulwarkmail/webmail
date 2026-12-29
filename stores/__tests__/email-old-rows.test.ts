@@ -4,7 +4,7 @@ import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { useAuthStore } from '@/stores/auth-store';
-import { hasOldRows, useEmailStore } from '@/stores/email-store';
+import { hasOldRows, newList, useEmailStore } from '@/stores/email-store';
 
 // Another folder is opened, and its list takes a while. The rows of the one
 // before stay until then and can't be used. Whatever ends the wait ends that,
@@ -107,6 +107,28 @@ describe('the rows of the folder before', () => {
     expect([takes(), store().emails[0].id]).toEqual([2, 'projects-1']);
   });
 
+  it.each([
+    ['emptied', () => {}, [] as string[]],
+    ['cut down to the message of a link', () => useEmailStore.setState(newList([mail('inbox-1', 'inbox')])), ['inbox-1']],
+  ])('make no list look up to date that was %s when its own quiet load failed', async (_how, meanwhile, left) => {
+    open('inbox');
+    await answer();
+    forgetFolderLists();
+    open('projects');
+    waiting = [];
+    store().selectMailbox('inbox');
+    meanwhile();
+    void store().fetchEmails(client, 'inbox', { background: true });
+    await answer(new Error('Too many requests'));
+    expect(store().emails.map((email) => email.id)).toEqual(left);
+    // The server is back: the next quiet load reads the whole page, not only what changed.
+    void store().fetchEmails(client, 'inbox', { background: true });
+    await settled();
+    expect(waiting.map(({ name }) => name)).toEqual(['getEmails']);
+    await answer();
+    expect(store().emails.map((email) => email.id)).toEqual(['inbox-1', 'inbox-2']);
+  });
+
   it('are not the ones a search is typed over in the folder that is open', async () => {
     const seen = new Set<number>();
     const stop = useEmailStore.subscribe(({ emails }) => seen.add(emails.length));
@@ -164,6 +186,25 @@ describe('the rows of the folder before', () => {
     store().selectAccountMailbox(null, 'inbox');
     void store().fetchEmails(client, 'inbox');
     expect(store().emails.map((email) => email.id)).toEqual(['inbox-1', 'inbox-2']);
+  });
+
+  it('are told apart from those of a tag with the id of the folder', async () => {
+    open('projects');
+    await answer();
+    store().selectKeyword('projects');
+    void store().fetchEmails(client);
+    expect(takes()).toBe(0);
+    while (waiting.length > 0) await answer();
+    expect(takes()).toBe(store().emails.length);
+  });
+
+  it("are no baseline for what a push says of the folder that loads, another login's with the same id", async () => {
+    open('inbox');
+    await answer();
+    store().selectAccountMailbox('other', 'inbox');
+    void store().searchEmails(client, 'report');
+    store().setSearchQuery('');
+    expect(await store().applyEmailDelta(client, 's2')).toBe(false);
   });
 
   it('are not locked where no list is asked for', () => {
