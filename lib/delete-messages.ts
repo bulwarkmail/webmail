@@ -10,7 +10,8 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { REFUSED_WITHOUT_REASON, TRASH_MISSING, deleteDestroys, folderToLeaveOnDelete } from "@/stores/email/deletes";
 import { recordUndo } from "@/lib/undo-history";
 import { toast } from "@/stores/toast-store";
-import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { captureListPlace } from "@/stores/email/list-requests";
+import { askedSelection, resolveSelectedEmails } from "@/stores/email/source-batches";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { ruleKeys } from "@/stores/email/row-where";
 import type { StoreGet, StoreSet } from "@/stores/email/types";
@@ -21,15 +22,15 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
  * What deleting these messages does to each: destroyed (deleteDestroys),
  * taken out of the Trash or Junk on screen while it stays in another folder
  * (`leave`, folderToLeaveOnDelete; `leftFolder` names that folder), or
- * moved to the Trash.
+ * moved to the Trash. `mayDestroy`: only these are destroyed, as batchDelete has it.
  */
-export function deletePlan(get: StoreGet, messages: Email[], client: IJMAPClient): { forever: Email[]; trash: Email[]; leave: Email[]; leftFolder?: Mailbox } {
+export function deletePlan(get: StoreGet, messages: Email[], client: IJMAPClient, mayDestroy?: Set<string>): { forever: Email[]; trash: Email[]; leave: Email[]; leftFolder?: Mailbox } {
   const forever: Email[] = [];
   const trash: Email[] = [];
   const leave: Email[] = [];
   let leftFolder: Mailbox | undefined;
   for (const message of messages) {
-    if (deleteDestroys(get, message, client)) {
+    if (deleteDestroys(get, message, client) && (!mayDestroy || mayDestroy.has(emailKeyFor(message)))) {
       forever.push(message);
       continue;
     }
@@ -154,7 +155,8 @@ async function confirmDelete(o: {
  * for what went to the Trash. A server that refuses some of the move (a
  * shared folder where only some may be deleted) moves the others: those
  * leave the list, the rest stay, and the toast says how many stayed and why.
- * False when the user said no.
+ * The yes is about these messages as they are by then (askedMessages). False
+ * when the user said no or none of them is in the list any more.
  */
 export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
   client: IJMAPClient;
@@ -184,21 +186,27 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
     return false;
   }
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
-  const plan: ReturnType<typeof deletePlan> = o.forGood ? { forever: messages, trash: [], leave: [] } : deletePlan(get, messages, client);
-  const { forever, trash, leave } = plan;
-  if (!isFullCatalogReady()) await waitForFullCatalog();
+  const asked = askedSelection(get, keys);
+  const planOf = (which: Email[], mayDestroy?: Set<string>): ReturnType<typeof deletePlan> =>
+    (o.forGood ? { forever: which, trash: [], leave: [] } : deletePlan(get, which, client, mayDestroy));
+  const plan = planOf(messages);
+  if (!isFullCatalogReady()) {
+    const isSameList = captureListPlace(get);
+    await waitForFullCatalog();
+    // Another folder is open: nothing was asked yet, and the row to ask in is gone.
+    if (!isSameList()) return false;
+  }
   // The folder as the sidebar names it ("Papierkorb", not the server's "Deleted Items").
-  const leftFolder = plan.leftFolder ? shownMailboxName(plan.leftFolder, t) : undefined;
-  const rows = selectionRowCount(messages, keys.size, disableThreading);
+  const nameOf = (folder: Mailbox | undefined) => (folder ? shownMailboxName(folder, t) : undefined);
   const more = o.sentCopies ? tRemove('includes_sent', { count: o.sentCopies }) : undefined;
-  const leaveLine = leave.length > 0 ? tRemove('leave_line', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
+  const leaveLine = plan.leave.length > 0 ? tRemove('leave_line', { count: plan.leave.length, folder: nameOf(plan.leftFolder) ?? '' }) : undefined;
   if (!(await confirmDelete({
-    forever: forever.length,
-    trash: trash.length + (keys.size - messages.length),
-    leave: leave.length,
-    rows,
+    forever: plan.forever.length,
+    trash: plan.trash.length + (keys.size - messages.length),
+    leave: plan.leave.length,
+    rows: selectionRowCount(messages, keys.size, disableThreading),
     disableThreading,
-    leftFolder,
+    leftFolder: nameOf(plan.leftFolder),
     leaveLine,
     oneConversation,
     more,
@@ -206,6 +214,16 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
     t,
     tRemove,
   }))) return false;
+  const now = asked();
+  if (!now) {
+    toast.error(t('deep_link.message_not_found'));
+    return false;
+  }
+  // What happens to each by where it is now; destroyed only when the question said so.
+  const mayDestroy = new Set(plan.forever.map(emailKeyFor));
+  const { forever, trash, leave, ...by } = planOf(now.messages, mayDestroy);
+  const leftFolder = nameOf(by.leftFolder);
+  const rows = selectionRowCount(now.messages, now.keys.size, disableThreading);
   // Undo puts back what moved to the Trash and what left the Trash or Junk.
   const restore = trash.length + leave.length > 0 ? restoreBatchesFor(get, [...trash, ...leave], client) : null;
   const removed = leave.length > 0 ? t('notifications.left_folder', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
@@ -227,10 +245,11 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
           : forever.length === 0 && trash.length === 0 && removed
             ? removed
             : batchToastTitle(t, forever.length > 0 ? 'delete' : 'trash', rows, disableThreading);
+  // Named, unless they are what is ticked: then the ticks go with them.
+  const ticked = get().selectedEmailKeys;
+  const isTicked = !named && ticked.size === now.keys.size && [...ticked].every((key) => now.keys.has(key));
   await runBatchEmailAction(get, set, async () => {
-    // Decided again by where each message is now; destroyed only when the
-    // question said so (`forever`).
-    const done = await get().batchDelete(client, named, new Set(forever.map(emailKeyFor)), ...(o.forGood ? [true] : []));
+    const done = await get().batchDelete(client, isTicked ? undefined : now.keys, mayDestroy, ...(o.forGood ? [true] : []));
     const { emails: listed, error } = get();
     if (done || !error || recoverableKeys.length === 0) return done;
     const listedNow = new Set(listed.map(emailKeyFor));

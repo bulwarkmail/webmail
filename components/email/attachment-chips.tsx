@@ -7,6 +7,8 @@ import { shownFileName } from "@/lib/attachment-name";
 import { isLikelyEmbedded, isReportPart } from "@/lib/attachment-visibility";
 import type { Attachment, Email } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
+import { originOf } from "@/lib/jmap/core/origin";
+import { emailKeyFor } from "@/lib/thread-utils";
 
 /**
  * A message can carry a dozen inline images — signature logos, tracking
@@ -136,6 +138,8 @@ export function AttachmentChips({ attachments, onOpen, max = 2, leading, variant
  * `attachments` (#1089), so a row with a paperclip loads its own once it is
  * mounted; an email that already has them (thread expansion, demo data) is
  * used as is. `undefined` while the answer is still out.
+ *
+ * The list keeps a row for the next message at its place (see useRowSlots).
  */
 export function useListAttachments(email: Email, load?: LoadListAttachments): Attachment[] | undefined {
   const needsLoad = !!load && !!email.hasAttachment && !email.attachments;
@@ -144,33 +148,34 @@ export function useListAttachments(email: Email, load?: LoadListAttachments): At
   // height instead of growing a frame later and making the list correct
   // the scroll position under the reader.
   // `attachments: null` is "asked, no answer yet".
-  const [loaded, setLoaded] = useState<{ id: string; attachments: Attachment[] | null } | null>(() => {
+  const [loaded, setLoaded] = useState<{ email: Email; attachments: Attachment[] | null } | null>(() => {
     const cached = needsLoad ? load?.peek?.(email) : undefined;
-    return cached ? { id: email.id, attachments: cached } : null;
+    return cached ? { email, attachments: cached } : null;
   });
+  const isThis = (state: typeof loaded): state is NonNullable<typeof loaded> =>
+    !!state && emailKeyFor(state.email) === emailKeyFor(email) && originOf(state.email) === originOf(email);
 
   useEffect(() => {
     if (!needsLoad || !load) return;
-    const id = email.id;
     let answered = false;
     const cancel = load(email, (attachments) => {
       answered = true;
-      setLoaded((prev) => prev?.id === id && prev.attachments === attachments ? prev : { id, attachments });
+      setLoaded((prev) => (isThis(prev) && prev.attachments === attachments ? prev : { email, attachments }));
     });
     // The peek ran during render, before the list's owner had caught up with
     // a view change, so it may have read another account's entry for the
     // same id. The loader's answer is the real one; without one yet, wait.
     if (!answered) {
-      setLoaded((prev) => ((prev?.id === id && prev.attachments === null) || (prev === null && !load.peek?.(email)) ? prev : { id, attachments: null }));
+      setLoaded((prev) => ((isThis(prev) && prev.attachments === null) || (prev === null && !load.peek?.(email)) ? prev : { email, attachments: null }));
     }
     return cancel;
     // The row's email object is replaced on every keyword change; only a
     // different message needs a different answer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needsLoad, load, email.id]);
+  }, [needsLoad, load, emailKeyFor(email), originOf(email)]);
 
   if (email.attachments) return email.attachments;
-  if (loaded?.id === email.id) return loaded.attachments ?? undefined;
+  if (isThis(loaded)) return loaded.attachments ?? undefined;
   // A row the list keeps for another message (see useRowSlots) starts with
   // the last one's state: read the cache for this one, as a new row does in
   // its first render, or the paperclip showed for a frame on a message
