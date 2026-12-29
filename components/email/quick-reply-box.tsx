@@ -9,6 +9,7 @@ import { BreakableAddress } from "@/components/ui/breakable-address";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { toUnicodeEmail } from "@/lib/idn";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from "@/lib/composing-key";
 import type { useQuickReply } from "@/hooks/use-quick-reply";
 import { QuickReplyPluginActions } from "./quick-reply-plugin-actions";
 
@@ -84,10 +85,14 @@ export function QuickReplyBox({ quickReply, account, onOpenFullEditor, above, he
               onChange={(e) => quickReply.setText(e.target.value)}
               onFocus={() => quickReply.setFocused(true)}
               onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                  e.preventDefault();
-                  void quickReply.send();
-                }
+                if (e.defaultPrevented || isComposingKey(e)) return;
+                const hasPrimaryModifier = e.metaKey || e.ctrlKey;
+                if (!hasPrimaryModifier || e.altKey || e.key !== "Enter") return;
+                // Mod+Shift+Enter is Schedule send in the full composer; quick reply
+                // does not schedule, so Shift must never trigger an immediate send.
+                e.preventDefault();
+                if (e.repeat || e.shiftKey) return;
+                void quickReply.send();
               }}
               placeholder={quickReply.placeholder}
               className={cn(

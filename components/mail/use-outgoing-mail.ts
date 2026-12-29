@@ -63,6 +63,7 @@ const isSendNow = (sendAt: string, now = Date.now()) => Date.parse(sendAt) <= no
 interface OutgoingMailOptions {
   client: IJMAPClient | null;
   isMobile: boolean;
+  hasConversation?: boolean;
   setActiveView: (view: 'list' | 'viewer') => void;
   selectedEmail: Email | null;
   identities: Identity[];
@@ -100,7 +101,7 @@ interface OutgoingMailOptions {
  * scheduled send.
  */
 export function useOutgoingMail({
-  client, isMobile, setActiveView, selectedEmail, identities, isScheduledView, sendDelaySeconds, pendingUndoSend,
+  client, isMobile, hasConversation = false, setActiveView, selectedEmail, identities, isScheduledView, sendDelaySeconds, pendingUndoSend,
   activeAccountId, pendingDraft, composerMode, setShowComposer, setPendingDraft, openFreshComposer, answeredEmailId,
   answeredEmailSource, composerSourceEmail, composerFileTargets, confirmDialog, handleEditDraft, handleReply,
   applyMailDeepLinkRef, openEmail, backToList, echoSentReply, dropEcho,
@@ -131,8 +132,9 @@ export function useOutgoingMail({
   // Reschedule from the list's menu, which does not wait for it: report here.
   const rescheduleListEmail = async (email: Email, delayedUntil: string) => {
     if (!client || !email.emailSubmissionId || !email.scheduledIdentityId) return;
+    if (email.sourceAccountId && email.scheduledAccountId && email.sourceAccountId !== email.scheduledAccountId) return;
     try {
-      const result = await rescheduleScheduledEmail(client, email.emailSubmissionId, email.id, email.scheduledIdentityId, delayedUntil, email.scheduledAccountId);
+      const result = await rescheduleScheduledEmail(client, email.emailSubmissionId, email.id, email.scheduledIdentityId, delayedUntil, email.scheduledAccountId ?? email.sourceAccountId);
       announceRescheduled(result, delayedUntil);
     } catch (error) {
       console.error('Failed to reschedule the scheduled send:', error);
@@ -204,7 +206,8 @@ export function useOutgoingMail({
   // and compose again".
   const handleCancelScheduledSend = async (email: Email) => {
     if (email.isSmimeScheduled || email.scheduledUndoStatus !== 'pending') return;
-    const wasOpen = emailStore.getState().selectedEmail?.id === email.id;
+    const open = emailStore.getState().selectedEmail;
+    const wasOpen = !!open && emailKeyFor(open) === emailKeyFor(email);
     const restored = await cancelScheduledForEdit(email);
     if (restored === undefined) return;
     // The store closed it in the reader; on a phone the list comes back.
@@ -482,7 +485,7 @@ export function useOutgoingMail({
     // fails comes back through onSendFailed, which opens the composer again.
     setShowComposer(false);
     setPendingDraft(null);
-    if (isMobile && !emailStore.getState().selectedEmail) setActiveView('list');
+    if (isMobile && !emailStore.getState().selectedEmail && !hasConversation) setActiveView('list');
     const progress = startSendProgress({
       sending: t('compose_send.sending'),
       sent: t('compose_send.sent'),
@@ -522,7 +525,7 @@ export function useOutgoingMail({
       }
       // On a phone the composer takes over the reading pane. With no message
       // open behind it, that pane is empty and has no way back to the list.
-      if (isMobile && !emailStore.getState().selectedEmail) setActiveView('list');
+      if (isMobile && !emailStore.getState().selectedEmail && !hasConversation) setActiveView('list');
       if (result.filingError) {
         // The mail went out, but a post-send step (filing to Sent /
         // removing the old draft) was rejected - warn instead of staying

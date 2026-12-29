@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore } from '@/stores/account-store';
 import { usePolicyStore } from '@/stores/policy-store';
+import { useUIStore } from '@/stores/ui-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 
 // The rule (components/mail/use-email-actions.ts): an action on a
@@ -116,5 +117,34 @@ describe('a conversation row of three messages', () => {
     const { handlers, conversation } = setup(where);
     act({ conversation });
     expect(handedOver(handlers[handler])).toEqual(ALL);
+  });
+});
+
+describe('touch-action and pinch zoom on swipeable rows', () => {
+  afterEach(() => {
+    useUIStore.setState({ isMobile: false });
+  });
+
+  it.each([
+    ['single message row', [mail('m1', 9)]],
+    ['conversation row', row()],
+  ])('allows pinch-zoom and does not delete or archive when pinching a %s', (_label, emails) => {
+    useUIStore.setState({ isMobile: true });
+    useEmailStore.setState({ emails, mailboxes: folders, selectedMailbox: 'inbox', totalEmails: emails.length });
+    const onDelete = vi.fn();
+    const onArchive = vi.fn();
+    const { container } = render(<EmailList emails={emails} onDelete={onDelete} onArchive={onArchive} />);
+    const rowEl = container.querySelector('[data-menu-row]') as HTMLElement;
+
+    expect(rowEl.style.touchAction).toBe('pan-y pinch-zoom');
+
+    fireEvent.touchStart(rowEl, { touches: [{ identifier: 1, clientX: 200, clientY: 50 }] });
+    fireEvent.touchStart(rowEl, { touches: [{ identifier: 1, clientX: 200, clientY: 50 }, { identifier: 2, clientX: 240, clientY: 50 }] });
+    fireEvent.touchMove(rowEl, { touches: [{ identifier: 1, clientX: 40, clientY: 50 }, { identifier: 2, clientX: 360, clientY: 50 }] });
+    fireEvent.touchEnd(rowEl, { touches: [{ identifier: 2, clientX: 360, clientY: 50 }], changedTouches: [{ identifier: 1, clientX: 40, clientY: 50 }] });
+    fireEvent.touchEnd(rowEl, { touches: [], changedTouches: [{ identifier: 2, clientX: 360, clientY: 50 }] });
+
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onArchive).not.toHaveBeenCalled();
   });
 });

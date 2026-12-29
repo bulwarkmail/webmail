@@ -155,7 +155,7 @@ export function useRowSwipe({ swipeRows, rightAction, leftAction, run, longPress
     ? {
         onTouchStart: (e) => { longPress.onTouchStart(e); swipeHandlers.onTouchStart(e); },
         onTouchMove: (e) => { longPress.onTouchMove(e); swipeHandlers.onTouchMove(e); },
-        onTouchEnd: (e) => { longPress.onTouchEnd(e); swipeHandlers.onTouchEnd(); },
+        onTouchEnd: (e) => { longPress.onTouchEnd(e); swipeHandlers.onTouchEnd(e); },
         onTouchCancel: () => { longPress.onTouchCancel(); swipeHandlers.onTouchCancel(); },
       }
     : longPress;

@@ -15,7 +15,7 @@ import { KEYWORD_DRAFT, KEYWORD_SEEN, keywordPointer } from "./patch-pointer";
 import { debug } from "@/lib/debug";
 import { sanitizeDisplayName, splitMailbox } from "@/lib/rfc5322-mailbox";
 import { jmapError, jmapErrorType, jmapSetError, type JmapErrorInfo } from "./core/errors";
-import { RescheduleDroppedError, RescheduleRestoredError } from "./reschedule-error";
+import { RescheduleDroppedError, RescheduleReadError, RescheduleRestoredError } from "./reschedule-error";
 import { isStandInId } from "./stand-in-ids";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
@@ -1160,11 +1160,10 @@ export class SubmissionSteps {
       throw submissionFailure(error, keepsCopy);
     }
   }
-  async #getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined> {
-    const result = await submissions.getEmailSubmissions<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }, null>(this.c.transport,
+  async #getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ list?: Array<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }>; notFound?: string[] | null } | null> {
+    return submissions.getEmailSubmissions<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }, null>(this.c.transport,
       accountId ?? await this.#resolveSubmissionAccountId(submissionId), [submissionId], ['identityId', 'envelope', 'sendAt'],
       { onError: 'empty', empty: null });
-    return result?.list?.[0];
   }
   /**
    * The account a message sent From `fromEmail` belongs to: where it is
@@ -2192,12 +2191,28 @@ export class SubmissionSteps {
     const mailboxes = await this.c.api.getMailboxes(submissionAccountId);
     const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
-    const original = await this.#getEmailSubmissionForReschedule(submissionId, submissionAccountId);
+    const originalResult = await this.#getEmailSubmissionForReschedule(submissionId, submissionAccountId);
+    if (originalResult?.notFound?.includes(submissionId)) throw new NoLongerScheduledError(false);
+    const original = originalResult?.list?.[0];
+    // Once cancelled, the only way back is to submit the same envelope with
+    // the time left on its hold. Headers may omit recipients (Bcc).
+    const originalTime = Date.parse(original?.sendAt ?? '');
+    if (Number.isFinite(originalTime) && originalTime <= Date.now()) {
+      const status = await this.#getSubmissionStatus(submissionId, submissionAccountId).catch(() => undefined);
+      if (status === 'final' || status === 'canceled') throw new NoLongerScheduledError(status === 'final');
+      throw new RescheduleReadError();
+    }
+    const existingEnvelope = original?.envelope;
+    const envelopeRecipients = existingEnvelope?.rcptTo;
+    if (!original || !Number.isFinite(originalTime) || !envelopeRecipients?.length
+      || envelopeRecipients.some(recipient => !recipient.email)) {
+      throw new RescheduleReadError();
+    }
     // The original's identity is one of the submission account's. The caller's
     // may be the composer's, from the login's own account: for a group
     // identity's message that id names nothing in the group account, or
     // another identity.
-    const submissionIdentityId = original?.identityId || identityId;
+    const submissionIdentityId = original.identityId || identityId;
     // The identity and the Email live beside the submission, so look both up in
     // the owning account. getIdentities() only knows the primary account's
     // identities; a shared identity missing there would silently put the login
@@ -2213,12 +2228,7 @@ export class SubmissionSteps {
     } catch (error) {
       console.error('Failed to get identity for reschedule:', error);
     }
-    const existingEnvelope = original?.envelope;
-    const email = existingEnvelope?.rcptTo?.length ? undefined : await this.c.api.getEmail(emailId, submissionAccountId);
-    const envelopeRecipients = existingEnvelope?.rcptTo?.length
-      ? existingEnvelope.rcptTo
-      : [...(email?.to || []), ...(email?.cc || []), ...(email?.bcc || [])];
-    const fromEmail = identity?.email || this.c.username;
+    const fromEmail = existingEnvelope?.mailFrom?.email || identity?.email || this.c.username;
 
     type Created = { id: string; sendAt?: string; deliveryStatus?: Record<string, DeliveryStatus> };
     // A server can apply the write and lose only its answer. Query the owner,
@@ -2257,13 +2267,17 @@ export class SubmissionSteps {
       if (!found) throw new ReplacementAbsentError();
       return found;
     };
-    // `until`: when the submission goes out (ms); absent, at once.
-    const createSubmission = async (until: number | undefined): Promise<Created> => {
+    // `until`: when the submission goes out (ms). Never omitted: a reschedule
+    // or its recovery must never fall back to an immediate send.
+    const createSubmission = async (until: number, opts?: { abortIfPast?: boolean }): Promise<Created> => {
       // HOLDFOR counts from when the server takes the request, so a retry
       // after making room takes the time spent off it.
-      const holdFor = () => until === undefined ? undefined : Math.max(1, Math.ceil((until - Date.now()) / 1000));
       const send = async () => {
-        const envelope = rescheduledEnvelope(fromEmail, holdFor(), existingEnvelope, envelopeRecipients);
+        if (opts?.abortIfPast && until <= Date.now()) {
+          throw new Error('Original scheduled send time has passed');
+        }
+        const holdFor = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+        const envelope = rescheduledEnvelope(fromEmail, holdFor, existingEnvelope, envelopeRecipients);
         return sendBatch(this.c.transport, [
           call('EmailSubmission/set', {
             accountId: submissionAccountId,
@@ -2356,18 +2370,17 @@ export class SubmissionSteps {
       // Not after a replacement whose answer was lost: that the server shows
       // none does not prove the request will never land, and a restore next to
       // it would send the message twice.
-      const originalTime = original?.sendAt ? new Date(original.sendAt).getTime() : NaN;
       let restored: Created | undefined;
-      if (!(error instanceof ReplacementAbsentError)) {
+      if (!(error instanceof ReplacementAbsentError) && originalTime > Date.now()) {
         try {
-          restored = await createSubmission(Number.isFinite(originalTime) && originalTime > Date.now() ? originalTime : undefined);
+          restored = await createSubmission(originalTime, { abortIfPast: true });
         } catch (restoreError) {
           if (restoreError instanceof SendUnconfirmedError) throw restoreError;
           console.error('Failed to restore the original scheduled send after reschedule failure:', restoreError);
         }
       }
       if (restored && !(await withdrawIfDead(restored).catch(() => null))) {
-        throw new RescheduleRestoredError(message, restored.id, restored.sendAt || original?.sendAt, error);
+        throw new RescheduleRestoredError(message, restored.id, restored.sendAt || original.sendAt, error);
       }
       // Neither went through: the message is not scheduled any more. Make sure
       // it sits in Drafts rather than in Sent looking like it went out.

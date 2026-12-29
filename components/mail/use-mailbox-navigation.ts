@@ -21,6 +21,7 @@ interface MailboxNavigationOptions {
   isMobile: boolean;
   setSidebarOpen: (open: boolean) => void;
   setActiveView: (view: 'list' | 'viewer') => void;
+  closePhoneConversation?: () => void;
   selectedMailbox: string;
   isUnifiedView: boolean;
   searchQuery: string;
@@ -37,7 +38,7 @@ interface MailboxNavigationOptions {
  * user chose otherwise.
  */
 export function useMailboxNavigation({
-  client, isMobile, setSidebarOpen, setActiveView, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
+  client, isMobile, setSidebarOpen, setActiveView, closePhoneConversation, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
   delayedSendSupported, buildPopulatedUnifiedAccounts,
 }: MailboxNavigationOptions) {
   const emailStore = useEmailStoreApi();
@@ -62,6 +63,7 @@ export function useMailboxNavigation({
   // On a phone the folder drawer closes over the list it opened.
   const showListOnPhone = () => {
     if (!isMobile) return;
+    closePhoneConversation?.();
     setSidebarOpen(false);
     setActiveView("list");
   };

@@ -783,11 +783,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const leaveAfterUnreadRef = useRef<(email: Email) => void>(() => {});
   const leaveAfterLatestUnread = (email: Email) => leaveAfterUnreadRef.current(email);
   const { replyHandlersRef, openInTabRef, openEmailInWindow } = useMailShortcuts({
-    activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, ask,
+    activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, conversationThread, ask,
     cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
     isMobile, isScheduledView, isUnifiedView, onDuty, rootRef: appRootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
-    selectedMailbox, selectedRowEmails, setActiveView, setCursorOnly, setMobileSearchOpen, setOpenFailure,
+    selectedMailbox, selectedRowEmails, setCursorOnly, setMobileSearchOpen, setOpenFailure,
     setShowShortcutsModal, setSidebarOpen, showComposer, showCrossStarred, sidebarOpen, stepFrom,
     unifiedRole, viewingAccountId,
     // Defined further down; called once the page has rendered, each as that render's.
@@ -798,13 +798,14 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       leaveAfterUnread: leaveAfterLatestUnread,
       handleClearSearch: () => handleClearSearch(),
       handleCompose: () => handleCompose(),
-      handleForward: () => handleForward(),
+      handleForward: (email) => handleForward(email),
       handleToggleStar: () => handleToggleStar(),
-      handleArchive: () => handleArchive(),
-      handleDelete: (forGood) => handleDelete(undefined, forGood),
+      handleArchive: (email, from) => handleArchive(email, from),
+      handleDelete: (forGood, email, from) => handleDelete(email, forGood, from),
+      handleDeleteConversation: (members, leave, reopen, opts) => handleDeleteConversation(members, leave, reopen, opts),
       handleCancelScheduledSend: (email) => handleCancelScheduledSend(email),
-      handleMarkAsSpam: () => handleMarkAsSpam(),
-      handleUndoSpam: () => handleUndoSpam(),
+      handleMarkAsSpam: (email) => handleMarkAsSpam(email),
+      handleUndoSpam: (email) => handleUndoSpam(email),
       goToStarred: () => goToStarred(),
       handleMailboxSelect: (mailboxId) => handleMailboxSelect(mailboxId),
       handleSelectContactSuggestion: (contact, field) => handleSelectContactSuggestion(contact, field),
@@ -1547,7 +1548,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       return;
     }
     clearComposer();
-    if (isMobile && !emailStore.getState().selectedEmail) setActiveView('list');
+    if (isMobile && !emailStore.getState().selectedEmail && !conversationThread) setActiveView('list');
     // Only the rising edge and a new session: what it reads is the state they opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showComposer, composerSessionId, isEmbedded]);
@@ -1616,7 +1617,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     handleEmailSend, handleDiscardDraft, handleSaveQuickReplyDraft, handleQuickReply, rescheduleListEmail,
     announceRescheduled, cancelScheduledForEdit, handleCancelScheduledSend, reportDraftOpenFailure,
   } = useOutgoingMail({
-    client, isMobile, selectedEmail, identities, isScheduledView, sendDelaySeconds, pendingUndoSend, activeAccountId,
+    client, isMobile, hasConversation: !!conversationThread, selectedEmail, identities, isScheduledView, sendDelaySeconds, pendingUndoSend, activeAccountId,
     pendingDraft, composerMode, setShowComposer, setPendingDraft, openFreshComposer, answeredEmailId,
     answeredEmailSource, composerSourceEmail, composerFileTargets, confirmDialog, handleEditDraft, handleReply,
     applyMailDeepLinkRef, setActiveView,
@@ -1692,9 +1693,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   }, [isEmbedded]);
 
   replyHandlersRef.current = {
-    reply: () => void handleReply(),
-    replyAll: () => void handleReplyAll(),
-    editDraft: () => void handleEditDraft().catch(reportDraftOpenFailure),
+    reply: (email) => void handleReply(undefined, email),
+    replyAll: (email) => void handleReplyAll(undefined, email),
+    editDraft: (email) => void handleEditDraft(email).catch(reportDraftOpenFailure),
   };
 
   const {
@@ -1762,7 +1763,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   }, [activeAccountId, viewingAccountId, setViewingAccount]);
 
   const { handleMailboxSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone } = useMailboxNavigation({
-    client, isMobile, setSidebarOpen, setActiveView, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
+    client, isMobile, setSidebarOpen, setActiveView, closePhoneConversation, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
     delayedSendSupported, buildPopulatedUnifiedAccounts,
   });
 
@@ -2064,6 +2065,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     if (!client || !email) return new Error('the mail page is not ready');
     setCursorOnly(false);
     setOpenFailure(null);
+    if (!opts?.cursor) closePhoneConversation();
 
     // If composing, close the composer the way its X does: it keeps the
     // draft and says so. Mountain View's compose window stays open while
@@ -2299,8 +2301,15 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   };
 
 
-  // A conversation row on a phone opens the phone's conversation view.
-  const handleOpenConversation = (thread: ThreadGroup) => openPhoneConversation(thread, client);
+  // A conversation row on a phone opens the phone's conversation view, clearing
+  // any open single message or in-flight single-message fetch behind it.
+  const handleOpenConversation = (thread: ThreadGroup) => {
+    emailOpenSeqRef.current += 1;
+    setLoadingEmail(false);
+    setOpenFailure(null);
+    selectEmail(null);
+    return openPhoneConversation(thread, client);
+  };
 
   // The folder the advanced search runs in. `rerun` re-queries straight away
   // when a search is running; Mountain View's form waits for its Search button.
@@ -2321,13 +2330,13 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // The composer, rendered in the reading pane - or, under Mountain View on
   // desktop, in a window docked over the list (see MvComposeWindow).
   const composerNode = renderMailComposer(emailStore.getState, {
-    activeAccountId, answeredEmailId, clearComposer, client, closeOpenComposer,
+    activeAccountId, answeredEmailId, clearComposer, closeMessage, client, closeOpenComposer,
     composerDraftText, composerFileTargets, composerHost, composerHostRef, composerInitialFiles, composerMode,
     composerPopOut, composerPrefill, composerRemount, composerRemountRef, composerRequestCloseRef,
     composerSessionId, composerSessionRef, composerSourceEmail, fetchScheduledEmails, forgetDiscardingDraft,
-    handleDiscardDraft, handleEmailSend, handleForward, inlineComposerReplyTo, isEmbedded, isMobile,
+    handleDiscardDraft, handleEmailSend, handleForward, hasConversation: !!conversationThread, inlineComposerReplyTo, isEmbedded, isMobile,
     isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
-    refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
+    refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox,
     setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
     setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, hostGone, keepWaitingDraft, openInTab,
   });
