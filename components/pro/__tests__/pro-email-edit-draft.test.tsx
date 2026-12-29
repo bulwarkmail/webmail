@@ -236,7 +236,7 @@ describe('Pro email view - editing a draft', () => {
     await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
     (viewerProps.current!.onEditDraft as () => void)();
 
-    expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftId: 'eaaaaab', draftLocalAccountId: 'userb@v10', draftAccountId: 'c' });
+    expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftId: 'eaaaaab', draftLocalAccountId: 'userb@v10', draftAccountId: 'c', composerLogin: 'userb@v10' });
   });
 
   // A text-only draft went to the rich editor (newlines collapsed, "<you>"

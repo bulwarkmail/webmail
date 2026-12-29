@@ -967,6 +967,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
 
     // A host that names no login reads through the main list, but the message says where from.
     const draftPlace = readSource(email, localAccountId);
+    const draftLogin = draftPlace?.localAccountId ?? localAccountId;
     const { body, bodyText, plainTextMode } = getDraftComposerBody(email);
 
     // Preserve the identity the draft was composed with — match name + address
@@ -975,7 +976,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const composerIdentities = multiAccountIdentities.enabled
       ? multiAccountIdentities.allIdentities
       : identities;
-    const matchedIdentityId = findDraftIdentityIdForLogin(composerIdentities, email.from?.[0], localAccountId);
+    const matchedIdentityId = findDraftIdentityIdForLogin(composerIdentities, email.from?.[0], draftLogin);
 
     // Drafts saved before #1189 stored an empty subject as the composer's
     // "(No Subject)" placeholder; reopen those with an empty field.
@@ -1004,14 +1005,14 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         // composer replaces, sends or discards it, through the login this
         // view names (see ComposerDraftData).
         draftAccountId: draftPlace ? draftPlace.accountId : shown?.accountId,
-        draftLocalAccountId: draftPlace?.localAccountId ?? localAccountId,
-        composerLogin: localAccountId,
+        draftLocalAccountId: draftLogin,
+        composerLogin: draftLogin,
         // The draft's already-uploaded parts - the classic path carries them
         // since #849; without this the Pro draft tab still opened the
         // composer without its files and the next save stripped them.
         attachments: email.attachments,
         priority: messagePriorityFromHeaders(email.headers),
-        classification: reopenedLabelChoice(email.headers, localAccountId),
+        classification: reopenedLabelChoice(email.headers, draftLogin),
       },
     }, { to: addresses(email.to), cc: addresses(email.cc), subject: draftSubject, body: bodyText }, () => leave(shownKey));
   }, [email, shown?.accountId, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);
