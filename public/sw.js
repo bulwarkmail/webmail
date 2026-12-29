@@ -245,11 +245,8 @@ async function keepCode(urls, buildId, clientId) {
 async function deleteStaleKeptCode() {
   if (typeof caches === "undefined" || typeof caches.keys !== "function") return;
   try {
-    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const openIds = new Set(open.map((c) => c.id));
-    const map = await readClientBuilds();
-    const inUse = new Set([BUILD_ID]);
-    for (const [id, build] of Object.entries(map)) if (openIds.has(id)) inUse.add(build);
+    const inUse = await buildsInUse();
+    if (!inUse) return;
     const kept = await readKeptCode();
     for (const name of await caches.keys()) {
       if (!name.startsWith(KEPT_CODE_PREFIX) || inUse.has(name.slice(KEPT_CODE_PREFIX.length))) continue;
@@ -491,8 +488,33 @@ async function writeClientBuilds(map) {
   }
 }
 
-/** Notes which build an open tab runs, and forgets tabs that are gone. */
-async function recordClientBuild(clientId, buildId) {
+/**
+ * The builds whose files stay: this worker's and those of the open tabs. Null while a page of the
+ * app hasn't said yet which one it runs (it still loads): it may need the files of any. It says so
+ * once it has started, and that asks again.
+ */
+async function buildsInUse() {
+  const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const map = await readClientBuilds();
+  const inUse = new Set([BUILD_ID]);
+  for (const client of open) {
+    const build = map[client.id];
+    if (typeof build === "string") inUse.add(build);
+    else if (client.url && appPagePath(new URL(client.url)) !== null) return null;
+  }
+  return inUse;
+}
+
+let clientBuildSteps = Promise.resolve();
+
+/** Notes which build an open tab runs, and forgets tabs that are gone. One after the other, or a tab's word is lost. */
+function recordClientBuild(clientId, buildId) {
+  const step = clientBuildSteps.then(() => noteClientBuild(clientId, buildId));
+  clientBuildSteps = step.catch(() => {});
+  return step;
+}
+
+async function noteClientBuild(clientId, buildId) {
   if (!clientId || typeof buildId !== "string" || !buildId) return;
   const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const openIds = new Set(open.map((c) => c.id));
@@ -512,11 +534,8 @@ async function recordClientBuild(clientId, buildId) {
 async function deleteStaleShellCaches() {
   if (typeof caches === "undefined" || typeof caches.keys !== "function") return;
   try {
-    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const openIds = new Set(open.map((c) => c.id));
-    const map = await readClientBuilds();
-    const inUse = new Set([BUILD_ID]);
-    for (const [id, build] of Object.entries(map)) if (openIds.has(id)) inUse.add(build);
+    const inUse = await buildsInUse();
+    if (!inUse) return;
     const keys = await caches.keys();
     await Promise.all(keys
       .filter((key) => key.startsWith(SHELL_CACHE_PREFIX) && !inUse.has(key.slice(SHELL_CACHE_PREFIX.length)))
@@ -755,7 +774,7 @@ self.addEventListener("sync", (event) => {
 self.addEventListener("message", (event) => {
   const data = event.data || {};
   if (data.type === "client-build") {
-    event.waitUntil(recordClientBuild(event.source && event.source.id, data.buildId).then(deleteStaleShellCaches));
+    event.waitUntil(recordClientBuild(event.source && event.source.id, data.buildId).then(() => Promise.all([deleteStaleShellCaches(), deleteStaleKeptCode()])));
     return;
   }
   if (data.type === "client-logins") {

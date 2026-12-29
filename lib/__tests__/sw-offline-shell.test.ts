@@ -436,6 +436,27 @@ describe('the caches of each build', () => {
       expect(await caches.has('bulwark-shell-a')).toBe(false);
     });
 
+    it("keeps every build's files while a page of the app still loads and hasn't said which one it runs", async () => {
+      const caches = new FakeCaches();
+      await caches.open('bulwark-shell-a');
+      const clients = [{ id: 'loading', url: 'https://mail.example.com/de/mail' }, { id: 'other', url: 'https://mail.example.com/api/files/1' }];
+      const next = loadWorker({ buildId: 'b', caches, clients });
+      await next.dispatch('activate');
+      expect(await caches.has('bulwark-shell-a')).toBe(true);
+      // It runs the new build: nobody needs the old one's files. A window that is no page of the app never says.
+      await next.dispatch('message', { data: { type: 'client-build', buildId: 'b' }, source: { id: 'loading' } });
+      expect(await caches.has('bulwark-shell-a')).toBe(false);
+    });
+
+    it('hears two tabs that say their build at the same moment', async () => {
+      const caches = new FakeCaches();
+      for (const name of ['bulwark-shell-a', 'bulwark-shell-b', 'bulwark-shell-old']) await caches.open(name);
+      const clients = ['tab-1', 'tab-2'].map((id) => ({ id, url: 'https://mail.example.com/mail' }));
+      const worker = loadWorker({ buildId: 'c', caches, clients });
+      await Promise.all([['tab-1', 'a'], ['tab-2', 'b']].map(([id, buildId]) => worker.dispatch('message', { data: { type: 'client-build', buildId }, source: { id } })));
+      expect((await caches.keys()).filter((name) => name.startsWith('bulwark-shell-')).sort()).toEqual(['bulwark-shell-a', 'bulwark-shell-b']);
+    });
+
     it('takes over when the tab asks for it', async () => {
       const worker = loadWorker({ buildId: 'b', caches: new FakeCaches(), clients: [] });
       const before = worker.skipped();
