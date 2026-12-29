@@ -312,7 +312,13 @@ async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEdi
 
 async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: OccurrenceEditActions): Promise<OccurrenceOutcome> {
   const { client, updateEvent, createEvent, findMasterEvent } = actions;
-  const { event, updates, sendScheduling } = edit;
+  const { event, sendScheduling } = edit;
+  // A drag names the guests only when they are asked again, and the new series
+  // is a new event, which has those it is made with.
+  const updates = edit.updates.participants === undefined && event.participants
+    && !hasGuestsWithoutOrganizer(event) && userOrganizes(event, edit.userEmails)
+    ? { ...edit.updates, participants: event.participants }
+    : edit.updates;
   const master = await findMasterEvent(event);
   if (!master) return withoutSeries(event) && saveSingleOccurrence(edit, actions);
   // From the first occurrence on is the whole series; ended before its
