@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useInsertionEffect } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAllStores } from '@/lib/account-state-manager';
@@ -88,7 +88,7 @@ const open = () => useEmailStore.getState().selectedEmail?.subject ?? null;
 const row = (id: string) => useEmailStore.getState().emails.find((email) => email.id === id)!;
 const click = async (id: string) => { await act(async () => { void (seen.list?.onEmailSelect as (email: Email) => unknown)(row(id)); }); };
 const openFolder = async (id: string) => { await act(async () => { void (seen.sidebar?.onMailboxSelect as (id: string) => unknown)(id); }); await wait(); };
-const show = async () => { render(<MailApp />); await screen.findByText('message list', {}, { timeout: 8000 }); await wait(); };
+const show = async (page = <MailApp />) => { render(page); await screen.findByText('message list', {}, { timeout: 8000 }); await wait(); };
 
 beforeEach(() => {
   device.phone = false;
@@ -134,6 +134,8 @@ const followLink = async (link: { id: string; accountId?: string; ownerAccountId
   await wait();
 };
 const remove = async (action = seen.reader?.onDelete) => { await act(async () => { void (action as () => unknown)(); }); await wait(); };
+/** Next writes the address of a move within the app while the page it leads to is drawn. */
+const AddressBar = ({ path }: { path: string }) => { useInsertionEffect(() => { window.history.pushState(null, '', path); }, [path]); return null; };
 /** The list of a folder takes until `lists()`. */
 const slowLists = () => {
   const waiting: Array<() => void> = [];
@@ -361,6 +363,14 @@ describe('a message a link names', () => {
     expect(client.moveToTrash.mock.calls).toEqual([['m1', 'b', account, false]]);
     await lists();
     expect(useEmailStore.getState().emails.map((email) => email.subject)).toEqual([subject, subject.replace('m1', 'm2')]);
+  });
+
+  it('is the one of the account in the address, also when the app goes there itself', async () => {
+    window.history.replaceState(null, '', '/apps/notes');
+    await show(<><MailApp linkSegments={['message', 'm1']} /><AddressBar path="/mail/message/m1?owner=team" /></>);
+    await arrive();
+    window.history.replaceState(null, '', '/');
+    expect([open(), useEmailStore.getState().selectedMailbox]).toEqual(['team m1', 'team:a']);
   });
 
   /** The shared account's folders are not in the list, and come with the next one it is asked for. */

@@ -2751,6 +2751,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   if (initialSearchRef.current === null && typeof window !== "undefined") {
     initialSearchRef.current = initialLinkSearch('mail');
   }
+  // Opened from inside the app (router.push), the first render still sees the
+  // address of the page left behind: the link's account would be lost. Next
+  // writes the new one in an insertion effect of the same commit, so a layout
+  // effect reads it, before the URL keeper's passive effect rewrites it.
+  useLayoutEffect(() => {
+    initialSearchRef.current = initialLinkSearch('mail');
+  }, []);
 
   useEffect(() => {
     if (deepLinkHandledRef.current) return;
