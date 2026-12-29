@@ -2038,7 +2038,7 @@ export const EmailList = memo(function EmailList({
             // The print window opens in the click; the reader fills it once
             // the message is open.
             const target = contextMenuEmail!;
-            if (requestPrint(emailKeyFor(target), deviceSubjectOf(target, emailStore.getState))) onEmailSelect(target);
+            if (requestPrint(actionKeyFor(target), deviceSubjectOf(target, emailStore.getState))) onEmailSelect(target);
           } : undefined}
           onViewSource={contextMenuEmail && !canExport(deviceSubjectOf(contextMenuEmail, emailStore.getState)) ? undefined : onViewSource && (() => onViewSource(contextMenuEmail!))}
           onBatchMarkAsRead={(read) => markSelectionRead(read)}

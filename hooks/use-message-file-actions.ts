@@ -109,7 +109,7 @@ export function useEmailExport(): (email: Email, followUp?: ExportFollowUp, sour
 // ── Print from the list ─────────────────────────────────────────────────
 
 interface PrintRequest {
-  /** emailKeyFor of the message to print. */
+  /** actionKeyFor of the message to print. */
   key: string;
   /** Opened in the click, so no popup blocker stands in the way; filled by the reader. */
   win: Window;
@@ -149,7 +149,7 @@ export function requestPrint(key: string, subject?: DeviceSubject): boolean {
 // ── View source from a key or the list ──────────────────────────────────
 
 interface SourceRequest {
-  /** The message (emailKeyFor) whose source was asked for; the reader that has the keyboard shows it. */
+  /** The message (actionKeyFor) whose source was asked for; the reader that has the keyboard shows it. */
   key: string | null;
   /** The message opened for its source alone: until its body shows, it was not read. */
   unread: string | null;

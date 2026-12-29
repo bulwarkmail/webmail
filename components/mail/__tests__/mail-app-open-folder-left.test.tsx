@@ -8,10 +8,12 @@ import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types'
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { withoutGoneFolder } from '@/stores/email/list-requests';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useUIStore } from '@/stores/ui-store';
 
 // A message takes a while to arrive, and the folder on screen changes, or is
 // only read again, before it does.
@@ -228,9 +230,12 @@ describe('a message on its way when another folder is opened', () => {
   it('leaves the reader when its folder is gone, with nothing left loading', async () => {
     await show();
     await click('m1');
-    await act(async () => { useEmailStore.setState({ selectedMailbox: 'b' }); });
+    // A phone shows the reader while the message is on its way.
+    act(() => { useUIStore.setState({ activeView: 'viewer' }); });
+    await act(async () => { useEmailStore.setState((state) => ({ ...withoutGoneFolder(state), selectedMailbox: 'b' })); });
     await arrive();
     expect(open()).toBeNull();
+    expect(useUIStore.getState().activeView).toBe('list');
     expect(useEmailStore.getState().isLoadingEmail).toBe(false);
   });
 });

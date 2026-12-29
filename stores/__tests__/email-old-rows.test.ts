@@ -3,13 +3,15 @@ import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/cli
 import { restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { UNIFIED_MAILBOX_IDS, type Email } from '@/lib/jmap/types';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { saveTagEdit } from '@/lib/rename-tag';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
-import { hasOldRows } from '@/stores/email/list-requests';
+import { hasOldRows, openListKey } from '@/stores/email/list-requests';
+import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useSettingsStore } from '@/stores/settings-store';
 import { makeEmail, makeMailbox } from './helpers/mail-rows';
 
@@ -352,6 +354,42 @@ describe('a request that ends without a list', () => {
   });
 });
 
+describe("a message that isn't of the list opens", () => {
+  const from = (account: string) => mailOrigin('https://mail.example.org', 'me', account);
+  const linked = () => markOrigin(makeEmail({ id: 'projects-1', threadId: 't-linked', subject: 'linked' }), from('elsewhere'));
+  const ticked = () => resolveSelectedEmails(store()).map((email) => email.id);
+  beforeEach(() => { next = rows('projects').map((email) => markOrigin(email, from('me'))); });
+
+  it('ticks no row once the list is in', async () => {
+    open('projects')();
+    const loading = load();
+    store().selectEmail(linked());
+    store().toggleEmailSelection(linked());
+    await finish(loading);
+    expect(listed()).toEqual(['projects-0', 'projects-1', 'projects-2']);
+    expect(ticked()).toEqual([]);
+  });
+
+  it('gives a range no row to start from', async () => {
+    open('projects')();
+    const loading = load();
+    store().selectEmail(linked());
+    await finish(loading);
+    expect(store().selectedEmail?.subject).toBe('linked');
+    expect(store().lastSelectedEmailKey).toBeNull();
+  });
+
+  it.each(['beginOpenEmail', 'holdForOpenEmail'] as const)('gives it none when opening failed either, after %s', async (begin) => {
+    open('projects')();
+    await finish(load());
+    store().selectEmail(store().emails[0]);
+    store()[begin](linked());
+    store().abandonOpenEmail(store().emails[0]);
+    store().extendSelection(1);
+    expect(ticked()).toEqual(['projects-0', 'projects-1']);
+  });
+});
+
 describe('nothing builds on rows left of another folder', () => {
   it('a refresh takes none of them over', async () => {
     useEmailStore.setState({ emails: rows('inbox', 60), totalEmails: 60 });
@@ -403,6 +441,14 @@ describe('nothing builds on rows left of another folder', () => {
     await loading;
     expect(store().oldRows).toBe(false);
   });
+});
+
+it('tells a tag from a folder, also of a login or folder by that name', () => {
+  const place = (login: string, folder: string, tag: string | null, tagAccount: string | null = null) => openListKey({ viewingAccountId: login, selectedMailbox: folder, selectedKeyword: tag, selectedKeywordAccountId: tagAccount });
+  const places = [place('login', 'a', null), place('login', 'a', 'a'), place('login', 'tag', null), place('tag', 'a', null), place('tag', 'a', 'a'), place('tag', 'tag', 'tag'), place('login', 'a', 'a', 'team')];
+  expect(new Set(places).size).toBe(places.length);
+  // The folder behind a tag is not on screen.
+  expect(place('login', 'b', 'a')).toBe(place('login', 'a', 'a'));
 });
 
 describe('a list that is right is not locked while it loads again', () => {

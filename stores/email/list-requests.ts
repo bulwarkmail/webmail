@@ -54,6 +54,12 @@ export function openListKey({ viewingAccountId, selectedMailbox, selectedKeyword
 export const hasOldRows = (state: Pick<EmailStore, 'oldRows' | 'emails' | 'isScheduledView'>): boolean =>
   state.oldRows === 'loading' && state.emails.length > 0 && !state.isScheduledView;
 
+/**
+ * What a message that opens takes with it: rows left of another folder. What is done to the open
+ * message looks for its row first, and that one is of the folder before.
+ */
+export const withoutOldRows = (state: EmailStore): Partial<EmailStore> => (hasOldRows(state) ? { emails: [] } : {});
+
 /** The open folder's list as it came in, in place of what was there: its rows, and no old ones any more. */
 export const newList = (emails: Email[]) => ({ emails, oldRows: false }) satisfies Partial<EmailStore>;
 
@@ -93,10 +99,14 @@ export function withoutListLeft(state: EmailStore, next: Partial<OpenList> = {})
   } satisfies Partial<EmailStore>;
 }
 
-/** What a list whose folder is gone leaves: nothing, until the rows of the folder that took its place are in. A search in it ends too. */
+/**
+ * What a list whose folder is gone leaves: nothing, until the rows of the folder that took its
+ * place are in. A search in it ends too. The user went nowhere, so the view doesn't count on
+ * (captureOpenFolder).
+ */
 export function withoutGoneFolder(state: EmailStore) {
   return {
-    ...withoutListLeft(state), ...noList(),
+    ...withoutListLeft(state), ...noList(), viewToken: state.viewToken,
     searchQuery: "", searchFilters: { ...DEFAULT_SEARCH_FILTERS }, externalSearchResults: [], externalSearchPending: [],
   } satisfies Partial<EmailStore>;
 }

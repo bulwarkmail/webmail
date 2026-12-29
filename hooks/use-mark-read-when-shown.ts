@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { Email } from "@/lib/jmap/types";
+import { actionKeyFor } from "@/lib/mail-origin";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsTabInFront } from "@/hooks/use-pane-context";
@@ -25,26 +26,27 @@ export function useMarkReadWhenShown(
   const handlerRef = useRef(onMarkAsRead);
   handlerRef.current = onMarkAsRead;
   const hasHandler = !!onMarkAsRead;
+  const key = email ? actionKeyFor(email) : null;
   // The message this marked read, or found read: toggled back to unread, it stays so.
   const autoMarkedRef = useRef<string | null>(null);
   // Another message open in the same place starts over.
   useEffect(() => {
     autoMarkedRef.current = null;
-  }, [email?.id]);
+  }, [key]);
 
   useEffect(() => {
     if (!email || !shown || !hasHandler) return;
     if (email.keywords?.$seen) {
-      autoMarkedRef.current = email.id;
+      autoMarkedRef.current = key;
       return;
     }
-    if (autoMarkedRef.current === email.id) return;
+    if (autoMarkedRef.current === key) return;
     const emailId = email.id;
     return scheduleAutoMarkAsRead(useSettingsStore.getState().markAsReadDelay, () => {
-      autoMarkedRef.current = emailId;
+      autoMarkedRef.current = key;
       handlerRef.current?.(emailId, true, { automatic: true });
     });
-    // Keyed to the id and $seen: the whole object changes with every keyword.
+    // Keyed to the message and $seen: the whole object changes with every keyword.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email?.id, email?.keywords?.$seen, shown, hasHandler]);
+  }, [key, email?.keywords?.$seen, shown, hasHandler]);
 }

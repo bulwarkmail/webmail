@@ -37,6 +37,7 @@ import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
 import { buildForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { emailKeyFor, tagChanges } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
 import { withStar } from "@/lib/flag-colors";
 import { emailInMailbox } from "@/lib/move-targets";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -889,7 +890,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     // Only Thunderbird's keys have these.
     onDeleteForever: () => void handleDelete(true),
     onPageOrUnread: (direction: 1 | -1) => { scrollVisibleReaderPane(direction, viewRef.current ?? document); },
-    onViewSource: () => { if (email) useSourceRequestStore.setState({ key: emailKeyFor(email) }); },
+    onViewSource: () => { if (email) useSourceRequestStore.setState({ key: actionKeyFor(email) }); },
     onSaveAs: canSave ? () => void saveMessage() : undefined,
     onTag: (place: number | null) => {
       const tagId = place === null ? null : tags[place - 1]?.id;
