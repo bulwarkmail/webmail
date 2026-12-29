@@ -504,6 +504,23 @@ describe('auth-store in the static Lite build', () => {
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-1');
   });
 
+  it('keeps the account and its tokens while a proxy answers 404 for the mail server', async () => {
+    const id = registerAccount('oauth');
+    saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT-1', clientId: 'webmail' }, true);
+    const notFound = () => new Response('404 page not found', { status: 404 });
+    // First the renewal, then the session behind it.
+    stalwartFetch({ refreshAnswer: notFound });
+    await useAuthStore.getState().checkAuth();
+    expect(useAccountStore.getState().getAccountById(id)).toMatchObject({ hasError: true, errorMessage: 'Server unreachable' });
+    stalwartFetch();
+    connectSpy.mockRejectedValueOnce(new Error('Failed to get session: 404'));
+    await useAuthStore.getState().checkAuth();
+    expect(useAccountStore.getState().getAccountById(id)).toMatchObject({ hasError: true, errorMessage: 'Server unreachable' });
+    expect(localStorage.getItem('bulwark-lite:refresh:0')).not.toBeNull();
+    await useAuthStore.getState().checkAuth();
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
   it('logout wipes the slot from web storage without touching our origin', async () => {
     const { calls } = stalwartFetch();
     await useAuthStore.getState().login(SERVER, 'alice', 'pw', undefined, true);

@@ -1,4 +1,4 @@
-import { RateLimitError, RequestTimeoutError } from '@/lib/jmap/core/errors';
+import { LoginTurnedAwayError, RateLimitError, RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { retryAfterMs } from '@/lib/jmap/core/upload-errors';
 import { apiFetch } from '@/lib/browser-navigation';
 import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
@@ -122,13 +122,29 @@ export class TransientAuthError extends Error {
   }
 }
 
+/**
+ * Whether the web server itself says that a slot's session is over. Only that
+ * ends one: a proxy in front of it answers with a page of its own, or with a
+ * 404 while the server restarts, and knows nothing about the session.
+ */
+export async function endsSession(answer: Response): Promise<boolean> {
+  if (answer.status !== 401 && answer.status !== 409) return false;
+  const body = await answer.clone().json().catch(() => null) as { error?: unknown } | null;
+  return typeof body?.error === 'string';
+}
+
 // True when a restore/refresh attempt failed because the server could not be
-// reached (network error) or answered 5xx (restart, maintenance, proxy
-// hiccup). Such failures must keep the account and its cookies - "stay signed
-// in" has to survive downtime and offline spells. Only a definitive rejection
-// (401/400) may evict. Mirrors the rate-limit carve-out (#104).
+// reached (network error) or gave an answer that says nothing about the login
+// (restart, maintenance, a proxy's page). Such failures must keep the account
+// and its cookies - "stay signed in" has to survive downtime and offline
+// spells. Only a definitive rejection may evict. Mirrors the rate-limit
+// carve-out (#104).
 export function isTransientAuthError(error: unknown): boolean {
   if (error instanceof TransientAuthError) return true;
+  if (error instanceof LoginTurnedAwayError) return false;
+  // Not the JSON it should be, or it never ended.
+  if (error instanceof SyntaxError) return true;
+  if (error instanceof DOMException && error.name === 'AbortError') return true;
   // fetch() rejects with TypeError when the network is unreachable.
   if (error instanceof TypeError) return true;
   // A request that timed out, or a fetch that failed while the no-cors probe
@@ -137,10 +153,10 @@ export function isTransientAuthError(error: unknown): boolean {
   if (error instanceof RequestTimeoutError) return true;
   if (error instanceof Error && error.message === 'CORS_ERROR') return true;
   // JMAPClient.connect()/refreshSession() embed the HTTP status in the
-  // message - a 5xx there is the server being down, not an auth failure.
+  // message. A 401 is about the login, a 402 about its second factor.
   if (error instanceof Error) {
     const m = error.message.match(/(?:Failed to get session|Session refresh failed): (\d{3})/);
-    if (m) return m[1].startsWith('5');
+    if (m) return m[1] !== '401' && m[1] !== '402';
   }
   return false;
 }
