@@ -41,9 +41,8 @@ export function singleEmailMatcher(emailId: string, emailKey?: string): (email: 
 /** Matches the rows that are `message`, whatever is listed by then. */
 export const messageMatcher = (message: Email): (email: Email) => boolean => singleEmailMatcher(message.id, actionKeyFor(message));
 
-/** Whether `message` is of this list. A link can open one beside a list read from elsewhere, where a row may have its id. */
-export const isOfList = (rows: readonly Email[], message: object): boolean =>
-  rows.length === 0 || rows.some((row) => mayShareOrigin(message, row));
+/** Whether `message` is of this list, going by where it was read. */
+export const isOfList = (rows: readonly Email[], message: object): boolean => rows.some((row) => mayShareOrigin(message, row));
 
 /** Matches the rows that are one of `messages`, as messageMatcher. */
 export function messagesMatcher(messages: Email[]): (email: Email) => boolean {

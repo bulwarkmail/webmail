@@ -354,7 +354,7 @@ describe('ThreadListItem whole row toggles in selection mode', () => {
   ) {
     useSettingsStore.setState({ interfaceLayout: layout, mailLayout: 'split', density: 'regular' } as never);
     useUIStore.setState({ isMobile: mobile, isCompact: false, isDesktop: !mobile });
-    useEmailStore.setState({ selectedEmailKeys: new Set(selected), selectedMailbox: 'inbox' });
+    useEmailStore.setState({ emails, selectedEmailKeys: new Set(selected), selectedMailbox: 'inbox' });
     const onEmailSelect = vi.fn();
     const onEmailDoubleClick = vi.fn();
     const onOpenConversation = vi.fn();

@@ -3,6 +3,7 @@ import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/cli
 import { restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { UNIFIED_MAILBOX_IDS, type Email } from '@/lib/jmap/types';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { saveTagEdit } from '@/lib/rename-tag';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
@@ -10,6 +11,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { hasOldRows, openListKey } from '@/stores/email/list-requests';
+import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useSettingsStore } from '@/stores/settings-store';
 import { makeEmail, makeMailbox } from './helpers/mail-rows';
 
@@ -349,6 +351,43 @@ describe('a request that ends without a list', () => {
     expect(listed()[0]).toBe('projects-0');
     expect(isLocked()).toBe(false);
     await finish(loading);
+  });
+});
+
+describe("a message that isn't of the list opens", () => {
+  const from = (account: string) => mailOrigin('https://mail.example.org', 'me', account);
+  /** It has the id of a row. */
+  const linked = () => markOrigin(makeEmail({ id: 'projects-1', threadId: 't-linked', subject: 'linked' }), from('elsewhere'));
+  const ticked = () => resolveSelectedEmails(store()).map((email) => email.id);
+  beforeEach(() => { next = rows('projects').map((email) => markOrigin(email, from('me'))); });
+
+  it('ticks no row once the list is in', async () => {
+    open('projects')();
+    const loading = load();
+    store().selectEmail(linked());
+    store().toggleEmailSelection(linked());
+    await finish(loading);
+    expect(listed()).toEqual(['projects-0', 'projects-1', 'projects-2']);
+    expect(ticked()).toEqual([]);
+  });
+
+  it('gives a range no row to start from', async () => {
+    open('projects')();
+    const loading = load();
+    store().selectEmail(linked());
+    await finish(loading);
+    expect(store().selectedEmail?.subject).toBe('linked');
+    expect(store().lastSelectedEmailKey).toBeNull();
+  });
+
+  it.each(['beginOpenEmail', 'holdForOpenEmail'] as const)('gives it none when opening failed either, after %s', async (begin) => {
+    open('projects')();
+    await finish(load());
+    store().selectEmail(store().emails[0]);
+    store()[begin](linked());
+    store().abandonOpenEmail(store().emails[0]);
+    store().extendSelection(1);
+    expect(ticked()).toEqual(['projects-0', 'projects-1']);
   });
 });
 

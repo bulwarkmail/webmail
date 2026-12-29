@@ -215,7 +215,7 @@ it('a message held from another account is opened from there, beside a folder th
   expect(state().selectedEmail?.subject).toBe('team m1');
 });
 
-describe('a linked message beside a list it is not of, which has a row with its id', () => {
+describe("a linked message that isn't of the list shown", () => {
   const row = () => state().emails.find((email) => email.id === 'm1')!;
   const changed = () => {
     const calls = (method: 'markAsRead' | 'toggleStar' | 'moveToTrash') => client[method].mock.calls.map((call) => [call[0], call[2]]);

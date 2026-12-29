@@ -110,13 +110,13 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     beginOpenEmail: (row) => {
       openingRow = row;
-      set({ selectedEmail: row, opening: null, lastSelectedEmailKey: emailKeyFor(row), isLoadingEmail: true });
+      set({ selectedEmail: row, opening: null, lastSelectedEmailKey: rowKeyOf(get().emails, row), isLoadingEmail: true });
     },
 
     holdForOpenEmail: (row) => {
       const shown = get().selectedEmail;
       openingRow = null;
-      set({ opening: shown ? { email: row, over: emailKeyFor(shown) } : null, lastSelectedEmailKey: emailKeyFor(row), isLoadingEmail: true });
+      set({ opening: shown ? { email: row, over: emailKeyFor(shown) } : null, lastSelectedEmailKey: rowKeyOf(get().emails, row), isLoadingEmail: true });
     },
 
     finishOpenEmail: (email) => {

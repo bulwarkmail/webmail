@@ -158,7 +158,8 @@ export function renderMailList(get: StoreGet, {
           void handleEmailSelect(email, { cursor: true });
           setCursorOnly(true);
         } : undefined}
-        selectedEmailKey={selectedEmail && isOfList(activeEmails, selectedEmail) ? emailKeyFor(selectedEmail) : undefined}
+        // The same key while the list is empty: a new one scrolls to its row.
+        selectedEmailKey={selectedEmail && (activeEmails.length === 0 || isOfList(activeEmails, selectedEmail)) ? emailKeyFor(selectedEmail) : undefined}
         // Until the first page of the folder has arrived an empty list
         // is not an empty folder: it draws its skeleton rows, not "no
         // emails".
