@@ -299,7 +299,7 @@ describe('shared message deep link from the personal Inbox (#1491)', () => {
       // Fetched without opening: it opens with its conversation, in the reading pane.
       await waitFor(() => expect(fetchContent).toHaveBeenCalledWith(client, 'eaaaaab', 'ce', { select: false }));
       await waitFor(() => expect(useEmailStore.getState().selectedMailbox).toBe('ce:a'));
-      expect(fetchEmails).toHaveBeenCalledWith(client, 'ce:a', { background: true });
+      expect(fetchEmails).toHaveBeenCalledWith(client, 'ce:a');
       expect(useEmailStore.getState().selectedEmail?.subject).toBe('GRP one');
     } finally {
       mounted.unmount();
