@@ -1160,7 +1160,7 @@ export class SubmissionSteps {
       throw submissionFailure(error, keepsCopy);
     }
   }
-  async #getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ list?: Array<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }>; notFound?: string[] } | null> {
+  async #getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ list?: Array<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }>; notFound?: string[] | null } | null> {
     return submissions.getEmailSubmissions<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }, null>(this.c.transport,
       accountId ?? await this.#resolveSubmissionAccountId(submissionId), [submissionId], ['identityId', 'envelope', 'sendAt'],
       { onError: 'empty', empty: null });
