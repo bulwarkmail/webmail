@@ -41,9 +41,8 @@ function newToken(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-function clientFor(login: string | null): IJMAPClient | null {
-  const auth = useAuthStore.getState();
-  return (login ? auth.getClientForAccount(login) : auth.client) ?? null;
+function clientFor({ localAccountId }: DraftVersion): IJMAPClient | null {
+  return useAuthStore.getState().getClientForAccount(localAccountId) ?? null;
 }
 
 async function mailboxWithRole(client: IJMAPClient, role: 'trash' | 'drafts', accountId?: string): Promise<string | null> {
@@ -82,7 +81,7 @@ function watchLeaving(): void {
  * new draft.
  */
 export async function trashDiscardedDraft(draft: DraftVersion | undefined): Promise<boolean> {
-  const client = draft && clientFor(draft.localAccountId);
+  const client = draft && clientFor(draft);
   if (!client || !(await client.isDraftVersion(draft))) return false;
   try {
     const trash = await mailboxWithRole(client, 'trash', draft.accountId);
@@ -141,7 +140,7 @@ export async function reopenDiscarded(token: string): Promise<boolean> {
   if (!entry) return false;
   let trashed = entry.trashed;
   if (trashed) {
-    const client = clientFor(entry.login);
+    const client = clientFor(trashed);
     try {
       const drafts = client ? await mailboxWithRole(client, 'drafts', trashed.accountId) : null;
       if (!client || !drafts) throw new Error('No Drafts');
