@@ -47,6 +47,7 @@ vi.mock("@/lib/web-push", () => ({
 
 import { PushNotificationPrompt } from "../push-notification-prompt";
 import { useAccountStore } from "@/stores/account-store";
+import { setActiveClientLookup } from "@/stores/client-registry";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
 
@@ -65,6 +66,14 @@ function serverCopies() {
     const user = (init?.headers as Record<string, string> | undefined)?.["x-settings-username"] ?? "";
     return new Response(JSON.stringify({ settings: copies[user] ?? null }), { status: 200, headers: { "Content-Type": "application/json" } });
   });
+}
+
+setActiveClientLookup(() => mocks.authState.client as never);
+
+/** The login's settings load once it is active, and the sync goes on (resumeSettingsSync in stores/auth/identities.ts). */
+async function loadSettings(username: string, serverUrl: string) {
+  await useSettingsStore.getState().loadFromServer(username, serverUrl);
+  useSettingsStore.getState().enableSync(username, serverUrl);
 }
 
 /** What the last renewal of each login sent. */
@@ -89,6 +98,7 @@ describe("the push filter of a device with several logins", () => {
         { id: "bob", username: "bob@example.com", serverUrl: "https://mail-b.example.com" },
         { id: "carol", username: "carol@example.com", serverUrl: "https://mail-c.example.com" },
       ] as never,
+      activeAccountId: "alice",
     });
     usePolicyStore.setState({ loaded: true, partial: false, source: "server", subjectPending: false });
     useSettingsStore.getState().disableSync();
@@ -96,7 +106,7 @@ describe("the push filter of a device with several logins", () => {
     localStorage.removeItem("settings-sync-stamps");
     serverCopies();
     // Alice is signed in: her own settings are on screen.
-    await useSettingsStore.getState().loadFromServer("alice@example.com", "https://mail-a.example.com");
+    await loadSettings("alice@example.com", "https://mail-a.example.com");
   });
 
   afterEach(() => {
@@ -116,11 +126,13 @@ describe("the push filter of a device with several logins", () => {
 
     // Switching to Bob makes him active and loads his own settings.
     mocks.resyncWebPush.mockClear();
+    useSettingsStore.getState().disableSync();
+    useAccountStore.setState({ activeAccountId: "bob" });
     mocks.authState.client = mocks.bob;
     mocks.authState.activeAccountId = "bob";
     mocks.authState.username = "bob@example.com";
     await act(async () => {
-      await useSettingsStore.getState().loadFromServer("bob@example.com", "https://mail-b.example.com");
+      await loadSettings("bob@example.com", "https://mail-b.example.com");
     });
     rerender(<PushNotificationPrompt />);
     await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });

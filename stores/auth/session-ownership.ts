@@ -7,13 +7,9 @@ import { clearSlotCredentials } from './slot-credentials';
 import { requireAccountSignIn } from './account-eviction';
 import type { AuthGet } from './types';
 import { IS_LITE } from '@/lib/lite';
-import { forgetSlotSignIn, slotHolders, slotSignIns, writeSlotSignIn, type SlotHolder } from '@/lib/auth/slot-sign-ins';
-import { mainWindowStorage } from '@/lib/popout/window-role';
+import { forgetSlotSignIn, slotSignIns, storedAccounts, writeSlotSignIn, type SlotHolder } from '@/lib/auth/slot-sign-ins';
 import { mailServerKey } from '@/lib/offline/state';
 import { tellSignedIn } from '@/lib/auth/login-news';
-
-/** Where the account store keeps its list (stores/account-store.ts). */
-const ACCOUNT_LIST_KEY = 'account-registry';
 
 /** Whose session a connected client is: the checks against signing in to the wrong account. */
 
@@ -269,22 +265,6 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
   if (!account?.awaitingSignIn || account.serverUrl !== serverUrl) throw new Error(NOT_WAITING);
   trackSignInTarget(account);
   return account;
-}
-
-/**
- * The account list as stored. Every tab writes what it changes there and none
- * reads it back while it runs: what another tab did since this page loaded
- * shows only here. Null when there is none or it can't be read; the caller then goes
- * by the list in memory.
- */
-function storedAccounts(): SlotHolder[] | null {
-  try {
-    const raw = mainWindowStorage().getItem(ACCOUNT_LIST_KEY);
-    if (!raw) return null;
-    return slotHolders((JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts);
-  } catch {
-    return null;
-  }
 }
 
 /** Whether the stored list keeps the account for a new sign-in, as after a session that ran out. */

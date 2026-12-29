@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePushAccount } from "@/hooks/use-push-account";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { notificationFiltersChanged, pushFilterFor, startKeepingNotificationFilters, useNotificationFiltersKey } from "@/stores/login-notification-filters";
+import { notificationFiltersChanged, pushFilterFor, useNotificationFiltersKey } from "@/stores/login-notification-filters";
 import { resyncWebPush } from "@/lib/web-push";
 
 export const FILTER_RESYNC_DELAY_MS = 1_000;
@@ -55,9 +55,6 @@ export function PushNotificationPrompt() {
   // sync can return a new object with the same muted folders.
   const filterKey = useNotificationFiltersKey();
   const lastFilterKey = useRef<string | null>(filterKey);
-
-  // This host is on every page: it keeps what each login's filter is.
-  useEffect(() => { startKeepingNotificationFilters(); }, []);
 
   // Accounts that already have push on get their registration touched up in
   // the background once per page load: expiry refreshed and the server-side

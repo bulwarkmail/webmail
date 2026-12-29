@@ -7,11 +7,14 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { settingsHooks } from '@/lib/plugin-hooks';
 import { accountIdFor } from '@/lib/account-utils';
 import { useAccountStore } from './account-store';
+import { getActiveClient } from './client-registry';
+import { startKeepingNotificationFilters, type OwnSettings } from './notification-filter-store';
 import { subscriptionOwnerFor } from '@/lib/calendar-subscription-sync';
 import {
   asFirstCopy,
   emptyLocalStamps,
   holdsOwnSettings,
+  NEVER_CHANGED,
   parseLocalStamps,
   readStamps,
   type LocalSettingStamps,
@@ -22,7 +25,7 @@ import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { writeStoredRecord } from '@/lib/stored-record';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
 import { ownSettings } from './settings-layer';
-import { readSettingsOwner, readShownOwner, settleSettingsLoad, writeSettingsOwner, writeShownOwner, type SettingsLoadOutcome } from './settings-owner';
+import { readSettingsOwner, readShownOwner, settleSettingsLoad, shownSettingsOwner, writeSettingsOwner, writeShownOwner, type SettingsLoadOutcome } from './settings-owner';
 import {
   CROSS_ACCOUNT_VIEW_KEYS,
   DEFAULT_SETTINGS,
@@ -75,6 +78,14 @@ let blockedSyncAccountId: string | null = null;
 // The account the server had no settings of at the last load: what goes up is
 // its first copy (asFirstCopy).
 let firstCopyFor: string | null = null;
+// The account the server answered for, with a copy or that it has none, and
+// whose settings are on screen since. Null while they are nobody's, and while
+// they only have an account's name because its copy could not be read.
+let answeredFor: string | null = null;
+// Sync went off for an account switch or a sign-out, and no load has ended since.
+let leavingAccount = false;
+// Wired up in startSettingsSync: called after each load, with whether the server answered.
+let keepNotificationFilter: ((answered: boolean) => void) | null = null;
 // Counts the loads from the server, and every time sync is switched off for
 // an account switch or a sign-out. A load that is no longer the newest writes
 // nothing: its account isn't the one on screen.
@@ -134,6 +145,7 @@ export function storageIsAnothers(): boolean {
 
 /** What the tab shows and what the browser keeps are this account's from now on. */
 function ownBy(accountId: string | null): void {
+  if (accountId !== answeredFor) answeredFor = null;
   writeShownOwner(accountId);
   writeSettingsOwner(accountId);
 }
@@ -248,6 +260,29 @@ function forgetSignedOutViews(set: SetSettings, get: GetSettings, owners: Readon
 /** The account the settings are pushed to, while sync is on. */
 export function syncedAccountId(): string | undefined {
   return syncUsername && syncServerUrl ? accountIdOf(syncUsername, syncServerUrl) : undefined;
+}
+
+/**
+ * The active account, while the settings on screen are not another one's.
+ * All of them are its own once the server answered for it. When its copy
+ * can't be read, some may be defaults that stand in for it: its own are then
+ * what was changed or chosen here, and what its policy locks.
+ *
+ * Null while an account switch runs (the client goes first, and the account's
+ * policy with it), while a load writes, and once the account has left: another
+ * one, or none, is the active one before its last changes are sent.
+ */
+function ownSettingsOnScreen(): OwnSettings | null {
+  const { activeAccountId: login } = useAccountStore.getState();
+  if (!login || leavingAccount || isLoadingFromServer || !getActiveClient()) return null;
+  if ((shownSettingsOwner() ?? login) !== login) return null;
+  if (answeredFor === login) return { login, isOwn: () => true };
+  const { stamps } = getLocalStamps();
+  const chosen = settingsStore?.getState().explicitSettings ?? [];
+  return {
+    login,
+    isOwn: (key) => (stamps[key] ?? 0) > NEVER_CHANGED || chosen.includes(key) || usePolicyStore.getState().isSettingLocked(key),
+  };
 }
 
 // --- Settings in the account's metadata ----------------------------------------
@@ -627,6 +662,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
 
     disableSync: () => {
       loadTurn++;
+      leavingAccount = true;
       syncEnabled = false;
       syncUsername = null;
       syncServerUrl = null;
@@ -680,6 +716,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
       };
       blockedSyncAccountId = null;
       let outcome: SettingsLoadOutcome = 'failed';
+      let keepsNone = false;
       try {
         syncLog('Loading settings from server for', username);
         pushAfterLoad = false;
@@ -693,6 +730,8 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           syncLog('Settings fetch failed:', body.error || `status ${res.status}`);
+          // The app's own word that it keeps no settings for this login, not a proxy's page.
+          keepsNone = res.status === 404 && typeof body.error === 'string';
           return superseded() ? false : failWithoutForeignState();
         }
         const { settings } = await res.json();
@@ -751,7 +790,13 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         isLoadingFromServer = false;
         return failWithoutForeignState();
       } finally {
-        if (!superseded()) settleSettingsLoad(accountId, outcome);
+        if (!superseded()) {
+          const answered = keepsNone || outcome !== 'failed';
+          if (answered) answeredFor = accountId;
+          leavingAccount = false;
+          keepNotificationFilter?.(answered);
+          settleSettingsLoad(accountId, outcome);
+        }
       }
     },
 
@@ -902,6 +947,10 @@ export function startSettingsSync(store: SettingsStoreApi): void {
   };
 
   requestSync = triggerSync;
+
+  // A login's notifications go by its own settings while another one's are
+  // on screen, so what they need of them is kept from the first load on.
+  keepNotificationFilter = startKeepingNotificationFilters(store, ownSettingsOnScreen);
 
   // A reload, a closed tab or a tab sent to the background (where mobile
   // browsers may end it) sends the pending push now instead of after the

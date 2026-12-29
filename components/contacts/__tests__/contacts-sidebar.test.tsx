@@ -12,7 +12,7 @@ vi.mock('@/stores/account-store', () => {
   const hook = (sel?: (s: typeof state) => unknown) =>
     typeof sel === 'function' ? sel(state) : state;
   hook.getState = () => state;
-  return { useAccountStore: hook };
+  return { useAccountStore: hook, onAccountRemoved: () => () => {} };
 });
 
 const group = {

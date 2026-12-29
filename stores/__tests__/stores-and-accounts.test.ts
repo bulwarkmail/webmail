@@ -50,7 +50,7 @@ const NAMED: Record<string, string> = {
   'stores/account-templates-store.ts': 'by login',
   'stores/auth-store.ts': 'the active login itself',
   'stores/email/tab-store.ts': 'one mail store per tab, on the login its tab names',
-  'stores/login-notification-filters.ts': 'by login; a removed login is dropped',
+  'stores/notification-filter-store.ts': 'by login; it goes with the login',
   'stores/mail-transfer-store.ts': 'the login that runs the job; its sign-out stops it',
   'stores/open-documents-store.ts': 'the login in each document; it closes without it',
   'stores/plugin-store.ts': 'settingsAccount, which follows the active login',

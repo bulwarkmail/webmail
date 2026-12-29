@@ -13,7 +13,8 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { isMailboxMuted } from '@/lib/notification-mutes';
 import { subscribePushStateChanges } from '@/lib/push-events';
-import { DEFAULT_NOTIFICATION_FILTER, notificationFilterForClient, startKeepingNotificationFilters, type NotificationFilter } from '@/stores/login-notification-filters';
+import { alertFilterFor, loginIdOfClient } from '@/stores/login-notification-filters';
+import type { NotificationFilter } from '@/stores/notification-filter-store';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import { mapFor } from '@/lib/map-for';
 
@@ -63,8 +64,6 @@ export interface NewMailWatch {
 }
 
 export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWatch {
-  // Each login's mail goes by its own filter, kept from when its settings were on screen.
-  startKeepingNotificationFilters();
   const baselines = new WeakMap<IJMAPClient, Map<string, string>>();
   const seen: string[] = [];
   let queue: Promise<void> = Promise.resolve();
@@ -78,7 +77,7 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
     return next;
   };
 
-  const report = async (client: IJMAPClient, accountId: string, ids: readonly string[]) => {
+  const report = async (client: IJMAPClient, login: string | null, accountId: string, ids: readonly string[]) => {
     const fresh = ids.filter((id) => !seen.includes(`${accountId}/${id}`));
     if (fresh.length === 0 || stopped) return;
     const [emails, mailboxes] = await Promise.all([client.getSomeEmails(fresh, accountId), client.getAllMailboxes()]);
@@ -87,14 +86,14 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
     for (const email of emails) seen.push(`${accountId}/${email.id}`);
     seen.splice(0, Math.max(0, seen.length - SEEN_LIMIT));
     const own = client.getAccountId();
-    const filter = notificationFilterForClient(client) ?? DEFAULT_NOTIFICATION_FILTER;
+    const filter = alertFilterFor(login);
     const mail = emails
       .filter((email) => notifyingMailbox(email, accountId, own, mailboxes, filter))
       .map((email) => ({ client, accountId, email }));
     if (mail.length > 0 && !stopped) onMail(mail);
   };
 
-  const check = async (client: IJMAPClient, accountId: string, pushed: string) => {
+  const check = async (client: IJMAPClient, login: string | null, accountId: string, pushed: string) => {
     const map = mapFor(baselines, client);
     const since = map.get(accountId);
     if (!since || !client.hasClientFeature('emailChanges')) {
@@ -116,20 +115,23 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
       if (!delta.hasMoreChanges) break;
     }
     // Told first: when the messages can't be read, the next check asks for them again.
-    await report(client, accountId, created);
+    await report(client, login, accountId, created);
     map.set(accountId, state);
   };
 
+  // Whose mail it is, is asked when word of it comes in: the login's client can be another one by the time it is read.
   const stopPush = subscribePushStateChanges((change, client) => {
+    const login = loginIdOfClient(client);
     for (const [accountId, types] of Object.entries(change.changed ?? {})) {
       const pushed = types?.Email;
-      if (pushed) void enqueue(() => check(client, accountId, pushed));
+      if (pushed) void enqueue(() => check(client, login, accountId, pushed));
     }
   });
 
   return {
     noteCreated(client, accountId, ids) {
-      void enqueue(() => report(client, accountId, ids));
+      const login = loginIdOfClient(client);
+      void enqueue(() => report(client, login, accountId, ids));
     },
     seed(client) {
       void enqueue(async () => {

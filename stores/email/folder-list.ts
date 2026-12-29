@@ -5,7 +5,7 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { isMailboxMuted } from "@/lib/notification-mutes";
-import { DEFAULT_NOTIFICATION_FILTER, loginIdOfClient, notificationFilterFor } from "@/stores/login-notification-filters";
+import { alertFilterFor, loginIdOfClient } from "@/stores/login-notification-filters";
 import { orderKeywords } from "@/lib/message-list-order";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { threadKeyFor } from "@/lib/thread-utils";
@@ -153,7 +153,7 @@ export function notifyNewInboxMail(client: IJMAPClient, mailbox: Mailbox, email:
   // the login whose mail it is: the Pro sidebar can show another one's.
   const accountId = mailbox.accountId || viewedClient(get, client)?.getAccountId();
   if (!accountId) return;
-  const filter = notificationFilterFor(get().viewingAccountId ?? loginIdOfClient(client)) ?? DEFAULT_NOTIFICATION_FILTER;
+  const filter = alertFilterFor(get().viewingAccountId ?? loginIdOfClient(client));
   const muted = isMailboxMuted(filter.mutes, accountId, jmapIdOf(mailbox));
   if (!muted) get().handleNewEmailNotification(email);
 }

@@ -163,7 +163,7 @@ describe('the watch', () => {
 
   it('goes by the Inbox only of the login the mail came to, not the active one\'s', async () => {
     const { startNewMailWatch } = await import('../new-mail');
-    const { useLoginNotificationFilters } = await import('@/stores/login-notification-filters');
+    const { useNotificationFilterStore } = await import('@/stores/notification-filter-store');
     const { readShownOwner, writeShownOwner } = await import('@/stores/settings-owner');
     const shownBefore = readShownOwner();
     // Alice is active, her copy is still loading. Each login's own, from when
@@ -172,7 +172,7 @@ describe('the watch', () => {
     client = fakeClient({ m: email('m', { mailboxIds: { news: true } }) });
     const bob = fakeClient({ n: email('n', { mailboxIds: { news: true } }) });
     others.set('bob@two', bob);
-    useLoginNotificationFilters.setState({ filters: { 'alice@one': INBOX_ONLY, 'bob@two': EVERY_FOLDER } });
+    useNotificationFilterStore.setState({ filters: { 'alice@one': INBOX_ONLY, 'bob@two': EVERY_FOLDER } });
     const seen: string[] = [];
     const watch = startNewMailWatch((mail) => seen.push(...mail.map((m) => m.email.id)));
     watch.noteCreated(client, 'acc', ['m']);
@@ -182,7 +182,30 @@ describe('the watch', () => {
     watch.stop();
     others.clear();
     writeShownOwner(shownBefore);
-    useLoginNotificationFilters.setState({ filters: {} });
+    useNotificationFilterStore.setState({ filters: {} });
+  });
+
+  it('goes by the login the mail came to when its client is replaced before the mail is read', async () => {
+    const { startNewMailWatch } = await import('../new-mail');
+    const { useNotificationFilterStore } = await import('@/stores/notification-filter-store');
+    const { readShownOwner, writeShownOwner } = await import('@/stores/settings-owner');
+    const shownBefore = readShownOwner();
+    writeShownOwner('alice@one');
+    client = fakeClient({});
+    const bob = fakeClient({ n: email('n', { mailboxIds: { news: true } }) });
+    others.set('bob@two', bob);
+    // Alice is active, and wants every folder.
+    useNotificationFilterStore.setState({ filters: { 'alice@one': EVERY_FOLDER, 'bob@two': INBOX_ONLY } });
+    const seen: string[] = [];
+    const watch = startNewMailWatch((mail) => seen.push(...mail.map((m) => m.email.id)));
+    watch.noteCreated(bob, 'acc', ['n']);
+    others.set('bob@two', fakeClient({}));
+    await flush();
+    expect(seen).toEqual([]);
+    watch.stop();
+    others.clear();
+    writeShownOwner(shownBefore);
+    useNotificationFilterStore.setState({ filters: {} });
   });
 
   it('tells a message once when the store and the push both report it', async () => {

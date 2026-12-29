@@ -335,9 +335,9 @@ export interface EnableWebPushParams {
   inboxOnly: boolean;
   // The login's muted accounts and folders, its notificationMutes (#1169).
   mutes?: NotificationMutes;
-  // This device has not had the login's own settings on screen: its
-  // subscription keeps the delivery filter it has. Only a new subscription
-  // is built from inboxOnly and mutes.
+  // This device knows none of the login's own settings (not on screen yet, or
+  // its copy could not be read): its subscription keeps the delivery filter it
+  // has. Only a new subscription is built from inboxOnly and mutes.
   keepServerFilter?: boolean;
 }
 

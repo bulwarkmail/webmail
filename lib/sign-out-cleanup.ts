@@ -56,6 +56,8 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark.trashOrigin.v2',
   // The folders opened last (lib/folder-modes.ts): ids.
   'bulwark.foldersRecent.v1',
+  // Each login's Inbox only and muted folders (stores/notification-filter-store.ts): by address.
+  'login-notification-filters',
   // Names of the people the user gave access to (Settings > Sharing).
   'bulwark-delegate-names',
   // The bell's list (stores/notification-center-store.ts): file names, what plugins wrote.
