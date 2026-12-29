@@ -2,6 +2,8 @@ import { useAuthStore } from "@/stores/auth-store";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { crossViewId, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { isClientOnScreen } from "@/stores/email/routing";
+import { emailStoreOf } from "@/stores/email/store-handle";
 import type { StoreGet } from "@/stores/email/types";
 
 export interface ReloadListOptions {
@@ -43,4 +45,15 @@ export function reloadCurrentEmailList(get: StoreGet, client: IJMAPClient, opts?
     return;
   }
   dispatch();
+}
+
+/**
+ * Ends a first page's load. One that brought neither a list nor an error, such as a search
+ * broken off by typing on, may leave the list without any rows: it is read again then, for what
+ * is asked by now, instead of saying that nothing is there.
+ */
+export function endFirstPage(end: () => boolean, get: StoreGet, client: IJMAPClient): void {
+  if (!end() || get().listError || !isClientOnScreen(get, client)) return;
+  emailStoreOf(get)?.setState({ isLoading: true });
+  reloadCurrentEmailList(get, client);
 }

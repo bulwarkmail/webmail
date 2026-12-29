@@ -106,8 +106,8 @@ export interface EmailStore {
   emails: Email[];
   /**
    * The rows are left from the folder, tag or view open before. 'loading': its successor's first
-   * page is on its way, and they can't be used (hasOldRows). 'left': nothing loads, or that
-   * brought no list. They can be used then, but nothing builds on them.
+   * page is on its way, and they can't be used (hasOldRows). 'left': nothing loads. They can be
+   * used then, but nothing builds on them.
    */
   oldRows: false | 'left' | 'loading';
   mailboxes: Mailbox[];

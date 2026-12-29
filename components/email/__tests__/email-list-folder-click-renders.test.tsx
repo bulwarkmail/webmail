@@ -143,6 +143,19 @@ describe('rows during a folder switch', () => {
     expect(onEmailSelect).toHaveBeenCalledTimes(1);
   });
 
+  it('give way to the skeleton, also when a delete that ends meanwhile says that nothing loads', async () => {
+    act(() => { useEmailStore.setState({ emails: INBOX }); });
+    const { rerender } = render(<List emails={INBOX} />);
+    await wait(50);
+    openSent();
+    // The delete's answer takes its row out.
+    act(() => { useEmailStore.setState({ emails: INBOX.slice(1), isLoading: false }); });
+    rerender(<List emails={INBOX.slice(1)} />);
+    expect(screen.queryByTestId('email-list-skeleton')).toBeNull();
+    await wait(400);
+    expect(screen.getByTestId('email-list-skeleton')).toBeInTheDocument();
+  });
+
   it.each([['in the list', false], ['in Tabs', true]])('take no key on a row that has the focus, %s', async (_where, tabs) => {
     const conversation = [makeEmail('a', 'inbox'), { ...makeEmail('b', 'inbox'), threadId: 'thread-a' }];
     const [onEmailSelect, onOpenInTab] = [vi.fn(), vi.fn()];

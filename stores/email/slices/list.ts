@@ -3,7 +3,7 @@ import type { SortLevel } from "@/lib/message-list-order";
 import type { FolderList } from "@/lib/folder-list-cache";
 import { withNewRows } from "@/stores/email/row-patches";
 import type { StoreApi } from "zustand";
-import { UNIFIED_ROLE_BY_ID, crossViewForId, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
+import { isUnifiedMailboxId, isCrossViewId, mergedViewOf } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
@@ -27,6 +27,7 @@ import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
+import { endFirstPage } from "@/stores/email/reload-list";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailListSync, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 import { getEffectiveTimeZone } from "@/lib/timezone";
@@ -244,13 +245,12 @@ function paintRememberedList(load: FolderLoad, background: boolean, set: StoreSe
  */
 function canCatchUp(load: FolderLoad, background: boolean, remembered: FolderList | undefined, get: StoreGet): boolean {
   const { mailboxId, order, categoryFilter, listKey, emailsPerPage } = load;
-  // Not from rows left of another folder: this one's baseline is not theirs.
-  const shownSync = get().oldRows ? null : get().emailListSync;
+  const shownSync = get().emailListSync;
   const refreshesShownRows = background && !remembered && !!shownSync
     && shownSync.mailboxId === mailboxId
     && JSON.stringify(get().listOrder) === JSON.stringify(order);
   if (refreshesShownRows) shownFolderLists.set(get, { key: listKey, mailboxId, pageSize: emailsPerPage });
-  return (!!remembered || refreshesShownRows) && !!shownSync && !categoryFilter;
+  return (!!remembered || refreshesShownRows) && !!get().emailListSync && !categoryFilter;
 }
 
 /**
@@ -538,13 +538,6 @@ async function appendNextPage(client: IJMAPClient, result: ListPage, isCurrentVi
   }
 }
 
-/** The merged view a virtual folder id stands for: the one behind a tag, once the tag is left. */
-function mergedViewOf(mailboxId: string): Partial<Pick<EmailStore, 'isUnifiedView' | 'crossView' | 'unifiedRole'>> {
-  const crossView = crossViewForId(mailboxId) ?? null;
-  if (!crossView && !isUnifiedMailboxId(mailboxId)) return {};
-  return { isUnifiedView: true, crossView, unifiedRole: crossView ? null : UNIFIED_ROLE_BY_ID[mailboxId] };
-}
-
 export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setLoadingEmail' | 'holdListRow' | 'selectKeyword' | 'fetchTagCounts' | 'prefetchInitialData' | 'fetchEmails' | 'loadMoreEmails' | 'fetchEmailContent'> {
   return {
     setLoadingEmail: (loading) => set({ isLoadingEmail: loading }),
@@ -564,7 +557,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       selectedKeyword: keyword,
       selectedKeywordAccountId: keyword ? accountId : null,
       ...withoutListLeft(state, { selectedKeyword: keyword, selectedKeywordAccountId: keyword ? accountId : null }),
-      ...(keyword ? {} : mergedViewOf(state.selectedMailbox)),
+      ...(keyword ? undefined : mergedViewOf(state.selectedMailbox)),
     })),
 
     fetchTagCounts: (client) => coalesceRefresh(client, 'tagCounts', async () => {
@@ -641,13 +634,13 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       // repopulates the list without showing the loading overlay, so switching to
       // an already-visited account doesn't flash a spinner over the visible mail.
       const progress = { background: opts?.background ?? false };
-      // Loading a real mailbox is a fresh navigation (leaving any cross view), so
-      // drop the unread/starred retain set and the held row.
-      set({
-        ...cancelledSearch, isLoading: !progress.background, isLoadingMore: false,
-        error: null, listError: null, retainedInViewIds: new Set(), listHold: null,
-      }); // Keep previous emails visible during transition
       try {
+        // Loading a real mailbox is a fresh navigation (leaving any cross view), so
+        // drop the unread/starred retain set and the held row.
+        set({
+          ...cancelledSearch, isLoading: !progress.background, isLoadingMore: false,
+          error: null, listError: null, retainedInViewIds: new Set(), listHold: null,
+        }); // Keep previous emails visible during transition
         const targetMailboxId = mailboxId || get().selectedMailbox;
         if (targetMailboxId === VIRTUAL_SCHEDULED_MAILBOX_ID) {
           set({ isLoading: false, ...newList([]), hasMoreEmails: false, totalEmails: 0 });
@@ -684,7 +677,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           });
         }
       } finally {
-        end();
+        endFirstPage(end, get, client);
       }
     },
 
@@ -796,6 +789,8 @@ export function followShownFolderList(store: StoreApi<EmailStore>): void {
     )
       return;
     if (
+      // Another folder is open by now, and may be left without a list.
+      state.oldRows ||
       state.selectedMailbox !== shownFolderList.mailboxId ||
       state.searchQuery ||
       !isFilterEmpty(state.searchFilters) ||

@@ -11,7 +11,7 @@ import { loginClientOf } from "@/lib/login-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { beginFirstPage, captureViewToken } from "@/stores/email/list-requests";
+import { beginFirstPage } from "@/stores/email/list-requests";
 import type { EmailStore } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
@@ -145,26 +145,24 @@ export function useMailboxNavigation({
   };
 
   /**
-   * Opens a merged view and asks every login for its folders, which can take a
-   * while. That is part of the view's first page: the list says that it loads,
-   * and the rows still in it can't be used. Null when another folder was picked
-   * meanwhile: entering this view now would put it over that folder (#1102).
+   * Opens a merged view: asks every login for its folders, which can take a
+   * while, then runs `load`. The asking is part of the view's first page: the
+   * list says that it loads, and the rows still in it can't be used. Nothing is
+   * loaded when another folder, search or login took over meanwhile: this view
+   * would be put over it (#1102).
    */
-  const accountsForView = async (view: Pick<EmailStore, 'unifiedRole' | 'crossView'>): Promise<UnifiedAccountClient[] | null> => {
-    const isSameView = captureViewToken(emailStore.getState);
-    const { end } = beginFirstPage(emailStore.getState);
+  const openMergedView = async (view: Pick<EmailStore, 'unifiedRole' | 'crossView'>, load: (accounts: UnifiedAccountClient[]) => Promise<void>) => {
     emailStore.setState({ isUnifiedView: true, ...view, isLoading: true });
+    const { isCurrentView, end } = beginFirstPage(emailStore.getState);
     try {
-      const populated = await buildPopulatedUnifiedAccounts();
-      // The page asked for next takes over from here.
-      if (isSameView()) return populated;
+      const accounts = await buildPopulatedUnifiedAccounts();
+      if (isCurrentView()) await load(accounts);
     } catch (error) {
-      if (isSameView()) emailStore.setState({ isLoading: false });
-      end();
+      if (isCurrentView()) emailStore.setState({ isLoading: false, listError: error instanceof Error ? error.message : String(error) });
       throw error;
+    } finally {
+      end();
     }
-    end();
-    return null;
   };
 
   const handleMailboxSelect = async (mailboxId: string) => {
@@ -197,21 +195,21 @@ export function useMailboxNavigation({
 
       showListOnPhone();
 
-      const populated = await accountsForView({ unifiedRole: role, crossView: null });
-      if (!populated) return;
-      const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
-      // Keep an active search across the switch and re-run it in this view
-      // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
-      if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
-        if (!isFilterEmpty(searchFilters)) {
-          await advancedSearch(client);
+      await openMergedView({ unifiedRole: role, crossView: null }, async (populated) => {
+        const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
+        // Keep an active search across the switch and re-run it in this view
+        // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
+        if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
+          if (!isFilterEmpty(searchFilters)) {
+            await advancedSearch(client);
+          } else {
+            await searchEmails(client, searchQuery);
+          }
         } else {
-          await searchEmails(client, searchQuery);
+          await fetchUnifiedEmailsAction(populated, role);
         }
-      } else {
-        await fetchUnifiedEmailsAction(populated, role);
-      }
-      refreshUnifiedCounts(populated);
+        refreshUnifiedCounts(populated);
+      });
       return;
     }
 
@@ -225,21 +223,21 @@ export function useMailboxNavigation({
 
       showListOnPhone();
 
-      const populated = await accountsForView({ crossView: view, unifiedRole: null });
-      if (!populated) return;
-      const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
-      // Keep an active search across the switch and re-run it in this view
-      // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
-      if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
-        if (!isFilterEmpty(searchFilters)) {
-          await advancedSearch(client);
+      await openMergedView({ crossView: view, unifiedRole: null }, async (populated) => {
+        const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
+        // Keep an active search across the switch and re-run it in this view
+        // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
+        if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
+          if (!isFilterEmpty(searchFilters)) {
+            await advancedSearch(client);
+          } else {
+            await searchEmails(client, searchQuery);
+          }
         } else {
-          await searchEmails(client, searchQuery);
+          await fetchCrossViewAction(populated, view);
         }
-      } else {
-        await fetchCrossViewAction(populated, view);
-      }
-      refreshCrossCounts(populated);
+        refreshCrossCounts(populated);
+      });
       return;
     }
 

@@ -1,6 +1,7 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { clearAllStores, restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
 import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
@@ -65,7 +66,7 @@ const press = async (key: string, over: KeyboardEventInit = {}) => {
 const selectAll = () => press('a', { ctrlKey: true });
 /** What Move does with the ticked messages. */
 const moveTicked = async () => { await act(async () => { void state().batchMoveToMailbox(client, 'inbox'); }); await wait(); };
-const moved = () => [client.moveToTrash, client.moveEmail, client.batchMoveEmails, client.batchDeleteEmails, client.deleteEmail].flatMap((write) => write.mock.calls);
+const moved = () => [client.removeEmailsFromMailbox, client.moveToTrash, client.moveEmail, client.batchMoveEmails, client.batchDeleteEmails, client.deleteEmail].flatMap((write) => write.mock.calls);
 
 beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
@@ -98,7 +99,7 @@ beforeEach(async () => {
     getClientForAccount: ((id: string) => (id === 'me' ? client : undefined)) as never,
     getAllConnectedClients: (() => new Map([['me', client]])) as never,
   });
-  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', deleteAction: 'trash', confirmDelete: false, returnToListAfterAction: false, markAsReadDelay: -1 } as never);
+  useSettingsStore.setState({ enableUnifiedMailbox: false, keySet: 'bulwark', showConversationInReader: true, disableThreading: false, mailLayout: 'split', deleteAction: 'trash', confirmDelete: false, returnToListAfterAction: false, markAsReadDelay: -1 } as never);
   useEmailStore.setState({
     ...useEmailStore.getInitialState(), emails: lists.inbox.map((email) => ({ ...email })), selectedMailbox: 'inbox', mailboxes: folders,
     fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchQuota: vi.fn().mockResolvedValue(undefined),
@@ -131,7 +132,9 @@ describe('while the list of the folder just opened loads', () => {
     expect(client.getEmail).not.toHaveBeenCalled();
   });
 
-  it.each(['onDelete', 'onArchive'])('nothing opens after %s of a message in both folders', async (button) => {
+  it.each(['onDelete', 'onArchive', 'onRemoveFromFolder'])('nothing opens after %s of a message in both folders', async (button) => {
+    const both = { inbox: true, projects: true };
+    client.getEmail.mockImplementation(async (id: string) => ({ ...message(id, 'inbox'), mailboxIds: both, bodyValues: { 1: { value: id } }, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [{ partId: '1', type: 'text/plain' }] }));
     await act(async () => { openMailLink({ kind: 'message', id: 'm2', folderRef: 'projects' }, undefined, () => {}); });
     await wait();
     expect(state()).toMatchObject({ selectedMailbox: 'projects', selectedEmail: { id: 'm2' } });
@@ -162,6 +165,41 @@ describe('while the list of the folder just opened loads', () => {
     expect(state().selectedEmailKeys.size).toBe(0);
   });
 
+  it('a message asked for by its id does not show the row of the folder before', async () => {
+    // The reader shows a message alone at once then, from its row.
+    await act(async () => { useSettingsStore.setState({ showConversationInReader: false } as never); });
+    await openFolder('projects');
+    client.getEmail.mockImplementation(() => new Promise(() => {}));
+    await act(async () => { void (seen.list?.onEmailSelect as (email: { id: string }) => unknown)({ id: 'm2' }); });
+    await wait();
+    expect(client.getEmail).toHaveBeenCalled();
+    expect(state().selectedEmail).toBeNull();
+  });
+
+  it('the key that unfolds all conversations asks for none of the folder before', async () => {
+    await act(async () => { useSettingsStore.setState({ keySet: 'thunderbird', showConversationInReader: false } as never); });
+    await act(async () => { useEmailStore.setState({ emails: state().emails.map((email) => ({ ...email, threadId: 't-m1' })), threadEmailCounts: new Map([['t-m1', 3]]) }); });
+    await openFolder('projects');
+    await press('*', { shiftKey: true });
+    expect(client.getThreadEmails).not.toHaveBeenCalled();
+    await listsArrive();
+    await act(async () => { useEmailStore.setState({ threadEmailCounts: new Map([['t-p1', 2]]) }); });
+    await press('*', { shiftKey: true });
+    expect(client.getThreadEmails.mock.calls.map(([id]) => id)).toEqual(['t-p1']);
+  });
+
+  it('nor when its login is come back to, which shows that it loads', async () => {
+    await openFolder('projects');
+    snapshotAccount('me');
+    await act(async () => { clearAllStores(); useAuthStore.setState({ activeAccountId: 'other', client: makeClientDouble({ getAccountId: () => 'theirs' }) }); });
+    await act(async () => { restoreAccount('me'); useAuthStore.setState({ activeAccountId: 'me', client }); });
+    await wait();
+    expect(state()).toMatchObject({ selectedMailbox: 'projects', isLoading: true, oldRows: 'loading' });
+    await listsArrive();
+    expect(state()).toMatchObject({ isLoading: false, oldRows: false });
+    expect(state().emails.map((email) => email.id)).toEqual(['p1', 'p2']);
+  });
+
   it('Back to one of its messages does not take the row of the folder before', async () => {
     await openFolder('projects');
     client.getEmail.mockImplementation(() => new Promise(() => {}));
@@ -180,6 +218,16 @@ describe('while the list of the folder just opened loads', () => {
     await screen.findByTestId('move-filter');
     await openFolder('projects');
     expect(screen.queryByTestId('move-filter')).toBeNull();
+  });
+
+  it('that is a merged view whose logins can not be asked, the list says so', async () => {
+    const clients = vi.fn(() => new Map([['me', client]]));
+    await act(async () => { useAuthStore.setState({ getAllConnectedClients: clients as never }); });
+    await act(async () => {
+      clients.mockImplementationOnce(() => { throw new Error('broken'); });
+      await (seen.sidebar?.onMailboxSelect as (id: string) => Promise<unknown>)(UNIFIED_MAILBOX_IDS.inbox).catch(() => {});
+    });
+    expect(state()).toMatchObject({ emails: [], isLoading: false, listError: 'broken', oldRows: false });
   });
 
   describe.each([['the unified inbox', UNIFIED_MAILBOX_IDS.inbox], ['All mail', '__cross_all__']])('that is %s, and its logins are still asked for their folders', (_name, id) => {
@@ -201,6 +249,16 @@ describe('while the list of the folder just opened loads', () => {
       await foldersArrive();
       await listsArrive();
       expect(state()).toMatchObject({ isLoading: false, oldRows: false });
+    });
+
+    it('is not opened in a login switched to meanwhile', async () => {
+      await act(async () => {
+        clearAllStores();
+        useAuthStore.setState({ activeAccountId: 'other' });
+        useEmailStore.setState({ mailboxes: folders, selectedMailbox: 'inbox', emails: lists.inbox });
+      });
+      await foldersArrive();
+      expect(state()).toMatchObject({ selectedMailbox: 'inbox', isUnifiedView: false });
     });
 
     it('another folder opened meanwhile stays open', async () => {

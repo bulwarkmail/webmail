@@ -12,6 +12,7 @@ import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { bumpStoreEpoch } from '@/lib/store-epoch';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { mergedViewOf } from '@/lib/jmap/types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type StoreSnapshot = Record<string, any>;
@@ -67,10 +68,13 @@ export function snapshotAccount(accountId: string): void {
       mailboxes: [...emailState.mailboxes],
       selectedEmail: emailState.selectedEmail,
       selectedMailbox: emailState.selectedMailbox,
+      // Without its scope a merged view come back to loads nothing.
+      ...mergedViewOf(emailState.selectedMailbox),
       searchQuery: emailState.searchQuery,
       quota: emailState.quota ? { ...emailState.quota } : emailState.quota,
       listOrder: emailState.listOrder,
-      emailListSync: emailState.emailListSync,
+      // A baseline is the open folder's, and doesn't hold for rows left of another one.
+      emailListSync: emailState.oldRows ? null : emailState.emailListSync,
       mailboxSyncStates: { ...emailState.mailboxSyncStates },
       tagCounts: { ...emailState.tagCounts },
       totalEmails: emailState.totalEmails,
