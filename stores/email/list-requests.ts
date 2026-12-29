@@ -41,6 +41,8 @@ export function withoutListLeft(state: EmailStore) {
     isLoadingMore: false,
     listError: null,
     selectedEmail: null,
+    opening: null,
+    isLoadingEmail: false,
     selectedEmailKeys: new Set<string>(),
     expandedThreadIds: new Set<string>(),
     threadEmailsCache: new Map(),
@@ -204,6 +206,36 @@ export function dropPageOnSearchEdit(state: EmailStore, next: Partial<EmailStore
 export function captureViewToken(get: StoreGet): () => boolean {
   const token = get().viewToken;
   return () => get().viewToken === token;
+}
+
+/** The folder, tag or view open when something was asked for that opens in it (captureOpenFolder). */
+export interface OpenFolder {
+  /** Whether it is still the one open, however often its list is read again or searched meanwhile. */
+  stillOpen: () => boolean;
+  /**
+   * Whether what loads is still what was asked for here. Opening another
+   * folder, tag or login ended that (withoutListLeft, accountSwitchState): what
+   * loads after it is the next one's. A folder that went away by itself,
+   * deleted on another device, ended nothing.
+   */
+  ownsLoading: () => boolean;
+}
+
+export function captureOpenFolder(get: StoreGet): OpenFolder {
+  const login = () => get().viewingAccountId ?? useAuthStore.getState().activeAccountId;
+  const place = () => {
+    // Every account's Scheduled has the one folder id, and its own scope.
+    const { selectedMailbox, selectedKeyword, selectedKeywordAccountId, scheduledAccountScope } = get();
+    // The folder behind a tag is not on screen, and changes without it.
+    return JSON.stringify(selectedKeyword ? [login(), selectedKeyword, selectedKeywordAccountId] : [login(), selectedMailbox, scheduledAccountScope]);
+  };
+  const opened = place();
+  const openedBy = login();
+  const epoch = currentStoreEpoch();
+  const isSameView = captureViewToken(get);
+  const stillOpen = () => place() === opened;
+  // The view token alone doesn't tell: reading a merged view again counts it on.
+  return { stillOpen, ownsLoading: () => stillOpen() || (isSameView() && login() === openedBy && currentStoreEpoch() === epoch) };
 }
 
 /** `set` for an action's answer (setUntilSwitch). */

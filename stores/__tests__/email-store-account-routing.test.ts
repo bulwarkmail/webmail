@@ -1565,6 +1565,42 @@ describe('thread key', () => {
       expect(clientA.getThreadEmails.mock.calls).toEqual([['t7', 'acct-team']]);
     });
 
+    describe('a conversation on its way when its folder goes', () => {
+      const teamInbox = makeInbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
+      let settle: { answer: () => void; fail: () => void };
+      let unfolding: Promise<unknown>;
+
+      beforeEach(() => {
+        const arrived = new Promise<void>((resolve, reject) => { settle = { answer: resolve, fail: () => reject(new Error('timeout')) }; });
+        Object.assign(clientA, { getThreadEmails: vi.fn(async () => { await arrived; return [inAccount('a', 'a-full-1')]; }) });
+        useEmailStore.setState({ isUnifiedView: false, crossView: null, selectedMailbox: 'inbox', mailboxes: [makeInbox(), teamInbox], emails: [inAccount('a', 'a1')] });
+        unfolding = useEmailStore.getState().fetchThreadEmails(clientA, threadKeyFor(a1));
+      });
+
+      it('stays out of the next folder\'s list', async () => {
+        useEmailStore.getState().selectMailbox(teamInbox.id);
+        settle.answer();
+        await unfolding;
+        expect(useEmailStore.getState().threadEmailsCache.size).toBe(0);
+      });
+
+      it('leaves one unfolding there loading when it fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        useEmailStore.getState().selectMailbox(teamInbox.id);
+        useEmailStore.setState({ isLoadingThread: 'next' });
+        settle.fail();
+        await unfolding;
+        expect(useEmailStore.getState().isLoadingThread).toBe('next');
+      });
+
+      it('ends its loading when the folder is gone', async () => {
+        useEmailStore.setState({ selectedMailbox: teamInbox.id });
+        settle.answer();
+        await unfolding;
+        expect(useEmailStore.getState().isLoadingThread).toBeNull();
+      });
+    });
+
     it('marks only the owning account\'s messages read when a thread is expanded', async () => {
       await useEmailStore.getState().markThreadAsRead(clientA, threadKeyFor(a1));
 
