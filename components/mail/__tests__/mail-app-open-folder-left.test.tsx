@@ -501,6 +501,37 @@ describe('Back to a folder of another account', () => {
   });
 });
 
+describe('the next message after a delete', () => {
+  const deleteFirst = async () => { await show(); await click('m1'); await arrive(); await remove(); };
+
+  it('stays loading when it was asked for again and the first answer fails', async () => {
+    await deleteFirst();
+    const first = answer;
+    await openFolder('team:a');
+    await openFolder('a');
+    await act(async () => { useEmailStore.getState().selectEmail(row('m2')); });
+    await act(async () => { first(new Error('timeout')); });
+    await wait();
+    expect([open(), useEmailStore.getState().isLoadingEmail]).toEqual(['own m2', true]);
+    await arrive();
+    expect(useEmailStore.getState()).toMatchObject({ isLoadingEmail: false, selectedEmail: { bodyValues: { 1: { value: 'own m2' } } } });
+  });
+
+  it('is loaded in the login switched to, also with the id of the one shown before', async () => {
+    await show();
+    await click('m1');
+    await arrive();
+    const other = makeClient({ ...Object.fromEntries(['getAccountId', 'getUsername', 'getServerUrl', 'getSession', 'getSharedAccounts', 'hasDelayedSend', 'hasCapability', 'getMailboxes', 'getEmails', 'getEmail', 'getThread', 'getThreadEmails', 'keepsServerTextOrder', 'isOfflineOnly'].map((name) => [name, (...args: never[]) => (client as never as Record<string, (...args: never[]) => unknown>)[name](...args)])) });
+    await act(async () => {
+      clearAllStores();
+      useAuthStore.setState({ activeAccountId: 'other', client: other, getClientForAccount: (() => other) as never });
+      useEmailStore.setState({ mailboxes: folders, selectedMailbox: 'a', emails: [message('m1')], selectedEmail: message('m1') });
+    });
+    await arrive();
+    expect(useEmailStore.getState().selectedEmail).toMatchObject({ bodyValues: { 1: { value: 'own m1' } } });
+  });
+});
+
 describe('a conversation open on a phone', () => {
   const conversation = () => ({ threadId: 't-m1', threadKey: 't-m1', latestEmail: row('m1'), emails: [row('m1')], messageCount: 2 });
   const openConversation = async () => {

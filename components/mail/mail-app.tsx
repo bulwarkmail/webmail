@@ -2838,13 +2838,16 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // neighbour after a delete, archive or move). The answer belongs to that
   // message only: one opened since owns the reader, one the store moved on to
   // is asked for in its place, and a reader closed meanwhile stays closed.
+  // Asked for again (away and back), only the newest answer counts.
+  const shownBodySeqRef = useRef(0);
   const fetchShownBody = (email: Email, fetchClient: NonNullable<typeof client>) => {
     const openSeq = emailOpenSeqRef.current;
+    const bodySeq = ++shownBodySeqRef.current;
     const folder = captureOpenFolder();
     const key = emailKeyFor(email);
     setLoadingEmail(true);
     void fetchEmailContent(fetchClient, email.id, undefined, { select: false }).then((full) => {
-      if (openSeq !== emailOpenSeqRef.current) return;
+      if (openSeq !== emailOpenSeqRef.current || bodySeq !== shownBodySeqRef.current) return;
       if (!folder.stillOpen()) return folderLeft(folder);
       const shown = useEmailStore.getState().selectedEmail;
       if (shown && emailKeyFor(shown) !== key && !shown.bodyValues) return fetchShownBody(shown, fetchClient);
@@ -2859,9 +2862,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // If the email lacks bodyValues, it was auto-selected from the list and needs full content.
     // Skip when handleEmailSelect already started a fetch (it sets isLoadingEmail before
     // calling selectEmail on the stub), to avoid a duplicate request.
-    if (!selectedEmail.bodyValues && !isLoadingEmail) fetchShownBody(selectedEmail, client);
+    // Another login can show a message with the same id.
+    if (!selectedEmail.bodyValues && !useEmailStore.getState().isLoadingEmail) fetchShownBody(selectedEmail, client);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEmail?.id, selectedEmail?.sourceClientAccountId, selectedEmail?.sourceAccountId]);
+  }, [selectedEmail?.id, selectedEmail?.sourceClientAccountId, selectedEmail?.sourceAccountId, client]);
 
   // The phone conversation's Report spam / Not spam, as in the list: not on
   // your own outgoing mail.
