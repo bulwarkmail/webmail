@@ -536,6 +536,18 @@ describe('a message a link names', () => {
     expect(useEmailStore.getState().isLoadingEmail).toBe(true);
   });
 
+  it('opens also when the folder open before goes away meanwhile', async () => {
+    client.getAllMailboxesWithState.mockResolvedValue({ mailboxes: folders.slice(0, 3), states: {} });
+    const { fetchMailboxes } = useEmailStore.getInitialState();
+    await show();
+    await openFolder('team:b');
+    await followLink({ id: 'm1', ownerAccountId: 'team' });
+    await act(async () => { await fetchMailboxes(client); });
+    expect(useEmailStore.getState().selectedMailbox).toBe('a');
+    await arrive();
+    expect([open(), useEmailStore.getState().selectedMailbox]).toEqual(['team m1', 'team:a']);
+  });
+
   it('leaves the reader to a message clicked after it', async () => {
     await show();
     await followLink({ id: 'm1', ownerAccountId: 'team' });
