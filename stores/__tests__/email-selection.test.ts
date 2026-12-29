@@ -14,6 +14,7 @@ describe('email-store selection', () => {
   beforeEach(() => {
     useEmailStore.setState({
       emails: [row('a'), row('b'), row('c'), row('d'), row('e')],
+      oldRows: false,
       selectedEmailKeys: new Set(),
       lastSelectedEmailKey: null,
       selectedEmail: null,
@@ -269,6 +270,8 @@ describe('email-store selection', () => {
     selectEmail(row('c'));
     selectMailbox('team:inbox');
     selectEmail(null);
+    // Its list came in.
+    useEmailStore.setState({ oldRows: false });
     selectRangeEmails(row('d'));
     expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['a', 'b', 'c', 'd']);
   });
