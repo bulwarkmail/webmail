@@ -211,7 +211,7 @@ function paintRememberedList(load: FolderLoad, background: boolean, set: StoreSe
   const remembered = background ? undefined : rememberedFolderList(listKey);
   if (remembered) {
     set({
-      emails: noteRowsRead(annotateScheduledEmails(get, remembered.emails, get().scheduledSubmissionByEmailId), get()),
+      emails: noteRowsRead(annotateScheduledEmails(get, remembered.emails, get().scheduledSubmissionByEmailId), remembered.emails, get()),
       hasMoreEmails: remembered.hasMoreEmails,
       totalEmails: remembered.totalEmails,
       listOrder: order,

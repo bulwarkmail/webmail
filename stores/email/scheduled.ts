@@ -100,7 +100,7 @@ export async function prepareFetchedRows(emails: Email[], get: () => EmailStore)
       if (stillThisList()) replaceLateRows(get, rows, annotateScheduledEmails(get, final, get().scheduledSubmissionByEmailId));
     });
   }
-  return noteRowsRead(rows, get());
+  return noteRowsRead(rows, emails, get());
 }
 
 /**

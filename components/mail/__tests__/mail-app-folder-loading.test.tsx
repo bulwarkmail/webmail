@@ -5,7 +5,7 @@ import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import { clearAllHooks } from '@/lib/plugin-hooks';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -141,12 +141,23 @@ describe('while the list of the folder just opened loads', () => {
     expect(client.getEmail).not.toHaveBeenCalled();
   });
 
-  it('a mark set on a message of the folder before leaves its rows as they are', async () => {
+  it('a mark set on a message of the folder before does not make its rows usable', async () => {
     const markRead = vi.fn();
     client.markAsRead.mockImplementation(() => new Promise<void>((resolve) => { markRead.mockImplementation(resolve); }));
     await act(async () => { void state().markAsRead(client, 'm2', false, 'm2'); });
     await openFolder('projects');
     await act(async () => { markRead(); });
+    await selectAll();
+    expect(state().selectedEmailKeys.size).toBe(0);
+  });
+
+  it('nor do plugins that draw them anew', async () => {
+    emailHooks.onEmailsFetched.register('test', (emails: unknown) => (emails as Email[]).map((email) => ({ ...email })));
+    const before = state().emails;
+    await openFolder('projects');
+    await act(async () => { window.dispatchEvent(new Event('plugin:rerender-fetched-emails')); });
+    await wait();
+    expect(state().emails).not.toBe(before);
     await selectAll();
     expect(state().selectedEmailKeys.size).toBe(0);
   });

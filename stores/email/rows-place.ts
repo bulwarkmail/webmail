@@ -27,9 +27,9 @@ const placeOf = ({ viewingAccountId: viewing, selectedMailbox, selectedKeyword, 
 // kept for an account are put back a moment before it is the active one.
 const isSamePlace = (a: Place, b: Place) => a.list === b.list && (a.viewing === b.viewing || a.login === b.login);
 
-/** Notes `rows`, about to be listed, as read for the folder or tag open now. */
-export function noteRowsRead<T extends readonly unknown[]>(rows: T, open: OpenList): T {
-  readFor.set(rows, placeOf(open));
+/** Notes `rows`, about to be listed, as read for the folder or tag open now. Made from rows listed before (`given`), they stay those rows' folder's. */
+export function noteRowsRead<T extends readonly unknown[]>(rows: T, given: readonly unknown[], open: OpenList): T {
+  readFor.set(rows, readFor.get(given) ?? placeOf(open));
   return rows;
 }
 
