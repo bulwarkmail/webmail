@@ -871,6 +871,19 @@ describe('a conversation open on a phone', () => {
     expect([open(), useUIStore.getState().activeView]).toEqual(['team m1', 'viewer']);
   });
 
+  it('or a single message: the list shows when its folder is deleted', async () => {
+    device.phone = true;
+    client.getAllMailboxesWithState.mockResolvedValue({ mailboxes: folders.slice(0, 3), states: {} });
+    await show();
+    await openFolder('team:b');
+    await click('m1');
+    await arrive();
+    expect([open(), useUIStore.getState().activeView]).toEqual(['team m1', 'viewer']);
+    await act(async () => { await useEmailStore.getInitialState().fetchMailboxes(client); });
+    await wait();
+    expect([useEmailStore.getState().selectedMailbox, open(), useUIStore.getState().activeView]).toEqual(['a', null, 'list']);
+  });
+
   it('does not come back when its messages arrive late', async () => {
     await openConversation();
     let late = () => {};

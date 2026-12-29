@@ -884,6 +884,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     setMoveDialogEmail(null);
     const { request, close } = useMoveDialogStore.getState();
     if (request && !request.mailboxes) close();
+    // On a phone the reader covers the list. With its message gone along with
+    // the folder there is nothing to read, and no way back in it.
+    const { selectedEmail: open, isLoadingEmail: opening } = useEmailStore.getState();
+    if (isMobile && !open && !opening && !conversationThread && !showComposer && !deepLinkPane) setActiveView("list");
+    // Only when the folder changes: what is opened or closed in it sets the view itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place]);
 
   // Search panel's Folder dropdown: own folders flat, shared/group folders
