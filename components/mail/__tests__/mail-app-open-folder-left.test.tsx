@@ -547,13 +547,42 @@ describe('a message a link names', () => {
   });
 });
 
-describe('Back to a folder of another account', () => {
+describe('Back and Forward', () => {
   const back = async (entry: Record<string, unknown>) => {
     await act(async () => { void (seen.history?.onRestore as (entry: unknown) => unknown)({ threadId: null, composerOpen: false, sidebarOpen: false, login: 'me', ...entry }); });
     await wait();
   };
+  const toList = () => back({ mailboxId: 'a', emailId: null, emailKey: null });
+  const toM9 = () => back({ mailboxId: 'a', emailId: 'm9', emailKey: 'm9' });
 
-  it.each([['with its list', false], ['without its list', true]])('shows the message of that folder, %s', async (_how, fails) => {
+  it.each([
+    ['a jump after the one to it', toM9, toList, null],
+    ['a jump after the click on it', () => click('m1'), toList, null],
+    ['a click after the jump to it', toM9, () => click('m2'), 'own m2'],
+  ])('leave a message on its way closed: %s', async (_what, first, then, shown) => {
+    await show();
+    await first();
+    const late = answer;
+    await then();
+    if (shown) await arrive();
+    await act(async () => { late(); });
+    await wait();
+    expect([open(), useEmailStore.getState().isLoadingEmail]).toEqual([shown, false]);
+  });
+
+  it('leave the scheduled messages behind when a folder is opened', async () => {
+    client.hasDelayedSend.mockReturnValue(true);
+    let came = () => {};
+    useEmailStore.setState({ fetchScheduledEmails: vi.fn(() => new Promise<void>((resolve) => { came = () => { useEmailStore.setState({ scheduledEmails: [message('m1')] as never }); resolve(); }; })) });
+    await show();
+    await back({ mailboxId: '__scheduled__', emailId: 'm1', emailKey: 'm1' });
+    await openFolder('team:a');
+    await act(async () => { came(); });
+    await wait();
+    expect([open(), useEmailStore.getState().selectedMailbox]).toEqual([null, 'team:a']);
+  });
+
+  it.each([['with its list', false], ['without its list', true]])('show the message of another account\'s folder, %s', async (_how, fails) => {
     await show();
     if (fails) client.getEmails.mockRejectedValue(new Error('timeout'));
     await back({ mailboxId: 'team:a', emailId: 'm1', emailKey: 'm1' });

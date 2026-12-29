@@ -1013,6 +1013,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   navRestoreStateRef.current.selectedEmailKey = selectedEmail ? emailKeyFor(selectedEmail) : null;
   navRestoreStateRef.current.conversationThreadId = conversationThread?.threadId ?? null;
 
+  const navSeqRef = useRef(0);
   const handleNavRestore = useCallback(async (state: NavSnapshot) => {
     const ctx = navRestoreStateRef.current;
     let restoredEmails = ctx.emails;
@@ -1036,6 +1037,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       : !shownLogin || soleLogin() === shownLogin;
     if (!entryIsShownLogins) return;
 
+    // The newest jump counts, until a message or another folder is opened. A
+    // message it opens or closes takes the place of one still on its way.
+    const navSeq = ++navSeqRef.current;
+    const openSeq = emailOpenSeqRef.current;
+    const overtaken = (folder: OpenFolder) => navSeq !== navSeqRef.current || openSeq !== emailOpenSeqRef.current || !folder.stillOpen();
+    const restoreEmail = (email: Email | null) => {
+      ++emailOpenSeqRef.current;
+      setLoadingEmail(false);
+      selectEmail(email);
+    };
+
     // Derive the mobile view from the saved snapshot. The view is a
     // function of which content the user is looking at: an email, a
     // thread, the composer, or the bare list.
@@ -1055,12 +1067,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       selectMailbox(SCHEDULED_MAILBOX_ID);
       selectEmail(null);
       if (ctx.client) {
+        const folder = captureOpenFolder();
         try {
           await fetchScheduledEmails(ctx.client);
           restoredEmails = useEmailStore.getState().scheduledEmails;
         } catch (error) {
           debug.error('Failed to fetch scheduled emails on history restore:', error);
         }
+        if (overtaken(folder)) return;
       }
     } else if (state.mailboxId && state.mailboxId !== ctx.selectedMailbox) {
       setScheduledView(false);
@@ -1073,8 +1087,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         } catch (error) {
           debug.error('Failed to fetch emails on history restore:', error);
         }
-        // Another folder picked meanwhile is what the user wants now.
-        if (!folder.stillOpen()) return;
+        // What was opened meanwhile is what the user wants now.
+        if (overtaken(folder)) return;
         // The rows of this folder only: another account's can have the same ids.
         const listed = useEmailStore.getState().emails;
         restoredEmails = listed === before ? [] : listed;
@@ -1094,15 +1108,16 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // a list that mixes accounts the id alone can be another account's row.
     const entryKey = state.emailKey ?? null;
     const alreadyOpen = entryKey !== null ? entryKey === ctx.selectedEmailKey : state.emailId === ctx.selectedEmailId;
-    if (!alreadyOpen) {
+    // With nothing open, a message clicked can still be on its way.
+    if (!alreadyOpen || state.emailId === null) {
       if (state.emailId === null) {
-        selectEmail(null);
+        restoreEmail(null);
       } else {
         // Try the in-memory list first; the existing useEffect will fetch
         // body content if it's missing.
         const found = restoredEmails.find(e => (entryKey !== null ? emailKeyFor(e) === entryKey : e.id === state.emailId));
         if (found) {
-          selectEmail(found);
+          restoreEmail(found);
         } else if (ctx.client && (entryKey === null || entryKey === state.emailId)) {
           // Email isn't in the current list (e.g. mailbox just changed).
           // Fetch it directly, where the list is read: through the login
@@ -1112,7 +1127,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             const { client: source, accountId } = resolveEmailBlobContext(null, ctx.client);
             const folder = captureOpenFolder();
             const fullEmail = source ? await source.getEmail(state.emailId, accountId) : null;
-            if (fullEmail && folder.stillOpen()) selectEmail(fullEmail);
+            if (fullEmail && !overtaken(folder)) restoreEmail(fullEmail);
           } catch (error) {
             debug.error('Failed to fetch email on history restore:', error);
           }
