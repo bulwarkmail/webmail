@@ -31,9 +31,31 @@ let loadedController: AppLockController | null = null;
 let loadingController: Promise<AppLockController> | null = null;
 /** Loading failed: the app stays hidden and LockLayer offers a reload, the only retry. */
 let controllerFailed = false;
-/** What the first render waits for. A failed load must not throw into it, so then it never settles. */
+/** What the first render waits for. A failed load must not throw into it: see noLockAfterAll. */
 let heldUntilLoaded: Promise<unknown> | null = null;
 const pendingSubscriptions = new Map<() => void, (() => void) | undefined>();
+
+function tellWaiting(): void {
+  for (const listener of [...pendingSubscriptions.keys()]) listener();
+}
+
+/**
+ * After a failed load. The head script's look for a vault may still be on its way, and nothing
+ * tells when it is in: with no lock to load, the app goes on without its code.
+ */
+function noLockAfterAll(): Promise<void> {
+  return new Promise((resolve) => {
+    const look = () => {
+      if (!canSkipController()) {
+        setTimeout(look, 250);
+        return;
+      }
+      resolve();
+      tellWaiting();
+    };
+    look();
+  });
+}
 
 function loadController(): Promise<AppLockController> {
   if (loadedController) return Promise.resolve(loadedController);
@@ -50,13 +72,13 @@ function loadController(): Promise<AppLockController> {
         }
         return mod;
       },
-      (err) => {
-        controllerFailed = true;
-        for (const listener of [...pendingSubscriptions.keys()]) listener();
-        throw err;
-      },
-    );
-    heldUntilLoaded = loadingController.catch(() => new Promise<never>(() => {}));
+    ).catch((err: unknown) => {
+      // Also when its start threw.
+      controllerFailed = true;
+      tellWaiting();
+      throw err;
+    });
+    heldUntilLoaded = loadingController.catch(noLockAfterAll);
   }
   return loadingController;
 }

@@ -50,7 +50,7 @@ vi.mock("@/stores/toast-store", () => ({
   },
 }));
 
-vi.mock("@/lib/app-lock/controller", () => ({
+const controllerStub = vi.hoisted(() => () => ({
   appLockHold: () => lock.hold?.promise ?? null,
   bootAppLock: () => {
     const run = lock.onBoot;
@@ -78,6 +78,7 @@ vi.mock("@/lib/app-lock/controller", () => ({
     lock.noticeShown += 1;
   },
 }));
+vi.mock("@/lib/app-lock/controller", controllerStub);
 vi.mock("../lock-screen", () => ({
   LockScreen: ({ phase }: { phase: string }) => <div data-testid="lock-screen">{phase}</div>,
 }));
@@ -412,6 +413,40 @@ describe("what the service worker is told about the lock", () => {
   });
 });
 
+describe("a first load where the lock's code fails", () => {
+  const NO_VAULT = "__bulwarkNoAppLockVault";
+  const page = window as unknown as Record<string, unknown>;
+  const failed = () => document.querySelector('[data-testid="app-lock-load-failed"] button');
+  afterEach(() => {
+    delete page[NO_VAULT];
+    vi.doMock("@/lib/app-lock/controller", controllerStub);
+  });
+  /** The server's markup, hydrated by a gate that has loaded nothing yet. */
+  async function openFresh() {
+    vi.resetModules();
+    const { AppLockGate: FreshAppLockGate } = await import("../app-lock-gate");
+    const tree = <FreshAppLockGate><App /></FreshAppLockGate>;
+    const container = document.createElement("div");
+    container.innerHTML = await stream(tree);
+    document.body.appendChild(container);
+    await act(async () => { root = hydrateRoot(container, tree); });
+    await vi.waitFor(() => act(async () => expect(failed()?.textContent).toBe("reload")));
+  }
+
+  it.each([
+    ["can't be loaded", () => vi.doMock("@/lib/app-lock/controller", () => { throw new Error("Failed to fetch dynamically imported module"); })],
+    ["throws at its start", () => { lock.onBoot = () => { throw new Error("start"); }; }],
+  ])("%s: offers a reload, and the app starts all the same once it's known there is no lock", async (_how, fail) => {
+    fail();
+    await openFresh();
+    expect(effects).toBe(0);
+    page[NO_VAULT] = true;
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    expect(effects).toBe(1);
+    expect(failed()).toBeNull();
+  });
+});
+
 describe("client-side navigation into the gate (soft nav from /admin)", () => {
   afterEach(() => {
     vi.doUnmock("@/lib/desktop/bridge");
@@ -480,7 +515,7 @@ describe("client-side navigation into the gate (soft nav from /admin)", () => {
       expect(container.querySelector('[data-testid="app"]')).toBeNull();
       expect(effects).toBe(0);
     } finally {
-      vi.doUnmock("@/lib/app-lock/controller");
+      vi.doMock("@/lib/app-lock/controller", controllerStub);
     }
   });
 });
