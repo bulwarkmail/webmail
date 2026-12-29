@@ -108,7 +108,8 @@ export function mailAdminRig(jar: Map<string, string>): Rig {
       vi.useRealTimers();
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
-      rmSync(dir, { recursive: true, force: true });
+      // Usage counts may still be on their way into the folder.
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
     },
   };
 }
