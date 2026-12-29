@@ -225,12 +225,14 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
             if (!row || (row.keywords as Record<string, boolean> | undefined)?.$draft) return null;
             return { ...archive, threadId: typeof row.threadId === 'string' ? row.threadId : undefined };
           }), undefined, answers);
-      } else if (sendData.inReplyTo?.length) {
+      } else if (sendData.answers || sendData.inReplyTo?.length) {
         await settleReply(
           sendClient,
           result,
           () => markAnsweredByDraft(client, sendClient, result, sendData),
           null,
+          undefined,
+          answers,
         );
       }
 

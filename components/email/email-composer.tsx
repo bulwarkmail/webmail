@@ -2114,8 +2114,9 @@ function ComposerSession({
     // A re-opened reply draft has no original to work the thread out from:
     // its In-Reply-To and References travel with it.
     ...(mode === 'compose' && replyThreadingHeaders?.inReplyTo?.length
-      ? { inReplyTo: replyThreadingHeaders.inReplyTo, references: replyThreadingHeaders.references, ...(initialData?.answers ? { answers: initialData.answers } : {}) }
+      ? { inReplyTo: replyThreadingHeaders.inReplyTo, references: replyThreadingHeaders.references }
       : {}),
+    ...(mode === 'compose' && initialData?.answers ? { answers: initialData.answers } : {}),
   });
 
   useEffect(() => {

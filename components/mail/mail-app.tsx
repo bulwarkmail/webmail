@@ -1432,7 +1432,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // (#1229), so the open message is no longer the one being replied to.
   const handedOffToSession = handedOffSource?.session === composerSessionId ? handedOffSource : null;
   const openedOnEmail = usePinnedPerSession(composerSessionId, selectedEmail);
-  const composerSourceEmail = handedOffToSession?.email ?? openedOnEmail;
+  const composerSourceEmail = handedOffToSession ? handedOffToSession.email ?? null : openedOnEmail;
   // Its login and account, pinned too: the folder open at send time may hold
   // another account's message under the same id.
   const composerSource = usePinnedPerSession(composerSessionId, selectedEmail ? emailWriteSource(emailStore.getState, selectedEmail, client) : undefined);
@@ -1609,8 +1609,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         mode: state.mode,
         replyTo: state.replyTo,
         initialData: state,
-        sourceEmailId: composerSourceEmail?.id,
-        sourceEmailSource: composerSource,
+        sourceEmailId: answeredEmailId ?? null,
+        sourceEmailSource: answeredEmailSource ?? null,
         composeFromAccountEmail,
       }),
     };

@@ -330,7 +330,7 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     const source = payload.sourceEmailSource ?? undefined;
     const flag = original && keyword
       ? () => markOriginal(client, original, keyword, source)
-      : (data.inReplyTo?.length
+      : (data.answers || data.inReplyTo?.length
         ? () => markAnsweredByDraft(client, sendClient, result, data)
         : null);
 
@@ -363,6 +363,12 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
         sourceEmailId: original, sourceEmailSource: source, keyword,
         submissionAccountId: keepHere.submissionAccountId,
         sourceLogin: useAuthStore.getState().activeAccountId,
+      } : keepHere && data.answers ? {
+        // A reply draft names the message it answers itself.
+        sourceEmailId: data.answers.emailId, keyword: data.answers.keyword,
+        sourceEmailSource: { clientAccountId: data.answers.login, accountId: data.answers.accountId },
+        submissionAccountId: keepHere.submissionAccountId,
+        sourceLogin: data.answers.login ?? useAuthStore.getState().activeAccountId,
       } : {}),
     };
     // A main window that answers late, while the send is still held, took

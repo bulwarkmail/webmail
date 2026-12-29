@@ -608,7 +608,7 @@ export function useOutgoingMail({
       await settleReply(sendClient, result, async () => {
         if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource, result);
         // A reply draft opened again: whatever message is open beside it.
-        else if (data.inReplyTo?.length) await markAnsweredByDraft(client, sendClient, result, data);
+        else if (data.answers || data.inReplyTo?.length) await markAnsweredByDraft(client, sendClient, result, data);
         await fileWithOriginal();
       }, archivePlan, composerState ? {
         kind: 'composer', state: composerState,

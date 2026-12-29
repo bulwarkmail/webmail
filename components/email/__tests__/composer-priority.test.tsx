@@ -130,11 +130,11 @@ describe('composer message priority (#970)', () => {
     expect((await send(onSend)).priority).toBeUndefined();
   });
 
-  it('hands on which message a draft opened again answers, to the send and to another window', async () => {
+  it.each([['with In-Reply-To', ['m1@example.org']], ['without', undefined]])('hands on which message a draft opened again answers, to the send and to another window: %s', async (_what, inReplyTo) => {
     const onSend = vi.fn();
     const answers = { emailId: 'm1', keyword: '$answered' as const, login: 'acct-A' };
-    render(<EmailComposer initialData={{ ...DRAFT, inReplyTo: ['m1@example.org'], references: [], answers }} onSend={onSend} />);
-    expect(await send(onSend)).toMatchObject({ inReplyTo: ['m1@example.org'], answers });
+    render(<EmailComposer initialData={{ ...DRAFT, inReplyTo, references: [], answers }} onSend={onSend} />);
+    expect(await send(onSend)).toMatchObject({ inReplyTo, answers });
     expect(onSend.mock.calls[0][1]).toMatchObject({ mode: 'compose', answers });
   });
 

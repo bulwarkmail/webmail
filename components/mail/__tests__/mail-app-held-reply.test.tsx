@@ -50,14 +50,19 @@ type ComposerProps = {
   mode: string;
   initialData?: { draftId?: string | null; body?: string; draftAccountId?: string; draftLocalAccountId?: string; answers?: unknown } | null;
   onSend?: (data: Record<string, unknown>, state?: Record<string, unknown>) => Promise<unknown>;
+  popOut?: (login: string | null) => { handOver: (state: unknown) => unknown } | null;
 };
+const handOver = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/use-popouts-available', async (importOriginal) => ({ ...(await importOriginal<object>()), usePopoutsAvailable: () => true }));
+vi.mock('@/lib/popout/open', async (importOriginal) => ({ ...(await importOriginal<object>()), openComposerWindow: () => ({ cancel: () => {}, handOver }) }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: ({ mode, initialData, onSend }: ComposerProps) => (
+  EmailComposer: ({ mode, initialData, onSend, popOut }: ComposerProps) => (
     <div data-testid="composer" data-mode={mode} data-draft={initialData?.draftId ?? ''} data-place={`${initialData?.draftLocalAccountId}/${initialData?.draftAccountId}`} data-body={initialData?.body ?? ''}>
       <button type="button" onClick={() => void onSend?.(
         { to: ['sam@example.org'], cc: [], bcc: [], subject: 'Re: Lunch tomorrow?', body: 'Works for me', ...(initialData?.answers ? { answers: initialData.answers, inReplyTo: ['m1@example.org'] } : {}) },
         { mode: initialData?.answers ? 'compose' : 'reply', body: '<p>Works for me</p>', to: 'sam@example.org', cc: '', bcc: '', subject: 'Re: Lunch tomorrow?', draftId: 'd-1', attachments: [] },
       )}>composer send</button>
+      <button type="button" onClick={() => popOut?.('login-a')?.handOver({ ...initialData, mode })}>pop out</button>
     </div>
   ),
 }));
@@ -401,6 +406,25 @@ describe('a quick reply in its Undo window', () => {
     expect(markEmailKeyword).not.toHaveBeenCalled();
     await act(async () => { await vi.advanceTimersByTimeAsync(7000); });
     expect(markEmailKeyword).toHaveBeenCalledExactlyOnceWith(client, 'm1', '$answered', expect.objectContaining({ clientAccountId: 'login-a' }));
+  });
+});
+
+describe('an undone reply taken into a window', () => {
+  it('goes on with the message it answers, and where that is', async () => {
+    useEmailStore.setState({ emails: [row('m1', 30, { sourceClientAccountId: 'login-a', sourceAccountId: 'team' })], selectedEmail: row('m1', 30, { sourceClientAccountId: 'login-a', sourceAccountId: 'team' }) } as never);
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'reply' }));
+    await screen.findByTestId('composer');
+    act(() => { useEmailStore.setState({ selectedMailbox: 'drafts', emails: [], selectedEmail: null } as never); });
+    fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+    const undo = await waitFor(() => useToastStore.getState().toasts.find((t) => t.action)!.action!);
+    await act(async () => { undo.onClick(); });
+    await waitFor(() => expect(screen.getByTestId('composer')).toHaveAttribute('data-draft', 'sent-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'pop out' }));
+    expect(handOver).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      sourceEmailId: 'm1', sourceEmailSource: expect.objectContaining({ clientAccountId: 'login-a', accountId: 'team' }),
+    }));
   });
 });
 
