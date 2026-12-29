@@ -814,7 +814,10 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         // The row itself takes focus on click and from the keyboard; its actions
         // come from Shift+F10 there, so only a control inside it arms them.
         onFocus={(e) => { if (e.target !== e.currentTarget) armHoverActions(); }}
-        onPointerDown={(e) => { if (onPrefetch && isMousePressOnRow(e)) onPrefetch(); }}
+        onPointerDown={(e) => {
+          dragHandlers.onPointerDown?.();
+          if (onPrefetch && isMousePressOnRow(e)) onPrefetch();
+        }}
         data-email-id={email.id}
         data-subject={email.subject || ''}
         data-unread={isUnread ? 'true' : 'false'}
@@ -1507,7 +1510,10 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           // The row itself takes focus on click and from the keyboard; its actions
           // come from Shift+F10 there, so only a control inside it arms them.
           onFocus={(e) => { if (e.target !== e.currentTarget) armHoverActions(); }}
-          onPointerDown={(e) => { if (onPrefetch && isMousePressOnRow(e)) onPrefetch(latestEmail); }}
+          onPointerDown={(e) => {
+            dragHandlers.onPointerDown?.();
+            if (onPrefetch && isMousePressOnRow(e)) onPrefetch(latestEmail);
+          }}
           {...rowA11yProps({
             rowKey: emailKeyFor(latestEmail),
             label: a11yLabel,

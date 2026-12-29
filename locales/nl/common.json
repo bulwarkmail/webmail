@@ -5642,6 +5642,7 @@
       "calendar_created": "Agenda aangemaakt",
       "calendar_deleted": "Agenda verwijderd",
       "event_move_error": "Evenement verplaatsen mislukt",
+      "event_move_other_account": "De agenda hoort bij een ander account, dus het evenement kan daar niet naartoe worden verplaatst. Er is niets opgeslagen.",
       "event_resize_error": "Evenement formaat wijzigen mislukt",
       "alert_title": "Aankomend evenement",
       "alert_now": "Begint nu",

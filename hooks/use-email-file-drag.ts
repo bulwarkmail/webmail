@@ -14,12 +14,15 @@ import { DEFAULT_EMAIL_TEMPLATE, emailExportFilename, type EmailFilenameOptions 
 import { useUIStore } from "@/stores/ui-store";
 import { HOVER_PREFETCH_MAX_BYTES, isDragOutSupported } from "./use-attachment-drag";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { useDragRest } from "./use-drag-rest";
 
 export type FileEntry = {
   key: string;
   name: string;
   url: string | null;
   promise: Promise<string | null> | null;
+  /** Ends a download nobody dragged yet; gone once a drag asked for the file. */
+  abort?: AbortController;
 };
 
 // Object identity also distinguishes a reconnected/replaced client for the same login.
@@ -71,25 +74,31 @@ export function useSingleEmailFile(
   useEffect(() => {
     return () => {
       if (singleRef.current?.url) revokeLater(singleRef.current.url);
+      singleRef.current?.abort?.abort();
       // A late completion must not repopulate a retired row's cache.
       singleRef.current = null;
     };
   }, [email?.id, email?.blobId, email?.sourceClientAccountId, email?.sourceAccountId, client, filenameOptions, source?.accountId, source?.clientAccountId, dragOutEnabled]);
 
-  const prefetchSingle = useCallback((target: Email) => {
+  const prefetchSingle = useCallback((target: Email, forDrag = false) => {
     // Dragging a message out is an export: not under the account's "No export".
     if (!dragOutEnabled || !target.blobId || !canExport(source?.clientAccountId ?? deviceSubjectOf(target, emailStore.getState))) return;
     const route = routeEmail(emailStore.getState, target, filenameOptions, source);
     if (!route.client) return;
     const previous = singleRef.current;
-    if (previous?.key === route.key && (previous.url || previous.promise)) return;
+    if (previous?.key === route.key && (previous.url || previous.promise)) {
+      if (forDrag) previous.abort = undefined;
+      return;
+    }
     if (previous?.url) revokeLater(previous.url);
-    const entry: FileEntry = { key: route.key, name: route.name, url: null, promise: null };
+    const abort = new AbortController();
+    const entry: FileEntry = { key: route.key, name: route.name, url: null, promise: null, abort: forDrag ? undefined : abort };
+    const transfer = { signal: abort.signal };
     singleRef.current = entry;
     // The desktop app's native drag needs the bytes as well as the address.
     const fetched = canDragNativeFiles()
-      ? route.client.fetchBlob(target.blobId, route.name, "message/rfc822", route.accountId).then((blob) => keepDragBlob(URL.createObjectURL(blob), blob))
-      : route.client.fetchBlobAsObjectUrl(target.blobId, route.name, "message/rfc822", route.accountId);
+      ? route.client.fetchBlob(target.blobId, route.name, "message/rfc822", route.accountId, transfer).then((blob) => keepDragBlob(URL.createObjectURL(blob), blob))
+      : route.client.fetchBlobAsObjectUrl(target.blobId, route.name, "message/rfc822", route.accountId, transfer);
     entry.promise = fetched
       .then((url) => {
         if (url) {
@@ -108,7 +117,7 @@ export function useSingleEmailFile(
     const url = singleRef.current?.key === route.key ? singleRef.current.url : null;
     if (!url) {
       // A cold drag can't wait for bytes. Keep the pending fetch for a retry.
-      prefetchSingle(target);
+      prefetchSingle(target, true);
       return false;
     }
     const blob = e.altKey ? keptDragBlob(url) : undefined;
@@ -123,13 +132,21 @@ export function useSingleEmailFile(
     return "download";
   }, [emailStore, dragOutEnabled, filenameOptions, prefetchSingle, source]);
 
+  /** Stops a download no drag asked for. A finished file stays. */
+  const cancelSingle = useCallback(() => {
+    const entry = singleRef.current;
+    if (!entry?.promise || !entry.abort) return;
+    singleRef.current = null;
+    entry.abort.abort();
+  }, []);
+
   const releaseSingle = useCallback(() => {
     if (singleRef.current?.url) {
       revokeLater(singleRef.current.url);
       singleRef.current = null;
     }
   }, []);
-  return { prefetchSingle, dragSingle, releaseSingle };
+  return { prefetchSingle, cancelSingle, dragSingle, releaseSingle };
 }
 
 /** A conversation header exports just this file, regardless of list selection. */
@@ -137,15 +154,17 @@ export function useConversationDrag(email: Email | null, source: EmailBlobContex
   const mobile = useUIStore((state) => state.isMobile);
   const options = useEmailFilenameOptions();
   const enabled = allowed && !mobile && !!source?.client && !!email?.blobId && isDragOutSupported();
-  const { prefetchSingle, dragSingle, releaseSingle } = useSingleEmailFile(
+  const { prefetchSingle, cancelSingle, dragSingle, releaseSingle } = useSingleEmailFile(
     email, source?.client ?? null, options, enabled, source ?? undefined,
   );
+  const prefetch = useCallback(() => {
+    if (email && (email.size ?? 0) <= HOVER_PREFETCH_MAX_BYTES) prefetchSingle(email);
+  }, [email, prefetchSingle]);
+  const rest = useDragRest(prefetch, cancelSingle);
   if (!enabled || !email) return undefined;
   return {
     draggable: true,
-    onPointerEnter: () => {
-      if ((email.size ?? 0) <= HOVER_PREFETCH_MAX_BYTES) prefetchSingle(email);
-    },
+    ...rest,
     onDragStart: (e: DragEvent<HTMLElement>) => {
       e.dataTransfer.effectAllowed = "copy";
       if (!dragSingle(e, email)) e.preventDefault();

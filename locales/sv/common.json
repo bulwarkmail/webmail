@@ -5673,6 +5673,7 @@
       "calendar_created": "Kalender skapad",
       "calendar_deleted": "Kalender borttagen",
       "event_move_error": "Det gick inte att flytta händelsen",
+      "event_move_other_account": "Kalendern hör till ett annat konto, så händelsen kan inte flyttas dit. Inget har sparats.",
       "event_resize_error": "Det gick inte att ändra storleken på händelsen",
       "alert_title": "Kommande händelse",
       "alert_now": "Börjar nu",

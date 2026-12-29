@@ -11,7 +11,7 @@ import { call, sendBatch } from './batch';
 import { BlobTransfers } from './blobs';
 import type { JmapTransport, RequestOptions } from './transport';
 import { answerAt, resultOf } from './calls';
-import { CredentialsRefusedError, RateLimitError } from './errors';
+import { CredentialsRefusedError, LoginTurnedAwayError, RateLimitError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError } from './interceptor';
 import { CONCURRENT_REQUEST_RETRY_DELAYS_MS, isConcurrentRequestRefusal } from './server-quirks';
 import { isUnsupportedStalwart, STALWART_TOO_OLD } from './server-floor';
@@ -192,7 +192,8 @@ export class JmapCore extends PushConnection {
         }
         const explained = await this.hooks.sessionError?.(sessionResponse);
         if (explained) throw explained;
-        throw new Error(`Failed to get session: ${sessionResponse.status}`);
+        const failed = `Failed to get session: ${sessionResponse.status}`;
+        throw this.accessRefused ? new LoginTurnedAwayError(failed) : new Error(failed);
       }
 
       const session = await sessionResponse.json();

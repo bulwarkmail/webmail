@@ -1,3 +1,4 @@
+import { DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch, setUntilSwitch } from "@/lib/store-epoch";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -78,6 +79,14 @@ export function withoutListLeft(state: EmailStore, next: Partial<OpenList> = {})
     isUnifiedView: false,
     unifiedRole: null,
     crossView: null,
+  } satisfies Partial<EmailStore>;
+}
+
+/** What a list whose folder is gone leaves: nothing, until the rows of the folder that took its place are in. A search in it ends too. */
+export function withoutGoneFolder(state: EmailStore) {
+  return {
+    ...withoutListLeft(state), emails: [], hasMoreEmails: false, totalEmails: 0,
+    searchQuery: "", searchFilters: { ...DEFAULT_SEARCH_FILTERS }, externalSearchResults: [], externalSearchPending: [],
   } satisfies Partial<EmailStore>;
 }
 

@@ -22,7 +22,7 @@ beforeAll(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
     const url = String(input);
     if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
-    return new Response('{}', { status: 401 });
+    return new Response('{"error":"No session"}', { status: 401 });
   }));
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(redirect);
 });
