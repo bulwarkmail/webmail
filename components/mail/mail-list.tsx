@@ -3,6 +3,7 @@
 import { ErrorBoundary, EmailListErrorFallback } from "@/components/error";
 import { EmailList } from "@/components/email/email-list";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { isOtherRow, messageMatcher } from "@/stores/email/row-patches";
 import { useProTabStore, type ProEmailTabData, type ProPaneId } from "@/stores/pro-tab-store";
 import { listRowSource, type DraftSource } from "@/lib/draft-source";
 import { readSource, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
@@ -153,11 +154,11 @@ export function renderMailList(get: StoreGet, {
         // is open: ticking a row beside it doesn't close it.
         onRowTick={mvShell ? (email) => {
           const open = get().selectedEmail;
-          if (open && (!cursorOnly || emailKeyFor(open) === emailKeyFor(email))) return;
+          if (open && (!cursorOnly || messageMatcher(email)(open))) return;
           void handleEmailSelect(email, { cursor: true });
           setCursorOnly(true);
         } : undefined}
-        selectedEmailKey={selectedEmail ? emailKeyFor(selectedEmail) : undefined}
+        selectedEmailKey={selectedEmail && !isOtherRow(activeEmails, selectedEmail) ? emailKeyFor(selectedEmail) : undefined}
         // Until the first page of the folder has arrived an empty list
         // is not an empty folder: it draws its skeleton rows, not "no
         // emails".

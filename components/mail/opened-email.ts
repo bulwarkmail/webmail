@@ -1,4 +1,5 @@
 import { type Email } from "@/lib/jmap/types";
+import { mayShareOrigin, originOf } from "@/lib/jmap/core/origin";
 import { annotateScheduledEmail } from "@/stores/email/scheduled";
 import type { StoreGet } from "@/stores/email/types";
 
@@ -10,19 +11,20 @@ type OpenTarget = { id: string } & Partial<Pick<Email, 'sourceClientAccountId' |
  * ranges, so in aggregate views one bare id can name unrelated mails in
  * different accounts. Prefers the clicked object itself (it is the list row)
  * and only falls back to an id lookup that also matches the source stamps,
- * never the first bare-id hit. (#847)
+ * never the first bare-id hit. (#847) A message held that says where it was
+ * read, and has no row, stands for itself.
  */
 export function listEmailFor(activeEmails: Email[], email: OpenTarget): Partial<Email> | undefined {
+  // Nor a row read from elsewhere than the message held.
+  const sameId = activeEmails.filter(e => e.id === email.id && mayShareOrigin(email, e));
   return activeEmails.find(e => e === email)
-    ?? activeEmails.find(e =>
-      e.id === email.id
-      && e.sourceClientAccountId === email.sourceClientAccountId
+    ?? sameId.find(e =>
+      e.sourceClientAccountId === email.sourceClientAccountId
       && e.sourceAccountId === email.sourceAccountId)
-    ?? activeEmails.find(e =>
-      e.id === email.id
-      && (email.sourceClientAccountId === undefined || e.sourceClientAccountId === email.sourceClientAccountId)
+    ?? sameId.find(e =>
+      (email.sourceClientAccountId === undefined || e.sourceClientAccountId === email.sourceClientAccountId)
       && (email.sourceAccountId === undefined || e.sourceAccountId === email.sourceAccountId))
-    ?? (email.sourceClientAccountId || email.sourceAccountId ? email : undefined);
+    ?? (email.sourceClientAccountId || email.sourceAccountId || originOf(email) ? email : undefined);
 }
 
 /**

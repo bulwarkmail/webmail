@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -377,5 +378,57 @@ describe('selection across accounts sharing an email id (#1013)', () => {
     expect([...state.selectedEmailKeys]).toEqual([emailKeyFor(theirs)]);
     expect(clientA.batchDeleteEmails).not.toHaveBeenCalled();
     expect(clientB.batchDeleteEmails).not.toHaveBeenCalled();
+  });
+});
+
+describe('a range of ticks and the open message', () => {
+  const from = (account: string, email: Email) => markOrigin(email, mailOrigin('https://mail.example.org', 'me', account));
+  const mine = (id: string, threadId?: string) => from('me', row(id, threadId));
+  const store = () => useEmailStore.getState();
+  const ticked = () => [...store().selectedEmailKeys].sort();
+  beforeEach(() => {
+    useEmailStore.setState({ emails: ['a', 'b', 'c', 'd'].map((id) => mine(id)), selectedEmailKeys: new Set(), lastSelectedEmailKey: null, selectedEmail: null, selectionFocus: null, listRows: null, oldRows: false, threadEmailsCache: new Map() });
+  });
+
+  it('ticks nothing for a message without a row, and starts at the first one', () => {
+    store().selectEmail(mine('z'));
+    store().toggleEmailSelection(mine('z'));
+    expect(ticked()).toEqual([]);
+    store().selectRangeEmails(store().emails[1]);
+    expect(ticked()).toEqual(['a', 'b']);
+  });
+
+  it('goes by where the message was read in a list of several accounts', () => {
+    const stamped = { ...from('team', row('b')), sourceClientAccountId: 'login', sourceAccountId: 'team' };
+    useEmailStore.setState({ emails: [mine('a'), stamped] });
+    const linked = from('team', row('a'));
+    store().selectEmail(linked);
+    store().toggleEmailSelection(linked);
+    expect(ticked()).toEqual([]);
+    expect(store().lastSelectedEmailKey).toBeNull();
+  });
+
+  it('ticks a message of an unfolded conversation', () => {
+    useEmailStore.setState({ threadEmailsCache: new Map([['thread-a', [mine('a'), mine('a2', 'thread-a')]]]) });
+    store().toggleEmailSelection(mine('a2', 'thread-a'));
+    expect(ticked()).toEqual(['a2']);
+  });
+
+  it('starts at the open message when that came before its list', () => {
+    const emails = store().emails;
+    useEmailStore.setState({ emails: [] });
+    store().selectEmail(mine('b'));
+    useEmailStore.setState({ emails });
+    store().selectRangeEmails(emails[2]);
+    expect(ticked()).toEqual(['b', 'c']);
+  });
+
+  it('starts at the open message again when the next one did not open', () => {
+    const open = store().emails[1];
+    store().selectEmail(open);
+    store().beginOpenEmail(store().emails[3]);
+    store().abandonOpenEmail(open);
+    store().selectRangeEmails(store().emails[2]);
+    expect(ticked()).toEqual(['b', 'c']);
   });
 });
