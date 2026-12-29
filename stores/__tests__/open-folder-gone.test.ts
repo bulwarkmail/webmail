@@ -18,6 +18,7 @@ const mail = (id: string, who: string, folder = 'a') => ({
 }) as unknown as Email;
 
 let folders: Mailbox[];
+let failedAccountIds: string[] | undefined;
 let calls: Array<[string, unknown[]]>;
 let meanwhile: (() => void) | undefined;
 const makeClient = (account: string, server = account) => new Proxy({}, { get: (_t, name: string) => {
@@ -28,7 +29,7 @@ const makeClient = (account: string, server = account) => new Proxy({}, { get: (
   if (/^(keeps|has|is|supports|get(Session|SharedAccounts|MaxDelayedSend|AccountCapability))/.test(name)) return () => (name === 'getSharedAccounts' ? [] : false);
   return async (...args: unknown[]) => {
     calls.push([`${account}.${name}`, args]);
-    if (name === 'getAllMailboxesWithState') return { mailboxes: folders, states: {} };
+    if (name === 'getAllMailboxesWithState') return { mailboxes: folders, states: {}, failedAccountIds };
     if (name === 'getEmails') return { emails: [mail('m1', account), mail('m2', account)], hasMore: false, total: 2 };
     if (name === 'deleteMailbox' || name === 'undoSpam') meanwhile?.();
     return undefined;
@@ -41,7 +42,7 @@ const store = () => useEmailStore.getState();
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
-  calls = []; folders = [...own, ...team];
+  calls = []; folders = [...own, ...team]; failedAccountIds = undefined;
   meanwhile = undefined;
   client = makeClient('own'); other = makeClient('else'); owner = makeClient('team', 'own');
   clearAllHooks();
@@ -120,6 +121,30 @@ describe('the open folder goes away', () => {
     expect(store().selectedMailbox).toBe('team:a');
     expect(store().selectedEmail?.subject).toBe('team m1');
     expect(store().emails).toHaveLength(2);
+  });
+
+  it('stays while its account cannot answer, is usable when it can again, and goes when it is no longer shared', async () => {
+    folders = own; failedAccountIds = ['team'];
+    await store().fetchMailboxes(client);
+    await settled();
+    expect(store().selectedMailbox).toBe('team:a');
+    expect(store().mailboxes.map((m) => m.id)).toEqual([...own, ...team].map((m) => m.id));
+    expect(store().selectedEmail?.subject).toBe('team m1');
+    expect(store().emails.map((e) => e.subject)).toEqual(['team m1', 'team m2']);
+    expect(calls.filter(([name]) => name.endsWith('getEmails'))).toEqual([]);
+
+    folders = [...own, ...team]; failedAccountIds = undefined;
+    await store().fetchMailboxes(client);
+    await settled();
+    expect(store().selectedMailbox).toBe('team:a');
+    expect(store().emails.map((e) => e.subject)).toEqual(['team m1', 'team m2']);
+    await store().deleteEmail(client, 'm2', true);
+    expect(calls.filter(([name]) => name.endsWith('.deleteEmail'))).toEqual([['own.deleteEmail', ['m2', 'team']]]);
+
+    folders = own;
+    await store().fetchMailboxes(client);
+    await settled();
+    showsInbox();
   });
 
   it('keeps the list of a tag', async () => {

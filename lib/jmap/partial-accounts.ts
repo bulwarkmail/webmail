@@ -25,3 +25,8 @@ export function withFailedAccountsKept<T extends { accountId?: string }>(partial
   const failed = new Set(partial.failedAccountIds);
   return [...partial.items, ...held.filter((item) => failed.has(item.accountId ?? partial.primaryAccountId))];
 }
+
+/** The account refuses the user, as opposed to not answering for now. */
+export function isAccountAccessDenial(type: string | undefined): boolean {
+  return type === 'forbidden' || type === 'accountNotFound' || type === 'accountNotSupportedByMethod';
+}

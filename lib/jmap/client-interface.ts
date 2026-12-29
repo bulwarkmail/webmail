@@ -233,7 +233,8 @@ export interface IJMAPClient {
    */
   getMailboxes(accountId?: string, options?: { includeHidden?: boolean }): Promise<Mailbox[]>;
   /** Every account's folders, without the team notes folders. */
-  getAllMailboxes(): Promise<Mailbox[]>;
+  /** `onFailedAccounts`: told the shared accounts that couldn't answer; their folders are missing here, not gone. */
+  getAllMailboxes(options?: { onFailedAccounts?: (accountIds: string[]) => void }): Promise<Mailbox[]>;
   /**
    * Raw JMAP ids of the folders left out of the lists for this account
    * (default: the primary account), for queries without a folder. Known once
@@ -254,7 +255,7 @@ export interface IJMAPClient {
    * instead of re-fetching every folder tree. Optional: clients without it
    * (demo) always take the full-refresh path.
    */
-  getAllMailboxesWithState?(): Promise<{ mailboxes: Mailbox[]; states: Record<string, string> }>;
+  getAllMailboxesWithState?(): Promise<{ mailboxes: Mailbox[]; states: Record<string, string>; failedAccountIds?: string[] }>;
   /** Mailbox/get restricted to `ids`, mapped like getAllMailboxes (delta patching). */
   getMailboxesByIds?(ids: string[], accountId?: string): Promise<Mailbox[]>;
   /** Mailbox/changes since `sinceState`; null when the server cannot compute the delta. */
