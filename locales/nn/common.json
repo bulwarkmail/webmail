@@ -5666,6 +5666,7 @@
       "calendar_created": "Kalender oppretta",
       "calendar_deleted": "Kalender sletta",
       "event_move_error": "Klarte ikkje flytte hendinga",
+      "event_move_other_account": "Kalenderen høyrer til ein annan konto, så hendinga kan ikkje flyttast dit. Ingenting vart lagra.",
       "event_resize_error": "Klarte ikkje endre storleiken på hendinga",
       "alert_title": "Kommande hending",
       "alert_now": "Startar no",

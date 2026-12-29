@@ -5663,6 +5663,7 @@
       "calendar_created": "تم إنشاء التقويم",
       "calendar_deleted": "تم حذف التقويم",
       "event_move_error": "فشل نقل الحدث",
+      "event_move_other_account": "ينتمي التقويم إلى حساب آخر، لذلك لا يمكن نقل الحدث إليه. لم يُحفظ أي شيء.",
       "event_resize_error": "فشل تغيير حجم الحدث",
       "alert_title": "حدث قادم",
       "alert_now": "يبدأ الآن",

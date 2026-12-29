@@ -5642,6 +5642,7 @@
       "calendar_created": "カレンダーを作成しました",
       "calendar_deleted": "カレンダーを削除しました",
       "event_move_error": "イベントの移動に失敗しました",
+      "event_move_other_account": "このカレンダーは別のアカウントのものなので、予定を移動できません。何も保存されていません。",
       "event_resize_error": "イベントのサイズ変更に失敗しました",
       "alert_title": "予定のイベント",
       "alert_now": "まもなく開始",

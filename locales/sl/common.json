@@ -5672,6 +5672,7 @@
       "calendar_created": "Koledar je ustvarjen",
       "calendar_deleted": "Koledar je izbrisan",
       "event_move_error": "Dogodka ni bilo mogoče premakniti",
+      "event_move_other_account": "Koledar pripada drugemu računu, zato dogodka ni mogoče premakniti vanj. Nič ni bilo shranjeno.",
       "event_resize_error": "Trajanja dogodka ni bilo mogoče spremeniti",
       "alert_title": "Prihajajoči dogodek",
       "alert_now": "Začne se zdaj",

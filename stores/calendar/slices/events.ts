@@ -14,7 +14,7 @@ import { isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
-import { mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
+import { OtherAccountCalendarError, isInOtherAccount, mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
 import {
   type MutationTarget,
   resolveMutationTarget,
@@ -256,6 +256,9 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         // Resolve shared event IDs and client-side expanded occurrence IDs
         const target = resolveMutationTarget(get().events, id, 'occurrence');
         const { storeEvent, realId, targetAccountId } = target;
+        if (isInOtherAccount({ accountId: targetAccountId, localAccountId: target.localAccountId }, updates.calendarIds, get().calendars)) {
+          throw new OtherAccountCalendarError();
+        }
         client = resolveAccountClient(client, target.localAccountId);
         debug.log('calendar', 'Calendar updateEvent', {
           storeId: id,
