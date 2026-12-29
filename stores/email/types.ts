@@ -8,6 +8,7 @@ import type { HeldKeywords, SortLevel } from "@/lib/message-list-order";
 import type { SearchFilters } from "@/lib/jmap/search-utils";
 import type { ProvidedSearchResult } from "@/lib/plugin-search-results";
 import type { StorageQuota } from "@/lib/quota";
+import type { LeaveView } from "@/stores/email/deletes";
 import type { UnreadSection } from "@/lib/unread-first";
 import type { UnifiedAccountClient, UnifiedMailboxCounts } from "@/lib/unified-mailbox";
 
@@ -385,8 +386,9 @@ export interface EmailStore {
    * nothing else, and never one the question said would go to the Trash.
    * 'anywhere': the user was asked to delete it for good (Shift+Delete), so it is
    * destroyed in whatever folder it is.
+   * `view`: with `source`, the folder open when the user was asked.
    */
-  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
+  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource, view?: LeaveView) => Promise<boolean>;
   /** As deleteEmail. */
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. With `source`, `mailboxId` is one of that account's folders. */

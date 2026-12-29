@@ -70,6 +70,9 @@ export function withoutListLeft(state: EmailStore, next: Partial<OpenList> = {})
     opening: null,
     isLoadingEmail: false,
     selectedEmailKeys: new Set<string>(),
+    // Nor where a range starts: the id can be another account's message in the next list.
+    lastSelectedEmailKey: null,
+    selectionFocus: null,
     expandedThreadIds: new Set<string>(),
     threadEmailsCache: new Map(),
     threadEmailCounts: new Map(),
