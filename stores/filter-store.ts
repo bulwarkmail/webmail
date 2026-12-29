@@ -336,7 +336,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           rawScript: '',
           isOpaque: false,
           loadedFrom: { client, accountId: resolvedId },
-          serverScript: { id: null, content: '', vacationActive: vacationTookOver },
+          serverScript: { id: null, isActive: false, content: '', vacationActive: vacationTookOver },
           scriptChoice: [],
           vacationSettings: null,
           externalRequires: [],
@@ -362,7 +362,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       set({
         isLoading: false,
         loadedFrom: { client, accountId: resolvedId },
-        serverScript: { id: activeScript.id, content, vacationActive: vacationTookOver },
+        serverScript: { id: activeScript.id, isActive: activeScript.isActive, content, vacationActive: vacationTookOver },
         scriptChoice: unsure
           ? allScripts.filter(s => !isServerVacationScript(s.name)).map(({ id, name }) => ({ id, name }))
           : [],
@@ -513,7 +513,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
         client, selectedAccountId || null, content, expected ? expected.id : activeScriptId, assertUnchanged,
         removedSections,
       );
-      known = { id: written.scriptId, content: written.content, vacationActive: false };
+      known = { id: written.scriptId, isActive: true, content: written.content, vacationActive: false };
       if (isOnScreen()) set({ activeScriptId: written.scriptId, serverScript: known, scriptChoice: [] });
 
       if (isOpaque) {
@@ -556,9 +556,9 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       serverRules, externalRequires, pluginSections, rawScript, sieveCapabilities,
     } = get();
     if (!accountId || !serverScript?.id) throw new FiltersNotLoadedError();
-    // An active, separate vacation script stays on by itself when an idle
-    // script is removed. An included reply needs the filters script to stay.
-    if (vacationSettings?.isEnabled || (includeVacation && !serverScript.vacationActive) || vacationForward || vacationAudience || serverRules) {
+    // Saving activates the result. Only a running script has replies or
+    // server rules to keep running when the user's filters are removed.
+    if (serverScript.isActive && (vacationSettings?.isEnabled || includeVacation || vacationForward || vacationAudience || serverRules)) {
       const stillThere = watchFilterReads();
       get().resetToVisualBuilder();
       set({ externalRequires, pluginSections: [] });
@@ -651,7 +651,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     } else if (!state.isOpaque) {
       set({
         rules, rawScript: written.content, activeScriptId: written.scriptId,
-        serverScript: { id: written.scriptId, content: written.content, vacationActive: false },
+        serverScript: { id: written.scriptId, isActive: true, content: written.content, vacationActive: false },
       });
     }
     return { changed, unhandled };

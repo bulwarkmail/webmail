@@ -295,6 +295,7 @@ ${section.text.trimEnd()}
 /** The filters script as it was read or written: null and '' when there is none. */
 export interface KnownScript {
   id: string | null;
+  isActive: boolean;
   content: string;
   /** The server's own vacation script was the active one, instead of the filters. */
   vacationActive: boolean;
@@ -321,7 +322,7 @@ async function unchangedScript(client: IJMAPClient, accountId: string, known: Kn
     // Still there under its id, and no other script made the active one.
     const active = scripts.find(s => s.isActive);
     const script = active ?? scripts.find(s => s.id === known.id) ?? scripts[0];
-    if ((script?.id ?? null) !== known.id) return undefined;
+    if ((script?.id ?? null) !== known.id || !!script?.isActive !== known.isActive) return undefined;
     if (script && plain(await client.getSieveScriptContent(script.blobId, accountId)) !== plain(known.content)) return undefined;
     return script ?? null;
   } catch (cause) {
@@ -481,7 +482,7 @@ export async function regenerateAccountFilters(client: IJMAPClient, accountId: s
     const id = filters.script?.id ?? null;
     const content = await applyScriptTransforms(isOpaque ? filters.content : renderFiltersScript(rules, filters), accountId);
     if (id && content === filters.content && filters.activeScriptId === id) return false;
-    const read = { id, content: filters.content, vacationActive: filters.vacationActive };
+    const read = { id, isActive: !!filters.script?.isActive, content: filters.content, vacationActive: filters.vacationActive };
     if (!(await isScriptUnchanged(client, accountId, read))) throw new FiltersChangedError();
     await uploadFiltersScript(client, accountId, content, id);
     return true;

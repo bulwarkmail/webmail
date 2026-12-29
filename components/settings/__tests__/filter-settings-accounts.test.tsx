@@ -262,6 +262,25 @@ describe('saving an empty script in the raw editor', () => {
     expect(own.content()).not.toContain('Mine');
   });
 
+  it('deletes an idle reply without starting it', async () => {
+    const { own } = openPage([{ name: 'work', content: 'require "vacation";\nvacation "Away";', isActive: false }]);
+    await saveEmpty();
+    await waitFor(() => expect(own.writes()).toBe(1));
+    expect(own.active()).toBeNull();
+    expect(own.scripts).toHaveLength(0);
+  });
+
+  it('refuses to delete an idle script that became active', async () => {
+    const { own } = openPage([{ name: 'work', content: handWritten, isActive: false }]);
+    await screen.findByText('open_sieve_editor');
+    await emptyEditor();
+    own.scripts[0].isActive = true;
+    fireEvent.click(await screen.findByText('filters.confirm_reset'));
+    await screen.findByText('changed');
+    expect(own.active()).toBe('work');
+    expect(own.writes()).toBe(0);
+  });
+
   it('leaves a separate automatic reply active when deleting an idle script', async () => {
     const { own } = openPage([
       { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true },
