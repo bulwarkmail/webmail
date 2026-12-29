@@ -3,7 +3,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
 import { emailKeyFor } from "@/lib/thread-utils";
-import { NO_SELECTION, isOfList } from "@/stores/email/row-patches";
+import { NO_SELECTION, isListed } from "@/stores/email/row-patches";
 import { hasOldRows, withoutOldRows } from "@/stores/email/list-requests";
 import type { EmailStore, ListRow, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -90,8 +90,8 @@ export function pickedEmail({ opening, selectedEmail }: Pick<EmailStore, 'openin
   return opening && selectedEmail && emailKeyFor(selectedEmail) === opening.over ? opening.email : selectedEmail;
 }
 
-/** The row ticks go on from with this message open. A message that is not of the list has none. */
-const rowKeyOf = (emails: Email[], email: Email | null): string | null => (email && isOfList(emails, email) ? emailKeyFor(email) : null);
+/** The row a range of ticks starts from with this message open: its own, if it has one. */
+const rowKeyOf = (state: EmailStore, email: Email | null): string | null => (email && isListed(state, email) ? emailKeyFor(email) : null);
 
 export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'selectEmail' | 'beginOpenEmail' | 'holdForOpenEmail' | 'finishOpenEmail' | 'abandonOpenEmail' | 'toggleEmailSelection' | 'setListRows' | 'selectRangeEmails' | 'extendSelection' | 'selectAllEmails' | 'clearSelection'> {
   return {
@@ -100,9 +100,9 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     selectEmail: (email) => {
       selectingEmail = true;
       try {
-        const { emails, lastSelectedEmailKey } = get();
-        const rows = email ? withoutOldRows(get()) : {};
-        set({ ...rows, selectedEmail: email, opening: null, lastSelectedEmailKey: email ? rowKeyOf(rows.emails ?? emails, email) : lastSelectedEmailKey });
+        const state = get();
+        const rows = email ? withoutOldRows(state) : {};
+        set({ ...rows, selectedEmail: email, opening: null, lastSelectedEmailKey: email ? rowKeyOf({ ...state, ...rows }, email) : state.lastSelectedEmailKey });
       } finally {
         selectingEmail = false;
       }
@@ -110,30 +110,31 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     beginOpenEmail: (row) => {
       openingRow = row;
-      set({ selectedEmail: row, opening: null, lastSelectedEmailKey: rowKeyOf(get().emails, row), isLoadingEmail: true });
+      set({ selectedEmail: row, opening: null, lastSelectedEmailKey: rowKeyOf(get(), row), isLoadingEmail: true });
     },
 
     holdForOpenEmail: (row) => {
       const shown = get().selectedEmail;
       openingRow = null;
-      set({ opening: shown ? { email: row, over: emailKeyFor(shown) } : null, lastSelectedEmailKey: rowKeyOf(get().emails, row), isLoadingEmail: true });
+      set({ opening: shown ? { email: row, over: emailKeyFor(shown) } : null, lastSelectedEmailKey: rowKeyOf(get(), row), isLoadingEmail: true });
     },
 
     finishOpenEmail: (email) => {
       openingRow = null;
-      const rows = withoutOldRows(get());
-      set({ ...rows, selectedEmail: email, opening: null, lastSelectedEmailKey: rowKeyOf(rows.emails ?? get().emails, email), isLoadingEmail: false });
+      const state = get();
+      const rows = withoutOldRows(state);
+      set({ ...rows, selectedEmail: email, opening: null, lastSelectedEmailKey: rowKeyOf({ ...state, ...rows }, email), isLoadingEmail: false });
     },
 
     abandonOpenEmail: (previous) => {
       openingRow = null;
       // beginOpenEmail announced the close of `previous`; it is open again.
-      set({ selectedEmail: previous, opening: null, isLoadingEmail: false });
+      set({ selectedEmail: previous, opening: null, isLoadingEmail: false, ...(previous ? { lastSelectedEmailKey: rowKeyOf(get(), previous) } : {}) });
     },
 
     toggleEmailSelection: (email) => {
-      const { emails, selectedEmailKeys } = get();
-      if (hasOldRows(get()) || !isOfList(emails, email)) return;
+      const { selectedEmailKeys } = get();
+      if (hasOldRows(get()) || !isListed(get(), email)) return;
       const key = emailKeyFor(email);
       const newSelection = new Set(selectedEmailKeys);
       if (newSelection.has(key)) {
@@ -148,8 +149,8 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     selectRangeEmails: (target, messageRow = false) => {
       if (hasOldRows(get())) return;
-      const { emails, lastSelectedEmailKey, selectedEmailKeys, listRows } = get();
-      const anchorKey = lastSelectedEmailKey || (emails[0] && emailKeyFor(emails[0]));
+      const { emails, lastSelectedEmailKey, selectedEmail, selectedEmailKeys, listRows } = get();
+      const anchorKey = lastSelectedEmailKey ?? rowKeyOf(get(), selectedEmail) ?? (emails[0] && emailKeyFor(emails[0]));
       if (!anchorKey) return;
       const targetKeyForRows = emailKeyFor(target);
       if (listRows && listRows.length > 0) {
@@ -192,7 +193,7 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         return keys;
       };
 
-      const anchorKey = lastSelectedEmailKey ?? rowKeyOf(emails, selectedEmail);
+      const anchorKey = lastSelectedEmailKey ?? rowKeyOf(get(), selectedEmail);
       const anchor = anchorKey ? findListRow(rows, anchorKey) : -1;
       if (!anchorKey || anchor === -1) {
         // Nothing to extend from: start with the row at the end the key points from.

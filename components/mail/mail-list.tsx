@@ -3,7 +3,7 @@
 import { ErrorBoundary, EmailListErrorFallback } from "@/components/error";
 import { EmailList } from "@/components/email/email-list";
 import { emailKeyFor } from "@/lib/thread-utils";
-import { isOfList, messageMatcher } from "@/stores/email/row-patches";
+import { isOtherRow, messageMatcher } from "@/stores/email/row-patches";
 import { useProTabStore, type ProEmailTabData, type ProPaneId } from "@/stores/pro-tab-store";
 import { listRowSource, type DraftSource } from "@/lib/draft-source";
 import { readSource, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
@@ -158,8 +158,7 @@ export function renderMailList(get: StoreGet, {
           void handleEmailSelect(email, { cursor: true });
           setCursorOnly(true);
         } : undefined}
-        // The same key while the list is empty: a new one scrolls to its row.
-        selectedEmailKey={selectedEmail && (activeEmails.length === 0 || isOfList(activeEmails, selectedEmail)) ? emailKeyFor(selectedEmail) : undefined}
+        selectedEmailKey={selectedEmail && !isOtherRow(activeEmails, selectedEmail) ? emailKeyFor(selectedEmail) : undefined}
         // Until the first page of the folder has arrived an empty list
         // is not an empty folder: it draws its skeleton rows, not "no
         // emails".

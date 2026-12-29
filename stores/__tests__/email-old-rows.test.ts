@@ -356,7 +356,6 @@ describe('a request that ends without a list', () => {
 
 describe("a message that isn't of the list opens", () => {
   const from = (account: string) => mailOrigin('https://mail.example.org', 'me', account);
-  /** It has the id of a row. */
   const linked = () => markOrigin(makeEmail({ id: 'projects-1', threadId: 't-linked', subject: 'linked' }), from('elsewhere'));
   const ticked = () => resolveSelectedEmails(store()).map((email) => email.id);
   beforeEach(() => { next = rows('projects').map((email) => markOrigin(email, from('me'))); });

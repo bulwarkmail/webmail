@@ -41,8 +41,20 @@ export function singleEmailMatcher(emailId: string, emailKey?: string): (email: 
 /** Matches the rows that are `message`, whatever is listed by then. */
 export const messageMatcher = (message: Email): (email: Email) => boolean => singleEmailMatcher(message.id, actionKeyFor(message));
 
-/** Whether `message` is of this list, going by where it was read. */
-export const isOfList = (rows: readonly Email[], message: object): boolean => rows.some((row) => mayShareOrigin(message, row));
+type RowKey = Parameters<typeof emailKeyFor>[0];
+
+/** Whether the list has a row for `message`: its own, or one in an unfolded conversation. */
+export function isListed({ emails, threadEmailsCache }: Pick<EmailStore, 'emails' | 'threadEmailsCache'>, message: RowKey): boolean {
+  const isIt = singleEmailMatcher(message.id, actionKeyFor(message));
+  return emails.some(isIt) || [...threadEmailsCache.values()].some((members) => members.some(isIt));
+}
+
+/** Whether the row under the key of `message` is another message, going by where both were read. */
+export function isOtherRow(rows: readonly Email[], message: Email): boolean {
+  const key = emailKeyFor(message);
+  const isIt = messageMatcher(message);
+  return rows.some((row) => row.id === message.id && emailKeyFor(row) === key && !isIt(row));
+}
 
 /** Matches the rows that are one of `messages`, as messageMatcher. */
 export function messagesMatcher(messages: Email[]): (email: Email) => boolean {
