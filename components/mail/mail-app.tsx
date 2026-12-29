@@ -3514,7 +3514,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // account may hold an unrelated message under the same id.
     const { localAccountId, accountId } = resolveDraftSource(draft, {
       source,
-      aggregate: isAggregateListView(),
+      aggregate: isAggregateListView([draft]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
@@ -3581,7 +3581,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!client) return;
     await closeOpenComposer();
     const { localAccountId, accountId } = resolveDraftSource(email, {
-      aggregate: isAggregateListView(),
+      aggregate: isAggregateListView([email]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,

@@ -1809,7 +1809,7 @@ interface SourceActionContext {
  * from. An unstamped row is in the account of the folder it is listed in,
  * reached through the login browsed.
  */
-export function listRowSource(state: EmailStore): (email: Email) => { login: string | undefined; account: string | undefined } {
+export function listRowSource(state: EmailStore): (email: SourceStamps) => { login: string | undefined; account: string | undefined } {
   const auth = useAuthStore.getState();
   const viewLogin = state.viewingAccountId ?? auth.activeAccountId ?? undefined;
   const viewAccount = resolveUnstampedEmailAccountId({
@@ -2585,6 +2585,28 @@ export function buildTagViewAccountClients(passedClient: IJMAPClient): UnifiedAc
 }
 
 /**
+ * The hits of a search in one account, as the list holds them. A row without
+ * source stamps is taken for a message of the open folder's account
+ * (resolveViewAccountId), and message ids repeat between accounts. So the hits
+ * of a search limited to a folder of another account say where they are from,
+ * as those of a search over all folders do: the account that was asked, never
+ * the open folder's. `accountId`: the shared account asked, undefined for the
+ * login's own.
+ */
+function withHitSource(passedClient: IJMAPClient, accountId: string | undefined, emails: Email[]): Email[] {
+  if (emails.length === 0 || accountId === resolveViewAccountId()) return emails;
+  const [own, ...shared] = buildTagViewAccountClients(passedClient);
+  const source = accountId ? shared.find((a) => a.accountId === accountId) : own;
+  return emails.map((email) => ({
+    ...email,
+    accountId: source?.accountId ?? accountId,
+    accountLabel: source?.accountLabel ?? accountId,
+    sourceClientAccountId: own.clientAccountId,
+    sourceAccountId: accountId ?? own.jmapAccountId,
+  }));
+}
+
+/**
  * The accounts a tag view lists: all of them, or only the group account
  * whose shared tag was picked in the sidebar (selectedKeywordAccountId).
  */
@@ -2646,13 +2668,23 @@ function acrossAccountsSearchOptions(searchMailboxId: string): AcrossAccountsSea
 }
 
 /**
- * Whether the current list mixes messages from several accounts, so actions
- * must route by each email's source stamps rather than by the selected
- * folder: the unified / cross-account views, a tag view (#1038) and an
- * "All folders" search (#1082).
+ * Whether actions must route by each email's source stamps rather than by the
+ * selected folder: the unified / cross-account views, a tag view (#1038) and
+ * an "All folders" search (#1082) mix messages of several accounts, and the
+ * hits of a search limited to a folder of another account than the open one's
+ * are all of that account (withHitSource). Rows with stamps say so themselves,
+ * whatever the list is called by then: once a search is cleared, its hits can
+ * stand below rows of the open folder, which have none. `rows`: the ones asked
+ * about, the whole list by default.
  */
-export function isAggregateListView(): boolean {
-  const s = useEmailStore.getState();
+export function isAggregateListView(rows: SourceStamps[] = useEmailStore.getState().emails): boolean {
+  return isMergedList(useEmailStore.getState()) || rows.some((e) => !!e.sourceClientAccountId && !!e.sourceAccountId);
+}
+
+type SourceStamps = Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>;
+
+/** Whether the list is one that mixes accounts by what it shows: a unified or tag view, or an "All folders" search. */
+function isMergedList(s: EmailStore): boolean {
   return s.isUnifiedView || !!s.selectedKeyword || isUnscopedSearchActive(s);
 }
 
@@ -2698,14 +2730,19 @@ function isOneOfRows(email: SourceStamped | null | undefined, rowKeys: Set<strin
  * c, d, ... on every install), and a group keyed on the account alone sent one
  * login's messages through the other's client - to a server where the same
  * message ids name other messages. Messages without source stamps (a plain
- * folder view) form one group without an account, for the caller's client.
+ * folder view) form one group without an account, for the caller's client -
+ * unless `state` is given, the list they are in: they are the open folder's
+ * then, in one group with those stamped with its login and account.
  */
-function groupBySource<T extends SourceStamped>(messages: T[]): SourceBatch<T>[] {
+function groupBySource<T extends SourceStamped>(messages: T[], state?: EmailStore): SourceBatch<T>[] {
   const groups = new Map<string, SourceBatch<T>>();
+  let sourceOf: ReturnType<typeof listRowSource> | undefined;
   for (const message of messages) {
-    const accountId = message.sourceAccountId || undefined;
-    const clientAccountId = accountId ? message.sourceClientAccountId : undefined;
-    const key = sourceKey(message);
+    // Only for rows without stamps: the others say where they are from.
+    const source = state && !message.sourceAccountId ? (sourceOf ??= listRowSource(state))(message) : undefined;
+    const accountId = message.sourceAccountId || source?.account;
+    const clientAccountId = message.sourceAccountId ? message.sourceClientAccountId : source?.login;
+    const key = sourceKey({ sourceClientAccountId: clientAccountId, sourceAccountId: accountId });
     const group = groups.get(key) ?? { clientAccountId, accountId, ids: [], messages: [] };
     group.ids.push(message.id);
     group.messages.push(message);
@@ -3080,7 +3117,7 @@ async function moveSourceBatches<T extends SourceStamped>(
  * counters; the others stay. Returns what failed.
  */
 async function moveRowsToMailbox(rows: Email[], destination: MoveDestination, passedClient: IJMAPClient, receipts?: CrossAccountMoveReceipt[]): Promise<BatchFailure[]> {
-  const { moved, failures } = await moveSourceBatches(groupBySource(rows), destination, passedClient, receipts);
+  const { moved, failures } = await moveSourceBatches(groupBySource(rows, useEmailStore.getState()), destination, passedClient, receipts);
   if (moved.length === 0) return failures;
   const movedKeys = new Set(moved.map(sourceRowKey));
   const unread = moved.filter((email) => !email.keywords?.$seen).length;
@@ -3528,7 +3565,7 @@ async function runBatchSpamAction(
   // Outside a list that mixes accounts the viewed folder names the account of
   // its unstamped rows. Throw rather than guess when it is gone: the caller
   // reports the mail as moved. (#695)
-  if (role === 'junk' && !isAggregateListView() && targets.some(e => !e.sourceAccountId)
+  if (role === 'junk' && !isMergedList(state) && targets.some(e => !e.sourceAccountId)
     && !resolveActionMailboxes().some(m => m.id === state.selectedMailbox)) {
     throw new Error('Mailbox not found - cannot mark as spam');
   }
@@ -4893,6 +4930,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           } else {
             result = await effectiveClient.searchEmails(searchQuery, jmapMailboxId, accountId, emailsPerPage, position);
           }
+          result = { ...result, emails: withHitSource(client, accountId, result.emails) };
         }
       } else if (selectedKeyword) {
         // Tag view: the next page of the same cross-account fan-out the
@@ -5167,7 +5205,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         // The email's current mailbox drives the junk auto-permanent-delete rule.
         // In unified view it comes from the email's own folders (matching the
         // unified role), not the active account's selected mailbox.
-        currentMailbox = isAggregateListView()
+        currentMailbox = isAggregateListView([listed])
           ? (mailboxes.find(mb => emailInMailbox(listed, mb) && mb.role === get().unifiedRole)
               ?? mailboxes.find(mb => emailInMailbox(listed, mb)))
           : mailboxes.find(mb => mb.id === get().selectedMailbox);
@@ -6232,6 +6270,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         accountId = mailbox?.isShared ? mailbox.accountId : undefined;
 
         result = withSnippetBatches(await resolveActionClient(client).searchEmails(query, jmapMailboxId, accountId, emailsPerPage, 0, { deferSnippets: true }));
+        result = { ...result, emails: withHitSource(client, accountId, result.emails) };
       }
 
       // Plugins may add messages to the results by id; the messages are
@@ -6241,7 +6280,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       if (!isCurrentSearch()) return;
       if (extraIds.length > 0) {
         const newEmails = await resolveActionClient(client).getSomeEmails(extraIds, accountId);
-        result.emails.push(...newEmails);
+        result.emails.push(...withHitSource(client, accountId, newEmails));
         result.total += newEmails.length;
       }
 
@@ -6378,6 +6417,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
         const filter = buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds());
         result = withSnippetBatches(await resolveActionClient(client).advancedSearchEmails(filter, accountId, emailsPerPage, 0, { deferSnippets: true }));
+        result = { ...result, emails: withHitSource(client, accountId, result.emails) };
       }
 
       // Plugins may add messages to the results by id; the messages are
@@ -6387,7 +6427,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       if (!isCurrentSearch()) return;
       if (extraIds.length > 0) {
         const newEmails = await resolveActionClient(client).getSomeEmails(extraIds, accountId);
-        result.emails.push(...newEmails);
+        result.emails.push(...withHitSource(client, accountId, newEmails));
         result.total += newEmails.length;
       }
 
@@ -6733,7 +6773,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       } else if (isAggregateListView()) {
         // Group by login and owning JMAP account; dispatch through the reaching
         // login client (groupBySource).
-        for (const batch of groupBySource(selectedEmails)) {
+        for (const batch of groupBySource(selectedEmails, get())) {
           const acctClient = sourceBatchClient(batch, client);
           writes.push({
             ids: batch.ids,
@@ -7244,7 +7284,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     if (!isArchiveActionEnabled()) return false;
     if (target) return archiveTarget(client, target);
     if (get().selectedEmailKeys.size === 0) return true;
-    if (isAggregateListView()) {
+    if (isMergedList(get())) {
       // The listed rows and the members of expanded threads the selection
       // names; a selected row found in neither is reported (resolveSelectionRows).
       const { rows, unknown } = resolveSelectionRows();
@@ -7540,7 +7580,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     // The email's current mailbox is what undo restores it to. In unified view
     // derive it from the email's own folders (preferring the unified role),
     // otherwise the active account's selected mailbox.
-    const currentMailbox = isAggregateListView()
+    const currentMailbox = isAggregateListView([email])
       ? (mailboxes.find(mb => emailInMailbox(email, mb) && mb.role === get().unifiedRole)
           ?? mailboxes.find(mb => emailInMailbox(email, mb)))
       : mailboxes.find(m => m.id === get().selectedMailbox);
@@ -8029,6 +8069,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             const filter = buildJMAPFilter(searchQuery, searchFilters, scopeMailbox?.originalId || searchMailboxId, knownTagIds());
             const scopeAccountId = scopeMailbox?.isShared ? scopeMailbox.accountId : undefined;
             result = await effectiveClient.advancedSearchEmails(filter, scopeAccountId, emailsPerPage, 0);
+            result = { ...result, emails: withHitSource(client, scopeAccountId, result.emails) };
           }
         } else {
           const order = getMessageListOrderFor(mailbox?.role);
@@ -9911,7 +9952,9 @@ const EMAIL_SNAPSHOT_KEY = 'email-snapshot';
 // per-account source stamps that a fresh boot ignores, so a colliding JMAP id
 // opened the wrong account's mail - #847). Older snapshots are discarded.
 // v3: the snapshot names its account and is only restored for that account.
-const EMAIL_SNAPSHOT_VERSION = 3;
+// v4: the hits of a search with filters only are left out. An older snapshot may
+// hold them as the open folder's rows, with nothing to tell them apart by.
+const EMAIL_SNAPSHOT_VERSION = 4;
 const EMAIL_SNAPSHOT_MAX_EMAILS = 50;
 
 function isEmailListSync(value: unknown, mailboxId: string): value is EmailListSync {
@@ -10015,7 +10058,7 @@ if (typeof window !== 'undefined') {
       // plain listing stays in place for the next boot. A unified list mixes
       // accounts whose email ids collide; restored without its view flags it
       // would be read as the active account's mail. (#847)
-      if (s.searchQuery || s.selectedKeyword || s.isScheduledView || s.viewingAccountId || s.isUnifiedView) return;
+      if (s.searchQuery || !isFilterEmpty(s.searchFilters) || s.selectedKeyword || s.isScheduledView || s.viewingAccountId || s.isUnifiedView) return;
       // The rows are this tab's login's. The next start opens the login the
       // last tab wrote, so rows of another one are of no use to it.
       const account = useAuthStore.getState().activeAccountId;

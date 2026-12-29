@@ -21,12 +21,18 @@ beforeEach(() => localStorage.clear());
 describe('email boot snapshot', { timeout: 30_000 }, () => {
   it('is restored for the account it was taken from', async () => {
     persistSession('alice@mail.example');
-    localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+    localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
     expect(await bootMailboxes()).toHaveLength(1);
   });
 
   it('is ignored for another account', async () => {
     persistSession('bob@mail.example');
+    localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+    expect(await bootMailboxes()).toHaveLength(0);
+  });
+
+  it('is ignored when it may hold the hits of a search with filters as the folder\'s rows', async () => {
+    persistSession('alice@mail.example');
     localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
     expect(await bootMailboxes()).toHaveLength(0);
   });
@@ -71,7 +77,7 @@ describe('email boot snapshot for an account in the local store', { timeout: 30_
 
   it('goes only when that account\'s store can take over', async () => {
     const { offline } = await fresh('alice@mail.example');
-    localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+    localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
     offline.forgetMailSnapshot('bob@mail.example');
     expect(localStorage.getItem('email-snapshot')).not.toBeNull();
     offline.forgetMailSnapshot('alice@mail.example');
@@ -117,7 +123,7 @@ describe('email boot snapshot folder', { timeout: 30_000 }, () => {
   async function boot(path: string, snapshot: Record<string, unknown>) {
     window.history.replaceState(null, '', path);
     persistSession('alice@mail.example');
-    localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', ...snapshot }));
+    localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', ...snapshot }));
     vi.resetModules();
     const { useEmailStore } = await import('@/stores/email-store');
     return useEmailStore.getState();
