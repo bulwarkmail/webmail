@@ -1,4 +1,5 @@
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -38,6 +39,7 @@ export function assertRemovable(tree: Mailbox[], permanent: boolean) {
 }
 
 export class FolderTreeChanged extends Error {}
+export class FolderReceivedMail extends FolderTreeChanged {}
 
 export function assertSameTree(expected: Mailbox[], current: Mailbox[], permanent = true) {
   const prior = new Map(expected.map(m => [m.originalId || m.id, m]));
@@ -75,8 +77,14 @@ export function restoredIds(expected: Mailbox[], root: Mailbox, all: Mailbox[]) 
 export async function destroyFolders(client: IJMAPClient, accountId: string | undefined, folders: Mailbox[]) {
   assertRemovable(folders, true);
   // A server can reject a parent with mailboxHasChild even in an ordered batch.
-  for (const m of [...folders].reverse()) {
-    await client.deleteMailbox(m.id, accountId, { removeEmails: true });
+  const confirmed = folders.map(({ id, totalEmails }) => ({ id, totalEmails }));
+  for (const { id, totalEmails } of confirmed.reverse()) {
+    try {
+      await client.deleteMailbox(id, accountId, totalEmails > 0 ? { removeEmails: true } : undefined);
+    } catch (error) {
+      if (jmapErrorType(error) === 'mailboxHasEmail') throw new FolderReceivedMail();
+      throw error;
+    }
   }
 }
 

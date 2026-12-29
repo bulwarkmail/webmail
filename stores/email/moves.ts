@@ -162,7 +162,7 @@ async function moveSourceBatches<T extends SourceStamped>(
 export async function moveRowsToMailbox(get: StoreGet, rows: Email[], destination: MoveDestination, passedClient: IJMAPClient, receipts?: CrossAccountMoveReceipt[]): Promise<BatchFailure[]> {
   // The answer is about this login: after an account switch it touches nothing.
   const write = setForThisLogin(setEmailState);
-  const { moved, failures } = await moveSourceBatches(get, groupBySource(rows), destination, passedClient, receipts);
+  const { moved, failures } = await moveSourceBatches(get, groupBySource(rows, get()), destination, passedClient, receipts);
   if (moved.length === 0) return failures;
   const movedKeys = new Set(moved.map(sourceRowKey));
   write((state) => {

@@ -115,6 +115,15 @@ describe('an invitation that is newer than the event in the calendar', () => {
     expect(calendar.rsvpEvent).not.toHaveBeenCalled();
   });
 
+  it('looks up the active copy even when another login already lists the same invitation', async () => {
+    server('current', false);
+    calendar.events = [{ ...OLD, id: 'login-b::ev-1', localAccountId: 'login-b' }];
+    await shown();
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe' }));
+    await screen.findByText('Response sent');
+    expect(calendar.rsvpEvent.mock.calls[0][1]).toBe('ev-1');
+  });
+
   it('takes it over before it sends an answer', async () => {
     server('newer');
     calendar.rsvpEvent.mockImplementation(async () => { expect(takenOver()).toBe(1); return true; });
@@ -356,6 +365,14 @@ describe('an invitation that is newer than the event in the calendar', () => {
           expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
           cleanup();
         }
+      });
+
+      it('keeps the day excluded when another login has the exact date', async () => {
+        server('current', false);
+        calendar.events.push({ ...week('2027-03-22T14:00:00'), id: 'login-b::day', localAccountId: 'login-b' });
+        await shown();
+        expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+        expect(screen.getByText('day_gone')).toBeInTheDocument();
       });
 
       it('offers a newer version that brings it back', async () => {

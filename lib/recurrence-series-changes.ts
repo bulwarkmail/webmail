@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, isSameDay } from 'date-fns';
-import type { CalendarEvent } from '@/lib/jmap/types';
+import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from '@/lib/calendar-utils';
 import { formatTimedDuration, parseDurationSeconds } from '@/lib/calendar-duration';
 import {
@@ -397,6 +397,26 @@ function changedEditorFields(
     if (differs) changed[key] = value;
   }
   return changed as Partial<CalendarEvent>;
+}
+
+/** What only the user has to know of: their reminders and colour. */
+const OWN_FIELDS = new Set(['color', 'alerts', 'useDefaultAlerts']);
+
+/**
+ * Whether `updates` - what the editor wrote for `occurrence` - change nothing
+ * its guests need to hear of. The first change to one occurrence gives it a
+ * copy of everything, and Stalwart mails every guest about that.
+ */
+export function isOwnChange(occurrence: CalendarEvent, updates: Partial<CalendarEvent>): boolean {
+  const people = occurrence.participants ?? {};
+  const next = updates.participants === undefined ? people : updates.participants ?? {};
+  return (updates.start ?? occurrence.start) === occurrence.start
+    && (updates.timeZone === undefined || updates.timeZone === occurrence.timeZone)
+    && (updates.showWithoutTime ?? !!occurrence.showWithoutTime) === !!occurrence.showWithoutTime
+    && (updates.duration === undefined || parseDurationSeconds(updates.duration) === parseDurationSeconds(occurrence.duration))
+    && Object.keys(next).length === Object.keys(people).length
+    && Object.entries(next).every(([id, p]) => stableJson(p) === stableJson(people[id]))
+    && Object.keys(changedEditorFields(occurrence, updates, {})).every((key) => OWN_FIELDS.has(key));
 }
 
 /**
@@ -822,10 +842,14 @@ export function followingSeriesData(
     // owner participant (live); without the address a server may make the
     // user who created the rest its organizer instead (0.16.23 did).
     data.organizerCalendarAddress ??= master.organizerCalendarAddress;
-    data.participants = participantsAskedAgain({
-      participants: data.participants,
-      organizerCalendarAddress: data.organizerCalendarAddress,
-    }) ?? data.participants;
+    // What the old series' invitations and answers left on them stays there.
+    const participants = Object.fromEntries(Object.entries(data.participants).map(([id, p]) => {
+      const { participationComment: _comment, scheduleStatus: _status, scheduleUpdated: _updated, scheduleSequence: _sequence, sentBy, isOwner, ...rest } = p;
+      // A guest's sentBy is who answered for them, the organizer's who organizes for them.
+      const own = p.roles?.owner ? { ...(sentBy ? { sentBy } : {}), ...(isOwner ? { isOwner } : {}) } : {};
+      return [id, { ...rest, ...own } as CalendarParticipant];
+    }));
+    data.participants = participantsAskedAgain({ participants, organizerCalendarAddress: data.organizerCalendarAddress }) ?? participants;
   }
   const overrides = followingOverrides(
     options.overrides, splitKey,

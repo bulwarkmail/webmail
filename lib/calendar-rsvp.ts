@@ -13,7 +13,7 @@ import {
   type InvitationMethod,
 } from '@/lib/calendar-invitation';
 import { isOrganizer } from '@/lib/calendar-participants';
-import { dayToAnswer } from '@/lib/invitation-update';
+import { dayToAnswer, inInvitationAccount } from '@/lib/invitation-update';
 
 export type RsvpStatus = 'accepted' | 'tentative' | 'declined';
 export type ParticipantMatch = { id: string; participant: CalendarParticipant };
@@ -29,6 +29,8 @@ export interface RsvpStore {
 
 export interface RsvpRequest {
   client: IJMAPClient;
+  /** The active login that received this invitation. */
+  login: string | null;
   store: RsvpStore;
   /** The invitation as parsed from the message. */
   parsedEvent: Partial<CalendarEvent>;
@@ -182,17 +184,25 @@ export async function answerInvitation(req: RsvpRequest, status: RsvpStatus): Pr
   if (imported === null) return 'stopped';
   if (imported <= 0) return 'failed';
   const newEvent = store.events().find(
-    (e) => e.uid === parsedEvent.uid && (sharedMailAccount ? e.accountId === sharedMailAccount : !e.isShared),
+    (e) => inInvitationAccount(e, req.login, sharedMailAccount) && e.uid === parsedEvent.uid,
   ) ?? (parsedEvent.uid && req.findImported ? await req.findImported(parsedEvent.uid) : null);
   const participant = myParticipant || (newEvent ? findParticipantByEmails(newEvent, actingEmails) : null);
   if (!newEvent || !participant) return 'added';
   return (await rsvp(newEvent.id, participant.id)) ? 'answered' : 'stopped';
 }
 
-/** The user's participant, unless the user only organises the event (then no answer is due). */
-export function attendeeOf(match: ParticipantMatch | null): { participant: ParticipantMatch | null; isOrganizer: boolean } {
+/**
+ * The user's participant in `event`, unless the user only organises it (then
+ * no answer is due). Next to a named organizer, a chair is one of the guests.
+ */
+export function attendeeOf(
+  match: ParticipantMatch | null,
+  event: Pick<Partial<CalendarEvent>, 'organizerCalendarAddress'> | null | undefined,
+): { participant: ParticipantMatch | null; isOrganizer: boolean } {
   const roles = match?.participant.roles;
-  const isOrganizer = roles ? Boolean((roles.owner || roles.chair) && !roles.attendee) : false;
+  const isOrganizer = roles
+    ? Boolean((roles.owner || (roles.chair && !event?.organizerCalendarAddress)) && !roles.attendee)
+    : false;
   return { participant: match && !isOrganizer ? match : null, isOrganizer };
 }
 

@@ -30,6 +30,14 @@ export async function checkInvitationUpdate(client: IJMAPClient, blobId: string)
   }
 }
 
+/** Match the login and calendar account before comparing UIDs or dates. Untagged rows belong to the active login. */
+export function inInvitationAccount(
+  item: Pick<CalendarEvent, 'localAccountId' | 'isShared' | 'accountId'>, login: string | null, sharedAccount: string | null = null,
+): boolean {
+  return (!item.localAccountId || item.localAccountId === login)
+    && (sharedAccount ? item.accountId === sharedAccount : !item.isShared);
+}
+
 /** The one of the copies of an invitation that `event`, as the mail has it, is about: that day, or the series or single event. */
 export function copyOf(copies: CalendarEvent[], event: Partial<CalendarEvent>): CalendarEvent | null {
   const day = event.recurrenceId ? copies.find((copy) => sameRecurrenceId(copy, event)) : undefined;
@@ -89,9 +97,8 @@ export async function dayToAnswer(client: IJMAPClient, stored: CalendarEvent, in
 /** The user's own copies of an invitation, read afresh, in the calendar store in place of the ones it held. */
 export async function reloadOwnCopies(client: IJMAPClient, event: Partial<CalendarEvent>, login: string | null): Promise<CalendarEvent | null> {
   const { uid } = event;
-  const isOwn = (copy: CalendarEvent) =>
-    copy.uid === uid && !copy.isShared && (!copy.localAccountId || copy.localAccountId === login);
-  const found = (await client.queryCalendarEvents({ uid })).filter((copy) => copy.uid === uid && !copy.isShared);
+  const isOwn = (copy: CalendarEvent) => inInvitationAccount(copy, login) && copy.uid === uid;
+  const found = (await client.queryCalendarEvents({ uid })).filter(isOwn);
   useCalendarStore.setState((s) => ({ events: s.events.filter((copy) => !isOwn(copy)) }));
   const { dateRange, fetchEvents } = useCalendarStore.getState();
   if (dateRange) await fetchEvents(client, dateRange.start, dateRange.end, { silent: true });

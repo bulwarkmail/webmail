@@ -58,6 +58,8 @@ export interface CalendarConflict {
   createdAt: number;
   /** Why the others can't be told, when that is what it was refused for. */
   telling: TellingReason | null;
+  /** Only the last write refused together offers to retry the whole group. */
+  hasLaterWrite?: boolean;
 }
 
 /** An event's pending writes, in the order they go out. */
@@ -392,12 +394,16 @@ export function applyServerDestroy(ctx: StoreContext, jmap: string, id: string):
   deleteEventRow(db, jmap, id);
 }
 
+function refusalKey(row: CalendarConflict): string {
+  return JSON.stringify([row.jmap, row.recordId, row.createdAt]);
+}
+
 export function listConflicts(db: StorageAdapter): CalendarConflict[] {
   const rows = db.all<{
     id: number; jmap: string; record_id: string; kind: PendingRow['kind']; reason: ConflictReason; error_type: string | null;
     description: string | null; title: string | null; local: string; server: string | null; created_at: number; telling: string | null;
   }>('SELECT * FROM calendar_conflict ORDER BY id');
-  return rows.map((row) => ({
+  const conflicts: CalendarConflict[] = rows.map((row) => ({
     id: Number(row.id),
     jmap: row.jmap,
     recordId: row.record_id,
@@ -411,6 +417,15 @@ export function listConflicts(db: StorageAdapter): CalendarConflict[] {
     createdAt: Number(row.created_at),
     telling: row.telling ? JSON.parse(row.telling) as TellingReason : null,
   }));
+  const last = new Map<string, CalendarConflict>();
+  for (const conflict of conflicts) {
+    if (!conflict.telling) continue;
+    const key = refusalKey(conflict);
+    const previous = last.get(key);
+    if (previous) previous.hasLaterWrite = true;
+    last.set(key, conflict);
+  }
+  return conflicts;
 }
 
 /** A write that waits and that the others are to be told of. */
@@ -440,15 +455,16 @@ export function listWaiting(db: StorageAdapter): WaitingWrite[] {
 }
 
 /**
- * Lets a waiting write go out without telling the others, with the later writes
- * of that event. Nothing happens when it went out meanwhile.
+ * Lets a waiting write go out quietly with later edits of that event.
+ * A later cancellation still needs its own decision.
  */
-export function sendWithoutTelling(ctx: StoreContext, seq: number): void {
+export function sendWithoutTelling(ctx: StoreContext, seq: number, destroy = false): void {
   const row = pendingBySeq(ctx.db, seq);
-  if (!row || row.telling === null) return;
+  if (!row || row.telling === null || (row.kind === 'destroy') !== destroy) return;
   ctx.db.run(
-    'UPDATE calendar_pending SET send_scheduling = 0, telling = NULL WHERE jmap = ? AND record_id = ? AND seq >= ? AND send_scheduling = 1',
-    [row.jmap, row.record_id, row.seq],
+    `UPDATE calendar_pending SET send_scheduling = 0, telling = NULL
+     WHERE jmap = ? AND record_id = ? AND seq >= ? AND send_scheduling = 1 AND (kind <> 'destroy' OR seq = ?)`,
+    [row.jmap, row.record_id, row.seq, row.seq],
   );
   changed(ctx, 'CalendarEvent', 'CalendarConflict');
 }
@@ -465,7 +481,10 @@ export function queueWithoutTelling(ctx: StoreContext, conflictId: number): void
   if (!picked?.telling) return;
   const { jmap } = picked;
   let id = picked.recordId;
-  const together = all.filter((other) => other.jmap === jmap && other.recordId === picked.recordId && other.createdAt === picked.createdAt && other.telling);
+  const key = refusalKey(picked);
+  const together = all.filter((other) => other.telling && refusalKey(other) === key);
+  // A stale Save button must never authorize a delete.
+  if (picked.kind !== 'destroy' && together.some((other) => other.kind === 'destroy')) return;
   for (const conflict of together) {
     let queued = true;
     if (conflict.kind === 'create') id = queueCreate(ctx, jmap, conflict.local, false).id;

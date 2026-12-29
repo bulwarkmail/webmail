@@ -9,7 +9,7 @@ import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { fetchTagEmails, advancedSearchAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { unreadSectionSize, openSectionRows, withoutReached, unreadSectionStep, type UnreadSection } from "@/lib/unread-first";
-import { buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
+import { buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions, withHitSource } from "@/stores/email/account-clients";
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, loadDraftThreads, folderListFilter, loadUnreadSection, notifyNewInboxMail, unreadFirstFor } from "@/stores/email/folder-list";
@@ -123,7 +123,8 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
     const scopeMailbox = mailboxes.find(mb => mb.id === searchMailboxId);
     const filter = buildJMAPFilter(searchQuery, searchFilters, scopeMailbox?.originalId || searchMailboxId, knownTagIds(), getEffectiveTimeZone());
     const scopeAccountId = scopeMailbox?.isShared ? scopeMailbox.accountId : undefined;
-    return { ...query, page: await effectiveClient.advancedSearchEmails(filter, scopeAccountId, emailsPerPage, 0) };
+    const page = await effectiveClient.advancedSearchEmails(filter, scopeAccountId, emailsPerPage, 0);
+    return { ...query, page: { ...page, emails: withHitSource(get, client, scopeAccountId, page.emails) } };
   }
   const order = getMessageListOrderFor(mailbox?.role);
   // A keyword order (#718) moves rows whose read/star/tag state

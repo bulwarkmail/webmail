@@ -10041,6 +10041,7 @@
       "attention_session_secret": "SESSION_SECRET er ikke satt eller bruker en standardverdi. Øktene er ikke sikre.",
       "attention_admin_password": "ADMIN_PASSWORD er fortsatt satt i miljøvariablene. Fjern den nå som hashen er trygt lagret.",
       "attention_node": "Denne serveren kjører Node.js {version}, som har et alvorlig sikkerhetshull: En forespørsel utenfra kan få den til å krasje eller kjøre kode på den. Oppdater Node.js til 26.15.1 eller nyere, eller bruk Node.js 24, og start Bulwark på nytt.",
+      "attention_mixed_build": "Denne serveren kjører fortsatt {running}, selv om mappen har filer fra {installed}: Den skjulte mappen .next ble ikke byttet ut. Pakk ut {installed} i en tom mappe og start Bulwark på nytt.",
       "licence_attention": "Lisens: {parts}. Ingenting blir slått av.",
       "licence_expired": "utløpt",
       "licence_ends_in": "{count, plural, one {utløper om # dag} other {utløper om # dager}}",

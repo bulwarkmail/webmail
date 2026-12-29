@@ -1037,6 +1037,8 @@ function ComposerSession({
     const nextCc = getInitialCc();
     if (same(nextTo, auto.to) && same(nextCc, auto.cc)) return;
     autoRecipientsRef.current = { to: nextTo, cc: nextCc };
+    // A group confirmed while Send waits changes who must pass the checks.
+    if (sendAttemptRef.current) sendAttemptRef.current.userEdits += 1;
     // Not the user's change: an untouched reply stays untouched.
     initialValuesRef.current = {
       ...initialValuesRef.current,
