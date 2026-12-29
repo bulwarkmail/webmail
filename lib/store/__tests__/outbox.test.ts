@@ -578,6 +578,12 @@ describe('looking a send up before it goes again', () => {
     expect(await decideRetry(io(s), args())).toEqual({ action: 'submit', emailId: 'copy' });
   });
 
+  it('a scheduled one in Drafts without a submission may have been canceled: the user decides', async () => {
+    const s = server();
+    inDrafts(s);
+    expect(await decideRetry(io(s), args({ scheduled: true }))).toEqual({ action: 'undecided', why: 'maybe-canceled' });
+  });
+
   it('both arrived: done', async () => {
     const s = server();
     inDrafts(s, { mailboxIds: { sent: true }, keywords: { $seen: true } });

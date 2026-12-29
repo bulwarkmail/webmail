@@ -49,6 +49,7 @@ import {
   type OutboxEntry,
 } from './queue';
 import { isLocalBlobId, type OutboxError } from '@/lib/store/outbox/items';
+import { isUndoWindow } from '@/lib/held-send';
 import { isUndecided, loginsToForget, noteLoginForgotten, visibleAccounts } from './state';
 import type { OfflineNotice } from './offline-mode';
 import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
@@ -295,13 +296,17 @@ async function lookUp(client: JMAPClient, entry: OutboxEntry): Promise<RetryDeci
   const fromEmail = entry.item.kind === 'email' ? entry.item.args[6] as string | undefined : undefined;
   const jmap = await client.resolveSendAccountId(fromEmail);
   const options = entry.item.kind === 'email' ? entry.item.args[15] as { noSentCopy?: boolean } | undefined : undefined;
+  const attemptAt = entry.firstAttemptAt ?? entry.createdAt;
+  const sendAt = entry.item.kind === 'email' ? entry.item.args[13] as string | undefined : entry.item.delayedUntil;
   return decideRetry(io, {
     jmap,
     submissionJmap: client.submissionAccountFor(jmap),
     messageId: entry.messageId,
-    attemptAt: entry.firstAttemptAt ?? entry.createdAt,
+    attemptAt,
     now: Date.now(),
     copyKept: entry.item.kind === 'raw' ? !entry.item.submitOnly : !options?.noSentCopy,
+    // The Undo delay is a time too, but one nobody can cancel after a lost answer.
+    scheduled: !!sendAt && !isUndoWindow(sendAt, attemptAt),
   });
 }
 

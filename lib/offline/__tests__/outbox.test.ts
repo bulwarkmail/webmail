@@ -57,9 +57,9 @@ afterEach(async () => {
   setStoreBackend(null);
 });
 
-const sendArgs = (client: unknown, options: Record<string, unknown>, draftId = 'draft-1') => useEmailStore.getState().sendEmail(
+const sendArgs = (client: unknown, options: Record<string, unknown>, draftId = 'draft-1', delayedUntil?: string) => useEmailStore.getState().sendEmail(
   client as never, ['bob@example.org'], 'Quarterly numbers', 'Hi Bob', undefined, undefined, 'id-1', 'alice@example.org',
-  draftId, 'Alice', '<p>Hi Bob</p>', [{ blobId: 'blob-1', name: 'a.txt', type: 'text/plain', size: 3 }], undefined, undefined, undefined, undefined, options as never,
+  draftId, 'Alice', '<p>Hi Bob</p>', [{ blobId: 'blob-1', name: 'a.txt', type: 'text/plain', size: 3 }], undefined, undefined, delayedUntil, undefined, options as never,
 );
 
 const patchOffline = (update: Record<string, unknown>) => store.answer('acc', [['Email/set', { update }, '0']]);
@@ -326,12 +326,12 @@ describe('the app locking during a flush', () => {
 describe('a send whose response got lost', () => {
   /** The draft the send replaces, as it was when it was opened. */
   const OLD = { draftAccountId: JMAP_ACCOUNT, draftBlobId: 'as-opened' };
-  async function uncertainSend(client: ReturnType<typeof fakeClient>, replaces: { draftAccountId?: string; draftBlobId?: string } = {}, draftId?: string) {
+  async function uncertainSend(client: ReturnType<typeof fakeClient>, replaces: { draftAccountId?: string; draftBlobId?: string } = {}, draftId?: string, delayedUntil?: string) {
     useAuthStore.setState({ client: client as never, activeAccountId: 'acc' });
     writeEnabled(['acc']);
     stop = startOfflineMode();
     setOnline(false);
-    await sendArgs(client, { outbox: true, ...replaces }, draftId);
+    await sendArgs(client, { outbox: true, ...replaces }, draftId, delayedUntil);
     setOnline(true);
     const entry = (await readQueue('acc')).outbox[0];
     await store.area('acc', 'outbox.claim', { id: entry.id });
@@ -368,6 +368,40 @@ describe('a send whose response got lost', () => {
     const args = (client.sendEmail as ReturnType<typeof vi.fn>).mock.calls[0] as unknown[];
     expect(args[15]).toMatchObject({ messageId: entry.messageId, existingCopyId: 'copy' });
     expect(client.uploadBlob).not.toHaveBeenCalled();
+  });
+
+  it('held for the Undo delay, and there is no submission: submits that copy', async () => {
+    const client = fakeClient();
+    const entry = await uncertainSend(client, {}, undefined, new Date(Date.now() + 5_000).toISOString());
+    copy(entry.messageId, { mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await flush(client);
+    expect(client.sendEmail).toHaveBeenCalledTimes(1);
+    expect((await readQueue('acc')).outbox).toEqual([]);
+  });
+
+  it.each([[5_000, 'waiting'], [86_400_000, 'uncertain']])('a finished message held for %d ms is %s after the lookup', async (hold, status) => {
+    const client = fakeClient({ sendRawEmail: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
+    await uncertainSend(client, {}, undefined, undefined);
+    const item = { kind: 'raw', blobId: 'bulwark-local-x', identityId: 'id-1', delayedUntil: new Date(Date.now() + hold).toISOString() };
+    store.dbs.get('acc')!.run("UPDATE outbox SET kind = 'raw', payload = json_set(payload, '$.item', json(?))", [JSON.stringify(item)]);
+    copy((await readQueue('acc')).outbox[0].messageId, { mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    const seen: string[] = [];
+    const area = store.area.bind(store);
+    vi.spyOn(store, 'area').mockImplementation(((id: string, name: string, params?: { status?: string }) => {
+      if (name === 'outbox.update' && params?.status) seen.push(params.status);
+      return area(id, name, params);
+    }) as never);
+    await flush(client);
+    expect(seen[0] ?? 'uncertain').toBe(status);
+  });
+
+  it('scheduled, and its submission is gone: doesn\'t go by itself, someone may have canceled it', async () => {
+    const client = fakeClient();
+    const entry = await uncertainSend(client, {}, undefined, new Date(Date.now() + 86_400_000).toISOString());
+    copy(entry.messageId, { mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await flush(client);
+    expect(client.sendEmail).not.toHaveBeenCalled();
+    expect((await readQueue('acc')).outbox[0].status).toBe('uncertain');
   });
 
   it('both arrived: done, nothing sent, and the old draft goes', async () => {
