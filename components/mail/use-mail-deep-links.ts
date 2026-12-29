@@ -214,7 +214,9 @@ export function useMailDeepLinks({
         )
         : null;
       if (folder && !isFolderShown(folder)) void selectFolderRef.current(folder);
-      const folderStillOpen = captureOpenFolder(emailStore.getState);
+      // Left before the message is in, the folder takes it along. A link that names none brings its folder below.
+      const opened = captureOpenFolder(emailStore.getState);
+      const folderLeft = () => !!folder && !opened.stillOpen();
       setLoadingEmail(true);
       try {
         // With the conversation in the reader, the message waits for it, as on
@@ -227,6 +229,7 @@ export function useMailDeepLinks({
         const email = withConversation || folder
           ? await fetchEmailContent(activeClient, link.id, owner, { select: false })
           : await fetchEmailContent(activeClient, link.id, owner);
+        if (folderLeft()) return;
         if (!email) {
           toast.error(t('deep_link.message_not_found'));
           return;
@@ -241,6 +244,7 @@ export function useMailDeepLinks({
             loadMvConversation(email, activeClient, source),
             new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MV_CONVERSATION_WAIT_MS)),
           ]);
+          if (folderLeft()) return;
           if (conversation !== undefined) {
             setMvConversationResult((prev) => conversation ? { emails: withLoadedBodies(conversation, email.threadId)(prev), source, threadId: email.threadId } : null);
             mvConversationSettledRef.current = {
@@ -248,8 +252,6 @@ export function useMailDeepLinks({
             };
           }
         }
-        // Its folder was left before it was in. A link that names none brings its folder below.
-        if (folder && !folderStillOpen()) return;
         if (withConversation || folder) emailStore.setState({ selectedEmail: email });
         if (!folder) showInOwningFolder(activeClient, email, owner);
         // A mention's notification: the conversation shows that note.
@@ -268,7 +270,7 @@ export function useMailDeepLinks({
           setPendingNotificationReply({ emailId: email.id, text: opts?.replyText ?? await consumePendingReplyText(email.id) });
         }
       } finally {
-        setLoadingEmail(false);
+        if (opened.ownsLoading()) setLoadingEmail(false);
       }
       return;
     }

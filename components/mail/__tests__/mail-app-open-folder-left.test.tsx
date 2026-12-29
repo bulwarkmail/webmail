@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { clearAllStores } from '@/lib/account-state-manager';
 import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
@@ -10,6 +11,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
+import { useToastStore } from '@/stores/toast-store';
 
 // A message takes a while to arrive, and the folder on screen changes, or is
 // only read again, before it does.
@@ -54,8 +56,10 @@ const withBody = (email: Email) => ({
 }) as unknown as Email;
 
 let client: ClientDouble;
-/** Answers the message asked for last. */
-let arrive: (answer?: Email | Error) => Promise<void>;
+type Answer = (answer?: Email | Error | null) => void;
+/** Answers the message asked for last: at once, or `arrive` with what follows from it. */
+let answer: Answer;
+const arrive = async (...given: Parameters<Answer>) => { await act(async () => { answer(...given); }); await wait(); };
 const wait = (ms = 60) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const open = () => useEmailStore.getState().selectedEmail?.subject ?? null;
 const row = (id: string) => useEmailStore.getState().emails.find((email) => email.id === id)!;
@@ -69,6 +73,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  useToastStore.setState({ toasts: [] });
   clearAllHooks();
   resetMailLinks();
   forgetEmailPrefetches();
@@ -76,7 +81,7 @@ beforeEach(() => {
     getAccountId: () => 'own', getMailboxes: async () => folders,
     getEmails: async (_folder: string, account?: string) => ({ emails: ['m1', 'm2'].map((id) => message(id, account)), hasMore: false, total: 2 }),
     getEmail: (id: string, account?: string) => new Promise<Email>((resolve, reject) => {
-      arrive = async (answer = withBody(message(id, account))) => { if (answer instanceof Error) reject(answer); else resolve(answer); await wait(); };
+      answer = (given = withBody(message(id, account))) => { if (given instanceof Error) reject(given); else resolve(given as Email); };
     }),
   });
   useAuthStore.setState({
@@ -92,6 +97,12 @@ beforeEach(() => {
   } as never, true);
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+const stamps = { sourceClientAccountId: 'me', sourceAccountId: 'own' };
+const followLink = async (link: { id: string; ownerAccountId?: string; folderRef?: string }) => {
+  await act(async () => { openMailLink({ kind: 'message', ...link }, undefined, () => {}); });
+  await wait();
+};
 
 describe('a message on its way when another folder is opened', () => {
   it('stays closed, and the reader waits for nothing', async () => {
@@ -121,37 +132,86 @@ describe('a message on its way when another folder is opened', () => {
   it('leaves the message opened there alone', async () => {
     await show();
     await click('m1');
-    const late = arrive;
+    const late = answer;
     await openFolder('team:a');
     await click('m2');
     await arrive();
-    await late();
+    await act(async () => { late(); });
+    await wait();
     expect(open()).toBe('team m2');
   });
 
-  it('stays closed when it came from a link that opened its folder', async () => {
+  it('stays closed when it came from a link that opened its folder, and the next one goes on loading', async () => {
     await show();
-    await act(async () => { openMailLink({ kind: 'message', id: 'm1', folderRef: 'a' }, undefined, () => {}); });
-    await wait();
+    await followLink({ id: 'm1', folderRef: 'b' });
+    expect(useEmailStore.getState().selectedMailbox).toBe('b');
+    const late = answer;
     await openFolder('team:a');
-    await arrive();
+    await click('m2');
+    await act(async () => { late(); });
+    await wait();
     expect(open()).toBeNull();
+    expect(useEmailStore.getState().isLoadingEmail).toBe(true);
+    expect(client.getThread).not.toHaveBeenCalledWith('t-m1', undefined);
+    await arrive();
+    expect(open()).toBe('team m2');
   });
 
-  it('leaves the reader to the message the folder opened shows', async () => {
+  it('is not reported missing there', async () => {
+    await show();
+    await followLink({ id: 'm1', folderRef: 'b' });
+    await openFolder('team:a');
+    await arrive(null);
+    expect(useToastStore.getState().toasts).toEqual([]);
+  });
+
+  describe('as the next one after a delete', () => {
+    const deleteFirst = async () => {
+      await show();
+      await click('m1');
+      await arrive();
+      await act(async () => { (seen.reader?.onDelete as () => void)(); });
+      await wait();
+      await openFolder('team:a');
+    };
+
+    it('leaves the reader to the message the folder opened shows', async () => {
+      await deleteFirst();
+      const late = answer;
+      await act(async () => {
+        useEmailStore.getState().selectEmail(row('m2'));
+        late();
+        await Promise.resolve();
+      });
+      await wait();
+      expect(open()).not.toBe('own m2');
+      await arrive();
+      expect(useEmailStore.getState().selectedEmail).toMatchObject({ subject: 'team m2', bodyValues: { 1: { value: 'team m2' } } });
+    });
+
+    it('leaves the one opening there loading', async () => {
+      await deleteFirst();
+      const late = answer;
+      await followLink({ id: 'm1', ownerAccountId: 'team', folderRef: 'team:a' });
+      await act(async () => { late(); });
+      await wait();
+      expect(useEmailStore.getState().isLoadingEmail).toBe(true);
+      await arrive();
+      expect(open()).toBe('team m1');
+    });
+  });
+
+  it('leaves the message open in the login switched to', async () => {
+    useEmailStore.setState({ emails: [message('m1', 'own', stamps)] });
     await show();
     await click('m1');
+    await act(async () => {
+      clearAllStores();
+      useAuthStore.setState({ activeAccountId: 'other', getClientForAccount: (() => client) as never });
+      useEmailStore.setState({ mailboxes: folders, selectedMailbox: 'a', emails: [message('m3')], selectedEmail: withBody(message('m3')) });
+    });
     await arrive();
-    await act(async () => { (seen.reader?.onDelete as () => void)(); });
-    await wait();
-    const late = arrive;
-    await openFolder('team:a');
-    await act(async () => { useEmailStore.getState().selectEmail(row('m2')); });
-    await wait();
-    await late();
-    expect(open()).not.toBe('own m2');
-    await arrive();
-    expect(useEmailStore.getState().selectedEmail).toMatchObject({ subject: 'team m2', bodyValues: { 1: { value: 'team m2' } } });
+    expect(open()).toBe('own m3');
   });
 
   it('leaves the reader when its folder is gone, with nothing left loading', async () => {
@@ -189,8 +249,19 @@ describe('a message on its way while its folder stays open', () => {
     expect(open()).toBe('own m1');
   });
 
+  it('opens in a tag when the folder behind the tag changes meanwhile', async () => {
+    await show();
+    await act(async () => {
+      useEmailStore.getState().selectKeyword('work');
+      useEmailStore.setState({ emails: [message('m1', 'own', stamps)] });
+    });
+    await click('m1');
+    await act(async () => { useEmailStore.setState({ selectedMailbox: 'b' }); });
+    await arrive();
+    expect(open()).toBe('own m1');
+  });
+
   it('opens when a merged view is read again meanwhile', async () => {
-    const stamps = { sourceClientAccountId: 'me', sourceAccountId: 'own' };
     await show();
     await act(async () => {
       useEmailStore.setState({ selectedMailbox: UNIFIED_MAILBOX_IDS.inbox, isUnifiedView: true, unifiedRole: 'inbox', emails: [message('m1', 'own', stamps)] });
@@ -203,8 +274,7 @@ describe('a message on its way while its folder stays open', () => {
 
   it('opens from a link that opens its folder first', async () => {
     await show();
-    await act(async () => { openMailLink({ kind: 'message', id: 'm1', ownerAccountId: 'team', folderRef: 'team:a' }, undefined, () => {}); });
-    await wait();
+    await followLink({ id: 'm1', ownerAccountId: 'team', folderRef: 'team:a' });
     await arrive();
     expect(useEmailStore.getState().selectedMailbox).toBe('team:a');
     expect(open()).toBe('team m1');

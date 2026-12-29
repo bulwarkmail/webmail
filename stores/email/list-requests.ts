@@ -208,18 +208,33 @@ export function captureViewToken(get: StoreGet): () => boolean {
   return () => get().viewToken === token;
 }
 
-/**
- * Whether the folder, tag or view open now is still the one on screen, however
- * often its list is read again or searched meanwhile. Not captureViewToken:
- * reading a merged view again starts a new generation of the same view.
- */
-export function captureOpenFolder(get: StoreGet): () => boolean {
+/** The folder, tag or view open when something was asked for that opens in it (captureOpenFolder). */
+export interface OpenFolder {
+  /** Whether it is still the one open, however often its list is read again or searched meanwhile. */
+  stillOpen: () => boolean;
+  /**
+   * Whether what loads is still what was asked for here. Opening another
+   * folder, tag or login ended that (withoutListLeft, accountSwitchState): what
+   * loads after it is the next one's. A folder that went away by itself,
+   * deleted on another device, ended nothing.
+   */
+  ownsLoading: () => boolean;
+}
+
+export function captureOpenFolder(get: StoreGet): OpenFolder {
+  const login = () => get().viewingAccountId ?? useAuthStore.getState().activeAccountId;
   const place = () => {
-    const { viewingAccountId, selectedMailbox, selectedKeyword, selectedKeywordAccountId } = get();
-    return JSON.stringify([viewingAccountId ?? useAuthStore.getState().activeAccountId, selectedMailbox, selectedKeyword, selectedKeywordAccountId]);
+    const { selectedMailbox, selectedKeyword, selectedKeywordAccountId } = get();
+    // The folder behind a tag is not on screen, and changes without it.
+    return JSON.stringify(selectedKeyword ? [login(), selectedKeyword, selectedKeywordAccountId] : [login(), selectedMailbox]);
   };
   const opened = place();
-  return () => place() === opened;
+  const openedBy = login();
+  const epoch = currentStoreEpoch();
+  const isSameView = captureViewToken(get);
+  const stillOpen = () => place() === opened;
+  // The view token alone doesn't tell: reading a merged view again counts it on.
+  return { stillOpen, ownsLoading: () => stillOpen() || (isSameView() && login() === openedBy && currentStoreEpoch() === epoch) };
 }
 
 /** `set` for an action's answer (setUntilSwitch). */

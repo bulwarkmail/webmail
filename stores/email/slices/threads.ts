@@ -116,12 +116,16 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
 
       // Set loading state
       set({ isLoadingThread: threadKey });
-      const folderStillOpen = captureOpenFolder(get);
+      const folder = captureOpenFolder(get);
+      const endLoading = () => { if (folder.ownsLoading() && get().isLoadingThread === threadKey) setHere({ isLoadingThread: null }); };
 
       try {
         const emails = await loadThreadEmails(get, client, threadKey);
         // Its row went with the folder.
-        if (!folderStillOpen()) return emails;
+        if (!folder.stillOpen()) {
+          endLoading();
+          return emails;
+        }
 
         // Update cache
         const newCache = new Map(get().threadEmailsCache);
@@ -135,7 +139,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         return emails;
       } catch (error) {
         console.error('Failed to fetch thread emails:', error);
-        setHere({ isLoadingThread: null });
+        endLoading();
         return [];
       }
     },

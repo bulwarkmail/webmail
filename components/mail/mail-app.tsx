@@ -36,7 +36,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
-import { captureOpenFolder, captureViewToken } from "@/stores/email/list-requests";
+import { captureOpenFolder, type OpenFolder } from "@/stores/email/list-requests";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
@@ -1203,6 +1203,20 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     return offline ? 'offline' : 'failed';
   };
 
+  // A message opens only while its folder is open. Another one opened has
+  // emptied the reader: what is there now stays, and gets its body if it
+  // still lacks it. One that went away by itself leaves the emptying to this.
+  const folderLeft = (folder: OpenFolder) => {
+    if (folder.ownsLoading()) {
+      abandonOpenEmail(null);
+      setActiveView("list");
+      return;
+    }
+    const shown = emailStore.getState().selectedEmail;
+    const nowClient = useAuthStore.getState().client;
+    if (shown && !shown.bodyValues && nowClient) fetchShownBody(shown, nowClient);
+  };
+
   // The body of a message the store put in the reader without one (the
   // neighbour after a delete, archive or move). The answer belongs to that
   // message only: an open started while it was on its way (a click, j/k)
@@ -1218,7 +1232,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // effect after a login switch reset the loading flag, or by an earlier
   // answer) supersedes it, and a message already being fetched is not asked
   // for a second time while its folder is open.
-  const shownFetchRef = useRef<{ token: number; key: string; login: string | null; openSeq: number; pending: boolean; folderStillOpen: () => boolean }>({ token: 0, key: '', login: null, openSeq: -1, pending: false, folderStillOpen: () => false });
+  const shownFetchRef = useRef<{ token: number; key: string; login: string | null; openSeq: number; pending: boolean; folder: OpenFolder | null }>({ token: 0, key: '', login: null, openSeq: -1, pending: false, folder: null });
   const fetchShownBody = (email: Email, fetchClient: NonNullable<typeof client>) => {
     const openSeq = emailOpenSeqRef.current;
     const key = emailKeyFor(email);
@@ -1226,12 +1240,13 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     const last = shownFetchRef.current;
     // Its answer would be dropped once an open has started since, so only a
     // fetch of the same open is a duplicate.
-    if (last.pending && last.key === key && last.login === login && last.openSeq === openSeq && last.folderStillOpen()) {
+    if (last.pending && last.key === key && last.login === login && last.openSeq === openSeq && last.folder?.stillOpen()) {
       setLoadingEmail(true);
       return;
     }
     const mine = last.token + 1;
-    shownFetchRef.current = { token: mine, key, login, openSeq, pending: true, folderStillOpen: captureOpenFolder(emailStore.getState) };
+    const folder = captureOpenFolder(emailStore.getState);
+    shownFetchRef.current = { token: mine, key, login, openSeq, pending: true, folder };
     setLoadingEmail(true);
     // A request that failed is told from a message the server doesn't have
     // (null), as a click tells them apart.
@@ -1239,6 +1254,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       if (mine !== shownFetchRef.current.token) return;
       shownFetchRef.current = { ...shownFetchRef.current, pending: false };
       if (openSeq !== emailOpenSeqRef.current) return;
+      if (!folder.stillOpen()) return folderLeft(folder);
       const shown = emailStore.getState().selectedEmail;
       if (shown && emailKeyFor(shown) === key && stillLoginsMessage(emailStore.getState, shown, login)) {
         if (full) {
@@ -2091,13 +2107,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     const openingLogin = readerLoginOf(emailStore.getState, listEmail);
     const fallbackEmail = () => (previousEmail && stillLoginsMessage(emailStore.getState, previousEmail, previousLogin) ? previousEmail : null);
     const openStillHolds = () => stillLoginsMessage(emailStore.getState, listEmail, openingLogin);
-    // Nor does it open once another folder is open. Opening one has emptied
-    // the reader, and what is open there now stays; a folder that went away
-    // by itself (deleted on another device) leaves that to be done here.
-    const folderStillOpen = captureOpenFolder(emailStore.getState);
-    const readerNotEmptied = captureViewToken(emailStore.getState);
-    const folderLeft = (): OpenEmailOutcome => {
-      if (readerNotEmptied()) abandonOpenEmail(null);
+    const folder = captureOpenFolder(emailStore.getState);
+    const cameTooLate = (): OpenEmailOutcome => {
+      folderLeft(folder);
       return new Error('another folder was opened');
     };
     // Paint the header from the row at once (subject, sender and date are in
@@ -2157,7 +2169,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       // The request a mouse press on the row already started, if any.
       const fullEmail = await requestEmailContent(fetchClient, email.id, accountId);
       if (openSeq !== emailOpenSeqRef.current) return fullEmail ? 'opened' : 'missing';
-      if (!folderStillOpen()) return folderLeft();
+      if (!folder.stillOpen()) return cameTooLate();
       if (!openStillHolds()) {
         abandonOpenEmail(fallbackEmail());
         return new Error('the login of the message went away');
@@ -2172,7 +2184,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), held ? HELD_CONVERSATION_WAIT_MS : MV_CONVERSATION_WAIT_MS)),
           ]);
           if (openSeq !== emailOpenSeqRef.current) return 'opened';
-          if (!folderStillOpen()) return folderLeft();
+          if (!folder.stillOpen()) return cameTooLate();
           if (!openStillHolds()) {
             abandonOpenEmail(fallbackEmail());
             return new Error('the login of the message went away');
@@ -2196,7 +2208,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     } catch (error) {
       console.error('Failed to fetch email content:', error);
       if (openSeq === emailOpenSeqRef.current) {
-        if (!folderStillOpen()) return folderLeft();
+        if (!folder.stillOpen()) return cameTooLate();
         if (opts?.cursor && paneCursor) cursorStays();
         else bodyDidNotCome(email, 'failed', fallbackEmail());
       }
