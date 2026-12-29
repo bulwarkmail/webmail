@@ -18,7 +18,7 @@ import { toastWithUndo, undoLabels } from '@/lib/email-action-toast';
 import { confirmUndone } from '@/lib/undo-deck';
 import { accountSupportsSieve } from '@/lib/filters/quick-rule-target';
 import { folderDelivery } from '@/lib/filters/folder-delivery';
-import { assertRemovable, assertSameTree, destroyFolders, FolderTreeChanged, folderTree, restoredIds, trashIds } from '@/lib/folder-trash';
+import { assertRemovable, assertSameTree, destroyFolders, FolderReceivedMail, FolderTreeChanged, folderTree, restoredIds, trashIds } from '@/lib/folder-trash';
 import type { EmailStore } from '@/stores/email/types';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { MailAsk } from '@/components/email/mail-ask';
@@ -42,7 +42,7 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
   const undo = undoLabels(useTranslations('notifications'));
   const { offline } = useConnectionState();
 
-  return async (folder: Mailbox, at: string, login = useAuthStore.getState().activeAccountId): Promise<boolean> => {
+  return async function remove(folder: Mailbox, at: string, login = useAuthStore.getState().activeAccountId): Promise<boolean> {
     const epoch = currentStoreEpoch();
     const auth = useAuthStore.getState();
     const source = login ? loginClient(login) : auth.client;
@@ -235,11 +235,13 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       }, name);
       return true;
     } catch (error) {
-      const reason = t(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : failure);
+      const newMail = error instanceof FolderReceivedMail;
+      const reason = t(error instanceof FolderTreeChanged && !newMail ? 'mailbox_context_menu.tree_changed' : failure);
       const separator = reason.endsWith('。') ? '' : reason.endsWith('.') || locale === 'th' ? ' '
         : /^(ja|zh)/.test(locale) ? '。' : '. ';
       toast.error(disabled ? reason + separator + t('mailbox_context_menu.filters_off') : reason);
       await refresh();
+      if (newMail && connected() && epoch === currentStoreEpoch()) return remove(folder, at, login);
       return false;
     }
   };
