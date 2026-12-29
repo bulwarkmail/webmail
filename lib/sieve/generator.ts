@@ -594,6 +594,14 @@ export function ruleLines(
   ];
 }
 
+export function metadataComment(metadata: FilterMetadata): string {
+  // The JSON sits inside a /* ... */ comment: a "*/" in any string (a rule
+  // name, a condition value) would end the comment and turn the rest into
+  // live Sieve. JSON reads "\/" back as "/", so the metadata is unchanged.
+  const metadataJson = JSON.stringify(metadata).replace(/\*\//g, '*\\/');
+  return [METADATA_BEGIN, metadataJson, METADATA_END].join('\n');
+}
+
 export function generateScript(
   rules: FilterRule[],
   vacation?: VacationSieveConfig,
@@ -608,16 +616,10 @@ export function generateScript(
   }
 
   const metadata = buildMetadata(bulwarkRules, vacation, options);
-  // The JSON sits inside a /* ... */ comment: a "*/" in any string (a rule
-  // name, a condition value) would end the comment and turn the rest into
-  // live Sieve. JSON reads "\/" back as "/", so the metadata is unchanged.
-  const metadataJson = JSON.stringify(metadata).replace(/\*\//g, '*\\/');
   const lines: string[] = [];
 
   if (options.comments?.above) lines.push(options.comments.above, '');
-  lines.push(METADATA_BEGIN);
-  lines.push(metadataJson);
-  lines.push(METADATA_END);
+  lines.push(metadataComment(metadata));
   lines.push('');
 
   const useMailboxId = options.extensions?.includes('mailboxid') ?? false;

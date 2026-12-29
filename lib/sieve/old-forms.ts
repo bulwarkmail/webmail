@@ -5,7 +5,9 @@
  * know is kept beside the rewritten rule, and both run.
  *
  * Whoever changes what the generator writes for a rule adds the form it had
- * at the top of OLD_FORMS.
+ * at the top of OLD_FORMS. A script marked `externalRulesChecked` is compared with
+ * the present form only (own-blocks.ts), so the marker has to change along with it:
+ * otherwise every script saved before counts as edited by hand.
  */
 import { actionLine, flagsFirst, ruleLines } from '@/lib/sieve/generator';
 import { ATTACHMENT_NAME_HEADERS, escapeSieveString, singleLine, valueList } from '@/lib/sieve/strings';

@@ -14,7 +14,7 @@ import { isPeriodBoundary } from '@/lib/sieve/period';
 import { isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { findOwnBlocks, isComment, isWritten, sieveTokens, statementOf } from '@/lib/sieve/own-blocks';
-import { vacationCommandLine } from '@/lib/sieve/generator';
+import { metadataComment, vacationCommandLine, vacationIncludeLines } from '@/lib/sieve/generator';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
 import { lineAt, pastLine, skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
@@ -921,6 +921,12 @@ function readMetadata(content: string, beginIdx: number): {
   for (const rule of metadata.rules) {
     if (!isValidRule(rule)) return null;
   }
+  if (metadata.vacation !== undefined) {
+    const reply = metadata.vacation;
+    if (!reply || typeof reply.isEnabled !== 'boolean' || typeof reply.textBody !== 'string') return null;
+    if (reply.subject === undefined) reply.subject = '';
+    if (typeof reply.subject !== 'string') return null;
+  }
   // Forwarding that cannot be read could be written back without its
   // period; as with a rule, the script then counts as edited by hand.
   if (metadata.vacationForward !== undefined && !isValidVacationForward(metadata.vacationForward)) {
@@ -941,6 +947,48 @@ function readMetadata(content: string, beginIdx: number): {
     afterMetadata: body.replace(EXTERNAL_RULES_HEADER_RE, ''),
     belowExternalHeader: header ? body.slice(header.index + header[0].length) : '',
   };
+}
+
+/** Add the active reply to an idle script without moving any of its rules. */
+export function withVacationInclude(content: string, name: string): string {
+  const start = content.indexOf(METADATA_BEGIN);
+  const end = start < 0 ? 0 : content.indexOf(METADATA_END, start) + METADATA_END.length;
+  const metadata = start < 0
+    ? { version: 1 as const, rules: [], vacation: detectVacationOnlyScript(content)?.vacation }
+    : readMetadata(content, start)?.metadata;
+  if (!metadata) return content;
+
+  const previous = parseScript(content).vacationScriptName;
+  if (previous && previous !== name) {
+    let offset = 0;
+    for (const block of scanTopLevel(content)) {
+      offset += block.raw.length;
+      if (!isWritten(block.statement, vacationIncludeLines(previous, undefined, null))) continue;
+      const start = offset - block.statement.length;
+      for (let i = start; i < offset;) {
+        const next = skipToken(content, i);
+        if (content.charCodeAt(i) === 34) return content.slice(0, i) + JSON.stringify(name) + content.slice(next);
+        i = next > i ? next : i + 1;
+      }
+    }
+  }
+
+  let at = 0;
+  const requires: string[] = [];
+  for (const block of scanTopLevel(content)) {
+    if (block.kind !== 'require') break;
+    at += block.raw.length;
+    requires.push(...stringValues(block.statement));
+  }
+  at = Math.max(at, end);
+  const header = metadataComment({ ...metadata, includeVacation: true });
+  const prefix = start < 0 ? header + '\n' : content.slice(0, start) + header;
+  return [
+    prefix + content.slice(end, at),
+    ...(requires.includes('include') ? [] : ['require "include";']),
+    ...vacationIncludeLines(name, undefined, null),
+    content.slice(at),
+  ].join('\n');
 }
 
 /** A script with Bulwark's metadata block. */
@@ -970,6 +1018,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   });
 
   const own = findOwnBlocks(external.rules, metadata, belowExternalHeader);
+  if (!own || (metadata.includeVacation === true && !own.include)) return OPAQUE;
   const byRule = new Map<string, string>();
   const loose: string[] = [];
   for (const block of own.own) {

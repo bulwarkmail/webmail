@@ -98,11 +98,7 @@ describe('address comparators', () => {
 
   describe('address comparators in the parser', () => {
     it('keeps a rule with an unknown comparator, which the generator writes as header :contains', () => {
-      const script = generateScript([]).replace(
-        '"rules":[]',
-        JSON.stringify({ rules: [makeRule([{ field: 'from', comparator: 'is_similar_to' as never, value: 'anna' }])] }).slice(1, -1),
-      );
-      const parsed = parseScript(script);
+      const parsed = parseScript(generateScript([makeRule([{ field: 'from', comparator: 'is_similar_to' as never, value: 'anna' }])]));
       expect(parsed.isOpaque).toBe(false);
       expect(parsed.rules[0].conditions[0].comparator).toBe('is_similar_to');
       expect(generateScript(parsed.rules)).toContain('if header :contains "From" "anna" {');
