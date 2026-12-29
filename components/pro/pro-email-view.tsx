@@ -238,7 +238,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const tNotifications = useTranslations('notifications');
   const tRemove = useTranslations('remove_questions');
   const tActions = useTranslations('reader_actions');
-  const { ask, fallback: askFallback } = useMailAskOwner();
+  const { ask, fallback: askFallback } = useMailAskOwner({ ownMessage: true });
   const askConfirm = ask.confirm;
   const archiveActionEnabled = useArchiveActionEnabled();
 
@@ -660,7 +660,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = forGood || (destroying && deleteDestroysIn(email, sourceFolders));
     // The folder it leaves instead, as the store decides it (folderToLeave).
-    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState, useEmailStore.getState()), () => false);
+    const view = currentLeaveView(useEmailStore.getState, useEmailStore.getState());
+    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, view, () => false);
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
@@ -678,7 +679,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const restore = permanent ? null : restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
-      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email })) {
+      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email }, view)) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
         leave(shownKey);
       }
