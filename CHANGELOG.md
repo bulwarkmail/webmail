@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.22.8 (2026-12-29)
+
+1.22.8 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
+
+It is 1.22.7 with the fixes from 1.26.3 for actions that could hit a message in the wrong mailbox, rated medium. They matter if you use a shared mailbox or several accounts. We don't know of anyone who was affected. Please update soon.
+
+The Docker tags `1.22.8` and `1.22` have this release. `latest` and `1` stay on the current release, which refuses the sign-in on an older Stalwart. The admin dashboard goes on offering the current release as an update. Leave it until your server runs Stalwart 1.0.3.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@svenblum](https://github.com/svenblum)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@spss20](https://github.com/spss20)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### After you update
+
+If you use a shared mailbox, and you have limited a search to one of its folders with **Search in** since 1.9.0, look for messages in the wrong place:
+
+- **Move** on a result could put one of your own messages into the shared mailbox, where all its members can read it. Look through the folders you moved results to
+- **Delete** on a result could put one of your own messages into your Trash. Look there before you empty it
+- The same could happen the other way round, with the shared mailbox open and the search limited to a folder of yours
+
+If you have used **File in folder** on a reply since 1.21.3, and opened a folder of another account before the reply had gone out, another message may have been filed instead. Look through the folders you filed replies to.
+
+If you were asked "Delete this message forever?" since 1.10.0, and went back to another folder before you said yes, a message there may have been deleted for good. Bulwark can't bring it back, but a backup of your mail server may still have it.
+
+### Security
+
+- **Search**: Opening, moving, deleting or answering a result acts on the message that was found, also when the search is limited to a folder of another account
+- **Mail**: **File in folder** on a reply files the message you answered, also when you open another folder before the reply has gone out
+- **Mail**: A yes to "Delete this message forever?" acts only on the message it was asked about, and the question closes when you go to another folder, for example with Back
+
+### Fixes
+
+- **Mail**: With a message open in its own window, a new tab or a reload could show an inbox with only that message, or an empty one (#2651)
+- **Mail**: With two browser tabs on different accounts, the list shown at the next start belongs to the account it was saved from
+- **Mail**: **Open in new window** in the installed app opens the message you picked, also when a message of another account is open in a window already (#2411)
+
 ## 1.22.7 (2026-12-28)
 
 1.22.7 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
