@@ -1320,8 +1320,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const folderMenuMarkAllRead = useCallback(() => folderMenuLatest.current.markAllRead(), []);
   const folderMenuEmpty = useCallback(() => folderMenuLatest.current.empty(), []);
 
+  const shownKey = selectedEmail ? actionKeyFor(selectedEmail) : null;
   // Only its source is on screen: the message itself was not shown yet.
-  const openForSource = useSourceRequestStore((state) => state.unread !== null && !!selectedEmail && state.unread === emailKeyFor(selectedEmail));
+  const openForSource = useSourceRequestStore((state) => state.unread !== null && state.unread === shownKey);
   const messageShown = !!selectedEmail?.bodyValues && !(readerConversationView && mvConversationLoading === selectedEmail.threadId);
   // Handle mark-as-read with delay based on settings
   useEffect(() => {
@@ -1377,7 +1378,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEmail?.id, messageShown, isScheduledView, mvShell, cursorOnly, openForSource, tabInFront]);
+  }, [shownKey, messageShown, isScheduledView, mvShell, cursorOnly, openForSource, tabInFront]);
 
   // New mail: the sound, the screen reader count and the visual alert, all
   // silenced by Do not disturb.
@@ -2091,7 +2092,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     const listEmail = listEmailFor(usableEmails, email);
 
     // Opened for its source, it shows that first and is not read by it.
-    const sourceKey = opts?.source ? emailKeyFor((listEmail ?? email) as Email) : null;
+    const sourceKey = opts?.source ? actionKeyFor((listEmail ?? email) as Email) : null;
     useSourceRequestStore.setState({ key: sourceKey, unread: sourceKey });
 
     // Expanding a conversation may have scheduled a delayed "mark read" for
@@ -2232,7 +2233,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // "View source" from the list or a key. The open message only turns to its source.
   const showSource = (email: Email) => {
     const open = emailStore.getState().selectedEmail;
-    if (open && !cursorOnly && emailKeyFor(open) === emailKeyFor(email)) useSourceRequestStore.setState({ key: emailKeyFor(email) });
+    if (open && !cursorOnly && messageMatcher(email)(open)) useSourceRequestStore.setState({ key: actionKeyFor(email) });
     else void handleEmailSelect(email, { source: true });
   };
 

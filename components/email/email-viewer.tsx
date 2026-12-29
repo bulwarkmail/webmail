@@ -78,6 +78,7 @@ import { useMeasuredTagDisplay } from "@/hooks/use-tag-display";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useAccountTags, useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds, emailKeyFor } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
 import { extractListHeaders } from "@/lib/email-headers";
 import { emailToReadView, readViewWith } from "@/lib/plugin-projection";
 import { EmailSourceView } from "./email-source-view";
@@ -748,9 +749,11 @@ export function EmailViewer({
     if (sourceFilled.current && !sourceFills && readerScrollRef.current) readerScrollRef.current.scrollTop = scrolledTo.current;
     sourceFilled.current = sourceFills;
   }, [sourceFills]);
+  // The message and where it was read from: another one can have its id.
+  const messageKey = email ? actionKeyFor(email) : null;
   // Opened for its source alone (useSourceRequestStore): nobody has read it yet.
   const sourceRequest = useSourceRequestStore((state) => state.key);
-  const openForSource = useSourceRequestStore((state) => state.unread !== null && !!email && state.unread === emailKeyFor(email));
+  const openForSource = useSourceRequestStore((state) => state.unread !== null && state.unread === messageKey);
   const sourceShownFor = useRef<string | null>(null);
   const openId = email?.id ?? null;
   useEffect(() => {
@@ -831,15 +834,14 @@ export function EmailViewer({
   // what the user highlights) and the right-click menu on it. Reset per
   // message; the body documents report changes a moment after they happen.
   const [bodySelection, setBodySelection] = useQuietState<{ text: string }>(NO_BODY_SELECTION);
-  useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [email?.id, setBodySelection]);
+  useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [messageKey, setBodySelection]);
   // The next message starts at its top, whatever the last one was scrolled to.
-  const paneKey = email ? emailKeyFor(email) : null;
   useLayoutEffect(() => {
     const pane = viewerRootEl?.querySelector('[data-reader-scroll]');
     if (pane && pane.scrollTop !== 0) pane.scrollTop = 0;
     // Only as the message changes: the root element is there by then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paneKey]);
+  }, [messageKey]);
   // A page opened on a message: the plugins start once it is drawn (start-gate.ts).
   useEffect(() => { if (email && !isLoading) noteMailContentPainted(); }, [email, isLoading]);
   const onBodySelection = useCallback((text: string) => {
@@ -915,7 +917,7 @@ export function EmailViewer({
     closeMoveMenu();
     closeReaderMenu();
     closeHeadMenu();
-  }, [email?.id, closeTagMenu, closeMoveMenu, closeReaderMenu, closeHeadMenu, setMoreMenuOpen]);
+  }, [messageKey, closeTagMenu, closeMoveMenu, closeReaderMenu, closeHeadMenu, setMoreMenuOpen]);
 
   useReaderToolbarOverflow({
     toolbarRef,
@@ -957,7 +959,7 @@ export function EmailViewer({
     setReaderViewOpen(false);
     // The setters keep their identity (useQuietState); three are declared further down.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email?.id, externalContentPolicy]);
+  }, [messageKey, externalContentPolicy]);
 
   // A message left and opened again asks again.
   useEffect(() => {
@@ -1472,7 +1474,7 @@ export function EmailViewer({
 
   // Print from the list's row menu: the window waits for this message's body.
   const printRequest = usePrintRequestStore((state) => state.request);
-  const printReady = !!email && !isLoading && !!email.bodyValues && printRequest?.key === emailKeyFor(email);
+  const printReady = !!email && !isLoading && !!email.bodyValues && printRequest?.key === messageKey;
   const handlePrintRef = useRef(handlePrint);
   handlePrintRef.current = handlePrint;
   useEffect(() => {
@@ -1483,7 +1485,7 @@ export function EmailViewer({
 
   const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
-    if (!sourceRequest || !ownsKeyboard || !email || sourceRequest !== emailKeyFor(email)) return;
+    if (!sourceRequest || !ownsKeyboard || !email || sourceRequest !== messageKey) return;
     useSourceRequestStore.setState({ key: null });
     if (devices.noExport) {
       useSourceRequestStore.setState({ unread: null });
@@ -1491,7 +1493,7 @@ export function EmailViewer({
     }
     setMvOpenCollapsed(false);
     toggleSource(email.id);
-  }, [sourceRequest, ownsKeyboard, email, devices.noExport, setMvOpenCollapsed, toggleSource]);
+  }, [sourceRequest, ownsKeyboard, email, messageKey, devices.noExport, setMvOpenCollapsed, toggleSource]);
 
   // Ctrl+P and the browser's Print menu print the message alone (app/print.css),
   // not the app around it with its plugin panels and fixed heights. Only a

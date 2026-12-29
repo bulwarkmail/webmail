@@ -5,10 +5,11 @@ import { clearAllStores } from '@/lib/account-state-manager';
 import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { parseMailPath, type MailDeepLink } from '@/lib/deep-links';
 import { EmbeddedContext } from '@/hooks/use-is-embedded';
+import { useSourceRequestStore } from '@/hooks/use-message-file-actions';
 import { openHit } from '@/lib/global-search/open-hit';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { mailOrigin, markOrigin } from '@/lib/mail-origin';
+import { actionKeyFor, mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { useAccountStore } from '@/stores/account-store';
@@ -212,6 +213,57 @@ it('a message held from another account is opened from there, beside a folder th
   await press(seen.list, 'onEmailSelect', message('m1', 'team'));
   expect(client.getEmail.mock.calls.map((call) => call.slice(0, 2))).toEqual([['m1', 'team']]);
   expect(state().selectedEmail?.subject).toBe('team m1');
+});
+
+describe('a linked message beside a list it is not of, which has a row with its id', () => {
+  const row = () => state().emails.find((email) => email.id === 'm1')!;
+  const changed = () => {
+    const calls = (method: 'markAsRead' | 'toggleStar' | 'moveToTrash') => client[method].mock.calls.map((call) => [call[0], call[2]]);
+    return { read: calls('markAsRead'), star: calls('toggleStar'), trash: calls('moveToTrash') };
+  };
+  beforeEach(async () => {
+    // None of its folders is listed, so the list stays.
+    useEmailStore.setState({ mailboxes: own });
+    await show();
+    await follow(toTeam);
+    expect(state()).toMatchObject({ selectedMailbox: 'a', selectedEmail: { subject: 'team m1' } });
+  });
+
+  it('marks no row as the open one, and the row opens its own message', async () => {
+    expect(seen.list?.selectedEmailKey).toBeUndefined();
+    await press(seen.list, 'onEmailSelect', row());
+    expect(state().selectedEmail?.subject).toBe('own m1');
+    expect(seen.list?.selectedEmailKey).toBe('m1');
+    expect(changed().read).toEqual([['m1', 'team'], ['m1', undefined]]);
+  });
+
+  it('shows the source of the row, not of the open message', async () => {
+    const asked: Array<string | null> = [];
+    const stop = useSourceRequestStore.subscribe(({ key }) => asked.push(key));
+    await press(seen.list, 'onViewSource', row());
+    stop();
+    expect(asked).toEqual([actionKeyFor(row())]);
+    expect(state().selectedEmail?.subject).toBe('own m1');
+    useSourceRequestStore.setState({ key: null, unread: null });
+  });
+
+  it('stars, marks read and deletes the row and leaves the open message as it is', async () => {
+    const open = state().selectedEmail;
+    await press(seen.list, 'onToggleStar', row());
+    await press(seen.list, 'onMarkAsRead', row(), true);
+    await press(seen.list, 'onDelete', row());
+    expect(changed()).toEqual({ read: [['m1', 'team'], ['m1', undefined]], star: [['m1', undefined]], trash: [['m1', undefined]] });
+    expect(state().selectedEmail).toBe(open);
+    expect(state().emails.map((email) => email.id)).toEqual(['m2']);
+  });
+
+  it('ticks nothing for the open message', () => {
+    state().toggleEmailSelection(state().selectedEmail!);
+    expect(state().selectedEmailKeys.size).toBe(0);
+    // With no row to go on from, a range starts at the first one.
+    state().extendSelection(1);
+    expect([...state().selectedEmailKeys]).toEqual(['m1']);
+  });
 });
 
 describe('a link while a conversation is open on a phone', () => {
