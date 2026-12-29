@@ -11,7 +11,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { searchUnifiedEmails, advancedSearchUnifiedEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions, withHitSource } from "@/stores/email/account-clients";
-import { beginFirstPage, dropPageOnSearchEdit } from "@/stores/email/list-requests";
+import { beginFirstPage, dropPageOnSearchEdit, newList } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { NO_SELECTION } from "@/stores/email/row-patches";
 import { LIST_HOOK_BUDGET_MS, prepareFetchedRows } from "@/stores/email/scheduled";
@@ -208,7 +208,7 @@ function failedSearch(get: StoreGet, error: unknown): Partial<EmailStore> {
     error: message,
     listError: message,
     isLoading: false,
-    emails: [],
+    ...newList([]),
     externalSearchResults: [],
     externalSearchPending: [],
     hasMoreEmails: false,
@@ -272,7 +272,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const page = await finishSearchPage(client, found, { query: search.query, filters: view.searchFilters }, isCurrentSearch, get, stillShown);
         if (!page) return;
         set({
-          emails: page.emails,
+          ...newList(page.emails),
           hasMoreEmails: page.hasMore,
           totalEmails: page.total,
           // Also here: a fast answer can land before the deferred loading write.
@@ -340,7 +340,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const page = await finishSearchPage(client, found, pluginList ? null : terms, isCurrentSearch, get, stillShown);
         if (!page) return;
         set({
-          emails: page.emails,
+          ...newList(page.emails),
           hasMoreEmails: page.hasMore,
           totalEmails: page.total,
           isLoading: false,

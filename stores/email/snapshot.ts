@@ -168,7 +168,7 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
       // plain listing stays in place for the next boot. A unified list mixes
       // accounts whose email ids collide; restored without its view flags it
       // would be read as the active account's mail. (#847)
-      if (s.searchQuery || !isFilterEmpty(s.searchFilters) || s.selectedKeyword || s.isScheduledView || s.viewingAccountId || s.isUnifiedView) return;
+      if (s.searchQuery || !isFilterEmpty(s.searchFilters) || s.selectedKeyword || s.isScheduledView || s.viewingAccountId || s.isUnifiedView || s.oldRows) return;
       // The rows are this tab's login's. The next start opens the login the
       // last tab wrote, so rows of another one are of no use to it.
       const account = useAuthStore.getState().activeAccountId;

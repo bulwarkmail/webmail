@@ -35,6 +35,7 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { CVD_CLASSES, cvdHue } from "@/lib/cvd-palette";
 import { useUIStore } from "@/stores/ui-store";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { hasOldRows } from "@/stores/email/list-requests";
 import { useEmailStore } from "@/stores/email-store";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
@@ -1336,6 +1337,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
 
     // Toggle selection for all emails in this thread.
     const toggleThreadSelection = () => {
+      if (hasOldRows(emailStore.getState())) return;
       const { selectedEmailKeys } = emailStore.getState();
       const allSelected = thread.emails.every(em => selectedEmailKeys.has(emailKeyFor(em)));
       const newSelection = new Set(selectedEmailKeys);

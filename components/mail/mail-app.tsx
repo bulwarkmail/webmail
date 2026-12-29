@@ -36,8 +36,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
-import { captureOpenFolder, type OpenFolder } from "@/stores/email/list-requests";
-import { hasOldRows } from "@/stores/email/rows-place";
+import { captureOpenFolder, hasOldRows, type OpenFolder } from "@/stores/email/list-requests";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
@@ -162,6 +161,8 @@ import { useDoubleClickHold } from "@/components/mail/use-double-click-hold";
 
 /** The window is wide enough for Pro, which takes the standard pages over. */
 const proTakesOver = () => useSettingsStore.getState().proInterface && window.matchMedia(atLeast(PHONE_BELOW)).matches;
+
+const NO_ROWS: Email[] = [];
 
 export interface MailAppProps {
   /**
@@ -640,6 +641,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     [scheduledEmails, scheduledAccountScope],
   );
   const activeEmails = isScheduledView ? scopedScheduledEmails : emails;
+  // What the keys, Next and Previous and a conversation's actions go by: none
+  // while the rows in sight are still those of the folder open before.
+  const usableEmails = useEmailStore(hasOldRows) ? NO_ROWS : activeEmails;
   // The default layout reads a thread as one conversation in the reading pane
   // too, as Mountain View does, on every width but a phone's (those keep their
   // own conversation view). The list then has one row per conversation.
@@ -724,8 +728,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const selectedRowEmails = useMemo((): Email[] => {
     if (!selectedEmail) return [];
     if (!readerConversationView || disableThreading || isScheduledView) return [selectedEmail];
-    return conversationInList(selectedEmail, activeEmails);
-  }, [selectedEmail, readerConversationView, disableThreading, isScheduledView, activeEmails]);
+    return conversationInList(selectedEmail, usableEmails);
+  }, [selectedEmail, readerConversationView, disableThreading, isScheduledView, usableEmails]);
   // The open message's list key, kept after the reader closes.
   const lastOpenedKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -743,7 +747,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const stepFrom = (direction: 1 | -1) => {
     const listRows = emailStore.getState().listRows;
     return stepListEmail(
-      shownListEmails(activeEmails, listRows),
+      shownListEmails(usableEmails, listRows),
       picked ? emailKeyFor(picked) : lastOpenedKeyRef.current,
       direction,
       stepByRows ? listRows : null,
@@ -757,12 +761,12 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // each neighbour exists: the page draws again when Next or Previous comes
   // or goes, not when the message it would open changes (a search's results
   // or a cleared search arriving, new mail, a date group folded).
-  const selectedEmailIndex = selectedEmail ? activeEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
+  const selectedEmailIndex = selectedEmail ? usableEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
   const readerStep = (direction: 1 | -1, listRows: ListRow[] | null): Email | null => {
     // From the one on its way: a second press goes on from there.
-    if (!picked || (picked === selectedEmail ? selectedEmailIndex < 0 : !activeEmails.includes(picked))) return null;
+    if (!picked || (picked === selectedEmail ? selectedEmailIndex < 0 : !usableEmails.includes(picked))) return null;
     const key = emailKeyFor(picked);
-    const target = stepListEmail(shownListEmails(activeEmails, listRows), key, direction, stepByRows ? listRows : null);
+    const target = stepListEmail(shownListEmails(usableEmails, listRows), key, direction, stepByRows ? listRows : null);
     return target && emailKeyFor(target) !== key ? target : null;
   };
   // Until the list has published the rows of the messages on screen, its
@@ -770,7 +774,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // search): the messages' own order stands in, so Next and Previous don't
   // go and come back, drawing the page twice, before the list catches up.
   const rowsOnScreen = (state: { listRows: ListRow[] | null; listRowsEmails: readonly Email[] | null }) =>
-    state.listRowsEmails === activeEmails ? state.listRows : null;
+    state.listRowsEmails === usableEmails ? state.listRows : null;
   const hasPreviousNeighbour = useEmailStore((state) => readerStep(-1, rowsOnScreen(state)) !== null);
   const hasNextNeighbour = useEmailStore((state) => readerStep(1, rowsOnScreen(state)) !== null);
   const stepReader = (direction: 1 | -1) => {
@@ -784,7 +788,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const leaveAfterUnreadRef = useRef<(email: Email) => void>(() => {});
   const leaveAfterLatestUnread = (email: Email) => leaveAfterUnreadRef.current(email);
   const { replyHandlersRef, openInTabRef, openEmailInWindow } = useMailShortcuts({
-    activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, conversationThread, ask,
+    activeEmails: usableEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, conversationThread, ask,
     cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
     isMobile, isScheduledView, isUnifiedView, onDuty, rootRef: appRootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
@@ -2662,7 +2666,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               </div>
             ) : isMobile && conversationThread ? (
               renderPhoneConversation(emailStore.getState, {
-                activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource,
+                activeAccountId, activeEmails: usableEmails, archiveActionEnabled, client, conversationBlobSource,
                 conversationEmails, conversationInJunk, conversationOpenSeqRef, conversationRole, conversationSpamApplicable,
                 conversationThread, disableThreading, handleArchive, handleDelete, handleDeleteConversation,
                 handleDeleteConversationMessage, handleMoveConversation,

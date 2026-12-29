@@ -12,7 +12,6 @@ import { announceOpenEmail } from "@/stores/email/slices/selection";
 import { followShownFolderList } from "@/stores/email/slices/list";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import { holdOpenedRows } from "@/stores/email/folder-list";
-import { followRowsPlace } from "@/stores/email/rows-place";
 import { mailboxesInView } from "@/stores/email/routing";
 import { followUnifiedCounts } from "@/stores/email/unified-projection";
 import { bootEmailSnapshot } from "@/stores/email/snapshot";
@@ -82,8 +81,6 @@ useEmailStore.subscribe((state, prev) => {
 followUnifiedCounts(useEmailStore);
 
 holdOpenedRows(useEmailStore);
-
-followRowsPlace(useEmailStore);
 
 // Changing "Search in" moves the open folder's scope along with it, unless
 // the user picked a scope in the search panel (#1485). Otherwise the old

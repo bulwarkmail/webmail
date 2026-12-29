@@ -103,6 +103,8 @@ export interface BatchActionTarget {
 
 export interface EmailStore {
   emails: Email[];
+  /** The rows are left from the folder, tag or view open before: this one's list isn't in yet (hasOldRows). */
+  oldRows: boolean;
   mailboxes: Mailbox[];
   /**
    * Mailbox caches keyed by accountId. Populated for every connected account

@@ -69,7 +69,7 @@ import { useUIStore } from "@/stores/ui-store";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getThreadTagIds } from "@/lib/thread-utils";
 import { listRowWhere } from "@/stores/email/row-where";
-import { hasOldRows } from "@/stores/email/rows-place";
+import { hasOldRows } from "@/stores/email/list-requests";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -518,8 +518,8 @@ export const EmailList = memo(function EmailList({
   useEffect(() => { if (!isLoading) noteMailContentPainted(); }, [isLoading]);
   const showSkeleton = isLoading && (emails.length === 0 || (switchingPlace && skeletonPlaceKey === placeKey));
   const showLoadingOverlay = isLoading && emails.length > 0 && !switchingPlace;
-  // In sight for that moment, but not to be used (rows-place.ts): the mouse
-  // passes through them, and a press or menu by key ends here.
+  // In sight for that moment, but not to be used: the mouse passes through
+  // them, and a press by key ends here.
   const hasRowsLeft = useEmailStore(hasOldRows);
   const refuse = hasRowsLeft ? (event: SyntheticEvent) => { event.preventDefault(); event.stopPropagation(); } : undefined;
 
@@ -623,7 +623,7 @@ export const EmailList = memo(function EmailList({
   const tickedBeforeShift = useRef<Pick<EmailStore, "selectedEmailKeys" | "lastSelectedEmailKey" | "selectionFocus"> | null>(null);
   const emailOfRowAt = (target: EventTarget): Email | undefined => {
     const key = target instanceof Element ? target.closest(`[${ROW_KEY_ATTR}]`)?.getAttribute(ROW_KEY_ATTR) : null;
-    if (!key) return undefined;
+    if (!key || hasOldRows(emailStore.getState())) return undefined;
     const isRow = (email: Email) => emailKeyFor(email) === key;
     return threadGroups.map((group) => group.latestEmail).find(isRow)
       ?? emails.find(isRow)
@@ -641,9 +641,11 @@ export const EmailList = memo(function EmailList({
   const tShortcuts = useTranslations('shortcuts.global');
   const listSpaceTarget = useMenuTarget(listSpace);
   const openRowContextMenu = useCallback((e: ReactMouseEvent, email: Email, conversationKey?: string) => {
+    // By the menu key, on a row that has the focus.
+    if (hasOldRows(emailStore.getState())) return;
     setMenuConversationKey(conversationKey ?? null);
     openContextMenu(e, email);
-  }, [openContextMenu]);
+  }, [openContextMenu, emailStore]);
   const openMenuFrom: typeof openContextMenuFrom = (...args) => {
     setMenuConversationKey(null);
     openContextMenuFrom(...args);
@@ -1817,6 +1819,7 @@ export const EmailList = memo(function EmailList({
                 className={cn(hasRowsLeft && "pointer-events-none")}
                 onClickCapture={refuse}
                 onContextMenuCapture={refuse}
+                onDragStartCapture={refuse}
               >
                 {pageItems.map((index) => (
                   <div key={items[index]?.kind === 'row' ? (items[index] as { thread: ThreadGroup }).thread.threadKey : `item-${index}`} role="presentation" data-pos={rowPosOfItem.get(index)}>
@@ -1848,6 +1851,7 @@ export const EmailList = memo(function EmailList({
               className={cn("transition-opacity duration-200", showLoadingOverlay && "opacity-50", hasRowsLeft && "pointer-events-none")}
               onClickCapture={refuse}
               onContextMenuCapture={refuse}
+              onDragStartCapture={refuse}
               style={{
                 height: `${virtualizer.getTotalSize()}px`,
                 width: '100%',

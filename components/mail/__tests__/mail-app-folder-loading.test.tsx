@@ -106,7 +106,7 @@ beforeEach(async () => {
   await screen.findByText('message list', {}, { timeout: 8000 });
   await wait();
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); forgetFolderLists(); });
 
 describe('while the list of the folder just opened loads', () => {
   it('nothing is ticked, deleted or moved', async () => {
@@ -139,6 +139,15 @@ describe('while the list of the folder just opened loads', () => {
     expect(moved()).toHaveLength(1);
     expect(state().selectedEmail).toBeNull();
     expect(client.getEmail).not.toHaveBeenCalled();
+  });
+
+  it.each([['u', 'markAsRead'], ['!', 'markAsSpam']] as const)('%s on the message a link opened leaves its conversation in the folder before', async (key, write) => {
+    await act(async () => { useEmailStore.setState({ emails: state().emails.map((email) => ({ ...email, threadId: 't-m2' })) }); });
+    await act(async () => { openMailLink({ kind: 'message', id: 'm2', folderRef: 'projects' }, undefined, () => {}); });
+    await wait();
+    expect(state()).toMatchObject({ selectedMailbox: 'projects', selectedEmail: { id: 'm2' } });
+    await press(key);
+    expect(client[write].mock.calls.map(([id]) => id)).toEqual(['m2']);
   });
 
   it('a mark set on a message of the folder before does not make its rows usable', async () => {
@@ -181,7 +190,7 @@ describe('the rows can be used', () => {
     expect(client.batchMoveEmails.mock.calls.map(([ids, to]) => [ids, to])).toEqual([[['p1', 'p2'], 'inbox']]);
   });
 
-  it('at once in a folder opened before, and in one gone back to before the next was in', async () => {
+  it('at once in a folder opened before, also gone back to before the next was in', async () => {
     await openFolder('projects');
     await listsArrive();
     await openFolder('inbox');
@@ -189,7 +198,6 @@ describe('the rows can be used', () => {
     await openFolder('projects');
     await selectAll();
     expect([...state().selectedEmailKeys]).toEqual(['p1', 'p2']);
-    forgetFolderLists();
     await openFolder('trash');
     await openFolder('projects');
     await selectAll();

@@ -8,7 +8,6 @@ import { resolveEmailBlobContext } from "@/stores/email/routing";
 import type { EmailStore, PendingUndoSend, ScheduledSubmissionMetadata, StoreGet } from "@/stores/email/types";
 import { emailStoreIfCreated, emailStoreOf } from "@/stores/email/store-handle";
 import { captureEmailListRequest } from "@/stores/email/list-requests";
-import { noteRowsRead } from "@/stores/email/rows-place";
 
 export const VIRTUAL_SCHEDULED_MAILBOX_ID = '__scheduled__';
 
@@ -100,7 +99,7 @@ export async function prepareFetchedRows(emails: Email[], get: () => EmailStore)
       if (stillThisList()) replaceLateRows(get, rows, annotateScheduledEmails(get, final, get().scheduledSubmissionByEmailId));
     });
   }
-  return noteRowsRead(rows, emails, get());
+  return rows;
 }
 
 /**

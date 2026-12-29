@@ -1,5 +1,5 @@
 import { destroyTrashChildren, trashChildren } from '@/lib/folder-trash';
-import { beginFirstPage, captureEmailListQuery, setForThisLogin } from "@/stores/email/list-requests";
+import { beginFirstPage, captureEmailListQuery, newList, setForThisLogin } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
@@ -96,7 +96,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         // while this was in flight — don't let a stale response overwrite it.
         if (!isCurrentView()) return;
         set({
-          emails,
+          ...newList(emails),
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           listOrder: order,
@@ -113,7 +113,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           error: message,
           listError: message,
           isLoading: false,
-          emails: [],
+          ...newList([]),
           hasMoreEmails: false,
           totalEmails: 0,
         });
@@ -265,7 +265,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         // while this was in flight — don't let a stale response overwrite it.
         if (!isCurrentView()) return;
         set({
-          emails,
+          ...newList(emails),
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           isLoading: false,
@@ -280,7 +280,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           error: message,
           listError: message,
           isLoading: false,
-          emails: [],
+          ...newList([]),
           hasMoreEmails: false,
           totalEmails: 0,
         });

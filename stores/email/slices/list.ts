@@ -22,9 +22,8 @@ import { applyEmailDeltaNow, seedNewMailBaseline } from "@/stores/email/delta-sy
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, hasDraftBaseline, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
-import { beginFirstPage, captureEmailListQuery, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
+import { beginFirstPage, captureEmailListQuery, newList, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { noteRowsRead } from "@/stores/email/rows-place";
 import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
@@ -74,7 +73,7 @@ async function fetchAggregateFirstPage(isCurrentView: () => boolean, set: StoreS
   const enrichedEmails = await prepareFetchedRows(result.emails, get);
   if (!isCurrentView()) return;
   set({
-    emails: enrichedEmails,
+    ...newList(enrichedEmails),
     hasMoreEmails: result.hasMore,
     totalEmails: result.total,
     listOrder: crossView || hasFilters || searchQuery ? [] : getMessageListOrderFor(unifiedRole),
@@ -116,7 +115,7 @@ async function fetchTagFirstPage(client: IJMAPClient, selectedKeyword: string, i
   const enrichedEmails = await prepareFetchedRows(result.emails, get);
   if (!isCurrentView()) return;
   set({
-    emails: enrichedEmails,
+    ...newList(enrichedEmails),
     hasMoreEmails: result.hasMore,
     totalEmails: result.total,
     listOrder: order,
@@ -211,7 +210,7 @@ function paintRememberedList(load: FolderLoad, background: boolean, set: StoreSe
   const remembered = background ? undefined : rememberedFolderList(listKey);
   if (remembered) {
     set({
-      emails: noteRowsRead(annotateScheduledEmails(get, remembered.emails, get().scheduledSubmissionByEmailId), remembered.emails, get()),
+      ...newList(annotateScheduledEmails(get, remembered.emails, get().scheduledSubmissionByEmailId)),
       hasMoreEmails: remembered.hasMoreEmails,
       totalEmails: remembered.totalEmails,
       listOrder: order,
@@ -311,7 +310,7 @@ async function fetchFolderFirstPage(load: FolderLoad, set: StoreSet, get: StoreG
   const threadCounts = threadCountsPatch(enrichedEmails, result.threadCounts, get().threadEmailCounts);
   set({
     ...draftThreadsPatch(result.draftThreads),
-    emails: enrichedEmails,
+    ...newList(enrichedEmails),
     hasMoreEmails: result.hasMore,
     totalEmails: result.total,
     listOrder: order,
@@ -556,7 +555,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       ...cancelEmailSearch(get, state),
       selectedKeyword: keyword,
       selectedKeywordAccountId: keyword ? accountId : null,
-      ...withoutListLeft(state),
+      ...withoutListLeft(state, { selectedKeyword: keyword, selectedKeywordAccountId: keyword ? accountId : null }),
     })),
 
     fetchTagCounts: (client) => coalesceRefresh(client, 'tagCounts', async () => {
@@ -642,7 +641,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       try {
         const targetMailboxId = mailboxId || get().selectedMailbox;
         if (targetMailboxId === VIRTUAL_SCHEDULED_MAILBOX_ID) {
-          set({ isLoading: false, emails: [], hasMoreEmails: false, totalEmails: 0 });
+          set({ isLoading: false, ...newList([]), hasMoreEmails: false, totalEmails: 0 });
           await get().fetchScheduledEmails(client);
           return;
         }
@@ -670,7 +669,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
             error: message,
             listError: message,
             isLoading: false,
-            emails: [],
+            ...newList([]),
             hasMoreEmails: false,
             totalEmails: 0
           });

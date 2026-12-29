@@ -14,7 +14,7 @@ import { registerAccountStore } from "@/lib/account-state-manager";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { useEmailStore } from "@/stores/email-store";
-import { openListKey } from "@/stores/email/rows-place";
+import { openListKey } from "@/stores/email/list-requests";
 import { toast } from "@/stores/toast-store";
 import { MoveFolderList, useMoveMenu } from "./move-target-list";
 

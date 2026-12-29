@@ -210,7 +210,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           accountId ? state.accountMailboxes[accountId] ?? [] : state.mailboxes,
           mailboxId,
         ),
-      ...withoutListLeft(state),
+      ...withoutListLeft(state, { viewingAccountId: accountId, selectedMailbox: mailboxId, selectedKeyword: null }),
       selectedKeyword: null,
       selectedKeywordAccountId: null,
       // Leave the Scheduled view: its list would stay over the folder (#1944).
@@ -264,7 +264,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         ...(scopeFollows
           ? { searchMailboxId: mailboxId }
           : scopeIsDefault ? { searchMailboxId: currentSearchScopeDefault(mailboxes, mailboxId) } : {}),
-        ...withoutListLeft(state),
+        ...withoutListLeft(state, { selectedMailbox: mailboxId, selectedKeyword: null }),
         selectedKeyword: null,
         selectedKeywordAccountId: null,
       };

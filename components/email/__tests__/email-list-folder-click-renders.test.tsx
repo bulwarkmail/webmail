@@ -65,7 +65,7 @@ afterAll(() => { delete element.scrollTo; });
 beforeEach(() => {
   vi.useFakeTimers();
   useEmailStore.setState({
-    selectedMailbox: 'inbox', mailboxes: [folder('inbox', 'inbox'), folder('sent', 'sent')],
+    selectedMailbox: 'inbox', mailboxes: [folder('inbox', 'inbox'), folder('sent', 'sent')], emails: [], oldRows: false,
     isUnifiedView: false, unifiedRole: null, selectedEmailKeys: new Set(),
   });
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
@@ -120,22 +120,41 @@ describe('rows during a folder switch', () => {
     const row = () => container.querySelector('[data-testid="email-list-item"]')!;
     const rows = () => container.querySelector('[role="treegrid"]')!;
 
-    act(() => { useEmailStore.setState({ selectedMailbox: 'sent' }); });
+    act(() => { useEmailStore.getState().selectMailbox('sent'); });
     // One for the folder, one for where the list goes on from.
     expect(commits).toBe(2);
     expect(useEmailDrag.mock.calls.length).toBe(drawn);
     expect(rows()).toHaveClass('pointer-events-none');
     fireEvent.click(row());
     expect(fireEvent.contextMenu(row())).toBe(false);
+    expect(fireEvent.dragStart(row())).toBe(false);
     expect(onEmailSelect).not.toHaveBeenCalled();
     expect(screen.queryByRole('menu')).toBeNull();
 
-    act(() => { useEmailStore.setState({ emails: SENT }); });
+    act(() => { useEmailStore.setState({ emails: SENT, oldRows: false }); });
     rerender(tree(SENT));
     await wait(50);
     expect(rows()).not.toHaveClass('pointer-events-none');
     fireEvent.click(row());
     expect(onEmailSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([['in the list', false], ['in Tabs', true]])('take no key on a row that has the focus, %s', async (_where, tabs) => {
+    const conversation = [makeEmail('a', 'inbox'), { ...makeEmail('b', 'inbox'), threadId: 'thread-a' }];
+    const [onEmailSelect, onOpenInTab] = [vi.fn(), vi.fn()];
+    act(() => { useEmailStore.setState({ emails: conversation }); });
+    const { container } = render(<EmailList emails={conversation} onEmailSelect={onEmailSelect} {...(tabs ? { onOpenInTab } : {})} />);
+    await wait(50);
+    const press = async () => {
+      const row = container.querySelector('[role="row"]')!;
+      for (const key of ['Enter', ' ', 'ContextMenu']) fireEvent.keyDown(row, { key });
+      await wait(50);
+      return { opened: onEmailSelect.mock.calls.length + onOpenInTab.mock.calls.length, ticked: useEmailStore.getState().selectedEmailKeys.size, menus: screen.queryAllByRole('menu').length };
+    };
+    act(() => { useEmailStore.getState().selectMailbox('sent'); });
+    expect(await press()).toEqual({ opened: 0, ticked: 0, menus: 0 });
+    act(() => { useEmailStore.setState({ oldRows: false }); });
+    expect(await press()).toEqual({ opened: 1, ticked: 2, menus: 1 });
   });
 
   it.each([['loads', INBOX], ['was opened before', SENT]])("closes a row's menu with its folder, when the next one %s", async (_how, next) => {

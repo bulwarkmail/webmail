@@ -264,7 +264,7 @@ describe('a message on its way while its folder stays open', () => {
     await show();
     await act(async () => {
       useEmailStore.getState().selectKeyword('work');
-      useEmailStore.setState({ emails: [message('m1', 'own', stamps)] });
+      useEmailStore.setState({ emails: [message('m1', 'own', stamps)], oldRows: false });
     });
     await click('m1');
     await act(async () => { useEmailStore.setState({ selectedMailbox: 'b' }); });

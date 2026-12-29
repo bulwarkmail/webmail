@@ -4,7 +4,7 @@ import { emailToReadView } from "@/lib/plugin-projection";
 import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { NO_SELECTION } from "@/stores/email/row-patches";
-import { hasOldRows } from "@/stores/email/rows-place";
+import { hasOldRows } from "@/stores/email/list-requests";
 import type { EmailStore, ListRow, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** The row a key belongs to: the row it names, else the first row holding it. */
