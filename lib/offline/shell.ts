@@ -78,3 +78,20 @@ export async function deleteShellCaches(): Promise<void> {
     /* no Cache API */
   }
 }
+
+/**
+ * Whether a cached copy of `/settings` (or the app shell root that can serve
+ * it) is present on this device. Used before navigating to Settings offline so
+ * the user can stay in the app with a notice instead of leaving for an error.
+ */
+export async function canOpenSettingsOffline(): Promise<boolean> {
+  if (typeof window === 'undefined' || typeof caches === 'undefined') return false;
+  try {
+    const origin = window.location.origin;
+    const settingsKey = new URL(withBasePath('/settings'), origin).href.replace(/\/+$/, '');
+    const rootKey = new URL(withBasePath('/'), origin).href.replace(/\/+$/, '');
+    return Boolean((await caches.match(settingsKey)) || (await caches.match(rootKey)));
+  } catch {
+    return false;
+  }
+}

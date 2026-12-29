@@ -114,7 +114,7 @@ describe('the offline app shell', () => {
       expect(await deep!.text()).toBe('<html>mail page</html>');
     });
 
-    it('answers Settings with a notice when its offline copy is absent, and leaves other pages to fail', async () => {
+    it('answers Settings with a last-resort notice when its offline copy is absent, and leaves other pages to fail', async () => {
       const caches = new FakeCaches();
       await shellOn(caches, true);
       const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
@@ -122,7 +122,14 @@ describe('the offline app shell', () => {
       const settings = await worker.request({ url: `${ORIGIN}/settings`, mode: 'navigate' });
       expect(settings!.status).toBe(200);
       expect(settings!.headers.get('content-type')).toContain('text/html');
-      expect(await settings!.text()).toContain('Settings needs a connection');
+      const body = await settings!.text();
+      expect(body).toContain('Settings needs a connection');
+      expect(body).toContain('color-scheme');
+      expect(body).toContain('href="/"');
+      expect(body).toContain('Back to mail');
+      const deepSettings = await worker.request({ url: `${ORIGIN}/settings/general`, mode: 'navigate' });
+      expect(deepSettings!.status).toBe(200);
+      expect(await deepSettings!.text()).toContain('Back to mail');
       await expect(worker.request({ url: `${ORIGIN}/mail`, mode: 'navigate' })).rejects.toThrow('Failed to fetch');
     });
 

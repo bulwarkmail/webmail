@@ -39,6 +39,9 @@ import { isPluginPageActive } from "@/hooks/use-plugin-pages";
 import { useRailMenu } from "@/components/layout/navigation-rail/rail-menu";
 import { useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import { moreMenuEntries } from "@/components/layout/navigation-rail/more-entries";
+import { useConnectionState } from "@/hooks/use-connection-state";
+import { canOpenSettingsOffline } from "@/lib/offline/shell";
+import { toast } from "@/stores/toast-store";
 
 /** How long the rail keeps a place for an answer from the server that has not come. */
 const RAIL_ANSWER_WAIT_MS = 8000;
@@ -131,6 +134,8 @@ export function NavigationRail({
     return () => observer.disconnect();
   }, [orientation]);
   const router = useRouter();
+  const tP2Desk = useTranslations("mail_p2_desk");
+  const { offline } = useConnectionState();
   const { appLogoLightUrl, appLogoDarkUrl, isLoading: configLoading } = useConfig();
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const client = useAuthStore((s) => s.client);
@@ -367,6 +372,18 @@ export function NavigationRail({
         if (intercepted !== false) {
           e.preventDefault();
         }
+        return;
+      }
+      if (itemId === 'settings' && offline) {
+        e.preventDefault();
+        void canOpenSettingsOffline().then((ready) => {
+          if (ready) {
+            if (activeAppId) onCloseInlineApp?.();
+            router.push('/settings');
+          } else {
+            toast.info(tP2Desk('action_offline'));
+          }
+        });
         return;
       }
       if (activeAppId) {

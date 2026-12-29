@@ -46,6 +46,9 @@ import { PluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginPages, pluginPageHref, isPluginPageActive } from "@/hooks/use-plugin-pages";
 import { NotificationBell } from "@/components/notifications/notification-center";
 import type { ContactSuggestion } from "@/lib/search-suggestions";
+import { useConnectionState } from "@/hooks/use-connection-state";
+import { canOpenSettingsOffline } from "@/lib/offline/shell";
+import { toast } from "@/stores/toast-store";
 
 /** The top bar is not about any one item: plugin clicks carry no context. */
 const TOP_BAR_CONTEXT: Record<string, unknown> = {};
@@ -144,8 +147,27 @@ export function MvTopBar({
   const tSearch = useTranslations("advanced_search");
   const tShell = useTranslations("shell");
   const tGlobalSearch = useTranslations("global_search");
+  const tP2Desk = useTranslations("mail_p2_desk");
+  const { offline } = useConnectionState();
   const pathname = usePathname();
   const router = useRouter();
+  const handleSettingsClick = (e: React.MouseEvent, closeMenu?: () => void) => {
+    if (!offline) {
+      if (activeAppId) onCloseInlineApp?.();
+      closeMenu?.();
+      return;
+    }
+    e.preventDefault();
+    closeMenu?.();
+    void canOpenSettingsOffline().then((ready) => {
+      if (ready) {
+        if (activeAppId) onCloseInlineApp?.();
+        router.push("/settings");
+      } else {
+        toast.info(tP2Desk("action_offline"));
+      }
+    });
+  };
   const allInboxesReachable = useAllAccountsReachable();
   const runMailCommand = useMailCommand();
   // Every app gets the same cluster: shortcuts and "All inboxes" work from
@@ -419,6 +441,7 @@ export function MvTopBar({
         )}
         <Link
           href="/settings"
+          onClick={(e) => handleSettingsClick(e)}
           className="grid place-items-center w-12 h-12 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           title={t("settings")}
           aria-label={t("settings")}
@@ -461,6 +484,10 @@ export function MvTopBar({
                       href={app.href}
                       role="menuitem"
                       onClick={(e) => {
+                        if (app.id === "settings") {
+                          handleSettingsClick(e, () => setAppsOpen(false));
+                          return;
+                        }
                         if (activeAppId) onCloseInlineApp?.();
                         setAppsOpen(false);
                       }}
