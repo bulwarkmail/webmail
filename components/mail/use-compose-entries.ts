@@ -624,7 +624,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // account may hold an unrelated message under the same id.
     const { localAccountId, accountId } = resolveDraftSource(draft, {
       source,
-      aggregate: isAggregateListView(emailStore.getState),
+      aggregate: isAggregateListView(emailStore.getState, [draft]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
@@ -701,7 +701,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     if (!client) return;
     await closeOpenComposer();
     const { localAccountId, accountId } = resolveDraftSource(email, {
-      aggregate: isAggregateListView(emailStore.getState),
+      aggregate: isAggregateListView(emailStore.getState, [email]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,

@@ -51,7 +51,7 @@ function readStateWrites(
   if (!isAggregateListView(get)) {
     return [{ ids: emailIds, rows: selectedEmails, write: () => resolveActionClient(get, client).batchMarkAsRead(emailIds, read, resolveViewAccountId(get)) }];
   }
-  const writes: ReadWrite[] = groupBySource(selectedEmails).map((batch) => {
+  const writes: ReadWrite[] = groupBySource(selectedEmails, get()).map((batch) => {
     const acctClient = sourceBatchClient(get, batch, client);
     return {
       ids: batch.ids,

@@ -94,7 +94,7 @@ const seed = (word: string): Stored[] => ['m1', 'm2', 'm3'].map((id, i) => ({
 const store = () => useEmailStore.getState();
 let client: JMAPClient;
 
-beforeEach(() => {
+function setUp() {
   freshStores();
   mail = { me: seed('Own'), team: seed('Team') };
   asked = [];
@@ -108,7 +108,8 @@ beforeEach(() => {
   } as never);
   useSettingsStore.setState({ emailsPerPage: 2, deleteAction: 'trash', archiveMode: 'single' } as never);
   useEmailStore.setState({ mailboxes: folders, searchFilters: { ...DEFAULT_SEARCH_FILTERS } });
-});
+}
+beforeEach(setUp);
 afterEach(() => { vi.unstubAllGlobals(); });
 
 const WAYS = [
@@ -233,6 +234,75 @@ describe.each(WAYS)('a hit of a search in another account, with $way', (way) => 
     useAuthStore.setState({ getClientForAccount: () => undefined } as never);
     await expect(store().deleteEmail(client, hit.id, false, emailKeyFor(hit))).rejects.toThrow('Not connected');
     expect(mail).toEqual(before);
+  });
+});
+
+// The search is cleared with more hits listed than a page holds, and a push reads the open folder
+// before its list is there: its first page stands above the hits left over.
+describe.each(WAYS)('a list of the folder with hits left from a search, with $way', (way) => {
+  const { account, other, id } = way;
+  const openId = (folder: string) => (other === 'me' ? folder : `team:${folder}`);
+
+  /** The folder's m1 and m2, then the search's m3. */
+  async function mixed(): Promise<{ row: Email; hit: Email }> {
+    await search(way);
+    await store().loadMoreEmails(client);
+    useEmailStore.setState({ searchQuery: '' });
+    await store().refreshCurrentMailbox(client);
+    const [row, , hit] = store().emails;
+    expect([row, hit].map((e) => [e.id, e.sourceAccountId])).toEqual([['m1', undefined], ['m3', account]]);
+    asked = [];
+    return { row, hit };
+  }
+  /** The messages that are not as they were, by account. */
+  const changedSince = (before: typeof mail) => Object.fromEntries(Object.keys(before).map((name) => [name,
+    before[name].filter((m) => JSON.stringify(m) !== JSON.stringify(mail[name].find((now) => now.id === m.id))).map((m) => m.id)]));
+
+  const single: Array<[string, (email: Email, folder: (role: string) => string) => Promise<unknown>]> = [
+    ['read', (e) => store().markAsRead(client, e.id, true, emailKeyFor(e))],
+    ['starred', (e) => store().toggleStar(client, e.id, emailKeyFor(e))],
+    ['tagged', (e) => store().patchEmailKeywords(client, e.id, { '$label:red': true }, emailKeyFor(e))],
+    ['marked as spam', (e) => store().markAsSpam(client, e.id, emailKeyFor(e))],
+    ['deleted', (e) => store().deleteEmail(client, e.id, false, emailKeyFor(e))],
+    ['deleted for good', (e) => store().deleteEmail(client, e.id, 'anywhere', emailKeyFor(e))],
+    ['moved', (e, folder) => store().moveToMailboxCrossAware(client, e.id, folder('dr'), emailKeyFor(e))],
+    ['dragged to a folder', (e, folder) => store().moveEmailsToMailbox(client, [e.id], folder('dr'), 'carol', [e])],
+    ['ticked and read', () => store().batchMarkAsRead(client, true)],
+    ['ticked and tagged', () => store().batchSetTag(client, 'red', true)],
+    ['ticked and archived', () => store().batchArchive(client)],
+    ['ticked and marked as spam', (e) => store().batchMarkAsSpam(client, [e.id])],
+    ['ticked and deleted', () => store().batchDelete(client)],
+    ['ticked and deleted for good', () => store().batchDelete(client, undefined, undefined, true)],
+    ['ticked and moved', (_e, folder) => store().batchMoveToMailbox(client, folder('dr'))],
+  ];
+  it.each(single)('has each row %s in its own account', async (_what, change) => {
+    const { row } = await mixed();
+    let before = structuredClone(mail);
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(row)]) });
+    await change(row, openId);
+    expect(changedSince(before)).toEqual({ [other]: ['m1'], [account]: [] });
+
+    setUp();
+    const { hit } = await mixed();
+    before = structuredClone(mail);
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(hit)]) });
+    await change(hit, id);
+    expect(changedSince(before)).toEqual({ [other]: [], [account]: ['m3'] });
+  });
+
+  it.each(single.filter(([what]) => /^ticked/.test(what) && !/moved/.test(what)))('has rows of both %s, each in its own account', async (what, change) => {
+    const { row, hit } = await mixed();
+    const before = structuredClone(mail);
+    useEmailStore.setState({ selectedEmailKeys: new Set([row, hit].map(emailKeyFor)) });
+    await change(row, openId);
+    if (what.includes('spam')) await change(hit, id);
+    expect(changedSince(before)).toEqual({ [other]: ['m1'], [account]: ['m3'] });
+  });
+
+  it('unfolds each conversation from its own account', async () => {
+    const { row, hit } = await mixed();
+    for (const email of [row, hit]) await store().fetchThreadEmails(client, threadKeyFor(email));
+    expect([row, hit].map((e) => store().threadEmailsCache.get(threadKeyFor(e))?.map((m) => m.subject))).toEqual([[row.subject], [hit.subject]]);
   });
 });
 

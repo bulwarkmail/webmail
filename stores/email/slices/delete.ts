@@ -71,7 +71,7 @@ function listDeleteTarget(client: IJMAPClient, emailId: string, emailKey: string
   // The email's current mailbox drives the junk auto-permanent-delete rule.
   // In unified view it comes from the email's own folders (matching the
   // unified role), not the active account's selected mailbox.
-  const currentMailbox = isAggregateListView(get)
+  const currentMailbox = isAggregateListView(get, [row])
     ? (mailboxes.find(mb => emailInMailbox(row, mb) && mb.role === get().unifiedRole)
         ?? mailboxes.find(mb => emailInMailbox(row, mb)))
     : mailboxes.find(mb => mb.id === get().selectedMailbox);

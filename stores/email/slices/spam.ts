@@ -102,7 +102,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       // The email's current mailbox is what undo restores it to. In unified view
       // derive it from the email's own folders (preferring the unified role),
       // otherwise the active account's selected mailbox.
-      const currentMailbox = isAggregateListView(get)
+      const currentMailbox = isAggregateListView(get, [email])
         ? (mailboxes.find(mb => emailInMailbox(email, mb) && mb.role === get().unifiedRole)
             ?? mailboxes.find(mb => emailInMailbox(email, mb)))
         : mailboxes.find(m => m.id === get().selectedMailbox);
