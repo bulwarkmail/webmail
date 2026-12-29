@@ -921,6 +921,12 @@ function readMetadata(content: string, beginIdx: number): {
   for (const rule of metadata.rules) {
     if (!isValidRule(rule)) return null;
   }
+  if (metadata.vacation !== undefined) {
+    const reply = metadata.vacation;
+    if (!reply || typeof reply.isEnabled !== 'boolean' || typeof reply.textBody !== 'string') return null;
+    if (reply.subject === undefined) reply.subject = '';
+    if (typeof reply.subject !== 'string') return null;
+  }
   // Forwarding that cannot be read could be written back without its
   // period; as with a rule, the script then counts as edited by hand.
   if (metadata.vacationForward !== undefined && !isValidVacationForward(metadata.vacationForward)) {
