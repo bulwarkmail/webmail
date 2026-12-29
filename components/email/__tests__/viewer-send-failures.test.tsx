@@ -483,11 +483,11 @@ describe('a quick reply whose send fails', () => {
   const clientA = { getAccountId: () => 'acc-a' };
   const box = () => screen.getByPlaceholderText('quick_reply_to') as HTMLTextAreaElement;
   let save: ReturnType<typeof vi.fn<(body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>>>;
-  let openDraft: ReturnType<typeof vi.fn<(draftId: string, login: string) => void>>;
+  let openDraft: ReturnType<typeof vi.fn<(draftId: string, login: string, answers: unknown) => void>>;
   beforeEach(() => {
     useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: (id: string) => (id === 'login-a' ? clientA : undefined) } as never);
     save = vi.fn<(body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>>().mockResolvedValue('draft-1');
-    openDraft = vi.fn<(draftId: string, login: string) => void>();
+    openDraft = vi.fn<(draftId: string, login: string, answers: unknown) => void>();
   });
   afterEach(() => {
     useAuthStore.setState({ isAuthenticated: false, activeAccountId: null, getClientForAccount: () => undefined } as never);
@@ -545,7 +545,7 @@ describe('a quick reply whose send fails', () => {
     expect(notice.options.message).toBe('submission_quota');
     expect(notice.options.action!.label).toBe('open_draft');
     notice.options.action!.onClick();
-    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a');
+    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a', expect.objectContaining({ keyword: '$answered', login: 'login-a' }));
   });
 
   it('moved on: the next message keeps its own text and the reply is saved as a draft to its own message', async () => {
@@ -607,7 +607,7 @@ describe('a quick reply whose send fails', () => {
     const notice = lastNotice();
     expect(notice.title).toBe('quick_reply_saved_to_drafts');
     notice.options.action!.onClick();
-    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a');
+    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a', expect.objectContaining({ keyword: '$answered', login: 'login-a' }));
     await leaveTo(makeEmail());
     await leaveTo(makeEmail({ id: 'e3' }));
     expect(save).toHaveBeenCalledOnce();

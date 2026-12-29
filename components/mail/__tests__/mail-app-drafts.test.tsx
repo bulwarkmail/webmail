@@ -25,18 +25,18 @@ const DRAFT_ROW = vi.hoisted(() => ({
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: ({ mode, initialData }: { mode: string; initialData?: { draftId?: string; to?: string; draftLocalAccountId?: string; draftAccountId?: string } | null }) => (
-    <div data-testid="stub-composer" data-mode={mode} data-login={initialData?.draftLocalAccountId} data-account={initialData?.draftAccountId} data-to={initialData?.to} data-draft={initialData?.draftId ?? ''}>stub composer</div>
+  EmailComposer: ({ mode, initialData }: { mode: string; initialData?: { draftId?: string; to?: string; draftLocalAccountId?: string; draftAccountId?: string; answers?: { emailId: string } } | null }) => (
+    <div data-testid="stub-composer" data-mode={mode} data-login={initialData?.draftLocalAccountId} data-account={initialData?.draftAccountId} data-to={initialData?.to} data-draft={initialData?.draftId ?? ''} data-answers={initialData?.answers?.emailId}>stub composer</div>
   ),
 }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onReply, onEditDraft, onOpenQuickReplyDraft, replyDraft }: { onReply: () => void; onEditDraft?: () => void; onOpenQuickReplyDraft?: (id: string, login: string) => void; replyDraft?: { preview?: string; onEdit: () => void } | null }) => (
+  EmailViewer: ({ onReply, onEditDraft, onOpenQuickReplyDraft, replyDraft }: { onReply: () => void; onEditDraft?: () => void; onOpenQuickReplyDraft?: (id: string, login: string, answers: unknown) => void; replyDraft?: { preview?: string; onEdit: () => void } | null }) => (
     <div data-testid="viewer">
       message viewer
       <button onClick={() => onReply()}>stub reply</button>
       <button onClick={() => onEditDraft?.()}>stub edit draft</button>
-      <button onClick={() => onOpenQuickReplyDraft?.('qr1', 'login-a')}>stub open quick reply</button>
+      <button onClick={() => onOpenQuickReplyDraft?.('qr1', 'login-a', { emailId: 'm1', keyword: '$answered', login: 'login-a' })}>stub open quick reply</button>
       {replyDraft && <button onClick={replyDraft.onEdit}>stub reply draft: {replyDraft.preview}</button>}
     </div>
   ),
@@ -178,6 +178,7 @@ describe('a draft in the list (compose-p2-8)', () => {
     fireEvent.click(screen.getByText('stub open quick reply'));
     const composer = await screen.findByTestId('stub-composer');
     expect(composer.getAttribute('data-account')).toBe('team');
+    expect(composer.getAttribute('data-answers')).toBe('m1');
     expect(askedOf()).toEqual(['team']);
   });
 

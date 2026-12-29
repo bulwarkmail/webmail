@@ -49,6 +49,7 @@ import { buildForwardAsAttachmentPayload, buildBatchForwardAsAttachmentPayload }
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { savedEmailFilenameOptions } from "@/hooks/use-message-file-actions";
+import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
 
 
 type ReplyMode = 'reply' | 'replyAll' | 'forward';
@@ -650,7 +651,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
    */
   // `underMessage`: a reply draft resumed from the message it answers docks
   // under that message, as a new reply does (compose-p2-6).
-  const handleEditDraft = async (email?: Email, source?: DraftSource, { underMessage = false, replyAllTo }: { underMessage?: boolean; replyAllTo?: Email } = {}) => {
+  const handleEditDraft = async (email?: Email, source?: DraftSource, { underMessage = false, replyAllTo, answers }: { underMessage?: boolean; replyAllTo?: Email; answers?: ReplyAnswer } = {}) => {
     if (!client) return;
     const draftCandidate = email && typeof email === 'object' && typeof email.id === 'string'
       ? email
@@ -717,12 +718,15 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     setResumedReplySession(underMessage ? nextSession : null);
     // Both named, also where the draft leaves them open: ids repeat across accounts.
     const place = { accountId: accountId ?? draftClient.getAccountId?.(), localAccountId: localAccountId ?? activeAccountId ?? undefined };
-    const opened = takeWaitingDraft({ id: draft.id, ...place }) ?? composerDataFromDraft(draft, {
-      accountId,
-      localAccountId,
-      identities: composerIdentities,
-      noSubject: t('email_composer.no_subject'),
-    });
+    const opened = {
+      ...(takeWaitingDraft({ id: draft.id, ...place }) ?? composerDataFromDraft(draft, {
+        accountId,
+        localAccountId,
+        identities: composerIdentities,
+        noSubject: t('email_composer.no_subject'),
+      })),
+      ...(answers ? { answers } : {}),
+    };
     keepWaitingDraft();
     // Reply all on the message the draft answers: its other recipients join.
     const draftOwnEmails = ownReplyAddresses(composerIdentities.map((i) => i.email), [draftClient.getUsername?.()]);

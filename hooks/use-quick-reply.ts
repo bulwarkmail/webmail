@@ -24,6 +24,7 @@ import { registerQuickReplyBox, takeQuickReply } from "@/lib/quick-reply-boxes";
 import { keepUnsentQuickReply, saveUnsentQuickReply, type UnsentQuickReplyLabels, type UnsentReason } from "@/lib/outgoing/unsent-quick-reply";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 /** The draft of a box's text: what it holds, its id, and the save under way. */
 interface KeptDraft {
@@ -88,7 +89,7 @@ interface QuickReplyInput {
    */
   onHandOverQuickReply?: (body: string, extra?: { identityId?: string; draftId?: string }) => boolean;
   /** Opens a saved reply draft in the composer. */
-  onOpenQuickReplyDraft?: (draftId: string, login: string) => void;
+  onOpenQuickReplyDraft?: (draftId: string, login: string, answers: ReplyAnswer) => void;
 }
 
 // While a full draft exists, keep the box separate on navigation. It still
@@ -256,14 +257,18 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
   const draftOf = (now: typeof shownRef.current) => {
     const { email: sentFor, save, openDraft, pluginIdentityId } = now;
     const login = now.identity?.login;
+    const client = login ? loginClientOf(login) : undefined;
     return {
-      client: login ? loginClientOf(login) : undefined,
+      client,
       save: async (text: string, replaces?: string) => {
         if (!save || !sentFor || !login) return null;
         const draftId = await save(text, { email: sentFor, login, ...(pluginIdentityId ? { identityId: pluginIdentityId } : {}), ...(replaces ? { draftId: replaces } : {}) });
         return draftId || null;
       },
-      ...(openDraft && login ? { openDraft: (draftId: string) => openDraft(draftId, login) } : {}),
+      ...(openDraft && login ? { openDraft: (draftId: string) => openDraft(draftId, login, {
+        emailId: now.identity!.id, keyword: '$answered', login,
+        ...(now.identity!.account !== client?.getAccountId?.() ? { accountId: now.identity!.account } : {}),
+      }) } : {}),
     };
   };
   // The message on screen as last drawn, for the moment it is left: by then the

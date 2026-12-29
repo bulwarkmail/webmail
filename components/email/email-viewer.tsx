@@ -203,6 +203,7 @@ import { useReaderConversationFolds } from "./use-reader-conversation-folds";
 import { renderReaderHeaderActions, renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
 import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 /** What a message from a file can't do: it is in no folder and has no address in the app. */
 const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
@@ -247,7 +248,7 @@ export interface EmailViewerProps {
   /** Hands the quick reply's text to another window as this one closes (useQuickReply). */
   onHandOverQuickReply?: (body: string, extra?: { identityId?: string; draftId?: string }) => boolean;
   /** Opens a reply draft saved from a quick reply that did not go out. */
-  onOpenQuickReplyDraft?: (draftId: string, login: string) => void;
+  onOpenQuickReplyDraft?: (draftId: string, login: string, answers: ReplyAnswer) => void;
   onMarkAsSpam?: () => void;
   onUndoSpam?: () => void;
   onMoveToMailbox?: (mailboxId: string) => void;

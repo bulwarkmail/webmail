@@ -13,11 +13,11 @@ import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
-import { heldSendKey, markAnsweredByInReplyTo, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { heldSendKey, markAnsweredByDraft, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { keepUnsentQuickReply } from "@/lib/outgoing/unsent-quick-reply";
 import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
-import { heldSend, pauseHeldSend, releaseHeldSend, replaceHeldSend, takeHeldSend, type HeldSendExtras } from "@/lib/outgoing/held-registry";
+import { heldSend, pauseHeldSend, releaseHeldSend, replaceHeldSend, takeHeldSend, type AnsweredMessage, type HeldSendExtras } from "@/lib/outgoing/held-registry";
 import { confirmUndo, onUndoConfirmed, undoFailureToast } from "@/lib/outgoing/undo";
 import { SendCancelledCleanupError, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
@@ -35,7 +35,7 @@ import { isUndoWindow as withinUndoDelay } from "@/lib/held-send";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
-import { loginClient, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
+import { sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { sendComposerMessage, type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { computeReplyThreadingHeaders } from "@/lib/email-threading";
@@ -43,6 +43,7 @@ import { buildReplySubject } from "@/lib/subject-prefix";
 import { loadEnglishMessages } from "@/i18n/english-catalog";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { clientForLogin, loginClientOf } from "@/lib/login-client";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { formatDateTime } from "@/lib/date-format";
 import { getMailboxPath } from "@/lib/mailbox-tree";
@@ -76,7 +77,7 @@ interface OutgoingMailOptions {
   composerMode: ComposerMode;
   setShowComposer: (show: boolean) => void;
   setPendingDraft: (draft: ComposerDraftData | null) => void;
-  openFreshComposer: (mode: ComposerMode, start?: { draft?: ComposerDraftData; draftText?: string }) => void;
+  openFreshComposer: (mode: ComposerMode, start?: { draft?: ComposerDraftData; draftText?: string; answers?: AnsweredMessage }) => void;
   /** The message the open composer answers, and where it is (see usePinnedPerSession in the mail page). */
   answeredEmailId: string | undefined;
   answeredEmailSource: EmailWriteSource | undefined;
@@ -84,7 +85,7 @@ interface OutgoingMailOptions {
   /** "File in folder"'s folders for the open composer. */
   composerFileTargets: Mailbox[] | undefined;
   confirmDialog: ReturnType<typeof useConfirmDialog>["confirm"];
-  handleEditDraft: (email?: Email, source?: { accountId?: string; localAccountId?: string }) => Promise<void>;
+  handleEditDraft: (email?: Email, source?: { accountId?: string; localAccountId?: string }, options?: { answers?: ReplyAnswer }) => Promise<void>;
   handleReply: (draftText?: string) => Promise<void>;
   applyMailDeepLinkRef: MutableRefObject<(link: MailDeepLink, opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean }) => Promise<void>>;
   openEmail: (email: Email) => Promise<unknown>;
@@ -248,14 +249,14 @@ export function useOutgoingMail({
   ): Promise<boolean> => {
     const origin = held?.origin;
     if (!origin || !restored) return false;
-    const openNow = emailStore.getState().selectedEmail;
-    const reopen = async (emailId: string, source: EmailWriteSource | undefined): Promise<boolean> => {
-      const login = source?.clientAccountId;
-      const isAnswered = login
-        ? sourceRowMatcher(emailStore.getState(), emailId, login, source.accountId ?? loginClient(login)?.getAccountId())
-        : (e: Email) => e.id === emailId;
-      if (openNow && isAnswered(openNow)) return true;
-      const listed = emailStore.getState().emails.find(isAnswered);
+    // The message it answers, looked up by its id and where it is.
+    const reopen = async ({ emailId, source }: AnsweredMessage): Promise<boolean> => {
+      const store = emailStore.getState();
+      const login = source?.clientAccountId ?? undoLogin;
+      if (!login) return false;
+      const isAnswered = sourceRowMatcher(store, emailId, login, source?.accountId ?? loginClientOf(login)?.getAccountId());
+      if (store.selectedEmail && isAnswered(store.selectedEmail)) return true;
+      const listed = store.emails.find(isAnswered);
       if (!listed) return false;
       return (await openEmail(listed)) === 'opened';
     };
@@ -266,7 +267,7 @@ export function useOutgoingMail({
       const outcome = await keepUnsentQuickReply({
         key: origin.key ?? '', text: origin.text, reason: null,
         save: async () => restored.id,
-        openDraft: () => void handleEditDraft(restored, { accountId: pending.submissionAccountId, localAccountId: undoLogin }).catch(reportDraftOpenFailure),
+        openDraft: () => void handleEditDraft(restored, { accountId: pending.submissionAccountId, localAccountId: undoLogin }, { answers: origin.answers }).catch(reportDraftOpenFailure),
         labels: {
           savedToDrafts: t('email_viewer.quick_reply_saved_to_drafts'), copyInDrafts: t('email_viewer.quick_reply_copy_in_drafts'), open: t('compose_dock.open_draft'),
           copy: t('email_viewer.copy'), copied: t('notifications.copied_to_clipboard'), copyFailed: t('notifications.copy_failed'),
@@ -291,8 +292,9 @@ export function useOutgoingMail({
     };
     // A reply docks under its message again; with that message gone from
     // view it opens in the pane, still as a reply.
-    if (origin.sourceEmailId && state.mode !== 'compose' && !(await reopen(origin.sourceEmailId, origin.source))) selectEmail(null);
-    openFreshComposer(state.mode, { draft: state });
+    const answers = state.mode === 'compose' ? undefined : origin.answers;
+    if (answers && !(await reopen(answers))) selectEmail(null);
+    openFreshComposer(state.mode, { draft: state, answers });
     return true;
   };
 
@@ -501,7 +503,7 @@ export function useOutgoingMail({
       const effectiveMode = pendingDraft?.mode ?? composerMode;
       const originalEmailId = answeredEmailId;
 
-      const answers = replyAnswer(originalEmailId, effectiveMode, answeredEmailSource);
+      const answers = replyAnswer(originalEmailId, effectiveMode, answeredEmailSource) ?? data.answers;
       const result = await sendComposerMessage(sendEmail, sendClient, { ...data, answers });
       submitted = true;
       announceSent(result, data, sendClient);
@@ -605,9 +607,13 @@ export function useOutgoingMail({
       });
       await settleReply(sendClient, result, async () => {
         if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource, result);
-        else if (!originalEmailId && data.inReplyTo?.length) await markAnsweredByInReplyTo(sendClient, result, data.inReplyTo, data.localAccountId);
+        // A reply draft opened again: whatever message is open beside it.
+        else if (data.inReplyTo?.length) await markAnsweredByDraft(client, sendClient, result, data);
         await fileWithOriginal();
-      }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId, source: answeredSource } : undefined, answers);
+      }, archivePlan, composerState ? {
+        kind: 'composer', state: composerState,
+        answers: originalEmailId ? { emailId: originalEmailId, source: answeredSource, email: composerSourceEmail?.id === originalEmailId ? composerSourceEmail : undefined } : undefined,
+      } : undefined, answers);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
         const replied = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
         echoSentReply(replied, {
@@ -908,7 +914,7 @@ export function useOutgoingMail({
       accountId: originalSource.accountId,
     });
     await settleReply(client, result, () => markOriginal(client, originalEmailId, '$answered', originalSource, result), archivePlan,
-      { kind: 'quick-reply', emailId: originalEmailId, text: body, ...(extra?.quickReplyKey ? { key: extra.quickReplyKey } : {}) }, quickAnswer);
+      { kind: 'quick-reply', emailId: originalEmailId, text: body, answers: quickAnswer, ...(extra?.quickReplyKey ? { key: extra.quickReplyKey } : {}) }, quickAnswer);
     echoSentReply(selectedEmail, {
       emailId: result.emailId, to: recipients, subject: labelled.subject, text: finalBody,
       fromEmail: headerFromEmail, fromName: headerFromName,

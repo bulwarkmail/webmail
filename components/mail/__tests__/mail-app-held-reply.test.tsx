@@ -48,15 +48,15 @@ vi.mock('@/components/email/email-viewer', async () => {
 });
 type ComposerProps = {
   mode: string;
-  initialData?: { draftId?: string | null; body?: string; draftAccountId?: string; draftLocalAccountId?: string } | null;
+  initialData?: { draftId?: string | null; body?: string; draftAccountId?: string; draftLocalAccountId?: string; answers?: unknown } | null;
   onSend?: (data: Record<string, unknown>, state?: Record<string, unknown>) => Promise<unknown>;
 };
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: ({ mode, initialData, onSend }: ComposerProps) => (
     <div data-testid="composer" data-mode={mode} data-draft={initialData?.draftId ?? ''} data-place={`${initialData?.draftLocalAccountId}/${initialData?.draftAccountId}`} data-body={initialData?.body ?? ''}>
       <button type="button" onClick={() => void onSend?.(
-        { to: ['sam@example.org'], cc: [], bcc: [], subject: 'Re: Lunch tomorrow?', body: 'Works for me' },
-        { mode: 'reply', body: '<p>Works for me</p>', to: 'sam@example.org', cc: '', bcc: '', subject: 'Re: Lunch tomorrow?', draftId: 'd-1', attachments: [] },
+        { to: ['sam@example.org'], cc: [], bcc: [], subject: 'Re: Lunch tomorrow?', body: 'Works for me', ...(initialData?.answers ? { answers: initialData.answers, inReplyTo: ['m1@example.org'] } : {}) },
+        { mode: initialData?.answers ? 'compose' : 'reply', body: '<p>Works for me</p>', to: 'sam@example.org', cc: '', bcc: '', subject: 'Re: Lunch tomorrow?', draftId: 'd-1', attachments: [] },
       )}>composer send</button>
     </div>
   ),
@@ -317,6 +317,26 @@ describe('a quick reply in its Undo window', () => {
     expect([composer.dataset.draft, composer.dataset.place]).toEqual(['sent-1', 'login-a/group']);
   });
 
+  it.each([['another message', () => row('m7', 5)], ['no message', () => null]])('marks the message it answers when it is opened as a draft and sent beside %s', async (_what, beside) => {
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'quick send' }));
+    const undo = await waitFor(() => useToastStore.getState().toasts.find((t) => t.action)!.action!);
+    quickBox.key = 'm7-box';
+    await act(async () => { undo.onClick(); });
+    const open = await waitFor(() => useToastStore.getState().toasts.find((t) => t.title === 'email_viewer.quick_reply_saved_to_drafts')!.action!);
+    act(() => { useEmailStore.setState({ emails: [], selectedEmail: beside() } as never); });
+    client.getEmail = vi.fn(async (id: string) => ({ ...row(id, 40, { keywords: { $draft: true } }), bodyValues: {} }));
+    act(() => open.onClick());
+    await screen.findByTestId('composer');
+
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'composer send' })); });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000); });
+    expect(markEmailKeyword).toHaveBeenCalledExactlyOnceWith(client, 'm1', '$answered', expect.objectContaining({ clientAccountId: 'login-a' }));
+  });
+
   it('an undone reply goes on where it was sent from', async () => {
     sentIn = 'group';
     render(<MailApp />);
@@ -357,6 +377,30 @@ describe('a quick reply in its Undo window', () => {
     expect(back).toHaveAttribute('data-draft', 'sent-1');
     expect(back).toHaveAttribute('data-body', '<p>Works for me</p>');
     expect(back.closest('[data-reply-dock]')).not.toBeNull();
+  });
+
+  it('marks the message as answered after Undo and sending again, with another folder opened meanwhile', async () => {
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'reply' }));
+    await screen.findByTestId('composer');
+    // Another folder: the message answered is neither open nor listed.
+    act(() => { useEmailStore.setState({ selectedMailbox: 'drafts', emails: [], selectedEmail: null } as never); });
+    fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+    const undo = await waitFor(() => {
+      const toast = useToastStore.getState().toasts.find((t) => t.action);
+      expect(toast).toBeTruthy();
+      return toast!;
+    });
+    await act(async () => { undo.action!.onClick(); });
+    expect(await screen.findByTestId('composer')).toHaveAttribute('data-draft', 'sent-1');
+
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'composer send' })); });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(markEmailKeyword).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000); });
+    expect(markEmailKeyword).toHaveBeenCalledExactlyOnceWith(client, 'm1', '$answered', expect.objectContaining({ clientAccountId: 'login-a' }));
   });
 });
 

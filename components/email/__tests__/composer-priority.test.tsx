@@ -130,6 +130,14 @@ describe('composer message priority (#970)', () => {
     expect((await send(onSend)).priority).toBeUndefined();
   });
 
+  it('hands on which message a draft opened again answers, to the send and to another window', async () => {
+    const onSend = vi.fn();
+    const answers = { emailId: 'm1', keyword: '$answered' as const, login: 'acct-A' };
+    render(<EmailComposer initialData={{ ...DRAFT, inReplyTo: ['m1@example.org'], references: [], answers }} onSend={onSend} />);
+    expect(await send(onSend)).toMatchObject({ inReplyTo: ['m1@example.org'], answers });
+    expect(onSend.mock.calls[0][1]).toMatchObject({ mode: 'compose', answers });
+  });
+
   it('saves the draft with the picked priority', async () => {
     const createDraft = mockClient();
     const requestCloseRef = { current: null } as React.MutableRefObject<((afterClose?: () => void) => void) | null>;

@@ -17,6 +17,7 @@ import { type useTranslations } from "next-intl";
 import type { StoreGet } from "@/stores/email/types";
 import { emailStoreOf } from "@/stores/email/store-handle";
 import { noteListOfTab } from "@/stores/email/tab-lists";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 export interface MailListProps {
   activeAccountId: string | null;
@@ -41,7 +42,7 @@ export interface MailListProps {
   handleCompose: (onOpen?: (() => void) | undefined) => Promise<void>;
   handleDelete: (email: Email, conversation?: Email[]) => Promise<void>;
   handleEditAsNew: (email: Email) => Promise<void>;
-  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
+  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; answers?: ReplyAnswer; }) => Promise<void>;
   handleEmailPrefetch: (email: Email) => void;
   handleEmailSelect: (email: { id: string; } & Partial<Pick<Email, "sourceClientAccountId" | "sourceAccountId">>, opts?: { cursor?: boolean | undefined; } | undefined) => Promise<OpenEmailOutcome>;
   handleForward: (email?: Email | null) => Promise<void>;

@@ -1,11 +1,15 @@
 import { onAccountRemoved } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ComposerDraftData } from '@/components/email/email-composer';
-import type { SendEmailResult } from '@/lib/jmap/types';
+import type { Email, SendEmailResult } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { EmailWriteSource, PendingUndoSend } from '@/stores/email/types';
 import { isUndoWindow } from '@/lib/held-send';
+import type { ReplyAnswer } from './composer-send-options';
 import { forgetHeldAnswer, rememberHeldAnswer, type HeldAnswer } from './held-answers';
+
+/** The message a composer answers and where it is; `email` is that message as it was open. */
+export type AnsweredMessage = { emailId: string; source?: EmailWriteSource; email?: Email };
 
 /** What waits with a send in its Undo window (mail-p2-8). */
 export type HeldSendExtras = {
@@ -17,9 +21,8 @@ export type HeldSendExtras = {
   announce?: (submissionId: string, scheduledFor?: string) => void;
   origin?:
     // `key`: the open message's key in its quick reply box (messageKeyOf), for Undo to find that box.
-    | { kind: 'quick-reply'; emailId: string; text: string; key?: string }
-    // `source`: the login and account the answered message is in.
-    | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string; source?: EmailWriteSource };
+    | { kind: 'quick-reply'; emailId: string; text: string; key?: string; answers?: ReplyAnswer }
+    | { kind: 'composer'; state: ComposerDraftData; answers?: AnsweredMessage };
 };
 
 // A tab can close and the client can reconnect before the mail page

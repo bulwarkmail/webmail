@@ -11,7 +11,7 @@ import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
-import { markAnsweredByInReplyTo, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { markAnsweredByDraft, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { announceSent } from "@/lib/plugin-after-send";
@@ -189,7 +189,7 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
       // used to send without priority, read receipt, DSN, REQUIRETLS, plugin
       // headers and the classification label.
       const mode = data.initialData?.mode ?? data.mode;
-      const answers = replyAnswer(data.sourceEmailId ?? undefined, mode, data.sourceEmailSource ?? undefined);
+      const answers = replyAnswer(data.sourceEmailId ?? undefined, mode, data.sourceEmailSource ?? undefined) ?? sendData.answers;
       const result = await sendComposerMessage(sendEmail, sendClient, { ...sendData, answers });
       submitted = true;
       if (result.filingError) {
@@ -225,11 +225,11 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
             if (!row || (row.keywords as Record<string, boolean> | undefined)?.$draft) return null;
             return { ...archive, threadId: typeof row.threadId === 'string' ? row.threadId : undefined };
           }), undefined, answers);
-      } else if (!original && sendData.inReplyTo?.length) {
+      } else if (sendData.inReplyTo?.length) {
         await settleReply(
           sendClient,
           result,
-          () => markAnsweredByInReplyTo(sendClient, result, sendData.inReplyTo, sendData.localAccountId),
+          () => markAnsweredByDraft(client, sendClient, result, sendData),
           null,
         );
       }
