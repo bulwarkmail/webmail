@@ -188,8 +188,17 @@ it('doesn\'t let a late local answer overwrite the server\'s From list', async (
   expect(useAuthStore.getState().identities.map((identity) => identity.email)).toEqual([ACCOUNT.username]);
 });
 
+it('stays on the local copy while a proxy answers for the server', async () => {
+  sessionAnswer = () => new Response('404 page not found', { status: 404 });
+  await useAuthStore.getState().checkAuth();
+  await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ACCOUNT.id)).toMatchObject({ errorMessage: 'Server unreachable' }));
+  await vi.waitFor(() => expect(current()?.isOfflineOnly()).toBe(true));
+  expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  expect(useAccountStore.getState().getAccountById(ACCOUNT.id)?.awaitingSignIn).toBeFalsy();
+});
+
 it('leaves the login path to a refused account, and keeps its data', async () => {
-  sessionAnswer = () => new Response('{}', { status: 401 });
+  sessionAnswer = () => new Response('{"error":"No session"}', { status: 401 });
   await useAuthStore.getState().checkAuth();
   await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ACCOUNT.id)).toMatchObject({ awaitingSignIn: true, isConnected: false }));
   await vi.waitFor(() => expect(useAuthStore.getState().isAuthenticated).toBe(false));

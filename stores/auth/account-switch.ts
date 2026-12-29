@@ -8,7 +8,7 @@ import { snapshotAccount, restoreAccount, clearAllStores } from '@/lib/account-s
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
+import { TransientAuthError, endsSession, isTransientAuthError, forcedSignOutOf } from './login-errors';
 import { keepsUntickedSignIn, clearSlotCredentials, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, clients } from './connected-clients';
 import { ACCOUNT_REFUSED, noteRefusedLogin } from './client-events';
@@ -97,10 +97,8 @@ async function restoreSwitchTarget(set: AuthSet, get: AuthGet, targetAccount: Ac
       if (read.credential) {
         result.client = await connectSlotClient(set, get, targetAccount, read.credential);
       } else {
+        if (!(await endsSession(read.answer))) throw new TransientAuthError(slotRestoreFailure(targetAccount), read.answer.status);
         if (read.answer.status === 401) result.forced = await forcedSignOutOf(read.answer);
-        if (read.answer.status >= 500 || read.answer.status === 429) {
-          throw new TransientAuthError(slotRestoreFailure(targetAccount), read.answer.status);
-        }
       }
     }
   } catch (err) {

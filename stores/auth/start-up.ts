@@ -13,7 +13,7 @@ import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { wipeWorkWaiting } from '@/lib/devices/wipe-state';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
+import { TransientAuthError, endsSession, isTransientAuthError, forcedSignOutOf } from './login-errors';
 import { keepsUntickedSignIn, slotCookieGone, clearReleasedSlots, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, holdClient, clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
@@ -161,7 +161,7 @@ async function restoreLogin(set: AuthSet, get: AuthGet, account: AccountEntry, t
       // 500/502 answers; one that reaches the cap evicts the
       // account like a rejection (#972).
       const givesUp = account.authMode === 'oauth' && status >= 500 && recordPermanentRefreshFailure(status, account.id);
-      if (status === 429 || (status >= 500 && !givesUp)) throw new TransientAuthError(slotRestoreFailure(account), status);
+      if (!givesUp && !(await endsSession(read.answer))) throw new TransientAuthError(slotRestoreFailure(account), status);
       if (givesUp) notifySignInAgain();
       const reason = account.authMode === 'oauth' ? 'Token refresh failed' : 'Session cookie missing';
       throw Object.assign(new Error(`${reason}: ${status}`), { forced: await forcedSignOutOf(read.answer) });

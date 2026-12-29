@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../client';
-import { AccountUnavailableError } from '../core/errors';
+import { AccountUnavailableError, LoginTurnedAwayError } from '../core/errors';
 import { SERVER, echo, json, problem, session } from './helpers/login-server';
 
 // Stalwart answers every request of an account deleted while signed in with a
@@ -60,6 +60,19 @@ describe('a login the server refuses as a whole', () => {
     await expect(client.ping()).rejects.toBeInstanceOf(AccountUnavailableError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     client.disconnect();
+  });
+});
+
+describe('a connect that ends in a 403', () => {
+  it.each([
+    ['of the mail server itself', refused, true],
+    ['of a proxy, as a page', () => new Response('<html>Forbidden</html>', { status: 403, headers: { 'Content-Type': 'text/html' } }), false],
+    ['of a gateway, as JSON', () => json({ status: 403, error: 'Forbidden', message: 'denied by policy' }, 403), false],
+  ])('says whose it is: %s', async (_label, answer, own) => {
+    answers = { session: answer, api: echo };
+    const error = await new JMAPClient(SERVER, 'alice', 'secret').connect().then(() => null, (e: unknown) => e);
+    expect((error as Error).message).toBe('Failed to get session: 403');
+    expect(error instanceof LoginTurnedAwayError).toBe(own);
   });
 });
 
