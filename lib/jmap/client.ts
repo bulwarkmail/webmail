@@ -337,8 +337,8 @@ export class JMAPClient extends JmapCore {
    * runs as a document (toInertBlob); image/svg+xml and text/html come back
    * as application/octet-stream.
    */
-  async fetchBlobAsObjectUrl(blobId: string, name?: string, type?: string, accountId?: string): Promise<string> {
-    const blob = await this.fetchBlob(blobId, name, type, accountId);
+  async fetchBlobAsObjectUrl(blobId: string, name?: string, type?: string, accountId?: string, options?: BlobFetchOptions): Promise<string> {
+    const blob = await this.fetchBlob(blobId, name, type, accountId, options);
     return URL.createObjectURL(toInertBlob(blob));
   }
 
