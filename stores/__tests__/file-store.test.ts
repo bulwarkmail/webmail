@@ -1335,20 +1335,48 @@ describe('the trash', () => {
       expect(useFileStore.getState().trashCount).toBe(0);
     });
 
-    // Stalwart 1.4 refuses a folder as long as anything in it has a role.
+    // Stalwart 1.4 refuses a folder as long as anything in it has a role, and deletes the others of the same request.
+    const keeping = (server: Awaited<ReturnType<typeof open>>, role: string) => {
+      const destroy = server.destroyFileNodes.bind(server);
+      server.destroyFileNodes = vi.fn(async (ids: string[]) => {
+        const refused = ids.filter(id => subtreeIds(server._nodes(), [id]).has(role));
+        const result = await destroy(ids.filter(id => !refused.includes(id)));
+        if (refused.length > 0) throw jmapError('A Directory with a role cannot be destroyed, renamed, moved or replaced.', { type: 'forbidden' });
+        return result;
+      });
+    };
+    const emptied = () => useFileStore.getState().emptyTrash().then(() => null, (error: unknown) => error);
+
     it('empties the trash around a folder the server keeps, and names it', async () => {
       const server = await open([file('a', 'a.txt', null), file('b', 'b.txt', null), dir('r', 'Rolle', null), dir('plain', 'Plain', null)]);
       await useFileStore.getState().trashResources(['a.txt', 'Rolle']);
       await useFileStore.getState().trashResources(['b.txt', 'Plain']);
-      const destroy = server.destroyFileNodes.bind(server);
-      server.destroyFileNodes = vi.fn(async (ids: string[]) => {
-        if (subtreeIds(server._nodes(), ids).has('r')) throw jmapError('A Directory with a role cannot be destroyed, renamed, moved or replaced.', { type: 'forbidden' });
-        return destroy(ids);
-      });
-      const failure = await useFileStore.getState().emptyTrash().then(() => null, (error: unknown) => error);
-      expect(failedItem(failure)).toBe('Rolle');
+      keeping(server, 'r');
+      expect(failedItem(await emptied())).toBe('Rolle');
       expect(server._nodes().filter(n => ['a', 'b', 'r', 'plain'].includes(n.id)).map(n => n.id)).toEqual(['r']);
       expect(useFileStore.getState().trashCount).toBe(1);
+    });
+
+    it('is content when only the trash folder itself stays', async () => {
+      const server = await open([file('a', 'a.txt', null)]);
+      await useFileStore.getState().trashResources(['a.txt']);
+      keeping(server, server._nodes().find(n => n.name === '.Trash')!.id);
+      expect(await emptied()).toBeNull();
+      expect(server._nodes().map(n => n.name)).toEqual(['.Trash']);
+    });
+
+    it('leaves an item that was restored elsewhere while the trash was being emptied', async () => {
+      const server = await open([file('a', 'a.txt', null), dir('r', 'Rolle', null)]);
+      await useFileStore.getState().trashResources(['a.txt', 'Rolle']);
+      keeping(server, 'r');
+      const destroy = server.destroyFileNodes;
+      server.destroyFileNodes = vi.fn(async (ids: string[]) => {
+        server.destroyFileNodes = destroy;
+        await server.updateFileNode('a', { parentId: null });
+        return destroy(ids);
+      });
+      expect(failedItem(await emptied())).toBe('Rolle');
+      expect(server._nodes().find(n => n.id === 'a')).toMatchObject({ parentId: null });
     });
 
     it('trashes a folder from the tree and steps out of it', async () => {

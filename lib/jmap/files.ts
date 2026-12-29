@@ -473,8 +473,10 @@ export class FileSteps {
 
     return { updated, notUpdated };
   }
+  /** Deletes all of `ids` it can, then throws the first refusal if there was one. */
   async destroyFileNodes(ids: string[]): Promise<{ destroyed: string[]; notDestroyed: string[] }> {
     const destroyed: string[] = [];
+    let refusal: Error | null = null;
 
     for (const [accountId, nodes] of this.#groupFileNodeIds(ids.map(id => [id, null] as [string, null]))) {
       for (const batch of batched(nodes, this.c.api.getMaxObjectsInSet())) {
@@ -493,13 +495,14 @@ export class FileSteps {
 
         if (notDestroyedIds.length > 0) {
           const firstError = notDestroyedMap[notDestroyedIds[0]];
-          throw jmapError(firstError?.description || `Failed to delete ${notDestroyedIds.length} file(s)`, firstError);
+          refusal ??= jmapError(firstError?.description || `Failed to delete ${notDestroyedIds.length} file(s)`, firstError);
         }
 
         destroyed.push(...((result.destroyed || []) as string[]).map(rawId => byRawId.get(rawId) ?? rawId));
       }
     }
 
+    if (refusal) throw refusal;
     return { destroyed, notDestroyed: [] };
   }
   /**
