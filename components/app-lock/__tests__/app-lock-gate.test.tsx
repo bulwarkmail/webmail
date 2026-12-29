@@ -84,6 +84,7 @@ vi.mock("../lock-screen", () => ({
 }));
 
 import { AppLockGate } from "../app-lock-gate";
+import { APP_LOCK_KEY, APP_LOCK_SIGNAL_EVENT } from "@/lib/app-lock/state";
 
 /** Well over the size at which React moves a Suspense boundary out of the shell. */
 const ROWS = Array.from({ length: 600 }, (_, i) => `row ${i} of a page skeleton, as long as a real one`);
@@ -417,8 +418,11 @@ describe("a first load where the lock's code fails", () => {
   const NO_VAULT = "__bulwarkNoAppLockVault";
   const page = window as unknown as Record<string, unknown>;
   const failed = () => document.querySelector('[data-testid="app-lock-load-failed"] button');
+  const later = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
   afterEach(() => {
     delete page[NO_VAULT];
+    delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+    localStorage.clear();
     vi.doMock("@/lib/app-lock/controller", controllerStub);
   });
   /** The server's markup, hydrated by a gate that has loaded nothing yet. */
@@ -433,17 +437,68 @@ describe("a first load where the lock's code fails", () => {
     await vi.waitFor(() => act(async () => expect(failed()?.textContent).toBe("reload")));
   }
 
-  it.each([
-    ["can't be loaded", () => vi.doMock("@/lib/app-lock/controller", () => { throw new Error("Failed to fetch dynamically imported module"); })],
-    ["throws at its start", () => { lock.onBoot = () => { throw new Error("start"); }; }],
-  ])("%s: offers a reload, and the app starts all the same once it's known there is no lock", async (_how, fail) => {
+  /** `works`: the code can be loaded again. */
+  const failures: [string, (works?: boolean) => void][] = [
+    ["can't be loaded", (works) => vi.doMock("@/lib/app-lock/controller", works ? controllerStub : () => { throw new Error("Failed to fetch dynamically imported module"); })],
+    ["throws at its start", (works) => { lock.onBoot = works ? null : () => { throw new Error("start"); }; }],
+  ];
+
+  it.each(failures)("%s: offers a reload, and the app starts all the same once it's known there is no lock", async (_how, fail) => {
     fail();
     await openFresh();
     expect(effects).toBe(0);
     page[NO_VAULT] = true;
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    await later(400);
     expect(effects).toBe(1);
     expect(failed()).toBeNull();
+  });
+
+  const ways: [string, () => void][] = [
+    ["a signal", () => window.dispatchEvent(new CustomEvent(APP_LOCK_SIGNAL_EVENT, { detail: { type: "enabled" } }))],
+    ["the storage event", () => window.dispatchEvent(new StorageEvent("storage", { key: APP_LOCK_KEY }))],
+  ];
+  const shown = () => { const app = document.querySelector('[data-testid="app"]'); return !!app && !app.closest('[style*="display: none"]'); };
+
+  it.each(failures.flatMap(([how, fail]) => ways.map(([way, tell]) => [how, way, fail, tell] as const)))("%s: a lock turned on after that hides the mail, heard by %s", async (_how, _way, fail, tell) => {
+    fail();
+    await openFresh();
+    page[NO_VAULT] = true;
+    await later(400);
+    expect(shown()).toBe(true);
+    // It fails again: covered, with a reload.
+    fail();
+    localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ on: true, locked: true }));
+    await act(async () => tell());
+    await later(400);
+    expect(failed()?.textContent).toBe("reload");
+    expect(shown()).toBe(false);
+  });
+
+  it.each(failures.flatMap(([how, fail]) => ways.map(([way, tell]) => [how, way, fail, tell] as const)))("%s, but loads the second time: a lock turned on after that shows its screen, heard by %s", async (_how, _way, fail, tell) => {
+    fail();
+    await openFresh();
+    page[NO_VAULT] = true;
+    await later(400);
+    fail(true);
+    lock.phase = "locked";
+    lock.takeHold();
+    localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ on: true, locked: true }));
+    await act(async () => tell());
+    await later(400);
+    expect(lockScreen()?.textContent).toBe("locked");
+    expect(failed()).toBeNull();
+    expect(shown()).toBe(false);
+  });
+
+  it("tells the service worker that there is no lock once that is known", async () => {
+    const told: string[] = [];
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: Object.assign(new EventTarget(), { controller: { postMessage: (message: { state: string }) => told.push(message.state) } }) });
+    failures[0][1]();
+    await openFresh();
+    expect(told).toEqual([]);
+    page[NO_VAULT] = true;
+    await later(400);
+    expect(told).toEqual(["off"]);
   });
 });
 

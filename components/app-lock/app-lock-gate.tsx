@@ -41,7 +41,8 @@ function tellWaiting(): void {
 
 /**
  * After a failed load. The head script's look for a vault may still be on its way, and nothing
- * tells when it is in: with no lock to load, the app goes on without its code.
+ * tells when it is in: with no lock to load, the app goes on without its code, as on any start
+ * without one. So a lock turned on later loads it anew, and hides the mail if that fails too.
  */
 function noLockAfterAll(): Promise<void> {
   return new Promise((resolve) => {
@@ -50,8 +51,12 @@ function noLockAfterAll(): Promise<void> {
         setTimeout(look, 250);
         return;
       }
+      loadingController = null;
+      heldUntilLoaded = null;
+      controllerFailed = false;
       resolve();
       tellWaiting();
+      tellServiceWorkerNoLock();
     };
     look();
   });
