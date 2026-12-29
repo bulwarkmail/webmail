@@ -20,7 +20,7 @@ import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/delete
 import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
-import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -230,9 +230,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         //    under the owner key.
         // Distinguish by whether a directly-logged-in client exists for the id.
         const hasOwnLogin = !!useAuthStore.getState().getClientForAccount(accountId);
-        const mailboxes = hasOwnLogin
+        // Another account's folders under the ids the login lists them by.
+        const mailboxes = (hasOwnLogin
           ? await client.getMailboxes()
-          : await client.getMailboxes(accountId);
+          : await client.getMailboxes(accountId)).map(m => m.isShared ? namespacedFolder(m) : m);
         // Signed out meanwhile: the list is that session's, not the next one's.
         // The login reading it is the account's own, or the one named for it.
         const login = hasOwnLogin ? accountId : clientAccountId;
@@ -926,12 +927,14 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     emptyMailbox: async (client, mailboxId, confirmedChildren, confirmedCount): Promise<boolean> => {
       const epoch = currentStoreEpoch();
+      const asked = get().viewingAccountId;
       const emptied = mailboxesInView(get()).find(mb => mb.id === mailboxId);
       if (emailHooks.onBeforeMailboxEmpty.size > 0
         && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId, role: emptied?.role ?? null }))) {
         return false;
       }
-      if (currentStoreEpoch() !== epoch) return false;
+      // The sidebar is elsewhere by now.
+      if (currentStoreEpoch() !== epoch || get().viewingAccountId !== asked) return false;
       try {
         set({ isLoading: true, error: null });
         const mailboxes = mailboxesInView(get());

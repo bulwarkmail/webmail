@@ -2,6 +2,7 @@ import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { emailInMailbox } from "@/lib/move-targets";
 import { useAuthStore } from "@/stores/auth-store";
+import { originSource } from "@/stores/email/routing";
 import { useSettingsStore } from "@/stores/settings-store";
 
 type MailboxLists = { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> };
@@ -159,6 +160,9 @@ export function readCounts<T extends CountedEmail>(
   };
 }
 
+/** The login whose folders count a message: its stamp's, or the one it was read through. */
+const countedLogin = (email: { sourceClientAccountId?: string }) => email.sourceClientAccountId ?? originSource(email)?.login;
+
 // Apply a per-mailbox counter adjustment to the mailbox list that actually holds
 // the email's folders, and return the matching `set()` partial.
 //
@@ -177,7 +181,7 @@ export function applyMailboxCounterUpdate(
   email: { sourceClientAccountId?: string },
   adjust: (mb: Mailbox) => Mailbox,
 ): { mailboxes?: Mailbox[]; accountMailboxes?: Record<string, Mailbox[]> } {
-  const srcClient = email.sourceClientAccountId;
+  const srcClient = countedLogin(email);
   const activeId = useAuthStore.getState().activeAccountId;
   if (srcClient && srcClient !== activeId) {
     const list = state.accountMailboxes[srcClient];
@@ -201,7 +205,8 @@ export function applyBatchMailboxCounterUpdate<T extends { sourceClientAccountId
   const ACTIVE = '__active__';
   const groups = new Map<string, T[]>();
   for (const e of emails) {
-    const k = e.sourceClientAccountId && e.sourceClientAccountId !== activeId ? e.sourceClientAccountId : ACTIVE;
+    const login = countedLogin(e);
+    const k = login && login !== activeId ? login : ACTIVE;
     const g = groups.get(k);
     if (g) g.push(e); else groups.set(k, [e]);
   }

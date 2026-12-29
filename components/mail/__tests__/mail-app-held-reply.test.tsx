@@ -48,12 +48,12 @@ vi.mock('@/components/email/email-viewer', async () => {
 });
 type ComposerProps = {
   mode: string;
-  initialData?: { draftId?: string | null; body?: string } | null;
+  initialData?: { draftId?: string | null; body?: string; draftAccountId?: string; draftLocalAccountId?: string } | null;
   onSend?: (data: Record<string, unknown>, state?: Record<string, unknown>) => Promise<unknown>;
 };
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: ({ mode, initialData, onSend }: ComposerProps) => (
-    <div data-testid="composer" data-mode={mode} data-draft={initialData?.draftId ?? ''} data-body={initialData?.body ?? ''}>
+    <div data-testid="composer" data-mode={mode} data-draft={initialData?.draftId ?? ''} data-place={`${initialData?.draftLocalAccountId}/${initialData?.draftAccountId}`} data-body={initialData?.body ?? ''}>
       <button type="button" onClick={() => void onSend?.(
         { to: ['sam@example.org'], cc: [], bcc: [], subject: 'Re: Lunch tomorrow?', body: 'Works for me' },
         { mode: 'reply', body: '<p>Works for me</p>', to: 'sam@example.org', cc: '', bcc: '', subject: 'Re: Lunch tomorrow?', draftId: 'd-1', attachments: [] },
@@ -105,8 +105,13 @@ let sendEmail: ReturnType<typeof vi.fn>;
 let markEmailKeyword: ReturnType<typeof vi.fn>;
 let cancelUndoSend: ReturnType<typeof vi.fn>;
 let folders: Mailbox[];
+/** The account a send is submitted in, when not the login's own. */
+let sentIn: string | undefined;
+/** Another folder is opened, with messages of the same ids. */
+const openOtherLogin = () => act(() => { useEmailStore.setState({ viewingAccountId: 'login-b', accountMailboxes: { 'login-b': folders }, emails: [] } as never); });
 
 beforeEach(() => {
+  sentIn = undefined;
   stubAppStart();
   useToastStore.setState({ toasts: [] });
   Object.assign(quickBox, { key: 'm1-box', text: '', open: true, pictures: new AbortController() });
@@ -141,12 +146,12 @@ beforeEach(() => {
       pendingUndoSend: {
         submissionId: 'sub-1', emailId: 'sent-1', identityId: 'i', sendAt, isSmime: false,
         countsBefore: { sent: 51, scheduled: 0 },
-        localAccountId: options?.localAccountId,
+        localAccountId: options?.localAccountId, submissionAccountId: sentIn,
       },
     } as never);
     // The server files it in Sent and lists its submission at once.
     useEmailStore.setState({ scheduledTotal: 1, mailboxes: folders.map((m) => m.role === 'sent' ? { ...m, totalEmails: 52 } : m) } as never);
-    return { scheduled: true, emailId: 'sent-1', emailSubmissionId: 'sub-1', sendAt };
+    return { scheduled: true, emailId: 'sent-1', emailSubmissionId: 'sub-1', submissionAccountId: sentIn, sendAt };
   });
   markEmailKeyword = vi.fn().mockResolvedValue(undefined);
   cancelUndoSend = vi.fn(async () => {
@@ -278,6 +283,7 @@ describe('a quick reply in its Undo window', () => {
   });
 
   it('Undo after the reader moved on: the reply stays a draft, the notice says so and opens it', async () => {
+    sentIn = 'group';
     render(<MailApp />);
     const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
     await waitFor(() => expect(reader).toHaveTextContent('m0,m1'));
@@ -301,6 +307,32 @@ describe('a quick reply in its Undo window', () => {
     expect(notice.action?.label).toBe('compose_dock.open_draft');
     expect(quickBox.text).toBe('');
     expect(client.deleteEmail).not.toHaveBeenCalled();
+
+    openOtherLogin();
+    const readDraft = vi.fn(async (id: string, _account?: string) => ({ ...row(id, 40), bodyValues: {} }));
+    client.getEmail = readDraft;
+    act(() => notice.action!.onClick());
+    const composer = await screen.findByTestId('composer');
+    expect(readDraft.mock.calls.map(([id, account]) => [id, account])).toEqual([['sent-1', 'group']]);
+    expect([composer.dataset.draft, composer.dataset.place]).toEqual(['sent-1', 'login-a/group']);
+  });
+
+  it('an undone reply goes on where it was sent from', async () => {
+    sentIn = 'group';
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'reply' }));
+    await screen.findByTestId('composer');
+    fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+    const undo = await waitFor(() => {
+      const toast = useToastStore.getState().toasts.find((t) => t.action);
+      expect(toast).toBeTruthy();
+      return toast!;
+    });
+    openOtherLogin();
+    await act(async () => { undo.action!.onClick(); });
+    const back = await screen.findByTestId('composer');
+    expect([back.dataset.draft, back.dataset.place]).toEqual(['sent-1', 'login-a/group']);
   });
 
   it('brings an undone reply back into the dock, as it was', async () => {

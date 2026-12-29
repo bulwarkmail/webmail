@@ -19,7 +19,7 @@ vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: ({ initialData }: { initialData?: Record<string, unknown> | null }) => (
-    <div data-testid="stub-composer" data-draft={String(initialData?.draftId ?? '')}>stub composer</div>
+    <div data-testid="stub-composer" data-draft={String(initialData?.draftId ?? '')} data-place={`${initialData?.draftLocalAccountId}/${initialData?.draftAccountId}`}>stub composer</div>
   ),
 }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
@@ -132,5 +132,19 @@ describe('Cancel send on a scheduled message (compose-p3-10)', () => {
     expect(shown.action?.label).toBe('offlineDrafts.open');
     act(() => shown.action!.onClick());
     await waitFor(() => expect(screen.getByTestId('stub-composer').getAttribute('data-draft')).toBe('d1'));
+  });
+
+  it('Open goes on where it was scheduled, whatever folder is open by then', async () => {
+    useEmailStore.setState({
+      cancelScheduledEmailForEdit: cancelForEdit as never, isScheduledView: true, selectedEmail: { ...(MESSAGE as object), scheduledAccountId: 'group' },
+    } as never);
+    server.drafts = [DRAFT];
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub cancel send'));
+    await waitFor(() => expect(useToastStore.getState().toasts.length).toBeGreaterThan(0));
+    act(() => { useEmailStore.setState({ isScheduledView: false, viewingAccountId: 'login-b', accountMailboxes: { 'login-b': [inbox] } } as never); });
+    act(() => useToastStore.getState().toasts.at(-1)!.action!.onClick());
+    const composer = await screen.findByTestId('stub-composer');
+    expect([composer.dataset.draft, composer.dataset.place]).toEqual(['d1', 'login-a/group']);
   });
 });

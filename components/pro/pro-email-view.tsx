@@ -10,7 +10,7 @@ import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
+import { readSource, resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
@@ -965,6 +965,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const handleEditDraft = useCallback(() => {
     if (!email) return;
 
+    // A host that names no login reads through the main list, but the message says where from.
+    const draftPlace = readSource(email, localAccountId);
     const { body, bodyText, plainTextMode } = getDraftComposerBody(email);
 
     // Preserve the identity the draft was composed with — match name + address
@@ -1001,8 +1003,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         // A draft in a shared or group folder is removed there when the
         // composer replaces, sends or discards it, through the login this
         // view names (see ComposerDraftData).
-        draftAccountId: shown?.accountId,
-        draftLocalAccountId: localAccountId,
+        draftAccountId: draftPlace ? draftPlace.accountId : shown?.accountId,
+        draftLocalAccountId: draftPlace?.localAccountId ?? localAccountId,
         composerLogin: localAccountId,
         // The draft's already-uploaded parts - the classic path carries them
         // since #849; without this the Pro draft tab still opened the

@@ -1909,7 +1909,7 @@ describe('spam from viewer', () => {
       await useEmailStore.getState().markAsSpam(client, 'e1');
 
       expect(client.markAsSpam).toHaveBeenCalledWith('e1', undefined, false);
-      expect(useEmailStore.getState().spamUndoCache.get('e1')).toMatchObject({
+      expect(useEmailStore.getState().spamUndoCache.get('account-a:e1')).toMatchObject({
         emailId: 'e1',
         originalMailboxId: 'inbox',
       });
@@ -2033,7 +2033,7 @@ describe('batch spam', () => {
       await useEmailStore.getState().markAsSpam(client, 'e1');
 
       expect(client.markAsSpam).toHaveBeenCalledWith('e1', undefined, false);
-      expect(useEmailStore.getState().spamUndoCache.has('e1')).toBe(false);
+      expect(useEmailStore.getState().spamUndoCache.size).toBe(0);
     });
   });
 });

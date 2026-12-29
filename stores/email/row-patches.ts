@@ -1,5 +1,7 @@
 import type { Email } from "@/lib/jmap/types";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { mayShareOrigin } from "@/lib/jmap/core/origin";
+import { actionKeyFor, originOf, splitActionKey } from "@/lib/mail-origin";
 import type { EmailStore } from "@/stores/email/types";
 
 type ListState = { emails: Email[]; selectedEmail: Email | null };
@@ -27,10 +29,30 @@ export function dropFromSelection(
  * Matches the list row a single-email action is about. Email ids repeat across
  * accounts, so in a merged view (unified inbox, tags) the bare id also matches
  * the other account's namesake: deleting one row moved or hid the other as
- * well (#857). With the row's `emailKeyFor` key only that row matches.
+ * well (#857). With the row's `emailKeyFor` key only that row matches, with its
+ * `actionKeyFor` key no message read from elsewhere either.
  */
 export function singleEmailMatcher(emailId: string, emailKey?: string): (email: Email) => boolean {
-  return emailKey ? (email) => emailKeyFor(email) === emailKey : (email) => email.id === emailId;
+  if (!emailKey) return (email) => email.id === emailId;
+  const { rowKey, origin } = splitActionKey(emailKey);
+  return (email) => emailKeyFor(email) === rowKey && (!origin || originOf(email) === origin);
+}
+
+/** Matches the rows that are `message`, whatever is listed by then. */
+export const messageMatcher = (message: Email): (email: Email) => boolean => singleEmailMatcher(message.id, actionKeyFor(message));
+
+/** Matches the rows that are one of `messages`, as messageMatcher. */
+export function messagesMatcher(messages: Email[]): (email: Email) => boolean {
+  const matchers = new Map(messages.map((email) => [emailKeyFor(email), messageMatcher(email)]));
+  return (email) => !!matchers.get(emailKeyFor(email))?.(email);
+}
+
+/**
+ * The message `isTarget` matches: its listed row, else the open message. One
+ * opened by a link is not listed when it is further down than the pages loaded.
+ */
+export function listedOrOpen({ emails, selectedEmail }: ListState, isTarget: (email: Email) => boolean): Email | undefined {
+  return emails.find(isTarget) ?? (selectedEmail && isTarget(selectedEmail) ? selectedEmail : undefined);
 }
 
 /**
@@ -43,9 +65,8 @@ export function nextSelectedAfterRemoval(state: ShownListState, isRemoved: (emai
   if (!selected || !isRemoved(selected)) return selected;
   if (state.oldRows === 'loading') return null;
 
-  const selectedKey = emailKeyFor(selected);
-  let idx = state.emails.findIndex(e => emailKeyFor(e) === selectedKey);
-  if (idx === -1) idx = state.emails.findIndex(e => e.id === selected.id);
+  let idx = state.emails.findIndex(messageMatcher(selected));
+  if (idx === -1) idx = state.emails.findIndex(e => e.id === selected.id && mayShareOrigin(selected, e));
   if (idx === -1) return null;
 
   for (let nextIndex = idx + 1; nextIndex < state.emails.length; nextIndex++) {

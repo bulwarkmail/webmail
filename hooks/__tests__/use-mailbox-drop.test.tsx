@@ -6,6 +6,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 
 const drag = vi.hoisted(() => ({
   isDragging: true,
@@ -126,7 +127,7 @@ describe('useMailboxDrop', () => {
   it('moves a drop onto the active login\'s own folder in place', async () => {
     await drop(mailbox({}), ['m1']);
 
-    expect(moveEmailsToMailbox).toHaveBeenCalledWith(client016, ['m1'], 'f');
+    expect(moveEmailsToMailbox).toHaveBeenCalledWith(client016, ['m1'], 'f', 'userb@v016', drag.draggedEmails, []);
     expect(crossAccountMoveEmails).not.toHaveBeenCalled();
   });
 
@@ -141,7 +142,7 @@ describe('useMailboxDrop', () => {
 
     await drop(mailbox({ accountId: 'k' }), ['m1'], 'userb@v10');
 
-    expect(moveEmailsToMailbox).toHaveBeenCalledWith(client016, ['m1'], 'f');
+    expect(moveEmailsToMailbox).toHaveBeenCalledWith(client016, ['m1'], 'f', 'userb@v10', drag.draggedEmails, []);
     expect(crossAccountMoveEmails).not.toHaveBeenCalled();
   });
 
@@ -161,5 +162,72 @@ describe('useMailboxDrop', () => {
     useSettingsStore.setState({ disableThreading: true });
     await dropCounting();
     expect(counts).toEqual([2, 4]);
+  });
+});
+
+// The folder on screen can change while the pointer is down: Back, or the folder goes away.
+describe('a drop once another folder is open', () => {
+  type Place = 'own' | 'team' | 'else';
+  const rights = mailbox({}).myRights;
+  const folderIn = (place: Place, id: string, role?: string) => mailbox({
+    id: place === 'team' ? `team:${id}` : id, originalId: id, name: role ?? id, role, accountId: place, isShared: place === 'team', myRights: rights,
+  });
+  const foldersOf = (place: Place) => [folderIn(place, 'a', 'inbox'), folderIn(place, 'p')];
+  const row = (id: string, place: Place) => {
+    const own = place === 'else' ? 'else' : 'own';
+    return markOrigin(email({ id, threadId: `t${id}`, subject: `${place} ${id}` }), mailOrigin(`https://${own}.example`, own, place));
+  };
+  const open = (place: Place) => {
+    if (place === 'else') useEmailStore.getState().selectAccountMailbox('other', 'a');
+    else if (useEmailStore.getState().viewingAccountId) useEmailStore.getState().selectAccountMailbox(null, folderIn(place, 'a').id);
+    else useEmailStore.getState().selectMailbox(folderIn(place, 'a').id);
+    useEmailStore.setState({ emails: ['m1', 'm2', 'm3'].map((id) => row(id, place)) });
+  };
+  let requests: unknown[][];
+  const clientOf = (login: string, own: Place) => {
+    const note = (method: string) => async (...args: unknown[]) => { requests.push([login, method, ...args]); return 'new'; };
+    return {
+      getAccountId: () => own, getServerUrl: () => `https://${own}.example`,
+      moveEmail: note('move'), batchMoveEmails: note('move'), copyEmailAcrossAccounts: note('copy'),
+    } as unknown as IJMAPClient;
+  };
+
+  beforeEach(() => {
+    requests = [];
+    const logins: Record<string, IJMAPClient> = { me: clientOf('me', 'own'), other: clientOf('other', 'else') };
+    useAuthStore.setState({
+      client: logins.me, activeAccountId: 'me', getClientForAccount: (id: string) => logins[id], getAllConnectedClients: () => new Map(Object.entries(logins)),
+    } as never);
+    useEmailStore.setState({
+      ...useEmailStore.getInitialState(), mailboxes: [...foldersOf('own'), ...foldersOf('team')], accountMailboxes: { other: foldersOf('else') },
+      fetchMailboxes: vi.fn(), fetchAccountMailboxes: vi.fn(), refreshCurrentMailbox: vi.fn(),
+    } as never, true);
+  });
+
+  it.each<[string, Place, string[], Place, Place, unknown[]]>([
+    ['one', 'team', ['m1'], 'own', 'team', ['me', 'move', ['m1'], 'p', 'team']],
+    ['several', 'team', ['m1', 'm2'], 'own', 'team', ['me', 'move', ['m1', 'm2'], 'p', 'team']],
+    ['one, the other way round', 'own', ['m1'], 'team', 'own', ['me', 'move', ['m1'], 'p', 'own']],
+    ['one, with a third folder open by then', 'own', ['m1'], 'else', 'own', ['me', 'move', ['m1'], 'p', 'own']],
+    ['one of the third folder', 'else', ['m1'], 'own', 'else', ['other', 'move', ['m1'], 'p', 'else']],
+    ['one into a folder beside the one open by then', 'team', ['m1'], 'own', 'own', ['me', 'copy', 'm1', 'team', 'own', 'p', undefined]],
+  ])('moves the messages dragged: %s', async (_name, from, ids, shown, into, request) => {
+    open(from);
+    drag.sourceMailboxId = folderIn(from, 'a').id;
+    drag.draggedEmails = useEmailStore.getState().emails.filter((e) => ids.includes(e.id));
+    open(shown);
+    useEmailStore.setState({ selectedEmail: useEmailStore.getState().emails[0], selectedEmailKeys: new Set(['m1']) });
+    const undo = vi.fn();
+    const { result } = renderHook(() => useMailboxDrop({
+      mailbox: folderIn(into, 'p'), accountId: into === 'else' ? 'other' : 'me', onSuccess: (_count, _name, restore) => undo(restore), onError: () => {},
+    }));
+    await act(async () => { result.current.dropHandlers.onDrop(dropEvent(ids)); });
+
+    expect(requests).toEqual([request]);
+    // What is on screen stays as it is.
+    const state = useEmailStore.getState();
+    expect([state.emails.map((e) => e.subject), state.selectedEmail?.subject, [...state.selectedEmailKeys]])
+      .toEqual([['m1', 'm2', 'm3'].map((id) => `${shown} ${id}`), `${shown} m1`, ['m1']]);
+    expect(undo.mock.calls[0][0].map((batch: { accountId?: string; points: { id: string }[] }) => [batch.accountId, batch.points.map((p) => p.id)])).toEqual([[from, ids]]);
   });
 });

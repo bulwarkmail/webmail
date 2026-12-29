@@ -13,6 +13,7 @@ import type { JmapTransport, RequestOptions } from './transport';
 import { answerAt, resultOf } from './calls';
 import { CredentialsRefusedError, LoginTurnedAwayError, RateLimitError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError } from './interceptor';
+import { askerOf, markAnswer } from './origin';
 import { CONCURRENT_REQUEST_RETRY_DELAYS_MS, isConcurrentRequestRefusal } from './server-quirks';
 import { isUnsupportedStalwart, STALWART_TOO_OLD } from './server-floor';
 import { PushConnection } from './push';
@@ -361,8 +362,10 @@ export class JmapCore extends PushConnection {
     const interceptor = this.hooks.interceptor?.() ?? null;
     const prepared = interceptor?.prepare?.(this, methodCalls) ?? { calls: methodCalls };
     const plan = prepared instanceof Promise ? await prepared : prepared;
+    const asked = methodCalls;
+    const asker = askerOf(this);
     methodCalls = plan.calls;
-    const asAsked = (response: JmapResponse) => (plan.restore ? plan.restore(response) : response);
+    const asAsked = (response: JmapResponse) => markAnswer(asker, asked, plan.restore ? plan.restore(response) : response);
     if (this.offlineOnly || opts?.deviceOnly || plan.localOnly || interceptor?.bypassNetwork(this)) {
       const local = interceptor && !opts?.networkOnly ? await interceptor.answer(this, methodCalls, { networkFailed: false }) : null;
       if (local) {

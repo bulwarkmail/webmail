@@ -1,9 +1,10 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi, afterEach } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
 import { makeEmail } from './helpers/invitation-mocks';
 import type { Email } from '@/lib/jmap/types';
 import { jmapSetError } from '@/lib/jmap/core/errors';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 
 const mocks = await vi.hoisted(async () => (await import('./helpers/invitation-mocks')).invitationMocks());
 mocks.settingsState.timeZone = 'Pacific/Honolulu';
@@ -17,7 +18,7 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 
 vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: (selector: (state: typeof mocks.authState) => unknown) => selector(mocks.authState),
+  useAuthStore: Object.assign((selector: (state: typeof mocks.authState) => unknown) => selector(mocks.authState), { getState: () => mocks.authState }),
 }));
 
 vi.mock('@/components/email/external-sender-chip', () => ({
@@ -135,6 +136,20 @@ describe('CalendarInvitationBanner', () => {
     });
     expect(mocks.clientMock.parseCalendarEvents).toHaveBeenCalledWith('owner-x', 'blob-1');
     expect(mocks.sourceClientMock.parseCalendarEvents).not.toHaveBeenCalled();
+  });
+
+  it('parses an invitation where its message was read, with another folder open by then', async () => {
+    mocks.emailState.selectedMailbox = 'owner-x:x-inbox';
+    mocks.emailState.mailboxes = [{ id: 'owner-x:x-inbox', name: 'Inbox', isShared: true, accountId: 'owner-x' }];
+    Object.assign(mocks.clientMock, { getServerUrl: () => 'https://mail.example' });
+    Object.assign(mocks.authState, { activeAccountId: 'login-a' });
+    onTestFinished(() => { delete (mocks.authState as { activeAccountId?: string }).activeAccountId; });
+    mocks.clientMock.parseCalendarEvents.mockResolvedValue([]);
+
+    render(<CalendarInvitationBanner email={markOrigin(makeEmail(), mailOrigin('https://mail.example', 'mail-account', 'mail-account'))} />);
+
+    await waitFor(() => expect(mocks.clientMock.parseCalendarEvents).toHaveBeenCalled());
+    expect(mocks.clientMock.parseCalendarEvents.mock.calls[0][0]).toBe('mail-account');
   });
 
   it('keeps using the active client for unstamped emails', async () => {

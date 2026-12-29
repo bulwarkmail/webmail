@@ -5,7 +5,8 @@ import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { StableEmailViewer } from "@/components/mail/stable-email-viewer";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import { emailKeyFor } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
+import { listedOrOpen, singleEmailMatcher } from "@/stores/email/row-patches";
 import { keywordRestorePoints, recordQuietUndo, undoKeywordAction, type UndoLabels } from "@/lib/email-action-toast";
 import { debug } from "@/lib/debug";
 import { MvComposeInline } from "@/components/email/mv-compose-window";
@@ -19,7 +20,10 @@ import { useEffect, useState, type ComponentType } from "react";
 import type { EmailViewerProps } from "@/components/email/email-viewer";
 import { EmptyReaderSkeleton, MailMessageSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { cn } from "@/lib/cn";
+import { loginClientOf } from "@/lib/login-client";
+import { quickReplyDraftPlace } from "@/lib/outgoing/quick-reply-envelope";
 import type { StoreGet } from "@/stores/email/types";
+import { emailKeyFor } from "@/lib/thread-utils";
 
 // The viewer (5k+ lines, postal-mime/dompurify) is not needed to paint the
 // mail list, and only ever renders after client-side auth resolves: it stays
@@ -113,7 +117,7 @@ export interface MailReaderProps {
   handleMobileBack: () => void;
   /** The message takes the list's place. */
   isFocusedMailLayout: boolean;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<void>;
   handleMvPopOut: () => void;
   handleNavigateNext: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
   handleNavigatePrev: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
@@ -122,7 +126,7 @@ export interface MailReaderProps {
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
   handleSaveQuickReplyDraft: (body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>;
-  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined) => Promise<void>;
+  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined, picked?: Email) => Promise<void>;
   handleTogglePinned: (emailToPin: Email) => Promise<void>;
   handleToggleStar: () => Promise<void>;
   handleUndoSpam: (emailToRestore?: Email | null) => Promise<void>;
@@ -217,7 +221,10 @@ export function renderMailReader(get: StoreGet, {
         onArchive={archiveActionEnabled ? () => handleArchive() : undefined}
         onToggleStar={handleToggleStar}
         onTogglePinned={() => { if (selectedEmail) void handleTogglePinned(selectedEmail); }}
-        onSetTag={handleSetTag}
+        onSetTag={(emailId, tagId) => {
+          const shown = selectedEmail?.id === emailId ? selectedEmail : undefined;
+          void handleSetTag(emailId, tagId, shown && actionKeyFor(shown), undefined, shown);
+        }}
         onMarkAsSpam={() => {
           if (selectedEmail && selectedRowEmails.length > 1) void handleSpamRow(selectedEmail, selectedRowEmails);
           else void handleMarkAsSpam();
@@ -232,7 +239,7 @@ export function renderMailReader(get: StoreGet, {
           if (opts?.automatic && cursorOnly) return;
           if (client) {
             const shown = selectedEmail?.id === emailId ? selectedEmail : null;
-            const emailKey = shown ? emailKeyFor(shown) : undefined;
+            const emailKey = shown ? actionKeyFor(shown) : undefined;
             // Asked for (not on opening): Ctrl+Z can put it back.
             const points = !opts?.automatic && selectedEmail?.id === emailId
               ? keywordRestorePoints(get, [selectedEmail], ['$seen'], { $seen: read })
@@ -246,8 +253,7 @@ export function renderMailReader(get: StoreGet, {
               else toastUpdateFailure(error);
               return;
             }
-            const nowRead = !!get().emails
-              .find((e) => (emailKey ? emailKeyFor(e) === emailKey : e.id === emailId))?.keywords?.$seen;
+            const nowRead = !!listedOrOpen(get(), singleEmailMatcher(emailId, emailKey))?.keywords?.$seen;
             if (nowRead !== read) return; // a plugin stopped it
             if (!opts?.automatic) {
               recordQuietUndo(
@@ -263,7 +269,11 @@ export function renderMailReader(get: StoreGet, {
         attachmentPlaces
         onQuickReply={handleQuickReply}
         onSaveQuickReplyDraft={handleSaveQuickReplyDraft}
-        onOpenQuickReplyDraft={(draftId, login) => void handleEditDraft({ id: draftId } as Email, { localAccountId: login }).catch(reportDraftOpenFailure)}
+        onOpenQuickReplyDraft={(draftId, login) => {
+          const place = quickReplyDraftPlace(loginClientOf(login), draftId);
+          if (place) void handleEditDraft({ id: draftId } as Email, { localAccountId: login, ...place }).catch(reportDraftOpenFailure);
+          else reportDraftOpenFailure(new Error('The draft is not one saved here'));
+        }}
         onBack={handleMobileBack}
         onNavigateNext={handleNavigateNext}
         onNavigatePrev={handleNavigatePrev}
@@ -338,7 +348,7 @@ export function renderMailReader(get: StoreGet, {
         mailboxes={readerMove.mailboxes}
         selectedMailbox={selectedMailbox}
         onMoveToMailbox={readerMove.unavailable ? undefined : async (mailboxId) => {
-          if (selectedEmail) await handleMoveToMailbox(selectedEmail.id, mailboxId, emailKeyFor(selectedEmail));
+          if (selectedEmail) await handleMoveToMailbox(selectedEmail.id, mailboxId, actionKeyFor(selectedEmail), selectedEmail);
         }}
         moveUnavailableHint={moveUnavailableHint(readerMove.unavailable)}
         moveHeading={readerMove.owner}

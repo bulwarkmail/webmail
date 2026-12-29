@@ -13,7 +13,7 @@ import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { isClientOnScreen, resolveEmailActionContext } from "@/stores/email/routing";
-import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
+import { messagesMatcher, setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { loadThreadEmails } from "@/stores/email/thread-emails";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -70,12 +70,12 @@ function threadReadPatch(state: EmailStore, threadKey: string, markedIds: string
     ));
   }
   const affectedEmails = members.filter(e => unreadSet.has(e.id));
-  const affectedKeys = new Set(affectedEmails.map(emailKeyFor));
+  const isAffected = messagesMatcher(affectedEmails);
   const known = knownMessages(state);
   const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true, known)(mailbox));
   return {
     tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
-    ...withRowKeywords(state, (e) => affectedKeys.has(emailKeyFor(e)), setKeyword(KEYWORD_SEEN, true)),
+    ...withRowKeywords(state, isAffected, setKeyword(KEYWORD_SEEN, true)),
     retainedInViewIds: retainingCrossView(state) === 'unread'
       ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', emailKeyFor(e)), state.retainedInViewIds)
       : state.retainedInViewIds,

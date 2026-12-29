@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { DragDropProvider, useDragDropContext } from '@/contexts/drag-drop-context';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -19,6 +20,7 @@ const row = (stamps: Partial<Email> = {}): Email => ({
 const folder = (accountId: string): Mailbox => ({ id: 'a', originalId: 'a', name: 'Inbox', role: 'inbox', accountId, isShared: false }) as Mailbox;
 const makeClient = (account: string) => ({
   getAccountId: () => account,
+  getServerUrl: () => `https://${account}.example`,
   batchUpdateKeywords: vi.fn(async () => {}),
 });
 
@@ -32,9 +34,10 @@ function Tag({ rows }: { rows: Email[] }) {
   );
 }
 
-async function dragOntoTag(rows: Email[]) {
+async function dragOntoTag(rows: Email[], meanwhile?: () => void) {
   render(<DragDropProvider><Tag rows={rows} /></DragDropProvider>);
   fireEvent.click(screen.getByText('drag'));
+  act(() => meanwhile?.());
   const ids = JSON.stringify(rows.map((dragged) => dragged.id));
   await act(async () => {
     fireEvent.drop(screen.getByTestId('tag'), { dataTransfer: { getData: (type: string) => (type === 'application/x-email-ids' ? ids : '') } });
@@ -54,6 +57,7 @@ beforeEach(() => {
   useAuthStore.setState({
     activeAccountId: 'login-a', client: a as never,
     getClientForAccount: ((id: string) => connected.get(id)) as never,
+    getAllConnectedClients: (() => connected) as never,
   } as never);
   useEmailStore.setState({
     isUnifiedView: false, viewingAccountId: null, selectedMailbox: 'a', selectedKeyword: null, searchQuery: '',
@@ -105,6 +109,17 @@ describe('a tag dropped on dragged messages', () => {
     await dragOntoTag([ofB]);
 
     expect(a.batchUpdateKeywords).not.toHaveBeenCalled();
+    expect(b.batchUpdateKeywords).not.toHaveBeenCalled();
+  });
+
+  it('goes to the message dragged, whatever folder is open by then', async () => {
+    const dragged = markOrigin(row(), mailOrigin('https://ee.example', 'ee', 'ee'));
+    const listed = markOrigin(row({ keywords: { '$label:work': true } }), mailOrigin('https://ef.example', 'ef', 'ef'));
+    useEmailStore.setState({ emails: [dragged] } as never);
+
+    await dragOntoTag([dragged], () => useEmailStore.setState({ viewingAccountId: 'login-b', emails: [listed] } as never));
+
+    expect(a.batchUpdateKeywords.mock.calls).toEqual([[[ID], LABEL, undefined]]);
     expect(b.batchUpdateKeywords).not.toHaveBeenCalled();
   });
 

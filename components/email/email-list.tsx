@@ -68,6 +68,8 @@ import type { SortLevel } from "@/lib/message-list-order";
 import { useUIStore } from "@/stores/ui-store";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getThreadTagIds } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
+import { messageMatcher, singleEmailMatcher } from "@/stores/email/row-patches";
 import { listRowWhere } from "@/stores/email/row-where";
 import { hasOldRows } from "@/stores/email/list-requests";
 import { rowMessages } from "@/lib/conversation-row";
@@ -635,7 +637,7 @@ export const EmailList = memo(function EmailList({
   // The message is one of the folder left, also when the next one's rows are there at once.
   useEffect(() => { closeContextMenu(); }, [placeKey, closeContextMenu]);
   const contextMenuEmail = contextMenu.data
-    ? emails.find((email) => emailKeyFor(email) === emailKeyFor(contextMenu.data!)) ?? contextMenu.data
+    ? emails.find(singleEmailMatcher(contextMenu.data.id, actionKeyFor(contextMenu.data))) ?? contextMenu.data
     : null;
   // A conversation row's menu marks the whole conversation read or unread, and
   // offers what its bold type says: unread while any message is (#1683).
@@ -655,7 +657,7 @@ export const EmailList = memo(function EmailList({
   };
   const contextMenuConversation = menuConversationKey && contextMenuEmail
     ? allThreadGroups.find((group) => group.threadKey === menuConversationKey
-      && group.emails.some((email) => emailKeyFor(email) === emailKeyFor(contextMenuEmail))) ?? null
+      && group.emails.some(messageMatcher(contextMenuEmail))) ?? null
     : null;
   // The conversation rule for what the menu's own row actions take (lib/conversation-row.ts).
   const rowWhere = () => listRowWhere(emailStore.getState, client);
@@ -1997,8 +1999,8 @@ export const EmailList = memo(function EmailList({
           onDelete={() => onDelete?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onArchive={() => onArchive?.(contextMenuEmail!, contextMenuConversation?.emails)}
           tagIds={contextMenuConversation ? getThreadTagIds(contextMenuConversation.emails) : undefined}
-          onSetTag={(color) => onSetTag?.(contextMenuEmail!.id, color, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
-          onMoveToMailbox={(mailboxId) => onMoveToMailbox?.(contextMenuEmail!.id, mailboxId, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
+          onSetTag={(color) => onSetTag?.(contextMenuEmail!.id, color, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails ?? [contextMenuEmail!])}
+          onMoveToMailbox={(mailboxId) => onMoveToMailbox?.(contextMenuEmail!.id, mailboxId, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails ?? [contextMenuEmail!])}
           onRemoveFromFolder={() => void removeFromFolder(contextMenuConversation ? rowMessages(contextMenuConversation.emails, 'removeFromFolder', rowWhere()) : [contextMenuEmail!])}
           onMarkAsSpam={() => onMarkAsSpam?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onUndoSpam={() => onUndoSpam?.(contextMenuEmail!, contextMenuConversation?.emails)}
