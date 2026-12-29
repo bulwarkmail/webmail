@@ -1,11 +1,13 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
-import type { Email, Mailbox } from '@/lib/jmap/types';
+import { useRegisteredCommandGroups } from '@/lib/command-registry';
+import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -16,7 +18,7 @@ import { useThemeStore } from '@/stores/theme-store';
 // key pressed by then is about the folder just opened, not about them.
 
 vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
-const seen = vi.hoisted(() => ({ list: null as Record<string, unknown> | null, sidebar: null as Record<string, unknown> | null, reader: null as Record<string, unknown> | null }));
+const seen = vi.hoisted(() => ({ list: null as Record<string, unknown> | null, sidebar: null as Record<string, unknown> | null, reader: null as Record<string, unknown> | null, history: null as Record<string, unknown> | null }));
 vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: (props: Record<string, unknown>) => { seen.reader = props; return <div>reader</div>; } }));
 vi.mock('@/components/email/email-list', () => ({ EmailList: (props: Record<string, unknown>) => { seen.list = props; return <div data-message-list="" tabIndex={0}>message list</div>; } }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: (props: Record<string, unknown>) => { seen.sidebar = props; return null; } }));
@@ -35,7 +37,7 @@ vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
 vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
 vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
-vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
+vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: (props: Record<string, unknown>) => { seen.history = props; } }));
 vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/mail-app-mocks')).desktopScreen());
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
 
@@ -158,6 +160,59 @@ describe('while the list of the folder just opened loads', () => {
     await act(async () => { markRead(); });
     await selectAll();
     expect(state().selectedEmailKeys.size).toBe(0);
+  });
+
+  it('Back to one of its messages does not take the row of the folder before', async () => {
+    await openFolder('projects');
+    client.getEmail.mockImplementation(() => new Promise(() => {}));
+    await act(async () => {
+      void (seen.history?.onRestore as (entry: object) => unknown)({ mailboxId: 'projects', emailId: 'm1', threadId: null, composerOpen: false, sidebarOpen: false, login: 'me' });
+    });
+    await wait();
+    expect(client.getEmail).toHaveBeenCalledWith('m1', undefined);
+    expect(state().selectedEmail).toBeNull();
+  });
+
+  it("the palette's Move dialog for a message of the folder before closes", async () => {
+    await act(async () => { state().selectEmail(state().emails[0]); });
+    const { result } = renderHook(() => useRegisteredCommandGroups());
+    act(() => result.current.flatMap((group) => group.commands).find((command) => command.id === 'move')!.run());
+    await screen.findByTestId('move-filter');
+    await openFolder('projects');
+    expect(screen.queryByTestId('move-filter')).toBeNull();
+  });
+
+  describe.each([['the unified inbox', UNIFIED_MAILBOX_IDS.inbox], ['All mail', '__cross_all__']])('that is %s, and its logins are still asked for their folders', (_name, id) => {
+    let foldersArrive: () => Promise<void>;
+    beforeEach(async () => {
+      const asked: Array<(list: Mailbox[]) => void> = [];
+      foldersArrive = async () => { expect(asked).not.toEqual([]); await act(async () => { for (const give of asked) give(folders); }); await wait(); };
+      for (const ask of [client.getMailboxes, client.getAllMailboxes]) ask.mockImplementation(() => new Promise((resolve) => { asked.push(resolve); }));
+      useAccountStore.setState({ accounts: [{ id: 'me', label: 'Me', email: 'me@example.org', isConnected: true }] } as never);
+      await openFolder(id);
+    });
+    afterEach(() => { useAccountStore.setState({ accounts: [] }); });
+
+    it('the list says that it loads, and nothing is ticked', async () => {
+      expect(state()).toMatchObject({ selectedMailbox: id, isUnifiedView: true, isLoading: true });
+      expect(state().emails).toHaveLength(3);
+      await selectAll();
+      expect(state().selectedEmailKeys.size).toBe(0);
+      await foldersArrive();
+      await listsArrive();
+      expect(state()).toMatchObject({ isLoading: false, oldRows: false });
+    });
+
+    it('another folder opened meanwhile stays open', async () => {
+      await openFolder('projects');
+      await foldersArrive();
+      await selectAll();
+      expect(state().selectedEmailKeys.size).toBe(0);
+      await listsArrive();
+      expect(state()).toMatchObject({ selectedMailbox: 'projects', isUnifiedView: false, isLoading: false });
+      await selectAll();
+      expect([...state().selectedEmailKeys]).toEqual(['p1', 'p2']);
+    });
   });
 
   it('nor do plugins that draw them anew', async () => {

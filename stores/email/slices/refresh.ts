@@ -13,7 +13,7 @@ import { buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions, withH
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, loadDraftThreads, folderListFilter, loadUnreadSection, notifyNewInboxMail, unreadFirstFor } from "@/stores/email/folder-list";
-import { captureEmailListQuery, hasOldRows, newList, readListInTurn } from "@/stores/email/list-requests";
+import { captureEmailListQuery, newList, readListInTurn } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { mergeRetainedRows, retainingCrossView } from "@/stores/email/retained-rows";
 import { isClientOnScreen, mailboxesInView, resolveActionClient } from "@/stores/email/routing";
@@ -447,7 +447,7 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
 
   // The rows shown before the query goes out; see withoutRowsRemovedMeanwhile.
   // Not the folder's before, still there: this page replaces them.
-  const replacesOld = hasOldRows(get());
+  const replacesOld = !!get().oldRows;
   const shownRows = () => (replacesOld ? [] : get().emails);
   const listedBeforeQuery = shownRows().map(emailKeyFor);
 

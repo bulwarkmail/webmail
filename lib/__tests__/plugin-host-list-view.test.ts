@@ -75,7 +75,7 @@ describe('api.email.getListView', () => {
   });
 
   it('has no rows while those of the folder before are still there', async () => {
-    useEmailStore.setState({ emails: [row('a')], totalEmails: 1, oldRows: true } as never);
+    useEmailStore.setState({ emails: [row('a')], totalEmails: 1, oldRows: 'loading' } as never);
     expect(await view()).toMatchObject({ rows: [], total: 0 });
     useEmailStore.setState({ oldRows: false } as never);
     expect((await view()).rows).toHaveLength(1);

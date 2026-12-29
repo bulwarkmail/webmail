@@ -244,12 +244,13 @@ function paintRememberedList(load: FolderLoad, background: boolean, set: StoreSe
  */
 function canCatchUp(load: FolderLoad, background: boolean, remembered: FolderList | undefined, get: StoreGet): boolean {
   const { mailboxId, order, categoryFilter, listKey, emailsPerPage } = load;
-  const shownSync = get().emailListSync;
+  // Not from rows left of another folder: this one's baseline is not theirs.
+  const shownSync = get().oldRows ? null : get().emailListSync;
   const refreshesShownRows = background && !remembered && !!shownSync
     && shownSync.mailboxId === mailboxId
     && JSON.stringify(get().listOrder) === JSON.stringify(order);
   if (refreshesShownRows) shownFolderLists.set(get, { key: listKey, mailboxId, pageSize: emailsPerPage });
-  return (!!remembered || refreshesShownRows) && !!get().emailListSync && !categoryFilter;
+  return (!!remembered || refreshesShownRows) && !!shownSync && !categoryFilter;
 }
 
 /**
@@ -694,7 +695,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       const isCurrentView = captureEmailListQuery(get);
 
       // Don't load if already loading or no more emails
-      if (view.isLoadingMore || !view.hasMoreEmails) return;
+      if (view.isLoadingMore || !view.hasMoreEmails || view.oldRows) return;
 
       if (view.isUnifiedView && (view.crossView || view.unifiedRole)) {
         await loadMoreAggregate(view, isCurrentView, set, get);

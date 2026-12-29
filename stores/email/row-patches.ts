@@ -1,8 +1,9 @@
 import type { Email } from "@/lib/jmap/types";
 import { emailKeyFor } from "@/lib/thread-utils";
+import type { EmailStore } from "@/stores/email/types";
 
 type ListState = { emails: Email[]; selectedEmail: Email | null };
-type ShownListState = ListState & { oldRows: boolean };
+type ShownListState = ListState & Pick<EmailStore, 'oldRows'>;
 type CountedListState = ListState & { totalEmails: number };
 type Keywords = Record<string, boolean>;
 
@@ -40,7 +41,7 @@ export function singleEmailMatcher(emailId: string, emailKey?: string): (email: 
 export function nextSelectedAfterRemoval(state: ShownListState, isRemoved: (email: Email) => boolean): Email | null {
   const selected = state.selectedEmail;
   if (!selected || !isRemoved(selected)) return selected;
-  if (state.oldRows) return null;
+  if (state.oldRows === 'loading') return null;
 
   const selectedKey = emailKeyFor(selected);
   let idx = state.emails.findIndex(e => emailKeyFor(e) === selectedKey);

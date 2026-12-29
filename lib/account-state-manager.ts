@@ -63,7 +63,7 @@ export function snapshotAccount(accountId: string): void {
   cache.set(accountId, {
     email: emailState ? {
       emails: [...emailState.emails],
-      oldRows: emailState.oldRows,
+      oldRows: emailState.oldRows && 'left',
       mailboxes: [...emailState.mailboxes],
       selectedEmail: emailState.selectedEmail,
       selectedMailbox: emailState.selectedMailbox,

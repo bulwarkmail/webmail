@@ -14,7 +14,7 @@ import { registerAccountStore } from "@/lib/account-state-manager";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { useEmailStore } from "@/stores/email-store";
-import { openListKey } from "@/stores/email/list-requests";
+import { useCloseOnFolderChange } from "@/hooks/use-close-on-folder-change";
 import { toast } from "@/stores/toast-store";
 import { MoveFolderList, useMoveMenu } from "./move-target-list";
 
@@ -193,13 +193,8 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
     useMoveDialogStore.setState((s) => ({ hosts: s.hosts + 1 }));
     return () => useMoveDialogStore.setState((s) => ({ hosts: s.hosts - 1, request: s.hosts <= 1 ? null : s.request }));
   }, []);
-  // Asked for messages of a folder left since. A folder tab's own stays: it shows that folder still.
-  // Watched only while the dialog is open: closed, a click on a folder draws nothing here.
-  useEffect(() => {
-    if (!request || request.mailboxes) return;
-    const askedIn = openListKey(useEmailStore.getState());
-    return useEmailStore.subscribe((state) => { if (openListKey(state) !== askedIn) close(); });
-  }, [request, close]);
+  // A folder tab's own stays: it shows that folder still.
+  useCloseOnFolderChange(useEmailStore, !!request && !request.mailboxes, close);
   const reason = offered.unavailable;
   useEffect(() => {
     if (!refused) return;

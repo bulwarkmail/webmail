@@ -58,6 +58,7 @@ import { useIdentityStore } from "@/stores/identity-store";
 import { useUIStore, sidebarFolded, listPaneCssSize, EMAIL_LIST_MIN, EMAIL_LIST_MAX, EMAIL_LIST_HEIGHT_MIN, EMAIL_LIST_HEIGHT_MAX, READING_PANE_MIN_WIDTH, READING_PANE_MIN_HEIGHT, COMPOSER_PANE_MIN_HEIGHT, type ActiveView } from "@/stores/ui-store";
 import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
+import { useCloseOnFolderChange } from "@/hooks/use-close-on-folder-change";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
 import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { usePaneSize } from "@/hooks/use-pane-size";
@@ -222,6 +223,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const [openFailure, setOpenFailure] = useQuietState<{ target: { id: string } & Partial<Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>>; offline: boolean } | null>(null);
   // The message the palette's "Move to…" was picked for.
   const [moveDialogEmail, setMoveDialogEmail] = useState<Email | null>(null);
+  useCloseOnFolderChange(emailStore, !!moveDialogEmail, useCallback(() => setMoveDialogEmail(null), []));
   // The empty reading pane's slot for a selection; the list draws into it (mail-10).
   const [selectionPaneHost, setSelectionPaneHost] = useState<HTMLDivElement | null>(null);
   // The scheduled message Reschedule was picked for in the list's menu.
@@ -715,7 +717,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   }, []);
 
   const { proInterfaceActive, fullscreenReading, setFullscreenReading } = useMailHistory({
-    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, delayedSendSupported, emails,
+    activeAccountId, activeEmails: usableEmails, client, closePhoneConversation, conversationThread, cursorOnly, delayedSendSupported, emails,
     fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow: paneCursor, mailboxes, selectEmail, setCursorOnly,
     // A double click opens a tab: the message it showed for a moment is no place to come back to.
     settling: listHold.held,
@@ -2084,7 +2086,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     }
 
     // The list-level email, for metadata (accountId, scheduled flags, etc.).
-    const listEmail = listEmailFor(activeEmails, email);
+    const listEmail = listEmailFor(usableEmails, email);
 
     // Opened for its source, it shows that first and is not read by it.
     const sourceKey = opts?.source ? emailKeyFor((listEmail ?? email) as Email) : null;

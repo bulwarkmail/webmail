@@ -230,7 +230,6 @@ describe('the reading pane Back arrow in the focused list layout with a reply op
 
     // Once the reply is closed the list is back: folders load and messages open.
     fetchEmails.mockClear();
-    fetchEmails.mockImplementation(async () => { useEmailStore.setState({ emails: rows.map((email) => ({ ...email })), oldRows: false }); });
     fireEvent.click(screen.getByText('stub archive folder'));
     await waitFor(() => expect(useEmailStore.getState().selectedMailbox).toBe('archive'));
     expect(fetchEmails.mock.calls.filter(([, mailboxId]) => mailboxId === 'archive')).toHaveLength(1);

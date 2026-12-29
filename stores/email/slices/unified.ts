@@ -123,8 +123,8 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     },
 
     loadMoreUnifiedEmails: async (accounts) => {
-      const { isLoadingMore, hasMoreEmails, emails, unifiedRole } = get();
-      if (isLoadingMore || !hasMoreEmails || !unifiedRole) return;
+      const { isLoadingMore, hasMoreEmails, emails, unifiedRole, oldRows } = get();
+      if (isLoadingMore || !hasMoreEmails || !unifiedRole || oldRows) return;
       // A page of a view the user has left belongs to no list (loadMoreEmails).
       const isCurrentView = captureEmailListQuery(get);
 

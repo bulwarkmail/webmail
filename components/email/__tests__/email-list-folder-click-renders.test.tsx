@@ -39,6 +39,7 @@ vi.mock('@/stores/account-store', () => {
 const { EmailList } = await import('../email-list');
 const { useEmailStore } = await import('@/stores/email-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
+const { beginFirstPage } = await import('@/stores/email/list-requests');
 
 const folder = (id: string, role: string) =>
   ({ id, name: id, role, unreadEmails: 0, totalEmails: 1 }) as unknown as Mailbox;
@@ -82,6 +83,9 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); useEmailDrag.mockCle
 /** Lets the list's frames and tasks run, on the fake clock. */
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
+/** A click on Sent, whose list is on its way from then on. */
+const openSent = () => act(() => { useEmailStore.getState().selectMailbox('sent'); beginFirstPage(useEmailStore.getState); });
+
 function List({ emails }: { emails: Email[] }) {
   return <EmailList emails={emails} />;
 }
@@ -120,7 +124,7 @@ describe('rows during a folder switch', () => {
     const row = () => container.querySelector('[data-testid="email-list-item"]')!;
     const rows = () => container.querySelector('[role="treegrid"]')!;
 
-    act(() => { useEmailStore.getState().selectMailbox('sent'); });
+    openSent();
     // One for the folder, one for where the list goes on from.
     expect(commits).toBe(2);
     expect(useEmailDrag.mock.calls.length).toBe(drawn);
@@ -151,7 +155,7 @@ describe('rows during a folder switch', () => {
       await wait(50);
       return { opened: onEmailSelect.mock.calls.length + onOpenInTab.mock.calls.length, ticked: useEmailStore.getState().selectedEmailKeys.size, menus: screen.queryAllByRole('menu').length };
     };
-    act(() => { useEmailStore.getState().selectMailbox('sent'); });
+    openSent();
     expect(await press()).toEqual({ opened: 0, ticked: 0, menus: 0 });
     act(() => { useEmailStore.setState({ oldRows: false }); });
     expect(await press()).toEqual({ opened: 1, ticked: 2, menus: 1 });

@@ -11,7 +11,8 @@ import { loginClientOf } from "@/lib/login-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { captureViewToken } from "@/stores/email/list-requests";
+import { beginFirstPage, captureViewToken } from "@/stores/email/list-requests";
+import type { EmailStore } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
@@ -143,6 +144,29 @@ export function useMailboxNavigation({
     await handleAccountMailboxSelect(null, mailboxId, useAuthStore.getState().client ?? undefined);
   };
 
+  /**
+   * Opens a merged view and asks every login for its folders, which can take a
+   * while. That is part of the view's first page: the list says that it loads,
+   * and the rows still in it can't be used. Null when another folder was picked
+   * meanwhile: entering this view now would put it over that folder (#1102).
+   */
+  const accountsForView = async (view: Pick<EmailStore, 'unifiedRole' | 'crossView'>): Promise<UnifiedAccountClient[] | null> => {
+    const isSameView = captureViewToken(emailStore.getState);
+    const { end } = beginFirstPage(emailStore.getState);
+    emailStore.setState({ isUnifiedView: true, ...view, isLoading: true });
+    try {
+      const populated = await buildPopulatedUnifiedAccounts();
+      // The page asked for next takes over from here.
+      if (isSameView()) return populated;
+    } catch (error) {
+      if (isSameView()) emailStore.setState({ isLoading: false });
+      end();
+      throw error;
+    }
+    end();
+    return null;
+  };
+
   const handleMailboxSelect = async (mailboxId: string) => {
     const sameFolder = mailboxId === selectedMailbox;
     // A shared account's Scheduled row arrives as "__scheduled__:<accountId>";
@@ -173,16 +197,12 @@ export function useMailboxNavigation({
 
       showListOnPhone();
 
-      const isSameView = captureViewToken(emailStore.getState);
-      const populated = await buildPopulatedUnifiedAccounts();
-      // Another folder was picked while the accounts loaded; entering this
-      // view now would put it over that folder (#1102).
-      if (!isSameView()) return;
+      const populated = await accountsForView({ unifiedRole: role, crossView: null });
+      if (!populated) return;
       const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
       // Keep an active search across the switch and re-run it in this view
       // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
       if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
-        emailStore.setState({ isUnifiedView: true, unifiedRole: role, crossView: null });
         if (!isFilterEmpty(searchFilters)) {
           await advancedSearch(client);
         } else {
@@ -205,14 +225,12 @@ export function useMailboxNavigation({
 
       showListOnPhone();
 
-      const isSameView = captureViewToken(emailStore.getState);
-      const populated = await buildPopulatedUnifiedAccounts();
-      if (!isSameView()) return;
+      const populated = await accountsForView({ crossView: view, unifiedRole: null });
+      if (!populated) return;
       const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
       // Keep an active search across the switch and re-run it in this view
       // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
       if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
-        emailStore.setState({ isUnifiedView: true, crossView: view, unifiedRole: null });
         if (!isFilterEmpty(searchFilters)) {
           await advancedSearch(client);
         } else {
