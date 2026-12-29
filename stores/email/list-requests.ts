@@ -93,10 +93,14 @@ export function withoutListLeft(state: EmailStore, next: Partial<OpenList> = {})
   } satisfies Partial<EmailStore>;
 }
 
-/** What a list whose folder is gone leaves: nothing, until the rows of the folder that took its place are in. A search in it ends too. */
+/**
+ * What a list whose folder is gone leaves: nothing, until the rows of the folder that took its
+ * place are in. A search in it ends too. The user went nowhere, so the view doesn't count on
+ * (captureOpenFolder).
+ */
 export function withoutGoneFolder(state: EmailStore) {
   return {
-    ...withoutListLeft(state), ...noList(),
+    ...withoutListLeft(state), ...noList(), viewToken: state.viewToken,
     searchQuery: "", searchFilters: { ...DEFAULT_SEARCH_FILTERS }, externalSearchResults: [], externalSearchPending: [],
   } satisfies Partial<EmailStore>;
 }

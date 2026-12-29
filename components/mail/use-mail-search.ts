@@ -66,7 +66,8 @@ export function useMailSearch({
   const savedSearches = useSettingsStore((state) => activeAccountId ? state.savedSearches?.[activeAccountId] : undefined);
   const [openedSavedSearch, setOpenedSavedSearch] = useState<{ id: string; accountId: string; viewToken: number } | null>(null);
   const isOpenedSavedSearchView = useEmailStore((state) =>
-    openedSavedSearch !== null && state.viewToken === openedSavedSearch.viewToken);
+    openedSavedSearch !== null && state.viewToken === openedSavedSearch.viewToken
+    && (!!state.searchQuery || !isFilterEmpty(state.searchFilters)));
   const savedSearchHelpId = useId();
 
   // Mountain View shows an open message in place of the list, so a search

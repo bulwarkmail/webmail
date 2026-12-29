@@ -139,7 +139,7 @@ export function useMailDeepLinks({
     const switchesAccount = !!linkAccountId && linkAccountId !== useAuthStore.getState().activeAccountId;
     if (switchesAccount) {
       const startedOn = useAuthStore.getState().activeAccountId;
-      const startedIn = emailStore.getState().selectedMailbox;
+      const startedIn = captureOpenFolder(emailStore.getState);
       const startedWith = emailStore.getState().selectedEmail?.id ?? null;
       // The login may still be reconnecting - a tapped notification reopens
       // the app and the logins come back one at a time - so wait for it
@@ -149,10 +149,11 @@ export function useMailDeepLinks({
         return;
       }
       // The user moved on while the login reconnected: don't pull them away.
+      // A folder that went away by itself has closed its message.
       if (!mailAppMountedRef.current
         || useAuthStore.getState().activeAccountId !== startedOn
-        || emailStore.getState().selectedMailbox !== startedIn
-        || (emailStore.getState().selectedEmail?.id ?? null) !== startedWith) return;
+        || !startedIn.ownsLoading()
+        || (emailStore.getState().selectedEmail?.id ?? null) !== (startedIn.stillOpen() ? startedWith : null)) return;
       switchedFrom = emailStore.getState().mailboxes;
       // A phone's conversation is the login's that is left.
       showListOnPhone();
@@ -220,10 +221,11 @@ export function useMailDeepLinks({
         )
         : null;
       if (folder && !isFolderShown(folder)) void openLinkedFolder(folder);
-      // Left before the message is in, the folder takes it along. A link that names none brings its folder below.
+      // Left before the message is in, the folder takes it along, unless it went away by itself.
+      // A link that names none brings its folder below.
       const opened = captureOpenFolder(emailStore.getState);
       const loginId = useAuthStore.getState().activeAccountId;
-      const left = () => useAuthStore.getState().activeAccountId !== loginId || (!!folder && !opened.stillOpen());
+      const left = () => useAuthStore.getState().activeAccountId !== loginId || (!!folder && !opened.ownsLoading());
       setLoadingEmail(true);
       try {
         // With the conversation in the reader, the message waits for it, as on
@@ -257,7 +259,7 @@ export function useMailDeepLinks({
             };
           }
         }
-        showLinkedMessage(email, folder ? undefined : folderBehind(activeClient, email, owner));
+        showLinkedMessage(email, folder && opened.stillOpen() ? undefined : folderBehind(activeClient, email, owner));
         // A mention's notification: the conversation shows that note.
         if (link.note) requestNoteFocus(teamKey(useAuthStore.getState().activeAccountId ?? '', owner), email.id, link.note);
         if (link.fullscreen && !isMobile) {

@@ -10,7 +10,9 @@ import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { withoutGoneFolder } from '@/stores/email/list-requests';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { clearUndoHistory, undoHistory } from '@/lib/undo-history';
 import { useEmailStore } from '@/stores/email-store';
@@ -234,6 +236,41 @@ it.each([['a phone', true], ['a desktop', false]])('a linked message does not op
   await wait();
   expect(state().selectedEmail).toBeNull();
   expect(otherClient.markAsRead).not.toHaveBeenCalled();
+});
+
+describe('a link on its way while the open folder goes away by itself', () => {
+  const inbox = (state: ReturnType<typeof useEmailStore.getState>) => ({ ...withoutGoneFolder(state), mailboxes: [...own, ...team].filter((folder) => folder.id !== 'c'), selectedMailbox: 'a' });
+  const goesAway = () => act(async () => { useEmailStore.setState(inbox); });
+
+  it.each([['the folder it names', { folderRef: 'c' }], ['one it does not name', {}]])('opens its message, %s', async (_which, names) => {
+    let late: (email: Email) => void = () => {};
+    client.getEmail.mockImplementation(() => new Promise((resolve) => { late = resolve; }));
+    useEmailStore.setState({ selectedMailbox: 'c' });
+    await show();
+    await follow({ kind: 'message', id: 'm9', ...names });
+    await goesAway();
+    await act(async () => { late(withBody(message('m9'))); });
+    await wait();
+    expect(state()).toMatchObject({ selectedMailbox: 'a', selectedEmail: { id: 'm9' } });
+  });
+
+  it.each([
+    ['goes on to its login', goesAway, true],
+    ['stays closed when the user opened another folder', () => act(async () => { state().selectMailbox('b'); }), false],
+    ['stays closed when the user opened a message after it', async () => { await goesAway(); await act(async () => { state().selectEmail(message('m2')); }); }, false],
+  ])('%s once that is connected again', async (_what, meanwhile, goes) => {
+    const switchAccount = vi.fn().mockResolvedValue(undefined);
+    useAuthStore.setState({ switchAccount } as never);
+    const account = (isConnected: boolean) => ({ id: 'other', cookieSlot: 1, isConnected, hasError: false });
+    useAccountStore.setState({ accounts: [account(false)] } as never);
+    useEmailStore.setState({ selectedMailbox: 'c', selectedEmail: withBody(message('m1')) });
+    await show();
+    await follow({ kind: 'message', id: 'm9', accountId: 'other' });
+    await meanwhile();
+    await act(async () => { useAccountStore.setState({ accounts: [account(true)] } as never); });
+    await wait();
+    expect(switchAccount).toHaveBeenCalledTimes(goes ? 1 : 0);
+  });
 });
 
 it('a message found by the search is marked read in its account', async () => {
