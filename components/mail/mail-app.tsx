@@ -505,6 +505,20 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const conversationDraftsRef = useRef<{ threadId: string; emailId: string; drafts: Email[] } | null>(null);
   const [conversationEmails, setConversationEmails] = useState<Email[]>([]);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  // Its messages belong to the folder it was opened in: another one opened, or
+  // a single message, takes its place. What it still asks for comes too late.
+  const conversationFolderRef = useRef<OpenFolder | null>(null);
+  const closePhoneConversation = useCallback(() => {
+    ++conversationOpenSeqRef.current;
+    setConversationBlobSource(undefined);
+    setConversationThread(null);
+    setConversationEmails([]);
+    setIsLoadingConversation(false);
+  }, []);
+  // Also when the folder changes some other way: a jump in the history, a switch of logins.
+  useEffect(() => {
+    if (conversationThread && !conversationFolderRef.current?.stillOpen()) closePhoneConversation();
+  });
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
   // linksOff: the attachment of a message reported as phishing.
   const [previewAttachment, setPreviewAttachment] = useState<{ blobId: string; name: string; type?: string; accountId?: string; client: NonNullable<typeof client>; linksOff?: boolean; policyAccount?: string | null } | null>(null);
@@ -1068,10 +1082,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // to return to a thread, we silently skip - back navigation always works.
     if ((state.threadId ?? null) !== ctx.conversationThreadId) {
       if (state.threadId === null) {
-        ++conversationOpenSeqRef.current;
-        setConversationBlobSource(undefined);
-        setConversationThread(null);
-        setConversationEmails([]);
+        closePhoneConversation();
       }
     }
 
@@ -4531,10 +4542,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (!archived) return;
 
       if (conversationThread && conversationThread.threadKey === threadKeyFor(emailToArchive)) {
-        ++conversationOpenSeqRef.current;
-        setConversationBlobSource(undefined);
-        setConversationThread(null);
-        setConversationEmails([]);
+        closePhoneConversation();
       }
 
       toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(client, restore, undo, undefined, reopen));
@@ -4777,6 +4785,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
     selectAccountMailbox(accountId, mailboxId);
     selectEmail(null);
+    closePhoneConversation();
     if (isMobile) {
       setSidebarOpen(false);
       setActiveView("list");
@@ -4814,6 +4823,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
 
   const handleMailboxSelect = async (mailboxId: string) => {
+    closePhoneConversation();
     const sameFolder = mailboxId === selectedMailbox;
     // A shared account's Scheduled row arrives as "__scheduled__:<accountId>";
     // the store only ever sees the plain virtual id plus the account scope.
@@ -4938,6 +4948,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const handleTagSelect = async (keywordId: string | null, accountId: string | null = null) => {
     setScheduledView(false);
     selectKeyword(keywordId, accountId);
+    closePhoneConversation();
 
     // On mobile, close sidebar and go to list view
     if (isMobile) {
@@ -5370,6 +5381,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       ?? mailboxes.find((mailbox) => mailbox.role === "inbox" && !mailbox.isShared);
     if (!folder) return;
     selectAccountMailbox(null, folder.id);
+    closePhoneConversation();
     setScheduledView(false);
     setSearchMailboxId(search.mailboxId);
     setSearchQuery(search.query);
@@ -6301,6 +6313,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
     // On mobile, switch to viewer
     if (isMobile) {
+      closePhoneConversation();
       setActiveView("viewer");
     }
 
@@ -6423,10 +6436,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // The OS / hardware back button is still wired through popstate → handleNavRestore.
   const handleMobileBack = () => {
     if (conversationThread) {
-      ++conversationOpenSeqRef.current;
-      setConversationBlobSource(undefined);
-      setConversationThread(null);
-      setConversationEmails([]);
+      closePhoneConversation();
     }
     selectEmail(null);
     setActiveView("list");
@@ -6452,6 +6462,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const openSeq = ++conversationOpenSeqRef.current;
 
     useEmailStore.getState().holdListRow(thread.threadKey);
+    conversationFolderRef.current = captureOpenFolder();
     setConversationThread(thread);
     setConversationBlobSource(source);
     setConversationEmails([]);

@@ -22,8 +22,10 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
     return <Suspense fallback={null}><Component {...props} /></Suspense>;
   };
 } }));
-const seen = vi.hoisted(() => ({ list: null as Record<string, unknown> | null, sidebar: null as Record<string, unknown> | null, reader: null as Record<string, unknown> | null, history: null as Record<string, unknown> | null }));
+const device = vi.hoisted(() => ({ phone: false }));
+const seen = vi.hoisted(() => ({ conversation: null as Record<string, unknown> | null, list: null as Record<string, unknown> | null, sidebar: null as Record<string, unknown> | null, reader: null as Record<string, unknown> | null, history: null as Record<string, unknown> | null }));
 vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: (props: Record<string, unknown>) => { seen.reader = props; return <div>reader</div>; } }));
+vi.mock('@/components/email/thread-conversation-view', () => ({ ThreadConversationView: (props: Record<string, unknown>) => { seen.conversation = props; return <div>conversation</div>; } }));
 vi.mock('@/components/email/email-list', () => ({ EmailList: (props: Record<string, unknown>) => { seen.list = props; return <div>message list</div>; } }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: (props: Record<string, unknown>) => { seen.sidebar = props; return null; } }));
 vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
@@ -43,9 +45,9 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: (props: Record<string, unknown>) => { seen.history = props; } }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
+  useDeviceDetection: () => ({ isMobile: device.phone, isTablet: false, isDesktop: !device.phone }),
   useMediaQuery: () => false,
-  useIsDesktop: () => true,
+  useIsDesktop: () => !device.phone,
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
 
@@ -87,6 +89,7 @@ const openFolder = async (id: string) => { await act(async () => { void (seen.si
 const show = async () => { render(<MailApp />); await screen.findByText('message list', {}, { timeout: 8000 }); await wait(); };
 
 beforeEach(() => {
+  device.phone = false;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -126,6 +129,7 @@ const followLink = async (link: { id: string; ownerAccountId?: string }) => {
   await act(async () => { openMailLink({ kind: 'message', ...link }, undefined, () => {}); });
   await wait();
 };
+const remove = async (action = seen.reader?.onDelete) => { await act(async () => { void (action as () => unknown)(); }); await wait(); };
 
 describe('a message on its way when another folder is opened', () => {
   it('stays closed, and the reader waits for nothing', async () => {
@@ -326,5 +330,62 @@ describe('a message on its way while its folder stays open', () => {
     await arrive();
     expect(useEmailStore.getState().selectedMailbox).toBe('team:a');
     expect(open()).toBe('team m1');
+  });
+});
+
+describe('a conversation open on a phone', () => {
+  const conversation = () => ({ threadId: 't-m1', threadKey: 't-m1', latestEmail: row('m1'), emails: [row('m1')], messageCount: 2 });
+  const openConversation = async () => {
+    device.phone = true;
+    client.getThreadEmails.mockImplementation((async (_id: string, owner?: string) => [message('m1', owner ?? 'own')]) as never);
+    await show();
+    await act(async () => { void (seen.list?.onOpenConversation as (thread: unknown) => unknown)(conversation()); });
+    await wait();
+    expect(screen.queryByText('conversation')).not.toBeNull();
+  };
+
+  it.each([
+    ['a folder', () => openFolder('team:a')],
+    ['a folder of an account', () => act(async () => { void (seen.sidebar?.onAccountMailboxSelect as (account: string | null, id: string) => unknown)(null, 'team:a'); })],
+    ['a tag', async () => {
+      await act(async () => { void (seen.sidebar?.onTagSelect as (tag: string) => unknown)('work'); });
+      await wait();
+      await act(async () => { useEmailStore.setState({ emails: [message('m2', 'own', stamps)] }); });
+    }],
+  ])('makes room when %s is opened, and for the message picked there', async (_what, leave) => {
+    await openConversation();
+    await leave();
+    await wait();
+    await click('m2');
+    await arrive();
+    expect(screen.queryByText('conversation')).toBeNull();
+    expect((seen.reader?.email as Email).id).toBe('m2');
+    await remove();
+    expect(client.moveToTrash.mock.calls[0]?.[0]).toBe('m2');
+  });
+
+  it.each([
+    ['a jump in the history', async () => { void (seen.history?.onRestore as (entry: unknown) => unknown)({ mailboxId: 'team:a', emailId: null, emailKey: null, threadId: 't-m1', composerOpen: false, sidebarOpen: false, login: 'me' }); }],
+    ['a switch of logins', async () => {
+      clearAllStores();
+      useAuthStore.setState({ activeAccountId: 'other', getClientForAccount: (() => client) as never });
+      useEmailStore.setState({ mailboxes: folders, selectedMailbox: 'a', emails: [message('m1')] });
+    }],
+  ])('goes with its folder after %s', async (_what, leave) => {
+    await openConversation();
+    await act(leave);
+    await wait();
+    expect(screen.queryByText('conversation')).toBeNull();
+  });
+
+  it('does not come back when its messages arrive late', async () => {
+    await openConversation();
+    let late = () => {};
+    client.getThreadEmails.mockImplementation((() => new Promise((resolve) => { late = () => resolve([message('m1')]); })) as never);
+    await act(async () => { void (seen.list?.onOpenConversation as (thread: unknown) => unknown)(conversation()); });
+    await openFolder('team:a');
+    await act(async () => { late(); });
+    await wait();
+    expect(screen.queryByText('conversation')).toBeNull();
   });
 });
