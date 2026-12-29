@@ -920,7 +920,7 @@ function AccountFilters({ managedAccountId }: { managedAccountId: string | null 
     }
     if (!stillThere() || useFilterStore.getState().activeScriptId !== activeScriptId) return;
     try {
-      await saveFilters(client);
+      await useFilterStore.getState().activateScript(client);
       refreshReply();
     } catch (error) {
       reportSaveFailed(error);

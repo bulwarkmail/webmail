@@ -563,6 +563,49 @@ describe('filter scripts beside an automatic reply', () => {
   const reply = { name: 'vacation', content: 'vacation "Away";', isActive: true };
   const old = { name: 'Old', content: 'require "fileinto";', isActive: false };
 
+  it.each([false, true])('keeps the exception ahead of discard on activation, reply active: %s', async (active) => {
+    const exception = 'if header :is "From" "boss@example.org" { keep; stop; }';
+    const content = generateScript([rule({ actions: [{ type: 'discard' }], stopProcessing: true })],
+      undefined, { externalRequires: ['fileinto'] }).replace('# Rule:', exception + '\n# Rule:');
+    const work = { name: 'Work', content, isActive: false };
+    const server = await openScripts(active ? [reply, work, old] : [work, old]);
+    fireEvent.click(screen.getByText('switch_on'));
+    await waitFor(() => expect(server.active()).toBe('Work'));
+    expect(server.content()).toContain(exception);
+    expect(server.content().indexOf(exception)).toBeLessThan(server.content().indexOf('discard;'));
+    expect(server.content()).toContain('require ["fileinto"];');
+    if (active) expect(parseScript(server.content()).includeVacation).toBe(true);
+    else expect(server.writes()).toBe(0);
+  });
+
+  it('replaces an old vacation include in place with managed and avoids duplicating case variants', async () => {
+    const exception = 'if header :is "From" "boss@example.org" { keep; stop; }';
+    const content = generateScript([rule({ actions: [{ type: 'discard' }], stopProcessing: true })],
+      undefined, { includeVacation: true, vacationScriptName: 'vacation', externalRequires: ['fileinto'] })
+      .replace('# Rule:', exception + '\n# Rule:');
+    const managed = { name: 'managed', content: 'vacation "Away";', isActive: true };
+    const stale = { name: 'vacation', content: 'vacation "Old";', isActive: false };
+    const work = { name: 'Work', content, isActive: false };
+    const server = await openScripts([managed, stale, work, old]);
+    fireEvent.click(screen.getByText('switch_on'));
+    await waitFor(() => expect(server.active()).toBe('Work'));
+    expect(server.content()).toContain('include :personal :optional "managed";');
+    expect(server.content()).not.toContain('"vacation"');
+    expect(server.content().match(/include :personal :optional/g)).toHaveLength(1);
+    expect(server.content().indexOf(exception)).toBeLessThan(server.content().indexOf('discard;'));
+  });
+
+  it('does not add a second managed include when a case variant is already there', async () => {
+    const content = generateScript([rule()], undefined, { includeVacation: true, vacationScriptName: 'Managed' });
+    const managed = { name: 'managed', content: 'vacation "Away";', isActive: true };
+    const work = { name: 'Work', content, isActive: false };
+    const server = await openScripts([managed, work, old]);
+    fireEvent.click(screen.getByText('switch_on'));
+    await waitFor(() => expect(server.active()).toBe('Work'));
+    expect(server.writes()).toBe(0);
+    expect(server.content().match(/include :personal :optional/g)).toHaveLength(1);
+  });
+
   it('lets me look at an idle script before switching it on alongside the reply', async () => {
     const server = await openScripts([reply, old, { id: 'new', name: 'Work', content: generateScript([rule()]), isActive: false }]);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'new' } });

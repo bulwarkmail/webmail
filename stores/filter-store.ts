@@ -3,7 +3,8 @@ import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
-import { parseScript, type ParseResult, type ScriptComments } from '@/lib/sieve/parser';
+import { parseScript, withVacationInclude, type ParseResult, type ScriptComments } from '@/lib/sieve/parser';
+import { includedNames } from '@/lib/sieve/script-actions';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
@@ -103,6 +104,7 @@ interface FilterStore {
   selectAccount: (client: IJMAPClient, accountId: string) => Promise<void>;
   /** Shows another script of `scriptChoice`. */
   showScript: (client: IJMAPClient, scriptId: string) => Promise<void>;
+  activateScript: (client: IJMAPClient) => Promise<void>;
   /** `removedSections`: plugin sections the user took out, whatever a plugin puts back on this save. */
   saveFilters: (client: IJMAPClient, removedSections?: readonly string[]) => Promise<void>;
   /**
@@ -406,6 +408,36 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   showScript: async (client, scriptId) => {
     set({ activeScriptId: scriptId });
     await get().fetchFilters(client);
+  },
+
+  activateScript: async (client) => {
+    assertFiltersLoaded(client);
+    const { serverScript, selectedAccountId: accountId, rules, isOpaque, includeVacation, vacationScriptName } = get();
+    if (!accountId || !serverScript?.id) throw new FiltersNotLoadedError();
+    const isOnScreen = watchFilters();
+    const turn = loginTurn;
+    set({ isSaving: true });
+    try {
+      await assertFiltersSaveAllowed(rules);
+      if (!await isScriptUnchanged(client, accountId, serverScript)) throw new FiltersChangedError();
+      let content = serverScript.content;
+      const alreadyIncluded = includedNames(content).some(name => name === vacationScriptName ||
+        (isManagedScriptName(name) && isManagedScriptName(vacationScriptName)));
+      if (serverScript.vacationActive && includeVacation && !isOpaque && !alreadyIncluded) {
+        content = withVacationInclude(content, vacationScriptName);
+        await client.updateSieveScript(serverScript.id, content, true, accountId);
+      } else {
+        await client.activateSieveScript(serverScript.id, accountId);
+      }
+      void filterHooks.onFiltersSave.emit({ accountId });
+      void filterHooks.onSieveScriptChange.emit({ accountId, script: content });
+    } catch (error) {
+      if (error instanceof FiltersChangedError && isOnScreen()) await get().fetchFilters(client, accountId);
+      throw error;
+    } finally {
+      if (turn === loginTurn) set({ isSaving: false });
+    }
+    if (isOnScreen()) await get().fetchFilters(client, accountId);
   },
 
   saveFilters: async (client, removedSections) => {
