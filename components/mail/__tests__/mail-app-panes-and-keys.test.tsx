@@ -145,7 +145,7 @@ beforeEach(() => {
   toggleStar = vi.fn().mockResolvedValue(true);
   deleteEmail = vi.fn().mockResolvedValue(true);
   useEmailStore.setState({
-    emails: [message('m1', 30), message('m2', 20, false), message('m3', 10, false)],
+    emails: [message('m1', 30), message('m2', 20, false), message('m3', 10, false)], oldRows: false,
     listRows: null, selectedEmail: null, selectedMailbox: 'inbox', mailboxes: folders,
     viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null,
     isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
