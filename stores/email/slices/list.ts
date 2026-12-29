@@ -3,7 +3,7 @@ import type { SortLevel } from "@/lib/message-list-order";
 import type { FolderList } from "@/lib/folder-list-cache";
 import { withNewRows } from "@/stores/email/row-patches";
 import type { StoreApi } from "zustand";
-import { isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
+import { UNIFIED_ROLE_BY_ID, crossViewForId, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
@@ -22,7 +22,7 @@ import { applyEmailDeltaNow, seedNewMailBaseline } from "@/stores/email/delta-sy
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, hasDraftBaseline, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
-import { beginFirstPage, captureEmailListQuery, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
+import { beginFirstPage, captureEmailListQuery, newList, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
@@ -73,7 +73,7 @@ async function fetchAggregateFirstPage(isCurrentView: () => boolean, set: StoreS
   const enrichedEmails = await prepareFetchedRows(result.emails, get);
   if (!isCurrentView()) return;
   set({
-    emails: enrichedEmails,
+    ...newList(enrichedEmails),
     hasMoreEmails: result.hasMore,
     totalEmails: result.total,
     listOrder: crossView || hasFilters || searchQuery ? [] : getMessageListOrderFor(unifiedRole),
@@ -115,7 +115,7 @@ async function fetchTagFirstPage(client: IJMAPClient, selectedKeyword: string, i
   const enrichedEmails = await prepareFetchedRows(result.emails, get);
   if (!isCurrentView()) return;
   set({
-    emails: enrichedEmails,
+    ...newList(enrichedEmails),
     hasMoreEmails: result.hasMore,
     totalEmails: result.total,
     listOrder: order,
@@ -210,7 +210,7 @@ function paintRememberedList(load: FolderLoad, background: boolean, set: StoreSe
   const remembered = background ? undefined : rememberedFolderList(listKey);
   if (remembered) {
     set({
-      emails: annotateScheduledEmails(get, remembered.emails, get().scheduledSubmissionByEmailId),
+      ...newList(annotateScheduledEmails(get, remembered.emails, get().scheduledSubmissionByEmailId)),
       hasMoreEmails: remembered.hasMoreEmails,
       totalEmails: remembered.totalEmails,
       listOrder: order,
@@ -244,12 +244,13 @@ function paintRememberedList(load: FolderLoad, background: boolean, set: StoreSe
  */
 function canCatchUp(load: FolderLoad, background: boolean, remembered: FolderList | undefined, get: StoreGet): boolean {
   const { mailboxId, order, categoryFilter, listKey, emailsPerPage } = load;
-  const shownSync = get().emailListSync;
+  // Not from rows left of another folder: this one's baseline is not theirs.
+  const shownSync = get().oldRows ? null : get().emailListSync;
   const refreshesShownRows = background && !remembered && !!shownSync
     && shownSync.mailboxId === mailboxId
     && JSON.stringify(get().listOrder) === JSON.stringify(order);
   if (refreshesShownRows) shownFolderLists.set(get, { key: listKey, mailboxId, pageSize: emailsPerPage });
-  return (!!remembered || refreshesShownRows) && !!get().emailListSync && !categoryFilter;
+  return (!!remembered || refreshesShownRows) && !!shownSync && !categoryFilter;
 }
 
 /**
@@ -310,7 +311,7 @@ async function fetchFolderFirstPage(load: FolderLoad, set: StoreSet, get: StoreG
   const threadCounts = threadCountsPatch(enrichedEmails, result.threadCounts, get().threadEmailCounts);
   set({
     ...draftThreadsPatch(result.draftThreads),
-    emails: enrichedEmails,
+    ...newList(enrichedEmails),
     hasMoreEmails: result.hasMore,
     totalEmails: result.total,
     listOrder: order,
@@ -537,6 +538,13 @@ async function appendNextPage(client: IJMAPClient, result: ListPage, isCurrentVi
   }
 }
 
+/** The merged view a virtual folder id stands for: the one behind a tag, once the tag is left. */
+function mergedViewOf(mailboxId: string): Partial<Pick<EmailStore, 'isUnifiedView' | 'crossView' | 'unifiedRole'>> {
+  const crossView = crossViewForId(mailboxId) ?? null;
+  if (!crossView && !isUnifiedMailboxId(mailboxId)) return {};
+  return { isUnifiedView: true, crossView, unifiedRole: crossView ? null : UNIFIED_ROLE_BY_ID[mailboxId] };
+}
+
 export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setLoadingEmail' | 'holdListRow' | 'selectKeyword' | 'fetchTagCounts' | 'prefetchInitialData' | 'fetchEmails' | 'loadMoreEmails' | 'fetchEmailContent'> {
   return {
     setLoadingEmail: (loading) => set({ isLoadingEmail: loading }),
@@ -555,7 +563,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       ...cancelEmailSearch(get, state),
       selectedKeyword: keyword,
       selectedKeywordAccountId: keyword ? accountId : null,
-      ...withoutListLeft(state),
+      ...withoutListLeft(state, { selectedKeyword: keyword, selectedKeywordAccountId: keyword ? accountId : null }),
+      ...(keyword ? {} : mergedViewOf(state.selectedMailbox)),
     })),
 
     fetchTagCounts: (client) => coalesceRefresh(client, 'tagCounts', async () => {
@@ -641,18 +650,18 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       try {
         const targetMailboxId = mailboxId || get().selectedMailbox;
         if (targetMailboxId === VIRTUAL_SCHEDULED_MAILBOX_ID) {
-          set({ isLoading: false, emails: [], hasMoreEmails: false, totalEmails: 0 });
+          set({ isLoading: false, ...newList([]), hasMoreEmails: false, totalEmails: 0 });
           await get().fetchScheduledEmails(client);
+          return;
+        }
+        // A tag view takes precedence over the selected folder or merged view.
+        const { selectedKeyword } = get();
+        if (selectedKeyword) {
+          await fetchTagFirstPage(client, selectedKeyword, isCurrentView, set, get);
           return;
         }
         if (isCrossViewId(targetMailboxId) || isUnifiedMailboxId(targetMailboxId)) {
           await fetchAggregateFirstPage(isCurrentView, set, get);
-          return;
-        }
-        // A tag view takes precedence over the selected folder.
-        const { selectedKeyword } = get();
-        if (selectedKeyword) {
-          await fetchTagFirstPage(client, selectedKeyword, isCurrentView, set, get);
           return;
         }
         await fetchFolderList(client, targetMailboxId, progress, isCurrentView, set, get);
@@ -669,7 +678,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
             error: message,
             listError: message,
             isLoading: false,
-            emails: [],
+            ...newList([]),
             hasMoreEmails: false,
             totalEmails: 0
           });
@@ -686,7 +695,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       const isCurrentView = captureEmailListQuery(get);
 
       // Don't load if already loading or no more emails
-      if (view.isLoadingMore || !view.hasMoreEmails) return;
+      if (view.isLoadingMore || !view.hasMoreEmails || view.oldRows) return;
 
       if (view.isUnifiedView && (view.crossView || view.unifiedRole)) {
         await loadMoreAggregate(view, isCurrentView, set, get);

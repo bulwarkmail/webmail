@@ -2,6 +2,8 @@ import { DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch, setUntilSwitch } from "@/lib/store-epoch";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import type { Email } from "@/lib/jmap/types";
+import { emailStoreOf } from "@/stores/email/store-handle";
 import type { EmailStore, StoreSet, StoreGet } from "@/stores/email/types";
 
 export function captureEmailListView(get: StoreGet): () => boolean {
@@ -32,13 +34,38 @@ export function captureEmailListView(get: StoreGet): () => boolean {
 const emailListRequests = new WeakMap<StoreGet, number>();
 const listRequestOf = (get: StoreGet) => emailListRequests.get(get) ?? 0;
 
+/** What of the store says which folder or tag is open. */
+type OpenList = Pick<EmailStore, 'viewingAccountId' | 'selectedMailbox' | 'selectedKeyword' | 'selectedKeywordAccountId'>;
+
+/** The folder or tag open, as a key to compare. The folder behind a tag is not on screen, and changes without it. */
+export function openListKey({ viewingAccountId, selectedMailbox, selectedKeyword, selectedKeywordAccountId }: OpenList): string {
+  const login = viewingAccountId ?? useAuthStore.getState().activeAccountId;
+  return JSON.stringify(selectedKeyword ? [login, 'tag', selectedKeyword, selectedKeywordAccountId] : [login, selectedMailbox]);
+}
+
 /**
- * What opening another folder or tag drops of the list left. It leaves any
- * unified view, so a pending unified fetch or refresh can't take the new list
- * over (#1102).
+ * Whether the rows in the list are still those of the folder, tag or view
+ * open before, while the open one's first page loads. They stay in sight for a
+ * moment, so a quick switch doesn't flicker, and in the store until the server
+ * answers. Nothing may be done to them there: a tick, a key or a click would
+ * take a message the open folder doesn't show. It ends with that request,
+ * whatever ends it (beginFirstPage), so a list is never out of use for longer.
  */
-export function withoutListLeft(state: EmailStore) {
+export const hasOldRows = (state: Pick<EmailStore, 'oldRows' | 'emails' | 'isScheduledView'>): boolean =>
+  state.oldRows === 'loading' && state.emails.length > 0 && !state.isScheduledView;
+
+/** The open folder's list as it came in, in place of what was there: its rows, and no old ones any more. */
+export const newList = (emails: Email[]) => ({ emails, oldRows: false }) satisfies Partial<EmailStore>;
+
+/**
+ * What opening another folder or tag (`next`) drops of the list left. It
+ * leaves any unified view, so a pending unified fetch or refresh can't take
+ * the new list over (#1102). The rows stay until the next list is in, as old
+ * ones.
+ */
+export function withoutListLeft(state: EmailStore, next: Partial<OpenList> = {}) {
   return {
+    oldRows: state.oldRows || (state.emails.length > 0 && openListKey(state) !== openListKey({ ...state, ...next })) ? 'left' : false,
     isLoadingMore: false,
     listError: null,
     selectedEmail: null,
@@ -63,7 +90,7 @@ export function withoutListLeft(state: EmailStore) {
 /** What a list whose folder is gone leaves: nothing, until the rows of the folder that took its place are in. A search in it ends too. */
 export function withoutGoneFolder(state: EmailStore) {
   return {
-    ...withoutListLeft(state), emails: [], hasMoreEmails: false, totalEmails: 0,
+    ...withoutListLeft(state), ...newList([]), hasMoreEmails: false, totalEmails: 0,
     searchQuery: "", searchFilters: { ...DEFAULT_SEARCH_FILTERS }, externalSearchResults: [], externalSearchPending: [],
   } satisfies Partial<EmailStore>;
 }
@@ -139,10 +166,23 @@ function startListReading(get: StoreGet, firstPage: boolean): () => void {
   return reading.end;
 }
 
-/** Starts a first page's load (beginEmailListRequest); `end` lets the readings that wait for it go on. */
+/**
+ * Starts a first page's load (beginEmailListRequest); `end` lets the readings that wait for it
+ * go on. While the newest one is on its way, rows left from another folder can't be used.
+ */
 export function beginFirstPage(get: StoreGet): { isCurrentView: () => boolean; end: () => void } {
   const isCurrentView = beginEmailListRequest(get);
-  return { isCurrentView, end: startListReading(get, true) };
+  const request = listRequestOf(get);
+  const over = startListReading(get, true);
+  const markOldRows = (from: 'left' | 'loading', to: 'left' | 'loading') => {
+    if (get().oldRows === from) emailStoreOf(get)?.setState({ oldRows: to });
+  };
+  markOldRows('left', 'loading');
+  const end = () => {
+    if (request === listRequestOf(get)) markOldRows('loading', 'left');
+    over();
+  };
+  return { isCurrentView, end };
 }
 
 /** Runs a refresh or a delta after the reading on its way, one at a time. */

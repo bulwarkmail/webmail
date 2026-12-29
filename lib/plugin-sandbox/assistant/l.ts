@@ -18,6 +18,7 @@ import { DEFAULT_SEARCH_FILTERS, andFilters, buildJMAPFilter, isFilterEmpty, tex
 import type { Email } from '../../jmap/types';
 import { isAllFoldersSearchScope } from '@/lib/search-scope-folders';
 import { frontMailView } from '@/stores/email/front-view';
+import { hasOldRows } from '@/stores/email/list-requests';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -173,7 +174,9 @@ export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
   const method = 'email.getListView';
   if (!withinRate(method, plugin.id, MAX_LIST_VIEWS_PER_MINUTE)) throw new Error(`${method}: too many reads, try again in a minute`);
   const client = sessionClient(method);
-  const state = frontMailView().getState();
+  const shown = frontMailView().getState();
+  // Not the rows of the folder before, still there while this one loads.
+  const state = hasOldRows(shown) ? { ...shown, emails: [], totalEmails: 0 } : shown;
   const own = client.getAccountId();
   const summaries = (emails: Email[], max: number) => {
     const out = [];

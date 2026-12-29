@@ -541,7 +541,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           const index = state.emails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail!));
           const after = state.emails.slice(index + 1).find(e => !isLeaving(e));
           const before = state.emails.slice(0, Math.max(0, index)).reverse().find(e => !isLeaving(e));
-          selectedEmail = index === -1 ? null : (removable.size === 1 ? after ?? before ?? null : null);
+          selectedEmail = index === -1 || state.oldRows === 'loading' ? null : (removable.size === 1 ? after ?? before ?? null : null);
         }
 
         // Loaded thread members keep their other folders.
