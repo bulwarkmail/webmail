@@ -308,12 +308,11 @@ export function useMailShortcuts({
         // The messages ticked when it was asked.
         const ticks = emailStore.getState().selectedEmailKeys;
         const keys = listSelectionFor(emailStore.getState, client, 'archive');
-        const messages = resolveSelectedEmails({ ...emailStore.getState(), selectedEmailKeys: keys });
         // Counted as the selection bar counts: conversations (mail-18).
         const rows = selectionRowCount(resolveSelectedEmails(emailStore.getState()), count, disableThreading);
-        const answered = askedAbout(emailStore.getState, messages);
+        const answered = askedAbout(emailStore.getState, resolveSelectedEmails({ ...emailStore.getState(), selectedEmailKeys: keys }));
         if (!(await confirmMailRemoval('archive', count, confirmAt(ask.confirm, selectionPlace(ticks)), tRemove))) return;
-        const { get: asked, view, gone } = answered();
+        const { get: asked, view, gone, messages } = answered();
         if (gone) {
           toast.error(t('deep_link.message_not_found'));
           return;

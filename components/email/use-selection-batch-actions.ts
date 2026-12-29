@@ -197,10 +197,9 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
       sayNothingTaken('archive');
       return;
     }
-    const messages = messagesOf(keys);
-    const answered = askedAbout(emailStore.getState, messages);
+    const answered = askedAbout(emailStore.getState, messagesOf(keys));
     if (!(await confirmMailRemoval('archive', keys.size, confirm(), tRemove))) return;
-    const { get: asked, view, gone } = answered();
+    const { get: asked, view, gone, messages } = answered();
     if (gone) {
       toast.error(tRoot('deep_link.message_not_found'));
       return;

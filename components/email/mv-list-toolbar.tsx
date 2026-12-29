@@ -299,10 +299,9 @@ export function MvListToolbar({
     // The messages ticked when it was asked.
     const ticks = emailStore.getState().selectedEmailKeys;
     const keys = listSelectionFor(emailStore.getState, client, "archive");
-    const messages = resolveSelectedEmails({ ...emailStore.getState(), selectedEmailKeys: keys });
-    const answered = askedAbout(emailStore.getState, messages);
+    const answered = askedAbout(emailStore.getState, resolveSelectedEmails({ ...emailStore.getState(), selectedEmailKeys: keys }));
     if (!(await confirmMailRemoval("archive", selectionCount, confirmAt(ask.confirm, selectionAt), tRemove))) return;
-    const { get: asked, view, gone } = answered();
+    const { get: asked, view, gone, messages } = answered();
     if (gone) {
       toast.error(tRoot("deep_link.message_not_found"));
       return;

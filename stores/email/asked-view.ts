@@ -29,10 +29,15 @@ export interface AskedView {
   view: EmailStore | undefined;
   /** The messages can't be reached any more: do nothing, and say so. */
   gone: boolean;
+  /**
+   * The messages with the folders and flags they have by now, as Undo puts them back. One that
+   * has left the list since is not among them.
+   */
+  messages: Email[];
 }
 
 /** The rows of `view` with the folders and keywords the list on screen has for the same messages. */
-function withNewerRows(view: EmailStore, now: EmailStore): Email[] {
+function withNewerRows(view: EmailStore, now: EmailStore): EmailStore {
   const nameIn = (state: EmailStore) => {
     const sourceOf = listRowSource(state);
     return (email: Email) => {
@@ -42,12 +47,18 @@ function withNewerRows(view: EmailStore, now: EmailStore): Email[] {
   };
   const nameNow = nameIn(now);
   const nameThen = nameIn(view);
-  const newer = new Map(now.emails.map((email) => [nameNow(email), email]));
-  return view.emails.map((email) => {
+  const newer = new Map([...[...now.threadEmailsCache.values()].flat(), ...now.emails].map((email) => [nameNow(email), email]));
+  const renewed = (email: Email): Email => {
     const name = nameThen(email);
     const row = name ? newer.get(name) : undefined;
     return row ? { ...email, mailboxIds: row.mailboxIds, keywords: row.keywords } : email;
-  });
+  };
+  return {
+    ...view,
+    emails: view.emails.map(renewed),
+    threadEmailsCache: new Map([...view.threadEmailsCache].map(([key, members]) => [key, members.map(renewed)])),
+    selectedEmail: view.selectedEmail && renewed(view.selectedEmail),
+  };
 }
 
 /**
@@ -62,17 +73,31 @@ export function askedAbout(get: StoreGet, messages: readonly Email[] = []): () =
   const epoch = currentStoreEpoch();
   const isSameList = captureListPlace(get);
   const keys = new Set(messages.map(emailKeyFor));
-  const holds = (state: EmailStore) => resolveSelectedEmails({ ...state, selectedEmailKeys: keys }).length > 0
-    || (!!state.selectedEmail && keys.has(emailKeyFor(state.selectedEmail)));
-  const held = holds(asked);
+  /** Those of the messages `state` holds, by key: rows, members of unfolded conversations, the open one. */
+  const heldIn = (state: EmailStore): Map<string, Email> => {
+    if (keys.size === 0) return new Map();
+    const rows = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
+    const open = state.selectedEmail && keys.has(emailKeyFor(state.selectedEmail)) ? [state.selectedEmail] : [];
+    return new Map([...open, ...rows].map((email) => [emailKeyFor(email), email]));
+  };
+  const held = heldIn(asked);
+  const answer = (from: StoreGet, view: EmailStore | undefined): AskedView => {
+    const now = heldIn(from());
+    return {
+      get: from, view, gone: held.size > 0 && now.size === 0,
+      messages: messages.flatMap((email) => {
+        const key = emailKeyFor(email);
+        return now.get(key) ?? (held.has(key) ? [] : [email]);
+      }),
+    };
+  };
   return () => {
-    const now = get();
-    if (isSameList()) return { get, view: undefined, gone: held && !holds(now) };
+    if (isSameList()) return answer(get, undefined);
     // Another login is on screen: they can't be reached from here.
-    if (currentStoreEpoch() !== epoch) return { get, view: undefined, gone: true };
+    if (currentStoreEpoch() !== epoch) return { get, view: undefined, gone: true, messages: [] };
     // The folder lists as they are now: one that came in later names the folder's account.
-    const listed = { ...asked, mailboxes: now.mailboxes, accountMailboxes: now.accountMailboxes };
-    const view = { ...listed, emails: withNewerRows(listed, now) };
-    return { get: () => view, view, gone: false };
+    const now = get();
+    const view = withNewerRows({ ...asked, mailboxes: now.mailboxes, accountMailboxes: now.accountMailboxes }, now);
+    return answer(() => view, view);
   };
 }

@@ -7,6 +7,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useSelectionBatchActions } from '@/components/email/use-selection-batch-actions';
+import { undoHistory } from '@/lib/undo-history';
 import { useEmailActions } from '../use-email-actions';
 
 // A yes acts on the message it was asked about, in the folder it was asked in.
@@ -196,5 +198,77 @@ describe('a yes to a question about several messages', () => {
     const [emails, archive, , , account] = client.batchArchiveEmails.mock.calls[0];
     expect([emails.map((e: Email) => e.id), archive, account]).toEqual([['a', 'b'], 'archive', 'own']);
     expect(useEmailStore.getState().emails).toHaveLength(1);
+  });
+});
+
+describe('Undo after a yes', () => {
+  const asked = () => message('a', ['inbox']);
+  /** Drawn first, then run: a hook draws nothing inside act. */
+  const archiveTicked = () => renderHook(() => useSelectionBatchActions({
+    client: client as never, ask: ask as never, disableThreading: false, emails: [], isProcessing: false, later: (fn) => fn(),
+    selectedEmailKeys: new Set(['a', 'b']), selectionFolders: { login: 'carol', mailboxes: folders }, selectionRows: 2, setIsProcessing: () => {},
+  })).result.current.handleBatchArchive;
+
+  it.each([
+    ['a delete', () => { const now = actions(); return () => now.handleDelete(asked()); }],
+    ['a delete of ticked messages', () => removeSelected],
+    ['an archived conversation', () => { const now = actions(); return () => now.handleArchiveRow(asked(), useEmailStore.getState().emails); }],
+    ['archived ticked messages', archiveTicked],
+  ])('puts back the folders and flags they had by then: %s', async (_what, prepare) => {
+    const undoMove = vi.fn().mockResolvedValue(undefined);
+    const rows = (over: Partial<Email>) => ['a', 'b'].map((id) => message(id, ['inbox'], { threadId: 't', ...over }));
+    useEmailStore.setState({ selectedMailbox: 'inbox', emails: rows({}), selectedEmailKeys: new Set(['a', 'b']), undoMove });
+    // Marked unread and copied to another folder while the question stood.
+    meanwhile = () => useEmailStore.setState({ emails: rows({ keywords: {}, mailboxIds: { inbox: true, work: true } }) });
+    const run = prepare();
+    await act(async () => { await run(); });
+    undoHistory().at(-1)!.run();
+    const points = undoMove.mock.calls[0][1].flatMap((batch: { points: unknown[] }) => batch.points);
+    expect(points.length).toBeGreaterThan(0);
+    for (const point of points) expect(point).toMatchObject({ mailboxIds: { inbox: true, work: true }, seen: false });
+  });
+
+  it('leaves out one that had left the list', async () => {
+    const undoMove = vi.fn().mockResolvedValue(undefined);
+    useEmailStore.setState({ selectedMailbox: 'inbox', emails: [asked(), message('b', ['inbox'])], selectedEmailKeys: new Set(['a', 'b']), undoMove });
+    meanwhile = () => useEmailStore.setState({ emails: [asked()] });
+    const run = archiveTicked();
+    await act(async () => { await run(); });
+    undoHistory().at(-1)!.run();
+    expect(undoMove.mock.calls[0][1].flatMap((batch: { points: { id: string }[] }) => batch.points.map((point) => point.id))).toEqual(['a']);
+  });
+});
+
+describe('another folder on screen by the yes', () => {
+  const count = (id: string) => useEmailStore.getState().mailboxes.find((m) => m.id === id)!.totalEmails;
+
+  it.each([
+    ['one message', () => { const now = actions(); return () => now.handleDelete(message('a', ['inbox'])); }],
+    ['ticked messages', () => removeSelected],
+  ])('goes on loading, and the counts of the folders it was about change: %s', async (_what, prepare) => {
+    useEmailStore.setState({ selectedMailbox: 'inbox', emails: [message('a', ['inbox'])], selectedEmailKeys: new Set(['a']) });
+    meanwhile = () => { open('work', []); useEmailStore.setState({ isLoading: true }); };
+    const remove = prepare();
+    await act(async () => { await remove(); });
+    expect([count('inbox'), count('trash')]).toEqual([0, 2]);
+    expect(useEmailStore.getState().isLoading).toBe(true);
+  });
+
+  it('keeps its ticks and its open message, and the login browsed keeps its counts', async () => {
+    const dave = [folder('inbox', 'inbox', { totalEmails: 5 }), folder('trash', 'trash', { totalEmails: 5 })];
+    useAuthStore.setState({ getClientForAccount: (() => client) as never });
+    useEmailStore.setState({
+      viewingAccountId: 'dave', accountMailboxes: { dave }, selectedMailbox: 'inbox', emails: [message('a', ['inbox'])], selectedEmailKeys: new Set(['a']),
+    });
+    client.batchMoveEmails.mockImplementation(async () => {
+      useEmailStore.getState().selectAccountMailbox(null, 'inbox');
+      const own = message('a', ['inbox']);
+      useEmailStore.setState({ emails: [own], selectedEmail: own, selectedEmailKeys: new Set(['a']) });
+    });
+    await removeSelected();
+    const state = useEmailStore.getState();
+    expect([state.emails.length, state.selectedEmail?.id, [...state.selectedEmailKeys]]).toEqual([1, 'a', ['a']]);
+    expect(state.accountMailboxes.dave.map((m) => m.totalEmails)).toEqual([4, 6]);
+    expect([count('inbox'), count('trash')]).toEqual([1, 1]);
   });
 });

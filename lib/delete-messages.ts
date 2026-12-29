@@ -214,13 +214,15 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
     t,
     tRemove,
   }))) return false;
-  const { get: asked, view, gone } = answered();
+  const { get: asked, view, gone, messages: now } = answered();
   if (gone) {
     toast.error(t('deep_link.message_not_found'));
     return false;
   }
   // Undo puts back what moved to the Trash and what left the Trash or Junk.
-  const restore = trash.length + leave.length > 0 ? restoreBatchesFor(asked, [...trash, ...leave], client) : null;
+  const mayDestroy = new Set(forever.map(emailKeyFor));
+  const kept = now.filter((message) => !mayDestroy.has(emailKeyFor(message)));
+  const restore = kept.length > 0 ? restoreBatchesFor(asked, kept, client) : null;
   const removed = leave.length > 0 ? t('notifications.left_folder', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
   const undoAction = undoMoveAction(get, client, restore, undo, undefined, o.reopen);
   // The ticks by name once they changed: a yes never covers more than it asked about.
@@ -246,7 +248,6 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
   await runBatchEmailAction(get, set, async () => {
     // Decided again by where each message is now; destroyed only when the
     // question said so (`forever`).
-    const mayDestroy = new Set(forever.map(emailKeyFor));
     const done = await (view
       ? get().batchDelete(client, taken, mayDestroy, !!o.forGood, view)
       : get().batchDelete(client, taken, mayDestroy, ...(o.forGood ? [true] : [])));

@@ -276,7 +276,6 @@ export function useEmailActions({
     // mail). So ask first, as the batch delete does; a move to Trash gets
     // Undo instead.
     const permanent = forGood || deleteDestroys(emailStore.getState, emailToDelete, client);
-    const restore = permanent ? null : restoreBatchesFor(emailStore.getState, [emailToDelete], client);
     // In the Trash or Junk on screen and another folder too: it leaves that
     // folder (folderToLeaveOnDelete), said so in the question and the toast.
     const leaving = permanent ? undefined : folderToLeaveOnDelete(emailStore.getState, emailToDelete, client);
@@ -300,8 +299,10 @@ export function useEmailActions({
       return;
     }
 
-    const { view, gone } = answered();
+    const { get: asked, view, gone, messages } = answered();
     if (gone) return sayGone();
+    // Undo puts it back as it is now, not as it was before the question.
+    const restore = permanent ? null : restoreBatchesFor(asked, messages, client);
     from.leave?.();
     // Another folder on screen keeps its open message.
     const reopen = view ? undefined : reopenAfterUndo(emailToDelete);
@@ -393,7 +394,9 @@ export function useEmailActions({
     }
     // The folder open when it was asked says which one the message leaves.
     const { view } = answered();
-    const restorePoints = permanent ? null : restoreBatchesFor(emailStore.getState, [target], client, { client: context.client, accountId: context.accountId });
+    const listed = emailStore.getState().emails.find(context.matcherFor(emailStore.getState()));
+    const now = listed ? { ...target, mailboxIds: listed.mailboxIds, keywords: listed.keywords } : target;
+    const restorePoints = permanent ? null : restoreBatchesFor(emailStore.getState, [now], client, { client: context.client, accountId: context.accountId });
     await leave();
     try {
       // false: a plugin stopped it and said why.
@@ -700,9 +703,9 @@ export function useEmailActions({
     if (!isArchiveActionEnabled()) return;
     const answered = askedAbout(emailStore.getState, members);
     if (!(await confirmConversationRemoval('archive', confirmAt(ask.confirm, at), tRemove))) return;
-    const { get: asked, view, gone } = answered();
+    const { get: asked, view, gone, messages } = answered();
     if (gone) return sayGone();
-    const restore = restoreBatchesFor(asked, members, client);
+    const restore = restoreBatchesFor(asked, messages, client);
     if (!view) leave();
     await runBatchEmailAction(emailStore.getState, emailStore.setState, () => emailStore.getState().batchArchive(client, undefined, keysOf(members), ...(view ? [view] : [])), {
       success: batchToastTitle(t, 'archive', 1, disableThreading),
