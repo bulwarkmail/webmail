@@ -662,27 +662,44 @@ export class MailListSteps {
     return list;
   }
   /**
-   * The folders a message is in right now, as `mailboxIds` names them, each of `folderIds` with its
-   * role (null: it has none, or is gone); null when the message is gone. Only the server is asked,
-   * never the copy on the device. Throws without its answer, or when that leaves out the message's
-   * folders or one of `folderIds`. Those are named, as a list of all folders can be cut short.
+   * The folders each message is in right now, in the order asked: as `mailboxIds` names them, each
+   * of `folderIds` with its role (null: it has none, or is gone); null for a message that is gone.
+   * Only the server is asked, never the copy on the device. Throws unless all of it was answered:
+   * every message, and every one of `folderIds`. Those are named, as a list of all folders can be
+   * cut short.
    */
-  async getEmailPlace(emailId: string, folderIds: string[], accountId?: string): Promise<EmailPlace | null> {
+  async getEmailPlaces(emailIds: string[], folderIds: string[], accountId?: string): Promise<Array<EmailPlace | null>> {
     const target = accountId || this.c.accountId;
-    const ids = folderIds.map((id) => (id.startsWith(`${target}:`) ? id.slice(target.length + 1) : id));
-    const response = await this.c.api.requestNetworkOnly([
-      call('Email/get', { accountId: target, ids: [emailId], properties: ['id', 'mailboxIds'] }, '0'),
-      call('Mailbox/get', { accountId: target, ids, properties: ['id', 'role'] }, '1'),
-    ]);
-    const { list, notFound } = requireResult(response, 'Email/get', 'Failed to read the message\'s folders');
-    const folders = requireResult(response, 'Mailbox/get', 'Failed to read the folders', 1);
-    if ((notFound as string[] | undefined)?.includes(emailId)) return null;
-    const mailboxIds = (list as Email[] | undefined)?.find((email) => email.id === emailId)?.mailboxIds;
-    const roles = new Map<string, string | null>(((folders.list ?? []) as Array<{ id: string; role?: string | null }>).map(({ id, role }) => [id, role ?? null]));
-    const isAnswered = (id: string) => roles.has(id) || !!(folders.notFound as string[] | undefined)?.includes(id);
-    if (!mailboxIds || !ids.every(isAnswered)) throw new Error('The answer does not say where the message is');
-    const place = Object.fromEntries(Object.keys(mailboxIds).filter((id) => mailboxIds[id]).map((id) => [id, roles.get(id) ?? null]));
-    return target === this.c.accountId ? place : scopedKeys(place, target);
+    const folders = [...new Set(folderIds.map((id) => (id.startsWith(`${target}:`) ? id.slice(target.length + 1) : id)))];
+    const size = this.c.api.getMaxObjectsInGet();
+    const calls = [
+      ...batched(emailIds, size).map((ids) => ['Email/get', { accountId: target, ids, properties: ['id', 'mailboxIds'] }] as const),
+      ...batched(folders, size).map((ids) => ['Mailbox/get', { accountId: target, ids, properties: ['id', 'role'] }] as const),
+    ];
+    const places = new Map<string, Record<string, boolean> | null>();
+    const roles = new Map<string, string | null>();
+    for (const part of batched(calls, this.c.api.getMaxCallsInRequest())) {
+      const response = await this.c.api.requestNetworkOnly(part.map(([method, args], index) => call(method, args, String(index))));
+      part.forEach(([method], index) => {
+        const { list, notFound } = requireResult(response, method, 'Failed to read the message\'s folders', index);
+        for (const { id, mailboxIds, role } of (list ?? []) as Array<{ id: string; mailboxIds?: Record<string, boolean>; role?: string | null }>) {
+          if (method === 'Mailbox/get') roles.set(id, role ?? null);
+          else if (mailboxIds) places.set(id, mailboxIds);
+        }
+        for (const id of (notFound ?? []) as string[]) (method === 'Mailbox/get' ? roles : places).set(id, null);
+      });
+    }
+    if (!emailIds.every((id) => places.has(id)) || !folders.every((id) => roles.has(id))) throw new Error('The answer does not say where the messages are');
+    return emailIds.map((id) => {
+      const mailboxIds = places.get(id);
+      if (!mailboxIds) return null;
+      const place = Object.fromEntries(Object.keys(mailboxIds).filter((folder) => mailboxIds[folder]).map((folder) => [folder, roles.get(folder) ?? null]));
+      return target === this.c.accountId ? place : scopedKeys(place, target);
+    });
+  }
+  /** getEmailPlaces for one message. */
+  async getEmailPlace(emailId: string, folderIds: string[], accountId?: string): Promise<EmailPlace | null> {
+    return (await this.getEmailPlaces([emailId], folderIds, accountId))[0];
   }
   async queryEmailFields(
     filter: Record<string, unknown>,

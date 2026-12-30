@@ -133,17 +133,19 @@ export function withRowKeywords(
   };
 }
 
-/** The list, the open message and the loaded conversations with the messages `isTarget` matches in the folders `mailboxIds`. */
+/** The list, the open message and the loaded conversations with each message in the folders `now` gives for it, if any. */
 export function withFolders(
   state: ListState & { threadEmailsCache: Map<string, Email[]> },
-  isTarget: (email: Email) => boolean,
-  mailboxIds: Record<string, boolean>,
+  now: (email: Email) => Record<string, boolean> | undefined,
 ): ListState & { threadEmailsCache: Map<string, Email[]> } {
-  const moved = (email: Email) => (isTarget(email) ? { ...email, mailboxIds } : email);
+  const moved = (email: Email) => {
+    const mailboxIds = now(email);
+    return mailboxIds ? { ...email, mailboxIds } : email;
+  };
   return {
     emails: state.emails.map(moved),
     selectedEmail: state.selectedEmail && moved(state.selectedEmail),
-    threadEmailsCache: new Map([...state.threadEmailsCache].map(([key, members]) => [key, members.some(isTarget) ? members.map(moved) : members])),
+    threadEmailsCache: new Map([...state.threadEmailsCache].map(([key, members]) => [key, members.some(now) ? members.map(moved) : members])),
   };
 }
 

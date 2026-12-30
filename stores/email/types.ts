@@ -8,7 +8,7 @@ import type { HeldKeywords, SortLevel } from "@/lib/message-list-order";
 import type { SearchFilters } from "@/lib/jmap/search-utils";
 import type { ProvidedSearchResult } from "@/lib/plugin-search-results";
 import type { StorageQuota } from "@/lib/quota";
-import type { LeaveView } from "@/stores/email/deletes";
+import type { ForeverDelete, LeaveView } from "@/stores/email/deletes";
 import type { UnreadSection } from "@/lib/unread-first";
 import type { UnifiedAccountClient, UnifiedMailboxCounts } from "@/lib/unified-mailbox";
 
@@ -537,12 +537,13 @@ export interface EmailStore {
   batchSetStarred: (client: IJMAPClient, starred: boolean, keys?: Set<string>) => Promise<boolean>;
   /**
    * Deletes the ticked rows, or the messages `keys` names; each is destroyed
-   * or moved to the Trash by where it is (deleteDestroys). `mayDestroy`: the
-   * keys the user's question said would be destroyed; one that went to
-   * Trash while the question was open is never destroyed unasked.
-   * `anywhere`: those keys are destroyed in whatever folder they are (Shift+Delete).
+   * or moved to the Trash by where it is (deleteDestroys). `forever`: the
+   * messages the user's question said would be destroyed, which also takes what
+   * became of each; one that went to Trash while the question was open is
+   * never destroyed unasked. One that isn't where the question found it stays.
+   * `anywhere`: those are destroyed in whatever folder they are (Shift+Delete).
    */
-  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>, anywhere?: boolean) => Promise<boolean>;
+  batchDelete:(client: IJMAPClient, keys?: Set<string>, forever?: ForeverDelete, anywhere?: boolean) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.

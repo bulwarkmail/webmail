@@ -268,6 +268,10 @@ export class DemoMailLists extends DemoDomain {
       .map((id) => [id, folders.find((folder) => folder.id === id)?.role ?? null]));
   }
 
+  async getEmailPlaces(emailIds: string[], folderIds: string[], accountId?: string): Promise<Array<EmailPlace | null>> {
+    return Promise.all(emailIds.map((id) => this.getEmailPlace(id, folderIds, accountId)));
+  }
+
   async queryEmailFields(filter: Record<string, unknown>, properties: string[], accountId?: string, limit: number = 10000): Promise<Array<Record<string, unknown>>> {
     const filtered = this.data.emails.filter(this.#inAccount(accountId)).filter(e => this.#matchesFilter(e, filter));
     filtered.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());

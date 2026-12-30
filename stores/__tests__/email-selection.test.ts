@@ -6,6 +6,7 @@ import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import type { Email } from '@/lib/jmap/types';
 import { makeEmail } from './helpers/mail-rows';
 
@@ -302,7 +303,7 @@ const twin = (account: string, subject: string): Email => ({
 const initialAuthState = useAuthStore.getState();
 const initialEmailState = useEmailStore.getState();
 const makeClient = () => ({
-  batchDeleteEmails: vi.fn(async () => {}),
+  batchDeleteEmails: vi.fn(async () => {}), getEmailPlaces: placesAsShown,
   getMailboxes: vi.fn(async () => []),
 }) as unknown as IJMAPClient;
 let clientA: IJMAPClient;

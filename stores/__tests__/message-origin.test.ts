@@ -4,6 +4,7 @@ import { actionKeyFor, mailOrigin, markOrigin, originOf } from '@/lib/mail-origi
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { foreverDelete } from '@/stores/email/deletes';
 import { messageRef } from '@/stores/email/routing';
 import { restoreBatchesFor } from '@/stores/email/restore-points';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -77,6 +78,7 @@ function makeClient(login: string, own: Account) {
     return async (...args: unknown[]) => {
       requests.push([login, name, args]);
       if (name === 'getThread') return { id: args[0], emailIds: conversation.length > 0 ? conversation : [String(args[0]).slice(1)] };
+      if (name === 'getEmailPlaces') return (args[0] as string[]).map((id) => Object.fromEntries(Object.keys(at(id, args[2]).mailboxIds).map((folder) => [folder, folders((args[2] as Account) ?? own).find((m) => (m.originalId ?? m.id) === folder)?.role ?? null])));
       if (name === 'getEmailFields') return (args[0] as string[]).map((id) => ({ id, ...at(id, args[2]) }));
       // By the ids the server knows, also in an account the login lists under others.
       if (name === 'getMailboxes') return folders((args[0] as Account) ?? own).map((m) => ({ ...m, id: m.originalId, originalId: undefined }));
@@ -379,7 +381,7 @@ it('deletes messages for good in their account, and takes them off a list the ne
   store().selectMailbox('team:b');
   useEmailStore.setState({ selectedEmailKeys: new Set(['m2']) });
   const before = snapshot();
-  await store().batchDelete(client, undefined, new Set(['m2']));
+  await store().batchDelete(client, undefined, foreverDelete(store().emails.filter((email) => email.id === 'm2')));
   expect(changedSince(before)).toEqual(['own m2']);
   expect([store().emails.map((email) => email.id), [...store().selectedEmailKeys]]).toEqual([['m3'], []]);
 });

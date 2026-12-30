@@ -5,6 +5,7 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { deleteMessages } from '@/lib/delete-messages';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import { MailAskProvider } from '@/components/email/mail-ask';
@@ -182,11 +183,12 @@ it.each([
   expect(undoMove.mock.calls[0][1].flatMap((batch: { points: { id: string }[] }) => batch.points.map((point) => point.id))).toEqual(['a', 'b']);
 });
 
-it('a yes to "Delete forever?" says and undoes what it did by then', async () => {
+it('a yes to "Delete forever?" for some says and undoes what it did with the others', async () => {
   const undoMove = vi.fn().mockResolvedValue(undefined);
-  useEmailStore.setState({ emails: [message('a', ['trash']), message('b', ['trash'])], selectedEmailKeys: new Set(['a', 'b']), undoMove });
-  // b was put back in the Inbox while the question stood.
-  meanwhile = () => useEmailStore.setState({ emails: [message('a', ['trash']), message('b', ['inbox'])] });
+  client.getEmailPlaces = vi.fn(placesAsShown);
+  useEmailStore.setState({ emails: [message('a', ['trash']), message('b', ['inbox'])], selectedEmailKeys: new Set(['a', 'b']), undoMove });
+  // b reached the Trash while the question stood: it was not to be destroyed.
+  meanwhile = () => useEmailStore.setState({ emails: [message('a', ['trash']), message('b', ['trash'])] });
   await act(async () => { await removeSelected(); });
   expect([client.batchDeleteEmails.mock.calls.map(([ids]) => ids), client.batchMoveEmails.mock.calls.map(([ids]) => ids)]).toEqual([[['a']], [['b']]]);
   expect(useToastStore.getState().toasts.at(-1)!.title).toBe('notifications.deleted_mixed');
