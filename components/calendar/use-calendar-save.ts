@@ -206,7 +206,8 @@ export function useCalendarSave(
           const recurring = isRecurringEvent(editEvent);
           // Before the first of the writes a series can take. From one
           // occurrence on, the rest becomes a series of its own there.
-          if (!(recurring && scope === "this_and_future") && isInOtherAccount(editEvent, data.calendarIds, useCalendarStore.getState().calendars)) {
+          const { calendars: allCalendars, accountClientsActiveId } = useCalendarStore.getState();
+          if (!(recurring && scope === "this_and_future") && isInOtherAccount(editEvent, data.calendarIds, allCalendars, accountClientsActiveId)) {
             throw new OtherAccountCalendarError();
           }
           if (recurring) {

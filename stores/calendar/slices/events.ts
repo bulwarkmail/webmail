@@ -6,7 +6,7 @@ import { eventStartInstant } from '@/lib/calendar-event-time';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { participantLimitOf } from '@/lib/calendar-participants';
-import { withNewOverrideDetails } from '@/lib/recurrence-instances';
+import { baseEventStoreId, withNewOverrideDetails } from '@/lib/recurrence-instances';
 import type { EventUpdateOptions } from '@/lib/recurrence-scope-edit';
 import { calendarHooks } from '@/lib/plugin-hooks';
 import { eventToView } from '@/lib/plugin-projection';
@@ -256,7 +256,15 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         // Resolve shared event IDs and client-side expanded occurrence IDs
         const target = resolveMutationTarget(get().events, id, 'occurrence');
         const { storeEvent, realId, targetAccountId } = target;
-        if (isInOtherAccount({ accountId: targetAccountId, localAccountId: target.localAccountId }, updates.calendarIds, get().calendars)) {
+        const isShared = storeEvent
+          ? !!storeEvent.isShared
+          : (get().events.find(e => baseEventStoreId(e) === id)?.isShared ?? !!splitStoreId(id).accountId);
+        if (isInOtherAccount(
+          { accountId: targetAccountId, localAccountId: target.localAccountId, isShared },
+          updates.calendarIds,
+          get().calendars,
+          get().accountClientsActiveId,
+        )) {
           throw new OtherAccountCalendarError();
         }
         client = resolveAccountClient(client, target.localAccountId);
