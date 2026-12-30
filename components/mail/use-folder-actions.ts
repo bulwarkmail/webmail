@@ -104,9 +104,9 @@ export function useFolderActions({
       if (count === null) return; // a plugin stopped it and said why
       if (currentStoreEpoch() === epoch) {
         await refreshLoginMailboxes(viewing, folderClient);
-        if (selectedMailbox === mailboxId && emailStore.getState().viewingAccountId === viewing) {
-          await fetchEmails(client, mailboxId);
-        }
+        // The folder open now: another one may have been opened meanwhile.
+        const { selectedMailbox: shown, viewingAccountId } = emailStore.getState();
+        if (shown === mailboxId && viewingAccountId === viewing) await fetchEmails(client, mailboxId);
       }
       if (count > 0) {
         toast.success(t('mailbox_context_menu.toast_marked_read_count', { count }));
@@ -149,7 +149,8 @@ export function useFolderActions({
       // Every folder a plugin stopped: it said why, nothing to report.
       if (stopped && total === 0) return;
       await fetchMailboxes(client);
-      if (selectedMailbox && ids.includes(selectedMailbox)) await fetchEmails(client, selectedMailbox);
+      const { selectedMailbox: shown } = emailStore.getState();
+      if (shown && ids.includes(shown)) await fetchEmails(client, shown);
       if (total > 0) {
         toast.success(t('mailbox_context_menu.toast_marked_read_count', { count: total }));
       } else {
@@ -184,9 +185,9 @@ export function useFolderActions({
       if (total === null) return; // a plugin stopped it and said why
       if (currentStoreEpoch() === epoch) {
         await refreshLoginMailboxes(viewing, folderClient);
-        if (selectedMailbox && emailStore.getState().viewingAccountId === viewing) {
-          await fetchEmails(client, selectedMailbox);
-        }
+        // The folder open now: from the folder list, the active login's inbox was just opened.
+        const { selectedMailbox: shown, viewingAccountId } = emailStore.getState();
+        if (shown && viewingAccountId === viewing) await fetchEmails(client, shown);
       }
       if (total > 0) {
         toast.success(t('mailbox_context_menu.toast_marked_read_count', { count: total }));

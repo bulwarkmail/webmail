@@ -144,4 +144,71 @@ describe('useFolderActions mark-read across logins', () => {
     expect(clientA.markAllAsRead).not.toHaveBeenCalled();
     expect(clientB.markAllAsRead).not.toHaveBeenCalled();
   });
+
+  describe('the list and the open folder match at the end', () => {
+    const own = [
+      box('inbox', 'Inbox', 4, { role: 'inbox', accountId: 'jmap-a' }),
+      box('d', 'Trash', 0, { role: 'trash', accountId: 'jmap-a' }),
+    ];
+
+    /** Every folder of the active login lists one message, named after the folder. */
+    function setupOwnFolders(over: { viewingAccountId: string | null; markMailboxAsRead?: () => Promise<number> }) {
+      const { clientA } = setupTwoLogins();
+      vi.mocked(clientA.getAllMailboxesWithState).mockResolvedValue({ mailboxes: own, states: {} });
+      vi.mocked(clientA.getEmails).mockImplementation(async (folder) => ({
+        emails: [{
+          id: `m-${folder}`, threadId: `t-${folder}`, subject: folder, keywords: {}, mailboxIds: { [folder as string]: true },
+          receivedAt: '2026-12-29T10:00:00Z', from: [], to: [],
+        }],
+        hasMore: false, total: 1,
+      }) as never);
+      if (over.markMailboxAsRead) vi.mocked(clientA.markMailboxAsRead).mockImplementation(over.markMailboxAsRead);
+      useEmailStore.setState({ mailboxes: own, viewingAccountId: over.viewingAccountId, selectedMailbox: 'd' } as never);
+      const openFolder = async (id: string) => {
+        useEmailStore.getState().selectAccountMailbox(null, id);
+        await useEmailStore.getState().fetchEmails(clientA, id);
+      };
+      const { result } = renderHook(() => useFolderActions({
+        client: clientA,
+        mailboxes: own,
+        // As rendered before anything was opened.
+        selectedMailbox: 'd',
+        ask: { confirm: vi.fn().mockResolvedValue(true) } as never,
+        openFolder,
+        showListOnPhone: vi.fn(),
+        buildPopulatedUnifiedAccounts: vi.fn().mockResolvedValue([]),
+      }));
+      return { result, openFolder };
+    }
+
+    const shown = () => {
+      const { selectedMailbox, emails } = useEmailStore.getState();
+      return [selectedMailbox, emails.map((e) => e.subject)];
+    };
+
+    it('after marking all folders read from the folder list, with a folder of another login open', async () => {
+      const { result } = setupOwnFolders({ viewingAccountId: 'login-b' });
+      await act(async () => {
+        result.current.toActiveLogin();
+        await result.current.handleMarkAllFoldersRead();
+      });
+      expect(shown()).toEqual(['inbox', ['inbox']]);
+    });
+
+    it.each(['handleMarkFolderRead', 'handleMarkFolderTreeRead'] as const)('after %s, when another folder was opened meanwhile', async (action) => {
+      let marked!: (count: number) => void;
+      const { result, openFolder } = setupOwnFolders({
+        viewingAccountId: null,
+        markMailboxAsRead: () => new Promise<number>((resolve) => { marked = resolve; }),
+      });
+      await act(async () => {
+        const pending = result.current[action]('d');
+        await vi.waitFor(() => expect(marked).toBeDefined());
+        await openFolder('inbox');
+        marked(1);
+        await pending;
+      });
+      expect(shown()).toEqual(['inbox', ['inbox']]);
+    });
+  });
 });
