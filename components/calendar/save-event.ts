@@ -5,6 +5,7 @@ import { isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-descri
 import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
+import { withTypeFromName } from "@/lib/media-type";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
@@ -244,7 +245,7 @@ async function applyAttachments(form: EventDraft, data: Partial<CalendarEvent>) 
       try {
         if (!attachTarget) throw new Error("Not connected");
         added = await Promise.all(pendingAttachments.map(async ({ file }) => attachmentLink(
-          await attachTarget.client.uploadBlob(file, { accountId: attachTarget.accountId, noHold: true }),
+          await attachTarget.client.uploadBlob(withTypeFromName(file), { accountId: attachTarget.accountId, noHold: true }),
           file.name,
         )));
       } catch {

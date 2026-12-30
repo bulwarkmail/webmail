@@ -11,6 +11,7 @@ import { migrateLegacyFlatNodes } from '@/lib/files-legacy-migration';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
 import { jmapError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
+import { withTypeFromName } from '@/lib/media-type';
 import { aboutItem, folderDepthError } from '@/lib/file-errors';
 import { composedName } from '@/lib/file-name-rules';
 import { imageBlobUrl } from '@/lib/file-preview';
@@ -621,7 +622,7 @@ async function uploadBlobShowingProgress(
   show: (progress: UploadProgress) => void,
 ): Promise<BlobUpload> {
   show({ ...at, loaded: 0, total: file.size });
-  const upload = await client.uploadBlob(file, {
+  const upload = await client.uploadBlob(withTypeFromName(file), {
     signal,
     onProgress: (loaded, total) => show({ ...at, loaded, total }),
   });

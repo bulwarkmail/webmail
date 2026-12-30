@@ -55,6 +55,7 @@ import { ComposerBarCompactContext, ComposerBarLabelsFitContext, barLabelClasses
 import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-menu";
 import { RecipientChipInput } from "@/components/email/recipient-chip-input";
 import { useRecipientAutocomplete } from "@/components/email/use-recipient-autocomplete";
+import { withTypeFromName } from "@/lib/media-type";
 import type { MessagePriority } from "@/lib/message-priority";
 import { readSelection as readEditorSelection, replaceTextareaRange } from "@/lib/plugin-sandbox/composer-edit";
 import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
@@ -2373,9 +2374,10 @@ function ComposerSession({
   }, [validationErrors.to]);
 
   const handleImageUpload = useCallback(async (
-    file: File,
+    picked: File,
   ): Promise<{ src: string; cid: string } | null> => {
     if (!client) return null;
+    const file = withTypeFromName(picked);
     pickedRef.current = true;
     // Into the account the message is written from, or nowhere.
     const uploadClient = composerClientRef.current;
@@ -2541,6 +2543,7 @@ function ComposerSession({
     }
 
     if (!opts?.handedIn) pickedRef.current = true;
+    files = files.map(withTypeFromName);
     // Let plugins veto each upload before it's queued.
     const allowedFiles: File[] = [];
     for (const file of files) {
