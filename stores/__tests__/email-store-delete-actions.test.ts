@@ -16,6 +16,7 @@ import { IncompleteDeleteError } from '@/lib/jmap/delete-error';
 import { restoreTarget } from '@/lib/trash-origin';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { answerPlaces } from '@/lib/__tests__/helpers/places';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
@@ -72,6 +73,8 @@ describe('delete by message folder', () => {
     Object.assign(client, { accountId: 'c', apiUrl: `${SERVER}/jmap` });
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as { methodCalls: [string, Args, string][] };
+      const places = answerPlaces(body.methodCalls as never);
+      if (places) return new Response(JSON.stringify(places));
       const methodResponses = body.methodCalls.map(([method, args, tag]) => {
         if (method === 'Mailbox/get') return [method, { accountId: args.accountId, list: args.accountId === 'd' ? GROUP_RAW : useEmailStore.getState().mailboxes }, tag];
         if (method === 'Email/set') {
@@ -84,8 +87,6 @@ describe('delete by message folder', () => {
             updated: args.update && Object.fromEntries(Object.keys(args.update).map((id) => [id, null])),
           }, tag];
         }
-        // Everything asked about here is in Trash.
-        if (method === 'Email/get') return [method, { accountId: args.accountId, list: (args as { ids?: string[] }).ids?.map((id) => ({ id, mailboxIds: { trash: true } })) ?? [] }, tag];
         return [method, { accountId: args.accountId, list: [] }, tag];
       });
       return new Response(JSON.stringify({ methodResponses }), { status: 200 });
@@ -791,7 +792,10 @@ describe('permanent delete', () => {
       const login = ['a', 'b'].find(id => url === `https://${id}.example.invalid/jmap`);
       if (!login) throw new Error(`Blocked unexpected URL: ${url}`);
       expect(new Headers(init.headers).get('Authorization')).toBe(`Bearer synthetic-${login}`);
-      const [[method, args]] = JSON.parse(String(init.body)).methodCalls;
+      const { methodCalls } = JSON.parse(String(init.body));
+      const places = answerPlaces(methodCalls);
+      if (places) return new Response(JSON.stringify(places));
+      const [[method, args]] = methodCalls;
       if (method === 'Mailbox/get') return new Response(JSON.stringify({ methodResponses: [[method, { list: [] }, '0']] }));
       expect(method).toBe('Email/set');
       const r = { login, ...args }; const index = requests.length; requests.push(r);
@@ -1112,6 +1116,8 @@ describe('bulk delete routing', () => {
         const login = (['a', 'b'] as const).find(id => url === `${server(id)}/jmap`);
         if (!login) throw new Error(`Unexpected synthetic request: ${url}`);
         const body = JSON.parse(String(init.body)) as { methodCalls: [string, Args, string][] };
+        const places = answerPlaces(body.methodCalls as never);
+        if (places) return new Response(JSON.stringify(places));
         const methodResponses = body.methodCalls.map(([method, args, tag]) => {
           requests.push({ login, authorization: new Headers(init.headers).get('Authorization'), method, args });
           if (method === 'Mailbox/get') return [method, { accountId: args.accountId, list: folders[login][args.accountId] ?? [] }, tag];

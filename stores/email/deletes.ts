@@ -15,6 +15,7 @@ import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { inAccountFolder, mailboxesInView, namespacedFolder, resolveEmailActionContext, sourceMailboxesKey, withOwnSource } from "@/stores/email/routing";
+import { withFolders } from "@/stores/email/row-patches";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 
 /** The store's error when the server refused part of a delete without saying why. */
@@ -137,6 +138,26 @@ export function stillDestroysWhereAsked(asked: Pick<Email, 'mailboxIds'>, place:
   return isSame && destroysOnDelete(now, { trash: withRole('trash'), junk: withRole('junk') }, useSettingsStore.getState());
 }
 
+/** The folders of `place`, as `mailboxIds` has them. */
+export function mailboxIdsOf(place: EmailPlace): Record<string, boolean> {
+  return Object.fromEntries(Object.keys(place).map((id) => [id, true]));
+}
+
+/** The messages a question said are deleted for good, and what became of each: filled in while the delete runs. */
+export interface ForeverDelete {
+  /** As the question had them, by key (emailKeyFor). */
+  readonly asked: ReadonlyMap<string, Email>;
+  readonly destroyed: Email[];
+  /** Not where the question found them: they stayed. */
+  readonly moved: Email[];
+  /** Not there any more. */
+  readonly gone: Email[];
+}
+
+export function foreverDelete(messages: Email[]): ForeverDelete {
+  return { asked: new Map(messages.map((email) => [emailKeyFor(email), email])), destroyed: [], moved: [], gone: [] };
+}
+
 /** The ids of the folders a message is in. */
 export function folderIdsOf(email: Pick<Email, 'mailboxIds'>): string[] {
   return Object.keys(email.mailboxIds ?? {}).filter((id) => email.mailboxIds![id]);
@@ -256,8 +277,13 @@ interface DeleteGroup {
   login?: string | null;
   accountId?: string;
   owner?: string;
+  /** In the folders the question found them in. */
   messages: Email[];
   confirmed: Set<string>;
+  /** Those that are elsewhere now, and stay: their folders by id. */
+  moved: Map<string, Record<string, boolean>>;
+  /** Those that are gone already. */
+  gone: Set<string>;
   stamped: boolean;
 }
 
@@ -282,18 +308,35 @@ function groupForDelete(rows: Email[], view: DeleteView): DeleteGroup[] {
     if (group) {
       if (!group.messages.some(e => e.id === email.id)) group.messages.push(email);
       group.stamped ||= stamped;
-    } else groups.push({ client, login, accountId, owner, messages: [email], confirmed: new Set(), stamped });
+    } else groups.push({ client, login, accountId, owner, messages: [email], confirmed: new Set(), moved: new Map(), gone: new Set(), stamped });
   }
   return groups;
 }
 
-/** Destroys one group's messages; what the server destroyed is confirmed, the rest is a failure. */
-async function destroyGroup(group: DeleteGroup, browsing: boolean, failures: BatchFailure[]): Promise<void> {
+/** The messages of a group that are still where the question found them, by the server; the others are moved or gone. */
+async function stillThere(group: DeleteGroup, client: IJMAPClient): Promise<Email[]> {
+  const places = await client.getEmailPlaces(group.messages.map(e => e.id), group.messages.flatMap(folderIdsOf), group.accountId);
+  return group.messages.filter((email, index) => {
+    const place = places[index];
+    if (!place) group.gone.add(email.id);
+    else if (stillDestroysWhereAsked(email, place, group.accountId)) return true;
+    else group.moved.set(email.id, mailboxIdsOf(place));
+    return false;
+  });
+}
+
+/**
+ * Destroys one group's messages; what the server destroyed is confirmed, the rest is a failure.
+ * Unless they go wherever they are (`anywhere`), the server says first where they are, all of
+ * them before the first one goes: without that answer none does.
+ */
+async function destroyGroup(group: DeleteGroup, browsing: boolean, anywhere: boolean, failures: BatchFailure[]): Promise<void> {
   try {
     if (!group.client || ((group.stamped || browsing) && group.login
       && useAuthStore.getState().getClientForAccount(group.login) !== group.client)) throw new Error('Not connected');
-    await group.client.batchDeleteEmails(group.messages.map(e => e.id), group.accountId);
-    group.messages.forEach(e => group.confirmed.add(e.id));
+    const going = anywhere ? group.messages : await stillThere(group, group.client);
+    if (going.length > 0) await group.client.batchDeleteEmails(going.map(e => e.id), group.accountId);
+    going.forEach(e => group.confirmed.add(e.id));
   } catch (error) {
     if (error instanceof IncompleteDeleteError) {
       group.messages.forEach(e => { if (error.destroyedIds.includes(e.id)) group.confirmed.add(e.id); });
@@ -347,7 +390,7 @@ function withoutDestroyedRows(state: EmailStore, wasDeleted: (email: Email) => b
  * authenticated client.
  */
 async function refreshDeletedOwners(get: StoreGet, set: StoreSet, groups: DeleteGroup[], epoch: number, failures: BatchFailure[]): Promise<void> {
-  await Promise.all(groups.filter(g => g.confirmed.size > 0).map(async group => {
+  await Promise.all(groups.filter(g => g.confirmed.size + g.gone.size > 0).map(async group => {
     try {
       if (!group.client) return;
       const fresh = await group.client.getMailboxes(group.accountId);
@@ -377,16 +420,18 @@ export interface PermanentDeletePlan {
   initial: EmailStore;
   epoch: number;
   isCurrentView: () => boolean;
-  rows: Email[];
   failures: BatchFailure[];
   viewClient: IJMAPClient | undefined;
   viewOwner: string | undefined;
   clientFor: (login: string) => IJMAPClient | undefined;
   groups: DeleteGroup[];
+  forever: ForeverDelete;
+  /** Destroyed in whatever folder they are (Shift+Delete). */
+  anywhere: boolean;
 }
 
 /** Captures the routing/view snapshot for permanent deletion before plugin approval can yield to navigation. */
-export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPClient, keys?: Set<string>): PermanentDeletePlan {
+export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPClient, keys: Set<string>, forever: ForeverDelete, anywhere: boolean): PermanentDeletePlan {
   const initial = get();
   const epoch = currentStoreEpoch();
   const isSameList = captureEmailListView(get);
@@ -396,7 +441,8 @@ export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPCli
     && get().searchFilters === initial.searchFilters && get().searchMailboxId === initial.searchMailboxId
     && useMessageListTabsStore.getState().activeTabId === tabId;
   const { rows: selection, unknown } = resolveSelectionRows(get, keys);
-  const rows = selection.map(email => withOwnSource(initial, { ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
+  const foldersOf = (email: Email) => (anywhere ? email : forever.asked.get(emailKeyFor(email)) ?? email).mailboxIds;
+  const rows = selection.map(email => withOwnSource(initial, { ...email, mailboxIds: { ...foldersOf(email) }, keywords: { ...email.keywords } }));
   const failures = notFoundFailures(unknown);
   const viewClient = initial.viewingAccountId
     ? useAuthStore.getState().getClientForAccount(initial.viewingAccountId) : passedClient;
@@ -412,45 +458,56 @@ export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPCli
   });
   const viewerLogin = initial.selectedEmail?.sourceClientAccountId;
   if (viewerLogin) clientFor(viewerLogin);
-  return { passedClient, initial, epoch, isCurrentView, rows, failures, viewClient, viewOwner, clientFor, groups };
+  return { passedClient, initial, epoch, isCurrentView, failures, viewClient, viewOwner, clientFor, groups, forever, anywhere };
 }
 
-/** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
-export async function permanentlyDeleteSelection(get: StoreGet, set: StoreSet, passedClient: IJMAPClient, keys?: Set<string>, plan?: PermanentDeletePlan): Promise<boolean> {
-  const resolved = plan ?? capturePermanentDeletePlan(get, passedClient, keys);
-  const { initial, epoch, isCurrentView, rows, failures, viewClient, viewOwner, clientFor, groups } = resolved;
-  if (!plan && rows.length > 0 && emailHooks.onBeforeEmailDelete.size > 0
-    && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [...new Set(rows.map(e => e.id))], permanent: true }))) return false;
+/**
+ * Permanent deletion has its own confirmation contract; Trash keeps its move path. What is no
+ * longer where the question found it stays, and shows the folders it is in now.
+ */
+export async function permanentlyDeleteSelection(get: StoreGet, set: StoreSet, plan: PermanentDeletePlan): Promise<boolean> {
+  const { passedClient, initial, epoch, isCurrentView, failures, viewClient, viewOwner, clientFor, groups, forever, anywhere } = plan;
   if (isCurrentView()) set({ isLoading: true, error: null });
-  await Promise.all(groups.map(group => destroyGroup(group, !!initial.viewingAccountId, failures)));
-  const confirmed = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id)));
-  const wasDeleted = (listed: Email) => {
+  await Promise.all(groups.map(group => destroyGroup(group, !!initial.viewingAccountId, anywhere, failures)));
+  for (const { messages, confirmed, moved, gone } of groups) {
+    forever.destroyed.push(...messages.filter(e => confirmed.has(e.id)));
+    forever.gone.push(...messages.filter(e => gone.has(e.id)));
+    forever.moved.push(...messages.filter(e => moved.has(e.id)));
+  }
+  const { destroyed } = forever;
+  const left = [...destroyed, ...forever.gone];
+  const groupOf = (listed: Email) => {
     const email = withOwnSource(initial, listed);
     const stamped = !!email.sourceAccountId;
     const client = stamped ? (email.sourceClientAccountId ? clientFor(email.sourceClientAccountId) : undefined) : viewClient;
     const owner = stamped ? email.sourceAccountId : viewOwner ?? viewClient?.getAccountId();
-    return groups.some(g => g.client === client && g.owner === owner && g.confirmed.has(email.id));
+    return groups.find(g => g.client === client && g.owner === owner);
+  };
+  const wasDeleted = (listed: Email) => {
+    const group = groupOf(listed);
+    return !!group && (group.confirmed.has(listed.id) || group.gone.has(listed.id));
   };
   const reconcileList = (updateCounts: boolean) => {
-    if (!isCurrentView() || confirmed.length === 0) return;
-    set(state => withoutDestroyedRows(state, wasDeleted, confirmed, updateCounts));
+    if (!isCurrentView() || left.length === 0) return;
+    set(state => withoutDestroyedRows(state, wasDeleted, left, updateCounts));
   };
-  if (currentStoreEpoch() === epoch && confirmed.length > 0) {
+  if (isCurrentView() && forever.moved.length > 0) set(state => withFolders(state, listed => groupOf(listed)?.moved.get(listed.id)));
+  if (currentStoreEpoch() === epoch && destroyed.length > 0) {
     // Attribute undecorated rows to their captured login even if another login is now active.
     const counterRows = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id))
       .map(e => ({ ...e, sourceClientAccountId: g.login ?? undefined })));
     set(state => applyBatchMailboxCounterUpdate(state, counterRows, (mb, group) => countOut(mb, group, knownMessages(state))));
   }
   reconcileList(true);
-  if (confirmed.length > 0) {
-    void emailHooks.onAfterEmailDelete.emit({ emailIds: [...new Set(confirmed.map(e => e.id))], permanent: true });
-    noteDraftsDeleted({ ids: [...new Set(confirmed.map(e => e.id))] });
+  if (left.length > 0) {
+    void emailHooks.onAfterEmailDelete.emit({ emailIds: [...new Set(left.map(e => e.id))], permanent: true });
+    noteDraftsDeleted({ ids: [...new Set(left.map(e => e.id))] });
   }
 
   await refreshDeletedOwners(get, set, groups, epoch, failures);
   // Only refill a fully deleted page. A partial page must keep its unresolved
   // rows for retry; neither a refresh nor reconciliation restores cleared selections.
-  if (confirmed.length > 0 && failures.length === 0 && isCurrentView() && get().hasMoreEmails) {
+  if (left.length > 0 && failures.length === 0 && isCurrentView() && get().hasMoreEmails) {
     try { await get().refreshCurrentMailbox(viewClient ?? passedClient); }
     catch (error) { failures.push({ ids: [], error }); }
     reconcileList(false);

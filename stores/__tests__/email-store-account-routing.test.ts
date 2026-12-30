@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { resolveEmailActionContext, emailLinkSource } from '@/stores/email/routing';
 import { type EmailActionSource } from '@/stores/email/types';
 import { stampProSource } from '@/components/pro/pro-email-view';
@@ -952,7 +953,7 @@ describe('shared folder actions', () => {
   // carry the viewed shared folder's owner accountId (reached via the active
   // client), exactly like the single-email path and `fetchEmails` already do.
 
-  const makeClient = (): IJMAPClient => makeClientDouble();
+  const makeClient = (): IJMAPClient => makeClientDouble({ getEmailPlaces: placesAsShown });
 
   describe('non-unified shared-folder batch action routing', () => {
     let activeClient: IJMAPClient; // account-a, the logged-in user, also reaches owner-x
@@ -1664,7 +1665,7 @@ describe('unified actions', () => {
     return emailKeyFor({ id, sourceClientAccountId: login, sourceAccountId: account });
   }
 
-  const makeClient = (): IJMAPClient => makeClientDouble();
+  const makeClient = (): IJMAPClient => makeClientDouble({ getEmailPlaces: placesAsShown });
 
   /** What `client` reads with Mailbox/get, by account (bulk archive reads its folders live). */
   function servesFolders(client: IJMAPClient, byAccount: Record<string, Mailbox[]>): IJMAPClient {

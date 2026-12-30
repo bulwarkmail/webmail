@@ -13,7 +13,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts, patchViewedFolders } from "@/stores/email/counters";
-import { MessageMovedError, REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderIdsOf, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection, stillDestroysWhereAsked } from "@/stores/email/deletes";
+import { MessageMovedError, REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderIdsOf, folderToLeave, folderToLeaveOnDelete, foreverDelete, mailboxIdsOf, permanentlyDeleteSelection, stillDestroysWhereAsked } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, mailboxesInView, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { messageMatcher, messagesMatcher, singleEmailMatcher, withFolders, withoutRows } from "@/stores/email/row-patches";
@@ -435,8 +435,11 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // where the user was asked about it.
         const place = forceDelete === 'anywhere' ? undefined : await effectiveClient.getEmailPlace(emailId, folderIdsOf(email), accountId);
         if (place && !stillDestroysWhereAsked(email, place, accountId)) {
-          const mailboxIds = Object.fromEntries(Object.keys(place).map((id) => [id, true]));
-          setHere((state) => withFolders(state, target.matcherFor ? target.matcherFor(state) : target.isTarget, mailboxIds));
+          const mailboxIds = mailboxIdsOf(place);
+          setHere((state) => {
+            const matches = target.matcherFor ? target.matcherFor(state) : target.isTarget;
+            return withFolders(state, (email) => (matches(email) ? mailboxIds : undefined));
+          });
           // The folder itself can have changed, and the list is behind.
           void refreshOnScreen(get, [effectiveClient]);
           throw new MessageMovedError(mailboxIds);
@@ -470,7 +473,9 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     // else moves: the user is told what happened to the destroy, and nothing
     // went to the Trash unasked. A message in the Trash or Junk on screen
     // and in another folder too is taken out of that folder (folderToLeaveOnDelete).
-    batchDelete: async (client, named, mayDestroy, anywhere = false): Promise<boolean> => {
+    // One the question said is destroyed is destroyed where the question found
+    // it, or stays (stillThere): it never goes to the Trash instead.
+    batchDelete: async (client, named, said, anywhere = false): Promise<boolean> => {
       const { selectedEmailKeys } = get();
       // The ticks as the conversation rule lets Delete take them.
       const keys = named ?? ruleKeys(get, client, 'delete');
@@ -483,7 +488,8 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const isShown = captureListPlace(get);
       // A message the question said goes to the Trash isn't destroyed, even
       // when it reached the Trash meanwhile (moved there on another device).
-      const destroyKeys = new Set(rows.filter(e => (anywhere || deleteDestroys(get, e, client)) && (!mayDestroy || mayDestroy.has(emailKeyFor(e)))).map(emailKeyFor));
+      const forever = said ?? foreverDelete(rows.filter(e => anywhere || deleteDestroys(get, e, client)));
+      const destroyKeys = new Set(rows.map(emailKeyFor).filter(key => forever.asked.has(key)));
       const view = currentLeaveView(get);
       const leaving = rows.flatMap((row) => {
         if (destroyKeys.has(emailKeyFor(row))) return [];
@@ -493,18 +499,25 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const leaveKeys = new Set(leaving.map(l => emailKeyFor(l.row)));
       // Capture permanent-delete routing snapshot before plugin approval can
       // yield to navigation, then ask plugins once for the entire batch (#2177).
-      const destroyPlan = destroyKeys.size > 0 ? capturePermanentDeletePlan(get, client, destroyKeys) : undefined;
+      const destroyPlan = destroyKeys.size > 0 ? capturePermanentDeletePlan(get, client, destroyKeys, forever, anywhere) : undefined;
       if (rows.length > 0 && emailHooks.onBeforeEmailDelete.size > 0) {
         const allIds = [...new Set(rows.map(e => e.id))];
         if (!(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: allIds, permanent: destroyKeys.size > 0 }))) {
           return false;
         }
       }
-      if (destroyPlan && !(await permanentlyDeleteSelection(get, set, client, destroyKeys, destroyPlan))) return false;
-      if (leaving.length > 0 && !(await takeOutOfFolder(client, leaving, !!keys, true, from, isShown))) return false;
-      const toTrash = rows.filter((row) => !destroyKeys.has(emailKeyFor(row)) && !leaveKeys.has(emailKeyFor(row)));
-      if (toTrash.length === 0 && unknown.length === 0) return true;
-      return moveRowsToTrash(client, toTrash, unknown, !!keys, from, isShown);
+      try {
+        if (destroyPlan && !(await permanentlyDeleteSelection(get, set, destroyPlan))) return false;
+        // The others' ticks go one by one when some stayed: those stay ticked.
+        const keepsTicks = !!keys || forever.moved.length > 0;
+        if (leaving.length > 0 && !(await takeOutOfFolder(client, leaving, keepsTicks, true, from, isShown))) return false;
+        const toTrash = rows.filter((row) => !destroyKeys.has(emailKeyFor(row)) && !leaveKeys.has(emailKeyFor(row)));
+        if (toTrash.length === 0 && unknown.length === 0) return true;
+        return await moveRowsToTrash(client, toTrash, unknown, keepsTicks, from, isShown);
+      } finally {
+        // The folder itself can have changed, and the list is behind.
+        if (forever.moved.length > 0) void refreshOnScreen(get, destroyPlan!.groups.filter(group => group.moved.size > 0).map(group => group.client));
+      }
     },
   };
 }
