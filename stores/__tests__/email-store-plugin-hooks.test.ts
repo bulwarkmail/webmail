@@ -937,6 +937,7 @@ describe('plugin organize hooks', () => {
       openFolder('inbox', [makeEmail('e1')]);
       // A listed message is destroyed by where it is or by this setting, not by a caller's flag.
       useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ inbox: 'inbox' }) });
       const after = vi.fn();
       emailHooks.onAfterEmailDelete.register('t', after);
 

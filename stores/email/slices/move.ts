@@ -150,7 +150,7 @@ function withoutTransferredRows(state: EmailStore, movedRows: Set<string>): Part
  * Re-reads the folder lists and counters of every login a transfer touched,
  * in the background so the move feels instant: the counters catch up.
  */
-function refreshTouchedLogins(logins: Iterable<string>, get: StoreGet): void {
+export function refreshTouchedLogins(logins: Iterable<string>, get: StoreGet): void {
   const activeAccountId = useAuthStore.getState().activeAccountId;
   for (const login of new Set(logins)) {
     const c = useAuthStore.getState().getClientForAccount(login);

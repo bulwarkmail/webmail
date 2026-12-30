@@ -3156,6 +3156,53 @@ exports[`JMAPClient requests, server mode errnodesc > getEmailFields 1`] = `
 }
 `;
 
+exports[`JMAPClient requests, server mode errnodesc > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "serverFail",
+      "name": "Error",
+    },
+  },
+}
+`;
+
 exports[`JMAPClient requests, server mode errnodesc > getEmailShared 1`] = `
 {
   "requests": [
@@ -11023,6 +11070,53 @@ exports[`JMAPClient requests, server mode error > getEmailFields 1`] = `
             ],
           },
           "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Email/get refused",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode error > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
         ],
       ],
       "using": [
@@ -20071,6 +20165,53 @@ exports[`JMAPClient requests, server mode firstok > getEmailFields 1`] = `
         ],
       },
     ],
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode firstok > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Mailbox/get refused",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -29192,6 +29333,53 @@ exports[`JMAPClient requests, server mode http500 > getEmailFields 1`] = `
 }
 `;
 
+exports[`JMAPClient requests, server mode http500 > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
+      "name": "Error",
+    },
+  },
+}
+`;
+
 exports[`JMAPClient requests, server mode http500 > getEmailShared 1`] = `
 {
   "requests": [
@@ -36834,6 +37022,53 @@ exports[`JMAPClient requests, server mode missing > getEmailFields 1`] = `
   "result": {
     "error": {
       "message": "Failed to get emails",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode missing > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Failed to read the message's folders",
       "name": "Error",
     },
   },
@@ -45716,6 +45951,52 @@ exports[`JMAPClient requests, server mode notset > getEmailFields 1`] = `
         ],
       },
     ],
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode notset > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": {
+      "B:mb-inbox": "inbox",
+    },
   },
 }
 `;
@@ -56584,6 +56865,52 @@ exports[`JMAPClient requests, server mode notsetnodesc > getEmailFields 1`] = `
         ],
       },
     ],
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode notsetnodesc > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": {
+      "B:mb-inbox": "inbox",
+    },
   },
 }
 `;
@@ -67755,6 +68082,52 @@ exports[`JMAPClient requests, server mode ok > getEmailFields 1`] = `
 }
 `;
 
+exports[`JMAPClient requests, server mode ok > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": {
+      "B:mb-inbox": "inbox",
+    },
+  },
+}
+`;
+
 exports[`JMAPClient requests, server mode ok > getEmailShared 1`] = `
 {
   "requests": [
@@ -78810,6 +79183,52 @@ exports[`JMAPClient requests, server mode seterror > getEmailFields 1`] = `
 }
 `;
 
+exports[`JMAPClient requests, server mode seterror > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": {
+      "B:mb-inbox": "inbox",
+    },
+  },
+}
+`;
+
 exports[`JMAPClient requests, server mode seterror > getEmailShared 1`] = `
 {
   "requests": [
@@ -89636,6 +90055,87 @@ exports[`JMAPClient requests, server mode throw > getEmailFields 1`] = `
             ],
           },
           "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Failed to fetch",
+      "name": "TypeError",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode throw > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": null,
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
         ],
       ],
       "using": [

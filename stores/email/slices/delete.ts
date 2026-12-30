@@ -13,10 +13,11 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts, patchViewedFolders } from "@/stores/email/counters";
-import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
+import { MessageMovedError, REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection, stillDestroysWhereAsked } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, mailboxesInView, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
-import { messageMatcher, messagesMatcher, singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
+import { messageMatcher, messagesMatcher, singleEmailMatcher, withFolders, withoutRows } from "@/stores/email/row-patches";
+import { refreshTouchedLogins } from "@/stores/email/slices/move";
 import type { SourceBatch} from "@/stores/email/source-batches";
 import { NOT_IN_LIST, groupForWrite, resolveSelectionRows, sourceBatchClient, sourceBatchMailboxes } from "@/stores/email/source-batches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -346,7 +347,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
   }
 
   return {
-    deleteEmail: async (client, emailId, forceDelete, emailKey, source, view): Promise<boolean> => {
+    deleteEmail: async (client, emailId, forceDelete, emailKey, source, view, askedForGood): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       try {
@@ -370,7 +371,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           : !!forceDelete || (target.currentMailbox?.role === 'junk' && permanentlyDeleteJunk)
             || !(deleteAction === 'trash' || deleteAction === 'trash-and-read');
         // Asked to delete for good (Shift+Delete), it is destroyed wherever it is.
-        const permanent = forceDelete === 'anywhere' || (listed
+        const permanent = forceDelete === 'anywhere' || !!askedForGood || (listed
           ? !!forceDelete && deleteDestroys(get, target.row!, client)
           : asked && deleteDestroysIn(email, mailboxes));
         if (emailHooks.onBeforeEmailDelete.size > 0
@@ -429,15 +430,32 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           return true;
         }
 
-        // Permanent delete - in the email's own account, like the batch path.
-        await effectiveClient.deleteEmail(emailId, accountId);
-        setHere((state) => deletedRowPatch(state, target, null, false, isUnread));
+        // Permanent delete - in the email's own account, like the batch path. Except for
+        // Shift+Delete, which means wherever it is, the server says first whether it is still
+        // where the user was asked about it.
+        const place = forceDelete === 'anywhere' ? undefined : await effectiveClient.getEmailPlace(emailId, accountId);
+        if (place && !stillDestroysWhereAsked(email, place, accountId)) {
+          const mailboxIds = Object.fromEntries(Object.keys(place).map((id) => [id, true]));
+          setHere((state) => withFolders(state, target.matcherFor ? target.matcherFor(state) : target.isTarget, mailboxIds));
+          // The folder itself can have changed, and the list is behind.
+          if (source) refreshTouchedLogins([source.clientAccountId], get);
+          void get().refreshCurrentMailbox(client);
+          throw new MessageMovedError(mailboxIds);
+        }
+        // Null: it is gone already. Otherwise nothing comes between the answer and the destroy.
+        const destroyed = place === null ? Promise.resolve() : effectiveClient.deleteEmail(emailId, accountId);
+        destroyed.catch(() => {});
+        await askedForGood?.leave?.();
+        await destroyed;
+        setHere((state) => (place === null
+          ? withoutRows(state, target.matcherFor ? target.matcherFor(state) : target.isTarget)
+          : deletedRowPatch(state, target, null, false, isUnread)));
         void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: true });
         noteDraftsDeleted({ ids: [emailId] });
       } catch (error) {
-        setHere({
-          error: error instanceof Error ? error.message : "Failed to delete email"
-        });
+        if (!(error instanceof MessageMovedError)) {
+          setHere({ error: error instanceof Error ? error.message : "Failed to delete email" });
+        }
         throw error;
       }
       return true;

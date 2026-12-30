@@ -454,7 +454,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     revealComposer, openFreshComposer, clearComposer,
   } = useComposerSession(isMobile, setActiveView);
   const {
-    conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation,
+    conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation, patchPhoneConversation,
     conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation,
   } = usePhoneConversation(setActiveView);
   // On a phone the reading pane covers the list, the header and the tab bar.
@@ -1724,6 +1724,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     // Defined further down, with the reader's open and back.
     backToList: () => closeMessage(),
     openEmail: (email) => handleEmailSelect(email),
+    showFolders: (email, mailboxIds) => {
+      patchMvConversation(email, (e) => ({ ...e, mailboxIds }));
+      patchPhoneConversation(email, (e) => ({ ...e, mailboxIds }));
+    },
   });
 
   // The open message was marked unread: staying on it would mark it read again
@@ -1826,7 +1830,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   const {
     mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
-    withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead,
+    withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead, patchMvConversation,
   } = useReaderConversation({
     client, conversationDraftsRef, cursorOnly, draftsChangedRef, markAsRead, mvConversationLoadRef, mvConversationResult,
     mvConversationSettledRef, readerConversationView, selectedEmail, setMvConversationLoading,

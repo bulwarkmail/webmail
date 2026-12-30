@@ -31,7 +31,7 @@ const actions = () => renderHook(() => useEmailActions({
   selectedMailbox: 'inbox', isUnifiedView: false, disableThreading: false, isMobile: false,
   cursorOnly: false, paneConversationView: true, fullscreenReading: false, mailLayout: 'split', interfaceLayout: 'classic' as never,
   conversationThread: null, closePhoneConversation: () => {}, ask: { confirm: async () => true, place: (_at: string, row: React.ReactNode) => row, askingAt: null } as never,
-  moveUnavailableHint: () => undefined, backToList, openEmail,
+  moveUnavailableHint: () => undefined, backToList, openEmail, showFolders: () => {},
 })).result.current;
 const each: Array<[string, (now: ReturnType<typeof actions>, email: Email) => Promise<unknown>]> = [
   ['delete', (now, email) => now.handleDelete(email)],

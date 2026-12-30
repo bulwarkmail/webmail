@@ -4,8 +4,9 @@
  * full with its cut-short body values refetched, and field queries.
  */
 import { sendBatch, call, type Call } from "./core/batch";
-import type { Attachment, Email, Thread } from "./types";
+import type { Attachment, Email, EmailPlace, Thread } from "./types";
 import { batched } from "./core/request-limits";
+import { scopedKeys } from "./scoped-ids";
 import { KEYWORD_SEEN } from "./patch-pointer";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { debug } from "@/lib/debug";
@@ -659,6 +660,26 @@ export class MailListSteps {
       list.push(...(result.list || []));
     }
     return list;
+  }
+  /**
+   * The folders a message is in right now, each with its role, as `mailboxIds` names them; null when
+   * the message is gone. Only the server is asked, never the copy on the device. Throws without its
+   * answer, or when that leaves out the message's folders.
+   */
+  async getEmailPlace(emailId: string, accountId?: string): Promise<EmailPlace | null> {
+    const target = accountId || this.c.accountId;
+    const response = await this.c.api.requestNetworkOnly([
+      call('Email/get', { accountId: target, ids: [emailId], properties: ['id', 'mailboxIds'] }, '0'),
+      call('Mailbox/get', { accountId: target, ids: null, properties: ['id', 'role'] }, '1'),
+    ]);
+    const { list, notFound } = requireResult(response, 'Email/get', 'Failed to read the message\'s folders');
+    const folders = requireResult(response, 'Mailbox/get', 'Failed to read the folders', 1).list as Array<{ id: string; role?: string | null }> | undefined;
+    if ((notFound as string[] | undefined)?.includes(emailId)) return null;
+    const mailboxIds = (list as Email[] | undefined)?.find((email) => email.id === emailId)?.mailboxIds;
+    if (!mailboxIds || !Array.isArray(folders)) throw new Error('The answer does not say where the message is');
+    const place = Object.fromEntries(Object.keys(mailboxIds).filter((id) => mailboxIds[id])
+      .map((id) => [id, folders.find((folder) => folder.id === id)?.role ?? null]));
+    return target === this.c.accountId ? place : scopedKeys(place, target);
   }
   async queryEmailFields(
     filter: Record<string, unknown>,

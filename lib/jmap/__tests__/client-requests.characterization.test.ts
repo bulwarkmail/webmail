@@ -45,6 +45,7 @@ const CASES: Record<string, Invoke> = {
   getThreads: (c) => c.getThreads(['t1', 't2']),
   getThreadEmails: (c) => c.getThreadEmails('t1', undefined, { newest: 5 }),
   getEmailFields: (c) => c.getEmailFields(['e1'], ['subject']),
+  getEmailPlace: (c) => c.getEmailPlace('e1', SHARED),
   queryEmailFields: (c) => c.queryEmailFields({ inMailbox: 'mb-inbox' }, ['subject'], undefined, 10),
   searchEmails: (c) => c.searchEmails('invoice', 'mb-inbox', undefined, 20),
   advancedSearchEmails: (c) => c.advancedSearchEmails({ from: 'ann' }, undefined, 20),

@@ -240,3 +240,10 @@ describe('DemoJMAPClient untagged search', () => {
     expect(emails.length).toBe(all.emails.filter((e) => getEmailTagIds(e.keywords).length === 0).length);
   });
 });
+
+it('says which folder a message is in, and what that folder is for', async () => {
+  const client = new DemoJMAPClient();
+  expect(await client.getEmailPlace('demo-email-trash-promo')).toEqual({ 'demo-mailbox-trash': 'trash' });
+  await client.deleteEmail('demo-email-trash-promo');
+  expect(await client.getEmailPlace('demo-email-trash-promo')).toBeNull();
+});

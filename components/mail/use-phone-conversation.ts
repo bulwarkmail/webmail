@@ -5,6 +5,7 @@ import type { Email, ThreadGroup } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { resolveEmailBlobContext, trashIdsInView } from "@/stores/email/routing";
 import { withoutTrashed } from "@/lib/thread-utils";
+import { messageMatcher } from "@/stores/email/row-patches";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { sourceStamps } from "@/lib/source-stamps";
@@ -69,8 +70,15 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
     }
   };
 
+  /** Changes one message of the conversation on screen, in each place that holds it. */
+  const patchPhoneConversation = (target: Email, patch: (email: Email) => Email) => {
+    const patched = (email: Email) => (messageMatcher(target)(email) ? patch(email) : email);
+    setConversationThread((thread) => thread && { ...thread, latestEmail: patched(thread.latestEmail), emails: thread.emails.map(patched) });
+    setConversationEmails((prev) => prev.map(patched));
+  };
+
   return {
-    conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation,
+    patchPhoneConversation, conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation,
     conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation,
   };
 }

@@ -133,6 +133,20 @@ export function withRowKeywords(
   };
 }
 
+/** The list, the open message and the loaded conversations with the messages `isTarget` matches in the folders `mailboxIds`. */
+export function withFolders(
+  state: ListState & { threadEmailsCache: Map<string, Email[]> },
+  isTarget: (email: Email) => boolean,
+  mailboxIds: Record<string, boolean>,
+): ListState & { threadEmailsCache: Map<string, Email[]> } {
+  const moved = (email: Email) => (isTarget(email) ? { ...email, mailboxIds } : email);
+  return {
+    emails: state.emails.map(moved),
+    selectedEmail: state.selectedEmail && moved(state.selectedEmail),
+    threadEmailsCache: new Map([...state.threadEmailsCache].map(([key, members]) => [key, members.some(isTarget) ? members.map(moved) : members])),
+  };
+}
+
 /** A retag that sets one keyword to `value`. */
 export function setKeyword(keyword: string, value: boolean): (keywords: Keywords | undefined) => Keywords {
   return (keywords) => ({ ...keywords, [keyword]: value });

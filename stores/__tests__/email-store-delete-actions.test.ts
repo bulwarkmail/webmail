@@ -84,6 +84,8 @@ describe('delete by message folder', () => {
             updated: args.update && Object.fromEntries(Object.keys(args.update).map((id) => [id, null])),
           }, tag];
         }
+        // Everything asked about here is in Trash.
+        if (method === 'Email/get') return [method, { accountId: args.accountId, list: (args as { ids?: string[] }).ids?.map((id) => ({ id, mailboxIds: { trash: true } })) ?? [] }, tag];
         return [method, { accountId: args.accountId, list: [] }, tag];
       });
       return new Response(JSON.stringify({ methodResponses }), { status: 200 });
@@ -729,6 +731,7 @@ describe('delete from viewer', () => {
     it('destroys the open message when deleting permanently', async () => {
       // A listed message is destroyed by where it is or by this setting, not by a caller's flag.
       useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ inbox: 'inbox' }) });
       await expect(useEmailStore.getState().deleteEmail(client, 'e1', true)).resolves.toBe(true);
 
       expect(client.deleteEmail).toHaveBeenCalledWith('e1', undefined);

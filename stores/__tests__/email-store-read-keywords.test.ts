@@ -1805,6 +1805,7 @@ describe('optimistic updates', () => {
 
     it('permanent delete takes the message out of its folders only', async () => {
       useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ inbox: 'inbox' }) });
       // Its question said "forever" (forceDelete): the store destroys only then.
       await useEmailStore.getState().deleteEmail(client, 'e1', true);
       expect(client.deleteEmail).toHaveBeenCalledWith('e1', undefined);
