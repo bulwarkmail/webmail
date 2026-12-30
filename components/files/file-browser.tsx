@@ -404,10 +404,12 @@ export function FileBrowser({
 
   // ---- Sharing ---------------------------------------------------------------
   // A node is shareable when the server supports JMAP Sharing, the viewer owns
-  // it (not a shared-with-me node), and holds the mayShare right (owned nodes
-  // report full rights; treat missing myRights as allowed).
+  // it (not a shared-with-me node), and holds the mayShare right. Without
+  // myRights a folder counts as allowed and a file doesn't: Stalwart 1.x takes
+  // shares on folders only and gives files no rights of their own, while 0.16
+  // reports them for files too.
   const canShare = useCallback((r: FileResource | null | undefined): boolean =>
-    !!(sharingEnabled && onShare && client && r && !r.isShared && !r.isSymlink && (r.myRights?.mayShare ?? true)),
+    !!(sharingEnabled && onShare && client && r && !r.isShared && !r.isSymlink && (r.myRights?.mayShare ?? r.isDirectory)),
     [sharingEnabled, onShare, client]);
   // Files have content to preview, open, download or duplicate. Folders and
   // symlinks don't: a symlink row only supports rename, move and delete.
