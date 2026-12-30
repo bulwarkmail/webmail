@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FilterRule, VacationAudience, VacationForward } from '@/lib/jmap/sieve-types';
 import { generateScript } from '../generator';
-import { parseScript } from '../parser';
+import { parseScript, withVacationInclude } from '../parser';
 import { ownDomains } from '../vacation-audience';
 import { periodTests } from '../period';
 
@@ -390,6 +390,97 @@ describe('vacation forwarding', () => {
       // Its own block it still takes back, and writes once.
       const own = parseScript(generate(forward()));
       expect(own.rules.every((r) => (r.origin ?? 'bulwark') === 'bulwark')).toBe(true);
+    });
+  });
+
+  describe('withVacationInclude', () => {
+    it.each([
+      ['without a period', { only: 'internal' as const, domains: ['example.org'] }],
+      ['with a period', { only: 'internal' as const, domains: ['example.org'], activeFrom: '2026-10-01T00:00:00Z', activeUntil: '2026-10-05T00:00:00Z' }],
+    ])('replaces a narrowed vacation include in place with managed (%s)', (_label, vacationAudience) => {
+      const extensions = ['include', 'envelope', 'date', 'relational', 'imap4flags'];
+      const source = generateScript([rule], undefined, {
+        includeVacation: true,
+        vacationScriptName: 'vacation',
+        vacationAudience,
+        extensions,
+      });
+      const updated = withVacationInclude(source, 'managed');
+      expect(updated).toContain('envelope :domain :is "from" ["example.org"]');
+      expect(updated).toContain('include :personal :optional "managed";');
+      expect(updated).not.toContain('"vacation"');
+      expect(updated.match(/include :personal :optional/g)).toHaveLength(1);
+      const parsed = parseScript(updated);
+      expect(parsed.vacationScriptName).toBe('managed');
+      expect(parsed.vacationAudienceIdle).toBeUndefined();
+      expect(parsed.rules.map((r) => r.origin ?? 'bulwark')).toEqual(['bulwark']);
+    });
+
+    it('narrows an added include when the script remembers a vacation audience', () => {
+      const extensions = ['include', 'envelope', 'date', 'relational', 'imap4flags'];
+      const vacationAudience = { only: 'external' as const, domains: ['example.org'] };
+      const source = generateScript([rule], undefined, { includeVacation: false, vacationAudience, extensions });
+      const updated = withVacationInclude(source, 'managed');
+      expect(updated).toContain('not envelope :domain :is "from" ["example.org"]');
+      expect(updated).toContain('include :personal :optional "managed";');
+      expect(updated).toContain('"envelope"');
+      const parsed = parseScript(updated);
+      expect(parsed.includeVacation).toBe(true);
+      expect(parsed.vacationScriptName).toBe('managed');
+      expect(parsed.vacationAudienceIdle).toBeUndefined();
+    });
+
+    it('does not add a second include when the script already includes that name', () => {
+      const extensions = ['include', 'envelope', 'date', 'relational', 'imap4flags'];
+      const script = generateScript([rule], undefined, {
+        includeVacation: true,
+        vacationScriptName: 'managed',
+        vacationAudience: { only: 'external', domains: ['example.org'] },
+        extensions,
+      });
+      expect(withVacationInclude(script, 'managed')).toBe(script);
+    });
+
+    it.each([
+      ['with an existing require', 'require ["fileinto", "imap4flags"];\n'],
+      ['without an existing require', ''],
+    ])('places added require ahead of server rules above the metadata (%s)', (_label, topRequire) => {
+      const extensions = ['fileinto', 'imap4flags', 'include', 'envelope', 'date', 'relational'];
+      const own = generateScript([rule], undefined, { extensions });
+      const serverRules = '# --- Server rules (managed outside Bulwark) ---\nif true { addflag "seen"; }\n# --- End of server rules ---\n';
+      const script = `${topRequire}${serverRules}${own}`;
+      const updated = withVacationInclude(script, 'vacation');
+      const requireInclude = updated.indexOf('require "include";');
+      expect(requireInclude).toBeGreaterThanOrEqual(0);
+      expect(requireInclude).toBeLessThan(updated.indexOf('if true { addflag "seen"; }'));
+      expect(updated.indexOf('include :personal :optional "vacation";')).toBeGreaterThan(updated.indexOf('@metadata:end */'));
+      const parsed = parseScript(updated);
+      expect(parsed.isOpaque).toBe(false);
+      expect(parsed.includeVacation).toBe(true);
+      expect(parsed.vacationScriptName).toBe('vacation');
+      expect(parsed.serverRules).toContain('if true { addflag "seen"; }');
+      expect(parsed.rules.map((r) => r.name)).toEqual(['Boersen']);
+    });
+
+    it('places the include outside a Nextcloud require marker region', () => {
+      const marker = "### Nextcloud Mail: Filters ### DON'T EDIT ###";
+      const script = [
+        marker,
+        'require ["fileinto"];',
+        marker,
+        marker,
+        'if header :is "Subject" "x" { fileinto "X"; }',
+        marker,
+        '',
+      ].join('\n');
+      const updated = withVacationInclude(script, 'vacation');
+      const parsed = parseScript(updated);
+      expect(parsed.isOpaque).toBe(false);
+      expect(parsed.includeVacation).toBe(true);
+      expect(parsed.vacationScriptName).toBe('vacation');
+      expect(parsed.externalRequires).toEqual(['fileinto']);
+      expect(parsed.rules).toHaveLength(1);
+      expect(parsed.rules[0].rawBlock).toContain('fileinto "X";');
     });
   });
 });
