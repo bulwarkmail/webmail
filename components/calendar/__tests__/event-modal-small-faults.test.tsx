@@ -69,4 +69,20 @@ describe('a new length set on the night of the clock change', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].duration).toBe(expected);
   });
+
+  it.each([
+    ['forward', '2026-03-29T01:00:00', 'PT2H'],
+    ['back', '2026-10-25T01:00:00', 'PT4H'],
+  ])('counts on the clock when a single event on the night clocks go %s becomes a series', async (_night, start, singleDuration) => {
+    const single = {
+      id: 'e1', uid: 'u1', title: 'Night shift', start, duration: singleDuration, timeZone: 'Europe/Berlin',
+      calendarIds: { cal: true },
+    } as unknown as CalendarEvent;
+    const onSave = vi.fn();
+    render(<EventModal event={single} calendars={[calendar()]} onSave={onSave} onClose={vi.fn()} startInEditMode />);
+    fireEvent.change(field('recurrence.title'), { target: { value: 'weekly' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'form.save' })); });
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].duration).toBe('PT3H');
+  });
 });

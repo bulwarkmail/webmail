@@ -65,7 +65,8 @@ function eventTiming(form: EventDraft) {
     const { series } = form.discard;
     const forSeries = !!selectedRecurrenceRule(form.repeat.recurrence, form.repeat.customRule)
       && !(series.repeats && series.scope === "this");
-    duration = timedFormDuration(startWall, endWall, timeZone, event?.duration, forSeries);
+    const original = forSeries && !series.repeats ? undefined : event?.duration;
+    duration = timedFormDuration(startWall, endWall, timeZone, original, forSeries);
     // The fields are the wall clock in the form's zone: the event's own, so
     // an edit keeps it, or the one the user picked.
     end = zoneFieldsToDisplay(endWall, timeZone);
