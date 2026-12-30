@@ -5,14 +5,14 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { X, UsersGroup, Loader2 } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
-import { looksLikeEmailAddress } from "@/lib/validation";
+import { guestAddress } from "@/lib/validation";
 import { isComposingKey } from "@/lib/composing-key";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { useContactStore } from "@/stores/contact-store";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import { calendarAddressKey } from "@/lib/calendar-address";
-import { toAsciiEmail, toUnicodeEmail } from "@/lib/idn";
+import { toUnicodeEmail } from "@/lib/idn";
 
 interface Participant {
   name: string;
@@ -116,15 +116,16 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   }, []);
 
   const addParticipant = useCallback((p: ParticipantSuggestion) => {
-    if (!p.group && (!looksLikeEmailAddress(p.email) || participants.some(e => calendarAddressKey(e.email) === calendarAddressKey(p.email)))) return;
+    if (!p.group && (!guestAddress(p.email) || participants.some(e => calendarAddressKey(e.email) === calendarAddressKey(p.email)))) return;
     const candidates = p.group
       ? useContactStore.getState().getGroupRecipients(p.group.id)
       : [p];
     const existing = new Set(participants.map(participant => calendarAddressKey(participant.email)));
     for (const candidate of candidates) {
-      if (!looksLikeEmailAddress(candidate.email) || existing.has(calendarAddressKey(candidate.email))) continue;
-      existing.add(calendarAddressKey(candidate.email));
-      onAdd({ name: candidate.name ?? "", email: toAsciiEmail(candidate.email) });
+      const address = guestAddress(candidate.email);
+      if (!address || existing.has(calendarAddressKey(address))) continue;
+      existing.add(calendarAddressKey(address));
+      onAdd({ name: candidate.name ?? "", email: address });
     }
     setQuery("");
     setSuggestions([]);
@@ -145,7 +146,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
       e.preventDefault();
       if (activeIndex >= 0 && activeIndex < suggestions.length) {
         addParticipant(suggestions[activeIndex]);
-      } else if (query.trim() && looksLikeEmailAddress(query.trim())) {
+      } else if (guestAddress(query)) {
         addParticipant({ name: "", email: query.trim() });
       }
     } else if (e.key === "Escape") {
@@ -156,7 +157,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   const later = useTimeoutWhileMounted();
   const handleBlur = useCallback(() => {
     const trimmed = query.trim();
-    if (trimmed && looksLikeEmailAddress(trimmed)) {
+    if (guestAddress(trimmed)) {
       addParticipant({ name: "", email: trimmed });
     }
     later(() => setShowSuggestions(false), 200);
@@ -164,10 +165,10 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
 
   useImperativeHandle(ref, () => ({
     flush: () => {
-      const trimmed = query.trim();
-      if (!trimmed || !looksLikeEmailAddress(trimmed)) return null;
-      if (participants.some(e => calendarAddressKey(e.email) === calendarAddressKey(trimmed))) return null;
-      const p = { name: "", email: toAsciiEmail(trimmed) };
+      const address = guestAddress(query);
+      if (!address) return null;
+      if (participants.some(e => calendarAddressKey(e.email) === calendarAddressKey(address))) return null;
+      const p = { name: "", email: address };
       onAdd(p);
       setQuery("");
       setSuggestions([]);

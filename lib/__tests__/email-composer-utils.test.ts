@@ -14,6 +14,9 @@ import {
   formatRecipient,
   parseRecipient,
   parseRecipientList,
+  asciiRecipients,
+  defaultSuggestionIndex,
+  recipientsAsTyped,
   formatRecipientList,
   splitPastedRecipients,
   waitForPendingUploads,
@@ -743,5 +746,20 @@ describe('recipients on an international domain', () => {
       .toEqual([{ name: 'Shop', email: 'info@bücher.de' }, { email: 'b@example.org' }]);
     expect(expandRecipients([{ name: 'Shop', email: 'info@bücher.de' }, { email: 'info@xn--bcher-kva.de' }]))
       .toEqual([{ name: 'Shop', email: 'info@xn--bcher-kva.de' }]);
+  });
+
+  it('are the same ones as in ASCII form when pasted or suggested', () => {
+    expect(splitPastedRecipients('info@bücher.de, b@example.org, B@example.org', ['info@xn--bcher-kva.de']).valid).toEqual([{ email: 'b@example.org' }]);
+    expect(defaultSuggestionIndex('info@bücher.de', [{ email: 'x@example.org' }, { email: 'info@xn--bcher-kva.de' }])).toBe(1);
+  });
+
+  it('are shown to plugins in ASCII form and stay as typed in the field', () => {
+    const typed = [{ email: 'a@example.org' }, { email: 'info@bücher.de' }, { name: 'Team', email: '', group: { members: [{ email: 'x@bücher.de' }] } }];
+    const asked = asciiRecipients(typed);
+    expect(asked[0]).toBe(typed[0]);
+    expect(asked.map((r) => r.group?.members[0].email ?? r.email)).toEqual(['a@example.org', 'info@xn--bcher-kva.de', 'x@xn--bcher-kva.de']);
+    const answered = asked.map((r) => ({ ...r, extra: { color: 'success' as const } }));
+    expect(recipientsAsTyped(answered, typed)).toEqual(typed.map((r) => ({ ...r, extra: { color: 'success' } })));
+    expect(recipientsAsTyped([{ email: 'other@example.org' }], typed)).toEqual([{ email: 'other@example.org' }]);
   });
 });

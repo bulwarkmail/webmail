@@ -74,6 +74,9 @@ describe('a guest on an international domain', () => {
     type('Ann@Bücher.de');
     expect(onAdd).toHaveBeenCalledTimes(1);
 
+    type('bob@exa\u00admple.com');
+    expect(onAdd).toHaveBeenCalledTimes(1);
+
     // Someone else's list, which the user can't change.
     rerender(<ParticipantInput participants={participants} {...props} disabled />);
     expect(screen.getByTestId('participant-list')).toHaveTextContent('ann@xn--bcher-kva.de');

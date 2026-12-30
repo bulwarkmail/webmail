@@ -40,18 +40,49 @@ export function toAsciiDomain(domain: string): string | null {
   }
 }
 
+// The full stops of Chinese and Japanese keyboards, which IDNA takes for a dot.
+const IDEOGRAPHIC_DOTS = /[\u3002\uff0e\uff61]/g;
+
+/**
+ * The ASCII form of a domain as somebody wrote it in an address, or null when
+ * that would be another one than is to be read. UTS #46 drops characters
+ * nobody sees and maps look-alikes (`example².com` to `example2.com`,
+ * full-width digits to an IP address), so each label has to turn back into
+ * the written one. Case, the composition of accents and the dots above are no
+ * difference, and lowercasing first keeps `ẞ` the `ß` it is the capital of.
+ */
+function writtenDomainToAscii(domain: string): string | null {
+  const written = domain.replace(IDEOGRAPHIC_DOTS, '.').toLowerCase().normalize('NFC');
+  if (NON_HOST_CHARS.test(written)) return null;
+  const ascii = toAsciiDomain(written);
+  if (!ascii || /(?:^|\.)\d+$/.test(ascii)) return null;
+  const labels = written.split('.');
+  const same = ascii.split('.').every((label, i) => label === labels[i] || toUnicodeDomain(label) === labels[i]);
+  return same ? ascii : null;
+}
+
 /**
  * The address with its domain in ASCII form. Only a non-ASCII domain is
  * touched, so ASCII addresses and bare login names come back unchanged; the
- * local part is never changed (it is case-sensitive to the server).
+ * local part is never changed (it is case-sensitive to the server). A domain
+ * without an ASCII form of its own comes back as it is (see isSendableDomain).
  */
 export function toAsciiEmail(address: string): string {
   const at = address.lastIndexOf('@');
   if (at <= 0) return address;
   const domain = address.slice(at + 1);
   if (!NON_ASCII.test(domain)) return address;
-  const ascii = toAsciiDomain(domain);
+  const ascii = writtenDomainToAscii(domain);
   return ascii ? `${address.slice(0, at)}@${ascii}` : address;
+}
+
+/**
+ * Whether the domain of `address`, put through toAsciiEmail, can go to a mail
+ * server: it is in ASCII, and an `xn--` label stands for something.
+ */
+export function isSendableDomain(address: string): boolean {
+  const domain = address.slice(address.lastIndexOf('@') + 1);
+  return !NON_ASCII.test(domain) && (!ACE_LABEL.test(domain) || toAsciiDomain(domain) !== null);
 }
 
 /**

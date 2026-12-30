@@ -23,7 +23,7 @@ import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { getPlainTextSignature } from '@/lib/signature-utils';
-import { isValidEmail, validateEmailList } from '@/lib/validation';
+import { isValidRecipient, validateEmailList } from '@/lib/validation';
 import { toAsciiEmail, toUnicodeEmail } from '@/lib/idn';
 import { sortIdentities } from '@/lib/identity-order';
 import { isReplyOnlyIdentity, setIdentityReplyOnly } from '@/lib/reply-only-identities';
@@ -583,7 +583,7 @@ function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const address = toAsciiEmail(email.trim());
-    if (!isValidEmail(address)) { setError(tContact('email_invalid')); return; }
+    if (!isValidRecipient(address)) { setError(tContact('email_invalid')); return; }
     if (!client) return;
     setBusy(true);
     try {
@@ -605,7 +605,9 @@ function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
         <label htmlFor={emailId} className="block text-sm font-medium text-foreground mb-1">{tForm('email_label')}</label>
         <Input
           id={emailId}
-          type="email"
+          type="text"
+          inputMode="email"
+          autoCapitalize="none"
           autoFocus
           maxLength={254}
           value={email}

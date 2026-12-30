@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn';
 import { validateTemplateName } from '@/lib/template-utils';
 import { BUILT_IN_PLACEHOLDERS } from '@/lib/template-types';
 import type { EmailTemplate, TemplateSender } from '@/lib/template-types';
-import { isValidEmail } from '@/lib/validation';
+import { isValidEmail, isValidRecipient } from '@/lib/validation';
 import { useTemplateStore } from '@/stores/template-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
@@ -129,7 +129,7 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
     let sender: TemplateSender | undefined;
     if (shared && senderMode !== 'member') {
       const email = senderMode === 'mailbox' ? mailboxSender : toAsciiEmail(senderEmail.trim());
-      if (!email || !isValidEmail(email)) {
+      if (!email || !isValidRecipient(email)) {
         setSenderError('invalid_sender');
         return;
       }

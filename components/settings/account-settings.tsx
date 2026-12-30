@@ -37,7 +37,9 @@ import { moveItem } from '@/lib/move-item';
 function readableUrl(serverUrl: string): string {
   try {
     const { hostname } = new URL(serverUrl);
-    return serverUrl.replace(hostname, () => toUnicodeDomain(hostname));
+    const at = serverUrl.toLowerCase().indexOf(hostname);
+    const shown = toUnicodeDomain(hostname);
+    return at < 0 || shown === hostname ? serverUrl : serverUrl.slice(0, at) + shown + serverUrl.slice(at + hostname.length);
   } catch {
     return serverUrl;
   }

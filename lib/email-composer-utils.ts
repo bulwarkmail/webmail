@@ -454,8 +454,8 @@ export function defaultSuggestionIndex(input: string, suggestions: Array<{ email
   if (!typed || suggestions.length === 0) return -1;
   const { email } = parseRecipient(typed);
   if (isValidRecipient(email)) {
-    const lower = email.toLowerCase();
-    return suggestions.findIndex((s) => s.email.toLowerCase() === lower);
+    const key = recipientKey(email);
+    return suggestions.findIndex((s) => recipientKey(s.email) === key);
   }
   return 0;
 }
@@ -512,6 +512,33 @@ export function formatRecipientList(recipients: Recipient[]): string {
   return recipients.map(formatRecipientEntry).join(', ');
 }
 
+/** An address as two recipients compare, whichever way its domain is written. */
+const recipientKey = (email: string) => toAsciiEmail(email.trim()).toLowerCase();
+
+/** The chips with every domain in ASCII form, for plugins: the form a message is sent in. An unchanged chip stays the same object. */
+export function asciiRecipients(recipients: Recipient[]): Recipient[] {
+  return recipients.map((r) => {
+    if (r.group) {
+      const members = r.group.members.map((m) => ({ ...m, email: toAsciiEmail(m.email) }));
+      return members.some((m, i) => m.email !== r.group!.members[i].email) ? { ...r, group: { ...r.group, members } } : r;
+    }
+    const email = toAsciiEmail(r.email);
+    return email === r.email ? r : { ...r, email };
+  });
+}
+
+/** What plugins made of asciiRecipients(typed), its addresses as the user typed them where plugins left them. */
+export function recipientsAsTyped(answered: Recipient[], typed: Recipient[]): Recipient[] {
+  const asked = asciiRecipients(typed);
+  return answered.map((chip, i) => {
+    const at = chip.group ? i : asked.findIndex((a) => !a.group && a.email === chip.email);
+    const before = typed[at];
+    if (!before || before === asked[at]) return chip;
+    if (!chip.group) return { ...chip, email: before.email };
+    return JSON.stringify(chip.group) === JSON.stringify(asked[at].group) ? { ...chip, group: before.group } : chip;
+  });
+}
+
 /**
  * Expands contact-group chips into their members for sending and
  * draft-saving. Deduplicates case-insensitively by address across the whole
@@ -525,7 +552,7 @@ export function expandRecipients(recipients: Recipient[]): Recipient[] {
   for (const r of recipients) {
     for (const entry of r.group ? r.group.members : [r]) {
       const email = toAsciiEmail(entry.email);
-      const key = email.trim().toLowerCase();
+      const key = recipientKey(email);
       if (!key || seen.has(key)) continue;
       seen.add(key);
       out.push({ name: entry.name, email });
@@ -584,7 +611,7 @@ export function splitPastedRecipients(
   text: string,
   existingEmails: string[] = [],
 ): { valid: Recipient[]; invalid: string[] } {
-  const seen = new Set(existingEmails.map((e) => e.toLowerCase()));
+  const seen = new Set(existingEmails.map(recipientKey));
   const valid: Recipient[] = [];
   const invalid: string[] = [];
 
@@ -592,7 +619,7 @@ export function splitPastedRecipients(
   // entry is fully handled (valid or a known duplicate) so the caller can stop.
   const tryAdd = (r: Recipient): boolean => {
     if (!isValidRecipient(r.email)) return false;
-    const key = r.email.toLowerCase();
+    const key = recipientKey(r.email);
     if (!seen.has(key)) {
       seen.add(key);
       valid.push(r.name ? { name: r.name, email: r.email } : { email: r.email });
