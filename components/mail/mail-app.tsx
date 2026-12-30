@@ -5154,22 +5154,34 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
   };
 
+  /** Of the login whose folder is open. */
   const handleMarkAllFoldersRead = async () => {
     if (!client) return;
 
+    const isSameLogin = captureFolder();
     const confirmed = await confirmDialog({
       title: tCtxMenu('mailbox_context_menu.mark_all_confirm_title'),
       message: tCtxMenu('mailbox_context_menu.mark_all_confirm_message'),
       confirmText: tCtxMenu('mailbox_context_menu.mark_all_folders_read'),
       variant: "default",
     });
-    if (!confirmed) return;
+    if (!confirmed || !isSameLogin()) return;
 
+    const epoch = currentStoreEpoch();
+    const { viewingAccountId: viewing } = useEmailStore.getState();
+    const other = viewing && viewing !== useAuthStore.getState().activeAccountId ? viewing : null;
     try {
-      const total = await useEmailStore.getState().markAllMailboxesAsRead(client);
+      const folderClient = other ? loginClientOf(other) : client;
+      if (!folderClient) throw new Error('Not connected');
+      const total = await useEmailStore.getState().markAllMailboxesAsRead(folderClient);
       if (total === null) return; // a plugin stopped it and said why
-      await fetchMailboxes(client);
-      if (selectedMailbox) await fetchEmails(client, selectedMailbox);
+      // After a switch of logins the lists here are another one's.
+      if (currentStoreEpoch() === epoch) {
+        if (other) await useEmailStore.getState().fetchAccountMailboxes(folderClient, other);
+        else await fetchMailboxes(client);
+        const { selectedMailbox: open } = useEmailStore.getState();
+        if (open && isSameLogin()) await fetchEmails(client, open);
+      }
       if (total > 0) {
         toast.success(tCtxMenu('mailbox_context_menu.toast_marked_read_count', { count: total }));
       } else {
@@ -6211,7 +6223,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     onManageSavedSearch: manageSavedSearch,
     onMailboxSelect: handleMailboxSelect,
     onTagSelect: handleTagSelect,
-    // These three have other callers, for the folder that is open.
+    // Mark as read, Empty, New folder and Mark all have other callers, for the folder that is open.
     onMarkFolderRead: (mailboxId: string) => { toActiveLogin(mailboxId); return handleMarkFolderRead(mailboxId); },
     onEmptyFolder: (mailboxId: string) => { toActiveLogin(mailboxId); return handleEmptyFolderFromContextMenu(mailboxId); },
     onCreateFolder: (accountId?: string) => {
@@ -6219,7 +6231,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       toast.error(tCtxMenu('mailbox_context_menu.toast_error_create'));
     },
     onMarkFolderTreeRead: handleMarkFolderTreeRead,
-    onMarkAllFoldersRead: handleMarkAllFoldersRead,
+    onMarkAllFoldersRead: () => {
+      if (toActiveLogin()) return handleMarkAllFoldersRead();
+      toast.error(tCtxMenu('mailbox_context_menu.toast_error_mark_read'));
+    },
     onEmptyUnifiedMailbox: handleEmptyUnifiedMailboxFromContextMenu,
     onCreateSubfolder: handleCreateSubfolderFromContextMenu,
     onRenameFolder: handleRenameFolderFromContextMenu,

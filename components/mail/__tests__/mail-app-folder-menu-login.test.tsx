@@ -367,7 +367,9 @@ describe("the list header's menu", () => {
     servers.them.roles.own.trash = null; servers.them.roles.own.work = 'trash';
     useEmailStore.setState({ accountMailboxes: { them: await clients.them.getMailboxes() } });
     await openTheirs('work');
-    await pickInHeader('mail-empty-folder');
+    fireEvent.click(await screen.findByTestId('mail-folder-menu'));
+    expect(await screen.findByTestId('mail-empty-folder')).toHaveTextContent('mail_p2_folders.empty_trash');
+    fireEvent.click(screen.getByTestId('mail-empty-folder'));
     expect(await question()).toHaveTextContent('mail_p2_folders.empty_trash_confirm {"count":1}');
     await answer('mail_p2_folders.empty_trash');
     await waitFor(() => expect(writes()).toEqual(['them own Email/set {"destroy":["work1"]}']));
@@ -389,5 +391,58 @@ describe("the list header's menu", () => {
     await pickInHeader(`${M}.mark_folder_read`);
     await waitFor(() => expect(toasts()).toEqual([`success ${M}.toast_marked_read_count {"count":1}`]));
     expect(writes()).toEqual(['them own Email/set {"update":{"work1":{"keywords/$seen":true}}}']);
+  });
+});
+
+describe('Mark all folders as read', () => {
+  const unread = (login: 'me' | 'them') => {
+    const folders = login === 'me' ? mail().mailboxes.filter(({ isShared }) => !isShared) : mail().accountMailboxes.them;
+    return folders.reduce((sum, folder) => sum + folder.unreadEmails, 0);
+  };
+  const entry = `${M}.mark_all_folders_read`;
+  const fromFolderList = async () => {
+    fireEvent.contextMenu(screen.getByText('me'), { clientX: 20, clientY: 20 });
+    fireEvent.click(await screen.findByText(entry));
+  };
+  const logins = () => [...new Set(writes().map((write) => write.slice(0, write.indexOf(' {'))))];
+
+  it("in the list header's menu is for the login whose folder is open", async () => {
+    await openTheirs('work');
+    await pickInHeader(entry);
+    await answer(entry);
+    await waitFor(() => expect(toasts()).toEqual([`success ${M}.toast_marked_read_count {"count":3}`]));
+    expect(logins()).toEqual(['them own Email/set']);
+    expect([unread('them'), unread('me')]).toEqual([0, 6]);
+    expect(mail()).toMatchObject({ viewingAccountId: 'them', selectedMailbox: 'work' });
+    expect(mail().emails.map((email) => !!email.keywords.$seen)).toEqual([true]);
+  });
+
+  it('in the folder list is for the login the list belongs to', async () => {
+    await openTheirs('work');
+    await fromFolderList();
+    await answer(entry);
+    await waitFor(() => expect(toasts()).toEqual([`success ${M}.toast_marked_read_count {"count":6}`]));
+    expect(logins()).toEqual(['me own Email/set']);
+    expect([unread('them'), unread('me')]).toEqual([3, 0]);
+    expect(mail()).toMatchObject({ viewingAccountId: null, selectedMailbox: 'inbox' });
+  });
+
+  it('counts for nothing after the login was switched there and back', async () => {
+    await openTheirs('work');
+    await pickInHeader(entry);
+    await question();
+    bumpStoreEpoch();
+    await answer(entry);
+    await settle();
+    expect(writes()).toEqual([]);
+  });
+
+  it('marks nothing while the list of its login is not there', async () => {
+    await openTheirs('work');
+    act(() => { useEmailStore.setState({ mailboxes: [] }); });
+    await fromFolderList();
+    await waitFor(() => expect(toasts()).toEqual([`error ${M}.toast_error_mark_read`]));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(writes()).toEqual([]);
   });
 });
