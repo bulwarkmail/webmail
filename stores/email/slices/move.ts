@@ -165,15 +165,19 @@ export function refreshTouchedLogins(logins: Iterable<string>, get: StoreGet): v
 }
 
 /**
- * After an action through `acted`: reads the list and the folders on screen again
- * (refreshListOnScreen), and the folder counts of the other logins among `acted`.
+ * After an action through `acted`: reads the list on screen again (refreshListOnScreen),
+ * its login's folders while that login is still on screen, and the folder counts of the
+ * other logins among `acted`.
  */
 export async function refreshOnScreen(get: StoreGet, acted: Iterable<IJMAPClient | undefined>): Promise<void> {
+  const before = useAuthStore.getState().client;
   await refreshListOnScreen(get);
   const auth = useAuthStore.getState();
-  if (auth.client) void get().fetchMailboxes(auth.client);
+  // A login switched to meanwhile has read its own folders.
+  const read = auth.client === before ? before : null;
+  if (read) void get().fetchMailboxes(read);
   const clients = new Set(acted);
-  refreshTouchedLogins([...auth.getAllConnectedClients()].filter(([, client]) => client !== auth.client && clients.has(client)).map(([login]) => login), get);
+  refreshTouchedLogins([...auth.getAllConnectedClients()].filter(([, client]) => client !== read && clients.has(client)).map(([login]) => login), get);
 }
 
 /** The error a transfer with failures reports: the one reason, or how many failed and the first reason. */

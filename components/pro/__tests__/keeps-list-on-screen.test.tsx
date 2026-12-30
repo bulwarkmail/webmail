@@ -156,6 +156,65 @@ it('Undo goes by the login on screen by then', async () => {
   expect(clients.mine.getEmails).not.toHaveBeenCalled();
 });
 
+describe('while the list is read again after Undo', () => {
+  const namesOf = (folders: Mailbox[]) => folders.map((folder) => folder.name);
+  const foldersRead = (who: keyof typeof clients) => clients[who].getAllMailboxesWithState.mock.calls.length + clients[who].getAllMailboxes.mock.calls.length + clients[who].getMailboxes.mock.calls.length;
+  const undo = (...logins: Array<keyof typeof clients>) => state().undoMove(clients.mine, logins.map((login) => (
+    { client: clients[login], accountId: undefined, points: [{ id: 'm9', mailboxIds: { inbox: true }, seen: true }] })), []);
+
+  it.each([['', null], [', also with the first one browsed then', 'mine']])('a switch leaves the folders to the login switched to%s', async (_also, viewingAccountId) => {
+    const list = Promise.withResolvers<{ emails: Email[]; total: number; hasMore: boolean; state: string }>();
+    clients.mine.getEmails.mockImplementation(() => list.promise);
+    const undone = undo('mine', 'browsed');
+    await vi.waitFor(() => expect(clients.mine.getEmails).toHaveBeenCalled());
+    useAuthStore.setState({ client: clients.theirs, activeAccountId: 'theirs' });
+    useEmailStore.setState({ mailboxes: foldersOf('theirs'), viewingAccountId, accountMailboxes: { mine: [], browsed: [] } });
+    await act(async () => { list.resolve({ emails: [], total: 0, hasMore: false, state: 's' }); await undone; });
+    await settled();
+    expect(namesOf(state().mailboxes)).toEqual(namesOf(foldersOf('theirs')));
+    expect(foldersRead('theirs')).toBe(0);
+    // The counts of the logins the Undo was in come all the same, each into its own list.
+    expect(namesOf(state().accountMailboxes.mine)).toEqual(namesOf(foldersOf('mine')));
+    expect(namesOf(state().accountMailboxes.browsed)).toEqual(namesOf(foldersOf('browsed')));
+  });
+
+  it('without a switch its login has its folders read again', async () => {
+    useEmailStore.setState({ mailboxes: foldersOf('mine').slice(0, 2) });
+    await act(async () => { await undo('browsed'); });
+    await settled();
+    expect(namesOf(state().mailboxes)).toEqual(namesOf(foldersOf('mine')));
+    expect(foldersRead('mine')).toBe(1);
+  });
+
+  it('a login signed in again meanwhile is left to read its own', async () => {
+    const list = Promise.withResolvers<void>();
+    const readList = vi.fn(() => list.promise);
+    useEmailStore.setState({ refreshCurrentMailbox: readList });
+    const undone = undo('mine');
+    await vi.waitFor(() => expect(readList).toHaveBeenCalledWith(clients.mine));
+    const first = clients.mine;
+    clients.mine = clientOf('mine');
+    useAuthStore.setState({ client: clients.mine });
+    await act(async () => { list.resolve(); await undone; });
+    await settled();
+    expect([foldersRead('mine'), first.getAllMailboxesWithState.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it('a sign-out ends it: no folders are asked for', async () => {
+    const list = Promise.withResolvers<void>();
+    const readList = vi.fn(() => list.promise);
+    useEmailStore.setState({ refreshCurrentMailbox: readList });
+    const undone = undo('mine');
+    await vi.waitFor(() => expect(readList).toHaveBeenCalledWith(clients.mine));
+    useAuthStore.setState({ client: null, activeAccountId: null, isAuthenticated: false, getClientForAccount: () => undefined, getAllConnectedClients: () => new Map() });
+    useEmailStore.setState({ mailboxes: [], emails: [] });
+    await act(async () => { list.resolve(); await undone; });
+    await settled();
+    expect([foldersRead('mine'), foldersRead('browsed'), foldersRead('theirs')]).toEqual([0, 0, 0]);
+    expect(state().mailboxes).toEqual([]);
+  });
+});
+
 describe.each([['a tab', false], ['a window', true]])('from %s of another login', (_where, isWindow) => {
   it.each<[string, () => unknown]>([
     ['a delete', () => (viewer.props!.onDelete as () => unknown)()],
