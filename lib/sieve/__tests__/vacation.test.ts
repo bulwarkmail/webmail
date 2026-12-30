@@ -440,5 +440,47 @@ describe('vacation forwarding', () => {
       });
       expect(withVacationInclude(script, 'managed')).toBe(script);
     });
+
+    it.each([
+      ['with an existing require', 'require ["fileinto", "imap4flags"];\n'],
+      ['without an existing require', ''],
+    ])('places added require ahead of server rules above the metadata (%s)', (_label, topRequire) => {
+      const extensions = ['fileinto', 'imap4flags', 'include', 'envelope', 'date', 'relational'];
+      const own = generateScript([rule], undefined, { extensions });
+      const serverRules = '# --- Server rules (managed outside Bulwark) ---\nif true { addflag "seen"; }\n# --- End of server rules ---\n';
+      const script = `${topRequire}${serverRules}${own}`;
+      const updated = withVacationInclude(script, 'vacation');
+      const requireInclude = updated.indexOf('require "include";');
+      expect(requireInclude).toBeGreaterThanOrEqual(0);
+      expect(requireInclude).toBeLessThan(updated.indexOf('if true { addflag "seen"; }'));
+      expect(updated.indexOf('include :personal :optional "vacation";')).toBeGreaterThan(updated.indexOf('@metadata:end */'));
+      const parsed = parseScript(updated);
+      expect(parsed.isOpaque).toBe(false);
+      expect(parsed.includeVacation).toBe(true);
+      expect(parsed.vacationScriptName).toBe('vacation');
+      expect(parsed.serverRules).toContain('if true { addflag "seen"; }');
+      expect(parsed.rules.map((r) => r.name)).toEqual(['Boersen']);
+    });
+
+    it('places the include outside a Nextcloud require marker region', () => {
+      const marker = "### Nextcloud Mail: Filters ### DON'T EDIT ###";
+      const script = [
+        marker,
+        'require ["fileinto"];',
+        marker,
+        marker,
+        'if header :is "Subject" "x" { fileinto "X"; }',
+        marker,
+        '',
+      ].join('\n');
+      const updated = withVacationInclude(script, 'vacation');
+      const parsed = parseScript(updated);
+      expect(parsed.isOpaque).toBe(false);
+      expect(parsed.includeVacation).toBe(true);
+      expect(parsed.vacationScriptName).toBe('vacation');
+      expect(parsed.externalRequires).toEqual(['fileinto']);
+      expect(parsed.rules).toHaveLength(1);
+      expect(parsed.rules[0].rawBlock).toContain('fileinto "X";');
+    });
   });
 });

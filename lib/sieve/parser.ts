@@ -1001,28 +1001,53 @@ export function withVacationInclude(
     }
   }
 
-  let at = 0;
+  let reqEnd = 0;
   const requires: string[] = [];
   for (const block of scanTopLevel(content)) {
     if (block.kind !== 'require') break;
-    at += block.raw.length;
+    reqEnd += block.raw.length;
     requires.push(...stringValues(block.statement));
   }
-  at = Math.max(at, end);
   const needed = [
     'include',
     ...(audience ? ['envelope'] : []),
     ...(audiencePeriod?.length ? PERIOD_REQUIRES : []),
   ].filter((ext) => !requires.includes(ext));
-  const requireLine = needed.length === 0 ? []
+  const requireLines = needed.length === 0 ? []
     : needed.length === 1 ? [`require "${needed[0]}";`]
       : [`require [${needed.map((ext) => `"${ext}"`).join(', ')}];`];
+  const includeLines = vacationIncludeLines(name, audience, audiencePeriod);
   const header = metadataComment({ ...metadata, includeVacation: true });
+
+  // Server rules or a plugin section may stand above the metadata block.
+  // Any added `require` must precede them (RFC 5228 §3.2), while the include
+  // stays below the metadata block so Bulwark reads it back as its own.
+  if (start > 0 && reqEnd <= start && scanTopLevel(content.slice(reqEnd, start)).length > 0) {
+    const beforeMeta = requireLines.length === 0
+      ? content.slice(0, start)
+      : reqEnd === 0
+        ? [...requireLines, content.slice(0, start)].join('\n')
+        : [content.slice(0, reqEnd), ...requireLines, content.slice(reqEnd, start)].join('\n');
+    return [beforeMeta + header, ...includeLines, content.slice(end)].join('\n');
+  }
+
+  // Nextcloud wraps its `require` line in a marker pair: step past the
+  // closing marker so the include is not swallowed into that region.
+  let at = Math.max(reqEnd, end);
+  if (start < 0 && reqEnd > 0) {
+    const openMarkers = topLevelCommentLines(content.slice(0, reqEnd))
+      .filter((pos) => content.startsWith(NEXTCLOUD_BLOCK_MARKER, pos)).length;
+    if (openMarkers % 2 === 1) {
+      const nextLine = pastLine(content, at);
+      if (lineAt(content, nextLine).trim() === NEXTCLOUD_BLOCK_MARKER) at = pastLine(content, nextLine);
+    }
+  }
+
   const prefix = start < 0 ? header + '\n' : content.slice(0, start) + header;
   return [
     prefix + content.slice(end, at),
-    ...requireLine,
-    ...vacationIncludeLines(name, audience, audiencePeriod),
+    ...requireLines,
+    ...includeLines,
     content.slice(at),
   ].join('\n');
 }
