@@ -53,7 +53,7 @@ export function validateEmailList(csv: string): {
   }
 
   const emails = csv.split(',').map(e => e.trim()).filter(Boolean);
-  const invalid = emails.filter(e => !isValidEmail(e));
+  const invalid = emails.filter(e => !isValidRecipient(e));
 
   return {
     valid: invalid.length === 0,

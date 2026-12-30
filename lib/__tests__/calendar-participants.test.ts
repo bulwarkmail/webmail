@@ -1031,3 +1031,29 @@ describe('participantLimitOf', () => {
     expect(participantLimitOf(undefined)).toBeNull();
   });
 });
+
+describe('guests on an international domain', () => {
+  const guest = (email: string, more = {}) => ({
+    '@type': 'Participant', email, calendarAddress: `mailto:${email}`, roles: { attendee: true }, participationStatus: 'accepted',
+    scheduleAgent: 'server', kind: 'individual', ...more,
+  }) as unknown as CalendarParticipant;
+
+  it('are one person whichever way the domain is written, with their id and answer', () => {
+    const existing = { g1: guest('ann@bücher.de') };
+    const saved = buildParticipantMap({ name: '', email: 'me@example.org' }, [{ name: '', email: 'ann@xn--bcher-kva.de' }, { name: '', email: 'Ann@Bücher.de' }], existing);
+    expect(Object.keys(saved)).toHaveLength(2);
+    expect(saved.g1).toBe(existing.g1);
+  });
+
+  it('are written with the ASCII domain', () => {
+    const saved = Object.values(buildParticipantMap({ name: '', email: 'me@example.org' }, [{ name: '', email: 'ann@bücher.de' }]));
+    expect(saved[1]).toMatchObject({ email: 'ann@xn--bcher-kva.de', calendarAddress: 'mailto:ann@xn--bcher-kva.de' });
+  });
+
+  it("find the user's own answer and the organizer", () => {
+    const event = { organizerCalendarAddress: 'mailto:boss@bücher.de', participants: { b: guest('boss@xn--bcher-kva.de', { roles: {} }), g1: guest('ann@bücher.de') } } as unknown as CalendarEvent;
+    expect(getUserParticipantId(event, ['ann@xn--bcher-kva.de'])).toBe('g1');
+    expect(isOrganizer(event, ['boss@xn--bcher-kva.de'])).toBe(true);
+    expect(getParticipantList(event).map((p) => p.isOrganizer)).toEqual([true, false]);
+  });
+});

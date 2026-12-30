@@ -21,6 +21,8 @@ import { refreshTeamTemplates } from '@/lib/templates/team-templates';
 import { PlaceholderFillModal } from './placeholder-fill-modal';
 import { TemplateManagerModal } from './template-manager-modal';
 import type { EmailTemplate } from '@/lib/template-types';
+import { withRecipientAddresses } from '@/lib/email-composer-utils';
+import { toUnicodeEmail } from '@/lib/idn';
 
 interface TemplatePickerProps {
   isOpen: boolean;
@@ -129,8 +131,8 @@ export function TemplatePicker({ isOpen, onClose, onSelect, accountId, senderNam
       {(template.defaultRecipients?.to?.length || template.defaultRecipients?.cc?.length) ? (
         <p className="text-xs text-muted-foreground truncate mt-1" data-testid="template-recipients">
           {[
-            template.defaultRecipients?.to?.length ? tOrg('preview_to', { list: template.defaultRecipients.to.join(', ') }) : null,
-            template.defaultRecipients?.cc?.length ? tOrg('preview_cc', { list: template.defaultRecipients.cc.join(', ') }) : null,
+            template.defaultRecipients?.to?.length ? tOrg('preview_to', { list: withRecipientAddresses(template.defaultRecipients.to, toUnicodeEmail).join(', ') }) : null,
+            template.defaultRecipients?.cc?.length ? tOrg('preview_cc', { list: withRecipientAddresses(template.defaultRecipients.cc, toUnicodeEmail).join(', ') }) : null,
           ].filter(Boolean).join(' · ')}
         </p>
       ) : null}

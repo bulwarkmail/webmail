@@ -268,7 +268,7 @@ export function getInvitationActorSummary(
     ? (participant: CalendarParticipant) => !participant.roles?.owner
     : (participant: CalendarParticipant) => !isOrganizerParticipant(participant);
   const attendees = participants.filter((participant) => participant !== organizer && isAttendee(participant));
-  const sender = method === 'reply' ? senderEmail?.toLowerCase() : undefined;
+  const sender = method === 'reply' ? normalizeEmailAddress(senderEmail) : undefined;
   const respondingAttendee = (sender ? attendees.find((attendee) => normalizedParticipantEmail(attendee) === sender) : undefined) ?? [...attendees].sort((left, right) => (
     getParticipantSignalScore(right) - getParticipantSignalScore(left)
   ))[0] ?? null;

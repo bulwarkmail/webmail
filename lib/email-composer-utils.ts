@@ -496,6 +496,17 @@ export function formatRecipientEntry(r: Recipient): string {
   return formatRecipient(r.name, r.email);
 }
 
+/** A recipient list with every address put through `convert` (toAsciiEmail to store it, toUnicodeEmail to show it). */
+export function withRecipientAddresses(entries: readonly string[] | undefined, convert: (address: string) => string): string[] {
+  return (entries ?? []).map((entry) => {
+    const r = parseRecipient(entry);
+    const addresses = (r.group?.members ?? [r]).map((m) => m.email);
+    if (addresses.every((address) => convert(address) === address)) return entry;
+    const members = r.group?.members.map((m) => ({ ...m, email: convert(m.email) }));
+    return formatRecipientEntry(members ? { ...r, group: { members } } : { ...r, email: convert(r.email) });
+  });
+}
+
 /** Serializes a recipient array into a comma-separated string. */
 export function formatRecipientList(recipients: Recipient[]): string {
   return recipients.map(formatRecipientEntry).join(', ');

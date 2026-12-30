@@ -15,7 +15,8 @@ import { isValidEmail } from '@/lib/validation';
 import { useTemplateStore } from '@/stores/template-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
-import { splitRecipients } from '@/lib/email-composer-utils';
+import { splitRecipients, withRecipientAddresses } from '@/lib/email-composer-utils';
+import { toAsciiEmail, toUnicodeEmail } from '@/lib/idn';
 import { isHtmlSource, plainTextToComposerBody } from '@/lib/text-to-paragraph-html';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import type { Editor } from '@tiptap/react';
@@ -76,13 +77,13 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
   // The rich editor, while the body is HTML: placeholders go in at its caret.
   const editorRef = useRef<Editor | null>(null);
   const [toRecipients, setToRecipients] = useState(
-    template?.defaultRecipients?.to?.join(', ') || initialData?.to?.join(', ') || ''
+    withRecipientAddresses(template?.defaultRecipients?.to ?? initialData?.to, toUnicodeEmail).join(', ')
   );
   const [ccRecipients, setCcRecipients] = useState(
-    template?.defaultRecipients?.cc?.join(', ') || initialData?.cc?.join(', ') || ''
+    withRecipientAddresses(template?.defaultRecipients?.cc ?? initialData?.cc, toUnicodeEmail).join(', ')
   );
   const [bccRecipients, setBccRecipients] = useState(
-    template?.defaultRecipients?.bcc?.join(', ') || initialData?.bcc?.join(', ') || ''
+    withRecipientAddresses(template?.defaultRecipients?.bcc ?? initialData?.bcc, toUnicodeEmail).join(', ')
   );
   const [identityId, setIdentityId] = useState(template?.identityId || '');
   const mailboxSender = shared && sharedMailboxEmail && isValidEmail(sharedMailboxEmail) ? sharedMailboxEmail : undefined;
@@ -90,7 +91,7 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
     if (!template?.sender) return 'member';
     return template.sender.mode === 'mailbox' && template.sender.email === mailboxSender ? 'mailbox' : 'static';
   });
-  const [senderEmail, setSenderEmail] = useState(template?.sender?.email || '');
+  const [senderEmail, setSenderEmail] = useState(toUnicodeEmail(template?.sender?.email || ''));
   const [senderError, setSenderError] = useState<string | null>(null);
   const [isFavorite, setIsFavorite] = useState(template?.isFavorite || false);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -121,13 +122,13 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
       return;
     }
 
-    const to = splitRecipients(toRecipients);
-    const cc = splitRecipients(ccRecipients);
-    const bcc = splitRecipients(bccRecipients);
+    const to = withRecipientAddresses(splitRecipients(toRecipients), toAsciiEmail);
+    const cc = withRecipientAddresses(splitRecipients(ccRecipients), toAsciiEmail);
+    const bcc = withRecipientAddresses(splitRecipients(bccRecipients), toAsciiEmail);
 
     let sender: TemplateSender | undefined;
     if (shared && senderMode !== 'member') {
-      const email = senderMode === 'mailbox' ? mailboxSender : senderEmail.trim();
+      const email = senderMode === 'mailbox' ? mailboxSender : toAsciiEmail(senderEmail.trim());
       if (!email || !isValidEmail(email)) {
         setSenderError('invalid_sender');
         return;
