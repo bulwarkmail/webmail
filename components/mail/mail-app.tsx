@@ -791,10 +791,33 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // answer that takes a while finds the layout and the list as they are then.
   const leaveAfterUnreadRef = useRef<(email: Email) => void>(() => {});
   const leaveAfterLatestUnread = (email: Email) => leaveAfterUnreadRef.current(email);
+  const isFocusedMailLayout = mailLayout === 'focus';
+  // Rows ticked beyond the open message take the reading pane (mail-p2-3):
+  // the selection bar and the keys act on the ticked rows, so a reader
+  // toolbar acting on the one open message would be a second, different set.
+  // Unticking brings the message back. Mountain View keeps the message while
+  // rows are ticked (#1231), and so does full screen, where there is no list;
+  // the focus layout can't tick rows while reading.
+  const openRowKeys = (() => {
+    if (!selectedEmail) return null;
+    const key = emailKeyFor(selectedEmail);
+    // A conversation row ticks all its messages: the open one's whole row.
+    const row = emailStore.getState().listRows?.find((r) => r.key === key || r.members.includes(key));
+    return new Set(row ? [key, ...row.members] : [key]);
+  })();
+  const selectionTakesReader = !isMobile && !isFocusedMailLayout && !fullscreenReading && !mvShell && !isScheduledView
+    && selectedEmailKeys.size > 0
+    && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
+  const messageInReader = Boolean(conversationThread)
+    || Boolean(selectedEmail && !(cursorList && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null
+    // The message that didn't open says so where it would have opened.
+    || (isFocusedMailLayout && openFailure !== null && !cursorOnly && !isLoadingEmail);
+  // The reader is all there is to see: the keys leave the rows ticked behind it alone.
+  const messageCoversList = isMobile ? activeView === 'viewer' : messageInReader && (isFocusedMailLayout || fullscreenReading);
   const { replyHandlersRef, openInTabRef, openEmailInWindow } = useMailShortcuts({
     activeEmails: usableEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, conversationThread, ask,
     cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
-    isMobile, isScheduledView, isUnifiedView, onDuty, rootRef: appRootRef, mailboxes, viewMailboxes, mvShell, openFailure,
+    isMobile, isScheduledView, isUnifiedView, messageCoversList, onDuty, rootRef: appRootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
     selectedMailbox, selectedRowEmails, setCursorOnly, setMobileSearchOpen, setOpenFailure,
     setShowShortcutsModal, setSidebarOpen, showComposer, showCrossStarred, sidebarOpen, stepFrom,
@@ -1982,7 +2005,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         if (cross) return t(cross === 'all' ? 'sidebar.unified_all_mail' : `sidebar.unified_all_${cross}`);
         return t('sidebar.mailboxes.inbox');
       })();
-  const isFocusedMailLayout = mailLayout === 'focus';
   // Below the list; in the wide one below the folders too. An app opened inline takes the whole width.
   const isWideMailLayout = mailLayout === 'wide' && !isMobile && !isFolderTab && !inlineApp;
   const isHorizontalMailLayout = (mailLayout === 'horizontal' || mailLayout === 'wide') && !isMobile;
@@ -2020,29 +2042,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     receivedAt: composerSourceEmail?.receivedAt ?? inlineComposerReplyTo?.receivedAt,
   };
   composerHostRef.current = composerHost;
-  // Rows ticked beyond the open message take the reading pane (mail-p2-3):
-  // the selection bar and the keys act on the ticked rows, so a reader
-  // toolbar acting on the one open message would be a second, different set.
-  // Unticking brings the message back. Mountain View keeps the message while
-  // rows are ticked (#1231); the focus layout can't tick rows while reading.
-  const openRowKeys = (() => {
-    if (!selectedEmail) return null;
-    const key = emailKeyFor(selectedEmail);
-    // A conversation row ticks all its messages: the open one's whole row.
-    const row = emailStore.getState().listRows?.find((r) => r.key === key || r.members.includes(key));
-    return new Set(row ? [key, ...row.members] : [key]);
-  })();
-  const selectionTakesReader = !isMobile && !isFocusedMailLayout && !mvShell && !isScheduledView
-    && selectedEmailKeys.size > 0
-    && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
   readerShownRef.current = !selectionTakesReader && !(showComposer && composerHost === "pane");
   // Below the list the reading pane only opens for a selection that is listed in it.
   const selectionListedBelow = selectionSummary
     && selectionTakesReader && isHorizontalMailLayout && selectedEmailKeys.size > 1;
-  const hasViewerContent = (showComposer && !floatingComposer) || Boolean(conversationThread) || selectionListedBelow
-    || Boolean(selectedEmail && !(cursorList && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null
-    // The message that didn't open says so where it would have opened.
-    || (isFocusedMailLayout && openFailure !== null && !cursorOnly && !isLoadingEmail);
+  const hasViewerContent = (showComposer && !floatingComposer) || selectionListedBelow || messageInReader;
   // A linked message on a phone opens over the list, as one picked there does.
   const mobileView = deepLinkPane !== null && isMobile ? 'viewer' : activeView;
   const composerTakesMainArea = !isMobile && !isEmbedded && composeFullArea && showComposer && !floatingComposer && !mvInlineReply && !dockedReply;
