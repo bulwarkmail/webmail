@@ -405,9 +405,17 @@ interface CalendarInvitationBannerProps {
 type BannerState = 'loading' | 'parsed' | 'rsvp-sent' | 'imported' | 'error';
 
 export function CalendarInvitationBanner({ email, onForward }: CalendarInvitationBannerProps) {
+  // The login and account a message without a stamp is listed from: its id repeats across them.
+  const activeLogin = useAuthStore((s) => s.activeAccountId);
+  const listedFrom = useEmailStore((s) => {
+    if (email.sourceAccountId) return '';
+    const folders = s.viewingAccountId ? s.accountMailboxes[s.viewingAccountId] ?? [] : s.mailboxes;
+    const folder = folders.find((m) => m.id === s.selectedMailbox);
+    return `${s.viewingAccountId ?? activeLogin ?? ''}|${folder?.isShared ? folder.accountId : ''}|`;
+  });
   // The reader stays mounted when switching messages. Keep the banner's
   // local RSVP and UI state tied to its invitation message.
-  return <MessageInvitationBanner key={emailKeyFor(email)} email={email} onForward={onForward} />;
+  return <MessageInvitationBanner key={`${listedFrom}${emailKeyFor(email)}`} email={email} onForward={onForward} />;
 }
 
 function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerProps) {

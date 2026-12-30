@@ -598,6 +598,34 @@ describe('CalendarInvitationBanner', () => {
     expect(mocks.calendarState.rsvpEvent).toHaveBeenCalledTimes(1);
   });
 
+  // Message ids repeat across accounts, and a row of a folder's own list names neither.
+  it.each([
+    ['another login', () => { mocks.emailState.viewingAccountId = 'login-b'; }, mocks.sourceClientMock],
+    ['a shared mailbox', () => { mocks.emailState.selectedMailbox = 'sales:inbox'; }, mocks.clientMock],
+  ])('starts over for the message with the same id in %s', async (_where, open, reader) => {
+    const participants = {
+      attendee: { '@type': 'Participant', email: 'user@example.com', roles: { attendee: true }, participationStatus: 'needs-action' },
+    };
+    const first = { id: 'event-1', uid: 'uid-1', title: 'First meeting', start: '2026-03-20T09:00:00Z', participants };
+    const second = { id: 'event-2', uid: 'uid-2', title: 'Second meeting', start: '2026-03-21T09:00:00Z', participants };
+    mocks.emailState.mailboxes = [{ id: 'inbox' }, { id: 'sales:inbox', isShared: true, accountId: 'sales' }];
+    mocks.calendarState.events = [first, second];
+    mocks.clientMock.getCalendarEvent.mockResolvedValue(first);
+    mocks.calendarState.rsvpEvent.mockResolvedValue(true);
+    mocks.clientMock.parseCalendarEvents.mockResolvedValueOnce([first]);
+
+    const { rerender } = render(<CalendarInvitationBanner email={makeEmail()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    expect(await screen.findByText(/^You accepted/)).toBeInTheDocument();
+
+    reader.parseCalendarEvents.mockResolvedValueOnce([second]);
+    open();
+    rerender(<CalendarInvitationBanner email={makeEmail()} />);
+    expect(await screen.findByRole('heading', { name: 'Second meeting' })).toBeInTheDocument();
+    expect(screen.queryByText(/^You accepted/)).not.toBeInTheDocument();
+    expect(mocks.calendarState.rsvpEvent).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the invitation summary visible after importing', async () => {
     mocks.calendarState.importEvents.mockResolvedValue(1);
     mocks.clientMock.parseCalendarEvents.mockResolvedValue([
