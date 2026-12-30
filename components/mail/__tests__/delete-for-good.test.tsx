@@ -43,10 +43,10 @@ const { ProEmailView } = await import('@/components/pro/pro-email-view');
 const { useEmailActions } = await import('../use-email-actions');
 
 type Folders = Record<string, string | null>;
-interface Server { url: string; folders: Record<string, Folders>; mail: Record<string, string[]>; requests: string[]; sets: Array<Record<string, unknown>>; reads: 'ok' | 'down' | 'refused' | 'silent' | 'folderless' | 'gone' }
+interface Server { url: string; listed: string[]; folders: Record<string, Folders>; mail: Record<string, string[]>; requests: string[]; sets: Array<Record<string, unknown>>; reads: 'ok' | 'down' | 'refused' | 'silent' | 'folderless' | 'gone' }
 const FOLDERS: Folders = { inbox: 'inbox', trash: 'trash', junk: 'junk', below: null };
 const newServer = (url: string): Server => ({
-  url, folders: { own: { ...FOLDERS }, second: { ...FOLDERS } }, mail: { own: ['trash'], second: ['trash'] }, requests: [], sets: [], reads: 'ok',
+  url, listed: [], folders: { own: { ...FOLDERS }, second: { ...FOLDERS } }, mail: { own: ['trash'], second: ['trash'] }, requests: [], sets: [], reads: 'ok',
 });
 let server: Server;
 let other: Server;
@@ -71,8 +71,11 @@ const answerOf = (at: Server, method: string, args: Record<string, unknown>): Re
   if (method === 'Email/get') {
     if (at.reads === 'gone') return { accountId: account, list: [], notFound: args.ids };
     if (at.reads === 'silent') return { accountId: account, list: [], notFound: [] };
-    return { accountId: account, list: (args.ids as string[]).map((id) => ({ ...onServer(asSet(at.mail[account])), id })), notFound: [] };
+    // Without ids: those the query before it found, for a list.
+    const rows = args.ids ? undefined : at.listed.map((id) => ({ ...onServer({ trash: true }), id, threadId: `t-${id}`, subject: at.url }));
+    return { accountId: account, list: rows ?? (args.ids as string[]).map((id) => ({ ...onServer(asSet(at.mail[account])), id })), notFound: [] };
   }
+  if (method === 'Email/query') return { accountId: account, ids: at.listed, total: at.listed.length, position: 0, queryState: 'q', canCalculateChanges: false };
   if (method === 'Email/set') {
     at.sets.push(args);
     const update = args.update as Record<string, { mailboxIds?: Record<string, boolean> }> | undefined;
@@ -347,4 +350,61 @@ it('the rows of the list and of an open conversation show where it is now, too',
   await run(() => now.handleDelete(row));
   const { emails, selectedEmail, threadEmailsCache } = state();
   expect([emails[0], selectedEmail, threadEmailsCache.get('t1')![0]].map(idsOf)).toEqual([['inbox'], ['inbox'], ['inbox']]);
+});
+
+describe('the list on screen, once a message turned out to be elsewhere', () => {
+  const asked = (at: Server) => at.requests.filter((methods) => methods.includes('Email/query')).length;
+  const rows = () => state().emails.map((email) => [email.id, email.subject]);
+  const settled = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
+  beforeEach(() => {
+    server.listed = ['a1', 'a2'];
+    other.listed = ['b1'];
+    useEmailStore.setState({
+      refreshCurrentMailbox: useEmailStore.getInitialState().refreshCurrentMailbox, selectedMailbox: 'trash',
+      emails: server.listed.map((id) => ({ ...copy('own', 'trash'), id, threadId: `t-${id}`, subject: server.url })),
+    });
+  });
+  /** A tab or a window of the login that is not active. */
+  const openTheirs = async () => {
+    render(<ProEmailView emailId="m1" client={useAuthStore.getState().getClientForAccount('them')} clientAccountId="them" onClose={() => {}} noAutomaticActions />);
+    await waitFor(() => expect(viewer.props?.email).toBeTruthy());
+    other.mail.own = ['inbox'];
+    await run(viewer.props!.onDelete as () => Promise<void>);
+    await settled();
+    expect(other.sets).toEqual([]);
+    expect(toasts()).toEqual(MOVED);
+  };
+  beforeEach(() => { viewer.props = null; });
+
+  it('is read again through its own login after a delete in a tab of the other one', async () => {
+    await openTheirs();
+    expect(rows()).toEqual([['a1', server.url], ['a2', server.url]]);
+    expect([asked(server), asked(other)]).toEqual([1, 0]);
+  });
+
+  it('is not read in a window, which shows none', async () => {
+    page.isWindow = true;
+    useEmailStore.setState({ selectedMailbox: '', emails: [] });
+    await openTheirs();
+    expect(rows()).toEqual([]);
+    expect([asked(server), asked(other)]).toEqual([0, 0]);
+  });
+
+  it('is the one of the login switched to while the server was asked', async () => {
+    const it = await places[1][1]('own', 'trash');
+    server.mail.own = ['inbox'];
+    const theirs = useAuthStore.getState().getClientForAccount('them')!;
+    const read = client.getEmailPlace.bind(client);
+    client.getEmailPlace = async (...args) => {
+      const place = await read(...args);
+      useAuthStore.setState({ activeAccountId: 'them', client: theirs });
+      useEmailStore.setState({ mailboxes: listed('own'), selectedMailbox: 'trash', emails: [], selectedEmail: null });
+      return place;
+    };
+    await run(it.del());
+    await settled();
+    expect(server.sets).toEqual([]);
+    expect(rows()).toEqual([['b1', other.url]]);
+    expect(asked(server)).toBe(0);
+  });
 });

@@ -17,7 +17,7 @@ import { MessageMovedError, REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxN
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, mailboxesInView, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { messageMatcher, messagesMatcher, singleEmailMatcher, withFolders, withoutRows } from "@/stores/email/row-patches";
-import { refreshTouchedLogins } from "@/stores/email/slices/move";
+import { refreshOnScreen } from "@/stores/email/slices/move";
 import type { SourceBatch} from "@/stores/email/source-batches";
 import { NOT_IN_LIST, groupForWrite, resolveSelectionRows, sourceBatchClient, sourceBatchMailboxes } from "@/stores/email/source-batches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -438,8 +438,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           const mailboxIds = Object.fromEntries(Object.keys(place).map((id) => [id, true]));
           setHere((state) => withFolders(state, target.matcherFor ? target.matcherFor(state) : target.isTarget, mailboxIds));
           // The folder itself can have changed, and the list is behind.
-          if (source) refreshTouchedLogins([source.clientAccountId], get);
-          void get().refreshCurrentMailbox(client);
+          void refreshOnScreen(get, [effectiveClient]);
           throw new MessageMovedError(mailboxIds);
         }
         // Null: it is gone already. Otherwise nothing comes between the answer and the destroy.

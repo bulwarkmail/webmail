@@ -6,6 +6,12 @@ import { isClientOnScreen } from "@/stores/email/routing";
 import { emailStoreOf } from "@/stores/email/store-handle";
 import type { StoreGet } from "@/stores/email/types";
 
+/** Reads the list on screen again, through the login on screen by then: for the end of an action, whichever login that was in. */
+export async function refreshListOnScreen(get: StoreGet): Promise<void> {
+  const { client } = useAuthStore.getState();
+  if (client) await get().refreshCurrentMailbox(client);
+}
+
 export interface ReloadListOptions {
   background?: boolean;
   isScheduledView?: boolean;
