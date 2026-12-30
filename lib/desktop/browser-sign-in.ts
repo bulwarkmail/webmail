@@ -84,6 +84,25 @@ export async function openPluginSignInInApp(url: string): Promise<boolean> {
   }
 }
 
+/**
+ * Whether the desktop app can sign in to an inline sidebar app in a window of its own (instance
+ * mode). A link would open in the system browser, whose cookies the app's frame never sees.
+ */
+export function appSignInAvailable(): boolean {
+  return getDesktopBridge()?.mode === 'instance' && typeof claimBrowserSignIn()?.appSignIn === 'function';
+}
+
+/** An inline sidebar app's sign-in in that window. False where the shell refused. */
+export async function openAppSignInInApp(url: string): Promise<boolean> {
+  const open = claimBrowserSignIn()?.appSignIn;
+  if (typeof open !== 'function') return false;
+  try {
+    return (await open(url)) === true;
+  } catch {
+    return false;
+  }
+}
+
 /** The Cancel button, and leaving the page. */
 export function cancelBrowserSignIn(): void {
   if (currentFlow) controls?.cancel(currentFlow);

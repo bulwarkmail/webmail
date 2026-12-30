@@ -182,6 +182,41 @@ describe('the line at the top of the opened app', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
+  describe('in the desktop app', () => {
+    const appSignIn = vi.fn(async () => true);
+    const desktop = (mode: 'instance' | 'standalone', controls: object) => {
+      window.bulwarkDesktop = { version: 1, platform: 'win32', mode, auth: { claim: () => controls } } as never;
+    };
+    beforeEach(() => {
+      appSignIn.mockClear();
+      usePolicyStore.setState((s) => ({ policy: { ...s.policy, defaultSidebarApps: [CHAT] } }));
+    });
+    afterEach(() => {
+      window.bulwarkDesktop = undefined;
+    });
+
+    it('signs in in a window of the desktop app', () => {
+      desktop('instance', { appSignIn });
+      view(CHAT);
+      report('signed-out');
+      expect(screen.queryByRole('link')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'sign_in' }));
+      expect(appSignIn).toHaveBeenCalledWith(CHAT.url);
+    });
+
+    it.each([
+      ['an older shell', 'instance', {}, CHAT],
+      ['standalone', 'standalone', { appSignIn }, CHAT],
+      ['an app of the user\'s own', 'instance', { appSignIn }, WIKI],
+    ] as const)('keeps the link with %s', (_what, mode, controls, app) => {
+      desktop(mode, controls);
+      view(app);
+      report('signed-out', 0, 0, app.id);
+      expect(screen.getByRole('link', { name: 'app_sign_in' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'sign_in' })).toBeNull();
+    });
+  });
+
   it.each([['offline'], ['unknown'], ['silent']] as const)('says %s, with no link', (state) => {
     view(CHAT);
     report(state, 3, 1);

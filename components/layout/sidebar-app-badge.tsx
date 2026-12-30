@@ -3,6 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/cn';
 import { ExternalLink } from '@/components/icons';
+import { useManagedSidebarApps } from '@/hooks/use-resolved-sidebar-apps';
+import { appSignInAvailable, openAppSignInInApp } from '@/lib/desktop/browser-sign-in';
 import type { UnreadCountStyle } from '@/lib/accessibility-settings';
 import { useSettingsStore } from '@/stores/settings-store';
 import {
@@ -124,16 +126,21 @@ export function SidebarAppBadge({ mark, placement }: { mark: AppBadgeMark | null
  * The line at the top of an opened app whose count cannot be trusted: what
  * its mark on the icon says, and, signed out, a link to sign in in a new tab
  * (a sign-in page may refuse to be framed, as Entra ID does); Bulwark loads
- * the app's frame anew when the user comes back. Nothing while the count is
- * current.
+ * the app's frame anew when the user comes back. In the desktop app that tab
+ * would be the system browser's, whose cookies the frame never sees, so an
+ * operator's app signs in in a window of the desktop app. Nothing while the
+ * count is current.
  */
 export function SidebarAppStateLine({ app }: { app: { id: string; name: string; url: string } }) {
   const tShell = useTranslations('shell');
+  const tLogin = useTranslations('login');
+  const managed = useManagedSidebarApps().some((a) => a.id === app.id);
   const badge = useSidebarAppFramesStore((s) => s.badges[app.id]);
   const mark = appBadgeMark(badge);
   if (!mark || !('state' in mark)) return null;
   const text = tShell(STATE_TEXT[mark.state], { name: app.name });
   const signInUrl = mark.state === 'signed-out' && /^https?:\/\//i.test(app.url) ? app.url : null;
+  const inWindow = managed && appSignInAvailable();
   return (
     <div
       role="status"
@@ -144,7 +151,16 @@ export function SidebarAppStateLine({ app }: { app: { id: string; name: string; 
       )}
     >
       <span className="min-w-0">{text}</span>
-      {signInUrl && (
+      {signInUrl && inWindow && (
+        <button
+          type="button"
+          onClick={() => void openAppSignInInApp(signInUrl)}
+          className="font-medium text-primary hover:underline"
+        >
+          {tLogin('sign_in')}
+        </button>
+      )}
+      {signInUrl && !inWindow && (
         <a
           href={signInUrl}
           target="_blank"
