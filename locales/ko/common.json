@@ -168,7 +168,7 @@
       "too_many_attempts": "로그인 시도가 너무 많습니다. 나중에 다시 시도하세요.",
       "too_many_attempts_minutes": "로그인 시도가 너무 많습니다. {minutes, plural, other {#분}} 후에 다시 시도하세요.",
       "too_many_attempts_until": "로그인 시도가 너무 많습니다. {time} 이후에 다시 시도하세요.",
-      "other_account": "로그인은 되었지만 메일 서버에서 같은 계정인지 확인해 주지 않습니다.",
+      "other_account": "로그인 정보는 승인되었지만 메일 서버에서 같은 계정인지 확인할 수 없습니다.",
       "name_in_use": "이 주소는 아직 이 브라우저에 있는 다른 계정의 주소였습니다. 먼저 여기에서 그 계정을 제거한 다음 다시 로그인하세요.",
       "not_waiting": "다른 탭에서 이 계정에 로그인했거나 계정을 제거했습니다. 로그인 페이지를 다시 여세요.",
       "account_limit": "계정 목록이 가득 찼습니다. 먼저 여기에서 계정을 제거한 다음 다시 로그인하세요."
@@ -208,10 +208,10 @@
     "demo_tagline": "모든 기능을 갖춘 이메일 클라이언트를 경험해 보세요. 계정이 없어도 괜찮아요.",
     "demo_no_signup": "가입할 필요 없이 샘플 데이터로 자유롭게 둘러보세요",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Bulwark 모바일 앱을 열까요?",
+      "description": "이 로그인 페이지는 이 기기의 앱에서 열렸습니다. {username} 계정의 로그인 정보가 Bulwark 링크를 등록한 앱으로 전달됩니다. Bulwark 모바일 앱에서 직접 시작한 경우에만 계속하세요.",
+      "confirm": "앱으로 전달",
+      "cancel": "웹메일에 머물기"
     },
     "web_app": {
       "entry_title": "브라우저에 표시된 코드를 입력하세요",
@@ -371,9 +371,9 @@
     "unified_all_unread": "모든 읽지 않음",
     "unified_all_starred": "모든 별표",
     "unified_all_mail": "모든 메일",
-    "remove_account": "Remove account",
+    "remove_account": "계정 제거",
     "remove_account_title": "계정을 제거할까요?",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "이 기기에서 {account} 계정을 제거할까요? 나중에 다시 추가할 수 있습니다.",
     "labels": "라벨",
     "create_label": "새 라벨 만들기",
     "mv_tasks": "할 일",
@@ -677,7 +677,7 @@
     "forward": "전달",
     "delete": "삭제",
     "archive": "보관",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "보관함을 찾을 수 없어 이메일을 보관할 수 없습니다",
     "star": "별표 달기",
     "unstar": "별표 해제",
     "mark_unread": "읽지 않은 상태로 표시",
@@ -1289,7 +1289,7 @@
     "send": "보내기",
     "cancel": "취소",
     "attach": "첨부",
-    "attach_photos": "Photos & Videos",
+    "attach_photos": "사진 및 동영상",
     "attach_files": "Files",
     "attach_from_files": "파일에서 첨부",
     "files_picker": {
@@ -1618,7 +1618,7 @@
     "rate_limited_title": "서버 인증이 일시적으로 제한되었어요.",
     "rate_limited_detail": "{appName}이(가) 계정 잠금을 방지하기 위해 백그라운드 요청을 일시 중지했어요. {seconds}초 후에 다시 시도할게요.",
     "rate_limited_action_title": "계정 잠금 방지를 위해 요청이 일시 중지되었어요.",
-    "rate_limited_action_detail": "추가 인증 요청을 보내기 전에 서버의 쿨다운이 끝날 때까지 대기 중이에요. {seconds}초 후에 다시 시도해 주세요.",
+    "rate_limited_action_detail": "{appName}이(가) 추가 인증 요청을 보내기 전에 서버의 쿨다운이 끝날 때까지 대기 중이에요. {seconds}초 후에 다시 시도해 주세요.",
     "pull_to_refresh": "당겨서 새로고침",
     "release_to_refresh": "놓으면 새로고침",
     "refreshing": "새로고침 중…",
@@ -2039,8 +2039,8 @@
         "label": "통합 메일함",
         "description": "활성 계정과 공유 폴더의 통합 폴더(받은편지함, 보낸편지함 등)를 표시합니다. 이 섹션은 합칠 내용이 있을 때만 나타나요. 모든 계정 통합이 켜져 있고 계정이 둘 이상 연결된 경우, 아래에서 그룹 받은편지함을 포함한 경우, 또는 모든 메일·읽지 않음·별표 중 하나가 켜진 경우예요. 이 세 가지는 별도 옵션이며 관리자가 켜야 표시돼요.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "모든 계정 통합",
+          "description": "현재 계정만 표시하지 않고 연결된 모든 계정의 메일을 통합 받은편지함으로 합칩니다."
         },
         "include_group": {
           "label": "그룹 받은편지함 포함",
@@ -2052,8 +2052,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "{account} 계정에 적용됩니다.",
+        "no_folders": "사용할 수 있는 폴더가 없습니다."
       },
       "colorful_sidebar_icons": {
         "label": "컬러풀한 사이드바 아이콘",
@@ -2061,7 +2061,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "각 메시지 행에 첫 번째 태그 색상을 은은하게 입힙니다. 끄면 행은 기본 색상을 유지하며, 태그 점과 배지에는 색상이 계속 표시됩니다."
       },
       "show_folder_total_count": {
         "label": "전체 메시지 수 표시",
@@ -2185,11 +2185,11 @@
         "relax": "차분하게"
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "모든 계정",
+        "description": "여러 계정의 푸시 알림을 한 번에 켜거나 끕니다. 하나의 브라우저 구독으로 모든 계정을 처리합니다.",
+        "select_all": "연결된 모든 계정 선택",
+        "state_on": "알림 켜짐",
+        "state_off": "알림 꺼짐"
       },
       "sound_selection": {
         "title": "소리",
@@ -2204,8 +2204,8 @@
         "enabled_desc": "새 이메일이 도착하면 알림을 보여줘요",
         "sound": "새 메일 소리",
         "sound_desc": "새 이메일이 도착하면 소리로 알려줘요",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "받은편지함만",
+        "inbox_only_desc": "받은편지함에 도착한 메일만 알리고, 필터로 다른 폴더로 분류된 메일은 건너뜁니다"
       },
       "calendar": {
         "title": "캘린더 알림",
@@ -2230,7 +2230,7 @@
         "status_active": "이 기기에서 활성",
         "status_busy": "처리 중…",
         "status_inactive": "이 기기에서 활성화되지 않음",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "웹 푸시는 Bulwark Lite에서 사용할 수 없으며 Bulwark 서버가 필요합니다.",
         "status_demo": "데모에서는 백그라운드 알림을 사용할 수 없습니다.",
         "title": "{appName}이(가) 닫혀 있을 때의 알림",
         "devices_title": "등록된 기기",
@@ -2288,8 +2288,8 @@
         "preview_older": "이전:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "날짜 형식 지역",
+        "description": "숫자 날짜 표시 순서(년, 월, 일)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2308,9 +2308,9 @@
         "monday": "월요일"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "시간대",
+        "description": "브라우저 시간대 대신 이 시간대로 이메일과 캘린더 시간을 표시합니다",
+        "auto": "자동 ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2746,43 +2746,43 @@
         "add": "계정 추가"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "계정 목록 백업",
+        "description": "이 브라우저의 계정 목록을 본인만 아는 비밀번호로 암호화해 서버에 보관하고 다른 기기에서 복원할 수 있습니다. 메일함 비밀번호는 저장되지 않으므로 복원된 각 계정에 직접 로그인해야 합니다.",
+        "description_passwords": "이 브라우저의 계정 목록을 본인만 아는 비밀번호로 암호화해 서버에 보관하고 다른 기기에서 복원할 수 있습니다. 메일함 비밀번호를 포함하면 복원된 계정에 자동으로 로그인됩니다.",
+        "status_none": "{account}에 저장된 목록이 없습니다.",
+        "status_saved": "{account}에 저장된 목록이 있습니다.",
+        "save": "목록 저장",
+        "restore": "목록 복원",
+        "delete": "저장된 목록 삭제",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "서버에서 저장된 계정 목록을 삭제할까요?",
         "delete_message": "다른 기기에서 더 이상 이 목록으로 계정을 복원할 수 없어요.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
+        "password": "백업 비밀번호",
+        "password_hint": "10자 이상이어야 합니다. 복구할 수 없으므로 잊어버리면 새 비밀번호로 목록을 다시 저장하세요.",
+        "restore_hint": "목록을 저장할 때 설정한 비밀번호입니다.",
+        "confirm": "비밀번호 확인",
+        "include_passwords": "메일함 비밀번호 포함",
+        "include_passwords_hint": "여기서 비밀번호로 로그인한 계정은 복원 후 자동으로 로그인됩니다. 백업 비밀번호를 아는 사람은 목록의 모든 메일함에 접근할 수 있습니다.",
+        "saved": "목록을 저장했습니다({count, plural, other {계정 #개}}).",
+        "restored": "추가된 계정: {added}개. 이미 있어 업데이트된 계정: {updated}개. 계정 목록에서 새로 추가된 계정을 열어 로그인하세요.",
+        "restored_signed_in": "추가된 계정: {added}개. 이미 있어 업데이트된 계정: {updated}개.",
+        "skipped": "{count, plural, other {계정 #개}}를 추가하지 못했습니다. 계정 수 한도에 도달했습니다.",
+        "saved_passwords": "{count, plural, other {계정 #개}}의 비밀번호를 포함했습니다.",
+        "signed_in": "저장된 비밀번호로 {count, plural, other {계정 #개}}에 로그인했습니다.",
+        "sign_in_failed": "저장된 비밀번호 {count, plural, other {#개}}가 거부되었습니다. 계정 목록에서 해당 계정에 직접 로그인하세요.",
+        "deleted": "저장된 목록을 삭제했습니다.",
         "save_again": "이전에 목록을 저장했다면 다시 저장하세요.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "prompt_title": "다른 계정을 복원할까요?",
+        "prompt_description": "{account}에 저장된 계정 목록이 있습니다. 백업 비밀번호를 입력해 이 브라우저에 추가하거나 나중에 설정에서 복원할 수 있습니다.",
+        "prompt_not_now": "나중에",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "비밀번호가 일치하지 않습니다.",
+          "password_length": "10자 이상 입력하세요.",
+          "unlock_failed": "비밀번호가 잘못되었거나 다른 계정에 저장된 목록입니다.",
+          "owner_signin_required": "이 계정에 다시 로그인한 다음 재시도하세요.",
+          "https_required": "보안 연결(HTTPS)이 필요합니다.",
+          "storage_failed": "서버에서 목록을 읽거나 저장하지 못했습니다. 나중에 다시 시도하세요."
         },
         "other_server": "{count, plural, other {계정 #개}}가 추가되지 않았습니다. 이 브라우저에는 같은 주소의 다른 서버에 같은 사용자 이름을 쓰는 계정이 이미 있습니다. 먼저 그 계정을 제거한 다음 목록을 다시 복원하세요."
       },
@@ -3202,7 +3202,7 @@
         "button": "단축키 보기"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "캐시된 데이터 새로고침",
         "description": "서버에서 연락처, 캘린더, 폴더를 다시 불러와요. 로그인 상태는 유지돼요.",
         "button": "Refresh",
         "confirm_title": "캐시된 데이터를 새로 고칠까요?"
@@ -4502,18 +4502,18 @@
     "toast_error_create": "폴더를 생성하지 못했습니다",
     "toast_error_rename": "폴더 이름을 변경하지 못했습니다",
     "toast_error_delete": "폴더를 삭제하지 못했습니다",
-    "trash_tree": "‘{name}’({contents})을 휴지통으로 옮길까요?",
-    "delete_tree_forever": "‘{name}’({contents})을 영구 삭제할까요?",
-    "trash_tree_rules": "‘{name}’({contents})을 휴지통으로 옮기고 필터 규칙 {rules}을 끌까요?",
-    "disable_rules": "필터 규칙 {rules}을 끕니다.",
-    "readonly_rules": "필터 규칙 {rules}은 계속 적용됩니다.",
-    "filters_unavailable": "여기서는 필터를 확인할 수 없습니다.",
+    "trash_tree": "‘{name}’ 폴더({contents})를 휴지통으로 옮길까요?",
+    "delete_tree_forever": "‘{name}’ 폴더({contents})를 영구 삭제할까요?",
+    "trash_tree_rules": "‘{name}’ 폴더({contents})를 휴지통으로 옮기고 {rules} 필터 규칙을 끌까요?",
+    "disable_rules": "{rules} 필터 규칙을 끕니다.",
+    "readonly_rules": "{rules} 필터 규칙은 계속 적용됩니다.",
+    "filters_unavailable": "여기서는 일부 필터를 확인할 수 없습니다.",
     "empty_tree": "휴지통을 영구적으로 비울까요? ({folders}, {messages})",
     "quoted": "‘{name}’",
     "folder_count": "{count, plural, other {폴더 #개}}",
     "tree_changed": "폴더 내용이 변경되었습니다. 확인 후 다시 시도하세요.",
     "move_unknown": "이동을 확인하지 못했습니다. 휴지통을 확인하세요.",
-    "delete_incomplete": "삭제를 완료하지 못했습니다. 남은 폴더를 확인하세요.",
+    "delete_incomplete": "일부 폴더가 이미 삭제되었을 수 있습니다. 남은 폴더를 확인하세요.",
     "filters_off": "일부 필터가 꺼져 있을 수 있습니다. 필터를 확인하세요.",
     "folder_restored": "폴더를 복원했습니다. 아직 꺼져 있는 필터 규칙을 확인하세요.",
     "placeholder_folder_name": "폴더 이름",
@@ -4952,8 +4952,8 @@
       "calendar": "캘린더",
       "calendar_uri": "캘린더 URL",
       "scheduling_uri": "스케줄링 URL",
-      "freebusy_uri": "Free/Busy URL",
-      "section_contact": "Contact details",
+      "freebusy_uri": "한가함/바쁨 URL",
+      "section_contact": "연락처 정보",
       "section_work": "Work",
       "section_personal": "Personal",
       "email_default_label": "Email",
@@ -4974,13 +4974,13 @@
     "activity": {
       "recent_emails": "Recent Emails",
       "upcoming_events": "Upcoming Events",
-      "no_emails": "No recent emails",
-      "no_events": "No upcoming events",
-      "no_subject": "(No subject)",
-      "no_title": "(No title)",
+      "no_emails": "최근 이메일 없음",
+      "no_events": "예정된 일정 없음",
+      "no_subject": "(제목 없음)",
+      "no_title": "(제목 없음)",
       "load_failed": "Failed to load",
-      "unknown_sender": "Unknown sender",
-      "all_day": "All day"
+      "unknown_sender": "알 수 없는 보낸 사람",
+      "all_day": "종일"
     },
     "form": {
       "create_title": "새 연락처",
@@ -5065,7 +5065,7 @@
       "gender_identity_placeholder": "성 정체성...",
       "calendar_uri": "캘린더 URL",
       "scheduling_uri": "스케줄링 URL",
-      "freebusy_uri": "Free/Busy URL",
+      "freebusy_uri": "한가함/바쁨 URL",
       "context_work": "직장",
       "context_private": "개인",
       "add_email": "이메일 추가",
@@ -5116,7 +5116,7 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address.",
+      "no_member_emails": "이 그룹에는 이메일 주소가 있는 구성원이 없습니다.",
       "contacts_kept": "그룹에 있던 연락처는 유지됩니다."
     },
     "import": {
@@ -5134,7 +5134,7 @@
       "success": "{count}개의 연락처를 성공적으로 가져왔어요",
       "not_imported": "연락처 {count}개를 가져오지 못했어요",
       "not_loaded": "연락처를 불러오지 못해서 어떤 연락처가 이미 있는지 알 수 없어요. 다시 시도하세요.",
-      "not_all_read": "일부 주소록을 읽을 수 없어서 여기에 표시되지 않은 중복이 있을 수 있어요.",
+      "not_all_read": "일부 주소록을 읽을 수 없어서 중복된 연락처에 중복 표시가 없을 수 있어요.",
       "failed": "가져오기 실패",
       "close": "닫기",
       "file_too_large": "파일이 너무 커요 (최대 5MB)"
@@ -6214,8 +6214,8 @@
     "duplicate_error": "복제에 실패했어요",
     "share": "Share",
     "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "shared_with_me": "나와 공유됨",
+    "shared_by": "{name} 님이 공유함",
     "shared_files_from": "{name}님의 파일",
     "create_file_success": "파일이 만들어졌어요",
     "create_file_error": "파일을 만들지 못했어요",
@@ -7758,7 +7758,7 @@
     "account_error": "{account}을(를) 검색할 수 없습니다",
     "recent_searches": "최근 검색",
     "recurring": "반복",
-    "no_subject": "(no subject)",
+    "no_subject": "(제목 없음)",
     "flat_by_date": "날짜순 평뱀 보기",
     "grouped": "그룹 보기",
     "load_more": "더 불러오기",
@@ -8418,7 +8418,7 @@
       "load_failed": "연락처를 불러올 수 없습니다.",
       "loading": "연락처를 불러오는 중…",
       "change_aria": "사진 변경",
-      "remove_aria": "사진 삭제"
+      "remove_aria": "사진 제거"
     },
     "addresses": {
       "description": "보낼 때 쓸 수 있는 주소입니다. 주소마다 이름과 서명이 따로 있습니다.",
@@ -10160,7 +10160,7 @@
       "for_users": "사용자용",
       "plugin_off": "이 플러그인은 모든 사람에게 꺼져 있습니다. 먼저 이 페이지 맨 위에서 켜세요.",
       "held_back": "보류됨",
-      "held_back_description": "지금은 아무도 사용할 수 없습니다. 이 플러그인은 외부 서비스에 연결하는데 타사 트래픽이 모두 꺼져 있습니다(사용자 > 보안).",
+      "held_back_description": "이 플러그인은 외부 서비스에 연결됩니다. 사용자 > 보안에서 ‘타사 트래픽 없음’이 켜져 있어 현재 아무도 이 플러그인을 사용할 수 없습니다.",
       "theme_always_on": "모든 사람에게 항상 켜짐",
       "theme_always_on_description": "사용자가 비활성화할 수 없습니다. 이 옵션을 켜면 테마도 활성화됩니다.",
       "source": "출처",
