@@ -9,6 +9,7 @@
  * address, lowercased. Value: a data: image URI or an https: URL.
  */
 
+import { contactPhotoOfUrl } from '@/lib/contact-photo-cache';
 import { remembered } from '@/lib/remembered';
 import { blobToDataUri } from '@/lib/data-uri';
 
@@ -39,8 +40,8 @@ export function forgetSharedPicture(loginId: string, email: string): void {
 
 /**
  * Keeps the picture drawn for a shared account. A data: or https: URI is
- * kept as it is; a downloaded photo (blob: URL) is read back as a data: URI
- * when it is a small raster image, else left out.
+ * kept as it is; a downloaded photo (blob: URL) is kept as a data: URI
+ * when it is a small raster image still in the photo cache, else left out.
  */
 export async function rememberSharedPicture(loginId: string, email: string, src: string): Promise<void> {
   const id = email.trim().toLowerCase();
@@ -49,11 +50,11 @@ export async function rememberSharedPicture(loginId: string, email: string, src:
     return;
   }
   try {
-    const blob = await (await fetch(src)).blob();
-    if (blob.size > MAX_SHARED_PICTURE_BLOB_BYTES || !RASTER_TYPES.has(blob.type)) return;
+    const blob = contactPhotoOfUrl(src);
+    if (!blob || blob.size > MAX_SHARED_PICTURE_BLOB_BYTES || !RASTER_TYPES.has(blob.type)) return;
     const uri = await blobToDataUri(blob);
     if (keepable(uri)) pictures.set(loginId, id, uri);
   } catch {
-    // The photo went from the cache, or can't be read: nothing kept.
+    // The photo can't be read: nothing kept.
   }
 }
