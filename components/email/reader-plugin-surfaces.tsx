@@ -21,7 +21,6 @@ import type { AttachmentInfo } from "@/lib/plugin-types";
 // ─── attachment-menu ─────────────────────────────────────────
 
 export interface AttachmentMenuTarget {
-  /** Parts without a blob (decrypted, unpacked from TNEF) get no menu: a plugin couldn't fetch them. */
   blobId?: string;
   name?: string | null;
   type: string;
@@ -46,7 +45,7 @@ export function AttachmentPluginMenu({
   className?: string;
 }) {
   const t = useTranslations("email_viewer");
-  const actions = usePluginActions("attachment-menu", { mimeType: attachment.type });
+  const actions = usePluginActions("attachment-menu", { mimeType: attachment.type, hasBlobId: attachment.blobId !== undefined });
   const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<true>();
   const accountId = useMessageActionTarget(email).accountId;
   const context = useMemo(() => ({
@@ -58,7 +57,7 @@ export function AttachmentPluginMenu({
     size: attachment.size,
   }), [emailId, accountId, attachment.blobId, attachment.name, attachment.type, attachment.size]);
 
-  if (actions.length === 0 || !emailId || !attachment.blobId) return null;
+  if (actions.length === 0 || !emailId) return null;
   return (
     <>
       <button
