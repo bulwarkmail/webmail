@@ -22,7 +22,8 @@ import { emailKeyFor } from "@/lib/thread-utils";
  * login and account (listRowSource), as a stamped one's does (emailKeyFor).
  */
 function spamRecordKey(get: StoreGet, email: SourceStamps & { id: string }, emailKey: string | undefined): string {
-  if (email.sourceAccountId || (emailKey && splitActionKey(emailKey).rowKey !== email.id)) return emailKey ?? email.id;
+  if (emailKey && splitActionKey(emailKey).rowKey !== email.id) return emailKey;
+  if (email.sourceAccountId) return emailKeyFor(email);
   const { login, account } = listRowSource(get())(email);
   return emailKeyFor({ id: email.id, sourceClientAccountId: login, sourceAccountId: account });
 }
