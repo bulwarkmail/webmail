@@ -1,5 +1,143 @@
 # Changelog
 
+## 1.26.3 (2026-12-29)
+
+1.26.3 is a security release, and it makes Bulwark work with Stalwart 1.4.0. The security fix is rated medium: with a shared mailbox, some actions could hit a message in the wrong mailbox. We don't know of anyone who was affected. Please update soon.
+
+If you plan to move your mail server to Stalwart 1.4.0, update Bulwark first. It works with Stalwart 1.0.3 to 1.3 as before.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### After you update
+
+If you use a shared mailbox, and you have limited a search to one of its folders with **Search in** since 1.9.0, look for messages in the wrong place:
+
+- **Move** on a result could put one of your own messages into the shared mailbox, where all its members can read it. Look through the folders you moved results to
+- **Delete** on a result could put one of your own messages into your Trash. Look there before you empty it
+- The same could happen the other way round, with the shared mailbox open and the search limited to a folder of yours
+
+If you have used **File in folder** on a reply since 1.21.3, and opened a folder of another account before the reply had gone out, another message may have been filed instead. Look through the folders you filed replies to.
+
+If your server already ran Stalwart 1.4.0 with an earlier Bulwark, look at your meetings with guests from that time:
+
+- **Meetings from other programs that you edited or imported**: Optional guests, chairs and guests who are only informed may be required now. Set the optional ones again in Bulwark, the others in the program the meeting is from
+- **Meetings you made in Bulwark**: Optional guests still look optional, but other programs see them as required. Set them to required and save, then set them to optional again and save
+
+### Security
+
+- **Search**: Opening, moving, deleting or answering a result acts on the message that was found, also when the search is limited to a folder of another account
+- **Mail**: **File in folder** on a reply files the message you answered, also when you open another folder before the reply has gone out
+
+### Fixes
+
+- **Mail**: A yes to "Delete this message forever?" acts only on the message it was asked about. It could hit another one when you opened a different folder first, and then one in a shared mailbox was deleted (#2652)
+- **Mail**: **Delete** in a message's own window or tab moves the message to the Trash again. Since 1.26.0 it offered only to delete it for good (#2655)
+- **Mail**: With a message open in its own window, a new tab or a reload could show an inbox with only that message, or without the newest one (#2651)
+- **Calendar**: On Stalwart 1.4.0, you can again create meetings with guests in a calendar somebody shared with you, and answer invitations for its owner (#2547, thanks @sanitz)
+- **Calendar**: On Stalwart 1.4.0, optional guests, chairs and guests who are only informed keep their role when you edit, import or export a meeting. Other calendar programs see again who is optional (#2547, thanks @sanitz)
+- **Calendar**: On Stalwart 1.4.0, an invitation shows again how many people are invited and whether you are optional, and an .ics file without a method has its answer buttons (#2547)
+- **Calendar**: Changing only the reminder or the colour of a meeting no longer sends the guests an update. On a single date of a series it still can (#2547)
+- **Files**: On Stalwart 1.4.0, files and folders whose names a Mac wrote with an umlaut can be uploaded, renamed and copied, and a name the server reserves, such as `con.txt`, is adjusted again (#2547)
+- **Files**: On Stalwart 1.4.0, **Empty trash** no longer stops at a folder that another program marked. The rest goes, and the message names the folder that stayed (#2547)
+- **Mail**: Saving an attachment from a shared mailbox to Files, and reporting a message there as phishing, work (#2644)
+
+## 1.26.2 (2026-12-28)
+
+1.26.2 is a security release. It is 1.26.1 with one security fix, rated medium, and repairs for two faults that came with 1.26.1. We don't know of anyone using the hole. Please update soon.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### After you update
+
+- **Filters**: If you saved your filters in 1.26.1, open the Filters page and save once more
+- **Sign-in through a provider**: If your user name at the mail server isn't your address, connect your plugin accounts again, save your account list again, and make booking pages and polls again and send the new links. Pages say so where it matters. Old booking links go on working for guests for up to 30 days, but nobody sees what comes in there
+- Signing in with a password changes nothing. Admins don't have to do anything
+
+### Security
+
+- **Accounts**: Settings, connected plugin accounts, the backup of the account list, booking pages and polls are kept on Bulwark's server under the name the mail server reports for a sign-in
+
+### Fixes
+
+- **Filters**: A rule that an earlier version wrote in another form is replaced when you save, and no longer runs a second time next to the corrected one. Saving once also removes a copy that 1.26.1 left. Rules you wrote by hand stay (#2582, thanks @ghozty)
+- **Mail**: Plain mail keeps its light text in dark mode when a style sheet in the page can't be read, as behind some proxies (#2581, thanks @ghozty)
+
+### Going back to 1.26.1
+
+- It works. People who sign in with a short name and a password don't find their connected plugin accounts there under that name
+
 ## 1.26.1 (2026-12-27)
 
 1.26.1 is a security release. It closes several holes of medium severity, and most of them are in 1.25.2 and 1.22.4 as well. We don't know of anyone using them. Please update soon, and read "Before you update" first, because some settings are read differently now.
