@@ -796,7 +796,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // the selection bar and the keys act on the ticked rows, so a reader
   // toolbar acting on the one open message would be a second, different set.
   // Unticking brings the message back. Mountain View keeps the message while
-  // rows are ticked (#1231); the focus layout can't tick rows while reading.
+  // rows are ticked (#1231), and so does full screen, where there is no list;
+  // the focus layout can't tick rows while reading.
   const openRowKeys = (() => {
     if (!selectedEmail) return null;
     const key = emailKeyFor(selectedEmail);
@@ -804,7 +805,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     const row = emailStore.getState().listRows?.find((r) => r.key === key || r.members.includes(key));
     return new Set(row ? [key, ...row.members] : [key]);
   })();
-  const selectionTakesReader = !isMobile && !isFocusedMailLayout && !mvShell && !isScheduledView
+  const selectionTakesReader = !isMobile && !isFocusedMailLayout && !fullscreenReading && !mvShell && !isScheduledView
     && selectedEmailKeys.size > 0
     && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
   const messageInReader = Boolean(conversationThread)

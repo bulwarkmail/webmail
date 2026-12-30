@@ -577,8 +577,8 @@ describe('keys with rows ticked and another message open', () => {
     resetDesktopCommands();
     window.bulwarkDesktop = undefined;
     act(() => useMoveDialogStore.setState({ request: null }));
-    const { deleteEmail: d, moveThreadToMailbox, markAsSpam, markAsRead, batchDelete, batchArchive, batchMarkAsSpam, batchSetStarred, batchMarkAsRead } = originals;
-    useEmailStore.setState({ deleteEmail: d, moveThreadToMailbox, markAsSpam, markAsRead, batchDelete, batchArchive, batchMarkAsSpam, batchSetStarred, batchMarkAsRead });
+    const { deleteEmail: d, moveThreadToMailbox, markAsSpam, toggleStar: star, markAsRead, batchDelete, batchArchive, batchMarkAsSpam, batchSetStarred, batchMarkAsRead } = originals;
+    useEmailStore.setState({ deleteEmail: d, moveThreadToMailbox, markAsSpam, toggleStar: star, markAsRead, batchDelete, batchArchive, batchMarkAsSpam, batchSetStarred, batchMarkAsRead });
   });
 
   const layouts: Record<string, () => void> = {
@@ -588,6 +588,7 @@ describe('keys with rows ticked and another message open', () => {
     'a phone': () => { device.current = { isMobile: true, isCompact: false }; },
     'the split layout': () => {},
     'the layout with the pane below': () => useSettingsStore.setState({ mailLayout: 'horizontal' }),
+    'the wide layout': () => useSettingsStore.setState({ mailLayout: 'wide' }),
   };
   const COVERED = ['the focused layout', 'the split layout with room for one pane', 'Mountain View', 'a phone'];
   const BESIDE = ['the split layout', 'the layout with the pane below'];
@@ -645,6 +646,36 @@ describe('keys with rows ticked and another message open', () => {
     await act(async () => { (seen.viewer!.onToggleFullscreen as () => void)(); });
     await press('Delete');
     await waitFor(() => expect(asked).toEqual(['delete m2']));
+  });
+
+  describe.each(['the split layout', 'the layout with the pane below', 'the wide layout'])('rows ticked with Shift+J in full screen: %s', (layout) => {
+    const fullScreen = () => act(async () => { (seen.viewer!.onToggleFullscreen as () => void)(); });
+    const readerPane = () => screen.getByTestId('reader').closest('[data-pane="reader"]')!;
+    beforeEach(async () => {
+      layouts[layout]();
+      useEmailStore.setState({ lastSelectedEmailKey: null, selectionFocus: null });
+      render(<MailApp />);
+      await ready();
+      await open('m2');
+      await fullScreen();
+      await press('J', { shiftKey: true });
+      expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['m2', 'm3']);
+    });
+
+    it('leave the message on screen, and Delete goes to it', async () => {
+      expect(screen.getByTestId('reader')).toHaveTextContent('m2');
+      expect(readerPane()).not.toHaveClass('desk:hidden');
+      await press('Delete');
+      await waitFor(() => expect(asked).toEqual(['delete m2']));
+    });
+
+    it('count again out of full screen, and take the reader', async () => {
+      await fullScreen();
+      expect(seen.viewer!.isFullscreen).toBe(false);
+      expect(seen.viewer!.email).toBeNull();
+      await press('Delete');
+      await waitFor(() => expect(asked).toEqual(['delete m2,m3']));
+    });
   });
 
   it('Delete leaves the ticked rows alone behind a message that did not open', async () => {
