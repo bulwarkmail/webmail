@@ -18,6 +18,7 @@ import { useQuietState } from "@/hooks/use-quiet-state";
 import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import { sameAddress, shownSenderName } from "@/lib/sender-name";
 import { messageIdentity, messageKeyOf, type MessageIdentity } from "@/lib/message-identity";
 import { registerQuickReplyBox, takeQuickReply } from "@/lib/quick-reply-boxes";
@@ -150,12 +151,12 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
   useEffect(() => {
     if (isQuickReplyFocused) quickReplyBoxRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [isQuickReplyFocused]);
-  const selfSentEmails = useMemo(
-    () => (sharedMailboxEmail ? [sharedMailboxEmail] : undefined),
-    [sharedMailboxEmail],
-  );
+  const client = useAuthStore((s) => s.client);
+  // A group identity is not self-sent in the personal mailbox (#2699); inside
+  // the group's own mailbox only that mailbox's address counts (#2194).
+  const groupReplyEmails = useGroupReplyAddresses(client, activeAccountId, identities.map((identity) => identity.email));
   // "Reply to Ben Carter…": who the quick reply goes to, by name.
-  const quickReplyTo = email ? quickReplyRecipients(email, identities, selfSentEmails).map((r) => ({ ...r, name: shownSenderName(r.name, r.email) || undefined })) : [];
+  const quickReplyTo = email ? quickReplyRecipients(email, identities, sharedMailboxEmail, groupReplyEmails).map((r) => ({ ...r, name: shownSenderName(r.name, r.email) || undefined })) : [];
   const quickReplyNames = quickReplyTo.map((r) => r.name || r.email).join(', ');
   // Not the sender of the message, or not only: a Reply-To can name anyone,
   // under any name, so the box shows the addresses.
@@ -203,13 +204,13 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       mode: 'quick-reply',
       source: { ...email, deliveredTo },
       identities,
-      identityId: quickReplyEnvelope(email, identities, undefined, selfSentEmails).sendingIdentity?.id ?? null,
+      identityId: quickReplyEnvelope(email, identities, undefined, sharedMailboxEmail, groupReplyEmails).sendingIdentity?.id ?? null,
     }).then((id) => setQuickReplyPluginIdentity({ key, id })).catch(() => {});
-  }, [quickReplyStarted, quickReplyKey, email, identities, selfSentEmails]);
+  }, [quickReplyStarted, quickReplyKey, email, identities, sharedMailboxEmail, groupReplyEmails]);
   /** The recipients and identity the quick reply would be sent with. */
   const quickMetadata = (): ComposerMetadata => {
     if (!email) return { subject: '', to: [], attachments: [] };
-    const envelope = quickReplyEnvelope(email, identities, quickReplyPluginIdentityId, selfSentEmails);
+    const envelope = quickReplyEnvelope(email, identities, quickReplyPluginIdentityId, sharedMailboxEmail, groupReplyEmails);
     return {
       subject: email.subject ?? '', to: envelope.recipients, attachments: [],
       identityId: envelope.sendingIdentity?.id,
@@ -227,7 +228,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
   // The address the quick reply goes out from, shown under the box when
   // there is more than one to choose from.
   const quickReplyFrom = email && identities.length > 1
-    ? quickReplyEnvelope(email, identities, quickReplyPluginIdentityId, selfSentEmails).sendingIdentity
+    ? quickReplyEnvelope(email, identities, quickReplyPluginIdentityId, sharedMailboxEmail, groupReplyEmails).sendingIdentity
     : undefined;
   // An automatic sign-out keeps typed quick-reply text as a draft; text on
   // its way out as a reply needs none. A reply still waiting on the

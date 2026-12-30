@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildReplyRecipients, isSelfSent, ownReplyAddresses, replyAllReachesMore } from '@/lib/reply-recipients';
+import { buildReplyRecipients, isSelfSent, ownReplyAddresses, replyAllReachesMore, selfSentAddresses } from '@/lib/reply-recipients';
 
 const OWN = ['me@example.com', 'info@example.com'];
 
@@ -261,6 +261,26 @@ describe('ownReplyAddresses', () => {
 
   it('skips a login name without a domain', () => {
     expect(ownReplyAddresses([], ['linus', null, undefined])).toEqual([]);
+  });
+});
+
+describe('selfSentAddresses (#2699)', () => {
+  it('keeps the personal addresses and leaves delegated group identities out', () => {
+    expect(selfSentAddresses(
+      ['me@example.com', 'info@example.com', 'team@example.com'],
+      { groupEmails: ['team@example.com'] },
+    )).toEqual(['me@example.com', 'info@example.com']);
+  });
+
+  it('is the shared mailbox address alone inside that mailbox (#2194)', () => {
+    expect(selfSentAddresses(
+      ['me@example.com', 'team@example.com'],
+      { sharedMailboxEmail: 'team@example.com', groupEmails: [] },
+    )).toEqual(['team@example.com']);
+  });
+
+  it('keeps every address without delegated group identities', () => {
+    expect(selfSentAddresses(['me@example.com', 'info@example.com'])).toEqual(['me@example.com', 'info@example.com']);
   });
 });
 

@@ -4,7 +4,7 @@ import type { RescuedDraft } from '@/lib/popout/channel';
 import { noteDraftsDeleted } from '@/lib/compose/deleted-drafts';
 import { computeReplyThreadingHeaders } from '@/lib/email-threading';
 import { deliveryAddresses, findComposeIdentityId, findDraftIdentityId, findReplyIdentityId, namesAddress } from '@/lib/reply-identity';
-import { buildReplyRecipients, isSelfSent } from '@/lib/reply-recipients';
+import { buildReplyRecipients, isSelfSent, selfSentAddresses } from '@/lib/reply-recipients';
 import { buildReplySubject } from '@/lib/subject-prefix';
 
 type ReplySource = Pick<Email, 'from' | 'replyTo' | 'to' | 'cc' | 'bcc' | 'headers'>;
@@ -31,27 +31,31 @@ export interface QuickReplyEnvelope {
  * `pluginIdentityId`: the identity a plugin picked (onSelectReplyIdentity,
  * lib/plugin-reply-identity.ts), shown under the box. It wins when it is
  * one of `identities`.
+ *
+ * `sharedMailboxEmail`: owner email of the shared/group mailbox holding the
+ * message (#2194). `groupEmails`: confirmed group identities among the user's
+ * own, which are not self-sent in the personal mailbox (#2699).
  */
 export function quickReplyEnvelope(
   email: ReplySource,
   identities: Identity[],
   pluginIdentityId?: string | null,
-  selfSentEmails?: string[],
+  sharedMailboxEmail?: string,
+  groupEmails: string[] = [],
 ): QuickReplyEnvelope {
   const ownIdentityEmails = identities.map((i) => i.email).filter(Boolean);
-  const selfSent = selfSentEmails ?? ownIdentityEmails;
+  const selfSent = selfSentAddresses(ownIdentityEmails, { sharedMailboxEmail, groupEmails });
   const replySource = { from: email.from, replyToAddresses: email.replyTo, to: email.to, cc: email.cc };
-  const recipients = quickReplyRecipients(email, identities, selfSentEmails).map((r) => r.email);
+  const recipients = quickReplyRecipients(email, identities, sharedMailboxEmail, groupEmails).map((r) => r.email);
   const primaryIdentity = identities[0];
   const selfSentIdentityId = isSelfSent(replySource, selfSent)
     ? findDraftIdentityId(identities, email.from?.[0])
     : null;
   // A message to a shared/team mailbox is answered from that mailbox, even when
   // the user's personal address is in To or Cc (#2525), as in pickAutoFrom.
-  const sharedEmail = selfSentEmails?.[0];
-  const sharedIdentityId = sharedEmail ? findComposeIdentityId(identities, sharedEmail) : null;
+  const sharedIdentityId = sharedMailboxEmail ? findComposeIdentityId(identities, sharedMailboxEmail) : null;
   const sendingIdentityId = selfSentIdentityId
-    ?? (sharedEmail && namesAddress(email, sharedEmail) ? sharedIdentityId : null)
+    ?? (sharedMailboxEmail && namesAddress(email, sharedMailboxEmail) ? sharedIdentityId : null)
     ?? findReplyIdentityId(identities, {
       to: email.to,
       cc: email.cc,
@@ -73,11 +77,13 @@ export function quickReplyEnvelope(
 export function quickReplyRecipients(
   email: ReplySource,
   identities: Identity[],
-  selfSentEmails?: string[],
+  sharedMailboxEmail?: string,
+  groupEmails: string[] = [],
 ): { name?: string; email: string }[] {
   const ownIdentityEmails = identities.map((i) => i.email).filter(Boolean);
+  const selfSent = selfSentAddresses(ownIdentityEmails, { sharedMailboxEmail, groupEmails });
   const replySource = { from: email.from, replyToAddresses: email.replyTo, to: email.to, cc: email.cc };
-  return buildReplyRecipients(replySource, 'reply', ownIdentityEmails, selfSentEmails ?? ownIdentityEmails).to
+  return buildReplyRecipients(replySource, 'reply', ownIdentityEmails, selfSent).to
     .filter((r): r is typeof r & { email: string } => Boolean(r.email))
     .map((r) => ({ name: r.name || undefined, email: r.email }));
 }
@@ -89,14 +95,16 @@ interface QuickReplyDraftInput {
   replyPrefix: string;
   /** The identity a plugin picked for the quick reply, see quickReplyEnvelope. */
   pluginIdentityId?: string | null;
-  /** Self-sent addresses scoped to the mailbox holding `email` (#2194). */
-  selfSentEmails?: string[];
+  /** Owner email of the shared/group mailbox holding `email`, when applicable (#2194). */
+  sharedMailboxEmail?: string;
+  /** Confirmed group identities among the user's own (#2514, #2699). */
+  groupEmails?: string[];
 }
 
 /** The draft reply saveQuickReplyDraft saves. */
 function quickReplyDraft(input: QuickReplyDraftInput) {
   const { email, identities, body, replyPrefix } = input;
-  const { recipients, sendingIdentity } = quickReplyEnvelope(email, identities, input.pluginIdentityId, input.selfSentEmails);
+  const { recipients, sendingIdentity } = quickReplyEnvelope(email, identities, input.pluginIdentityId, input.sharedMailboxEmail, input.groupEmails);
   const threading = computeReplyThreadingHeaders({ messageId: email.messageId, references: email.references });
   return {
     to: recipients,

@@ -467,6 +467,58 @@ describe('composer reply addressing', () => {
       expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
       expect(screen.queryByText('cc_label')).toBeNull();
     });
+
+    // #2699: a message another member sent from the group to the user's personal
+    // address, opened in the personal Inbox. The group identity is available to
+    // send from, but it did not send this from the personal mailbox: reply from
+    // the personal identity to the group, not the other way round.
+    it.each([false, true])('answers from the personal identity to a message the group sent (#2699, auto-select: %s)', async (autoSelect) => {
+      setAutoSelect(autoSelect);
+      render(<EmailComposer mode="reply" replyTo={{
+        from: [{ name: 'Team', email: TEAM }],
+        to: [{ name: 'Me', email: 'me@example.com' }],
+        subject: 'Sent by the group',
+      }} />);
+      await waitFor(() => expect(identitySelect().value).toBe('id-me'));
+      await waitFor(() => expect(toChips()).toEqual(['Team (team@example.com)']));
+    });
+
+    it('addresses the reply to the group a message in the personal inbox came from (#2699)', async () => {
+      render(<EmailComposer mode="reply" replyTo={{
+        from: [{ name: 'Team', email: TEAM }],
+        to: [{ name: 'Me', email: 'me@example.com' }],
+        subject: 'Sent by the group',
+      }} />);
+      await waitFor(() => expect(toChips()).toEqual(['Team (team@example.com)']));
+    });
+
+    // #2699 review regression: a manual From override must hold while a late
+    // group confirmation re-evaluates the automatic pick underneath it.
+    it('keeps the From identity under a manual override when a group is confirmed later', async () => {
+      setAutoSelect(true);
+      render(<EmailComposer mode="reply" replyTo={{
+        from: [{ name: 'Team', email: TEAM }],
+        to: [{ name: 'Me', email: 'me@example.com' }],
+        subject: 'Sent by the group',
+      }} />);
+      fireEvent.change(identitySelect(), { target: { value: '__edit_sender' } });
+      expect(screen.getByLabelText('from_override.email_label')).toBeTruthy();
+      await waitFor(() => expect(useConfirmedGroups.getState().groups.get(groupClient)?.has('team-acct')).toBe(true));
+      await act(async () => { await Promise.resolve(); });
+      fireEvent.click(screen.getByTitle('from_override.toggle_tooltip'));
+      expect(identitySelect().value).toBe('id-team');
+    });
+
+    it('keeps a message the group sent in the group mailbox self-sent, replying to its original recipient', async () => {
+      render(<EmailComposer mode="reply" replyTo={{
+        from: [{ name: 'Team', email: TEAM }],
+        to: [{ name: 'Bob', email: 'bob@other.com' }],
+        subject: 'Sent from the group mailbox',
+        sharedMailboxEmail: TEAM,
+      }} />);
+      expect(identitySelect().value).toBe('id-team');
+      expect(toChips()).toEqual(['Bob (bob@other.com)']);
+    });
   });
 
   // #2514 regression: a partial session (tests, or a login still starting)
@@ -547,6 +599,21 @@ describe('composer reply addressing', () => {
     try {
       render(<EmailComposer mode="reply" replyTo={RECEIVED_CATCH_ALL} />);
       expect(screen.getByDisplayValue('colleague@example.com')).toBeTruthy();
+    } finally {
+      setAutoSelect(false);
+    }
+  });
+
+  // #2699 review regression: the automatic From pick must not switch the
+  // auto-applied catch-all override back on after the user turned it off.
+  it('keeps the catch-all From override off after the user turns it off', () => {
+    setAutoSelect(true);
+    try {
+      render(<EmailComposer mode="reply" replyTo={RECEIVED_CATCH_ALL} />);
+      expect(screen.getByDisplayValue('colleague@example.com')).toBeTruthy();
+      fireEvent.click(screen.getByTitle('from_override.toggle_tooltip'));
+      expect(screen.queryByDisplayValue('colleague@example.com')).toBeNull();
+      expect(identitySelect().value).toBe('id-me');
     } finally {
       setAutoSelect(false);
     }
