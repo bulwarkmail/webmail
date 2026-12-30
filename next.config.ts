@@ -103,8 +103,10 @@ const nextConfig: NextConfig = {
   // from it as well.
   skipProxyUrlNormalize: true,
   // Directory-style pages (out/en/mail/index.html) are what static hosts and
-  // the shipped SPA-fallback rules expect; next/image has no optimizer here.
-  ...(isLite ? { trailingSlash: true, images: { unoptimized: true } } : {}),
+  // the shipped SPA-fallback rules expect.
+  ...(isLite ? { trailingSlash: true } : {}),
+  // Nothing uses next/image, so /_next/image answers 404.
+  images: { unoptimized: true },
   agentRules: false,
   basePath: basePath || undefined,
   // esbuild ships native binaries + a README the bundler can't parse; load
