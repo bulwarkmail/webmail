@@ -431,7 +431,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       const alreadyIncluded = includedNames(content).some(name => name === vacationScriptName ||
         (isManagedScriptName(name) && isManagedScriptName(vacationScriptName)));
       if (serverScript.vacationActive && includeVacation && canAddVacationInclude(content, parseScript(content)) && !alreadyIncluded) {
-        const audienceIdle = vacationAudienceIdle && await autoReplyIsOff(client, accountId || undefined);
+        const audienceIdle = vacationAudienceIdle && await autoReplyIsOff(client, accountId);
         content = withVacationInclude(content, vacationScriptName, {
           vacationAudienceIdle: audienceIdle,
           extensions: sieveCapabilities?.sieveExtensions,
