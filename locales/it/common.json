@@ -5391,6 +5391,7 @@
       "calendar_created": "Calendario creato",
       "calendar_deleted": "Calendario eliminato",
       "event_move_error": "Spostamento dell'evento non riuscito",
+      "event_move_other_account": "Il calendario appartiene a un altro account, quindi l'evento non può essere spostato lì. Non è stato salvato nulla.",
       "event_resize_error": "Ridimensionamento dell'evento non riuscito",
       "alert_title": "Evento in arrivo",
       "alert_now": "Inizia ora",

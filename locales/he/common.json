@@ -5251,6 +5251,7 @@
       "calendar_created": "יומן נוצר",
       "calendar_deleted": "לוח השנה נמחק",
       "event_move_error": "העברת האירוע נכשלה",
+      "event_move_other_account": "היומן שייך לחשבון אחר, ולכן אי אפשר להעביר אליו את האירוע. שום דבר לא נשמר.",
       "event_resize_error": "שינוי גודל האירוע נכשל",
       "alert_title": "אירוע קרוב",
       "alert_now": "מתחיל עכשיו",

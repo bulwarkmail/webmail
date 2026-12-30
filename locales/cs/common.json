@@ -5391,6 +5391,7 @@
       "calendar_created": "Kalendář byl vytvořen",
       "calendar_deleted": "Kalendář byl odstraněn",
       "event_move_error": "Přesun události selhal",
+      "event_move_other_account": "Kalendář patří k jinému účtu, takže do něj událost nelze přesunout. Nic se neuložilo.",
       "event_resize_error": "Změna velikosti události selhala",
       "alert_title": "Nadcházející událost",
       "alert_now": "Začíná nyní",

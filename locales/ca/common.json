@@ -5417,6 +5417,7 @@
       "calendar_created": "Calendari creat",
       "calendar_deleted": "Calendari suprimit",
       "event_move_error": "No s'ha pogut moure l'esdeveniment",
+      "event_move_other_account": "El calendari és d'un altre compte, així que l'esdeveniment no s'hi pot moure. No s'ha desat res.",
       "event_resize_error": "No s'ha pogut redimensionar l'esdeveniment",
       "alert_title": "Esdeveniment proper",
       "alert_now": "Comença ara",

@@ -5391,6 +5391,7 @@
       "calendar_created": "Kalender erstellt",
       "calendar_deleted": "Kalender gelöscht",
       "event_move_error": "Termin konnte nicht verschoben werden",
+      "event_move_other_account": "Der Kalender gehört zu einem anderen Konto, deshalb kann der Termin nicht dorthin verschoben werden. Es wurde nichts gespeichert.",
       "event_resize_error": "Termingröße konnte nicht geändert werden",
       "alert_title": "Bevorstehender Termin",
       "alert_now": "Beginnt jetzt",

@@ -10,6 +10,7 @@ import {
   differenceInCalendarDays, format, parseISO, startOfWeek,
 } from "date-fns";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { OtherAccountCalendarError, isInOtherAccount } from "@/lib/calendar-other-account";
 import { isCalendarViewMode, type CalendarViewMode } from "@/stores/calendar-store";
 import { useAuthStore, redirectToLogin, saveRedirectAfterLogin } from '@/stores/auth-store';
 import { useEmailStore } from "@/stores/email-store";
@@ -1744,6 +1745,12 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     let done = true;
     try {
       if (type === "edit" && updates) {
+        // Before the first of the writes a series can take. From one
+        // occurrence on, the rest becomes a series of its own there.
+        const { calendars: allCalendars, accountClientsActiveId } = useCalendarStore.getState();
+        if (scope !== "this_and_future" && isInOtherAccount(event, updates.calendarIds, allCalendars, accountClientsActiveId)) {
+          throw new OtherAccountCalendarError();
+        }
         const saved = await saveOccurrenceEdit(scope, {
           event,
           updates,

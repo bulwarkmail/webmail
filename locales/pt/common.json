@@ -5417,6 +5417,7 @@
       "calendar_created": "Calendário criado",
       "calendar_deleted": "Calendário excluído",
       "event_move_error": "Não foi possível mover o evento",
+      "event_move_other_account": "O calendário pertence a outra conta, por isso o evento não pode ser movido para lá. Nada foi salvo.",
       "event_resize_error": "Não foi possível redimensionar o evento",
       "alert_title": "Próximo evento",
       "alert_now": "Começa agora",

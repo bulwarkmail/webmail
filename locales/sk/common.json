@@ -5417,6 +5417,7 @@
       "calendar_created": "Kalendár bol vytvorený",
       "calendar_deleted": "Kalendár bol odstránený",
       "event_move_error": "Presun udalosti zlyhal",
+      "event_move_other_account": "Kalendár patrí k inému účtu, preto doň udalosť nemožno presunúť. Nič sa neuložilo.",
       "event_resize_error": "Zmena veľkosti udalosti zlyhala",
       "alert_title": "Nadchádzajúca udalosť",
       "alert_now": "Začína teraz",

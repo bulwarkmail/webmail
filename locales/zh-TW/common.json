@@ -5417,6 +5417,7 @@
       "calendar_created": "已建立行事曆",
       "calendar_deleted": "行事曆已刪除",
       "event_move_error": "無法移動活動",
+      "event_move_other_account": "此行事曆屬於另一個帳號，因此無法將活動移到那裡。未儲存任何變更。",
       "event_resize_error": "無法調整活動大小",
       "alert_title": "即將舉行的活動",
       "alert_now": "現在開始",

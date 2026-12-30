@@ -5391,6 +5391,7 @@
       "calendar_created": "Kalendarz utworzono",
       "calendar_deleted": "Kalendarz usunięto",
       "event_move_error": "Nie udało się przenieść wydarzenia",
+      "event_move_other_account": "Kalendarz należy do innego konta, więc nie można przenieść tam wydarzenia. Nic nie zostało zapisane.",
       "event_resize_error": "Nie udało się zmienić rozmiaru wydarzenia",
       "alert_title": "Nadchodzące wydarzenie",
       "alert_now": "Zaczyna się teraz",

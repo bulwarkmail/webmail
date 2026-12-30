@@ -5429,6 +5429,7 @@
       "calendar_created": "Đã tạo lịch",
       "calendar_deleted": "Đã xóa lịch",
       "event_move_error": "Không thể di chuyển sự kiện",
+      "event_move_other_account": "Lịch này thuộc về tài khoản khác nên không thể di chuyển sự kiện sang đó. Chưa có gì được lưu.",
       "event_resize_error": "Không thể thay đổi kích thước sự kiện",
       "alert_title": "Sự kiện sắp tới",
       "alert_now": "Bắt đầu ngay bây giờ",

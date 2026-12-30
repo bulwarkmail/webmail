@@ -5391,6 +5391,7 @@
       "calendar_created": "캘린더가 만들어졌어요",
       "calendar_deleted": "캘린더가 삭제되었어요",
       "event_move_error": "일정을 이동하지 못했어요",
+      "event_move_other_account": "이 캘린더는 다른 계정의 것이라 일정을 옮길 수 없어요. 아무것도 저장되지 않았어요.",
       "event_resize_error": "일정 시간을 조절하지 못했어요",
       "alert_title": "다가오는 일정",
       "alert_now": "지금 시작해요",

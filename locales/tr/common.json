@@ -5417,6 +5417,7 @@
       "calendar_created": "Takvim oluşturuldu",
       "calendar_deleted": "Takvim silindi",
       "event_move_error": "Etkinlik taşınamadı",
+      "event_move_other_account": "Takvim başka bir hesaba ait olduğundan etkinlik oraya taşınamaz. Hiçbir şey kaydedilmedi.",
       "event_resize_error": "Etkinlik yeniden boyutlandırılamadı",
       "alert_title": "Yaklaşan etkinlik",
       "alert_now": "Şimdi başlıyor",

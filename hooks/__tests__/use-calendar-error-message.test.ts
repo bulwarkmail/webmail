@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { useCalendarErrorMessage } from '../use-calendar-error-message';
+import { OtherAccountCalendarError } from '@/lib/calendar-other-account';
 import { jmapSetError } from '@/lib/jmap/jmap-error';
 
 describe('useCalendarErrorMessage', () => {
@@ -11,6 +12,11 @@ describe('useCalendarErrorMessage', () => {
     });
     // next-intl is mocked to answer with the key.
     expect(result.current(refusal, 'Failed to save event')).toBe('participant_limit');
+  });
+
+  it('says that an event cannot go into another account', () => {
+    const { result } = renderHook(() => useCalendarErrorMessage());
+    expect(result.current(new OtherAccountCalendarError(), 'Failed to save event')).toBe('event_move_other_account');
   });
 
   it('falls back for any other failure', () => {

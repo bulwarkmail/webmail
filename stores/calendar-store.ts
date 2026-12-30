@@ -54,6 +54,7 @@ import { noteRefreshed, oneTabChecks, refreshedInAnyTab } from '@/lib/ical-subsc
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { isCalendarEventArray, isFetchRange, isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
+import { OtherAccountCalendarError, isInOtherAccount } from '@/lib/calendar-other-account';
 
 /**
  * When the Pro shell aggregates calendars/events from every connected
@@ -1586,6 +1587,15 @@ export const useCalendarStore = create<CalendarStore>()(
           // Resolve shared event IDs and client-side expanded occurrence IDs
           const target = resolveMutationTarget(get().events, id, 'occurrence');
           const { storeEvent, realId, targetAccountId } = target;
+          const listed = storeEvent ?? get().events.find((e) => baseEventStoreId(e) === id);
+          // The id of one that isn't listed still says whether it is shared (`<accountId>:<id>`).
+          const isShared = listed ? listed.isShared : !!targetAccountId || (!target.localAccountId && id.includes(':'));
+          if (isInOtherAccount(
+            { accountId: targetAccountId, localAccountId: target.localAccountId, isShared },
+            updates.calendarIds, get().calendars, get().accountClientsActiveId,
+          )) {
+            throw new OtherAccountCalendarError();
+          }
           client = resolveAccountClient(client, target.localAccountId);
           debug.log('calendar', 'Calendar updateEvent', {
             storeId: id,
