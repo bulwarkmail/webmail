@@ -1339,6 +1339,32 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     return true;
   };
 
+  const isFocusedMailLayout = mailLayout === 'focus';
+  // Rows ticked beyond the open message take the reading pane (mail-p2-3):
+  // the selection bar and the keys act on the ticked rows, so a reader
+  // toolbar acting on the one open message would be a second, different set.
+  // Unticking brings the message back. Mountain View keeps the message while
+  // rows are ticked (#1231), and so does full screen, where there is no list;
+  // the focus layout can't tick rows while reading.
+  const openRowKeys = (() => {
+    if (!selectedEmail) return null;
+    const key = emailKeyFor(selectedEmail);
+    // A conversation row ticks all its messages: the open one's whole row.
+    const row = useEmailStore.getState().listRows?.find((r) => r.key === key || r.members.includes(key));
+    return new Set(row ? [key, ...row.members] : [key]);
+  })();
+  const selectionTakesReader = !isMobile && !isFocusedMailLayout && !fullscreenReading && !mvShell && !isScheduledView
+    && selectedEmailKeys.size > 0
+    && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
+  const messageInReader = Boolean(conversationThread)
+    || Boolean(selectedEmail && !(mvShell && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null;
+  // The reader is all there is to see (a phone, the focused layout, Mountain
+  // View, full screen): the keys act on the message in it, as its toolbar
+  // does, and leave the rows ticked behind it alone. Those count again back
+  // in the list (#1231).
+  const messageCoversList = isMobile ? activeView === 'viewer' : messageInReader && (isFocusedMailLayout || fullscreenReading);
+  const shortcutsTargetSelection = selectedEmailKeys.size > 0 && !messageCoversList;
+
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
       const next = stepFrom(1);
@@ -1526,8 +1552,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (isScheduledView) return;
       selectAllEmails();
     },
+    // Escape, which also closes the open message: the first one goes back to the list as it was.
     onDeselectAll: () => {
-      clearSelection();
+      if (!messageCoversList) clearSelection();
     },
     // Shift + ↓/↑ (and Shift + j/k): grow or shrink the ticked range from the
     // open message without opening each row on the way. (#992)
@@ -1591,14 +1618,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [usableEmails, selectedEmail, selectedRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, isScheduledView, mvShell, cursorOnly, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading]);
+  }), [usableEmails, selectedEmail, selectedRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, isScheduledView, mvShell, cursorOnly, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading, messageCoversList, shortcutsTargetSelection]);
 
   // Initialize keyboard shortcuts
-  // Mountain View keeps the ticked rows while a message is read (#1231). The
-  // shortcuts then act on the message on screen, as its toolbar does, and
-  // reach the selection again back in the list.
   const openEmailInWindow = useOpenEmailInWindow();
-  const shortcutsTargetSelection = selectedEmailKeys.size > 0 && !(mvShell && !cursorOnly && selectedEmail);
   const singleKeyShortcuts = useSettingsStore((s) => s.singleKeyShortcuts);
   // Under Pro this page stays mounted behind other tabs. Its mail shortcuts
   // are only for when it is in front: e on the Calendar tab archived the mail
@@ -1683,10 +1706,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   // The desktop app's menu bar: the same handlers as the keys, and what's enabled
   // from what's on screen (lib/desktop/commands.ts).
-  const desktopTarget = !showComposer && (!!selectedEmail || selectedEmailKeys.size > 0);
+  const desktopTarget = !showComposer && (!!selectedEmail || shortcutsTargetSelection);
   // With several selected, a menu line acts on all of them or isn't offered: Reply to one
   // of seven, or Move for the open one only, would act on mail nobody picked.
-  const desktopMulti = selectedEmailKeys.size > 1;
+  const desktopMulti = selectedEmailKeys.size > 1 && shortcutsTargetSelection;
   const desktopSingle = !showComposer && !!selectedEmail && !desktopMulti;
   // Message > Star on a selection does what the selection view's Star does: stars all of
   // them, or takes the star off when every one has it, and says which (desktop-p3-14).
@@ -1782,8 +1805,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     'message.reply': desktopSingle,
     'message.replyAll': desktopSingle,
     'message.forward': desktopSingle,
-    'message.markRead': desktopTarget && !(selectedEmail && selectedEmailKeys.size === 0 && selectedRowEmails.every((e) => e.keywords?.$seen)),
-    'message.markUnread': desktopTarget && !(selectedEmail && selectedEmailKeys.size === 0 && selectedRowEmails.every((e) => !e.keywords?.$seen)),
+    'message.markRead': desktopTarget && !(selectedEmail && !shortcutsTargetSelection && selectedRowEmails.every((e) => e.keywords?.$seen)),
+    'message.markUnread': desktopTarget && !(selectedEmail && !shortcutsTargetSelection && selectedRowEmails.every((e) => !e.keywords?.$seen)),
     // Checked: the shell says "Remove star".
     'message.star': desktopMulti
       ? { enabled: desktopTarget && !isScheduledView, checked: selectionAllStarred }
@@ -6294,7 +6317,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // A send in its Undo window isn't counted in Sent or Scheduled yet (mail-p2-8),
   // nor once its time has come and the server still lists it (mail-p3, p2-1).
   const heldSendView = withoutHeldSend(mailboxes, scheduledShownTotal(scheduledTotal, scheduledSends.values(), scheduledClock), pendingUndoSend);
-  const isFocusedMailLayout = mailLayout === 'focus';
   const isHorizontalMailLayout = mailLayout === 'horizontal' && !isMobile;
   // Under Mountain View on desktop the composer floats over the list in a
   // docked window instead of taking the reading pane. A reply, and a reply
@@ -6322,23 +6344,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const dockedReply = dockCandidate && (dockOnOpen || dockedSession === composerSessionId);
   const composerHost = floatingComposer ? 'window' : mvInlineReply ? 'inline' : dockedReply ? 'dock' : 'pane';
   composerHostRef.current = composerHost;
-  // Rows ticked beyond the open message take the reading pane (mail-p2-3):
-  // the selection bar and the keys act on the ticked rows, so a reader
-  // toolbar acting on the one open message would be a second, different set.
-  // Unticking brings the message back. Mountain View keeps the message while
-  // rows are ticked (#1231); the focus layout can't tick rows while reading.
-  const openRowKeys = (() => {
-    if (!selectedEmail) return null;
-    const key = emailKeyFor(selectedEmail);
-    // A conversation row ticks all its messages: the open one's whole row.
-    const row = useEmailStore.getState().listRows?.find((r) => r.key === key || r.members.includes(key));
-    return new Set(row ? [key, ...row.members] : [key]);
-  })();
-  const selectionTakesReader = !isMobile && !isFocusedMailLayout && !mvShell && !isScheduledView
-    && selectedEmailKeys.size > 0
-    && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
-  const hasViewerContent = (showComposer && !floatingComposer) || Boolean(conversationThread)
-    || Boolean(selectedEmail && !(mvShell && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null;
+  const hasViewerContent = (showComposer && !floatingComposer) || messageInReader;
   // A linked message on a phone opens over the list, as one picked there does.
   const mobileView = deepLinkPane !== null && isMobile ? 'viewer' : activeView;
   const shouldCollapseListPane = !isMobile && isFocusedMailLayout && hasViewerContent;
