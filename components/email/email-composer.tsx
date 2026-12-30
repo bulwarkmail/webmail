@@ -223,7 +223,7 @@ import type { DesktopRecentFile } from "@/lib/desktop/types";
 import { RecentFilesMenuSection } from "@/components/email/recent-files-menu-section";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
-import { toUnicodeEmail } from "@/lib/idn";
+import { toAsciiEmail, toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
 import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
@@ -1902,13 +1902,13 @@ function ComposerSession({
       .map((r) => r.email.trim().toLowerCase()),
   ), [to, cc, bcc, bccInput, currentIdentity]);
   const findMentionContacts = useCallback((query: string) =>
-    getAutocomplete(query).filter((s) => !s.group && s.email && !onMessage.has(s.email.trim().toLowerCase())),
+    getAutocomplete(query).filter((s) => !s.group && s.email && !onMessage.has(toAsciiEmail(s.email.trim()).toLowerCase())),
   [getAutocomplete, onMessage]);
   const addMentionedRecipient = useCallback((candidate: MentionCandidate) => {
     const field = candidate.addsTo === 'cc' ? 'cc' : 'to';
     const setter = field === 'cc' ? setCc : setTo;
     setter((prev) => {
-      const key = candidate.email.toLowerCase();
+      const key = toAsciiEmail(candidate.email).toLowerCase();
       if (expandRecipients(prev).some((r) => r.email.trim().toLowerCase() === key)) return prev;
       return [...prev, { name: candidate.name, email: candidate.email }];
     });
@@ -5218,7 +5218,7 @@ function ComposerSession({
                   onClick={() => setShowDockFrom((v) => !v)}
                   className={cn("text-xs h-7 px-2", dockFromShown && "bg-muted")}
                   aria-pressed={dockFromShown}
-                  title={currentIdentity?.email ? `${t('from')}: ${currentIdentity.email}` : t('from')}
+                  title={currentIdentity?.email ? `${t('from')}: ${toUnicodeEmail(currentIdentity.email)}` : t('from')}
                   data-testid="composer-dock-from"
                 >
                   {t('from')}

@@ -734,3 +734,14 @@ describe("getQuoteBodies", () => {
     expect(htmlBody).toBeUndefined();
   });
 });
+
+describe('recipients on an international domain', () => {
+  it('are taken as typed or pasted, and leave the composer with the ASCII domain, once', () => {
+    expect(invalidRecipientAddresses([{ email: 'info@bücher.de' }, { email: 'bücher@bücher.de' }, { email: 'a@bü cher.de' }]))
+      .toEqual(['bücher@bücher.de', 'a@bü cher.de']);
+    expect(splitPastedRecipients('Shop <info@bücher.de>, b@example.org').valid)
+      .toEqual([{ name: 'Shop', email: 'info@bücher.de' }, { email: 'b@example.org' }]);
+    expect(expandRecipients([{ name: 'Shop', email: 'info@bücher.de' }, { email: 'info@xn--bcher-kva.de' }]))
+      .toEqual([{ name: 'Shop', email: 'info@xn--bcher-kva.de' }]);
+  });
+});

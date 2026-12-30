@@ -33,6 +33,16 @@ import { passSignOutGates } from '@/lib/sign-out-cleanup';
 import { goToSettings } from './settings-link-row';
 import { moveItem } from '@/lib/move-item';
 
+/** The server's address with its host name as it is read. */
+function readableUrl(serverUrl: string): string {
+  try {
+    const { hostname } = new URL(serverUrl);
+    return serverUrl.replace(hostname, () => toUnicodeDomain(hostname));
+  } catch {
+    return serverUrl;
+  }
+}
+
 function hostnameOf(serverUrl: string): string {
   try { return toUnicodeDomain(new URL(serverUrl).hostname); } catch { return serverUrl; }
 }
@@ -166,7 +176,7 @@ export function AccountSettings() {
         {/* Server */}
         <SettingItem label={t('server.label')} advanced term="jmap">
           <span className="text-sm text-foreground truncate max-w-xs">
-            {serverUrl || tCommon('unknown')}
+            {serverUrl ? readableUrl(serverUrl) : tCommon('unknown')}
           </span>
         </SettingItem>
 

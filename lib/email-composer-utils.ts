@@ -1,6 +1,7 @@
 import { leavesTextOut } from "@/lib/body-parts";
 import { allPartsShown } from "@/lib/all-parts-shown";
-import { isValidEmail } from "@/lib/validation";
+import { toAsciiEmail } from "@/lib/idn";
+import { isValidRecipient } from "@/lib/validation";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { boundNesting } from "@/lib/html-nesting";
 import { parseHtmlSafely } from "@/lib/email-text";
@@ -429,7 +430,7 @@ export function parseRecipient(s: string): Recipient {
         .filter((m) => m.email && !m.group);
       // Only accept the group form when at least one member is an address -
       // typed garbage like "Subject: hello;" stays a plain (invalid) recipient.
-      if (members.some((m) => isValidEmail(m.email))) {
+      if (members.some((m) => isValidRecipient(m.email))) {
         return { name: unquoteDisplayName(trimmed.slice(0, colon)), email: '', group: { members } };
       }
     }
@@ -452,7 +453,7 @@ export function defaultSuggestionIndex(input: string, suggestions: Array<{ email
   const typed = input.trim();
   if (!typed || suggestions.length === 0) return -1;
   const { email } = parseRecipient(typed);
-  if (isValidEmail(email)) {
+  if (isValidRecipient(email)) {
     const lower = email.toLowerCase();
     return suggestions.findIndex((s) => s.email.toLowerCase() === lower);
   }
@@ -504,17 +505,19 @@ export function formatRecipientList(recipients: Recipient[]): string {
  * Expands contact-group chips into their members for sending and
  * draft-saving. Deduplicates case-insensitively by address across the whole
  * list, keeping the first occurrence - an explicitly added individual wins
- * over the same address arriving again via a group.
+ * over the same address arriving again via a group. Domains come out in ASCII
+ * form, the one the checks, plugins and the server go by.
  */
 export function expandRecipients(recipients: Recipient[]): Recipient[] {
   const seen = new Set<string>();
   const out: Recipient[] = [];
   for (const r of recipients) {
     for (const entry of r.group ? r.group.members : [r]) {
-      const key = entry.email.trim().toLowerCase();
+      const email = toAsciiEmail(entry.email);
+      const key = email.trim().toLowerCase();
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      out.push({ name: entry.name, email: entry.email });
+      out.push({ name: entry.name, email });
     }
   }
   return out;
@@ -528,7 +531,7 @@ export function expandRecipients(recipients: Recipient[]): Recipient[] {
 export function invalidRecipientAddresses(recipients: Recipient[]): string[] {
   return recipients
     .flatMap((r) => (r.group ? r.group.members : [r]))
-    .filter((r) => !isValidEmail(r.email))
+    .filter((r) => !isValidRecipient(r.email))
     .map((r) => r.email);
 }
 
@@ -547,7 +550,7 @@ const HEADER_LABEL = /^[ \t]*[\p{L}\p{M}-]+[ \t\u00a0]*:(?=[^\n\r]*@)/gmu;
 
 /** True when a whitespace/semicolon token of `value` is an address in its own right. */
 function carriesAddress(value: string): boolean {
-  return value.split(/[\s;]+/).some((t) => isValidEmail(t.trim().replace(/^<|>$/g, '')));
+  return value.split(/[\s;]+/).some((t) => isValidRecipient(t.trim().replace(/^<|>$/g, '')));
 }
 
 /**
@@ -577,7 +580,7 @@ export function splitPastedRecipients(
   // Adds a recipient if its address is valid and unseen. Returns true when the
   // entry is fully handled (valid or a known duplicate) so the caller can stop.
   const tryAdd = (r: Recipient): boolean => {
-    if (!isValidEmail(r.email)) return false;
+    if (!isValidRecipient(r.email)) return false;
     const key = r.email.toLowerCase();
     if (!seen.has(key)) {
       seen.add(key);

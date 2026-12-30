@@ -1,5 +1,6 @@
 import { decodeSegment } from '@/lib/decode-segment';
 import { parseHttpUrl } from '@/lib/http-url';
+import { toAsciiEmail } from '@/lib/idn';
 
 /**
  * Whether typed text has the shape of an address (something@domain.tld),
@@ -32,6 +33,11 @@ export function isValidEmail(email: string): boolean {
   if (localPart.length > 64) return false;
 
   return true;
+}
+
+/** Whether mail can go to `address`, whose domain may be written in its own script (`info@bücher.de`): it is sent in ASCII form. */
+export function isValidRecipient(address: string): boolean {
+  return isValidEmail(toAsciiEmail(address));
 }
 
 /**
