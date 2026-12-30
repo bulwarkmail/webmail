@@ -302,7 +302,7 @@ func explain(c codes.Code, err error) string {
 	msg := err.Error()
 	switch c {
 	case codes.DiskFull:
-		return msg + "\nFree some space (`docker system prune`, `bulwark backup prune`) and try again."
+		return msg + "\nFree some space (`docker builder prune`, `bulwark backup prune`) and try again."
 	case codes.VersionServerUnreachable:
 		return msg + "\nCheck this machine's internet connection and DNS, then run `bulwark update` again."
 	case codes.NotReady, codes.ConfigUnreadable, codes.DiedAfterSwitch:

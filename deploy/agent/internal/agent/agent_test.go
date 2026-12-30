@@ -817,3 +817,65 @@ type noopProbe struct{}
 
 func (noopProbe) Ready(ctx context.Context, port int) (bool, string)    { return true, "ready" }
 func (noopProbe) BuildID(ctx context.Context, port int) (string, error) { return "b1", nil }
+
+// `bulwark backup prune` while recovery is paused must never delete the backup
+// an open journal needs, even when it is older than the newest Keep backups.
+func TestBackupPruneProtectsOpenJournalBackup(t *testing.T) {
+	writeBackup := func(t *testing.T, dir, id string, at time.Time) {
+		t.Helper()
+		bdir := filepath.Join(dir, id)
+		if err := os.MkdirAll(bdir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		m := backup.Manifest{Schema: 1, ID: id, At: at, Version: "1.26.3", Digest: "sha256:aa", Layout: layout.LayoutSingle}
+		if err := control.WriteJSON(filepath.Join(bdir, "manifest.json"), m, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, tc := range []struct {
+		name    string
+		journal *state.Journal
+		needed  string
+	}{
+		{
+			name:    "update-rollback-backupId",
+			journal: &state.Journal{RunID: "20261225T010000Z-update", Action: "update", Step: state.StepRollback, BackupID: "20261225T010000Z-backup"},
+			needed:  "20261225T010000Z-backup",
+		},
+		{
+			name:    "manual-restore-id",
+			journal: &state.Journal{RunID: "20261230T010000Z-restore", Action: "restore", Step: state.StepRestore, RestorePhase: state.PhaseSwap, Restore: "20261225T010000Z-backup"},
+			needed:  "20261225T010000Z-backup",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, _ := newAgent(t)
+			base := time.Date(2026, 12, 25, 1, 0, 0, 0, time.UTC)
+			ids := []string{
+				"20261225T010000Z-backup",
+				"20261226T010000Z-backup",
+				"20261227T010000Z-backup",
+				"20261228T010000Z-backup",
+				"20261229T010000Z-backup",
+			}
+			for i, id := range ids {
+				writeBackup(t, a.Paths.BackupsDir(), id, base.Add(time.Duration(i)*24*time.Hour))
+			}
+			if err := a.State.Update(func(s *state.State) { s.Journal = tc.journal }); err != nil {
+				t.Fatal(err)
+			}
+			out, err := a.handle(context.Background(), api.Request{Cmd: api.CmdBackupPrune}, func(string) {})
+			if err != nil {
+				t.Fatalf("CmdBackupPrune: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(a.Paths.BackupsDir(), tc.needed, "manifest.json")); err != nil {
+				t.Fatalf("needed backup %s was pruned (out=%v): %v", tc.needed, out, err)
+			}
+			// Backup #4 (not needed and outside Keep=3) is still pruned.
+			if _, err := os.Stat(filepath.Join(a.Paths.BackupsDir(), "20261226T010000Z-backup")); !os.IsNotExist(err) {
+				t.Fatalf("unneeded old backup 20261226T010000Z-backup was not pruned")
+			}
+		})
+	}
+}

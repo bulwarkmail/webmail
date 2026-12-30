@@ -70,6 +70,19 @@ func TestHelperKeepsNoLog(t *testing.T) {
 	}
 }
 
+// Helpers fetch a digest-pinned image if Docker pruned it while the service
+// was stopped, while Create (static file archiving) keeps --pull never.
+func TestHelperArgsPullMissingAndCreatePullNever(t *testing.T) {
+	args := helperArgs("ghcr.io/bulwarkmail/webmail@sha256:aa", "bulwark-data", "/data", true, []string{"DAC_READ_SEARCH"}, "stat", "-f")
+	if i := slices.Index(args, "--pull"); i < 0 || args[i+1] != "missing" {
+		t.Fatalf("helperArgs --pull = %q, want missing", args)
+	}
+	cargs := CreateArgs("bulwark-files", "ghcr.io/bulwarkmail/webmail@sha256:aa")
+	if i := slices.Index(cargs, "--pull"); i < 0 || cargs[i+1] != "never" {
+		t.Fatalf("CreateArgs --pull = %q, want never", cargs)
+	}
+}
+
 func TestParseFSInfo(t *testing.T) {
 	fs, err := parseFSInfo("abc123 1024 4096\n")
 	if err != nil || fs.ID != "abc123" || fs.Free != 4<<20 || fs.BlockSize != 4096 {

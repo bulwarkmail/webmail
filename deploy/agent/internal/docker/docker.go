@@ -390,8 +390,10 @@ func (c *CLI) CopyFrom(ctx context.Context, name, src, dst string) error {
 	return err
 }
 
-// helperArgs runs a short-lived container of an image that is already on
-// the host, with no network and only the capabilities the job needs.
+// helperArgs runs a short-lived container with no network and only the
+// capabilities the job needs. The image is pinned by its digest. Docker
+// fetches it only when it is gone, as after a prune while the service was
+// stopped.
 func helperArgs(image, volume, target string, ro bool, caps []string, entrypoint string, cmd ...string) []string {
 	v := volume + ":" + target
 	if ro {
@@ -404,7 +406,7 @@ func helperArgs(image, volume, target string, ro bool, caps []string, entrypoint
 	for _, c := range caps {
 		args = append(args, "--cap-add", c)
 	}
-	args = append(args, "--volume", v, "--entrypoint", entrypoint, "--pull", "never", image)
+	args = append(args, "--volume", v, "--entrypoint", entrypoint, "--pull", "missing", image)
 	return append(args, cmd...)
 }
 
