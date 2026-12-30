@@ -71,6 +71,7 @@ export function closePopoutWindow(): void {
   }
   window.close();
   window.setTimeout(() => {
-    if (!window.closed) window.location.replace(withBasePath('/'));
+    // In the unit tests the page can be gone before the timer runs.
+    if (typeof window !== 'undefined' && !window.closed) window.location.replace(withBasePath('/'));
   }, 300);
 }
