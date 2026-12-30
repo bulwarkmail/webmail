@@ -26,13 +26,16 @@ export async function processImageFile(file: File): Promise<{ uri: string; media
           reject(new Error("canvas-unsupported"));
           return;
         }
+        // An SVG without a size reports 0.
+        const width = Math.max(1, img.width);
+        const height = Math.max(1, img.height);
         const draw = (maxDim: number) => {
-          const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
-          canvas.width = Math.max(1, Math.round(img.width * ratio));
-          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          const ratio = Math.min(1, maxDim / Math.max(width, height));
+          canvas.width = Math.max(1, Math.round(width * ratio));
+          canvas.height = Math.max(1, Math.round(height * ratio));
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         };
-        let dim = Math.min(MAX_PHOTO_DIM, Math.max(img.width, img.height));
+        let dim = Math.min(MAX_PHOTO_DIM, Math.max(width, height));
         draw(dim);
         let uri = canvas.toDataURL("image/jpeg", PHOTO_QUALITY);
         // Too large: a lower quality first, then a smaller picture.

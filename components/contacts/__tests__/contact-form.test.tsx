@@ -870,6 +870,12 @@ describe('ContactForm keeps what was not edited', () => {
         .toEqual({ k1: { note: '\r\n' }, k2: { note: 'Bought it' } });
     });
 
+    it('shows an empty field when no note has text', () => {
+      render(<ContactForm contact={withNotes({ k1: { note: ' \r\n' } })} onSave={vi.fn()} onCancel={vi.fn()} />);
+      fireEvent.click(screen.getByText('note'));
+      expect(screen.getByPlaceholderText<HTMLTextAreaElement>('note_placeholder').value).toBe('');
+    });
+
     it('keeps the others when the shown one is emptied', async () => {
       expect(await saveNote(withNotes({ ...outlook, k3: { note: 'Likes tea' } }), 'Birthday present\n', ''))
         .toEqual({ k1: { note: '\r\n' }, k3: { note: 'Likes tea' } });

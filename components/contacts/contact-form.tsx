@@ -25,7 +25,7 @@ import { blankContactKeywords, contactKeywordNames } from "@/lib/contacts/keywor
 import { OrganizationInput } from "./organization-input";
 import {
   PHONE_FEATURES, PHONE_LABEL, compact, contextOf, contextsToSave, entriesToSave,
-  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, notesToSave, phoneTypeOf, shownNoteKey, shownTitleKey, stringToPartialDate,
+  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, notesToSave, phoneTypeOf, shownNote, shownTitleKey, stringToPartialDate,
   titlesToSave, unitsToSave,
   type AddressEntry, type AnniversaryEntry, type EmailEntry, type OnlineServiceEntry, type PersonalInfoEntry,
   type PhoneEntry, type PhotoEdit,
@@ -314,7 +314,7 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
   const [categoryDraft, setCategoryDraft] = useState(held?.categoryDraft ?? "");
 
   const [note, setNote] = useState(
-    held?.note ?? (contact?.notes?.[shownNoteKey(contact.notes) ?? ""]?.note || "")
+    held?.note ?? shownNote(contact?.notes)
   );
 
   const [genderSex, setGenderSex] = useState(held?.genderSex ?? (contact?.speakToAs?.grammaticalGender || ""));

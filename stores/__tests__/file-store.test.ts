@@ -1764,6 +1764,19 @@ describe('plugin hooks', () => {
         expect(after.mock.calls[0][0]).toMatchObject({ name: 'yes.txt', type: 'file', mimeType: 'text/plain', path: '/Docs' });
       });
 
+      it('is told the type a file name stands for when the browser gave none', async () => {
+        const client = await openDocs();
+        const before = vi.fn(() => true);
+        const after = vi.fn();
+        fileHooks.onBeforeFileUpload.register('test', before);
+        fileHooks.onAfterFileUpload.register('test', after);
+        vi.mocked(client.uploadBlob).mockImplementationOnce(async (file: File) => ({ blobId: 'b-dwg', size: file.size, type: '' }));
+        await useFileStore.getState().uploadFiles([new File(['AC1032'], 'plan.dwg')]);
+        await flush();
+        expect(before).toHaveBeenCalledWith({ name: 'plan.dwg', size: 6, type: 'image/vnd.dwg', path: '/Docs' });
+        expect(after.mock.calls[0][0]).toMatchObject({ name: 'plan.dwg', mimeType: 'image/vnd.dwg' });
+      });
+
       it('uploads nothing when every file is refused', async () => {
         const client = await openDocs();
         fileHooks.onBeforeFileUpload.register('test', () => false);

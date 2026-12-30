@@ -202,9 +202,15 @@ type Notes = NonNullable<ContactCard["notes"]>;
  * The key of the note the form shows: the first one with text. Outlook
  * (MAPI) puts one of only a line break before it.
  */
-export function shownNoteKey(notes: Notes | undefined): string | undefined {
+function shownNoteKey(notes: Notes | undefined): string | undefined {
   const keys = Object.keys(notes ?? {});
   return keys.find(k => notes![k]?.note?.trim()) ?? keys[0];
+}
+
+/** That note's text; empty when no note has any. */
+export function shownNote(notes: Notes | undefined): string {
+  const note = notes?.[shownNoteKey(notes) ?? ""]?.note;
+  return note?.trim() ? note : "";
 }
 
 /** The card's notes with the shown one as typed; the others stay. */
