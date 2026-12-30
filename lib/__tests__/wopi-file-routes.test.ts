@@ -371,6 +371,15 @@ describe('WOPI for a node in a shared drive', () => {
     expect((await launchFile({ fileId: 'n5', accountId: OWNER })).data.readOnly).toBe(false);
   });
 
+  it('GetFile reads the file alone, not its folder', async () => {
+    drives[OWNER].n5 = { ...drives[OWNER].n5, parentId: 'dir', myRights: undefined };
+    drives[OWNER].dir = { ...node('dir'), name: 'Plans', myRights: ALL_RIGHTS };
+    const { documentId, token } = editorCall((await launchFile({ fileId: 'n5', accountId: OWNER })).data);
+    sent.length = 0;
+    await getFile(request(`/api/wopi/files/${documentId}/contents?${token}`), params(documentId));
+    expect(sent.map(([method, args]) => [method, args.ids])).toEqual([['FileNode/get', ['n5']]]);
+  });
+
   // A share with the content right but not the rename right.
   const CONTENT_ONLY = { ...ALL_RIGHTS, mayRename: false, mayAddChildren: false, mayDelete: false, mayShare: false };
 

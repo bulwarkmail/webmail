@@ -762,4 +762,15 @@ describe('recipients on an international domain', () => {
     expect(recipientsAsTyped(answered, typed)).toEqual(typed.map((r) => ({ ...r, extra: { color: 'success' } })));
     expect(recipientsAsTyped([{ email: 'other@example.org' }], typed)).toEqual([{ email: 'other@example.org' }]);
   });
+
+  it('stay as typed when a plugin moves a group, and when one address is there in both forms', () => {
+    const typed = [
+      { email: 'info@bücher.de' },
+      { email: 'info@xn--bcher-kva.de' },
+      { name: 'Team', email: '', group: { members: [{ email: 'x@bücher.de' }] } },
+      { name: 'Board', email: '', group: { members: [{ email: 'y@bücher.de' }] } },
+    ];
+    const [first, second, team, board] = asciiRecipients(typed);
+    expect(recipientsAsTyped([board, first, second, team], typed)).toEqual([typed[3], typed[0], typed[1], typed[2]]);
+  });
 });

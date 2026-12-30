@@ -28,6 +28,7 @@ import {
   seriesAnswers,
 } from '@/lib/calendar-invitation';
 import { formatEventSummary, formatInvitationSchedule, type EventSummary } from '@/lib/calendar-invitation-schedule';
+import { calendarAddressKey } from '@/lib/calendar-address';
 import { participantsAskedAgain } from '@/lib/calendar-participants';
 import { planCancellationRemoval, sameRecurrenceId } from '@/lib/calendar-cancellation';
 import { cn } from '@/lib/cn';
@@ -199,7 +200,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const currentRsvp = rsvpStatus
     || myParticipant?.participant.participationStatus
     || null;
-  const senderAddress = email.from?.[0]?.email?.toLowerCase();
+  const senderAddress = calendarAddressKey(email.from?.[0]?.email) || undefined;
   const userIsSender = Boolean(senderAddress && identityEmails.includes(senderAddress));
   const bannerTitle = getBannerTitle(t, method);
   // Once answered, the banner says so instead of asking (pim-23).

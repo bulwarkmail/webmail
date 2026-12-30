@@ -71,7 +71,7 @@ export const GET = noStore(async function GET(
     if (payload.kind === 'attachment') {
       source = { blobId: payload.fileId, name: payload.name || 'attachment', type: payload.type || '' };
     } else {
-      const node = await getWopiFileNode(auth.ctx, payload.accountId, payload.fileId);
+      const node = await getWopiFileNode(auth.ctx, payload.accountId, payload.fileId, { rights: false });
       if (!node || !node.blobId) {
         return NextResponse.json({ error: 'File not found' }, { status: 404 });
       }

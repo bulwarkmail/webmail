@@ -529,13 +529,14 @@ export function asciiRecipients(recipients: Recipient[]): Recipient[] {
 
 /** What plugins made of asciiRecipients(typed), its addresses as the user typed them where plugins left them. */
 export function recipientsAsTyped(answered: Recipient[], typed: Recipient[]): Recipient[] {
-  const asked = asciiRecipients(typed);
-  return answered.map((chip, i) => {
-    const at = chip.group ? i : asked.findIndex((a) => !a.group && a.email === chip.email);
-    const before = typed[at];
-    if (!before || before === asked[at]) return chip;
-    if (!chip.group) return { ...chip, email: before.email };
-    return JSON.stringify(chip.group) === JSON.stringify(asked[at].group) ? { ...chip, group: before.group } : chip;
+  const identity = (r: Recipient) => JSON.stringify(r.group ?? r.email);
+  // Each typed chip answers for one: the same address can be there twice, written differently.
+  const left = asciiRecipients(typed).map((asked, i) => ({ asked: identity(asked), typed: typed[i] }));
+  return answered.map((chip) => {
+    const at = left.findIndex(({ asked }) => asked === identity(chip));
+    if (at < 0) return chip;
+    const [{ typed: before }] = left.splice(at, 1);
+    return before.group ? { ...chip, group: before.group } : { ...chip, email: before.email };
   });
 }
 
