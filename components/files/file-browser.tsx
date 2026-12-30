@@ -63,6 +63,7 @@ import { toast } from "@/stores/toast-store";
 import { ShareCollectionDialog } from "@/components/settings/share-collection-dialog";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { FileNodeRights } from "@/lib/jmap/types";
+import { mayEditContent } from "@/lib/jmap/filenode-rights";
 import type { FileResourceView } from "@/lib/plugin-types";
 import { isAppShortcutBlocked, isArrowKeyWidgetTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
@@ -411,6 +412,9 @@ export function FileBrowser({
   const canShare = useCallback((r: FileResource | null | undefined): boolean =>
     !!(sharingEnabled && onShare && client && r && !r.isShared && !r.isSymlink && (r.myRights?.mayShare ?? r.isDirectory)),
     [sharingEnabled, onShare, client]);
+  const mayEdit = useCallback((file: FileResource): boolean =>
+    mayEditContent(file, file.parentId === null ? null : allFolders.find((f) => f.id === file.parentId)),
+    [allFolders]);
   // Files have content to preview, open, download or duplicate. Folders and
   // symlinks don't: a symlink row only supports rename, move and delete.
   const hasContent = useCallback((name: string): boolean => {
@@ -1035,7 +1039,7 @@ export function FileBrowser({
     const isFile = !resource.isDirectory && !resource.isSymlink;
     const officeEditable = !!isOfficeEditable?.(resource.name);
     const places = isFile && onOpenAt ? placesOf({
-      name: resource.name, type: resource.contentType, inEditor: officeEditable, readOnly: resource.myRights?.mayModifyContent === false,
+      name: resource.name, type: resource.contentType, inEditor: officeEditable, readOnly: !mayEdit(resource),
     }) : [];
     const appAction = isFile ? appActionFor?.(resource) : null;
     // Details and Cut are always there, so More actions is never empty.
@@ -1079,7 +1083,7 @@ export function FileBrowser({
                 <ContextMenuItem key="preview" icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
               ),
               isFile && officeEditable && onEditFile && (
-                <ContextMenuItem key="edit" icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
+                <ContextMenuItem key="edit" icon={mayEdit(resource) ? Pencil : File} label={t(mayEdit(resource) ? "office_edit" : "open")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
               ),
               // Neither previewed nor edited here: Open shows what there is (pim-16).
               isFile && !isFilePreviewable(resource.name) && !(officeEditable && onEditFile) && onShowFileInfo && (
@@ -1366,7 +1370,7 @@ export function FileBrowser({
     const primary: SelectionAction | null = one.isDirectory
       ? { key: "open", icon: FolderOpen, label: t("open"), onClick: () => openResource(one), testId: "files-pane-open" }
       : one.isSymlink ? null
-        : isOfficeEditable?.(one.name) && onEditFile ? { key: "edit", icon: Pencil, label: t("office_edit"), onClick: () => onEditFile(one.name), testId: "files-pane-edit" }
+        : isOfficeEditable?.(one.name) && onEditFile ? { key: "edit", icon: mayEdit(one) ? Pencil : File, label: t(mayEdit(one) ? "office_edit" : "open"), onClick: () => onEditFile(one.name), testId: "files-pane-edit" }
           : isFilePreviewable(one.name) ? { key: "preview", icon: Eye, label: t("preview"), onClick: () => previewResource(one), testId: "files-pane-preview" }
             : onShowFileInfo ? { key: "open", icon: File, label: t("open"), onClick: () => onShowFileInfo(one.name), testId: "files-pane-open" }
               : null;

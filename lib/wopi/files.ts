@@ -5,6 +5,7 @@ import { uploadDeadline } from '@/lib/stalwart/transfer-deadline';
 import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { jmapError, type JmapErrorInfo } from '@/lib/jmap/core/errors';
 import { fromDraftFileNode } from '@/lib/jmap/filenode-kind';
+import { rightsOnFile } from '@/lib/jmap/filenode-rights';
 import type { FileNode } from '@/lib/jmap/types';
 import { downloadNameSegment } from '@/lib/jmap/core/download-name';
 
@@ -45,26 +46,21 @@ async function callJmap(ctx: WopiJmapContext, methodCalls: unknown[]): Promise<J
   return json.methodResponses ?? [];
 }
 
+/** The document as the server has it now, with the rights that hold for it (rightsOnFile). */
 export async function getWopiFileNode(
   ctx: WopiJmapContext,
   accountId: string,
   fileId: string,
 ): Promise<FileNode | null> {
-  const responses = await callJmap(ctx, [
-    ['FileNode/get', { accountId, ids: [fileId], properties: WOPI_FILE_NODE_PROPERTIES }, 'g0'],
-  ]);
-  const [name, payload] = responses[0] ?? [];
-  if (name !== 'FileNode/get') return null;
-  const list = (payload?.list as FileNode[] | undefined) ?? [];
-  return list[0] ? fromDraftFileNode(list[0]) : null;
-}
-
-/**
- * Whether this login may save the document now. A server that lists no rights
- * (the file is the login's own) decides at the save.
- */
-export function mayEditContent(node: Pick<FileNode, 'myRights'>): boolean {
-  return !node.myRights || !!node.myRights.mayModifyContent;
+  const read = async (id: string, properties: string[]) => {
+    const [name, payload] = (await callJmap(ctx, [['FileNode/get', { accountId, ids: [id], properties }, 'g0']]))[0] ?? [];
+    return name === 'FileNode/get' ? (payload?.list as FileNode[] | undefined)?.[0] : undefined;
+  };
+  const found = await read(fileId, WOPI_FILE_NODE_PROPERTIES);
+  if (!found) return null;
+  const node = fromDraftFileNode(found);
+  if (node.myRights || !node.parentId) return node;
+  return { ...node, myRights: rightsOnFile(node, await read(node.parentId, ['id', 'myRights'])) };
 }
 
 // The session's download/upload templates advertise the server's public

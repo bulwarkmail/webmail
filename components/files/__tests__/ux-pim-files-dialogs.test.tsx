@@ -160,6 +160,22 @@ describe('after sharing with someone new (pim-26)', () => {
     expect(resources.map((r) => offered(r.name))).toEqual([true, false, true]);
   });
 
+  it('offers to edit an office document only where the folder lets the user write', () => {
+    const file = { serverName: '', contentType: '', contentLength: 5, lastModified: '', name: 'plan.docx', isDirectory: false, isShared: true };
+    const folder = (id: string, mayModifyContent: boolean) => ({ id, name: id, isDirectory: true, isShared: true, parentId: null, myRights: { mayRead: true, mayModifyContent } });
+    const client = showRoot();
+    useFileStore.setState({ allFolders: [folder('acc:ro', false), folder('acc:rw', true)] as never });
+    const offered = (parentId: string) => {
+      const view = render(<FileBrowser {...browserProps(client)} resources={[{ ...file, id: `acc:${parentId}-f`, parentId }] as unknown as FileResource[]}
+        isOfficeEditable={() => true} onEditFile={vi.fn()} />);
+      fireEvent.contextMenu(screen.getByTitle('plan.docx'));
+      const found = !!screen.queryByRole('menuitem', { name: 'office_edit' });
+      view.unmount();
+      return found;
+    };
+    expect([offered('acc:ro'), offered('acc:rw')]).toEqual([false, true]);
+  });
+
   it('links the person to the node as it is listed for them, a file with its preview', () => {
     expect(sharedNodeLink('https://mail.example', 'acc1', { id: 'n7', name: 'report.pdf', isDirectory: false }))
       .toBe('https://mail.example/files?shared=acc1%3An7&preview=report.pdf');
