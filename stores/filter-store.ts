@@ -3,7 +3,7 @@ import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
-import { parseScript, withVacationInclude, type ParseResult, type ScriptComments } from '@/lib/sieve/parser';
+import { canAddVacationInclude, parseScript, withVacationInclude, type ParseResult, type ScriptComments } from '@/lib/sieve/parser';
 import { includedNames, leadingInclude } from '@/lib/sieve/script-actions';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
@@ -416,7 +416,10 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
   activateScript: async (client) => {
     assertFiltersLoaded(client);
-    const { serverScript, selectedAccountId: accountId, rules, isOpaque, includeVacation, vacationScriptName } = get();
+    const {
+      serverScript, selectedAccountId: accountId, rules, includeVacation, vacationScriptName,
+      vacationAudienceIdle, sieveCapabilities,
+    } = get();
     if (!accountId || !serverScript?.id) throw new FiltersNotLoadedError();
     const isOnScreen = watchFilters();
     const turn = loginTurn;
@@ -427,8 +430,12 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       let content = serverScript.content;
       const alreadyIncluded = includedNames(content).some(name => name === vacationScriptName ||
         (isManagedScriptName(name) && isManagedScriptName(vacationScriptName)));
-      if (serverScript.vacationActive && includeVacation && !isOpaque && !alreadyIncluded) {
-        content = withVacationInclude(content, vacationScriptName);
+      if (serverScript.vacationActive && includeVacation && canAddVacationInclude(content, parseScript(content)) && !alreadyIncluded) {
+        const audienceIdle = vacationAudienceIdle && await autoReplyIsOff(client, accountId || undefined);
+        content = withVacationInclude(content, vacationScriptName, {
+          vacationAudienceIdle: audienceIdle,
+          extensions: sieveCapabilities?.sieveExtensions,
+        });
         await client.updateSieveScript(serverScript.id, content, true, accountId);
       } else {
         await client.activateSieveScript(serverScript.id, accountId);

@@ -10,11 +10,12 @@ import type {
   VacationSieveConfig,
 } from '@/lib/jmap/sieve-types';
 import { debug } from '@/lib/debug';
-import { isPeriodBoundary } from '@/lib/sieve/period';
+import { PERIOD_REQUIRES, isPeriodBoundary, periodTests, supportsPeriods } from '@/lib/sieve/period';
 import { isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { findOwnBlocks, isComment, isWritten, sieveTokens, statementOf } from '@/lib/sieve/own-blocks';
-import { metadataComment, vacationCommandLine, vacationIncludeLines } from '@/lib/sieve/generator';
+import { isServerVacationScript, metadataComment, vacationCommandLine, vacationIncludeLines } from '@/lib/sieve/generator';
+import { includedNames, scriptActions } from '@/lib/sieve/script-actions';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
 import { lineAt, pastLine, skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
@@ -949,8 +950,20 @@ function readMetadata(content: string, beginIdx: number): {
   };
 }
 
+/** Whether activating `content` may add or update Bulwark's own vacation include. */
+export function canAddVacationInclude(content: string, parsed: Pick<ParseResult, 'isOpaque' | 'vacationScriptName'>): boolean {
+  if (parsed.isOpaque) return false;
+  if (scriptActions(content).some((action) => action.type === 'reply')) return false;
+  if (!parsed.vacationScriptName && includedNames(content).some(isServerVacationScript)) return false;
+  return true;
+}
+
 /** Add the active reply to an idle script without moving any of its rules. */
-export function withVacationInclude(content: string, name: string): string {
+export function withVacationInclude(
+  content: string,
+  name: string,
+  options?: { vacationAudienceIdle?: boolean; extensions?: readonly string[] },
+): string {
   const start = content.indexOf(METADATA_BEGIN);
   const end = start < 0 ? 0 : content.indexOf(METADATA_END, start) + METADATA_END.length;
   const metadata = start < 0
@@ -958,18 +971,33 @@ export function withVacationInclude(content: string, name: string): string {
     : readMetadata(content, start)?.metadata;
   if (!metadata) return content;
 
+  const audience = !options?.vacationAudienceIdle ? metadata.vacationAudience : undefined;
+  const audiencePeriod = audience && supportsPeriods(options?.extensions) ? periodTests(audience) : null;
+
   const previous = parseScript(content).vacationScriptName;
-  if (previous && previous !== name) {
+  if (previous) {
+    if (previous === name) return content;
+    const shapes = [
+      vacationIncludeLines(previous, undefined, null),
+      ...(metadata.vacationAudience ? [
+        vacationIncludeLines(previous, metadata.vacationAudience, null),
+        vacationIncludeLines(previous, metadata.vacationAudience, periodTests(metadata.vacationAudience)),
+      ] : []),
+    ];
     let offset = 0;
     for (const block of scanTopLevel(content)) {
       offset += block.raw.length;
-      if (!isWritten(block.statement, vacationIncludeLines(previous, undefined, null))) continue;
-      const start = offset - block.statement.length;
-      for (let i = start; i < offset;) {
+      if (offset <= end || !shapes.some((lines) => isWritten(block.statement, lines))) continue;
+      // The included script name is the last string token in the block,
+      // after any envelope or date tests wrapping it.
+      const blockStart = offset - block.statement.length;
+      let stringAt: [number, number] | null = null;
+      for (let i = blockStart; i < offset;) {
         const next = skipToken(content, i);
-        if (content.charCodeAt(i) === 34) return content.slice(0, i) + JSON.stringify(name) + content.slice(next);
+        if (content.charCodeAt(i) === 34) stringAt = [i, next];
         i = next > i ? next : i + 1;
       }
+      if (stringAt) return content.slice(0, stringAt[0]) + JSON.stringify(name) + content.slice(stringAt[1]);
     }
   }
 
@@ -981,12 +1009,20 @@ export function withVacationInclude(content: string, name: string): string {
     requires.push(...stringValues(block.statement));
   }
   at = Math.max(at, end);
+  const needed = [
+    'include',
+    ...(audience ? ['envelope'] : []),
+    ...(audiencePeriod?.length ? PERIOD_REQUIRES : []),
+  ].filter((ext) => !requires.includes(ext));
+  const requireLine = needed.length === 0 ? []
+    : needed.length === 1 ? [`require "${needed[0]}";`]
+      : [`require [${needed.map((ext) => `"${ext}"`).join(', ')}];`];
   const header = metadataComment({ ...metadata, includeVacation: true });
   const prefix = start < 0 ? header + '\n' : content.slice(0, start) + header;
   return [
     prefix + content.slice(end, at),
-    ...(requires.includes('include') ? [] : ['require "include";']),
-    ...vacationIncludeLines(name, undefined, null),
+    ...requireLine,
+    ...vacationIncludeLines(name, audience, audiencePeriod),
     content.slice(at),
   ].join('\n');
 }
