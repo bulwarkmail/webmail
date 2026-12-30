@@ -2203,6 +2203,19 @@ export function captureOpenFolder(): OpenFolder {
 }
 
 /**
+ * For after a question about folders: whether they are still looked up in the
+ * login they were when it was asked, and the folder it was about, if any, is
+ * still one of that login's. Opening another login's folder doesn't count the
+ * store epoch on, and the same id is another folder there.
+ */
+export function captureFolder(mailboxId?: string): () => boolean {
+  const epoch = currentStoreEpoch();
+  const { viewingAccountId } = useEmailStore.getState();
+  return () => currentStoreEpoch() === epoch && useEmailStore.getState().viewingAccountId === viewingAccountId
+    && (!mailboxId || resolveActionMailboxes().some((mb) => mb.id === mailboxId));
+}
+
+/**
  * The owner JMAP accountId of the shared/group folder currently being viewed
  * directly (the "Shared" sidebar section, non-unified), or `undefined` for a
  * normal own-account view. Emails in this view are undecorated (no
@@ -8922,6 +8935,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         && !(await emailHooks.onBeforeMailboxDelete.intercept({ mailboxId, name: deletedName }))) {
         return false;
       }
+      // The sidebar is elsewhere by now.
+      if (currentStoreEpoch() !== epoch || get().viewingAccountId !== viewingId) return false;
       // Only pass the options when set: the plain call keeps the two-argument
       // shape other client implementations (demo, plugins) expect.
       if (options?.removeEmails) {
@@ -9184,12 +9199,14 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
   emptyMailbox: async (client, mailboxId): Promise<boolean> => {
     const epoch = currentStoreEpoch();
+    const asked = get().viewingAccountId;
     const emptied = resolveActionMailboxes().find(mb => mb.id === mailboxId);
     if (emailHooks.onBeforeMailboxEmpty.size > 0
       && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId, role: emptied?.role ?? null }))) {
       return false;
     }
-    if (currentStoreEpoch() !== epoch) return false;
+    // The sidebar is elsewhere by now.
+    if (currentStoreEpoch() !== epoch || get().viewingAccountId !== asked) return false;
     try {
       set({ isLoading: true, error: null });
       const mailboxes = resolveActionMailboxes();

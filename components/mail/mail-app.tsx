@@ -71,7 +71,7 @@ import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbo
 import { messagePriorityFromHeaders, type MessagePriority } from "@/lib/message-priority";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
-import { useEmailStore, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
+import { useEmailStore, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureFolder, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { findDraftIdentityIdForLogin, isSameMessage, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { discardDraftVersion, draftVersionOf, removeDraftVersion } from "@/lib/draft-version";
@@ -2929,8 +2929,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const conversationRole = mailboxes.find(m => m.id === selectedMailbox)?.role ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined);
   const conversationInJunk = conversationRole === 'junk';
   const conversationSpamApplicable = !['sent', 'drafts', 'scheduled'].includes(conversationRole || '');
+  // The folder ⋮ of the list is the open folder's, whichever login's it is.
+  const openFolder = viewMailboxes.find(m => m.id === selectedMailbox);
+  const openFolderRole = openFolder?.role ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined);
   // Emptying is offered where it is the usual thing to do: Spam and Trash.
-  const folderIsEmptyable = conversationRole === 'junk' || conversationRole === 'trash';
+  const folderIsEmptyable = openFolderRole === 'junk' || openFolderRole === 'trash';
   // Stable handlers for the list header's folder ⋮, so it (memoized) doesn't
   // re-render with every render of the mail app; they read the latest state.
   const folderMenuLatest = useRef({ markRead: () => {}, markAllRead: () => {}, empty: () => {} });
@@ -2941,7 +2944,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
   const folderMenuMarkRead = useCallback(() => folderMenuLatest.current.markRead(), []);
   // "Mark folder as read" is greyed out with nothing unread in the open folder.
-  const selectedFolderHasUnread = mailboxes.find((m) => m.id === selectedMailbox)?.unreadEmails !== 0;
+  const selectedFolderHasUnread = openFolder?.unreadEmails !== 0;
   const folderMenuMarkAllRead = useCallback(() => folderMenuLatest.current.markAllRead(), []);
   const folderMenuEmpty = useCallback(() => folderMenuLatest.current.empty(), []);
 
@@ -5045,6 +5048,21 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const tCtxMenu = t;
 
+  /**
+   * Before a change from the folder list's menu, which is the active login's: goes back to that
+   * login. The store looks a folder up in the login whose folder is open, and the same id is
+   * another folder there. False while that login has no folder to open.
+   */
+  const toActiveLogin = (mailboxId?: string): boolean => {
+    const { viewingAccountId: viewing, mailboxes: own } = useEmailStore.getState();
+    if (!viewing || viewing === useAuthStore.getState().activeAccountId) return true;
+    const target = mailboxId ?? (own.find((mb) => mb.role === 'inbox' && !mb.isShared) ?? own.find((mb) => !mb.isShared))?.id;
+    if (target) void handleAccountMailboxSelect(null, target);
+    return !!target;
+  };
+  /** The folder a change is for: one of the login whose folder is open. */
+  const folderToChange = (mailboxId: string) => mailboxesInView(useEmailStore.getState()).find((mb) => mb.id === mailboxId);
+
   const handleMarkFolderRead = async (mailboxId: string) => {
     if (!client) return;
     try {
@@ -5079,6 +5097,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       return ids;
     };
 
+    toActiveLogin(mailboxId);
     try {
       const ids = collectIds(mailboxId);
       let total = 0;
@@ -5130,12 +5149,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const handleEmptyFolderFromContextMenu = async (mailboxId: string) => {
     if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
+    const mailbox = folderToChange(mailboxId);
     if (!mailbox) return;
 
     // "Empty Trash", with how many messages go (p2-14); any other folder
     // by its name too (#1785).
     const epoch = currentStoreEpoch();
+    const isStillThere = captureFolder(mailboxId);
     const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
     const prompt = emptyFolderPrompt(mailbox, emptyFolderMovesToTrash(mailbox), folderName);
     const confirmed = await confirmDialog({
@@ -5144,7 +5164,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       confirmText: tCtxMenu(prompt.confirm),
       variant: "destructive",
     });
-    if (!confirmed || currentStoreEpoch() !== epoch) return;
+    if (!confirmed || !isStillThere()) return;
 
     try {
       const emptied = await emptyMailbox(client, mailboxId);
@@ -5203,13 +5223,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const handleCreateSubfolderFromContextMenu = async (parentId: string) => {
     if (!client) return;
+    toActiveLogin(parentId);
+    const isStillThere = captureFolder(parentId);
     const name = await promptDialog({
       title: tCtxMenu('mail_list_extra.new_subfolder_title'),
       message: tCtxMenu('mailbox_context_menu.prompt_new_subfolder'),
       placeholder: tCtxMenu('mailbox_context_menu.placeholder_folder_name'),
       confirmText: tCtxMenu('mailbox_context_menu.create'),
     });
-    if (!name) return;
+    if (!name || !isStillThere()) return;
     try {
       if (await createMailbox(client, name, parentId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_created'));
     } catch {
@@ -5219,13 +5241,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const handleCreateFolderFromContextMenu = async (accountId?: string) => {
     if (!client) return;
+    const isSameLogin = captureFolder();
     const name = await promptDialog({
       title: tCtxMenu('mail_list_extra.new_folder_title'),
       message: tCtxMenu('mailbox_context_menu.prompt_new_folder'),
       placeholder: tCtxMenu('mailbox_context_menu.placeholder_folder_name'),
       confirmText: tCtxMenu('mailbox_context_menu.create'),
     });
-    if (!name) return;
+    if (!name || !isSameLogin()) return;
     try {
       if (await createMailbox(client, name, undefined, accountId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_created'));
     } catch {
@@ -5235,8 +5258,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const handleRenameFolderFromContextMenu = async (mailboxId: string) => {
     if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
+    toActiveLogin(mailboxId);
+    const mailbox = folderToChange(mailboxId);
     if (!mailbox) return;
+    const isStillThere = captureFolder(mailboxId);
     const name = await promptDialog({
       title: tCtxMenu('mailbox_context_menu.rename'),
       message: tCtxMenu('mailbox_context_menu.prompt_rename'),
@@ -5244,7 +5269,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       defaultValue: mailbox.name,
       confirmText: tCtxMenu('mailbox_context_menu.rename_confirm'),
     });
-    if (!name || name === mailbox.name) return;
+    if (!name || name === mailbox.name || !isStillThere()) return;
     try {
       if (await renameMailbox(client, mailboxId, name)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_renamed'));
     } catch {
@@ -5264,8 +5289,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const handleDeleteFolderFromContextMenu = async (mailboxId: string) => {
     if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
+    toActiveLogin(mailboxId);
+    const mailbox = folderToChange(mailboxId);
     if (!mailbox) return;
+    const isStillThere = captureFolder(mailboxId);
 
     const confirmed = await confirmDialog({
       title: tCtxMenu('mailbox_context_menu.delete_confirm_title'),
@@ -5273,7 +5300,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       confirmText: tCtxMenu('mailbox_context_menu.delete_folder'),
       variant: "destructive",
     });
-    if (!confirmed) return;
+    if (!confirmed || !isStillThere()) return;
 
     try {
       if (await deleteMailbox(client, mailboxId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_deleted'));
@@ -5281,7 +5308,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const jmapType = jmapErrorType(err);
       if (jmapType === 'mailboxHasChild') {
         toast.error(tCtxMenu('mailbox_context_menu.toast_error_delete_has_children'));
-      } else if (jmapType === 'mailboxHasEmail') {
+      } else if (jmapType === 'mailboxHasEmail' && isStillThere()) {
         // The server refuses to drop a folder that still holds mail. Offer to
         // take the messages with it (onDestroyRemoveEmails) after a second,
         // explicit confirmation that names the count.
@@ -5291,7 +5318,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           confirmText: tCtxMenu('mailbox_context_menu.delete_with_contents_confirm'),
           variant: "destructive",
         });
-        if (!withContents) return;
+        if (!withContents || !isStillThere()) return;
         try {
           if (await deleteMailbox(client, mailboxId, { removeEmails: true })) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_deleted'));
         } catch {
@@ -6151,13 +6178,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     onManageSavedSearch: manageSavedSearch,
     onMailboxSelect: handleMailboxSelect,
     onTagSelect: handleTagSelect,
-    onMarkFolderRead: handleMarkFolderRead,
+    // These three have other callers, for the folder that is open.
+    onMarkFolderRead: (mailboxId: string) => { toActiveLogin(mailboxId); return handleMarkFolderRead(mailboxId); },
+    onEmptyFolder: (mailboxId: string) => { toActiveLogin(mailboxId); return handleEmptyFolderFromContextMenu(mailboxId); },
+    onCreateFolder: (accountId?: string) => {
+      if (toActiveLogin()) return handleCreateFolderFromContextMenu(accountId);
+      toast.error(tCtxMenu('mailbox_context_menu.toast_error_create'));
+    },
     onMarkFolderTreeRead: handleMarkFolderTreeRead,
     onMarkAllFoldersRead: handleMarkAllFoldersRead,
-    onEmptyFolder: handleEmptyFolderFromContextMenu,
     onEmptyUnifiedMailbox: handleEmptyUnifiedMailboxFromContextMenu,
     onCreateSubfolder: handleCreateSubfolderFromContextMenu,
-    onCreateFolder: handleCreateFolderFromContextMenu,
     onRenameFolder: handleRenameFolderFromContextMenu,
     onDeleteFolder: handleDeleteFolderFromContextMenu,
     onShareFolder: supportsMailboxSharing ? handleShareFolderFromContextMenu : undefined,
@@ -7057,7 +7088,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                     onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? () => handleMarkFolderRead(selectedMailbox) : undefined}
                     onMarkAllFoldersRead={handleMarkAllFoldersRead}
                     onEmptyFolder={folderIsEmptyable && selectedMailbox ? () => void handleEmptyFolderFromContextMenu(selectedMailbox) : undefined}
-                    folderRole={conversationRole}
+                    folderRole={openFolderRole}
                     onPicked={close}
                   />
                 </>
@@ -7153,7 +7184,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   {/* The folder's actions, as the Mountain View list ⋮ has them. */}
                   <MailFolderMenu
                     disabled={isScheduledView}
-                    folderRole={conversationRole}
+                    folderRole={openFolderRole}
                     onRefresh={handleManualRefresh}
                     refreshDisabled={!client || isManualRefreshing}
                     onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? folderMenuMarkRead : undefined}

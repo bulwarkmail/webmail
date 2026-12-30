@@ -40,7 +40,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useEmailStore, hasOldRows, resolveEmailBlobContext, ArchiveMailboxNotFoundError, resolveSelectedEmails, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, removalFolder, canRemoveFromFolder, restoreBatchesForSelection, type ListRow , type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore, hasOldRows, resolveEmailBlobContext, ArchiveMailboxNotFoundError, resolveSelectedEmails, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, mailboxesInView, captureFolder, removalFolder, canRemoveFromFolder, restoreBatchesForSelection, type ListRow , type CrossAccountMoveReceipt } from "@/stores/email-store";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";
@@ -288,6 +288,7 @@ export function EmailList({
     isLoadingMore,
     mailboxes,
     selectedMailbox,
+    openFolder,
     emptyMailbox,
     expandedThreadIds,
     threadEmailsCache,
@@ -319,6 +320,8 @@ export function EmailList({
     isLoadingMore: state.isLoadingMore,
     mailboxes: state.mailboxes,
     selectedMailbox: state.selectedMailbox,
+    // One of the login whose folder is open, as emptyMailbox looks it up.
+    openFolder: mailboxesInView(state).find((mb) => mb.id === state.selectedMailbox),
     emptyMailbox: state.emptyMailbox,
     expandedThreadIds: state.expandedThreadIds,
     threadEmailsCache: state.threadEmailsCache,
@@ -1132,7 +1135,7 @@ export function EmailList({
     : tListExtra('selected_conversations', { count: selectionRows });
 
   const currentMailbox = mailboxes.find(m => m.id === selectedMailbox);
-  const isEmptyableFolder = currentMailbox?.role === 'trash' || currentMailbox?.role === 'junk';
+  const isEmptyableFolder = openFolder?.role === 'trash' || openFolder?.role === 'junk';
 
   // Every loaded row ticked and more on the server: offer the rest, as Gmail
   // does (mail-p2-11). Taking it loads the remaining pages and ticks them,
@@ -1186,22 +1189,23 @@ export function EmailList({
   };
 
   const handleEmptyFolder = async () => {
-    if (!client || isProcessing || !currentMailbox) return;
+    if (!client || isProcessing || !openFolder) return;
 
     // "Empty Trash" / "Empty Spam" with the count, as the folder menu asks (mail-p3-5).
     const epoch = currentStoreEpoch();
-    const prompt = emptyFolderPrompt(currentMailbox, false);
+    const isStillThere = captureFolder(openFolder.id);
+    const prompt = emptyFolderPrompt(openFolder, false);
     const confirmed = await confirmDialog({
       title: tRoot(prompt.title),
       message: tRoot(prompt.message, prompt.values),
       confirmText: tRoot(prompt.confirm),
       variant: "destructive",
     });
-    if (!confirmed || currentStoreEpoch() !== epoch) return;
+    if (!confirmed || !isStillThere()) return;
 
     setIsProcessing(true);
     try {
-      await emptyMailbox(client, currentMailbox.id);
+      await emptyMailbox(client, openFolder.id);
     } catch {
       if (currentStoreEpoch() === epoch) toast.error(tRoot('mailbox_context_menu.toast_error_empty'));
     } finally {
@@ -1650,7 +1654,7 @@ export function EmailList({
           <div className="flex items-center gap-2 min-w-0 text-sm text-muted-foreground">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             {/* Named as in the sidebar ("Spam"), not by the server ("Junk"). */}
-            <span>{tUnread('empty_hint', { folder: localizeMailboxName(currentMailbox?.role, currentMailbox?.name ?? '', (k) => tSidebar(`mailboxes.${k}`)) })}</span>
+            <span>{tUnread('empty_hint', { folder: localizeMailboxName(openFolder?.role, openFolder?.name ?? '', (k) => tSidebar(`mailboxes.${k}`)) })}</span>
           </div>
           <Button
             variant="outline"
@@ -1664,7 +1668,7 @@ export function EmailList({
             ) : (
               <Trash2 className="w-3 h-3 me-1" />
             )}
-            {tRoot(emptyFolderLabelKey(currentMailbox?.role) ?? 'email_list.empty_folder.button')}
+            {tRoot(emptyFolderLabelKey(openFolder?.role) ?? 'email_list.empty_folder.button')}
           </Button>
         </div>
       )}

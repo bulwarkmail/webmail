@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { JMAPClient } from '@/lib/jmap/client';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -142,4 +142,58 @@ it('reports a partially refused Empty Trash and lets the user retry the remainin
   } finally {
     useToastStore.getState().clearToasts();
   }
+});
+
+describe('EmailList empty-folder button with a folder of another login open', () => {
+  const emptyTrash = 'mail_p2_folders.empty_trash';
+  /** Both logins have a folder `f1`: the Trash with three messages in the browsed one. */
+  function browse(ownRole: string) {
+    show('f1');
+    const theirs = JMAPClient.withBearer('https://theirs.example.invalid', 'synthetic', 'other@example.org');
+    Object.assign(theirs, { apiUrl: 'https://theirs.example.invalid/jmap', accountId: 'c' });
+    const own = useAuthStore.getState().client;
+    const emptied = { own: vi.spyOn(own!, 'emptyMailbox').mockResolvedValue(1), theirs: vi.spyOn(theirs, 'emptyMailbox').mockResolvedValue(3) };
+    useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'theirs' ? theirs : own) } as never);
+    act(() => useEmailStore.setState({
+      viewingAccountId: 'theirs',
+      mailboxes: [mailbox('f1', 'Own folder', ownRole)],
+      accountMailboxes: { theirs: [{ ...mailbox('f1', 'Deleted Items', 'trash'), totalEmails: 3 }] },
+    }));
+    return emptied;
+  }
+
+  it.each(['trash', 'archive'])('names and empties that folder (the active login has %s under its id)', async (ownRole) => {
+    const emptied = browse(ownRole);
+    fireEvent.click(screen.getByRole('button', { name: emptyTrash }));
+    const question = screen.getByRole('alertdialog');
+    expect(question).toHaveTextContent('mail_p2_folders.empty_trash_confirm {"count":3}');
+    fireEvent.click(within(question).getByRole('button', { name: emptyTrash }));
+    await waitFor(() => expect(emptied.theirs).toHaveBeenCalledExactlyOnceWith('f1', undefined));
+    expect(emptied.own).not.toHaveBeenCalled();
+  });
+
+  it('is not there for a folder that only shares its id with the Trash', () => {
+    browse('trash');
+    act(() => useEmailStore.setState({ accountMailboxes: { theirs: [mailbox('f1', 'Projects', 'archive')] } }));
+    expect(screen.queryByRole('button', { name: emptyTrash })).toBeNull();
+  });
+
+  // In the same moment as the yes, before the question has closed with its list.
+  it.each([
+    ['the active login', 'theirs', { viewingAccountId: null }],
+    ['the other login', null, { viewingAccountId: 'theirs' }],
+    ['a list without the folder', 'theirs', { accountMailboxes: { theirs: [] } }],
+  ])('sends nothing once %s is shown', async (_what, asked, shown) => {
+    const emptied = browse('trash');
+    act(() => useEmailStore.setState({ viewingAccountId: asked }));
+    fireEvent.click(screen.getByRole('button', { name: emptyTrash }));
+    const yes = within(screen.getByRole('alertdialog')).getByRole('button', { name: emptyTrash });
+    await act(async () => {
+      useEmailStore.setState(shown);
+      fireEvent.click(yes);
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(emptied.own).not.toHaveBeenCalled();
+    expect(emptied.theirs).not.toHaveBeenCalled();
+  });
 });
