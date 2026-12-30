@@ -206,7 +206,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
 
       set((state) => threadReadPatch(state, threadKey, markedIds, [...allEmailMap.values()]));
       void emailHooks.onEmailReadStateChange.emit({ emailIds: markedIds, read: true });
-      refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
+      refillAfterKeywordChange(get, [KEYWORD_SEEN]);
     },
 
     collapseAllThreads: () => {

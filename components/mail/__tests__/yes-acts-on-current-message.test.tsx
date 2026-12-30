@@ -48,7 +48,7 @@ const actions = () => renderHook(() => useEmailActions({
   selectedMailbox: useEmailStore.getState().selectedMailbox, isUnifiedView: false, disableThreading: false, isMobile: false,
   cursorOnly: false, paneConversationView: false, fullscreenReading: false, mailLayout: 'split', interfaceLayout: 'classic' as never,
   conversationThread: null, closePhoneConversation: () => {}, ask: ask as never, moveUnavailableHint: () => undefined,
-  backToList: () => {}, openEmail: async () => {},
+  backToList: () => {}, openEmail: async () => {}, showFolders: () => {},
 })).result.current;
 const removeSelected = () => deleteMessages(useEmailStore.getState, useEmailStore.setState, {
   client: client as never, confirm: ask.confirm, t: (key) => key, tRemove: (key) => key,
@@ -106,14 +106,14 @@ const keyArchive = () => {
 };
 const inInbox = (over: Partial<Email> = {}) => ['a', 'b'].map((id) => message(id, ['inbox'], { threadId: 't', ...over }));
 
-it('a yes to a delete goes by the folder the message is in now', async () => {
+it('a yes to a delete for good leaves a message alone that is in another folder now', async () => {
+  client.getEmailPlace = vi.fn().mockResolvedValue({ inbox: 'inbox' });
   meanwhile = () => useEmailStore.setState({ emails: [message('a', ['inbox'])] });
   const now = actions();
   await act(async () => { await now.handleDelete(message('a', ['trash'])); });
   expect(client.deleteEmail).not.toHaveBeenCalled();
-  expect(client.moveToTrash).toHaveBeenCalledWith('a', 'trash', undefined, false);
-  // Said as what it did, with Undo.
-  expect(useToastStore.getState().toasts.map((toast) => [toast.title, !!toast.action])).toEqual([['mail_list_extra.moved_to_trash', true]]);
+  expect(client.moveToTrash).not.toHaveBeenCalled();
+  expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['pwaWindows.message_moved']);
 });
 
 it.each([

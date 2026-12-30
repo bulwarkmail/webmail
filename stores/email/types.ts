@@ -391,8 +391,11 @@ export interface EmailStore {
    * 'anywhere': the user was asked to delete it for good (Shift+Delete), so it is
    * destroyed in whatever folder it is.
    * `view`: with `source`, the folder open when the user was asked.
+   * `askedForGood`: the user was asked about deleting it for good, as `source.email` has it. It is
+   * destroyed, or stays when it is no longer there (MessageMovedError), and never goes to the Trash.
+   * `leave` runs once the destroy is on its way.
    */
-  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource, view?: LeaveView) => Promise<boolean>;
+  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource, view?: LeaveView, askedForGood?: { leave?: () => unknown }) => Promise<boolean>;
   /** As deleteEmail. */
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. With `source`, `mailboxId` is one of that account's folders. */

@@ -194,6 +194,7 @@ const ASYNC_DEFAULTS: { [K in AsyncKey]: (() => Awaited<ReturnType<IJMAPClient[K
   getDraftThreads: undefined,
   getEmail: undefined,
   getEmailFields: () => [],
+  getEmailPlace: undefined,
   getEmailHeaders: () => null,
   getEmails: () => ({ emails: [], hasMore: false, total: 0 }),
   getEmailsInMailbox: undefined,

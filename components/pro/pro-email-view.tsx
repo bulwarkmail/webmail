@@ -12,7 +12,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { originSource, resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
-import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave, MessageMovedError } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
@@ -679,11 +679,19 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const restore = permanent ? null : restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
-      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email }, view)) {
+      // Asked about deleting it for good, the store finds out whether it is still there; if not, it stays.
+      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : permanent, emailKeyFor(email), { ...actionSource, email }, view, permanent && !forGood ? {} : undefined)) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
         leave(shownKey);
       }
     } catch (err) {
+      if (err instanceof MessageMovedError) {
+        // The next Delete goes by where it is now.
+        const { mailboxIds } = err;
+        setShown((prev) => (prev && prev.key === shownKey ? { ...prev, email: { ...prev.email, mailboxIds } } : prev));
+        toast.info(t('pwaWindows.message_moved'));
+        return;
+      }
       console.error('Delete failed:', err);
       toast.error(tNotifications('error_deleting'));
     }

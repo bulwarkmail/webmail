@@ -661,6 +661,7 @@ describe('tab message namesake', () => {
     it('Delete forever (own message in Trash) does not destroy the group mailbox\'s same-id message', async () => {
       // In the own Trash (b), whose raw id is the group's Trash too.
       const inTrash = { ...tabEmail, mailboxIds: { b: true } } as typeof tabEmail;
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ b: 'trash' }) });
       await useEmailStore.getState().deleteEmail(client, inTrash.id, true, emailKeyFor(inTrash), sourceOf(inTrash));
       expect(client.deleteEmail).toHaveBeenCalledTimes(1);
       for (const call of client.deleteEmail.mock.calls) {
@@ -671,6 +672,7 @@ describe('tab message namesake', () => {
 
     it('the "Delete permanently" setting destroys the own message, not the group one', async () => {
       useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ a: 'inbox' }) });
       // Its question said "forever" (forceDelete): the store destroys only then.
       await useEmailStore.getState().deleteEmail(client, tabEmail.id, true, emailKeyFor(tabEmail), sourceOf(tabEmail));
       expect(client.deleteEmail).toHaveBeenCalledTimes(1);

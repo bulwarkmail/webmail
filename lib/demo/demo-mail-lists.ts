@@ -1,5 +1,5 @@
 import type { KeywordDiscoveryResult } from '@/lib/jmap/client-interface';
-import type { Email, Thread, EmailAddress } from '@/lib/jmap/types';
+import type { Email, EmailPlace, Thread, EmailAddress } from '@/lib/jmap/types';
 import { compareEmails, type SortLevel } from '@/lib/message-list-order';
 import { DemoDomain } from './demo-domain';
 import { stripMessageIdBrackets } from '@/lib/email-threading';
@@ -258,6 +258,14 @@ export class DemoMailLists extends DemoDomain {
   async getEmailFields(emailIds: string[], properties: string[]): Promise<Array<Record<string, unknown>>> {
     const wanted = new Set(emailIds);
     return this.data.emails.filter(e => wanted.has(e.id)).map(e => this.#pickEmailFields(e, properties));
+  }
+
+  async getEmailPlace(emailId: string, _folderIds: string[], accountId?: string): Promise<EmailPlace | null> {
+    const email = this.data.emails.find((e) => e.id === emailId);
+    if (!email) return null;
+    const folders = accountId ? this.data.sharedMailboxes[accountId]?.mailboxes ?? this.data.mailboxes : this.data.mailboxes;
+    return Object.fromEntries(Object.keys(email.mailboxIds).filter((id) => email.mailboxIds[id])
+      .map((id) => [id, folders.find((folder) => folder.id === id)?.role ?? null]));
   }
 
   async queryEmailFields(filter: Record<string, unknown>, properties: string[], accountId?: string, limit: number = 10000): Promise<Array<Record<string, unknown>>> {

@@ -1,6 +1,6 @@
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
-import type { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, EmailPlace, Mailbox } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { DEFAULT_SEARCH_FILTERS, isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -27,6 +27,17 @@ export class TrashMailboxNotFoundError extends Error {
   constructor() {
     super('Trash mailbox not found - cannot move email to trash');
     this.name = 'TrashMailboxNotFoundError';
+  }
+}
+
+/**
+ * A message the user was asked about deleting for good is no longer where the question found it,
+ * or that folder no longer destroys: nothing was done to it. `mailboxIds`: where it is now.
+ */
+export class MessageMovedError extends Error {
+  constructor(readonly mailboxIds: Record<string, boolean>) {
+    super('The message is no longer where the question found it');
+    this.name = 'MessageMovedError';
   }
 }
 
@@ -111,6 +122,19 @@ export function destroyingFoldersIn(mailboxes: readonly Mailbox[], accountId: st
 export function deleteDestroysIn(email: Pick<Email, 'mailboxIds'>, folders: readonly Mailbox[]): boolean {
   const ids = (role: string) => folders.filter((mb) => mb.role === role).flatMap((mb) => [mb.id, ...(mb.originalId ? [mb.originalId] : [])]);
   return destroysOnDelete(folderIdsOf(email), { trash: ids('trash'), junk: ids('junk') }, useSettingsStore.getState());
+}
+
+/**
+ * Whether deleting `asked` for good still holds by `place`, its folders as the server has them now:
+ * the same ones as when the user was asked, and folders that destroy. A folder's role can change,
+ * too, so the server's roles count and not the folder list here.
+ */
+export function stillDestroysWhereAsked(asked: Pick<Email, 'mailboxIds'>, place: EmailPlace, accountId: string | undefined): boolean {
+  const bare = (id: string) => (accountId && id.startsWith(`${accountId}:`) ? id.slice(accountId.length + 1) : id);
+  const now = Object.keys(place);
+  const isSame = now.map(bare).sort().join('\n') === folderIdsOf(asked).map(bare).sort().join('\n');
+  const withRole = (role: string) => now.filter((id) => place[id] === role);
+  return isSame && destroysOnDelete(now, { trash: withRole('trash'), junk: withRole('junk') }, useSettingsStore.getState());
 }
 
 /** The ids of the folders a message is in. */

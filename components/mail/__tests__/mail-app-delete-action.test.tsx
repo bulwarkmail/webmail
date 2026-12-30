@@ -82,6 +82,8 @@ beforeEach(() => {
     moveToTrash: vi.fn().mockResolvedValue(undefined),
     moveEmail: vi.fn().mockResolvedValue(undefined),
     deleteEmail: vi.fn().mockResolvedValue(undefined),
+    // Still in the Inbox.
+    getEmailPlace: vi.fn().mockResolvedValue({ inbox: 'inbox' }),
   };
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
@@ -162,7 +164,7 @@ describe('Undo after a delete to Trash', () => {
     expect(useToastStore.getState().toasts.find(t => t.title === 'notifications.email_deleted')!.action).toBeUndefined();
   });
 
-  it('moves an unlisted open message to Trash instead of destroying it when it leaves Trash during confirmation', async () => {
+  it('leaves an unlisted open message where it is when it leaves Trash during confirmation', async () => {
     const origin = mailOrigin('https://mail.example.org', 'acc', 'acc');
     client.getServerUrl = () => 'https://mail.example.org';
     const inTrash = markOrigin({
@@ -190,8 +192,9 @@ describe('Undo after a delete to Trash', () => {
     act(() => { useEmailStore.setState({ selectedEmail: movedToInbox } as never); });
 
     fireEvent.click(await screen.findByText('reader_actions.delete_forever', { selector: 'button' }));
-    await waitFor(() => expect(useToastStore.getState().toasts.some(t => t.title === 'mail_list_extra.moved_to_trash')).toBe(true));
+    await waitFor(() => expect(useToastStore.getState().toasts.map(t => t.title)).toEqual(['pwaWindows.message_moved']));
     expect(client.deleteEmail).not.toHaveBeenCalled();
-    expect(client.moveToTrash).toHaveBeenCalledWith('m1', 'trash', undefined, false);
+    expect(client.moveToTrash).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().selectedEmail).toMatchObject({ id: 'm1', mailboxIds: { inbox: true } });
   });
 });
