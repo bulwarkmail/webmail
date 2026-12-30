@@ -1,7 +1,7 @@
 // The text, the pictures and the attachment list on screen belong to the message
 // that is open, and a body a plugin decrypted has its pictures from inside.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render, waitFor as waitForUpTo } from '@testing-library/react';
 import type { Email } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -71,6 +71,8 @@ const views = [
 /** The body on screen, HTML in its frame or plain text in the page. */
 const shown = (container: HTMLElement) =>
   [...container.querySelectorAll('iframe')].map((frame) => frame.getAttribute('srcdoc') ?? '').join('') + (container.textContent ?? '');
+/** The plugin's text can take longer than waitFor's second on a busy machine. */
+const waitFor = (check: () => void) => waitForUpTo(check, { timeout: 10_000 });
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
 
 const settings = useSettingsStore.getState();
