@@ -115,6 +115,9 @@ func (a *Agent) runJob(ctx context.Context, j *job, started func(string)) (any, 
 		if r.Run.Reason != nil {
 			reason = *r.Run.Reason
 		}
+		if r.Run.Note != "" {
+			return r.Run, codes.Wrap(reason, fmt.Errorf("%s %s: %s", r.Run.Action, r.Run.Result, r.Run.Note))
+		}
 		return r.Run, codes.Wrap(reason, fmt.Errorf("%s %s", r.Run.Action, r.Run.Result))
 	}
 	return r.Run, nil
