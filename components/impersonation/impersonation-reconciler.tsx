@@ -36,7 +36,9 @@ import { useAccountStore } from '@/stores/account-store';
 /** Reads and expires the marker cookie; true when it was there. */
 function takeMarkerCookie(): boolean {
   const present = document.cookie.split(';').some((c) => c.trim().startsWith(`${IMPERSONATION_MARKER_COOKIE}=`));
-  if (present) document.cookie = `${IMPERSONATION_MARKER_COOKIE}=; Max-Age=0; path=/`;
+  // The page can't read cookieSameSite; over HTTPS these flags fit whatever it is.
+  const flags = window.location.protocol === 'https:' ? '; SameSite=None; Secure' : '';
+  if (present) document.cookie = `${IMPERSONATION_MARKER_COOKIE}=; Max-Age=0; path=/${flags}`;
   return present;
 }
 
