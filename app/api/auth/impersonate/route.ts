@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 import { getClientIP } from '@/lib/admin/session';
 import { encryptSession } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 import { normalizeJmapServerUrl } from '@/lib/auth/verify-jmap-auth';
 import { setStalwartAuthContextInStore } from '@/lib/stalwart/auth-context';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
@@ -19,8 +19,8 @@ import {
   mintImpersonationCredential,
   revokeImpersonationCredential,
 } from '@/lib/impersonation/app-password';
-import { IMPERSONATION_GRANT_COOKIE, sealImpersonationGrant } from '@/lib/impersonation/grant-cookie';
-import { IMPERSONATION_MARKER_COOKIE, IMPERSONATION_MARKER_MAX_AGE_SECONDS } from '@/lib/impersonation/marker-cookie';
+import { IMPERSONATION_GRANT_COOKIE, impersonationMarkerOptions, sealImpersonationGrant } from '@/lib/impersonation/grant-cookie';
+import { IMPERSONATION_MARKER_COOKIE } from '@/lib/impersonation/marker-cookie';
 import { IMPERSONATION_RESTORE_COOKIE, parkOwnSession } from '@/lib/impersonation/restore';
 
 export const runtime = 'nodejs';
@@ -183,13 +183,9 @@ export async function GET(request: NextRequest) {
   });
   cookieStore.set(IMPERSONATION_GRANT_COOKIE, grantToken, impersonationCookieOptions());
   if (restoreHandle) cookieStore.set(IMPERSONATION_RESTORE_COOKIE, restoreHandle, impersonationCookieOptions());
-  else cookieStore.delete(IMPERSONATION_RESTORE_COOKIE);
+  else deleteCookie(cookieStore, IMPERSONATION_RESTORE_COOKIE);
   // Lets ImpersonationReconciler tell this handoff from any link to /?impersonated=1.
-  cookieStore.set(IMPERSONATION_MARKER_COOKIE, '1', {
-    ...getCookieOptions(),
-    httpOnly: false,
-    maxAge: IMPERSONATION_MARKER_MAX_AGE_SECONDS,
-  });
+  cookieStore.set(IMPERSONATION_MARKER_COOKIE, '1', impersonationMarkerOptions());
 
   // Structured audit log - operators rely on this for security review.
   logger.info('Impersonation session granted', {

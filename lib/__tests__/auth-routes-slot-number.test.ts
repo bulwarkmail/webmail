@@ -43,7 +43,7 @@ let jar = new Map<string, string>();
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
+    set: (name: string, value: string, options?: { maxAge?: number }) => { if (options?.maxAge === 0) jar.delete(name); else jar.set(name, value); },
     delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
   }),

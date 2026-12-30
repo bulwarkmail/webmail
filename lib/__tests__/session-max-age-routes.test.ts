@@ -20,7 +20,8 @@ const SECRET = 's'.repeat(64);
 vi.mock('@/lib/auth/session-secret', () => ({ getSessionSecret: () => SECRET, hasSessionSecret: () => true }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} } }));
 vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
-vi.mock('@/lib/oauth/cookie-config', () => ({
+vi.mock('@/lib/oauth/cookie-config', async (original) => ({
+  ...(await original<typeof import('@/lib/oauth/cookie-config')>()),
   getCookieOptions: () => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 2592000 }),
   getSignInCookieOptions: (remember: boolean) => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', ...(remember ? { maxAge: 2592000 } : {}) }),
 }));
@@ -29,7 +30,7 @@ const jar = new Map<string, string>();
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
+    set: (name: string, value: string, options?: { maxAge?: number }) => { if (options?.maxAge === 0) jar.delete(name); else jar.set(name, value); },
     delete: (arg: string | { name: string }) => { jar.delete(typeof arg === 'string' ? arg : arg.name); },
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
   }),

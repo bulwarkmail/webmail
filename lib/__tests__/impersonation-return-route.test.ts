@@ -28,7 +28,7 @@ const options = new Map<string, { maxAge?: number }>();
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string, opts?: { maxAge?: number }) => { jar.set(name, value); options.set(name, opts ?? {}); },
+    set: (name: string, value: string, opts?: { maxAge?: number }) => { if (opts?.maxAge === 0) jar.delete(name); else jar.set(name, value); options.set(name, opts ?? {}); },
     delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
   }),

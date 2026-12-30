@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { encryptSession, decryptSession, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
 import { SESSION_COOKIE_MAX_AGE, sessionCookieName } from '@/lib/auth/session-cookie';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { JmapAuthVerificationError, resolveJmapIdentity } from '@/lib/auth/verify-jmap-auth';
 import {
   clearStalwartAuthContextInStore,
@@ -103,7 +103,7 @@ async function checkSessionAge(
   const maxHours = await maxSessionHoursFor(credentials.username.split('%', 1)[0]);
   if (isPastMaxAge(signedInAt, maxHours)) {
     await revokeWopiTokens(cookieStore, slot, [{ username: credentials.username, signedInAt }]);
-    cookieStore.delete(sessionCookieName(slot));
+    deleteCookie(cookieStore, sessionCookieName(slot));
     clearStalwartAuthContextInStore(cookieStore, slot);
     return { maxHours };
   }
@@ -342,7 +342,7 @@ export async function GET(request: NextRequest) {
 
     const credentials = decryptSession(token);
     if (!credentials || holdsMasterPassword(credentials)) {
-      cookieStore.delete(cookieName);
+      deleteCookie(cookieStore, cookieName);
       clearStalwartAuthContextInStore(cookieStore, slot);
       return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     }
@@ -392,7 +392,7 @@ export async function PUT(request: NextRequest) {
 
     const credentials = decryptSession(token);
     if (!credentials || holdsMasterPassword(credentials)) {
-      cookieStore.delete(cookieName);
+      deleteCookie(cookieStore, cookieName);
       clearStalwartAuthContextInStore(cookieStore, slot);
       return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     }
@@ -428,7 +428,7 @@ export async function PUT(request: NextRequest) {
  */
 async function endAdminSessionOf(request: NextRequest, slots: number[]): Promise<void> {
   try {
-    if (await endAdminSessionOfSlots(slots)) {
+    if (await endAdminSessionOfSlots(request, slots)) {
       await auditLog('admin.logout', { reason: 'webmail_sign_out' }, getClientIP(request));
     }
   } catch (error) {
@@ -451,9 +451,10 @@ export async function DELETE(request: NextRequest) {
     await endAdminSessionOf(request, slots);
 
     if (all) {
-      // Delete all session cookies across every slot.
-      for (let i = 0; i < MAX_ACCOUNT_SLOTS; i++) {
-        cookieStore.delete(sessionCookieName(i));
+      // Only the slots the browser sent cookies for: a Set-Cookie header for
+      // each of all slots would be too large for some proxies.
+      for (const i of slots) {
+        if (cookieStore.get(sessionCookieName(i))) deleteCookie(cookieStore, sessionCookieName(i));
         clearStalwartAuthContextInStore(cookieStore, i);
       }
       await revokeImpersonationGrant(cookieStore);
@@ -463,7 +464,7 @@ export async function DELETE(request: NextRequest) {
       await clearPairReauthInStore(cookieStore);
     } else {
       const slot = getSlot(request);
-      cookieStore.delete(sessionCookieName(slot));
+      deleteCookie(cookieStore, sessionCookieName(slot));
       clearStalwartAuthContextInStore(cookieStore, slot);
       if (slot === 0) {
         await revokeImpersonationGrant(cookieStore);

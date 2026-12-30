@@ -11,7 +11,7 @@
 
 import type { NextRequest, NextResponse } from 'next/server';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 import { userKey, type VaultUser } from './vault';
 
 /** Chromium's upper limit. A dropped account can stay dropped for a long time. */
@@ -28,7 +28,7 @@ export function setWipeProof(response: NextResponse, user: VaultUser, filedAs: s
 }
 
 export function clearWipeProof(response: NextResponse, user: VaultUser): void {
-  response.cookies.set(cookieName(userKey(user)), '', { ...getCookieOptions(), maxAge: 0 });
+  deleteCookie(response.cookies, cookieName(userKey(user)));
 }
 
 /** The names this browser may remove the secrets of for `user`; none without a proof. */

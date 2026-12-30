@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { writeFile } from 'node:fs/promises';
+import { cookies } from 'next/headers';
 import { detectSetupState } from '@/lib/setup/state';
-import { wizardSessionRefusal, SETUP_COOKIE } from '@/lib/setup/session';
+import { buildSessionCookieAttributes, wizardSessionRefusal, SETUP_COOKIE } from '@/lib/setup/session';
+import { deleteCookie } from '@/lib/oauth/cookie-config';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { configManager } from '@/lib/admin/config-manager';
 import { setInitialAdminPassword } from '@/lib/admin/password';
@@ -101,9 +103,8 @@ export async function POST(request: NextRequest) {
       request.headers.get('x-forwarded-for') ?? 'unknown',
     );
 
-    const response = NextResponse.json({ ok: true, lockConfig });
-    response.cookies.delete(SETUP_COOKIE);
-    return response;
+    deleteCookie(await cookies(), SETUP_COOKIE, buildSessionCookieAttributes(request));
+    return NextResponse.json({ ok: true, lockConfig });
   } catch (error) {
     const refused = configWriteErrorResponse(error);
     if (refused) return refused;

@@ -4,7 +4,7 @@ import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { readSignInStamp, refreshTokenHash, writeSignInStamp, type SignInStamp } from '@/lib/auth/session-age';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { idTokenCookieName, storeIdToken } from '@/lib/oauth/end-session';
 import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
 import {
@@ -69,7 +69,7 @@ export function cacheAccessToken(
   const value = encodeCachedAccessToken(accessToken, expiresIn);
   if (!value || !fitsSetCookieBudget([...otherCookieValues, value])) {
     // Drop any stale entry rather than leaving a mismatch.
-    if (cookieStore.get(name)) cookieStore.delete(name);
+    if (cookieStore.get(name)) deleteCookie(cookieStore, name);
     return null;
   }
   // The value carries its own expiry, so a session cookie needs no maxAge.
@@ -294,7 +294,7 @@ export function storeRenewedTokens(
     // Written again with the token's lifetime, so neither runs out before it.
     const serverCookie = refreshTokenServerCookieName(slot);
     if (server.serverId) cookieStore.set(serverCookie, server.serverId, options);
-    else if (cookieStore.get(serverCookie)) cookieStore.delete(serverCookie);
+    else if (cookieStore.get(serverCookie)) deleteCookie(cookieStore, serverCookie);
     if (server.upstream) writeCustomUpstream(cookieStore, slot, server.upstream, remember);
   }
 

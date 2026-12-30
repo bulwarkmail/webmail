@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { decryptPayload } from '@/lib/auth/crypto';
 import { exchangeCodeForTokens, getRequiredConfig, getTokenEndpoint, hasClientSecret } from '@/lib/oauth/token-exchange';
+import { deleteCookie } from '@/lib/oauth/cookie-config';
 import { callbackIssuerAccepted } from '@/lib/oauth/discovery';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { pairingOwner, setPairReauthInStore } from '@/lib/auth/pair-reauth';
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     const pending = decryptPayload(pendingCookie, 'sso-pending');
-    cookieStore.delete(SSO_PENDING_COOKIE);
+    deleteCookie(cookieStore, SSO_PENDING_COOKIE);
     if (!pending) {
       return NextResponse.json({ error: 'Invalid re-auth session' }, { status: 400 });
     }
@@ -163,7 +164,7 @@ export async function POST(request: NextRequest) {
     logger.info('Pair step-up succeeded', { flow: 'oauth', method: 'sso' });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    cookieStore.delete(SSO_PENDING_COOKIE);
+    deleteCookie(cookieStore, SSO_PENDING_COOKIE);
     // The grant can't be kept without the shared store; the user tries again.
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
     logger.error('Reauth complete error', { error: loggableError(error) });

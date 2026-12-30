@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { decryptPayload, decryptSession, encryptPayload, sessionAuthHeader } from '@/lib/auth/crypto';
 import { isPastMaxAge, limitsEnforcedSince, maxSessionHoursFor, readSignInStamp } from '@/lib/auth/session-age';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { revokeWopiTokens, type WopiSignIn } from '@/lib/wopi/revocation';
 
@@ -185,5 +185,6 @@ export async function setStalwartAuthContext(slot: number, context: StalwartAuth
 }
 
 export function clearStalwartAuthContextInStore(cookieStore: CookieStore, slot: number): void {
-  cookieStore.delete(stalwartAuthContextCookieName(slot));
+  const name = stalwartAuthContextCookieName(slot);
+  if (cookieStore.get(name)) deleteCookie(cookieStore, name);
 }

@@ -1,6 +1,6 @@
 import type { cookies } from 'next/headers';
 import { writeSignInStamp } from '@/lib/auth/session-age';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { storeIdToken } from '@/lib/oauth/end-session';
 import { refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 
@@ -30,7 +30,7 @@ export function writeProviderSignInCookies(
   if (serverId) {
     cookieStore.set(serverCookieName, serverId, getCookieOptions());
   } else {
-    cookieStore.delete(serverCookieName);
+    deleteCookie(cookieStore, serverCookieName);
   }
   storeIdToken(cookieStore, slot, idToken, basePath, [refreshToken, serverId], remember);
 }

@@ -19,7 +19,8 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock('@/lib/oauth/cookie-config', () => ({
+vi.mock('@/lib/oauth/cookie-config', async (original) => ({
+  ...(await original<typeof import('@/lib/oauth/cookie-config')>()),
   getCookieOptions: () => ({ path: '/', maxAge: 2592000 }),
   getSignInCookieOptions: (remember: boolean) => ({ path: '/', ...(remember ? { maxAge: 2592000 } : {}) }),
 }));
@@ -57,11 +58,9 @@ class FakeCookies {
     const value = this.store.get(name);
     return value === undefined ? undefined : { name, value };
   }
-  set(name: string, value: string) {
-    this.store.set(name, value);
-  }
-  delete(arg: string | { name: string }) {
-    this.store.delete(typeof arg === 'string' ? arg : arg.name);
+  set(name: string, value: string, options?: { maxAge?: number }) {
+    if (options?.maxAge === 0) this.store.delete(name);
+    else this.store.set(name, value);
   }
 }
 

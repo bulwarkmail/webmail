@@ -1,6 +1,6 @@
 import type { cookies } from 'next/headers';
 import { encryptPayload, decryptPayload } from '@/lib/auth/crypto';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 import { discardGrant } from '@/lib/auth/pairing-store';
 import { logger } from '@/lib/logger';
 
@@ -76,5 +76,5 @@ export async function clearPairReauthInStore(cookieStore: CookieStore, slot?: nu
   const proof = readPairReauthFromStore(cookieStore);
   if (slot !== undefined && proof && !proof.owner.startsWith(`${slot}:`)) return;
   if (proof) await discard(proof.grantId);
-  cookieStore.delete(PAIR_REAUTH_COOKIE);
+  deleteCookie(cookieStore, PAIR_REAUTH_COOKIE);
 }

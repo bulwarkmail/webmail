@@ -3,6 +3,7 @@ import type { cookies } from 'next/headers';
 import { decryptPayload, decryptSession, encryptPayload } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
+import { deleteCookie } from '@/lib/oauth/cookie-config';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { getStore } from '@/lib/shared-store';
 import { IMPERSONATION_SESSION_TTL_SEC } from './app-password';
@@ -207,7 +208,7 @@ export async function takeRestore(cookieStore: CookieStore, now = Date.now()): P
 /** Forget this browser's restore handle and what it points to (sign-out). Best effort. */
 export async function discardRestore(cookieStore: CookieStore): Promise<void> {
   const handle = handleFrom(cookieStore);
-  cookieStore.delete(IMPERSONATION_RESTORE_COOKIE);
+  deleteCookie(cookieStore, IMPERSONATION_RESTORE_COOKIE);
   if (!handle) return;
   await getStore().kv.del(storeKey(handle)).catch(() => {});
 }

@@ -47,6 +47,18 @@ export default [
     },
   },
   {
+    files: ["app/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "proxy.ts"],
+    ignores: ["**/__tests__/**", "**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": ["error",
+        ...["[callee.object.name=/cookie|jar/i]", "[callee.object.property.name='cookies']", "[callee.object.type='AwaitExpression']"].map((on) => ({
+          selector: `CallExpression[callee.property.name='delete']${on}`,
+          message: "Delete a cookie with deleteCookie (lib/oauth/cookie-config.ts), with the options it is set with.",
+        })),
+      ],
+    },
+  },
+  {
     // Node-only build tooling (Bulwark Lite pipeline).
     files: ["scripts/**/*.mjs"],
     languageOptions: {

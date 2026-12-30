@@ -5,6 +5,7 @@ import { createCipheriv, createDecipheriv, randomBytes, createHash } from 'node:
 import { getSessionSecret } from '@/lib/auth/session-secret';
 import { isSameOriginRequest } from '@/lib/security/same-origin';
 import { logger } from '@/lib/logger';
+import { deleteCookie } from '@/lib/oauth/cookie-config';
 import { isStoreUnavailable } from './admin-store';
 import { ADMIN_SESSION_COOKIE, DEFAULT_ADMIN_SESSION_TTL } from './types';
 import type { AdminSessionPayload } from './types';
@@ -168,7 +169,7 @@ export async function requireAdminAuth(request: Request): Promise<{ payload: Adm
     throw error;
   }
   if (!payload) {
-    cookieStore.delete(ADMIN_SESSION_COOKIE);
+    deleteCookie(cookieStore, ADMIN_SESSION_COOKIE, adminSessionCookieOptions(request));
     return { error: NextResponse.json({ error: 'Session expired' }, { status: 401 }) };
   }
 
@@ -176,7 +177,7 @@ export async function requireAdminAuth(request: Request): Promise<{ payload: Adm
 }
 
 /**
- * Set the admin session cookie.
+ * The admin session cookie's options.
  *
  * `Secure` follows the request the way the setup wizard's cookie does: the
  * browser drops Secure cookies on plain HTTP, so setting it unconditionally in
@@ -186,16 +187,20 @@ export async function requireAdminAuth(request: Request): Promise<{ payload: Adm
  * both, as it does for the mailbox cookies: a TLS proxy that does not send
  * X-Forwarded-Proto would otherwise make the request look like plain HTTP.
  */
+function adminSessionCookieOptions(request?: Request) {
+  return {
+    httpOnly: true,
+    secure: secureCookieFlag(request),
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: getSessionTTL(),
+  };
+}
+
 export async function setAdminSessionCookie(request?: Request, options: { slot?: number } = {}): Promise<void> {
   const token = createAdminSession(await getAdminSessionGeneration(), options.slot);
   const cookieStore = await cookies();
-  cookieStore.set(ADMIN_SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: secureCookieFlag(request),
-    sameSite: 'lax',
-    path: '/',
-    maxAge: getSessionTTL(),
-  });
+  cookieStore.set(ADMIN_SESSION_COOKIE, token, adminSessionCookieOptions(request));
 }
 
 /**
@@ -262,8 +267,8 @@ export async function setAdminDeviceCookie(request?: Request): Promise<void> {
  * signed in was signed out; false when there was none, or only one that had
  * expired or was signed out before (nothing for the audit log).
  */
-export async function clearAdminSessionCookie(): Promise<boolean> {
-  return endAdminSession(() => true);
+export async function clearAdminSessionCookie(request: Request): Promise<boolean> {
+  return endAdminSession(request, () => true);
 }
 
 /**
@@ -273,16 +278,17 @@ export async function clearAdminSessionCookie(): Promise<boolean> {
  * by a login in another slot, is left alone. Resolves like
  * clearAdminSessionCookie.
  */
-export async function endAdminSessionOfSlots(slots: readonly number[]): Promise<boolean> {
-  return endAdminSession((payload) => payload.slot !== undefined && slots.includes(payload.slot));
+export async function endAdminSessionOfSlots(request: Request, slots: readonly number[]): Promise<boolean> {
+  return endAdminSession(request, (payload) => payload.slot !== undefined && slots.includes(payload.slot));
 }
 
-async function endAdminSession(applies: (payload: AdminSessionPayload) => boolean): Promise<boolean> {
+async function endAdminSession(request: Request, applies: (payload: AdminSessionPayload) => boolean): Promise<boolean> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value ?? '';
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  if (!token) return false;
   const payload = verifyAdminSession(token);
   if (payload && !applies(payload)) return false;
-  cookieStore.delete(ADMIN_SESSION_COOKIE);
+  deleteCookie(cookieStore, ADMIN_SESSION_COOKIE, adminSessionCookieOptions(request));
   if (!payload) return false;
   try {
     if (!(await verifyCurrentAdminSession(token))) return false;

@@ -425,7 +425,7 @@ export async function DELETE(request: NextRequest) {
     const ip = getClientIP(request);
     let signedOut: boolean;
     try {
-      signedOut = await clearAdminSessionCookie();
+      signedOut = await clearAdminSessionCookie(request);
     } catch (error) {
       if (!isStoreUnavailable(error)) throw error;
       // The cookie is gone from this browser, but the sign-out couldn't be

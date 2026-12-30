@@ -30,7 +30,7 @@ import { ensureStateDir, getStateDir, getStatePath } from '@/lib/admin/paths';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, type CollectionOptions } from '@/lib/shared-store';
 
@@ -276,7 +276,7 @@ export function writeSignInStamp(
 
 export function clearSignInStamp(cookieStore: CookieStore, slot: number): void {
   const name = signInStampCookieName(slot);
-  if (cookieStore.get(name)) cookieStore.delete(name);
+  if (cookieStore.get(name)) deleteCookie(cookieStore, name);
 }
 
 /**
