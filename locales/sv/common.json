@@ -1653,7 +1653,7 @@
     "error_sending": "Det gick inte att skicka e-postmeddelandet",
     "error_deleting": "Det gick inte att ta bort e-postmeddelandet",
     "some_not_deleted": "{count, plural, one {# meddelande kunde inte tas bort} other {# meddelanden kunde inte tas bort}}",
-    "deleted_mixed": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {trash, plural, other {# flyttade till papperskorgen}}",
+    "deleted_mixed": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {trash, plural, one {# flyttat till papperskorgen} other {# flyttade till papperskorgen}}",
     "server_said": "Servern svarade: {reason}",
     "delete_refused": "Servern vägrade ta bort dem utan att ange skäl.",
     "delete_trash_missing": "Ett av kontona saknar papperskorg.",
@@ -1713,9 +1713,9 @@
     "tag_removed": "Etiketten togs bort",
     "tag_removed_count": "{count, plural, one {Etiketten togs bort från # e-postmeddelande} other {Etiketten togs bort från # e-postmeddelanden}}",
     "new_mail_count": "{count, plural, one {# nytt meddelande} other {# nya meddelanden}}",
-    "deleted_mixed_forever_leave": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {leave, plural, other {# borttagna från {folder}}}",
-    "deleted_mixed_trash_leave": "{trash, plural, one {# meddelande flyttat till papperskorgen} other {# meddelanden flyttade till papperskorgen}}, {leave, plural, other {# borttagna från {folder}}}",
-    "deleted_mixed_all": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {trash, plural, other {# till papperskorgen}}, {leave, plural, other {# borttagna från {folder}}}"
+    "deleted_mixed_forever_leave": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {leave, plural, one {# borttaget från {folder}} other {# borttagna från {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# meddelande flyttat till papperskorgen} other {# meddelanden flyttade till papperskorgen}}, {leave, plural, one {# borttaget från {folder}} other {# borttagna från {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {trash, plural, one {# till papperskorgen} other {# till papperskorgen}}, {leave, plural, one {# borttaget från {folder}} other {# borttagna från {folder}}}"
   },
   "org_notice": {
     "label": "Meddelande",
@@ -4517,13 +4517,13 @@
     "trash_tree_rules": "Flytta ”{name}” ({contents}) till papperskorgen och stänga av {ruleCount, plural, =1 {filterregeln} other {filterreglerna}} {rules}?",
     "disable_rules": "{ruleCount, plural, =1 {Filterregeln} other {Filterreglerna}} {rules} stängs av.",
     "readonly_rules": "{ruleCount, plural, =1 {Filterregeln} other {Filterreglerna}} {rules} {ruleCount, plural, =1 {förblir aktiv} other {förblir aktiva}}.",
-    "filters_unavailable": "Det går inte att kontrollera filtren här.",
+    "filters_unavailable": "Det går inte att kontrollera alla filter här.",
     "empty_tree": "Ta bort {folders} och {messages} permanent från papperskorgen?",
     "quoted": "”{name}”",
     "folder_count": "{count, plural, one {# mapp} other {# mappar}}",
     "tree_changed": "Mappens innehåll har ändrats. Kontrollera det och försök igen.",
     "move_unknown": "Det gick inte att bekräfta flytten. Kontrollera papperskorgen.",
-    "delete_incomplete": "Borttagningen slutfördes inte. Kontrollera vilka mappar som finns kvar.",
+    "delete_incomplete": "Vissa mappar kan redan ha tagits bort. Kontrollera vilka som finns kvar.",
     "filters_off": "Vissa filter kan fortfarande vara avstängda. Kontrollera filtren.",
     "folder_restored": "Mappen har återställts. Kontrollera vilka filterregler som fortfarande är avstängda.",
     "hide_folder": "Dölj i sidopanelen",
@@ -5493,11 +5493,11 @@
     "delete_dialog": {
       "event_title": "Ta bort händelse?",
       "event_message": "”{title}” tas bort. Det går inte att ångra.",
-      "event_message_attendees": "”{title}” tas bort och alla som bjudits in härifrån får en inställelse.",
+      "event_message_attendees": "”{title}” tas bort och alla som bjudits in härifrån får ett meddelande om att mötet är inställt.",
       "task_message": "”{title}” tas bort. Det går inte att ångra.",
       "subscription_title": "Avsluta prenumeration på kalender?",
       "confirm": "Ta bort",
-      "others_cancellation": "Alla som bjudits in härifrån får en inställelse."
+      "others_cancellation": "Alla som bjudits in härifrån får ett meddelande om att mötet är inställt."
     },
     "attachments": {
       "title": "Bilagor",
@@ -5643,11 +5643,11 @@
       "not_yet": "De andra känner inte till ändringen än. De får besked så snart den kan skickas.",
       "not_yet_organizer": "Organisatören känner inte till ändringen än. Hen får besked så snart den kan skickas.",
       "uncertain_wait": "Vänta 15 minuter innan du skickar det igen.",
-      "notInvited": "{names} fick ingen inbjudan härifrån och därför inte heller någon inställelse.",
+      "notInvited": "{names} fick ingen inbjudan härifrån och därför heller inget meddelande om att mötet är inställt.",
       "noAddress": "Det finns ingen giltig e-postadress till {names}.",
       "over": "Mötet är över, så ingen har meddelats.",
-      "tooMany": "Inbjudningar går till högst {limit} personer i timmen. Försök igen senare.",
-      "tooManyGuests": "Inbjudningar går till högst {limit} personer i timmen, och det här mötet har fler.",
+      "tooMany": "Inbjudningar går till högst {limit, plural, =1 {# person} other {# personer}} i timmen. Försök igen senare.",
+      "tooManyGuests": "Inbjudningar går till högst {limit, plural, =1 {# person} other {# personer}} i timmen, och det här mötet har fler.",
       "notYours": "Inte bland dina avsändaradresser: {names}.",
       "organizerChanged": "Anordnaren av en händelse kan inte ändras.",
       "told": "{names} har redan fått meddelandet.",
@@ -8424,7 +8424,7 @@
       "offline": "Inte tillgänglig offline.",
       "load_failed": "Det gick inte att läsa in kontakter.",
       "loading": "Läser in kontakter…",
-      "change_aria": "Byt bild",
+      "change_aria": "Ändra bild",
       "remove_aria": "Ta bort bild"
     },
     "addresses": {
