@@ -17,12 +17,13 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { QUOTE_TOGGLE_ATTR } from "@/lib/quote-collapse";
 import { cn } from "@/lib/cn";
 import type { AttachmentInfo } from "@/lib/plugin-types";
+import type { Attachment as PostalMimeAttachment } from "postal-mime";
 
 // ─── attachment-menu ─────────────────────────────────────────
 
 export interface AttachmentMenuTarget {
-  /** Parts without a blob (decrypted, unpacked from TNEF) get no menu: a plugin couldn't fetch them. */
   blobId?: string;
+  decryptedAttachment?: PostalMimeAttachment;
   name?: string | null;
   type: string;
   size: number;
@@ -56,9 +57,10 @@ export function AttachmentPluginMenu({
     name: attachment.name || "",
     type: attachment.type,
     size: attachment.size,
-  }), [emailId, accountId, attachment.blobId, attachment.name, attachment.type, attachment.size]);
+    decryptedAttachment: attachment.decryptedAttachment,
+  }), [emailId, accountId, attachment.blobId, attachment.name, attachment.type, attachment.size, attachment.decryptedAttachment]);
 
-  if (actions.length === 0 || !emailId || !attachment.blobId) return null;
+  if (actions.length === 0 || !emailId || (!attachment.blobId && !attachment.decryptedAttachment)) return null;
   return (
     <>
       <button
