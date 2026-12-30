@@ -24,7 +24,7 @@ export interface PluginAction {
   order?: number;
   /** Show only for these folder roles (message surfaces), e.g. ["inbox"]. */
   mailboxRoles?: string[];
-  /** Also show for attachments without a blob ID. (if plugin know how to deal with it) */
+  /** Also show for attachments without a blob ID (decrypted, unpacked from TNEF), which a plugin can't fetch. */
   acceptNoBlobId?: boolean;
   /** Show only for attachments or files of these MIME types (prefix match, "image/"). */
   mimeTypes?: string[];
@@ -612,8 +612,9 @@ export function badgeText(count: number): string {
 export interface ActionFilter {
   mailboxRole?: string | null;
   mimeType?: string | null;
+  /** Whether the attachment has a blob ID; undefined where the surface is not about an attachment. */
+  hasBlobId?: boolean;
   /** The account kind of the message (or of the open folder, for the selection toolbar). */
-  hasBlobId?: boolean | null;
   accountKind?: MailAccountKind | null;
   /** The message's keywords. */
   keywords?: readonly string[] | null;
@@ -662,7 +663,7 @@ export function actionApplies(action: PluginAction, ctx: ActionFilter): boolean 
     const type = (ctx.mimeType ?? '').toLowerCase();
     if (!action.mimeTypes.some((m) => (m.endsWith('/') || m.endsWith('/*') ? type.startsWith(m.replace(/\*$/, '')) : type === m))) return false;
   }
-  if(ctx.hasBlobId !== undefined && ctx.hasBlobId === false && action.acceptNoBlobId !== true) return false;
+  if (ctx.hasBlobId === false && !action.acceptNoBlobId) return false;
   return true;
 }
 
