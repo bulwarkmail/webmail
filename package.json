@@ -58,7 +58,7 @@
     "@opentelemetry/resources": "3.2.0",
     "@opentelemetry/sdk-trace": "3.2.0",
     "@prometheus-io/client": "0.16.1",
-    "@tabler/icons-react": "^3.52.0",
+    "@tabler/icons-react": "^3.62.0",
     "@tanstack/react-virtual": "^3.14.26",
     "@tiptap/extension-color": "^3.35.3",
     "@tiptap/extension-heading": "^3.35.3",
