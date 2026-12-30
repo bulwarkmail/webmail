@@ -23,7 +23,7 @@ import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { emptyFolderMovesToTrash } from "@/stores/email/deletes";
-import { loginClient } from "@/stores/email/routing";
+import { loginClient, resolveActionClient } from "@/stores/email/routing";
 import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
@@ -86,13 +86,28 @@ export function useFolderActions({
     if (target) void openFolder(target).catch(() => {}); // the list says what went wrong
   };
 
+  const refreshLoginMailboxes = async (viewing: string | null, folderClient: IJMAPClient) => {
+    if (viewing && viewing !== useAuthStore.getState().activeAccountId) {
+      await emailStore.getState().fetchAccountMailboxes(folderClient, viewing);
+    } else if (client) {
+      await fetchMailboxes(client);
+    }
+  };
+
   const handleMarkFolderRead = async (mailboxId: string) => {
     if (!client) return;
+    const epoch = currentStoreEpoch();
+    const viewing = emailStore.getState().viewingAccountId;
     try {
+      const folderClient = viewing ? resolveActionClient(emailStore.getState, client) : client;
       const count = await markMailboxAsRead(client, mailboxId);
       if (count === null) return; // a plugin stopped it and said why
-      await fetchMailboxes(client);
-      if (selectedMailbox === mailboxId) await fetchEmails(client, mailboxId);
+      if (currentStoreEpoch() === epoch) {
+        await refreshLoginMailboxes(viewing, folderClient);
+        if (selectedMailbox === mailboxId && emailStore.getState().viewingAccountId === viewing) {
+          await fetchEmails(client, mailboxId);
+        }
+      }
       if (count > 0) {
         toast.success(t('mailbox_context_menu.toast_marked_read_count', { count }));
       } else {
@@ -148,7 +163,10 @@ export function useFolderActions({
   // `at`: the place of the folder list it was started from; else the line above the list asks.
   const handleMarkAllFoldersRead = async (at?: string) => {
     if (!client) return;
+    const epoch = currentStoreEpoch();
+    const viewing = emailStore.getState().viewingAccountId;
     if (!isFullCatalogReady()) await waitForFullCatalog();
+    if (currentStoreEpoch() !== epoch || emailStore.getState().viewingAccountId !== viewing) return;
 
     const confirmed = await ask.confirm({
       at: at ?? listPlace(emailStore.getState().selectedMailbox),
@@ -158,13 +176,18 @@ export function useFolderActions({
       confirmText: t('context_menu.mark_read'),
       variant: "default",
     });
-    if (!confirmed) return;
+    if (!confirmed || currentStoreEpoch() !== epoch || emailStore.getState().viewingAccountId !== viewing) return;
 
     try {
+      const folderClient = viewing ? resolveActionClient(emailStore.getState, client) : client;
       const total = await emailStore.getState().markAllMailboxesAsRead(client);
       if (total === null) return; // a plugin stopped it and said why
-      await fetchMailboxes(client);
-      if (selectedMailbox) await fetchEmails(client, selectedMailbox);
+      if (currentStoreEpoch() === epoch) {
+        await refreshLoginMailboxes(viewing, folderClient);
+        if (selectedMailbox && emailStore.getState().viewingAccountId === viewing) {
+          await fetchEmails(client, selectedMailbox);
+        }
+      }
       if (total > 0) {
         toast.success(t('mailbox_context_menu.toast_marked_read_count', { count: total }));
       } else {

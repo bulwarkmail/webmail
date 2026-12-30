@@ -1862,7 +1862,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       toActiveLogin(mailboxId);
       return handleMarkFolderTreeRead(mailboxId);
     },
-    onMarkAllFoldersRead: handleMarkAllFoldersRead,
+    onMarkAllFoldersRead: (at?: string) => {
+      toActiveLogin();
+      return handleMarkAllFoldersRead(at);
+    },
     onEmptyFolder: (mailboxId: string) => handleEmptyFolder(mailboxId, true),
     onEmptyUnifiedMailbox: handleEmptyUnifiedMailbox,
     onCreateSubfolder: handleCreateSubfolder,
