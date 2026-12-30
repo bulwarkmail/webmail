@@ -33,6 +33,7 @@ import type { UploadConflictQuestion } from "@/components/files/upload-conflict-
 import { useFilesNaming } from "@/components/files/use-files-naming";
 import { FolderPickerDialog } from "@/components/files/folder-picker-dialog";
 import { fileNameProblem } from "@/lib/file-name-rules";
+import { foldCase } from "@/lib/lower-case-same-length";
 import { EmptyFolder, NoSearchResults } from "@/components/files/file-empty-state";
 import { PluginFileSearchResults, usePluginFileSearchResults } from "@/components/files/plugin-file-search-results";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -435,8 +436,8 @@ export function FileBrowser({
       : resources;
     if (!settings.showHiddenFiles) list = list.filter((r) => !r.name.startsWith("."));
     if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter((r) => r.name.toLowerCase().includes(q));
+      const q = foldCase(searchQuery);
+      list = list.filter((r) => foldCase(r.name).includes(q));
     }
     return [...list].sort((a, b) => {
       // Folders always first
@@ -463,16 +464,16 @@ export function FileBrowser({
   // the user's own (#1181).
   const sharedAtRoot = useMemo(() => {
     if (currentPath !== "/" || accountPickerMode) return [];
-    const q = searchQuery.toLowerCase();
-    return sharedRoots.filter((r) => r.isDirectory && (!q || r.name.toLowerCase().includes(q)));
+    const q = foldCase(searchQuery);
+    return sharedRoots.filter((r) => r.isDirectory && (!q || foldCase(r.name).includes(q)));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery]);
   // Files shared on their own are listed on one page per owner.
   const sharedPagesAtRoot = useMemo(() => {
     if (currentPath !== "/" || accountPickerMode) return [];
-    const q = searchQuery.toLowerCase();
+    const q = foldCase(searchQuery);
     return sharedFilePages(sharedRoots)
       .map((page) => ({ ...page, name: t("shared_files_from", { name: page.ownerName }) }))
-      .filter((page) => !q || page.name.toLowerCase().includes(q));
+      .filter((page) => !q || foldCase(page.name).includes(q));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery, t]);
 
   // What plugins find for the search bar's text in the open folder
