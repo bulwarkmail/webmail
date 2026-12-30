@@ -145,8 +145,9 @@ export function useEffectiveAttachments({
   const attachmentImagePreviewsEnabled = useSettingsStore((state) => state.attachmentImagePreviewsEnabled);
 
   const effectiveAttachments = useMemo<EffectiveAttachment[]>(() => {
-    if (pluginOpened || pluginRenderedAttachments.length > 0) {
-      return decryptedAttachmentParts(pluginRenderedAttachments, pluginRenderedHtml, hideInlineImageAttachments && !plainView);
+    const decryptedParts = decryptedAttachmentParts(pluginRenderedAttachments, pluginRenderedHtml, hideInlineImageAttachments && !plainView);
+    if (pluginOpened) {
+      return decryptedParts;
     }
 
     const hasCalInvitation = calendarInvitationParsingEnabled && !!email && !!findCalendarAttachment(email);
@@ -182,7 +183,7 @@ export function useEffectiveAttachments({
         ...(attachment.placed ? { placed: true } : {}),
       }));
 
-    return [...jmapAttachments, ...decodedAttachmentParts(tnefAttachments, embeddedEmailAttachments)];
+    return [...jmapAttachments, ...decodedAttachmentParts(tnefAttachments, embeddedEmailAttachments), ...decryptedParts];
     // The memo derives only from `email.attachments` (findCalendarAttachment
     // scans that array) and the body parts the cid scan reads; depending on
     // the whole `email` object would rebuild the attachment list — and its
