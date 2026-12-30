@@ -52,6 +52,7 @@ function fakeServer(rows: Email[]) {
     getAccountId: () => 'acct',
     getThreads: vi.fn(async () => []),
   } as unknown as IJMAPClient & { getEmails: typeof getEmails };
+  useAuthStore.setState({ client });
   return { client, setSeen };
 }
 

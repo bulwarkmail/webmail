@@ -1260,14 +1260,16 @@ function applyUnreadSection(get: StoreGet, set: StoreSet, mailboxId: string, loa
  * first page while more waited on the server. The same for a keyword a
  * plugin's list filter tests: a message marked done leaves an "Open" list.
  */
-function refillAfterKeywordChange(get: StoreGet, client: IJMAPClient, changed: Iterable<string>): void {
+function refillAfterKeywordChange(get: StoreGet, changed: Iterable<string>): void {
   const s = get();
   if (s.isUnifiedView || s.isScheduledView || s.selectedKeyword || s.searchQuery || !isFilterEmpty(s.searchFilters)) return;
   const sortKeywords = orderKeywords(s.listOrder);
   const mailbox = listFilters().length > 0 ? resolveActionMailboxes().find((mb) => mb.id === s.selectedMailbox) : undefined;
   const filtered = mailbox ? activeListFilterKeywords(pluginFilterFolder(mailbox)) : null;
   if (![...changed].some((keyword) => sortKeywords.includes(keyword) || !!filtered?.has(keyword.toLowerCase()))) return;
-  void s.refreshCurrentMailbox(client);
+  // Through the login on screen, whichever login the change was in.
+  const { client } = useAuthStore.getState();
+  if (client) void s.refreshCurrentMailbox(client);
 }
 
 async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, get: StoreGet, set: StoreSet): Promise<boolean> {
@@ -5850,7 +5852,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         };
       });
       void emailHooks.onEmailReadStateChange.emit({ emailIds: [emailId], read });
-      refillAfterKeywordChange(get, client, ['$seen']);
+      refillAfterKeywordChange(get, ['$seen']);
     } catch (error) {
       // Remove from processing set on error
       set((state) => {
@@ -6520,13 +6522,12 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     return true;
   },
 
-  restoreEmails: async (client, batches): Promise<void> => {
+  restoreEmails: async (_client, batches): Promise<void> => {
     for (const batch of batches) {
       if (batch.points.length > 0) await batch.client.restoreEmails(batch.points, batch.accountId);
     }
     // Back in the list the user is looking at, and the folder counts with it.
-    await get().refreshCurrentMailbox(client);
-    void get().fetchMailboxes(client);
+    await refreshOnScreen(batches.map((batch) => batch.client));
   },
 
   undoMove: async (client, batches, receipts): Promise<void> => {
@@ -6580,8 +6581,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         await sourceClient.restoreEmails(points, receipt.sourceJmapAccountId === sourceClient.getAccountId() ? undefined : receipt.sourceJmapAccountId);
       }
     }
-    await get().refreshCurrentMailbox(client);
-    void get().fetchMailboxes(client);
+    await refreshOnScreen([
+      ...batches.map((batch) => batch.client),
+      ...receipts.flatMap(({ sourceLogin, destLogin }) => [sourceLogin, destLogin]).map((login) => auth.getClientForAccount(login)),
+    ]);
     if (unknown > 0) throw new Error(`${unknown} message(s) could not be put back`);
   },
 
@@ -6958,7 +6961,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         };
       });
       void emailHooks.onEmailStarToggle.emit(hookPayload);
-      refillAfterKeywordChange(get, client, ['$flagged']);
+      refillAfterKeywordChange(get, ['$flagged']);
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : "Failed to update star"
@@ -7023,7 +7026,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       }
       if (row) {
         get().setEmailKeywordsLocal(emailId, { ...row.keywords, [keyword]: true, $seen: true }, rowKey, rowSource);
-        if (!row.keywords?.$seen) refillAfterKeywordChange(get, client, ['$seen']);
+        if (!row.keywords?.$seen) refillAfterKeywordChange(get, ['$seen']);
       }
     } catch (error) {
       console.warn('Replied message not updated in the list:', error);
@@ -7094,7 +7097,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     }
     get().setEmailKeywordsLocal(emailId, next, emailKey, source);
     void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], ...keywordChangeLists(changes) });
-    refillAfterKeywordChange(get, client, keys.filter(k => !!previous[k] !== !!changes[k]));
+    refillAfterKeywordChange(get, keys.filter(k => !!previous[k] !== !!changes[k]));
     return true;
   },
 
@@ -7313,7 +7316,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         error: failure ? (failure instanceof Error ? failure.message : "Failed to update emails") : null,
       });
       if (changedIds.size > 0) void emailHooks.onEmailReadStateChange.emit({ emailIds: [...changedIds], read });
-      refillAfterKeywordChange(get, client, ['$seen']);
+      refillAfterKeywordChange(get, ['$seen']);
     } catch (error) {
       if (currentStoreEpoch() !== epoch) return false;
       set({
@@ -7388,7 +7391,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     if (written.size > 0) {
       void emailHooks.onEmailKeywordChange.emit({ emailIds: [...new Set(writtenEmails.map(e => e.id))], ...tagChange });
       void get().fetchTagCounts(client);
-      refillAfterKeywordChange(get, client, changedKeys);
+      refillAfterKeywordChange(get, changedKeys);
     }
 
     const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
@@ -7443,7 +7446,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         retainedInViewIds: retained,
       };
     });
-    if (written.size > 0) refillAfterKeywordChange(get, client, ['$flagged']);
+    if (written.size > 0) refillAfterKeywordChange(get, ['$flagged']);
 
     const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
     if (failed) throw failed.reason;
@@ -9020,7 +9023,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       };
     });
     void emailHooks.onEmailReadStateChange.emit({ emailIds: [...unreadIds], read: true });
-    refillAfterKeywordChange(get, client, ['$seen']);
+    refillAfterKeywordChange(get, ['$seen']);
   },
 
   collapseAllThreads: () => {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '../auth-store';
 import { useEmailStore } from '../email-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -121,6 +122,7 @@ describe('email-store archive thread behavior', () => {
       restoreEmails: vi.fn().mockResolvedValue(undefined),
     } as unknown as IJMAPClient;
     const onMoved = vi.fn();
+    useAuthStore.setState({ client });
     useEmailStore.setState({ refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined), fetchMailboxes: vi.fn().mockResolvedValue(undefined) });
 
     await useEmailStore.getState().moveThreadToMailbox(client, 'email-1', 'archive-local', undefined, onMoved);
