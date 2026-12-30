@@ -84,10 +84,13 @@ async function takeUp(set: AuthSet, get: AuthGet, accountId: string): Promise<bo
   const { cookieSlot, authMode = account.authMode, rememberMe = account.rememberMe, providerSession, signedInAt } = signIn;
   const client = clients.get(accountId);
   const entry = { ...account, cookieSlot, authMode, rememberMe, providerSession, signedInAt };
-  // At another server there is nothing to take up here, and the entry stays
-  // with this client's until the page starts again or a new client is made.
-  if (client && account.authMode === 'basic' && authMode === 'basic' && !signedInAtOtherServer(accountId, client.getServerUrl())) {
-    const read = await readSlotCredential(entry);
+  // At another server or under a new username there is nothing to take up on
+  // this client, and the entry stays with this client's signInId until the page
+  // starts again or a new client is made.
+  if (client && account.authMode === 'basic' && authMode === 'basic'
+    && !signedInAtOtherServer(accountId, client.getServerUrl())
+    && (!signIn.username || signIn.username === client.getUsername())) {
+    const read = await readSlotCredential(entry, { adopt: false });
     if (!read.credential) {
       if (read.answer.status === 401) return false;
       throw new Error(`The new sign-in could not be read: ${read.answer.status}`);
@@ -96,7 +99,7 @@ async function takeUp(set: AuthSet, get: AuthGet, accountId: string): Promise<bo
     if (!session?.password || clients.get(accountId) !== client) return false;
     if (session.username === client.getUsername() && sameServer(session.serverUrl, client.getServerUrl())) {
       // The same client goes on with the new password: nothing open is lost.
-      updateAccount(accountId, { cookieSlot, rememberMe, signedInAt });
+      updateAccount(accountId, { cookieSlot, rememberMe, signedInAt, signInId: signIn.signInId });
       client.updateBasicAuth(session.password);
       return !client.isPasswordRefused();
     }
