@@ -32,6 +32,7 @@ vi.mock('../sidebar/tags-section', async (importActual) => {
 });
 
 const { Sidebar } = await import('../sidebar');
+const { KEYWORD_PALETTE_ROWS } = await import('@/stores/settings-keywords');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useEmailStore } = await import('@/stores/email-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
@@ -175,5 +176,29 @@ describe('the folder list\'s Tags section', () => {
     fireEvent.click(screen.getByTestId('tag-color'));
     fireEvent.click(screen.getByTestId('tag-color-red'));
     expect(useSettingsStore.getState().emailKeywords[0].color).toBe('red');
+  });
+
+  it('lets the keyboard move across and between rows of the color submenu with a visible focus ring', async () => {
+    useSettingsStore.setState({
+      emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }],
+    } as never);
+
+    const { container } = render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    fireEvent.contextMenu(container.querySelector('[data-rail-key="tag:work"]')!, { clientX: 5, clientY: 5 });
+    const colorTrigger = screen.getByTestId('tag-color');
+    colorTrigger.focus();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+
+    const first = await screen.findByTestId(`tag-color-${KEYWORD_PALETTE_ROWS[0][0]}`);
+    const second = screen.getByTestId(`tag-color-${KEYWORD_PALETTE_ROWS[0][1]}`);
+    const nextRow = screen.getByTestId(`tag-color-${KEYWORD_PALETTE_ROWS[1][0]}`);
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(first.className).not.toContain('focus-visible:outline-hidden');
+    expect(first.className).toContain('focus-visible:outline-ring');
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(second).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(nextRow).toHaveFocus();
   });
 });
