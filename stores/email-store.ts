@@ -5607,14 +5607,14 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         forceDelete = true;
       }
 
-      const permanent = !((deleteAction === 'trash' || deleteAction === 'trash-and-read') && !forceDelete);
+      // A caller who says so decides: without a question (a notification's Delete) it is moved.
+      const permanent = forceDelete ?? !(deleteAction === 'trash' || deleteAction === 'trash-and-read');
       if (emailHooks.onBeforeEmailDelete.size > 0
         && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [emailId], permanent }))) {
         return false;
       }
 
-      // If deleteAction is 'trash' or 'trash-and-read' and not forced permanent delete, try to move to trash mailbox
-      if ((deleteAction === 'trash' || deleteAction === 'trash-and-read') && !forceDelete) {
+      if (!permanent) {
         const trashMailbox = findTrashMailbox(mailboxes, { accountId });
         const alsoMarkRead = deleteAction === 'trash-and-read' && isUnread;
 

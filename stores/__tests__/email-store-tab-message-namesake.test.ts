@@ -129,7 +129,7 @@ describe('Pro message tab of an own message while another account\'s folder is l
 
   it('the "Delete permanently" setting destroys the own message, not the group one', async () => {
     useSettingsStore.setState({ deleteAction: 'permanent' } as never);
-    await useEmailStore.getState().deleteEmail(client, tabEmail.id, false, emailKeyFor(tabEmail), sourceOf(tabEmail));
+    await useEmailStore.getState().deleteEmail(client, tabEmail.id, undefined, emailKeyFor(tabEmail), sourceOf(tabEmail));
     expect(client.deleteEmail).toHaveBeenCalledTimes(1);
     expect(client.deleteEmail.mock.calls[0][1]).not.toBe(GROUP);
     expect(client.moveToTrash).not.toHaveBeenCalled();
