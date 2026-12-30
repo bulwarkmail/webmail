@@ -374,7 +374,7 @@ describe('MvListToolbar delete prompt', () => {
     select(mailbox('trash', 'Trash', 'trash'));
     useEmailStore.setState((state) => ({ emails: state.emails.map((email, i) => (i ? email : { ...email, mailboxIds: { inbox: true } })) }));
     deleteSelection();
-    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), false));
+    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), false, expect.anything()));
     expect(screen.queryByText('delete_forever_batch_title')).toBeNull();
   });
 

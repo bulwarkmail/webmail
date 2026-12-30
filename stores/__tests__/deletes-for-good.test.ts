@@ -6,7 +6,7 @@ import { clearAllHooks } from '@/lib/plugin-hooks';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { buildUnifiedAccountClients, deletesForGood, invalidateUnifiedMailboxes, leavesOnlyThisFolder, resolveSelectedEmails, restoreBatchesFor, unifiedScopeOptions, useEmailStore } from '@/stores/email-store';
+import { buildUnifiedAccountClients, deleteRequest, deletesForGood, invalidateUnifiedMailboxes, resolveSelectedEmails, restoreBatchesFor, unifiedScopeOptions, useEmailStore } from '@/stores/email-store';
 
 // Delete destroys messages that are in the Trash and nowhere else, and only from a list that shows
 // it. The folders are those of each message's own login and account; every id here repeats.
@@ -104,7 +104,7 @@ describe('several messages, not all of them only in the Trash', () => {
     const ticked = resolveSelectedEmails(state());
     expect(ticked.map((email) => email.id).sort()).toEqual(['a', 'b', 'c']);
     expect(deletesForGood(ticked)).toBe(false);
-    expect(leavesOnlyThisFolder(ticked)).toBe(false);
+    expect(deleteRequest(clients.me).leaving).toBeNull();
     const undo = restoreBatchesFor(ticked, clients.me);
     const before = everything();
     expect(await deleteTicked()).toBe(true);
@@ -129,11 +129,21 @@ describe('several messages, not all of them only in the Trash', () => {
 it('a message in the Trash and in another folder only leaves the Trash that is open', async () => {
   put('a', ['trash', 'work']); put('b', ['trash']);
   await open('trash');
-  expect(leavesOnlyThisFolder(tick('a'))).toBe(true);
-  expect(leavesOnlyThisFolder(tick('a', 'b'))).toBe(false);
-  await state().removeFromMailbox(clients.me, tick('a'));
+  tick('a', 'b');
+  expect(deleteRequest(clients.me).leaving).toBeNull();
+  tick('a');
+  const { leaving, emails } = deleteRequest(clients.me);
+  expect(leaving?.folder.id).toBe('trash');
+  await state().removeFromMailbox(clients.me, emails, leaving);
   expect(everything()).toEqual({ 'me own a': 'work', 'me own b': 'trash' });
-  expect(leavesOnlyThisFolder([])).toBe(false);
+});
+
+it('is nothing with nothing to delete, except with "Delete permanently"', async () => {
+  await open('trash');
+  expect(deletesForGood([])).toBe(false);
+  expect(deleteRequest(clients.me)).toMatchObject({ emails: [], permanent: false, leaving: null });
+  useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+  expect(deletesForGood([])).toBe(true);
 });
 
 it('counts the members of a conversation the list does not show', async () => {

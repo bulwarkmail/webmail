@@ -1,7 +1,8 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Mailbox } from '@/lib/jmap/types';
+import type { Email, Mailbox } from '@/lib/jmap/types';
+import { emailKeyFor } from '@/lib/thread-utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -53,6 +54,7 @@ vi.mock('@/components/email/email-list', () => ({ EmailList: () => null }));
 const { MailApp } = await import('../mail-app');
 
 const trash = { id: 'trash', name: 'Trash', role: 'trash', totalEmails: 1, unreadEmails: 0 } as Mailbox;
+const rows = ['p', 'q'].map((id) => ({ id, threadId: id, subject: id, receivedAt: '2026-10-01T00:00:00Z', keywords: {}, mailboxIds: { trash: true }, sourceClientAccountId: 'login-a', sourceAccountId: 'acc' })) as unknown as Email[];
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 0, unreadEmails: 0 } as Mailbox;
 
 beforeEach(() => {
@@ -72,11 +74,11 @@ beforeEach(() => {
   });
   useSettingsStore.setState({ enableUnifiedMailbox: false, deleteAction: 'trash', confirmBulkDelete: false } as never);
   useEmailStore.setState({
-    emails: [], selectedEmail: null, selectedMailbox: '__unified_trash__', selectedKeyword: null, mailboxes: [inbox, trash],
+    emails: rows, selectedEmail: null, selectedMailbox: '__unified_trash__', selectedKeyword: null, mailboxes: [inbox, trash].map((folder) => ({ ...folder, accountId: 'acc' })),
     viewingAccountId: null, accountMailboxes: {}, isUnifiedView: true, unifiedRole: 'trash',
     isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
     searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '', isAdvancedSearchOpen: false,
-    selectedEmailKeys: new Set(['p', 'q']), unreadSection: null,
+    selectedEmailKeys: new Set(rows.map(emailKeyFor)), unreadSection: null,
     batchDelete: vi.fn().mockResolvedValue(true),
     fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails: vi.fn().mockResolvedValue(undefined),
     fetchQuota: vi.fn().mockResolvedValue(undefined), fetchTagCounts: vi.fn().mockResolvedValue(undefined),
@@ -96,6 +98,6 @@ describe('Delete key in the unified Trash', () => {
     act(() => { done = onDelete(); });
     fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
     await act(() => done);
-    await waitFor(() => expect(useEmailStore.getState().batchDelete).toHaveBeenCalledWith(expect.anything(), true));
+    await waitFor(() => expect(useEmailStore.getState().batchDelete).toHaveBeenCalledWith(expect.anything(), true, expect.anything()));
   });
 });

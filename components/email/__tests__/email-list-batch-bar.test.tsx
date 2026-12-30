@@ -61,7 +61,7 @@ describe('selection bar', () => {
     render(<EmailList emails={useEmailStore.getState().emails} />);
     fireEvent.click(screen.getByTestId('batch-delete'));
     fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
-    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), true));
+    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), true, expect.anything()));
   });
 
   it('moves all of them to the Trash when one is in another folder, without asking about "forever"', async () => {
@@ -70,7 +70,7 @@ describe('selection bar', () => {
     useEmailStore.setState({ batchDelete, selectedMailbox: 'trash' });
     render(<EmailList emails={useEmailStore.getState().emails} />);
     fireEvent.click(screen.getByTestId('batch-delete'));
-    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), false));
+    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), false, expect.anything()));
     expect(screen.queryByRole('button', { name: 'reader_actions.delete_forever' })).toBeNull();
   });
 

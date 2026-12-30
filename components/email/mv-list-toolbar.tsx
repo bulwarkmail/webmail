@@ -24,7 +24,7 @@ import { usePhishingReport } from "@/hooks/use-phishing-report";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
 import { useShallow } from "zustand/react/shallow";
-import { useEmailStore, deletesForGood, leavesOnlyThisFolder, ArchiveMailboxNotFoundError, resolveSelectedEmails, shouldConfirmBulkDelete, removalFolder, canRemoveFromFolder, restoreBatchesForSelection , type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore, deleteRequest, ArchiveMailboxNotFoundError, resolveSelectedEmails, shouldConfirmBulkDelete, removalFolder, canRemoveFromFolder, restoreBatchesForSelection , type CrossAccountMoveReceipt } from "@/stores/email-store";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
@@ -259,8 +259,9 @@ export function MvListToolbar({
   const handleDelete = () =>
     run(async () => {
       if (!client) return;
-      const ticked = resolveSelectedEmails(useEmailStore.getState());
-      const permanent = deletesForGood(ticked);
+      // Taken now: the yes is about these messages, whatever the list shows by then.
+      const asked = deleteRequest(client);
+      const { permanent } = asked;
       if (shouldConfirmBulkDelete(permanent)) {
         const confirmed = await confirmDialog({
           // One wording for a delete for good (mail-p3-5).
@@ -275,12 +276,12 @@ export function MvListToolbar({
       } else if (!(await confirmMailRemoval("delete", selectionCount, confirmDialog, tRemove))) {
         return;
       }
-      if (!permanent && leavesOnlyThisFolder(ticked)) {
-        await removeFromFolder(ticked);
+      if (asked.leaving) {
+        await removeFromFolder(asked.emails, asked);
         return;
       }
-      const restore = permanent ? null : restoreBatchesForSelection(client);
-      await runBatchEmailAction(() => batchDelete(client, permanent), {
+      const restore = permanent ? null : asked.restore;
+      await runBatchEmailAction(() => batchDelete(client, permanent, asked), {
         success: tNotifications("emails_deleted", { count: selectionCount }),
         error: tNotifications("error_deleting"),
         undo: undoMoveAction(client, restore, undo),

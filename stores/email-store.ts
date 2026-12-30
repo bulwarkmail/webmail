@@ -566,9 +566,10 @@ interface EmailStore {
    * Take messages out of the open folder only, leaving them in their other
    * folders (#615). Acts on those of `emails` that removalFolder and
    * canRemoveFromFolder allow; resolves false when none qualify or a plugin
-   * said no.
+   * said no. `from`: the folder they are taken out of, as it was when the
+   * user was asked; by default the one on screen.
    */
-  removeFromMailbox: (client: IJMAPClient, emails: Email[]) => Promise<boolean>;
+  removeFromMailbox: (client: IJMAPClient, emails: Email[], from?: FolderRemoval | null) => Promise<boolean>;
   /**
    * Move emails across JMAP accounts. JMAP has no native cross-account move,
    * so for each email we fetch the source's raw RFC822 blob, import it into
@@ -662,8 +663,11 @@ interface EmailStore {
    * a write fails.
    */
   batchSetStarred: (client: IJMAPClient, starred: boolean) => Promise<boolean>;
-  /** `permanent`: what the user was told, and nothing else happens (deletesForGood). */
-  batchDelete:(client: IJMAPClient, permanent?: boolean) => Promise<boolean>;
+  /**
+   * Deletes what is ticked, or what `asked` was about. `permanent`: what the user was told, and
+   * nothing else happens (deletesForGood).
+   */
+  batchDelete:(client: IJMAPClient, permanent?: boolean, asked?: DeleteRequest) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.
@@ -2967,25 +2971,14 @@ function sourceMailboxes(
 }
 
 /** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
-async function permanentlyDeleteSelection(passedClient: IJMAPClient): Promise<boolean> {
+async function permanentlyDeleteSelection(passedClient: IJMAPClient, asked: DeleteRequest): Promise<boolean> {
   const get = useEmailStore.getState;
   const set = useEmailStore.setState;
   const initial = get();
-  const epoch = currentStoreEpoch();
-  const isSameList = captureEmailListView();
-  const tabId = useMessageListTabsStore.getState().activeTabId;
-  const isCurrentView = () => currentStoreEpoch() === epoch && isSameList()
-    && get().viewToken === initial.viewToken && get().searchQuery === initial.searchQuery
-    && get().searchFilters === initial.searchFilters && get().searchMailboxId === initial.searchMailboxId
-    && useMessageListTabsStore.getState().activeTabId === tabId;
-  const { rows: selection, unknown } = resolveSelectionRows();
-  const rows = selection.map(email => ({ ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
-  const failures = notFoundFailures(unknown);
-  const viewingLogin = initial.viewingAccountId ?? useAuthStore.getState().activeAccountId;
-  const viewClient = initial.viewingAccountId
-    ? useAuthStore.getState().getClientForAccount(initial.viewingAccountId) : passedClient;
-  const viewMailbox = resolveActionMailboxes().find(m => m.id === initial.selectedMailbox);
-  const viewOwner = viewMailbox?.isShared ? viewMailbox.accountId : undefined;
+  const { epoch, login: viewingLogin, client: viewClient, accountId: viewOwner } = asked.list;
+  const isCurrentView = () => asked.list.isShown() && asked.list.isSameSearch();
+  const rows = asked.emails.map(email => ({ ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
+  const failures = notFoundFailures(asked.unknown);
   const clients = new Map<string, IJMAPClient | undefined>();
   const clientFor = (login: string) => {
     if (!clients.has(login)) clients.set(login, useAuthStore.getState().getClientForAccount(login));
@@ -3014,7 +3007,7 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient): Promise<bo
   if (isCurrentView()) set({ isLoading: true, error: null });
   await Promise.all(groups.map(async group => {
     try {
-      if (!group.client || ((group.stamped || initial.viewingAccountId) && group.login
+      if (!group.client || ((group.stamped || asked.list.isBrowsed) && group.login
         && useAuthStore.getState().getClientForAccount(group.login) !== group.client)) throw new Error('Not connected');
       await group.client.batchDeleteEmails(group.messages.map(e => e.id), group.accountId);
       group.messages.forEach(e => group.confirmed.add(e.id));
@@ -3983,22 +3976,90 @@ export function isOnlyWhereDeleteDestroys(email: Pick<Email, 'mailboxIds'>, fold
  * the Inbox as well: with one of those, none is destroyed.
  */
 export function deletesForGood(emails: readonly Email[], shown = viewedFolder(resolveActionMailboxes(), useEmailStore.getState())): boolean {
+  if (bulkDeleteIsPermanent(undefined)) return true;
   if (!bulkDeleteIsPermanent(shown)) return false;
   const state = useEmailStore.getState();
   const sourceOf = listRowSource(state);
-  return emails.every((email) => {
+  return emails.length > 0 && emails.every((email) => {
     const { login, account } = sourceOf(email);
     return isOnlyWhereDeleteDestroys(email, login && account ? accountFolders(state, login, account, loginClient(login)?.getAccountId() ?? '') : []);
   });
 }
 
-/**
- * The Trash (or Junk) on screen when deleting these messages takes them out
- * of that folder alone: each is in another folder too, and stays there.
- */
-export function leavesOnlyThisFolder(emails: readonly Email[]): boolean {
+/** The list on screen at one moment, and the login its rows without a mark of their own are reached through. */
+export interface ListOnScreen {
+  /** The login browsed, else the active one. */
+  login: string | null;
+  client: IJMAPClient | undefined;
+  isBrowsed: boolean;
+  mailboxes: Mailbox[];
+  /** The account of the shared folder it shows; undefined for the login's own. */
+  accountId: string | undefined;
+  /** It mixes accounts (isAggregateListView). */
+  isMixed: boolean;
+  epoch: number;
+  isShown: () => boolean;
+  isSameSearch: () => boolean;
+}
+
+export function listOnScreen(passedClient: IJMAPClient): ListOnScreen {
+  const state = useEmailStore.getState();
+  const tabId = useMessageListTabsStore.getState().activeTabId;
+  return {
+    login: state.viewingAccountId ?? useAuthStore.getState().activeAccountId,
+    client: viewedClient(passedClient),
+    isBrowsed: !!state.viewingAccountId,
+    mailboxes: resolveActionMailboxes(),
+    accountId: resolveViewAccountId(),
+    isMixed: isAggregateListView(),
+    epoch: currentStoreEpoch(),
+    isShown: captureEmailListView(),
+    isSameSearch: () => {
+      const now = useEmailStore.getState();
+      return now.searchQuery === state.searchQuery && now.searchFilters === state.searchFilters && now.searchMailboxId === state.searchMailboxId
+        && useMessageListTabsStore.getState().activeTabId === tabId;
+    },
+  };
+}
+
+/** The folder on screen messages are taken out of (removalFolder), and its list. */
+export interface FolderRemoval { folder: Mailbox; list: ListOnScreen }
+
+export function folderRemoval(passedClient: IJMAPClient): FolderRemoval | null {
   const folder = removalFolder(useEmailStore.getState());
-  return !!folder && bulkDeleteIsPermanent(folder) && emails.length > 0 && emails.every((email) => canRemoveFromFolder(email, folder));
+  return folder && { folder, list: listOnScreen(passedClient) };
+}
+
+/**
+ * What the user is asked about when they delete: the messages as they are then, and the list they
+ * are in. The delete goes by this, not by what is ticked or on screen once the answer is there.
+ */
+export interface DeleteRequest {
+  emails: Email[];
+  /** Ticked keys no message was found for. */
+  unknown: string[];
+  /** They are destroyed (deletesForGood). Otherwise they go to the Trash, or only leave `leaving`. */
+  permanent: boolean;
+  /** The Trash (or Junk) on screen when deleting takes them out of that folder alone: each is in another one too, and stays there. */
+  leaving: FolderRemoval | null;
+  /** Where they are, for Undo. */
+  restore: EmailRestoreBatch[];
+  list: ListOnScreen;
+}
+
+/** The DeleteRequest for `emails`, or for what is ticked. */
+export function deleteRequest(passedClient: IJMAPClient, emails?: Email[]): DeleteRequest {
+  const { rows, unknown } = emails ? { rows: emails, unknown: [] } : resolveSelectionRows();
+  const permanent = deletesForGood(rows);
+  const from = permanent || rows.length === 0 ? null : folderRemoval(passedClient);
+  return {
+    emails: rows,
+    unknown,
+    permanent,
+    leaving: from && bulkDeleteIsPermanent(from.folder) && rows.every((email) => canRemoveFromFolder(email, from.folder)) ? from : null,
+    restore: permanent ? [] : restoreBatchesFor(rows, passedClient),
+    list: listOnScreen(passedClient),
+  };
 }
 
 // Whether deleting several selected emails asks first. A permanent delete
@@ -4006,6 +4067,12 @@ export function leavesOnlyThisFolder(emails: readonly Email[]): boolean {
 // prompt on. (#1225)
 export function shouldConfirmBulkDelete(permanent: boolean): boolean {
   return permanent || useSettingsStore.getState().confirmBulkDelete;
+}
+
+/** The message in the list or open beside it, for the counts of its folders: of login `login`, when it has no mark of its own. */
+function shownMessage(state: EmailStore, isTarget: (email: Email) => boolean, login: string): Email | undefined {
+  const shown = state.emails.find(isTarget) ?? (state.selectedEmail && isTarget(state.selectedEmail) ? state.selectedEmail : undefined);
+  return shown && { ...shown, sourceClientAccountId: shown.sourceClientAccountId ?? login };
 }
 
 /** A message that went to the Trash it was in already: listed as before, in that folder alone. */
@@ -5461,7 +5528,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           // trash live in the same account. Only a listed row moves the counters.
           set((state) => {
             const target = matcherFor ? matcherFor(state) : isTarget;
-            const listedRow = matcherFor ? state.emails.find(target) : row;
+            const listedRow = source ? shownMessage(state, target, source.clientAccountId) : row;
             const wasInTrash = !!listedRow && inAccountFolder(listedRow, trashMailbox);
             const mailboxPatch = listedRow?.mailboxIds
               ? applyMailboxCounterUpdate(state, listedRow, (mailbox) => {
@@ -5512,7 +5579,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // account list). Unread emails also decrement the unread counters. (#281)
       set((state) => {
         const target = matcherFor ? matcherFor(state) : isTarget;
-        const listedRow = matcherFor ? state.emails.find(target) : row;
+        const listedRow = source ? shownMessage(state, target, source.clientAccountId) : row;
         const mailboxPatch = listedRow?.mailboxIds
           ? applyMailboxCounterUpdate(state, listedRow, (mailbox) =>
               emailInMailbox(listedRow, mailbox)
@@ -5895,9 +5962,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     return true;
   },
 
-  removeFromMailbox: async (client, targets): Promise<boolean> => {
-    const folder = removalFolder(get());
-    if (!folder) return false;
+  removeFromMailbox: async (client, targets, from = folderRemoval(client)): Promise<boolean> => {
+    if (!from) return false;
+    const { folder, list } = from;
     // Rows are matched by key, not id: ids of different accounts can collide.
     const removable = new Map<string, Email>();
     for (const email of targets) {
@@ -5905,14 +5972,15 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     }
     if (removable.size === 0) return false;
 
-    const mailboxes = resolveActionMailboxes();
+    const { mailboxes } = list;
     const leaving = [...removable.values()];
     // Plugins see it as a move out of the folder that lands nowhere new.
     const move = { emailIds: [...new Set(leaving.map(e => e.id))], fromMailboxId: folder.id, toMailboxId: null };
     if (!(await allowEmailMove(move, mailboxes))) return false;
 
     try {
-      await resolveActionClient(client).removeEmailsFromMailbox(
+      if (!list.client) throw new Error('Not connected');
+      await list.client.removeEmailsFromMailbox(
         move.emailIds,
         folder.originalId || folder.id,
         folder.isShared ? folder.accountId : undefined,
@@ -5938,10 +6006,12 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         totalEmails: Math.max(0, mb.totalEmails - leaving.length),
         unreadEmails: Math.max(0, mb.unreadEmails - unread),
       };
-      const inViewingList = !!state.viewingAccountId && !!state.accountMailboxes[state.viewingAccountId];
-      const counters = inViewingList
-        ? { accountMailboxes: { ...state.accountMailboxes, [state.viewingAccountId!]: state.accountMailboxes[state.viewingAccountId!].map(adjust) } }
+      const browsed = list.isBrowsed && list.login && state.accountMailboxes[list.login] ? list.login : null;
+      const counters = currentStoreEpoch() !== list.epoch ? {} : browsed
+        ? { accountMailboxes: { ...state.accountMailboxes, [browsed]: state.accountMailboxes[browsed].map(adjust) } }
         : { mailboxes: state.mailboxes.map(adjust) };
+      // Another list by now: its rows are other messages.
+      if (!list.isShown()) return counters;
 
       // The open message moves on to its neighbour, as after a move.
       let selectedEmail = state.selectedEmail;
@@ -7261,32 +7331,31 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     return true;
   },
 
-  batchDelete: async (client, permanent = deletesForGood(resolveSelectedEmails(get()))): Promise<boolean> => {
-    const { selectedEmailKeys, selectedMailbox } = get();
-    const mailboxes = resolveActionMailboxes();
-    if (selectedEmailKeys.size === 0) return true;
-    if (permanent) return permanentlyDeleteSelection(client);
+  batchDelete: async (client, told, asked = deleteRequest(client)): Promise<boolean> => {
+    const { mailboxes, epoch, isShown: isSameList, login: listLogin } = asked.list;
+    if (asked.emails.length + asked.unknown.length === 0) return true;
+    if (told ?? asked.permanent) return permanentlyDeleteSelection(client, asked);
 
     // What another list or login shows by the time an answer is there is other mail:
     // its rows, ticks and open message stay, and so do the counts of another login.
-    const isSameList = captureEmailListView();
-    const epoch = currentStoreEpoch();
+    const askedKeys = new Set([...asked.emails.map(emailKeyFor), ...asked.unknown]);
     // Those that were in the Trash already stay listed there, by key.
     const inTrash = new Map<string, (email: Email) => Email>();
     const patchAfter = (gone: Email[], isGone: (email: Email) => boolean, stillSelected: string[]) => ({
       ...(isSameList() ? {
         emails: get().emails.flatMap(e => (!isGone(e) ? [e] : inTrash.has(emailKeyFor(e)) ? [inTrash.get(emailKeyFor(e))!(e)] : [])),
-        selectedEmailKeys: new Set(stillSelected),
+        selectedEmailKeys: new Set([...[...get().selectedEmailKeys].filter(key => !askedKeys.has(key)), ...stillSelected]),
         selectedEmail: null,
       } : {}),
       ...(currentStoreEpoch() === epoch ? applyBatchMailboxCounterUpdate(get(), gone.map(e => {
         const left = inTrash.get(emailKeyFor(e))?.(e).mailboxIds;
-        return left ? { ...e, mailboxIds: Object.fromEntries(Object.entries(e.mailboxIds ?? {}).filter(([id]) => !left[id])) } : e;
+        // A row without a mark is of the login whose list it was in.
+        return { ...e, sourceClientAccountId: e.sourceClientAccountId ?? listLogin ?? undefined, ...(left ? { mailboxIds: Object.fromEntries(Object.entries(e.mailboxIds ?? {}).filter(([id]) => !left[id])) } : {}) };
       }), applyDeleteCounters) : {}),
     });
 
     if (emailHooks.onBeforeEmailDelete.size > 0) {
-      const toDelete = resolveSelectedEmails(get());
+      const toDelete = asked.emails;
       if (toDelete.length > 0) {
         if (!(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [...new Set(toDelete.map(e => e.id))], permanent: false }))) return false;
         if (!isSameList()) return false;
@@ -7300,8 +7369,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // is what let a namesake in another account ride along). In a list that
       // mixes accounts a selected row found nowhere is left alone and
       // reported (resolveSelectionRows).
-      const { rows: selectedEmails, unknown } = resolveSelectionRows();
-      const notFound = isAggregateListView() ? unknown : [];
+      const { emails: selectedEmails, unknown } = asked;
+      const notFound = asked.list.isMixed ? unknown : [];
       if (selectedEmails.length === 0) {
         if (notFound.length > 0) {
           set({ error: NOT_IN_LIST, isLoading: false });
@@ -7311,7 +7380,6 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         return true;
       }
 
-      const currentMailbox = mailboxes.find(m => m.id === selectedMailbox);
       const alsoMarkRead = useSettingsStore.getState().deleteAction === 'trash-and-read';
 
       // Group emails by login and owning JMAP account (handles unified view and
@@ -7327,7 +7395,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // are reached through the active client but must carry the owner accountId,
       // or the move/destroy silently no-ops on the user's own account (see
       // resolveViewAccountId). undefined for a normal own-account view.
-      const viewAccountId = currentMailbox?.isShared ? currentMailbox.accountId : undefined;
+      const viewAccountId = asked.list.accountId;
       // Each group's trash comes from its own login's folder list: another
       // login may use the same account id for an account with other folders,
       // which is what the list cached under the bare account id can hold.
@@ -7342,7 +7410,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         // Keys, not ids: a namesake in an account that failed must stay.
         const movedKeys = new Set<string>();
         const promises = batches.map(async (batch) => {
-          const acctClient = sourceBatchClient(batch, client);
+          const acctClient = batch.accountId ? sourceBatchClient(batch, client) : asked.list.client;
           if (!acctClient) {
             failedAccounts++;
             return;
@@ -7388,7 +7456,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // email's own account list (#281). The selection's rows include the members of
       // expanded threads.
       set({
-        ...patchAfter(selectedEmails, e => selectedEmailKeys.has(emailKeyFor(e)), notFound),
+        ...patchAfter(selectedEmails, e => askedKeys.has(emailKeyFor(e)), notFound),
         isLoading: false,
         ...(notFound.length > 0 ? { error: NOT_IN_LIST } : {}),
       });
