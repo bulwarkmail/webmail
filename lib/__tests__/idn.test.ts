@@ -73,10 +73,16 @@ describe('an address goes only to the domain that is to be read in it', () => {
     ['a soft hyphen', 'exa\u00admple.com'], ['a zero-width space', 'exa\u200bmple.com'], ['a byte order mark', 'foo\ufeffbar.de'],
     ['a superscript', 'example².com'], ['full-width letters', 'ｂücher.de'], ['a ligature', 'ﬁsh.com'],
     ['full-width digits', '１２７.１'], ['an IP address', '127。0。0。1'], ['a short IP address', '127。1'], ['a full-width hex number', '０x7f000001'],
-    ['a space after the @', ' bücher.de'], ['a line break after the @', '\nbücher.de'],
+    ['a space after the @', ' bücher.de'], ['a fraction slash', 'example.com⁄example.org'], ['a pictogram', '☃.example'], ['a line break after the @', '\nbücher.de'],
   ])('leaves %s unconverted, and unsendable', (_what, domain) => {
     expect(toAsciiEmail(`a@${domain}`)).toBe(`a@${domain}`);
     expect(isSendableDomain(`a@${domain}`)).toBe(false);
+  });
+
+  it.each([['col·legi.cat', 'xn--collegi-xma.cat'], ['ビュー・ティ.jp', 'xn--dck9csb4d8ef.jp']])('takes the signs that words need, as in %s', (domain, ascii) => {
+    const sent = toAsciiEmail(`a@${domain}`);
+    expect(isSendableDomain(sent)).toBe(true);
+    expect(sent).toBe(`a@${ascii}`);
   });
 
   it('refuses an xn-- label that stands for nothing', () => {

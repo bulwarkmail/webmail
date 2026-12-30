@@ -43,6 +43,11 @@ export function toAsciiDomain(domain: string): string | null {
 // The full stops of Chinese and Japanese keyboards, which IDNA takes for a dot.
 const IDEOGRAPHIC_DOTS = /[\u3002\uff0e\uff61]/g;
 
+// What a label is made of (RFC 5892): letters, marks, digits, the hyphen, and
+// the few signs that words of some scripts need, such as Catalan's middle dot.
+// A fraction slash or a pictogram can still be written as `xn--`.
+const NOT_IN_A_LABEL = /[^\p{L}\p{M}\p{N}.\-\u00b7\u0375\u05f3\u05f4\u06fd\u06fe\u0f0b\u30fb\u200c\u200d]/u;
+
 /**
  * The ASCII form of a domain as somebody wrote it in an address, or null when
  * that would be another one than is to be read. UTS #46 drops characters
@@ -53,7 +58,7 @@ const IDEOGRAPHIC_DOTS = /[\u3002\uff0e\uff61]/g;
  */
 function writtenDomainToAscii(domain: string): string | null {
   const written = domain.replace(IDEOGRAPHIC_DOTS, '.').toLowerCase().normalize('NFC');
-  if (NON_HOST_CHARS.test(written)) return null;
+  if (NOT_IN_A_LABEL.test(written)) return null;
   const ascii = toAsciiDomain(written);
   if (!ascii || /(?:^|\.)\d+$/.test(ascii)) return null;
   const labels = written.split('.');
