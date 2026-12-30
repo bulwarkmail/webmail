@@ -6,7 +6,7 @@ import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
 import { create } from "zustand";
 import { Email, Mailbox, StateChange, ScheduledEmail, SendEmailResult, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
-import type { UnifiedMailboxRole, CrossView } from "@/lib/jmap/types";
+import type { EmailPlace, UnifiedMailboxRole, CrossView } from "@/lib/jmap/types";
 import type { HeldSendCounts } from "@/lib/held-send";
 import type { IJMAPClient, RawSubmissionOptions, SearchEmailsResult } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/jmap-error";
@@ -214,6 +214,17 @@ export class TrashMailboxNotFoundError extends Error {
   constructor() {
     super('Trash mailbox not found - cannot move email to trash');
     this.name = 'TrashMailboxNotFoundError';
+  }
+}
+
+/**
+ * A message the user was asked about deleting for good is no longer where the question found it,
+ * or that folder no longer destroys: nothing was done to it. `mailboxIds`: where it is now.
+ */
+export class MessageMovedError extends Error {
+  constructor(readonly mailboxIds: Record<string, boolean>) {
+    super('The message is no longer where the question found it');
+    this.name = 'MessageMovedError';
   }
 }
 
@@ -524,8 +535,11 @@ interface EmailStore {
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts. `source`: a message read outside the list
    * (EmailActionSource); the action then needs no listed row.
+   * `askedForGood`: the user was asked about deleting it for good, as `source.email` has it. It is
+   * destroyed, or stays when it is no longer there (MessageMovedError), and never goes to the Trash.
+   * `leave` runs once the destroy is on its way.
    */
-  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
+  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean, emailKey?: string, source?: EmailActionSource, askedForGood?: { leave?: () => unknown }) => Promise<boolean>;
   /** As deleteEmail. */
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. With `source`, `mailboxId` is one of that account's folders. */
@@ -665,7 +679,8 @@ interface EmailStore {
   batchSetStarred: (client: IJMAPClient, starred: boolean) => Promise<boolean>;
   /**
    * Deletes what is ticked, or what `asked` was about. `permanent`: what the user was told, and
-   * nothing else happens (deletesForGood).
+   * nothing else happens (deletesForGood). One deleted for good that isn't where the question
+   * found it stays; `asked.outcome` says what became of them.
    */
   batchDelete:(client: IJMAPClient, permanent?: boolean, asked?: DeleteRequest) => Promise<boolean>;
   /**
@@ -2970,7 +2985,12 @@ function sourceMailboxes(
   return (loginMailboxes ?? []).filter((mailbox) => mailbox.accountId === jmapAccountId);
 }
 
-/** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
+/**
+ * Permanent deletion has its own confirmation contract; Trash keeps its move path. The server says
+ * where the messages of each login and account are, all of them before the first one goes: without
+ * that answer none of these does. What is no longer where the question found it stays, and shows
+ * the folders it is in now.
+ */
 async function permanentlyDeleteSelection(passedClient: IJMAPClient, asked: DeleteRequest): Promise<boolean> {
   const get = useEmailStore.getState;
   const set = useEmailStore.setState;
@@ -2985,7 +3005,11 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient, asked: Dele
     return clients.get(login);
   };
   type Group = { client?: IJMAPClient; login?: string | null; accountId?: string; owner?: string;
-    messages: Email[]; confirmed: Set<string>; stamped: boolean };
+    messages: Email[]; confirmed: Set<string>; stamped: boolean;
+    /** Those that are elsewhere now, and stay: their folders by id. */
+    moved: Map<string, Record<string, boolean>>;
+    /** Those that are gone already. */
+    gone: Set<string> };
   const groups: Group[] = [];
   // Pin targets and reaching clients before plugin approval can yield to navigation.
   for (const email of rows) {
@@ -2998,7 +3022,7 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient, asked: Dele
     if (group) {
       if (!group.messages.some(e => e.id === email.id)) group.messages.push(email);
       group.stamped ||= stamped;
-    } else groups.push({ client, login, accountId, owner, messages: [email], confirmed: new Set(), stamped });
+    } else groups.push({ client, login, accountId, owner, messages: [email], confirmed: new Set(), stamped, moved: new Map(), gone: new Set() });
   }
   const viewerLogin = initial.selectedEmail?.sourceClientAccountId;
   if (viewerLogin) clientFor(viewerLogin);
@@ -3009,21 +3033,37 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient, asked: Dele
     try {
       if (!group.client || ((group.stamped || asked.list.isBrowsed) && group.login
         && useAuthStore.getState().getClientForAccount(group.login) !== group.client)) throw new Error('Not connected');
-      await group.client.batchDeleteEmails(group.messages.map(e => e.id), group.accountId);
-      group.messages.forEach(e => group.confirmed.add(e.id));
+      const places = await group.client.getEmailPlaces(group.messages.map(e => e.id), group.messages.flatMap(folderIdsOf), group.accountId);
+      const going = group.messages.filter((email, index) => {
+        const place = places[index];
+        if (!place) group.gone.add(email.id);
+        else if (stillDestroysWhereAsked(email, place, group.accountId)) return true;
+        else group.moved.set(email.id, mailboxIdsOf(place));
+        return false;
+      });
+      if (going.length > 0) await group.client.batchDeleteEmails(going.map(e => e.id), group.accountId);
+      going.forEach(e => group.confirmed.add(e.id));
     } catch (error) {
       if (error instanceof IncompleteDeleteError) {
         group.messages.forEach(e => { if (error.destroyedIds.includes(e.id)) group.confirmed.add(e.id); });
       }
-      failures.push({ ids: group.messages.filter(e => !group.confirmed.has(e.id)).map(e => e.id), error });
+      failures.push({ ids: group.messages.filter(e => ![group.confirmed, group.moved, group.gone].some(done => done.has(e.id))).map(e => e.id), error });
     }
   }));
-  const confirmed = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id)));
-  const wasDeleted = (email: Email) => {
+  const destroyed = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id)));
+  /** What is not on the server any more: destroyed now, or gone before. */
+  const confirmed = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id) || g.gone.has(e.id)));
+  const moved = groups.reduce((sum, group) => sum + group.moved.size, 0);
+  Object.assign(asked.outcome, { destroyed: destroyed.length, moved, gone: confirmed.length - destroyed.length });
+  const groupOf = (email: Email) => {
     const stamped = !!email.sourceAccountId;
     const client = stamped ? (email.sourceClientAccountId ? clientFor(email.sourceClientAccountId) : undefined) : viewClient;
     const owner = stamped ? email.sourceAccountId : viewOwner ?? viewClient?.getAccountId?.();
-    return groups.some(g => g.client === client && g.owner === owner && g.confirmed.has(email.id));
+    return groups.find(g => g.client === client && g.owner === owner);
+  };
+  const wasDeleted = (email: Email) => {
+    const group = groupOf(email);
+    return !!group && (group.confirmed.has(email.id) || group.gone.has(email.id));
   };
   const reconcileList = (updateCounts: boolean) => {
     if (!isCurrentView() || confirmed.length === 0) return;
@@ -3062,7 +3102,8 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient, asked: Dele
       };
     });
   };
-  if (currentStoreEpoch() === epoch && confirmed.length > 0) {
+  if (isCurrentView() && moved > 0) set(state => withFolders(state, email => groupOf(email)?.moved.get(email.id)));
+  if (currentStoreEpoch() === epoch && destroyed.length > 0) {
     // Attribute undecorated rows to their captured login even if another login is now active.
     const counterRows = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id))
       .map(e => ({ ...e, sourceClientAccountId: g.login ?? undefined })));
@@ -3073,7 +3114,7 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient, asked: Dele
 
   // Fetch authoritative owner counters without switching the current mailbox or
   // using a bare owner cache that can belong to a different authenticated client.
-  await Promise.all(groups.filter(g => g.confirmed.size > 0).map(async group => {
+  await Promise.all(groups.filter(g => g.confirmed.size + g.gone.size > 0).map(async group => {
     try {
       if (!group.client?.getMailboxes) return;
       const fresh = await group.client.getMailboxes(group.accountId);
@@ -3108,6 +3149,8 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient, asked: Dele
   }
   const error = failures.length > 0 ? batchFailureMessage(failures, 'delete') : null;
   if (isCurrentView()) set({ isLoading: false, error });
+  // The folder itself can have changed, and the list is behind.
+  if (moved > 0) void refreshOnScreen(groups.filter(g => g.moved.size > 0).map(g => g.client));
   return failures.length === 0;
 }
 
@@ -3949,6 +3992,58 @@ export function bulkDeleteIsPermanent(mailbox: { role?: string | null } | undefi
   return mailbox?.role === 'junk' && settings.permanentlyDeleteJunk;
 }
 
+/**
+ * Whether deleting `asked` for good still holds by `place`, its folders as the server has them now:
+ * the same ones as when the user was asked, and folders that destroy. A folder's role can change,
+ * too, so the server's roles count and not the folder list here.
+ */
+export function stillDestroysWhereAsked(asked: Pick<Email, 'mailboxIds'>, place: EmailPlace, accountId: string | undefined): boolean {
+  const bare = (id: string) => (accountId && id.startsWith(`${accountId}:`) ? id.slice(accountId.length + 1) : id);
+  const now = Object.keys(place);
+  const isSame = now.map(bare).sort().join('\n') === folderIdsOf(asked).map(bare).sort().join('\n');
+  return isSame && now.every((id) => bulkDeleteIsPermanent({ role: place[id] }));
+}
+
+/** The folders of `place`, as `mailboxIds` has them. */
+function mailboxIdsOf(place: EmailPlace): Record<string, boolean> {
+  return Object.fromEntries(Object.keys(place).map((id) => [id, true]));
+}
+
+/** The list, the open message and the loaded conversations with each message in the folders `now` gives for it, if any. */
+function withFolders(
+  state: Pick<EmailStore, 'emails' | 'selectedEmail' | 'threadEmailsCache'>,
+  now: (email: Email) => Record<string, boolean> | undefined,
+): Pick<EmailStore, 'emails' | 'selectedEmail' | 'threadEmailsCache'> {
+  const moved = (email: Email) => {
+    const mailboxIds = now(email);
+    return mailboxIds ? { ...email, mailboxIds } : email;
+  };
+  return {
+    emails: state.emails.map(moved),
+    selectedEmail: state.selectedEmail && moved(state.selectedEmail),
+    threadEmailsCache: new Map([...state.threadEmailsCache].map(([key, members]) => [key, members.some(now) ? members.map(moved) : members])),
+  };
+}
+
+/**
+ * After an action through `acted`: reads the list on screen again, through the login on screen,
+ * its login's folders while that login is still on screen, and the folder counts of the other
+ * logins among `acted`.
+ */
+async function refreshOnScreen(acted: Iterable<IJMAPClient | undefined>): Promise<void> {
+  const get = useEmailStore.getState;
+  const before = useAuthStore.getState().client;
+  if (before) await get().refreshCurrentMailbox(before);
+  const auth = useAuthStore.getState();
+  // A login switched to meanwhile has read its own folders.
+  const read = auth.client === before ? before : null;
+  if (read) void get().fetchMailboxes(read);
+  const clients = new Set(acted);
+  for (const [login, client] of auth.getAllConnectedClients()) {
+    if (client !== read && clients.has(client)) void get().fetchAccountMailboxes(client, login);
+  }
+}
+
 // The folder the list shows, for deciding what a delete there does. A unified
 // role view ("All Trash") selects a virtual id that names no real folder, so
 // its role stands in: without it a delete in the unified Trash moved the mail
@@ -3961,10 +4056,15 @@ export function viewedFolder(
     ?? (view.isUnifiedView && view.unifiedRole ? { role: view.unifiedRole } : undefined);
 }
 
+/** The ids of the folders a message is in. */
+function folderIdsOf(email: Pick<Email, 'mailboxIds'>): string[] {
+  return Object.keys(email.mailboxIds ?? {}).filter((id) => email.mailboxIds![id]);
+}
+
 /** Whether every folder a message is in destroys (bulkDeleteIsPermanent). `folders`: its account's and no other's; one that isn't among them doesn't. */
 export function isOnlyWhereDeleteDestroys(email: Pick<Email, 'mailboxIds'>, folders: readonly Mailbox[]): boolean {
   if (bulkDeleteIsPermanent(undefined)) return true;
-  const ids = Object.keys(email.mailboxIds ?? {}).filter((id) => email.mailboxIds![id]);
+  const ids = folderIdsOf(email);
   return ids.length > 0 && ids.every((id) => folders.some((mb) => (mb.id === id || mb.originalId === id) && bulkDeleteIsPermanent(mb)));
 }
 
@@ -4045,6 +4145,8 @@ export interface DeleteRequest {
   /** Where they are, for Undo. */
   restore: EmailRestoreBatch[];
   list: ListOnScreen;
+  /** How many were destroyed, stayed as they weren't where the question found them, and were gone already. */
+  outcome: { destroyed: number; moved: number; gone: number };
 }
 
 /** The DeleteRequest for `emails`, or for what is ticked. */
@@ -4059,6 +4161,7 @@ export function deleteRequest(passedClient: IJMAPClient, emails?: Email[]): Dele
     leaving: from && bulkDeleteIsPermanent(from.folder) && rows.every((email) => canRemoveFromFolder(email, from.folder)) ? from : null,
     restore: permanent ? [] : restoreBatchesFor(rows, passedClient),
     list: listOnScreen(passedClient),
+    outcome: { destroyed: 0, moved: 0, gone: 0 },
   };
 }
 
@@ -5446,7 +5549,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     }
   },
 
-  deleteEmail: async (client, emailId, forceDelete, emailKey, source): Promise<boolean> => {
+  deleteEmail: async (client, emailId, forceDelete, emailKey, source, askedForGood): Promise<boolean> => {
     try {
       // Get the email to check if it's unread and which mailboxes it belongs to
       let isTarget: (email: Email) => boolean;
@@ -5572,15 +5675,31 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         throw new TrashMailboxNotFoundError();
       }
 
-      // Permanent delete - in the email's own account, like the batch path.
-      await effectiveClient.deleteEmail(emailId, accountId);
+      // Permanent delete - in the email's own account, like the batch path. The server says
+      // first whether it is still where the user was asked about it.
+      const [place] = await effectiveClient.getEmailPlaces([emailId], folderIdsOf(email), accountId);
+      if (place && !stillDestroysWhereAsked(email, place, accountId)) {
+        const mailboxIds = mailboxIdsOf(place);
+        set((state) => {
+          const target = matcherFor ? matcherFor(state) : isTarget;
+          return withFolders(state, (e) => (target(e) ? mailboxIds : undefined));
+        });
+        // The folder itself can have changed, and the list is behind.
+        void refreshOnScreen([effectiveClient]);
+        throw new MessageMovedError(mailboxIds);
+      }
+      // Null: it is gone already. Otherwise nothing comes between the answer and the destroy.
+      const destroyed = place ? effectiveClient.deleteEmail(emailId, accountId) : Promise.resolve();
+      destroyed.catch(() => {});
+      await askedForGood?.leave?.();
+      await destroyed;
 
       // Remove from local state and update mailbox counters (in the email's own
       // account list). Unread emails also decrement the unread counters. (#281)
       set((state) => {
         const target = matcherFor ? matcherFor(state) : isTarget;
         const listedRow = source ? shownMessage(state, target, source.clientAccountId) : row;
-        const mailboxPatch = listedRow?.mailboxIds
+        const mailboxPatch = place && listedRow?.mailboxIds
           ? applyMailboxCounterUpdate(state, listedRow, (mailbox) =>
               emailInMailbox(listedRow, mailbox)
                 ? {
@@ -5601,9 +5720,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       });
       void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: true });
     } catch (error) {
-      set({
-        error: error instanceof Error ? error.message : "Failed to delete email"
-      });
+      if (!(error instanceof MessageMovedError)) {
+        set({ error: error instanceof Error ? error.message : "Failed to delete email" });
+      }
       throw error;
     }
     return true;

@@ -266,6 +266,9 @@ export interface Attachment {
   disposition?: string;
 }
 
+/** The folders a message is in, by their ids, each with its role (null: none). */
+export type EmailPlace = Record<string, string | null>;
+
 export interface Mailbox {
   id: string;
   originalId?: string; // Original JMAP ID (for shared mailboxes)

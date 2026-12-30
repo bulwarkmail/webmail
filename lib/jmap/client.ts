@@ -12,7 +12,7 @@ import { applyListPriority, LIST_PRIORITY_PROPERTIES } from '@/lib/message-prior
 import { blobIdOf, isStandInId, standInsIn, withRealIds, withStandInsBack } from './stand-in-ids';
 import { isLocalBlobId } from '@/lib/store/outbox/items';
 import { UNDO_HOLD_MARGIN_SECONDS, undoDelaySeconds } from '@/lib/outgoing/undo-delay';
-import type { Attachment, Email, Mailbox, MailboxRights, StateChange, AccountStates, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarComponentType, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeFilter, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, PushSubscription, EmailPushConfig, DeliveryStatus, EmailSubmission, RejectedRecipient, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
+import type { Attachment, Email, EmailPlace, Mailbox, MailboxRights, StateChange, AccountStates, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarComponentType, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeFilter, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, PushSubscription, EmailPushConfig, DeliveryStatus, EmailSubmission, RejectedRecipient, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
 import type { SieveScript, SieveCapabilities } from "./sieve-types";
 import type { BlobBatch, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordInfo, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
 import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
@@ -4313,6 +4313,42 @@ export class JMAPClient implements IJMAPClient {
       failure.jmapFailedIds = failedIds;
       throw failure;
     }
+  }
+
+  /**
+   * The folders each message is in right now, in the order asked: as `mailboxIds` names them, each
+   * of `folderIds` with its role (null: it has none, or is gone); null for a message that is gone.
+   * Only the server is asked, never the copy on the device. Throws unless all of it was answered:
+   * every message, and every one of `folderIds`. Those are named, as a list of all folders can be
+   * cut short.
+   */
+  async getEmailPlaces(emailIds: string[], folderIds: string[], accountId?: string): Promise<Array<EmailPlace | null>> {
+    const target = accountId || this.accountId;
+    const folders = [...new Set(folderIds.map((id) => (id.startsWith(`${target}:`) ? id.slice(target.length + 1) : id)))];
+    const calls = [
+      ...batched(emailIds, this.getMaxObjectsInGet()).map((ids) => ['Email/get', { accountId: target, ids, properties: ['id', 'mailboxIds'] }] as const),
+      ...batched(folders, this.getMaxObjectsInGet()).map((ids) => ['Mailbox/get', { accountId: target, ids, properties: ['id', 'role'] }] as const),
+    ];
+    const places = new Map<string, Record<string, boolean> | null>();
+    const roles = new Map<string, string | null>();
+    for (const part of batched(calls, this.getMaxCallsInRequest())) {
+      const response = await this.requestNetworkOnly(part.map(([method, args], index) => [method, args, String(index)]));
+      part.forEach(([method], index) => {
+        const { list, notFound } = methodResult(response, String(index), 'Reading the folders of a message');
+        for (const { id, mailboxIds, role } of (list ?? []) as Array<{ id: string; mailboxIds?: Record<string, boolean>; role?: string | null }>) {
+          if (method === 'Mailbox/get') roles.set(id, role ?? null);
+          else if (mailboxIds) places.set(id, mailboxIds);
+        }
+        for (const id of (notFound ?? []) as string[]) (method === 'Mailbox/get' ? roles : places).set(id, null);
+      });
+    }
+    if (!emailIds.every((id) => places.has(id)) || !folders.every((id) => roles.has(id))) throw new Error('The answer does not say where the messages are');
+    const named = (id: string) => (target === this.accountId ? id : `${target}:${id}`);
+    return emailIds.map((id) => {
+      const mailboxIds = places.get(id);
+      if (!mailboxIds) return null;
+      return Object.fromEntries(Object.keys(mailboxIds).filter((folder) => mailboxIds[folder]).map((folder) => [named(folder), roles.get(folder) ?? null]));
+    });
   }
 
   async deleteEmail(emailId: string, accountId?: string): Promise<void> {

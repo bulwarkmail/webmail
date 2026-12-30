@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -95,6 +96,7 @@ beforeEach(() => {
     getMailboxes: vi.fn().mockResolvedValue(boxes), getEmails: vi.fn().mockResolvedValue({ emails: [message('team message')], hasMore: false, total: 1 }),
     getEmail: vi.fn().mockResolvedValue(null), getThreadEmails: vi.fn().mockResolvedValue([]), getThread: vi.fn().mockResolvedValue(null),
     moveToTrash: ok(), toggleStar: ok(), markAsRead: ok(), moveEmail: ok(), batchUpdateKeywords: ok(), batchDeleteEmails: ok(),
+    getEmailPlaces: placesAsShown,
     deleteEmail: vi.fn(async (...args: unknown[]) => { destroyed.push(args); }),
   };
   useAuthStore.setState({

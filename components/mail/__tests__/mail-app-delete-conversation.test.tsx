@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -91,6 +92,7 @@ beforeEach(() => {
     moveToTrash: vi.fn().mockResolvedValue(undefined),
     batchMoveEmails: vi.fn().mockResolvedValue(undefined),
     batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
+    getEmailPlaces: vi.fn(placesAsShown),
     restoreEmails: vi.fn().mockResolvedValue(undefined),
   };
   useAuthStore.setState({

@@ -1,6 +1,6 @@
 import type { IJMAPClient, KeywordDiscoveryResult, KeywordMigration } from '@/lib/jmap/client-interface';
 import type { DraftVersion } from '@/lib/draft-version';
-import type { AccountInfo, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from '@/lib/jmap/types';
+import type { AccountInfo, Email, EmailPlace, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from '@/lib/jmap/types';
 import type { SieveScript, SieveCapabilities } from '@/lib/jmap/sieve-types';
 import type { ShareChange, ShareChangeResult, ShareTarget } from '@/lib/jmap/share-batch';
 import type { AnyRights, ShareKind } from '@/lib/jmap/share-rights';
@@ -961,6 +961,15 @@ export class DemoJMAPClient implements IJMAPClient {
       }
     }
     return { migrated, refused: 0 };
+  }
+
+  async getEmailPlaces(emailIds: string[], _folderIds: string[], accountId?: string): Promise<Array<EmailPlace | null>> {
+    const folders = accountId ? this.data.sharedMailboxes[accountId]?.mailboxes ?? this.data.mailboxes : this.data.mailboxes;
+    return emailIds.map((emailId) => {
+      const email = this.data.emails.find((e) => e.id === emailId);
+      return email ? Object.fromEntries(Object.keys(email.mailboxIds).filter((id) => email.mailboxIds[id])
+        .map((id) => [id, folders.find((folder) => folder.id === id)?.role ?? null])) : null;
+    });
   }
 
   async deleteEmail(emailId: string): Promise<void> {

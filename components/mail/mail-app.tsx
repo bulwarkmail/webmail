@@ -71,7 +71,7 @@ import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbo
 import { messagePriorityFromHeaders, type MessagePriority } from "@/lib/message-priority";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
-import { useEmailStore, captureFolder, deleteRequest, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, shouldConfirmBulkDelete, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch, type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
+import { useEmailStore, captureFolder, deleteRequest, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, shouldConfirmBulkDelete, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, MessageMovedError, type EmailRestoreBatch, type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { findDraftIdentityIdForLogin, isSameMessage, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { discardDraftVersion, draftVersionOf, removeDraftVersion } from "@/lib/draft-version";
@@ -88,7 +88,7 @@ import { runUndoSendCountdown, startSendProgress, UNDO_TOAST_SLACK_MS, undoEndsA
 import { formatRejectedRecipients, RescheduleRestoredError } from "@/lib/jmap/client";
 import { subscribePushStateChanges } from "@/lib/push-events";
 import { createMailPushListener } from "@/lib/mail-push-listener";
-import { keywordRestorePoints, markSelectionReadWithUndo, recordQuietUndo, runBatchEmailAction, setConversationTagsWithUndo, setSelectionStarredWithUndo, toastWithUndo, undoKeywordAction, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
+import { deleteForGood, keywordRestorePoints, markSelectionReadWithUndo, recordQuietUndo, runBatchEmailAction, setConversationTagsWithUndo, setSelectionStarredWithUndo, toastWithUndo, undoKeywordAction, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { ShareNotificationToaster } from "@/components/layout/share-notification-toaster";
 import { TeamAssignDialogHost } from "@/components/team-mailboxes/team-actions";
@@ -1327,11 +1327,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       return true;
     }
     const rows = selectionRowCount(asked.emails, count, disableThreading);
-    const restore = permanent ? null : asked.restore;
-    await runBatchEmailAction(() => batchDelete(client, permanent, asked), {
-      success: batchToastTitle(t, permanent ? 'delete' : 'trash', rows, disableThreading),
+    if (permanent) {
+      await deleteForGood(client, asked, t, batchToastTitle(t, 'delete', rows, disableThreading));
+      return true;
+    }
+    await runBatchEmailAction(() => batchDelete(client, false, asked), {
+      success: batchToastTitle(t, 'trash', rows, disableThreading),
       error: t('notifications.error_deleting'),
-      undo: undoMoveAction(client, restore, undo, undefined, opts.reopen),
+      undo: undoMoveAction(client, asked.restore, undo, undefined, opts.reopen),
     });
     return true;
   };
@@ -4465,7 +4468,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
 
     const reopen = reopenAfterUndo(emailToDelete);
-    leaveIfOpen(emailToDelete);
+    const leave = () => leaveIfOpen(emailToDelete);
+    // Deleted for good, it leaves the screen once the store found it where it was.
+    if (!permanent) leave();
     if (asked.leaving) {
       await removeFromFolder(asked.emails, asked);
       return;
@@ -4477,10 +4482,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     try {
       // false: a plugin stopped it and said why, so no "deleted" here.
       const source = clientAccountId ? { clientAccountId, accountId, email: emailToDelete } : undefined;
-      if (await deleteEmail(client, emailToDelete.id, permanent, emailKeyFor(emailToDelete), source)) {
+      if (await deleteEmail(client, emailToDelete.id, permanent, emailKeyFor(emailToDelete), source, permanent ? { leave } : undefined)) {
         toastWithUndo(permanent ? t('notifications.email_deleted') : t('mail_list_extra.moved_to_trash'), undoMoveAction(client, restore, undo, undefined, reopen));
       }
     } catch (error) {
+      if (error instanceof MessageMovedError) {
+        toast.info(t('pwaWindows.message_moved'));
+        return;
+      }
       console.error("Failed to delete email:", error);
       toast.error(
         t('notifications.error_deleting'),

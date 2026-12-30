@@ -3,6 +3,7 @@ import { useEmailStore, type EmailActionSource } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { emailKeyFor } from '@/lib/thread-utils';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { stampProSource } from '@/components/pro/pro-email-tab-body';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -41,6 +42,7 @@ function makeClient(accountId: string, serverUrl = 'https://one.example') {
     moveEmail: vi.fn().mockResolvedValue(undefined),
     moveToTrash: vi.fn().mockResolvedValue(undefined),
     deleteEmail: vi.fn().mockResolvedValue(undefined),
+    getEmailPlaces: vi.fn(placesAsShown),
     getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
     getMailboxes: vi.fn().mockResolvedValue([]),
   } as unknown as IJMAPClient & Record<'markAsRead' | 'toggleStar' | 'moveEmail' | 'moveToTrash' | 'deleteEmail', ReturnType<typeof vi.fn>>;

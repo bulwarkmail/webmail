@@ -3,6 +3,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { bumpStoreEpoch } from '@/lib/store-epoch';
 
 // Two accounts of one login with the same ids: its own and a team's.
@@ -30,6 +31,7 @@ const makeClient = (account: string, server = account) => new Proxy({}, { get: (
   return async (...args: unknown[]) => {
     calls.push([`${account}.${name}`, args]);
     if (name === 'getAllMailboxesWithState') return { mailboxes: folders, states: {}, failedAccountIds };
+    if (name === 'getEmailPlaces') return placesAsShown(...(args as Parameters<typeof placesAsShown>));
     if (name === 'getEmails') return { emails: [mail('m1', account), mail('m2', account)], hasMore: false, total: 2 };
     if (name === 'deleteMailbox' || name === 'undoSpam') meanwhile?.();
     return undefined;

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -10,6 +10,7 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 
 // Settings > Message list > "Delete action" decides what Delete does with the
 // open message: move it to Trash, move it there read, or destroy it.
@@ -79,6 +80,7 @@ beforeEach(() => {
     moveToTrash: vi.fn().mockResolvedValue(undefined),
     moveEmail: vi.fn().mockResolvedValue(undefined),
     deleteEmail: vi.fn().mockResolvedValue(undefined),
+    getEmailPlaces: vi.fn(placesAsShown),
   };
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
@@ -139,6 +141,29 @@ describe('Delete on the open message in the Trash', () => {
     await show({ trash: true });
     fireEvent.click(await screen.findByText('reader_actions.delete_forever', { selector: 'button' }));
     await waitFor(() => expect(client.deleteEmail).toHaveBeenCalledWith('m1', undefined));
+  });
+
+  it('leaves it there, open and listed, when the server has it in another folder', async () => {
+    (client.getEmailPlaces as ReturnType<typeof vi.fn>).mockResolvedValue([{ inbox: 'inbox' }]);
+    useEmailStore.setState({ refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined) } as never);
+    await show({ trash: true });
+    fireEvent.click(await screen.findByText('reader_actions.delete_forever', { selector: 'button' }));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['pwaWindows.message_moved']));
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(client.moveToTrash).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().selectedEmail).toMatchObject({ id: 'm1', mailboxIds: { inbox: true } });
+    expect(useEmailStore.getState().emails.map((email) => [email.id, email.mailboxIds])).toEqual([['m1', { inbox: true }]]);
+  });
+
+  it('goes by its folders when the question was asked, not by those the list learned since', async () => {
+    (client.getEmailPlaces as ReturnType<typeof vi.fn>).mockResolvedValue([{ inbox: 'inbox' }]);
+    await show({ trash: true });
+    const yes = await screen.findByText('reader_actions.delete_forever', { selector: 'button' });
+    act(() => { useEmailStore.setState((state) => ({ emails: state.emails.map((email) => ({ ...email, mailboxIds: { inbox: true } })) })); });
+    fireEvent.click(yes);
+    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+    expect(client.getEmailPlaces).toHaveBeenCalledWith(['m1'], ['trash'], undefined);
+    expect(client.deleteEmail).not.toHaveBeenCalled();
   });
 
   it('takes it out of the Trash alone when it is in the Inbox too', async () => {

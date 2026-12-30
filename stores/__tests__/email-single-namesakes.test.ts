@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
@@ -35,6 +36,7 @@ const makeClient = () => ({
   moveEmail: vi.fn().mockResolvedValue(undefined),
   moveToTrash: vi.fn().mockResolvedValue(undefined),
   deleteEmail: vi.fn().mockResolvedValue(undefined),
+  getEmailPlaces: placesAsShown,
   getMailboxes: vi.fn().mockResolvedValue([]),
   markAsRead: vi.fn().mockResolvedValue(undefined),
   toggleStar: vi.fn().mockResolvedValue(undefined),

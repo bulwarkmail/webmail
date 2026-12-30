@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -38,6 +39,7 @@ describe('Delete in the reader after the list dropped the message (#1958)', () =
     client = {
       moveToTrash: vi.fn().mockResolvedValue(undefined),
       deleteEmail: vi.fn().mockResolvedValue(undefined),
+      getEmailPlaces: placesAsShown,
     } as never;
     useAuthStore.setState({
       activeAccountId: 'account-a',

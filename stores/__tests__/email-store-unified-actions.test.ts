@@ -8,6 +8,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { jmapError } from '@/lib/jmap/jmap-error';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 
 // Regression coverage for issue #281: single-email actions performed in the
 // unified inbox must be routed to the *email's own account* client, not the
@@ -66,6 +67,7 @@ function makeClient() {
     moveToTrash: vi.fn().mockResolvedValue(undefined),
     batchMarkAsRead: vi.fn().mockResolvedValue(undefined),
     batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
+    getEmailPlaces: vi.fn(placesAsShown),
     batchMoveEmails: vi.fn().mockResolvedValue(undefined),
     batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
     markAsSpam: vi.fn().mockResolvedValue(undefined),

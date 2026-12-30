@@ -61,7 +61,7 @@ import { RowTranslatorsProvider } from "./row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { toast } from "@/stores/toast-store";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
-import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionStarredWithUndo, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
+import { deleteForGood, markSelectionReadWithUndo, runBatchEmailAction, setSelectionStarredWithUndo, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { measureVisibleRow } from "@/lib/virtual-row-measure";
 import { TagDisplaySourceContext, useMeasuredTagDisplaySource } from "@/hooks/use-tag-display";
@@ -1028,8 +1028,12 @@ export function EmailList({
         await removeFromFolder(asked.emails, asked);
         return;
       }
-      await runBatchEmailAction(() => batchDelete(client, isInTrash, asked), {
-        success: batchToastTitle(tRoot, isInTrash ? 'delete' : 'trash', rows, disableThreading),
+      if (isInTrash) {
+        await deleteForGood(client, asked, tRoot, batchToastTitle(tRoot, 'delete', rows, disableThreading));
+        return;
+      }
+      await runBatchEmailAction(() => batchDelete(client, false, asked), {
+        success: batchToastTitle(tRoot, 'trash', rows, disableThreading),
         error: tNotifications('error_deleting'),
         undo: undoMoveAction(client, restore, undo),
       });

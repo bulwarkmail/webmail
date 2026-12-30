@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { answerPlaces } from '@/lib/__tests__/helpers/places';
 import { JMAPClient, RequestTimeoutError } from '@/lib/jmap/client';
 import { clearAllStores } from '@/lib/account-state-manager';
 import { useEmailStore } from '../email-store';
@@ -45,7 +46,9 @@ beforeEach(() => {
     const login = ['a', 'b'].find(id => url === `https://${id}.example.invalid/jmap`);
     if (!login) throw new Error(`Blocked unexpected URL: ${url}`);
     expect(new Headers(init.headers).get('Authorization')).toBe(`Bearer synthetic-${login}`);
-    const [[method, args]] = JSON.parse(String(init.body)).methodCalls;
+    const { methodCalls } = JSON.parse(String(init.body)), places = answerPlaces(methodCalls);
+    if (places) return new Response(JSON.stringify(places));
+    const [[method, args]] = methodCalls;
     if (method === 'Mailbox/get') return new Response(JSON.stringify({ methodResponses: [[method, { list: [] }, '0']] }));
     expect(method).toBe('Email/set');
     const r = { login, ...args }; const index = requests.length; requests.push(r);

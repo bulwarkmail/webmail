@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { answerPlaces } from '@/lib/__tests__/helpers/places';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
@@ -66,6 +67,8 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
       const login = (['a', 'b'] as const).find(id => url === `${server(id)}/jmap`);
       if (!login) throw new Error(`Unexpected synthetic request: ${url}`);
       const body = JSON.parse(String(init.body)) as { methodCalls: [string, Args, string][] };
+      const places = answerPlaces(body.methodCalls as never);
+      if (places) return new Response(JSON.stringify(places), { status: 200 });
       const methodResponses = body.methodCalls.map(([method, args, tag]) => {
         requests.push({ login, authorization: new Headers(init.headers).get('Authorization'), method, args });
         if (method === 'Mailbox/get') return [method, { accountId: args.accountId, list: folders[login][args.accountId] ?? [] }, tag];

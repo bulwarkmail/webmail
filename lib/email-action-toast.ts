@@ -1,5 +1,5 @@
 import { toast } from "@/stores/toast-store";
-import { useEmailStore, resolveEmailActionContext, resolveSelectedEmails, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore, resolveEmailActionContext, resolveSelectedEmails, type DeleteRequest, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email-store";
 import type { ToastAction } from "@/components/ui/toast";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Email } from "@/lib/jmap/types";
@@ -292,7 +292,7 @@ export function toastWithUndo(title: string, undo: UndoToastAction | undefined, 
  */
 export async function runBatchEmailAction(
   run: () => Promise<boolean | void>,
-  messages: { success?: string; error: string; describeError?: (error: unknown) => string | undefined; undo?: ToastAction; isCurrent?: () => boolean },
+  messages: { success?: string; successMessage?: string; error: string; describeError?: (error: unknown) => string | undefined; undo?: ToastAction; isCurrent?: () => boolean },
 ): Promise<void> {
   // An error left over from an earlier action is not this action's outcome.
   useEmailStore.setState({ error: null });
@@ -312,6 +312,42 @@ export async function runBatchEmailAction(
   if (storeError) {
     toast.error(messages.error, storeError);
   } else if (ran !== false && messages.success) {
-    toastWithUndo(messages.success, messages.undo);
+    toastWithUndo(messages.success, messages.undo, messages.successMessage);
   }
+}
+
+/**
+ * Deletes for good what the user was asked about. A message that is no
+ * longer where the question found it stays, and the toast says how many did. `t`: the root translator.
+ * `success`: the toast when all of them went.
+ */
+export async function deleteForGood(
+  client: IJMAPClient,
+  asked: DeleteRequest,
+  t: (key: string, values?: Record<string, string | number>) => string,
+  success: string,
+): Promise<void> {
+  const messages: Parameters<typeof runBatchEmailAction>[1] = { success, error: t('notifications.error_deleting') };
+  await runBatchEmailAction(async () => {
+    const done = await useEmailStore.getState().batchDelete(client, true, asked);
+    const { destroyed, moved, gone } = asked.outcome;
+    const { error } = useEmailStore.getState();
+    if (done && moved + gone > 0) {
+      const kept = moved > 0 ? t('notifications.some_not_deleted', { count: moved }) : undefined;
+      if (destroyed === 0) {
+        toast.info(asked.emails.length === 1 && kept ? t('pwaWindows.message_moved') : kept ?? t('deep_link.message_not_found'));
+        return false;
+      }
+      messages.success = t('notifications.emails_deleted', { count: destroyed });
+      messages.successMessage = kept;
+    }
+    // Some of it went or stayed, and one account didn't answer or refused.
+    if (!done && error && destroyed + moved > 0) {
+      const said = destroyed > 0 ? `${t('notifications.emails_deleted', { count: destroyed })}. ${error}` : error;
+      toast.error(t('notifications.some_not_deleted', { count: asked.emails.length - destroyed - gone }), said);
+      useEmailStore.setState({ error: null });
+      return false;
+    }
+    return done;
+  }, messages);
 }

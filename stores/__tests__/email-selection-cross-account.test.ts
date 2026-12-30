@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -23,6 +24,7 @@ const initialAuthState = useAuthStore.getState();
 const initialEmailState = useEmailStore.getState();
 const makeClient = () => ({
   batchDeleteEmails: vi.fn(async () => {}),
+  getEmailPlaces: placesAsShown,
   getMailboxes: vi.fn(async () => []),
 }) as unknown as IJMAPClient;
 let clientA: IJMAPClient;

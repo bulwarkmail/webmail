@@ -27,7 +27,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useEmailStore, deleteRequest, ArchiveMailboxNotFoundError, resolveSelectedEmails, shouldConfirmBulkDelete, removalFolder, canRemoveFromFolder, restoreBatchesForSelection , type CrossAccountMoveReceipt } from "@/stores/email-store";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
-import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
+import { deleteForGood, markSelectionReadWithUndo, runBatchEmailAction, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { toast } from "@/stores/toast-store";
 import { useListConfirmDialog } from "@/hooks/use-list-confirm-dialog";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -124,6 +124,7 @@ export function MvListToolbar({
   const tSidebar = useTranslations("sidebar");
   const tCommon = useTranslations("common");
   const tViewer = useTranslations("email_viewer");
+  const tRoot = useTranslations();
   const tNotifications = useTranslations("notifications");
   const tSpam = useTranslations("email_viewer.spam");
   const undo = undoLabels(tNotifications);
@@ -280,11 +281,14 @@ export function MvListToolbar({
         await removeFromFolder(asked.emails, asked);
         return;
       }
-      const restore = permanent ? null : asked.restore;
-      await runBatchEmailAction(() => batchDelete(client, permanent, asked), {
+      if (permanent) {
+        await deleteForGood(client, asked, tRoot, tNotifications("emails_deleted", { count: selectionCount }));
+        return;
+      }
+      await runBatchEmailAction(() => batchDelete(client, false, asked), {
         success: tNotifications("emails_deleted", { count: selectionCount }),
         error: tNotifications("error_deleting"),
-        undo: undoMoveAction(client, restore, undo),
+        undo: undoMoveAction(client, asked.restore, undo),
       });
     });
 

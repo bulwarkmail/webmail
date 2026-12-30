@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { useEmailStore, resolveSelectedEmails } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { emailKeyFor } from '@/lib/thread-utils';
@@ -33,6 +34,7 @@ const mailbox = (overrides: Partial<Mailbox>): Mailbox => ({
 
 const makeClient = (mailboxes: Mailbox[]) => ({
   batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
+  getEmailPlaces: placesAsShown,
   batchMoveEmails: vi.fn().mockResolvedValue(undefined),
   batchMarkAsRead: vi.fn().mockResolvedValue(undefined),
   getMailboxes: vi.fn().mockResolvedValue(mailboxes),

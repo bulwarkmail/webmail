@@ -95,6 +95,8 @@ const seed = (word: string): Stored[] => ['m1', 'm2', 'm3'].map((id, i) => ({
   id, threadId: `t-${id}`, subject: `${word} ${id}`, mailboxIds: { in: true }, keywords: {}, receivedAt: `2026-12-0${9 - i}T10:00:00Z`,
 }));
 const store = () => useEmailStore.getState();
+/** "Delete permanently": what the Inbox holds can be deleted for good, too. */
+const permanently = () => useSettingsStore.setState({ deleteAction: 'permanent' });
 let client: JMAPClient;
 
 function setUp() {
@@ -142,7 +144,7 @@ describe.each(WAYS)('a hit of a search in another account, with $way', (way) => 
     ['tagged', (hit) => store().patchEmailKeywords(client, hit.id, { '$label:red': true }, emailKeyFor(hit))],
     ['marked as spam', (hit) => store().markAsSpam(client, hit.id, emailKeyFor(hit))],
     ['deleted', (hit) => store().deleteEmail(client, hit.id, false, emailKeyFor(hit))],
-    ['deleted for good', (hit) => store().deleteEmail(client, hit.id, true, emailKeyFor(hit))],
+    ['deleted for good', (hit) => { permanently(); return store().deleteEmail(client, hit.id, true, emailKeyFor(hit)); }],
     ['moved', (hit) => store().moveToMailboxCrossAware(client, hit.id, id('dr'), emailKeyFor(hit))],
     ['dragged to a folder', (hit) => store().moveEmailsToMailbox(client, [hit.id], id('dr'), 'carol', [hit])],
   ];
@@ -266,7 +268,7 @@ describe.each(WAYS)('a list of the folder with hits left from a search, with $wa
     ['tagged', (e) => store().patchEmailKeywords(client, e.id, { '$label:red': true }, emailKeyFor(e))],
     ['marked as spam', (e) => store().markAsSpam(client, e.id, emailKeyFor(e))],
     ['deleted', (e) => store().deleteEmail(client, e.id, false, emailKeyFor(e))],
-    ['deleted for good', (e) => store().deleteEmail(client, e.id, true, emailKeyFor(e))],
+    ['deleted for good', (e) => { permanently(); return store().deleteEmail(client, e.id, true, emailKeyFor(e)); }],
     ['moved', (e, folder) => store().moveToMailboxCrossAware(client, e.id, folder('dr'), emailKeyFor(e))],
     ['dragged to a folder', (e, folder) => store().moveEmailsToMailbox(client, [e.id], folder('dr'), 'carol', [e])],
     ['ticked and read', () => store().batchMarkAsRead(client, true)],
@@ -274,7 +276,7 @@ describe.each(WAYS)('a list of the folder with hits left from a search, with $wa
     ['ticked and archived', () => store().batchArchive(client)],
     ['ticked and marked as spam', (e) => store().batchMarkAsSpam(client, [e.id])],
     ['ticked and deleted', () => store().batchDelete(client)],
-    ['ticked and deleted for good', () => store().batchDelete(client, true)],
+    ['ticked and deleted for good', () => { permanently(); return store().batchDelete(client, true); }],
     ['ticked and moved', (_e, folder) => store().batchMoveToMailbox(client, folder('dr'))],
   ];
   it.each(single)('has each row %s in its own account', async (_what, change) => {

@@ -23,8 +23,8 @@ vi.mock('@/components/error', () => ({
   EmailViewerErrorFallback: () => null,
 }));
 vi.mock('next-intl', () => ({ useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key), useLocale: () => 'en' }));
-const toasts = vi.hoisted(() => ({ errors: [] as string[] }));
-vi.mock('@/stores/toast-store', () => ({ toast: { error: (title: string) => toasts.errors.push(title), success: () => {} } }));
+const toasts = vi.hoisted(() => ({ errors: [] as string[], infos: [] as string[] }));
+vi.mock('@/stores/toast-store', () => ({ toast: { error: (title: string) => toasts.errors.push(title), info: (title: string) => toasts.infos.push(title), success: () => {} } }));
 vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => true }));
 
 const asked = vi.hoisted(() => ({ questions: [] as Array<Record<string, unknown>>, answer: true }));
@@ -39,7 +39,8 @@ vi.mock('@/hooks/use-confirm-dialog', () => ({
 }));
 vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 
-const calls = vi.hoisted(() => ({ order: [] as string[], offer: [] as unknown[][], deleteArgs: [] as unknown[][], fail: false }));
+const calls = vi.hoisted(() => ({ order: [] as string[], offer: [] as unknown[][], deleteArgs: [] as unknown[][], fail: false, moved: null as Error | null }));
+const MessageMovedError = vi.hoisted(() => class extends Error { constructor(readonly mailboxIds: Record<string, boolean>) { super('moved'); } });
 vi.mock('@/lib/popout/moved-undo', () => ({
   offerMoveUndo: async (...args: unknown[]) => {
     calls.order.push(`offer:${args[0]}`);
@@ -78,6 +79,7 @@ vi.mock('@/stores/email-store', () => ({
   resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
   restoreBatchesFor: (emails: Array<{ id: string }>, client: unknown) => [{ client, points: emails.map((e) => ({ id: e.id })) }],
   // The real rule's Trash part: a message that is only there is destroyed.
+  MessageMovedError,
   isOnlyWhereDeleteDestroys: (email: { mailboxIds: Record<string, boolean> }, folders: Array<{ id: string; role?: string }>) =>
     Object.keys(email.mailboxIds).every((id) => folders.some((folder) => folder.id === id && folder.role === 'trash')),
   useEmailStore: selectorStore({
@@ -85,6 +87,7 @@ vi.mock('@/stores/email-store', () => ({
     deleteEmail: async (...args: unknown[]) => {
       calls.deleteArgs.push(args);
       if (calls.fail) throw new Error('server said no');
+      if (calls.moved) throw calls.moved;
       calls.order.push('deleted');
       return true;
     },
@@ -123,9 +126,11 @@ beforeEach(() => {
   calls.offer = [];
   calls.deleteArgs = [];
   calls.fail = false;
+  calls.moved = null;
   asked.questions = [];
   asked.answer = true;
   toasts.errors = [];
+  toasts.infos = [];
   store.selectedMailbox = 'trash';
   MESSAGE.mailboxIds = { trash: true };
 });
@@ -173,6 +178,20 @@ describe('Delete forever in a message window from Trash', () => {
     await waitFor(() => expect(toasts.errors).toEqual(['notifications.error_deleting']));
     expect(calls.offer).toHaveLength(0);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('stays open when the message is in another folder by now, and the next Delete goes by that', async () => {
+    const { onClose } = await open();
+    calls.moved = new MessageMovedError({ inbox: true });
+    await deleteNow();
+    await waitFor(() => expect(toasts.infos).toEqual(['pwaWindows.message_moved']));
+    expect(toasts.errors).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+    calls.moved = null;
+    await waitFor(() => expect((viewerProps.current!.email as { mailboxIds: object }).mailboxIds).toEqual({ inbox: true }));
+    await deleteNow();
+    expect(asked.questions).toHaveLength(1);
+    expect(calls.deleteArgs[1][2]).toBe(false);
   });
 
   it('outside Trash Delete still moves to Trash without the permanent question', async () => {

@@ -6,7 +6,7 @@ import { EmailViewer } from "@/components/email/email-viewer";
 import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
-import { useEmailStore, isOnlyWhereDeleteDestroys, resolveEmailBlobContext, restoreBatchesFor, type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email-store";
+import { useEmailStore, isOnlyWhereDeleteDestroys, MessageMovedError, resolveEmailBlobContext, restoreBatchesFor, type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -479,11 +479,18 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const restore = permanent ? null : restoreBatchesFor([email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
-      if (await deleteEmail(client, email.id, permanent, emailKeyFor(email), { ...actionSource, email })) {
+      if (await deleteEmail(client, email.id, permanent, emailKeyFor(email), { ...actionSource, email }, permanent ? {} : undefined)) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow());
         onClose();
       }
     } catch (err) {
+      if (err instanceof MessageMovedError) {
+        // The next Delete goes by where it is now.
+        const { mailboxIds } = err;
+        setEmail((prev) => (prev && prev.id === email.id ? { ...prev, mailboxIds } : prev));
+        toast.info(t('pwaWindows.message_moved'));
+        return;
+      }
       console.error('Delete failed:', err);
       toast.error(tNotifications('error_deleting'));
     }

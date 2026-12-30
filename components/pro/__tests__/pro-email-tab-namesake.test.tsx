@@ -1,6 +1,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 
 /**
@@ -75,6 +76,7 @@ function makeClient(ownAccount: string, messages: Record<string, Email>) {
     getEmail: vi.fn(async (_id: string, accountId?: string) => messages[accountId ?? ownAccount] ?? null),
     moveToTrash: vi.fn(async () => {}),
     deleteEmail: vi.fn(async () => {}),
+    getEmailPlaces: placesAsShown,
     moveEmail: vi.fn(async () => {}),
     markAsRead: vi.fn(async () => {}),
     toggleStar: vi.fn(async () => {}),
