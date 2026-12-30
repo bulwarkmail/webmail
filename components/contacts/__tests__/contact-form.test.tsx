@@ -851,6 +851,31 @@ describe('ContactForm keeps what was not edited', () => {
     });
   });
 
+  describe('a card with several notes', () => {
+    const withNotes = (notes: ContactCard['notes']): ContactCard => ({ ...existingContact, notes });
+    const saveNote = async (contact: ContactCard, shown: string, typed: string) => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(<ContactForm contact={contact} onSave={onSave} onCancel={vi.fn()} />);
+      const field = screen.getByPlaceholderText<HTMLTextAreaElement>('note_placeholder');
+      expect(field.value).toBe(shown);
+      fireEvent.change(field, { target: { value: typed } });
+      fireEvent.submit(screen.getByText('save').closest('form')!);
+      await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+      return (onSave.mock.calls[0][0] as Partial<ContactCard>).notes;
+    };
+    const outlook = { k1: { note: '\r\n' }, k2: { note: 'Birthday present\r\n' } };
+
+    it('shows and saves the first one with text', async () => {
+      expect(await saveNote(withNotes(outlook), 'Birthday present\n', 'Bought it'))
+        .toEqual({ k1: { note: '\r\n' }, k2: { note: 'Bought it' } });
+    });
+
+    it('keeps the others when the shown one is emptied', async () => {
+      expect(await saveNote(withNotes({ ...outlook, k3: { note: 'Likes tea' } }), 'Birthday present\n', ''))
+        .toEqual({ k1: { note: '\r\n' }, k3: { note: 'Likes tea' } });
+    });
+  });
+
   it('still sends every field of a new contact, its address in the order of the country typed', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
