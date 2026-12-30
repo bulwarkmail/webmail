@@ -204,6 +204,20 @@ describe('the line at the top of the opened app', () => {
       expect(appSignIn).toHaveBeenCalledWith(CHAT.url);
     });
 
+    it('opens the app as a link when the desktop app refuses', async () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      desktop('instance', { appSignIn });
+      view(CHAT);
+      report('signed-out');
+      fireEvent.click(screen.getByRole('button', { name: 'sign_in' }));
+      await Promise.resolve();
+      expect(open).not.toHaveBeenCalled();
+      appSignIn.mockResolvedValueOnce(false);
+      fireEvent.click(screen.getByRole('button', { name: 'sign_in' }));
+      await vi.waitFor(() => expect(open).toHaveBeenCalledWith(CHAT.url, '_blank', 'noopener,noreferrer'));
+      open.mockRestore();
+    });
+
     it.each([
       ['an older shell', 'instance', {}, CHAT],
       ['standalone', 'standalone', { appSignIn }, CHAT],

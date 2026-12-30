@@ -154,7 +154,10 @@ export function SidebarAppStateLine({ app }: { app: { id: string; name: string; 
       {signInUrl && inWindow && (
         <button
           type="button"
-          onClick={() => void openAppSignInInApp(signInUrl)}
+          onClick={async () => {
+            // Refused, as for an app that leads on to another host: a link, as elsewhere.
+            if (!(await openAppSignInInApp(signInUrl))) window.open(signInUrl, '_blank', 'noopener,noreferrer');
+          }}
           className="font-medium text-primary hover:underline"
         >
           {tLogin('sign_in')}
