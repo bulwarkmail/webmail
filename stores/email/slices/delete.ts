@@ -13,7 +13,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts, patchViewedFolders } from "@/stores/email/counters";
-import { MessageMovedError, REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection, stillDestroysWhereAsked } from "@/stores/email/deletes";
+import { MessageMovedError, REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderIdsOf, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection, stillDestroysWhereAsked } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, mailboxesInView, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { messageMatcher, messagesMatcher, singleEmailMatcher, withFolders, withoutRows } from "@/stores/email/row-patches";
@@ -433,7 +433,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // Permanent delete - in the email's own account, like the batch path. Except for
         // Shift+Delete, which means wherever it is, the server says first whether it is still
         // where the user was asked about it.
-        const place = forceDelete === 'anywhere' ? undefined : await effectiveClient.getEmailPlace(emailId, accountId);
+        const place = forceDelete === 'anywhere' ? undefined : await effectiveClient.getEmailPlace(emailId, folderIdsOf(email), accountId);
         if (place && !stillDestroysWhereAsked(email, place, accountId)) {
           const mailboxIds = Object.fromEntries(Object.keys(place).map((id) => [id, true]));
           setHere((state) => withFolders(state, target.matcherFor ? target.matcherFor(state) : target.isTarget, mailboxIds));

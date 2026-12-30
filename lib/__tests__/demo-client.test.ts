@@ -243,7 +243,7 @@ describe('DemoJMAPClient untagged search', () => {
 
 it('says which folder a message is in, and what that folder is for', async () => {
   const client = new DemoJMAPClient();
-  expect(await client.getEmailPlace('demo-email-trash-promo')).toEqual({ 'demo-mailbox-trash': 'trash' });
+  expect(await client.getEmailPlace('demo-email-trash-promo', ['demo-mailbox-trash'])).toEqual({ 'demo-mailbox-trash': 'trash' });
   await client.deleteEmail('demo-email-trash-promo');
-  expect(await client.getEmailPlace('demo-email-trash-promo')).toBeNull();
+  expect(await client.getEmailPlace('demo-email-trash-promo', ['demo-mailbox-trash'])).toBeNull();
 });

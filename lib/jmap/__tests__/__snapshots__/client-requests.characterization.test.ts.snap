@@ -3179,7 +3179,9 @@ exports[`JMAPClient requests, server mode errnodesc > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -11110,7 +11112,9 @@ exports[`JMAPClient requests, server mode error > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -20192,7 +20196,9 @@ exports[`JMAPClient requests, server mode firstok > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -29356,7 +29362,9 @@ exports[`JMAPClient requests, server mode http500 > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -37051,7 +37059,9 @@ exports[`JMAPClient requests, server mode missing > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -45978,7 +45988,9 @@ exports[`JMAPClient requests, server mode notset > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -45995,7 +46007,7 @@ exports[`JMAPClient requests, server mode notset > getEmailPlace 1`] = `
   ],
   "result": {
     "value": {
-      "B:mb-inbox": "inbox",
+      "B:mb-inbox": null,
     },
   },
 }
@@ -56892,7 +56904,9 @@ exports[`JMAPClient requests, server mode notsetnodesc > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -56909,7 +56923,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getEmailPlace 1`] = `
   ],
   "result": {
     "value": {
-      "B:mb-inbox": "inbox",
+      "B:mb-inbox": null,
     },
   },
 }
@@ -68105,7 +68119,9 @@ exports[`JMAPClient requests, server mode ok > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -68122,7 +68138,7 @@ exports[`JMAPClient requests, server mode ok > getEmailPlace 1`] = `
   ],
   "result": {
     "value": {
-      "B:mb-inbox": "inbox",
+      "B:mb-inbox": null,
     },
   },
 }
@@ -79206,7 +79222,9 @@ exports[`JMAPClient requests, server mode seterror > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -79223,7 +79241,7 @@ exports[`JMAPClient requests, server mode seterror > getEmailPlace 1`] = `
   ],
   "result": {
     "value": {
-      "B:mb-inbox": "inbox",
+      "B:mb-inbox": null,
     },
   },
 }
@@ -90095,7 +90113,9 @@ exports[`JMAPClient requests, server mode throw > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",
@@ -90129,7 +90149,9 @@ exports[`JMAPClient requests, server mode throw > getEmailPlace 1`] = `
           "Mailbox/get",
           {
             "accountId": "B",
-            "ids": null,
+            "ids": [
+              "mb-trash",
+            ],
             "properties": [
               "id",
               "role",

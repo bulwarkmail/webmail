@@ -260,7 +260,7 @@ export class DemoMailLists extends DemoDomain {
     return this.data.emails.filter(e => wanted.has(e.id)).map(e => this.#pickEmailFields(e, properties));
   }
 
-  async getEmailPlace(emailId: string, accountId?: string): Promise<EmailPlace | null> {
+  async getEmailPlace(emailId: string, _folderIds: string[], accountId?: string): Promise<EmailPlace | null> {
     const email = this.data.emails.find((e) => e.id === emailId);
     if (!email) return null;
     const folders = accountId ? this.data.sharedMailboxes[accountId]?.mailboxes ?? this.data.mailboxes : this.data.mailboxes;

@@ -43,7 +43,7 @@ const { ProEmailView } = await import('@/components/pro/pro-email-view');
 const { useEmailActions } = await import('../use-email-actions');
 
 type Folders = Record<string, string | null>;
-interface Server { url: string; folders: Record<string, Folders>; mail: Record<string, string[]>; requests: string[]; sets: Array<Record<string, unknown>>; reads: 'ok' | 'down' | 'refused' | 'silent' | 'gone' }
+interface Server { url: string; folders: Record<string, Folders>; mail: Record<string, string[]>; requests: string[]; sets: Array<Record<string, unknown>>; reads: 'ok' | 'down' | 'refused' | 'silent' | 'folderless' | 'gone' }
 const FOLDERS: Folders = { inbox: 'inbox', trash: 'trash', junk: 'junk', below: null };
 const newServer = (url: string): Server => ({
   url, folders: { own: { ...FOLDERS }, second: { ...FOLDERS } }, mail: { own: ['trash'], second: ['trash'] }, requests: [], sets: [], reads: 'ok',
@@ -60,7 +60,14 @@ const onServer = (mailboxIds: Record<string, boolean>): Email => ({
 
 const answerOf = (at: Server, method: string, args: Record<string, unknown>): Record<string, unknown> => {
   const account = args.accountId as string;
-  if (method === 'Mailbox/get') return { accountId: account, list: Object.entries(at.folders[account]).map(([id, role]) => ({ id, name: id, role })) };
+  if (method === 'Mailbox/get') {
+    const has = Object.entries(at.folders[account]).map(([id, role]) => ({ id, name: id, role }));
+    if (at.reads === 'folderless') return { accountId: account, list: [], notFound: [] };
+    // As with more folders than a server gives at once: not all of them come without their ids.
+    if (!args.ids) return { accountId: account, list: has.slice(0, 1), notFound: [] };
+    const ids = args.ids as string[];
+    return { accountId: account, list: has.filter(({ id }) => ids.includes(id)), notFound: ids.filter((id) => !(id in at.folders[account])) };
+  }
   if (method === 'Email/get') {
     if (at.reads === 'gone') return { accountId: account, list: [], notFound: args.ids };
     if (at.reads === 'silent') return { accountId: account, list: [], notFound: [] };
@@ -208,7 +215,8 @@ describe.each(places)('deleting for good from %s', (_name, open) => {
   });
 
   it.each([
-    ['there is no connection', 'down'], ['the server refuses to say', 'refused'], ['the answer leaves the message out', 'silent'],
+    ['there is no connection', 'down'], ['the server refuses to say', 'refused'],
+    ['the answer leaves the message out', 'silent'], ['the answer leaves its folder out', 'folderless'],
   ] as const)('destroys nothing and says so when %s', async (_why, reads) => {
     state().selectMailbox('trash');
     const it = await open('own', 'trash');
@@ -229,10 +237,12 @@ describe.each(places)('deleting for good from %s', (_name, open) => {
     expect(it.hasLeft()).toBe(true);
   });
 
-  it('leaves it alone once its folder is no longer the Trash', async () => {
+  it.each([
+    ['is no longer the Trash', () => { server.folders.own.trash = null; }], ['is gone', () => { delete server.folders.own.trash; }],
+  ])('leaves it alone once its folder %s', async (_what, change) => {
     state().selectMailbox('trash');
     const it = await open('own', 'trash');
-    question.meanwhile = () => { server.folders.own.trash = null; };
+    question.meanwhile = change;
     await run(it.del());
     expect(server.sets).toEqual([]);
     expect(toasts()).toEqual(MOVED);
