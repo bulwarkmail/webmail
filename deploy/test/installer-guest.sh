@@ -694,7 +694,7 @@ done
 EOF
 	gput "$run/seven.sh" /tmp/bw/seven.sh
 	seven() { g "sudo sh /tmp/bw/seven.sh $*"; }
-	restored_all() { [ "$(grep -c 'restored bulwark_bulwark-' "$1")" = 7 ]; }
+	restored_all() { [ "$(grep -c 'swapped bulwark_bulwark-' "$1")" = 7 ]; }
 
 	seven set adopted
 	log "installer takes it over"

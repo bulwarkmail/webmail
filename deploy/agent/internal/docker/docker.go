@@ -78,6 +78,46 @@ type Size struct {
 	Files int64
 }
 
+// FSInfo describes the filesystem backing a volume.
+type FSInfo struct {
+	ID        string // filesystem identifier (volumes sharing ID share free space)
+	Free      uint64 // bytes available to non-root (matching df)
+	BlockSize uint64
+}
+
+// EntryMtime is a directory or symlink whose metadata BusyBox tar -xpf does
+// not preserve: directory/symlink mtimes and symlink ownership (lchown).
+type EntryMtime struct {
+	Path  string
+	Unix  int64
+	Owner string // "uid:gid" for symlinks, empty otherwise
+}
+
+// RestorePrefix marks temporary restore directories inside a volume.
+const RestorePrefix = ".bulwark-restore-"
+
+// LabelHelper marks short-lived helper containers so leftovers from a daemon
+// crash under live-restore can be removed before another run touches data.
+const LabelHelper = "bulwark.helper"
+
+// NewRestoreDir returns a fresh, unpredictable staging directory name.
+func NewRestoreDir() string {
+	return RestorePrefix + strings.ToLower(rand.Text())
+}
+
+// ValidRestoreDir reports whether name is a safe top-level restore directory.
+func ValidRestoreDir(name string) bool {
+	if !strings.HasPrefix(name, RestorePrefix) || len(name) <= len(RestorePrefix) {
+		return false
+	}
+	for _, r := range name[len(RestorePrefix):] {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') {
+			return false
+		}
+	}
+	return true
+}
+
 // API is the part of Docker the agent uses. Tests use a fake.
 type API interface {
 	Inspect(ctx context.Context, name string) (Container, error)
@@ -91,12 +131,31 @@ type API interface {
 	Remove(ctx context.Context, name string) error
 	Logs(ctx context.Context, name string, tail int) (string, error)
 	CopyFrom(ctx context.Context, name, src, dst string) error
-	// VolumeExport writes a tar of the volume's contents to w.
+	// VolumeExport writes a tar of the volume's contents to w, excluding
+	// temporary restore directories.
 	VolumeExport(ctx context.Context, image, volume string, w io.Writer) error
-	// VolumeImport empties the volume and extracts the tar from r into it.
-	VolumeImport(ctx context.Context, image, volume string, r io.Reader) error
-	// VolumeSize is how much the volume holds, roughly.
+	// VolumeFS returns the filesystem ID and free space of volume.
+	VolumeFS(ctx context.Context, image, volume string) (FSInfo, error)
+	// StageVolume unpacks r into a fresh 0700 root-owned directory named
+	// dirName inside volume and restores directory/symlink mtimes without
+	// touching live files.
+	StageVolume(ctx context.Context, image, volume, dirName string, r io.Reader, mtimes []EntryMtime) error
+	// ExportStaged writes a tar of the unpacked backup in dirName/new to w.
+	ExportStaged(ctx context.Context, image, volume, dirName string, w io.Writer) error
+	// SwapVolume moves live entries to dirName/old, fsyncs a marker, and moves
+	// dirName/new into /data. Idempotent and reversible via UndoVolume.
+	SwapVolume(ctx context.Context, image, volume, dirName string) error
+	// UndoVolume restores live entries from dirName/old back to /data and
+	// removes dirName. Idempotent across crashes at any line.
+	UndoVolume(ctx context.Context, image, volume, dirName string) error
+	// DiscardRestore removes dirName (staged data after failure or old data
+	// after commit) and keeps /data's mtime intact.
+	DiscardRestore(ctx context.Context, image, volume, dirName string) error
+	// VolumeSize is how much the volume holds, roughly, excluding restore
+	// staging directories.
 	VolumeSize(ctx context.Context, image, volume string) (Size, error)
+	// CleanupHelpers removes orphaned helper containers left by a daemon crash.
+	CleanupHelpers(ctx context.Context) error
 	RootDir(ctx context.Context) (string, error)
 	RemoveImage(ctx context.Context, ref string) error
 }
@@ -298,7 +357,11 @@ func (c *CLI) Start(ctx context.Context, name string) error {
 }
 
 func (c *CLI) Stop(ctx context.Context, name string, timeout time.Duration) error {
-	_, err := c.run(ctx, nil, nil, "stop", "--time", strconv.Itoa(int(timeout.Seconds())), name)
+	// Bound docker stop so a wedged containerd shim cannot stall the agent forever.
+	limit := max(timeout, 5*time.Second) + 30*time.Second
+	sctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	_, err := c.run(sctx, nil, nil, "stop", "--time", strconv.Itoa(int(timeout.Seconds())), name)
 	return err
 }
 
@@ -337,7 +400,7 @@ func helperArgs(image, volume, target string, ro bool, caps []string, entrypoint
 	// Without a log driver Docker doesn't keep an export's data as the
 	// container's log.
 	args := []string{"run", "--rm", "--interactive", "--network", "none", "--log-driver", "none", "--user", "0:0",
-		"--security-opt", "no-new-privileges", "--cap-drop", "ALL"}
+		"--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--label", LabelHelper + "=1"}
 	for _, c := range caps {
 		args = append(args, "--cap-add", c)
 	}
@@ -359,22 +422,327 @@ func (c *CLI) helper(ctx context.Context, stdin io.Reader, stdout io.Writer, arg
 	return out, err
 }
 
+func (c *CLI) CleanupHelpers(ctx context.Context) error {
+	out, err := c.run(ctx, nil, nil, "ps", "-aq", "--filter", "label="+LabelHelper+"=1")
+	if err != nil {
+		return err
+	}
+	ids := strings.Fields(out)
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err = c.run(ctx, nil, nil, append([]string{"rm", "--force"}, ids...)...)
+	return err
+}
+
 func (c *CLI) VolumeExport(ctx context.Context, image, volume string, w io.Writer) error {
 	_, err := c.helper(ctx, nil, w, helperArgs(image, volume, "/data", true,
-		[]string{"DAC_READ_SEARCH"}, "tar", "-C", "/data", "-cf", "-", "."))
+		[]string{"DAC_READ_SEARCH"}, "tar", "-C", "/data", "--exclude=./"+RestorePrefix+"*", "-cf", "-", "."))
 	return err
 }
 
-func (c *CLI) VolumeImport(ctx context.Context, image, volume string, r io.Reader) error {
-	_, err := c.helper(ctx, r, nil, helperArgs(image, volume, "/data", false,
-		[]string{"CHOWN", "FOWNER", "DAC_OVERRIDE"}, "sh", "-c",
-		"find /data -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar -C /data -xpf -"))
+func (c *CLI) VolumeFS(ctx context.Context, image, volume string) (FSInfo, error) {
+	out, err := c.helper(ctx, nil, nil, helperArgs(image, volume, "/data", true,
+		[]string{"DAC_READ_SEARCH"}, "stat", "-f", "-c", "%i %a %S", "/data"))
+	if err != nil {
+		return FSInfo{}, err
+	}
+	return parseFSInfo(out)
+}
+
+func parseFSInfo(out string) (FSInfo, error) {
+	f := strings.Fields(out)
+	if len(f) < 3 {
+		return FSInfo{}, codes.Wrap(codes.DockerFailed, fmt.Errorf("stat -f: unexpected output %q", strings.TrimSpace(out)))
+	}
+	avail, err := strconv.ParseUint(f[1], 10, 64)
+	if err != nil {
+		return FSInfo{}, codes.Wrap(codes.DockerFailed, fmt.Errorf("stat -f: %w", err))
+	}
+	bsize, err := strconv.ParseUint(f[2], 10, 64)
+	if err != nil {
+		return FSInfo{}, codes.Wrap(codes.DockerFailed, fmt.Errorf("stat -f: %w", err))
+	}
+	var free uint64
+	if bsize > 0 && avail > (^uint64(0))/bsize {
+		free = ^uint64(0)
+	} else {
+		free = avail * bsize
+	}
+	return FSInfo{ID: f[0], Free: free, BlockSize: bsize}, nil
+}
+
+// stageScript creates a fresh root-owned 0700 outer directory (failing atomically
+// if any file, directory or symlink already has that name) and unpacks the tar
+// stream into $dir/new so live data is untouched and unreadable by the webmail.
+const stageScript = `set -e
+dir="/data/$1"
+old_meta=$(stat -c '%u:%g %a %Y' /data)
+old_owner=${old_meta%% *}
+rest=${old_meta#* }
+old_mode=${rest%% *}
+old_mtime=${rest#* }
+mkdir -m 0700 -- "$dir"
+printf '%s\n' "$old_meta" > "$dir/old-meta.tmp"
+sync
+mv -- "$dir/old-meta.tmp" "$dir/old-meta"
+sync
+mkdir -- "$dir/new"
+chown "$old_owner" "$dir/new"
+chmod "$old_mode" "$dir/new"
+touch -h -d "@$old_mtime" "$dir/new"
+tar -C "$dir/new" -xpf -
+stat -c '%u:%g %a %Y' "$dir/new" > "$dir/new-meta.tmp"
+sync
+mv -- "$dir/new-meta.tmp" "$dir/new-meta"
+sync`
+
+const mtimeScript = `set -e
+dir="/data/$1"; shift
+test ! -L "$dir" && test -d "$dir" && [ "$(stat -c '%u' "$dir")" = "0" ]
+test ! -L "$dir/new" && test -d "$dir/new"
+while [ $# -ge 3 ]; do
+  if [ "$1" != "-" ]; then
+    chown -h "$1" -- "$dir/new/$3"
+  fi
+  if [ "$2" != "-" ]; then
+    touch -h -d "$2" -- "$dir/new/$3"
+  fi
+  shift 3
+done
+stat -c '%u:%g %a %Y' "$dir/new" > "$dir/new-meta.tmp"
+sync
+mv "$dir/new-meta.tmp" "$dir/new-meta"
+sync`
+
+const exportStagedScript = `set -e
+dir="/data/$1"
+test ! -L "$dir" && test -d "$dir" && [ "$(stat -c '%u' "$dir")" = "0" ]
+test ! -L "$dir/new" && test -d "$dir/new"
+exec tar -C "$dir/new" -cf - .`
+
+// swapScript moves live entries into $dir/old, fsyncs $dir/saved, then moves
+// $dir/new entries into /data and applies the archived owner, mode and mtime
+// of /data. Refuses once undoScript has started ($dir/undoing), and is safe to
+// retry or undo after a crash at any line.
+const swapScript = `set -e
+dir="/data/$1"
+test ! -L "$dir" && test -d "$dir" && [ "$(stat -c '%u' "$dir")" = "0" ]
+if [ -e "$dir/undoing" ] || [ -L "$dir/undoing" ]; then
+  echo "restore directory is being undone, refusing to swap" >&2
+  exit 1
+fi
+if [ ! -e "$dir/new" ] && [ -f "$dir/saved" ]; then
+  if [ -s "$dir/new-meta" ]; then
+    read owner mode mtime < "$dir/new-meta"
+    if [ -n "$owner" ] && [ -n "$mode" ] && [ -n "$mtime" ]; then
+      chown "$owner" /data
+      chmod "$mode" /data
+      touch -h -d "@$mtime" /data
+    fi
+  fi
+  sync
+  exit 0
+fi
+test ! -L "$dir/new" && test -d "$dir/new"
+if [ ! -f "$dir/old-meta" ]; then
+  stat -c '%u:%g %a %Y' /data > "$dir/old-meta.tmp"
+  sync
+  mv -- "$dir/old-meta.tmp" "$dir/old-meta"
+  sync
+fi
+if [ ! -f "$dir/new-meta" ]; then
+  stat -c '%u:%g %a %Y' "$dir/new" > "$dir/new-meta.tmp"
+  sync
+  mv -- "$dir/new-meta.tmp" "$dir/new-meta"
+  sync
+fi
+mkdir -p -- "$dir/old"
+if [ ! -f "$dir/saved" ]; then
+  for f in /data/* /data/.[!.]* /data/..?*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    base=${f#/data/}
+    case "$base" in
+      .bulwark-restore-*) continue ;;
+    esac
+    mv -- "$f" "$dir/old/"
+  done
+  : > "$dir/saved.tmp"
+  sync
+  mv -- "$dir/saved.tmp" "$dir/saved"
+  sync
+fi
+for f in "$dir/new"/* "$dir/new"/.[!.]* "$dir/new"/..?*; do
+  [ -e "$f" ] || [ -L "$f" ] || continue
+  mv -- "$f" /data/
+done
+rmdir -- "$dir/new"
+read owner mode mtime < "$dir/new-meta"
+if [ -n "$owner" ] && [ -n "$mode" ] && [ -n "$mtime" ]; then
+  chown "$owner" /data
+  chmod "$mode" /data
+  touch -h -d "@$mtime" /data
+fi
+sync`
+
+// undoScript marks $dir/undoing before touching anything so swapScript never
+// mistakes an interrupted undo for a fresh swap, removes $dir/new, restores
+// live entries from $dir/old back to /data, and removes $dir.
+const undoScript = `set -e
+dir="/data/$1"
+[ -e "$dir" ] || [ -L "$dir" ] || exit 0
+test ! -L "$dir" && test -d "$dir" && [ "$(stat -c '%u' "$dir")" = "0" ]
+if [ ! -f "$dir/undoing" ]; then
+  : > "$dir/undoing.tmp"
+  sync
+  mv -- "$dir/undoing.tmp" "$dir/undoing"
+  sync
+fi
+rm -rf -- "$dir/new"
+sync
+if [ -d "$dir/old" ]; then
+  if [ -f "$dir/saved" ]; then
+    for f in /data/* /data/.[!.]* /data/..?*; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      base=${f#/data/}
+      case "$base" in
+        .bulwark-restore-*) continue ;;
+      esac
+      rm -rf -- "$f"
+    done
+    rm -f -- "$dir/saved"
+    sync
+  fi
+  for f in "$dir/old"/* "$dir/old"/.[!.]* "$dir/old"/..?*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    mv -- "$f" /data/
+  done
+  rmdir -- "$dir/old"
+fi
+if [ -s "$dir/old-meta" ]; then
+  read owner mode mtime < "$dir/old-meta"
+  rm -rf -- "$dir"
+  if [ -n "$owner" ] && [ -n "$mode" ] && [ -n "$mtime" ]; then
+    chown "$owner" /data
+    chmod "$mode" /data
+    touch -h -d "@$mtime" /data
+  fi
+else
+  mtime=$(stat -c '%Y' /data)
+  rm -rf -- "$dir"
+  touch -h -d "@$mtime" /data
+fi
+sync`
+
+// discardScript removes $dir (unpacked backup after failure or old live data
+// after commit) and restores /data's archived/previous mtime after removal.
+// It refuses if $dir/old exists unless the swap finished cleanly ($dir/saved
+// present, $dir/new absent, and $dir/undoing absent), protecting the only copy
+// of live data on a half-swapped volume.
+const discardScript = `set -e
+dir="/data/$1"
+[ -e "$dir" ] || [ -L "$dir" ] || exit 0
+test ! -L "$dir" && test -d "$dir" && [ "$(stat -c '%u' "$dir")" = "0" ]
+if [ -e "$dir/old" ] || [ -L "$dir/old" ]; then
+  if [ -e "$dir/undoing" ] || [ -L "$dir/undoing" ] || [ ! -f "$dir/saved" ] || [ -e "$dir/new" ] || [ -L "$dir/new" ]; then
+    echo "refusing to discard restore directory while old data is still needed" >&2
+    exit 1
+  fi
+fi
+owner=""; mode=""; mtime=""
+if [ -f "$dir/saved" ] && [ ! -e "$dir/new" ] && [ ! -e "$dir/undoing" ] && [ -s "$dir/new-meta" ]; then
+  read owner mode mtime < "$dir/new-meta"
+  rm -f -- "$dir/old-meta"
+elif [ -s "$dir/old-meta" ]; then
+  read owner mode mtime < "$dir/old-meta"
+fi
+rm -rf -- "$dir/old" "$dir/new"
+rm -rf -- "$dir"
+if [ -n "$owner" ] && [ -n "$mode" ] && [ -n "$mtime" ]; then
+  chown "$owner" /data
+  chmod "$mode" /data
+  touch -h -d "@$mtime" /data
+fi
+sync`
+
+var restoreCaps = []string{"CHOWN", "FOWNER", "DAC_OVERRIDE"}
+
+func (c *CLI) StageVolume(ctx context.Context, image, volume, dirName string, r io.Reader, mtimes []EntryMtime) error {
+	if !ValidRestoreDir(dirName) {
+		return codes.Wrap(codes.Internal, fmt.Errorf("invalid restore directory %q", dirName))
+	}
+	if _, err := c.helper(ctx, r, nil, helperArgs(image, volume, "/data", false,
+		restoreCaps, "sh", "-c", stageScript, "restore", dirName)); err != nil {
+		return err
+	}
+	// Restore symlink ownership and directory/symlink mtimes bottom-up in
+	// batches so ARG_MAX is never approached and arbitrary filenames are
+	// passed as argv without escaping.
+	const batch = 150
+	for i := 0; i < len(mtimes); i += batch {
+		end := min(i+batch, len(mtimes))
+		args := make([]string, 0, 3+3*(end-i))
+		args = append(args, "-c", mtimeScript, "restore", dirName)
+		for _, m := range mtimes[i:end] {
+			owner := "-"
+			if m.Owner != "" {
+				owner = m.Owner
+			}
+			ts := "-"
+			if m.Unix > 0 {
+				ts = "@" + strconv.FormatInt(m.Unix, 10)
+			}
+			args = append(args, owner, ts, m.Path)
+		}
+		if _, err := c.helper(ctx, nil, nil, helperArgs(image, volume, "/data", false,
+			restoreCaps, "sh", args...)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *CLI) ExportStaged(ctx context.Context, image, volume, dirName string, w io.Writer) error {
+	if !ValidRestoreDir(dirName) {
+		return codes.Wrap(codes.Internal, fmt.Errorf("invalid restore directory %q", dirName))
+	}
+	_, err := c.helper(ctx, nil, w, helperArgs(image, volume, "/data", true,
+		[]string{"DAC_READ_SEARCH"}, "sh", "-c", exportStagedScript, "restore", dirName))
 	return err
 }
 
-// sizeScript prints the KiB in use and then the bytes of all files, which
-// du can't tell in every image.
-const sizeScript = `du -sk /data && { find /data -type f -exec stat -c %s {} + 2>/dev/null | awk '{ n += $1 } END { printf "%.0f\n", n }' || true; }`
+func (c *CLI) SwapVolume(ctx context.Context, image, volume, dirName string) error {
+	if !ValidRestoreDir(dirName) {
+		return codes.Wrap(codes.Internal, fmt.Errorf("invalid restore directory %q", dirName))
+	}
+	_, err := c.helper(ctx, nil, nil, helperArgs(image, volume, "/data", false,
+		restoreCaps, "sh", "-c", swapScript, "restore", dirName))
+	return err
+}
+
+func (c *CLI) UndoVolume(ctx context.Context, image, volume, dirName string) error {
+	if !ValidRestoreDir(dirName) {
+		return codes.Wrap(codes.Internal, fmt.Errorf("invalid restore directory %q", dirName))
+	}
+	_, err := c.helper(ctx, nil, nil, helperArgs(image, volume, "/data", false,
+		restoreCaps, "sh", "-c", undoScript, "restore", dirName))
+	return err
+}
+
+func (c *CLI) DiscardRestore(ctx context.Context, image, volume, dirName string) error {
+	if !ValidRestoreDir(dirName) {
+		return codes.Wrap(codes.Internal, fmt.Errorf("invalid restore directory %q", dirName))
+	}
+	_, err := c.helper(ctx, nil, nil, helperArgs(image, volume, "/data", false,
+		restoreCaps, "sh", "-c", discardScript, "restore", dirName))
+	return err
+}
+
+// sizeScript prints the KiB in use and then the bytes of all files, excluding
+// temporary restore directories so leftovers are never counted.
+const sizeScript = `used=$(find /data -mindepth 1 -maxdepth 1 ! -name '.bulwark-restore-*' -exec du -sk {} + 2>/dev/null | awk '{ n += $1 } END { printf "%.0f\n", n + 0 }')
+files=$(find /data -path '/data/.bulwark-restore-*' -prune -o -type f -exec stat -c %s {} + 2>/dev/null | awk '{ n += $1 } END { printf "%.0f\n", n + 0 }')
+printf '%s /data\n%s\n' "$used" "$files"`
 
 func (c *CLI) VolumeSize(ctx context.Context, image, volume string) (Size, error) {
 	out, err := c.helper(ctx, nil, nil, helperArgs(image, volume, "/data", true,

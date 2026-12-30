@@ -14,8 +14,10 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
@@ -662,3 +664,156 @@ func TestChannelChangesAskOnceAMinute(t *testing.T) {
 		t.Fatalf("no answer for %s", a.Settings().Channel)
 	}
 }
+
+type fakeSelfUpdater struct {
+	updated []string
+}
+
+func (f *fakeSelfUpdater) Update(ctx context.Context, runID, version string, rl *runlog.Log) error {
+	f.updated = append(f.updated, version)
+	return nil
+}
+
+func TestPausedRestoreBlocksNewJobsAndShowsInStatus(t *testing.T) {
+	a, _ := newAgent(t)
+	if err := a.State.Update(func(s *state.State) {
+		s.Journal = &state.Journal{RunID: "20261230T080000Z-update", Action: "update", Step: state.StepRollback}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	st := a.Status()
+	if !strings.Contains(st.PendingRecovery, "20261230T080000Z-update") || !strings.Contains(st.PendingRecovery, "systemctl restart bulwark-agent") {
+		t.Fatalf("PendingRecovery = %q", st.PendingRecovery)
+	}
+	j := &job{action: "restart", started: make(chan string, 1), done: make(chan result, 1)}
+	res := a.execute(context.Background(), j)
+	if res.Err == nil || codes.Of(res.Err) != codes.RestoreFailed {
+		t.Fatalf("expected job to be refused while journal is open, got %+v", res)
+	}
+
+	// Self-update is allowed while a recovery is paused (when idle) so a fixed
+	// agent can arrive and retry recovery after restarting.
+	su := &fakeSelfUpdater{}
+	a.SelfUpdater = su
+	a.maybeSelfUpdate(&versionsrv.Response{AgentVersion: "1.27.0"})
+	sj := a.drain()
+	if sj == nil || sj.action != "self-update" || sj.version != "1.27.0" {
+		t.Fatalf("self-update not enqueued while recovery paused: %+v", sj)
+	}
+	sres := a.execute(context.Background(), sj)
+	if sres.Err != nil || len(su.updated) != 1 || su.updated[0] != "1.27.0" {
+		t.Fatalf("self-update blocked while recovery paused: res=%+v updated=%v", sres, su.updated)
+	}
+
+	// Self-update must NOT start while another run is actively busy.
+	a.mu.Lock()
+	a.busy = true
+	a.mu.Unlock()
+	a.maybeSelfUpdate(&versionsrv.Response{AgentVersion: "1.27.1"})
+	if busyJob := a.drain(); busyJob != nil {
+		t.Fatalf("self-update enqueued while another run was busy: %+v", busyJob)
+	}
+}
+
+type slowRecoverDocker struct {
+	docker.API
+	onDiscard func()
+}
+
+func (s *slowRecoverDocker) CleanupHelpers(ctx context.Context) error { return nil }
+func (s *slowRecoverDocker) Inspect(ctx context.Context, name string) (docker.Container, error) {
+	return docker.Container{Name: name, Exists: true, Running: false, Labels: map[string]string{docker.LabelDigest: "sha256:aa"}}, nil
+}
+func (s *slowRecoverDocker) Start(ctx context.Context, name string) error { return nil }
+func (s *slowRecoverDocker) DiscardRestore(ctx context.Context, image, volume, dirName string) error {
+	if s.onDiscard != nil {
+		s.onDiscard()
+	}
+	return nil
+}
+
+// Prepare writes a fresh heartbeat BEFORE running Recover when a journal is
+// open, so a recovery taking longer than GuardDelay (2m) is not killed and
+// rolled back by the self-update guard.
+func TestPrepareWritesHeartbeatBeforeSlowRecover(t *testing.T) {
+	a, c := newAgent(t)
+	a.Version = "1.27.0"
+	a.Install = &layout.Install{Schema: 1, DataLayout: layout.LayoutSingle, Volumes: map[string]string{"/app/data": "bulwark-data"}}
+
+	// Self-update probation marker written at t0; now is t0 + 5s.
+	mAt := c.t
+	c.t = c.t.Add(5 * time.Second)
+	m := Marker{Schema: 1, RunID: "20261230T080000Z-self-update", From: "1.26.3", To: "1.27.0", At: mAt}
+	if err := control.WriteJSON(a.Paths.SelfUpdateFile(), m, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cur := a.State.Get().Current
+	if err := a.State.Update(func(s *state.State) {
+		s.Journal = &state.Journal{
+			RunID: "20261230T080100Z-restore", Action: "restore",
+			Step: state.StepRestore, RestorePhase: state.PhaseStage,
+			StartedAt: mAt, From: cur, To: cur,
+			Restore: "20261230T070000Z-backup", RestoreDir: ".bulwark-restore-slow",
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	guardRan := false
+	systemctlCalled := false
+	dk := &slowRecoverDocker{
+		onDiscard: func() {
+			// Recovery takes longer than GuardDelay (3m > 2m); guard runs mid-recovery!
+			c.t = c.t.Add(GuardDelay + time.Minute)
+			msg, err := Guard(a.Paths, c.Now(), func(args ...string) error {
+				systemctlCalled = true
+				return nil
+			})
+			if err != nil {
+				t.Errorf("Guard error: %v", err)
+			}
+			if !strings.Contains(msg, "agent 1.27.0 is up") {
+				t.Errorf("Guard rolled back slow recovery: %q", msg)
+			}
+			guardRan = true
+		},
+	}
+	a.Engine = &engine.Engine{
+		Paths: a.Paths, Install: a.Install, Cfg: a.Cfg, Docker: dk,
+		Clock: c, State: a.State, Backups: &backup.Store{Dir: a.Paths.BackupsDir(), Docker: dk},
+	}
+	// Make Reconcile/Proxy safe (nil Proxy not hit since Current is in slot a and we only need Recover to run DiscardRestore).
+	a.Engine.Proxy = &noopProxy{port: layout.PortA}
+	a.Engine.Probe = noopProbe{}
+	if err := a.Prepare(context.Background()); err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	if !guardRan {
+		t.Fatal("slow recovery hook never ran")
+	}
+	if systemctlCalled {
+		t.Fatal("Guard invoked systemctl rollback during slow recovery")
+	}
+	if _, err := os.Stat(a.Paths.SelfUpdateFile()); !os.IsNotExist(err) {
+		t.Fatal("Guard did not clear self-update.json")
+	}
+	for _, s := range a.State.Get().SkippedAgent {
+		if s == "1.27.0" {
+			t.Fatal("1.27.0 was added to SkippedAgent")
+		}
+	}
+}
+
+type noopProxy struct{ port int }
+
+func (n *noopProxy) Port() int { return n.port }
+func (n *noopProxy) Switch(ctx context.Context, port int, builds []string) error {
+	n.port = port
+	return nil
+}
+func (n *noopProxy) Check(ctx context.Context, _ string) error { return nil }
+
+type noopProbe struct{}
+
+func (noopProbe) Ready(ctx context.Context, port int) (bool, string)    { return true, "ready" }
+func (noopProbe) BuildID(ctx context.Context, port int) (string, error) { return "b1", nil }

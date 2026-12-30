@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
@@ -296,11 +299,11 @@ func TestBackupsKeepRollbackTarget(t *testing.T) {
 }
 
 // runCrashing runs f and stops it dead, as a power loss would, right after
-// the engine journals step.
+// the engine journals step (or restore phase).
 func (r *rig) runCrashing(step string, f func()) bool {
 	crashed := false
 	r.e.Changed = func() {
-		if j := r.e.State.Get().Journal; j != nil && j.Step == step {
+		if j := r.e.State.Get().Journal; j != nil && (j.Step == step || j.RestorePhase == step) {
 			r.e.Changed = nil
 			panic("crash")
 		}
@@ -359,12 +362,18 @@ func TestRecoverGoodUpdateFromEveryStep(t *testing.T) {
 }
 
 func TestRecoverFailingUpdateFromEveryStep(t *testing.T) {
-	steps := []string{state.StepSwitch, state.StepStop, state.StepWatch, state.StepRollback, state.StepRestore}
+	steps := []string{state.StepSwitch, state.StepStop, state.StepWatch, state.StepRollback, state.PhaseStage, state.PhaseSwap, state.PhaseCommit}
 	for _, step := range steps {
 		t.Run(step, func(t *testing.T) {
 			r := installed(t)
 			if !r.runCrashing(step, func() { r.update("1.24.2") }) {
 				t.Fatalf("never reached %s", step)
+			}
+			if step == state.PhaseStage || step == state.PhaseSwap || step == state.PhaseCommit {
+				// Step on disk must stay StepRestore so 1.26.3 guard handles it cleanly.
+				if j := r.e.State.Get().Journal; j == nil || j.Step != state.StepRestore || j.RestorePhase != step {
+					t.Fatalf("journal = %+v, want step=%s restorePhase=%s", j, state.StepRestore, step)
+				}
 			}
 			// The dying container is gone by the time the agent is back.
 			r.clock.Sleep(context.Background(), 10*60e9)
@@ -377,6 +386,9 @@ func TestRecoverFailingUpdateFromEveryStep(t *testing.T) {
 			// at "switch", where the proxy had not moved yet.
 			if r.docker.data() != "original" {
 				t.Fatalf("data %q after recovering a failed update at %s", r.docker.data(), step)
+			}
+			if r.docker.stagedCount() != 0 {
+				t.Fatalf("leftover staged dirs after recovering %s", step)
 			}
 		})
 	}
@@ -417,20 +429,39 @@ func TestRecoverAfterRollbackRestoreKeepsData(t *testing.T) {
 }
 
 func TestRecoverRollbackRestore(t *testing.T) {
-	for _, step := range []string{state.StepStopOld, state.StepRestore, state.StepStart, state.StepReady, state.StepSwitch} {
+	for _, step := range []string{state.StepPrepare, state.StepPull, state.StepStopOld, state.PhaseStage, state.PhaseSwap, state.PhaseCommit, state.StepStart, state.StepReady, state.StepSwitch} {
 		t.Run(step, func(t *testing.T) {
 			r := installed(t)
 			r.update("1.24.0")
 			if !r.runCrashing(step, func() { r.e.Rollback(context.Background(), true, r.log("rollback")) }) {
 				t.Fatalf("never reached %s", step)
 			}
+			beforeCommit := step == state.StepPrepare || step == state.StepPull || step == state.StepStopOld || step == state.PhaseStage || step == state.PhaseSwap
 			run := r.restartAgent()
-			if run == nil || run.Result != control.ResultOK {
-				t.Fatalf("got %+v", run)
+			if run == nil {
+				t.Fatal("no recovery run")
 			}
-			r.assertLive("1.23.0")
-			if r.docker.data() != "original" {
-				t.Fatalf("data %q", r.docker.data())
+			if beforeCommit {
+				// Before commit, an interrupted manual rollback undoes cleanly
+				// and keeps the current version running on its original data.
+				if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.Interrupted {
+					t.Fatalf("before commit got %+v", run)
+				}
+				r.assertLive("1.24.0")
+				if r.docker.data() != "new-format" {
+					t.Fatalf("data %q, want untouched new-format", r.docker.data())
+				}
+			} else {
+				if run.Result != control.ResultOK {
+					t.Fatalf("after commit got %+v", run)
+				}
+				r.assertLive("1.23.0")
+				if r.docker.data() != "original" {
+					t.Fatalf("data %q, want original", r.docker.data())
+				}
+			}
+			if r.docker.stagedCount() != 0 {
+				t.Fatalf("leftover staged dirs after rollback recovery at %s", step)
 			}
 		})
 	}
@@ -686,5 +717,491 @@ func TestSetupTokenStaysOutOfTheRunLog(t *testing.T) {
 		if !strings.Contains(text, "could not listen") || !strings.Contains(text, "Setup required") {
 			t.Errorf("the %s lost other lines:\n%s", name, text)
 		}
+	}
+}
+
+func (r *rig) createBackup(id string) {
+	r.t.Helper()
+	cur := r.e.State.Get().Current
+	l := r.log("backup")
+	defer l.Close()
+	if _, err := r.e.Backups.Create(context.Background(), id, cur.Ref(), cur.Version, cur.Digest, r.e.Install, r.clock.Now(), l.Printf); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// Failed restore never touches live data, cleans up unpacked files, restarts
+// webmail with the existing data (or never stops it), and tells the truth.
+func TestRestoreBackupFailuresKeepOldData(t *testing.T) {
+	t.Run("disk-full-precheck", func(t *testing.T) {
+		r := installed(t)
+		r.createBackup("20261230T080000Z-backup")
+		r.docker.volumes["bulwark-data"]["settings/user.json"] = "live-t1"
+		r.docker.volFS["bulwark-data"] = docker.FSInfo{ID: "fs1", Free: 1024, BlockSize: 4096}
+		stopped := false
+		r.docker.stopFail = map[string]error{layout.ContainerA: errors.New("must not stop on precheck failure")}
+		_ = stopped
+		run := r.e.RestoreBackup(context.Background(), "20261230T080000Z-backup", r.log("restore"))
+		if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DiskFull {
+			t.Fatalf("got %+v", run)
+		}
+		if !strings.Contains(run.Note, "GB") || !strings.Contains(run.Note, "kept running") {
+			t.Fatalf("note does not explain GB needed / kept running: %q", run.Note)
+		}
+		if r.docker.data() != "live-t1" || !r.docker.running(layout.ContainerA) || r.docker.stagedCount() != 0 {
+			t.Fatalf("live data or container disturbed: data=%q running=%v staged=%d", r.docker.data(), r.docker.running(layout.ContainerA), r.docker.stagedCount())
+		}
+	})
+
+	t.Run("concurrent-disk-full-during-stage", func(t *testing.T) {
+		r := installed(t)
+		r.createBackup("20261230T080000Z-backup")
+		r.docker.volumes["bulwark-data"]["settings/user.json"] = "live-t1"
+		r.docker.onStage = func(volume, dirName string) error {
+			return errors.New("tar: write error: No space left on device")
+		}
+		run := r.e.RestoreBackup(context.Background(), "20261230T080000Z-backup", r.log("restore"))
+		if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DiskFull {
+			t.Fatalf("got %+v", run)
+		}
+		if !strings.Contains(run.Note, "GB") || !strings.Contains(run.Note, "running again") {
+			t.Fatalf("note = %q", run.Note)
+		}
+		r.assertLive("1.23.0")
+		if r.docker.data() != "live-t1" || r.docker.stagedCount() != 0 {
+			t.Fatalf("data=%q staged=%d", r.docker.data(), r.docker.stagedCount())
+		}
+	})
+
+	t.Run("writer-refuses-to-stop", func(t *testing.T) {
+		r := installed(t)
+		r.createBackup("20261230T080000Z-backup")
+		r.docker.volumes["bulwark-data"]["settings/user.json"] = "live-t1"
+		r.docker.stopIgnore = map[string]bool{layout.ContainerA: true}
+		run := r.e.RestoreBackup(context.Background(), "20261230T080000Z-backup", r.log("restore"))
+		if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DockerFailed {
+			t.Fatalf("got %+v", run)
+		}
+		if r.docker.data() != "live-t1" || r.docker.imports != 0 {
+			t.Fatalf("touched live data while writer was still running")
+		}
+	})
+}
+
+func legacy7Rig(t *testing.T) *rig {
+	t.Helper()
+	r := newRig(t)
+	r.e.Install = legacyInstallOf(r)
+	for _, vol := range r.e.Install.Volumes {
+		r.docker.volumes[vol] = map[string]string{"state.txt": "backup-t0-" + vol}
+	}
+	if run := r.update("1.23.0"); run.Result != control.ResultOK {
+		t.Fatalf("install: %+v", run)
+	}
+	return r
+}
+
+// Point 1: several volumes are one restore. Failure or crash between swaps
+// never leaves a mix of old and new volumes.
+func TestMultiVolumeRestoreAtomicity(t *testing.T) {
+	t.Run("swap-error-on-vol-3-undoes-all-7", func(t *testing.T) {
+		r := legacy7Rig(t)
+		r.createBackup("20261230T080000Z-backup")
+		for _, vol := range r.e.Install.Volumes {
+			r.docker.volumes[vol]["state.txt"] = "live-t1-" + vol
+		}
+		swaps := 0
+		r.docker.onSwap = func(volume, dirName string) error {
+			swaps++
+			if swaps == 3 {
+				return errors.New("injected I/O error on vol 3")
+			}
+			return nil
+		}
+		run := r.e.RestoreBackup(context.Background(), "20261230T080000Z-backup", r.log("restore"))
+		if run.Result != control.ResultFailed {
+			t.Fatalf("got %+v", run)
+		}
+		r.assertLive("1.23.0")
+		for _, vol := range r.e.Install.Volumes {
+			if got := r.docker.volumes[vol]["state.txt"]; got != "live-t1-"+vol {
+				t.Fatalf("volume %s = %q, want live-t1 (mixed state!)", vol, got)
+			}
+		}
+		if r.docker.stagedCount() != 0 {
+			t.Fatalf("leftover staged dirs: %d", r.docker.stagedCount())
+		}
+	})
+
+	t.Run("killed-between-swaps-on-restore-undoes-all-7", func(t *testing.T) {
+		r := legacy7Rig(t)
+		r.createBackup("20261230T080000Z-backup")
+		for _, vol := range r.e.Install.Volumes {
+			r.docker.volumes[vol]["state.txt"] = "live-t1-" + vol
+		}
+		swaps := 0
+		r.docker.onSwap = func(volume, dirName string) error {
+			swaps++
+			if swaps == 3 {
+				// First 2 volumes already swapped; kill agent before vol 3 swaps!
+				panic("kill-9-mid-swap")
+			}
+			return nil
+		}
+		func() {
+			defer func() { _ = recover() }()
+			r.e.RestoreBackup(context.Background(), "20261230T080000Z-backup", r.log("restore"))
+		}()
+		r.docker.onSwap = nil
+		// Verify on-disk state right after crash: marker is StepRestore/PhaseSwap, webmail is stopped,
+		// and vols are temporarily split until Recover runs.
+		st := r.e.State.Get()
+		if st.Journal == nil || st.Journal.Step != state.StepRestore || st.Journal.RestorePhase != state.PhaseSwap || st.Journal.RestoreDir == "" {
+			t.Fatalf("journal after crash = %+v, want StepRestore/PhaseSwap with RestoreDir", st.Journal)
+		}
+		if r.docker.running(layout.ContainerA) || r.docker.running(layout.ContainerB) {
+			t.Fatal("webmail running during crash at StepSwap")
+		}
+		// Restart agent: Recover must undo all 7 volumes so none are mixed.
+		r.e = r.engine()
+		r.e.Install = legacyInstallOf(r)
+		run := r.e.Recover(context.Background(), r.log("recover"))
+		if run == nil || run.Result != control.ResultFailed || *run.Reason != codes.Interrupted {
+			t.Fatalf("recovered run = %+v", run)
+		}
+		r.assertLive("1.23.0")
+		for _, vol := range r.e.Install.Volumes {
+			if got := r.docker.volumes[vol]["state.txt"]; got != "live-t1-"+vol {
+				t.Fatalf("volume %s = %q, want live-t1 (mixed state after crash!)", vol, got)
+			}
+		}
+		if r.docker.stagedCount() != 0 {
+			t.Fatalf("leftover staged dirs: %d", r.docker.stagedCount())
+		}
+	})
+
+	t.Run("killed-between-swaps-on-update-rollback-finishes-all-7", func(t *testing.T) {
+		r := legacy7Rig(t)
+		r.docker.images[dDying] = behaviour{readyAfter: 5 * time.Second, dieAfter: 2 * time.Minute}
+		swaps := 0
+		r.docker.onSwap = func(volume, dirName string) error {
+			swaps++
+			if swaps == 3 {
+				panic("kill-9-mid-rollback-swap")
+			}
+			return nil
+		}
+		func() {
+			defer func() { _ = recover() }()
+			r.update("1.24.2")
+		}()
+		r.docker.onSwap = nil
+		if j := r.e.State.Get().Journal; j == nil || j.Step != state.StepRestore || j.RestorePhase != state.PhaseSwap {
+			t.Fatalf("journal after crash = %+v", j)
+		}
+		r.e = r.engine()
+		r.e.Install = legacyInstallOf(r)
+		run := r.e.Recover(context.Background(), r.log("recover"))
+		if run == nil || run.Result != control.ResultRolledBack {
+			t.Fatalf("recovered run = %+v", run)
+		}
+		r.assertLive("1.23.0")
+		for _, vol := range r.e.Install.Volumes {
+			if got := r.docker.volumes[vol]["state.txt"]; got != "backup-t0-"+vol {
+				t.Fatalf("volume %s = %q, want backup-t0 (mixed state after rollback crash!)", vol, got)
+			}
+		}
+		if r.docker.stagedCount() != 0 {
+			t.Fatalf("leftover staged dirs: %d", r.docker.stagedCount())
+		}
+	})
+}
+
+func legacyInstallOf(r *rig) *layout.Install {
+	return &layout.Install{
+		Schema:     1,
+		Proxy:      layout.ProxyLocal,
+		DataLayout: layout.LayoutLegacy,
+		EnvFile:    "/etc/bulwark/webmail.env",
+		Volumes: map[string]string{
+			"/app/data/settings":       "v-settings",
+			"/app/data/admin":          "v-admin",
+			"/app/data/admin-state":    "v-admin-state",
+			"/app/data/telemetry":      "v-telemetry",
+			"/app/data/plugin-secrets": "v-plugins",
+			"/app/data/version-check":  "v-vcheck",
+			"/app/data/license":        "v-license",
+		},
+	}
+}
+
+// Point 2 & Point 9: killed at every single step of a restore; verifies disk
+// state right after crash (including PhaseSwap marker written BEFORE first
+// rename), that webmail stays stopped until recovery finishes, and that every
+// step recovers cleanly.
+func TestRestoreCrashAtEveryStep(t *testing.T) {
+	steps := []string{
+		state.StepPrepare,
+		state.StepStopOld,
+		state.PhaseStage,
+		state.PhaseSwap,
+		state.PhaseCommit,
+		state.StepStart,
+		state.StepReady,
+	}
+	for _, step := range steps {
+		t.Run(step, func(t *testing.T) {
+			r := installed(t)
+			r.createBackup("20261230T080000Z-backup")
+			r.docker.volumes["bulwark-data"]["settings/user.json"] = "live-t1"
+
+			// Verify PhaseSwap is already on disk BEFORE the first live rename!
+			r.docker.onWriteLive = func(volume string) {
+				if j := r.e.State.Get().Journal; j == nil || j.Step != state.StepRestore || j.RestorePhase != state.PhaseSwap {
+					t.Errorf("live data modified before StepRestore/PhaseSwap marker was persisted: journal=%+v", j)
+				}
+				if r.docker.running(layout.ContainerA) || r.docker.running(layout.ContainerB) {
+					t.Errorf("live data modified while a webmail container was running")
+				}
+			}
+			if !r.runCrashing(step, func() { r.e.RestoreBackup(context.Background(), "20261230T080000Z-backup", r.log("restore")) }) {
+				t.Fatalf("never reached %s", step)
+			}
+			r.docker.onWriteLive = nil
+
+			// Check exact disk & container state right after crash.
+			st := r.e.State.Get()
+			isPhase := step == state.PhaseStage || step == state.PhaseSwap || step == state.PhaseCommit
+			if st.Journal == nil || (isPhase && (st.Journal.Step != state.StepRestore || st.Journal.RestorePhase != step)) || (!isPhase && st.Journal.Step != step) {
+				t.Fatalf("journal = %+v, want %s", st.Journal, step)
+			}
+			if isPhase {
+				if st.Journal.RestoreDir == "" {
+					t.Fatalf("step %s missing RestoreDir in journal", step)
+				}
+				if r.docker.running(layout.ContainerA) || r.docker.running(layout.ContainerB) {
+					t.Fatalf("step %s had webmail running", step)
+				}
+			}
+			// Reconcile must NOT start webmail while the journal is open (Point 9).
+			r.e = r.engine()
+			r.e.Reconcile(context.Background(), t.Logf)
+			if isPhase {
+				if r.docker.running(layout.ContainerA) {
+					t.Fatalf("Reconcile started webmail while restore journal %s was open", step)
+				}
+			}
+
+			// Recover at agent start.
+			run := r.e.Recover(context.Background(), r.log("recover"))
+			if run == nil {
+				t.Fatal("Recover returned nil")
+			}
+			r.assertLive("1.23.0")
+			if r.docker.stagedCount() != 0 {
+				t.Fatalf("leftover staged dirs after recovering %s", step)
+			}
+			beforeCommit := step == state.StepPrepare || step == state.StepStopOld || step == state.PhaseStage || step == state.PhaseSwap
+			if beforeCommit {
+				if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.Interrupted {
+					t.Fatalf("step %s: got %+v, want failed (interrupted)", step, run)
+				}
+				if r.docker.data() != "live-t1" {
+					t.Fatalf("step %s: data = %q, want untouched live-t1", step, r.docker.data())
+				}
+				if run.Note == "" {
+					t.Fatalf("step %s: missing explanatory Note for status", step)
+				}
+			} else {
+				if run.Result != control.ResultOK {
+					t.Fatalf("step %s: got %+v, want ok", step, run)
+				}
+				if r.docker.data() != "original" {
+					t.Fatalf("step %s: data = %q, want restored original", step, r.docker.data())
+				}
+			}
+		})
+	}
+}
+
+// Point 3 + Check 1: automatic failed-update rollback (dataChanged) when the
+// disk fills while the new container runs leaves live data untouched, removes
+// unpacked files, keeps webmail stopped with PendingRecovery/DiskFull + GB
+// needed, and finishes cleanly once space is freed and the agent restarts.
+func TestAutoUpdateRollbackFullDiskPausesAndResumes(t *testing.T) {
+	r := installed(t)
+	r.docker.onRun = func(spec docker.RunSpec) {
+		if spec.Name == layout.ContainerB {
+			r.docker.mu.Lock()
+			r.docker.volFS["bulwark-data"] = docker.FSInfo{ID: "fs1", Free: 1024, BlockSize: 4096}
+			r.docker.mu.Unlock()
+		}
+	}
+	run := r.update("1.24.3") // dMigrateBroken writes "migrated" and never becomes ready
+	if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DiskFull {
+		t.Fatalf("got %+v, want failed (disk-full)", run)
+	}
+	if !strings.Contains(run.Note, "GB") {
+		t.Fatalf("note missing GB needed: %q", run.Note)
+	}
+	// Live data NOT wiped, staged dir empty, webmail STOPPED, journal STILL OPEN!
+	if r.docker.data() != "migrated" {
+		t.Fatalf("live data was wiped: %q", r.docker.data())
+	}
+	if r.docker.stagedCount() != 0 {
+		t.Fatalf("unpacked part not removed: %d", r.docker.stagedCount())
+	}
+	if r.docker.running(layout.ContainerA) || r.docker.running(layout.ContainerB) {
+		t.Fatal("webmail started on broken data after paused rollback")
+	}
+	st := r.e.State.Get()
+	if st.Journal == nil || st.Last == nil || *st.Last.Reason != codes.DiskFull {
+		t.Fatalf("state after pause: journal=%+v last=%+v", st.Journal, st.Last)
+	}
+
+	// Operator frees space and restarts bulwark-agent -> rollback completes!
+	r.docker.volFS["bulwark-data"] = docker.FSInfo{ID: "fs1", Free: 10 << 30, BlockSize: 4096}
+	rec := r.restartAgent()
+	if rec == nil || rec.Result != control.ResultRolledBack {
+		t.Fatalf("recovery after freeing space: %+v", rec)
+	}
+	r.assertLive("1.23.0")
+	if r.docker.data() != "original" {
+		t.Fatalf("data after resumed rollback = %q, want original", r.docker.data())
+	}
+}
+
+// Point 4: CheckRestore runs right after the pre-update backup; DiskFull stops
+// before starting the target while any other error only logs a warning.
+func TestUpdateChecksRollbackSpaceBeforeStartingTarget(t *testing.T) {
+	t.Run("disk-full-stops-before-starting-target", func(t *testing.T) {
+		r := installed(t)
+		r.docker.volFS["bulwark-data"] = docker.FSInfo{ID: "fs1", Free: 1024, BlockSize: 4096}
+		startedTarget := false
+		r.docker.onRun = func(spec docker.RunSpec) {
+			if spec.Name == layout.ContainerB {
+				startedTarget = true
+			}
+		}
+		run := r.update("1.24.0")
+		if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DiskFull {
+			t.Fatalf("got %+v, want failed (disk-full)", run)
+		}
+		if startedTarget {
+			t.Fatal("started target container despite insufficient rollback space")
+		}
+		if skipped(r, "1.24.0") {
+			t.Fatal("disk-full must not skip the target version")
+		}
+		r.assertLive("1.23.0")
+		if r.docker.data() != "original" {
+			t.Fatalf("data = %q, want original", r.docker.data())
+		}
+	})
+
+	t.Run("other-check-error-only-warns", func(t *testing.T) {
+		r := installed(t)
+		r.docker.volFSErr = map[string]error{"bulwark-data": errors.New("stat failed")}
+		run := r.update("1.24.0")
+		if run.Result != control.ResultOK {
+			t.Fatalf("non-disk-full check error blocked update: %+v", run)
+		}
+		r.assertLive("1.24.0")
+	})
+
+	t.Run("unreadable-archive-error-classification", func(t *testing.T) {
+		r := installed(t)
+		r.createBackup("20261230T080000Z-backup")
+		// Corrupt 0.tar.gz so CheckRestore fails with ErrUnreadableArchive.
+		p := filepath.Join(r.paths.BackupsDir(), "20261230T080000Z-backup", "0.tar.gz")
+		if err := os.WriteFile(p, []byte("not-gzip"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := r.e.Backups.CheckRestore(context.Background(), "20261230T080000Z-backup", r.e.State.Get().Current.Ref(), r.e.Install)
+		if !errors.Is(err, backup.ErrUnreadableArchive) {
+			t.Fatalf("expected ErrUnreadableArchive, got %v", err)
+		}
+	})
+}
+
+// Point 3: paused notes tell the truth when volumes are between two states
+// (failed undo) and when the backup is already in place (failed discard).
+func TestPausedRestoreNotesTellTheTruth(t *testing.T) {
+	t.Run("failed-undo-between-two-states", func(t *testing.T) {
+		r := installed(t)
+		r.createBackup("20261230T080000Z-backup")
+		r.docker.volumes["bulwark-data"]["settings/user.json"] = "live-t1"
+		r.docker.onSwap = func(volume, dirName string) error { return errors.New("swap io error") }
+		r.docker.onUndo = func(volume, dirName string) error { return errors.New("undo io error") }
+		run := r.e.RestoreBackup(context.Background(), "20261230T080000Z-backup", r.log("restore"))
+		if run.Result != control.ResultFailed {
+			t.Fatalf("got %+v", run)
+		}
+		if !strings.Contains(run.Note, "between two states") || !strings.Contains(run.Note, "don't start the webmail by hand") {
+			t.Fatalf("unexpected note: %q", run.Note)
+		}
+		if strings.Contains(run.Note, "not changed") {
+			t.Fatalf("note falsely claimed data was not changed: %q", run.Note)
+		}
+	})
+
+	t.Run("failed-discard-after-commit", func(t *testing.T) {
+		r := installed(t)
+		r.createBackup("20261230T080000Z-backup")
+		r.docker.volumes["bulwark-data"]["settings/user.json"] = "live-t1"
+		r.docker.onDiscard = func(volume, dirName string) error { return errors.New("rm busy") }
+		run := r.e.RestoreBackup(context.Background(), "20261230T080000Z-backup", r.log("restore"))
+		if run.Result != control.ResultFailed {
+			t.Fatalf("got %+v", run)
+		}
+		if !strings.Contains(run.Note, "backup is in place, only the old copy couldn't be removed") {
+			t.Fatalf("unexpected note: %q", run.Note)
+		}
+		if strings.Contains(run.Note, "not changed") {
+			t.Fatalf("note falsely claimed data was not changed: %q", run.Note)
+		}
+	})
+}
+
+func TestRollbackRestoreDataFullDiskKeepsRunning(t *testing.T) {
+	r := installed(t)
+	r.update("1.24.0")
+	r.docker.volFS["bulwark-data"] = docker.FSInfo{ID: "fs1", Free: 1024, BlockSize: 4096}
+	run := r.e.Rollback(context.Background(), true, r.log("rollback"))
+	if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DiskFull {
+		t.Fatalf("got %+v", run)
+	}
+	if !strings.Contains(run.Note, "GB") || !strings.Contains(run.Note, "kept running") {
+		t.Fatalf("note = %q", run.Note)
+	}
+	r.assertLive("1.24.0")
+	if r.docker.data() != "new-format" {
+		t.Fatalf("data = %q, want untouched new-format", r.docker.data())
+	}
+}
+
+// Agent shutdown (ctx cancel) during StepReady after a committed restore must
+// keep the journal at StepReady instead of recording a false not-ready error.
+func TestRestoreCanceledDuringReadyLeavesJournalForNextStart(t *testing.T) {
+	r := installed(t)
+	r.createBackup("20261230T080000Z-backup")
+	r.docker.volumes["bulwark-data"]["settings/user.json"] = "live-t1"
+	ctx, cancel := context.WithCancel(context.Background())
+	r.e.Changed = func() {
+		if j := r.e.State.Get().Journal; j != nil && j.Step == state.StepReady {
+			cancel()
+		}
+	}
+	r.e.RestoreBackup(ctx, "20261230T080000Z-backup", r.log("restore"))
+	if j := r.e.State.Get().Journal; j == nil || j.Step != state.StepReady {
+		t.Fatalf("journal = %+v, want StepReady kept for next start", j)
+	}
+	run := r.restartAgent()
+	if run == nil || run.Result != control.ResultOK {
+		t.Fatalf("recovered run = %+v", run)
+	}
+	r.assertLive("1.23.0")
+	if r.docker.data() != "original" {
+		t.Fatalf("data = %q, want original", r.docker.data())
 	}
 }
