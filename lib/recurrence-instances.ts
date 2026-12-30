@@ -538,6 +538,16 @@ export function buildFallbackExcludePatch(
   return overrideEntryPatch(instance, key, { excluded: true });
 }
 
+/** A recurrence override carrying only `patch`, without start, duration or existing fields (for mayRSVP-only calendars). */
+export function buildMinimalOverridePatch(
+  instance: OccurrenceOverrideContext,
+  patch: Partial<CalendarEvent>,
+): Partial<CalendarEvent> | null {
+  const key = resolveOverrideKey(instance);
+  if (!key) return null;
+  return overrideEntryPatch(instance, key, overrideEntryFields(patch));
+}
+
 /**
  * What a new override copies from its occurrence, unless the change sets it
  * itself. Stalwart stores an override as a VEVENT holding only the override's
