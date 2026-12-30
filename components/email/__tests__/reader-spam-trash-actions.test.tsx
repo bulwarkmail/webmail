@@ -2,6 +2,8 @@ import { render, act, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // Spam and Trash showed the Inbox's toolbar. Spam now has "Not spam" in
@@ -60,6 +62,8 @@ const archiveButton = () => document.querySelector('button[title="archive (E)"]'
 
 beforeEach(() => {
   useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false, quickReplyEnabled: true });
+  useAuthStore.setState({ activeAccountId: 'login', client: { getAccountId: () => 'acc', getSieveAccountId: () => null, getCapabilities: () => ({}) }, getClientForAccount: () => undefined } as never);
+  useEmailStore.setState({ mailboxes } as never);
 });
 
 describe('reader toolbar in Spam', () => {

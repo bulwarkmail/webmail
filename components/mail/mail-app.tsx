@@ -71,7 +71,7 @@ import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbo
 import { messagePriorityFromHeaders, type MessagePriority } from "@/lib/message-priority";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
-import { useEmailStore, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureFolder, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
+import { useEmailStore, captureFolder, deletesForGood, leavesOnlyThisFolder, hasOldRows, newList, openPlace, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureOpenFolder, type OpenFolder, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, shouldConfirmBulkDelete, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch, type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { findDraftIdentityIdForLogin, isSameMessage, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { discardDraftVersion, draftVersionOf, removeDraftVersion } from "@/lib/draft-version";
@@ -1300,9 +1300,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void } = {}): Promise<boolean> => {
     if (!client) return false;
     const count = useEmailStore.getState().selectedEmailKeys.size;
-    const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
-    const permanent = bulkDeleteIsPermanent(currentMailbox);
-    if (shouldConfirmBulkDelete(currentMailbox)) {
+    const ticked = resolveSelectedEmails(useEmailStore.getState());
+    const permanent = deletesForGood(ticked);
+    if (shouldConfirmBulkDelete(permanent)) {
       const confirmed = await confirmDialog({
         // One wording for a delete for good (mail-p3-5).
         title: permanent
@@ -1319,6 +1319,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (!confirmed) return false;
     } else if (!(await confirmMailRemoval('delete', count, confirmDialog, tRemove))) {
       return false;
+    }
+    if (!permanent && leavesOnlyThisFolder(ticked)) {
+      opts.beforeDelete?.();
+      await removeFromFolder(ticked);
+      return true;
     }
     const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), count, disableThreading);
     const restore = permanent ? null : restoreBatchesForSelection(client);
@@ -4430,30 +4435,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const handleDelete = async (emailToDelete: Email | null = selectedEmail) => {
     if (!client || !emailToDelete) return;
 
-    // The trash destination and current-folder check come from the email's own
-    // login and account, as the delete itself is routed: its source in a list
-    // that mixes accounts, else the folder being browsed. Never the list cached
-    // under the bare account id, which can be another server's account. (#281)
-    let action: ReturnType<typeof resolveEmailActionContext>;
+    // Refused when the login of the message is gone.
     try {
-      action = resolveEmailActionContext(emailToDelete, client);
+      resolveEmailActionContext(emailToDelete, client);
     } catch (error) {
       toast.error(t('notifications.error_deleting'), error instanceof Error ? error.message : undefined);
       return;
     }
-    const actionMailboxes = action.mailboxes;
 
-    // Check if we're currently in the trash or junk folder. In unified view the
-    // "current folder" is the unified role within the email's account.
-    const currentMailbox = isUnifiedView
-      ? (actionMailboxes.find(m => m.role === unifiedRole && emailToDelete.mailboxIds?.[m.id])
-          ?? actionMailboxes.find(m => m.role === unifiedRole))
-      : actionMailboxes.find(m => m.id === selectedMailbox);
-    const isInTrash = currentMailbox?.role === 'trash';
     // Trash, Junk with "permanently delete junk", or the "Delete permanently"
     // setting: the mail is destroyed, so ask first, as the batch delete does.
     // A move to Trash gets Undo instead.
-    const permanent = bulkDeleteIsPermanent(currentMailbox);
+    const permanent = deletesForGood([emailToDelete]);
     const restore = permanent ? null : restoreBatchesFor([emailToDelete], client);
 
     if (permanent) {
@@ -4470,13 +4463,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
     const reopen = reopenAfterUndo(emailToDelete);
     leaveIfOpen(emailToDelete);
+    if (!permanent && leavesOnlyThisFolder([emailToDelete])) {
+      await removeFromFolder([emailToDelete]);
+      return;
+    }
 
     // The store's delete reads the "Delete action" setting: move to the
     // email's own account's trash (marking it read when asked), or destroy
     // it. In Trash it always destroys. (#281 for the account routing)
     try {
       // false: a plugin stopped it and said why, so no "deleted" here.
-      if (await deleteEmail(client, emailToDelete.id, isInTrash, emailKeyFor(emailToDelete))) {
+      if (await deleteEmail(client, emailToDelete.id, permanent, emailKeyFor(emailToDelete))) {
         toastWithUndo(permanent ? t('notifications.email_deleted') : t('mail_list_extra.moved_to_trash'), undoMoveAction(client, restore, undo, undefined, reopen));
       }
     } catch (error) {

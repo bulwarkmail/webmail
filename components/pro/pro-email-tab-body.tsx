@@ -6,7 +6,7 @@ import { EmailViewer } from "@/components/email/email-viewer";
 import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
-import { useEmailStore, resolveEmailBlobContext, bulkDeleteIsPermanent, restoreBatchesFor, type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email-store";
+import { useEmailStore, isOnlyWhereDeleteDestroys, resolveEmailBlobContext, restoreBatchesFor, type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -459,16 +459,11 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       return;
     }
     if (!actionSource) return;
-    // The folder the message is in: the one browsed when it is there, else
-    // its own (a message window has no list, mail-p3-1). Only a folder of
-    // the message's own account.
-    const { selectedMailbox } = useEmailStore.getState();
-    const current = sourceFolders.find((m) => m.id === selectedMailbox && emailInMailbox(email, m))
-      ?? sourceFolders.find((m) => emailInMailbox(email, m));
-    // In Trash (and wherever deleting destroys mail) this is a delete for
+    // By the message's own folders (a message window has no list, mail-p3-1).
+    // In Trash alone (and wherever deleting destroys mail) this is a delete for
     // good: ask the main window's question first, and tell the store so, or
     // it "moves" the message to the Trash it is already in.
-    const permanent = bulkDeleteIsPermanent(current);
+    const permanent = isOnlyWhereDeleteDestroys(email, sourceFolders);
     if (permanent) {
       const confirmed = await confirmDialog({
         title: tP3('delete_forever_title'),

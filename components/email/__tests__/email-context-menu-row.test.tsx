@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { rememberTrashOrigins } from '@/lib/trash-origin';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 
@@ -119,6 +121,10 @@ describe("a row's right-click menu", () => {
 
 describe('Restore in Trash', () => {
   const trashed = { ...email, mailboxIds: { trash: true } } as Email;
+  beforeEach(() => {
+    useAuthStore.setState({ activeAccountId: 'login', client: { getAccountId: () => 'acc', getSieveAccountId: () => null, getCapabilities: () => ({}) }, getClientForAccount: () => undefined } as never);
+    useEmailStore.setState({ mailboxes } as never);
+  });
 
   it('puts a message back in the folder it was deleted from', () => {
     rememberTrashOrigins([{ id: 'e1', mailboxIds: { work: true } }], mailboxes);
@@ -153,6 +159,15 @@ describe('Restore in Trash', () => {
     });
     expect(screen.getByTestId('ctx-delete').textContent).toContain('delete_forever');
     expect(screen.queryByTestId('ctx-spam')).toBeNull();
+  });
+
+  it('says Delete for a message that is in another folder too, alone and in a selection', () => {
+    const both = { ...trashed, id: 'e2', mailboxIds: { trash: true, work: true } } as Email;
+    renderMenu({ email: both, selectedMailbox: 'trash', currentMailboxRole: 'trash' });
+    expect(screen.getByTestId('ctx-delete').textContent).not.toContain('delete_forever');
+    cleanup();
+    renderMenu({ email: trashed, selectedMailbox: 'trash', currentMailboxRole: 'trash', isMultiSelect: true, selectedCount: 2, batchEmails: [trashed, both], onBatchDelete: vi.fn() });
+    expect(screen.getByTestId('ctx-delete').textContent).not.toContain('delete_forever');
   });
 
   it('is in the selection menu too', () => {

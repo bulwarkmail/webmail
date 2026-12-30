@@ -318,7 +318,7 @@ describe('MvListToolbar delete prompt', () => {
 
   const select = (folder: Mailbox) => {
     useEmailStore.setState({
-      emails: [message('a'), message('b')],
+      emails: ['a', 'b'].map((id) => ({ ...message(id), mailboxIds: { [folder.id]: true } })),
       mailboxes: [folder],
       selectedMailbox: folder.id,
       selectedEmailKeys: new Set(['a', 'b']),
@@ -330,7 +330,7 @@ describe('MvListToolbar delete prompt', () => {
 
   beforeEach(() => {
     batchDelete.mockClear();
-    useAuthStore.setState({ client: {} as never } as never);
+    useAuthStore.setState({ activeAccountId: 'login', client: { getAccountId: () => 'acc', getSieveAccountId: () => null, getCapabilities: () => ({}) }, getClientForAccount: () => undefined } as never);
   });
 
   const deleteSelection = () => {
@@ -366,6 +366,24 @@ describe('MvListToolbar delete prompt', () => {
 
     // A selection: "Delete these emails permanently?", not the one-message title.
     expect(await screen.findByText('delete_forever_batch_title')).toBeInTheDocument();
+    expect(batchDelete).not.toHaveBeenCalled();
+  });
+
+  it('moves them all to the trash when one of them is in another folder', async () => {
+    useSettingsStore.setState({ confirmBulkDelete: false, permanentlyDeleteJunk: false } as never);
+    select(mailbox('trash', 'Trash', 'trash'));
+    useEmailStore.setState((state) => ({ emails: state.emails.map((email, i) => (i ? email : { ...email, mailboxIds: { inbox: true } })) }));
+    deleteSelection();
+    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), false));
+    expect(screen.queryByText('delete_forever_batch_title')).toBeNull();
+  });
+
+  it('takes them out of the bin alone when each is in another folder too', async () => {
+    const removeFromMailbox = vi.fn().mockResolvedValue(true);
+    select(mailbox('trash', 'Trash', 'trash'));
+    useEmailStore.setState((state) => ({ removeFromMailbox, emails: state.emails.map((email) => ({ ...email, mailboxIds: { trash: true, inbox: true } })) }));
+    deleteSelection();
+    await waitFor(() => expect(removeFromMailbox).toHaveBeenCalled());
     expect(batchDelete).not.toHaveBeenCalled();
   });
 });

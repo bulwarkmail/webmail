@@ -35,6 +35,10 @@ beforeEach(() => {
     selectedMailbox: 'inbox', selectedEmailKeys: new Set(['one', 'two']), totalEmails: 2 });
 });
 afterEach(() => { vi.restoreAllMocks(); });
+/** Both messages in these folders, the Trash among the listed ones. */
+const inFolders = (...mailboxIds: Record<string, boolean>[]) => useEmailStore.setState((state) => ({
+  mailboxes: [...state.mailboxes, folder('trash', 'trash')], emails: state.emails.map((email, i) => ({ ...email, mailboxIds: mailboxIds[i] })),
+}));
 
 describe('selection bar', () => {
   it('archives and reports spam from its own buttons', async () => {
@@ -52,11 +56,33 @@ describe('selection bar', () => {
 
   it('deletes for good in the unified Trash, whose id names no folder (#1738)', async () => {
     const batchDelete = vi.fn().mockResolvedValue(true);
+    inFolders({ trash: true }, { trash: true });
     useEmailStore.setState({ batchDelete, isUnifiedView: true, unifiedRole: 'trash', selectedMailbox: '__unified_trash__' });
     render(<EmailList emails={useEmailStore.getState().emails} />);
     fireEvent.click(screen.getByTestId('batch-delete'));
     fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
     await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), true));
+  });
+
+  it('moves all of them to the Trash when one is in another folder, without asking about "forever"', async () => {
+    const batchDelete = vi.fn().mockResolvedValue(true);
+    inFolders({ trash: true }, { trash: true, work: true });
+    useEmailStore.setState({ batchDelete, selectedMailbox: 'trash' });
+    render(<EmailList emails={useEmailStore.getState().emails} />);
+    fireEvent.click(screen.getByTestId('batch-delete'));
+    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), false));
+    expect(screen.queryByRole('button', { name: 'reader_actions.delete_forever' })).toBeNull();
+  });
+
+  it('takes them out of the Trash alone when each is in another folder too', async () => {
+    const batchDelete = vi.fn().mockResolvedValue(true), removeFromMailbox = vi.fn().mockResolvedValue(true);
+    inFolders({ trash: true, inbox: true }, { trash: true, work: true });
+    useEmailStore.setState({ batchDelete, removeFromMailbox, selectedMailbox: 'trash' });
+    render(<EmailList emails={useEmailStore.getState().emails} />);
+    fireEvent.click(screen.getByTestId('batch-delete'));
+    await waitFor(() => expect(removeFromMailbox).toHaveBeenCalled());
+    expect(removeFromMailbox.mock.calls[0][1].map((email: Email) => email.id)).toEqual(['one', 'two']);
+    expect(batchDelete).not.toHaveBeenCalled();
   });
 
   it('counts conversations in its toasts, as its title does (mail-18)', async () => {

@@ -31,6 +31,8 @@ const { emailKeyFor } = await import('@/lib/thread-utils');
 const { useMessageActionList } = await import('../message-actions');
 const { useCalendarStore } = await import('@/stores/calendar-store');
 const { usePolicyStore } = await import('@/stores/policy-store');
+const { useAuthStore } = await import('@/stores/auth-store');
+const { useEmailStore } = await import('@/stores/email-store');
 const { useSaveAsTemplateStore } = await import('@/stores/save-as-template-store');
 const { DEFAULT_POLICY } = await import('@/lib/admin/types');
 
@@ -343,11 +345,13 @@ describe('Create event', () => {
 // #1885: the reader's ⋮ deletes the whole conversation, right under Delete.
 describe('Delete conversation', () => {
   const items = (role: string, onDeleteConversation?: () => void) => {
-    const { result } = renderHook(() => useMessageActionList({ email, currentMailboxRole: role, onDelete: () => {}, onDeleteConversation }));
+    const { result } = renderHook(() => useMessageActionList({ email: { ...email, mailboxIds: { [role]: true } }, currentMailboxRole: role, onDelete: () => {}, onDeleteConversation }));
     return result.current.flatMap((entry) => (entry.kind === 'item' ? [entry] : []));
   };
 
   it('follows Delete, says "forever" in Trash, and runs the handler', () => {
+    useAuthStore.setState({ activeAccountId: 'login', client: { getAccountId: () => 'acc', getSieveAccountId: () => null, getCapabilities: () => ({}) }, getClientForAccount: () => undefined } as never);
+    useEmailStore.setState({ mailboxes: [...mailboxes, { id: 'trash', name: 'Trash', role: 'trash' }] } as never);
     const onDeleteConversation = vi.fn();
     const inbox = items('inbox', onDeleteConversation);
     const keys = inbox.map((entry) => entry.key);

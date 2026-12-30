@@ -67,7 +67,7 @@ vi.mock('@/stores/email-store', () => ({
   resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
   restoreBatchesFor: (emails: Array<{ id: string; mailboxIds: Record<string, boolean> }>, client: unknown) =>
     [{ client, points: emails.map((e) => ({ id: e.id, mailboxIds: e.mailboxIds, seen: true })) }],
-  bulkDeleteIsPermanent: () => permanent.value,
+  isOnlyWhereDeleteDestroys: () => permanent.value,
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
     deleteEmail: async () => { calls.order.push('deleted'); return true; },

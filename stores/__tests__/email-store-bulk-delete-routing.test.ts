@@ -111,8 +111,8 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
   ] as const)('destroys in the unified %s, whose virtual id names no folder (#1738)', async (role, settings) => {
     useEmailStore.setState({ unifiedRole: role, selectedMailbox: `__unified_${role}__` });
     useSettingsStore.setState(settings);
-    folders.a.d = [mailbox('group-trash', 'd', true)];
-    const own = email('a', 'p'), group = email('a', 'q', 'd');
+    folders.a = { c: [{ ...mailbox('own-bin'), role }], d: [{ ...mailbox('group-bin', 'd', true), role }] };
+    const own = { ...email('a', 'p'), mailboxIds: { 'own-bin': true } }, group = { ...email('a', 'q', 'd'), mailboxIds: { 'group-bin': true } };
     select([own, group]);
     expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
     expect(writes().map(r => r.args)).toEqual([

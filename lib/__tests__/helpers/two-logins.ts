@@ -74,7 +74,7 @@ function answer(at: Server, method: string, args: Args, ids: string[] | undefine
     }
     case 'Email/query': {
       const inMailbox = JSON.stringify(args.filter ?? {}).match(/"inMailbox":"([^"]+)"/)?.[1];
-      const found = JSON.stringify(args.filter ?? {}).includes('hasKeyword') ? [] : Object.keys(mail).filter((id) => (!inMailbox || mail[id].folders.includes(inMailbox)) && !(mail[id].seen && JSON.stringify(args.filter).includes('"notKeyword":"$seen"')));
+      const found = JSON.stringify(args.filter ?? {}).includes('hasKeyword') ? [] : Object.keys(mail).filter((id) => (!inMailbox || mail[id].folders.includes(inMailbox)) && !(mail[id].seen && JSON.stringify(args.filter ?? {}).includes('"notKeyword":"$seen"')));
       return { accountId, queryState: 's', ids: found, total: found.length, position: 0 };
     }
     case 'Email/get': return { accountId, state: 's', list: (ids ?? []).filter((id) => mail[id]).map(emailOf), notFound: (ids ?? []).filter((id) => !mail[id]) };
@@ -124,7 +124,8 @@ export function signInBoth(): void {
     if (!at) throw new Error(`Unexpected request: ${url}`);
     if (at.isDown) throw new TypeError('Failed to fetch');
     const { methodCalls } = JSON.parse(String(init.body)) as { methodCalls: Call[] };
-    await at.waits(methodCalls.map(([method]) => method));
+    const waits = at.waits(methodCalls.map(([method]) => method));
+    if (waits) await waits;
     return new Response(JSON.stringify({ sessionState: 's', methodResponses: respond(at, methodCalls) }), { status: 200 });
   }));
   const session = { own: { name: 'own', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } }, team: { name: 'team', isPersonal: false, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } } };

@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { useTranslations } from "next-intl";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { useSettingsStore } from "@/stores/settings-store";
-import { emailLinkSource, bulkDeleteIsPermanent } from "@/stores/email-store";
+import { emailLinkSource, deletesForGood } from "@/stores/email-store";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { buildMailPath } from "@/lib/deep-links";
 import { useCopyLink } from "@/hooks/use-copy-link";
@@ -222,7 +222,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
   // what already sits in the bin.
   const spamApplicable = spamApplicableIn(o.currentMailboxRole);
   // Deleting from Trash (or with deletes set to be permanent) can't be undone.
-  const deleteForever = bulkDeleteIsPermanent({ role: o.currentMailboxRole });
+  const deleteForever = deletesForGood([email], { role: o.currentMailboxRole });
 
   const item = (
     key: MessageActionKey,
@@ -486,7 +486,7 @@ export function useSelectionActionList(o: SelectionActionOptions): { top: Messag
   const phishing = usePhishingReport(o.emails, o.currentMailboxRole);
   const role = o.currentMailboxRole;
   const inJunk = role === "junk";
-  const deleteForever = bulkDeleteIsPermanent({ role });
+  const deleteForever = deletesForGood(o.emails, { role });
   const someUnread = o.emails.some((e) => !e.keywords?.$seen);
   const someRead = o.emails.some((e) => !!e.keywords?.$seen);
   const allStarred = o.emails.length > 0 && o.emails.every((e) => !!e.keywords?.$flagged);

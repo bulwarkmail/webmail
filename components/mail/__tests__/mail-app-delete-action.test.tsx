@@ -126,12 +126,43 @@ describe('Delete on the open message', () => {
   });
 });
 
+describe('Delete on the open message in the Trash', () => {
+  const show = async (mailboxIds: Record<string, boolean>, over: object = {}) => {
+    const message = { ...unread, mailboxIds } as Email;
+    useSettingsStore.setState({ deleteAction: 'trash' } as never);
+    useEmailStore.setState({ emails: [message], selectedEmail: message, selectedMailbox: 'trash', ...over } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub delete', {}, { timeout: 5000 }));
+  };
+
+  it('asks and destroys it when it is only there', async () => {
+    await show({ trash: true });
+    fireEvent.click(await screen.findByText('reader_actions.delete_forever', { selector: 'button' }));
+    await waitFor(() => expect(client.deleteEmail).toHaveBeenCalledWith('m1', undefined));
+  });
+
+  it('takes it out of the Trash alone when it is in the Inbox too', async () => {
+    client.removeEmailsFromMailbox = vi.fn().mockResolvedValue(undefined);
+    await show({ trash: true, inbox: true });
+    await waitFor(() => expect(client.removeEmailsFromMailbox).toHaveBeenCalledWith(['m1'], 'trash', undefined));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect([client.deleteEmail, client.moveToTrash].flatMap((call) => (call as ReturnType<typeof vi.fn>).mock.calls)).toEqual([]);
+  });
+
+  it('moves a hit from the Inbox to the Trash, in a search from the Trash over all folders', async () => {
+    await show({ inbox: true }, { searchQuery: 'plans', searchMailboxId: '*' });
+    await waitFor(() => expect(client.moveToTrash).toHaveBeenCalledWith('m1', 'trash', undefined, false));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+  });
+});
+
 describe('Delete on a selection', () => {
   it('destroys it, after the confirm, with "Delete permanently"', async () => {
     const { bulkDeleteIsPermanent, shouldConfirmBulkDelete } = await import('@/stores/email-store');
     useSettingsStore.setState({ deleteAction: 'permanent', confirmBulkDelete: false } as never);
     expect(bulkDeleteIsPermanent({ role: 'inbox' })).toBe(true);
-    expect(shouldConfirmBulkDelete({ role: 'inbox' })).toBe(true);
+    expect(shouldConfirmBulkDelete(true)).toBe(true);
     useSettingsStore.setState({ deleteAction: 'trash' } as never);
     expect(bulkDeleteIsPermanent({ role: 'inbox' })).toBe(false);
   });

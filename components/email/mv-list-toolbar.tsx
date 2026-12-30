@@ -24,7 +24,7 @@ import { usePhishingReport } from "@/hooks/use-phishing-report";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
 import { useShallow } from "zustand/react/shallow";
-import { useEmailStore, ArchiveMailboxNotFoundError, resolveSelectedEmails, bulkDeleteIsPermanent, shouldConfirmBulkDelete, removalFolder, canRemoveFromFolder, restoreBatchesForSelection , type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore, deletesForGood, leavesOnlyThisFolder, ArchiveMailboxNotFoundError, resolveSelectedEmails, shouldConfirmBulkDelete, removalFolder, canRemoveFromFolder, restoreBatchesForSelection , type CrossAccountMoveReceipt } from "@/stores/email-store";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
@@ -259,9 +259,9 @@ export function MvListToolbar({
   const handleDelete = () =>
     run(async () => {
       if (!client) return;
-      const target = { role: currentRole };
-      const permanent = bulkDeleteIsPermanent(target);
-      if (shouldConfirmBulkDelete(target)) {
+      const ticked = resolveSelectedEmails(useEmailStore.getState());
+      const permanent = deletesForGood(ticked);
+      if (shouldConfirmBulkDelete(permanent)) {
         const confirmed = await confirmDialog({
           // One wording for a delete for good (mail-p3-5).
           title: permanent ? tP3("delete_forever_batch_title", { count: selectionCount }) : tBatch("delete_confirm_title"),
@@ -273,6 +273,10 @@ export function MvListToolbar({
         });
         if (!confirmed) return;
       } else if (!(await confirmMailRemoval("delete", selectionCount, confirmDialog, tRemove))) {
+        return;
+      }
+      if (!permanent && leavesOnlyThisFolder(ticked)) {
+        await removeFromFolder(ticked);
         return;
       }
       const restore = permanent ? null : restoreBatchesForSelection(client);

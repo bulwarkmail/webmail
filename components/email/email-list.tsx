@@ -40,7 +40,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useEmailStore, hasOldRows, resolveEmailBlobContext, ArchiveMailboxNotFoundError, resolveSelectedEmails, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, mailboxesInView, captureFolder, removalFolder, canRemoveFromFolder, restoreBatchesForSelection, type ListRow , type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore, mailboxesInView, captureFolder, deletesForGood, leavesOnlyThisFolder, hasOldRows, resolveEmailBlobContext, ArchiveMailboxNotFoundError, resolveSelectedEmails, shouldConfirmBulkDelete, removalFolder, canRemoveFromFolder, restoreBatchesForSelection, type ListRow, type CrossAccountMoveReceipt } from "@/stores/email-store";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";
@@ -997,10 +997,10 @@ export function EmailList({
   const handleBatchDelete = async () => {
     if (!client || isProcessing) return;
 
-    const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
-    const isInTrash = bulkDeleteIsPermanent(currentMailbox);
+    const ticked = resolveSelectedEmails(useEmailStore.getState());
+    const isInTrash = deletesForGood(ticked);
 
-    if (shouldConfirmBulkDelete(currentMailbox)) {
+    if (shouldConfirmBulkDelete(isInTrash)) {
       const confirmed = await confirmDialog({
         // One wording for a delete for good (mail-p3-5).
         title: isInTrash
@@ -1023,6 +1023,10 @@ export function EmailList({
     const rows = selectionRows;
     const restore = isInTrash ? null : restoreBatchesForSelection(client);
     try {
+      if (!isInTrash && leavesOnlyThisFolder(ticked)) {
+        await removeFromFolder(ticked);
+        return;
+      }
       await runBatchEmailAction(() => batchDelete(client, isInTrash), {
         success: batchToastTitle(tRoot, isInTrash ? 'delete' : 'trash', rows, disableThreading),
         error: tNotifications('error_deleting'),

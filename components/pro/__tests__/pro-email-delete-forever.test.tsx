@@ -77,8 +77,9 @@ const store = vi.hoisted(() => ({ selectedMailbox: 'trash' }));
 vi.mock('@/stores/email-store', () => ({
   resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
   restoreBatchesFor: (emails: Array<{ id: string }>, client: unknown) => [{ client, points: emails.map((e) => ({ id: e.id })) }],
-  // The real rule's Trash part: deleting there destroys the mail.
-  bulkDeleteIsPermanent: (mailbox?: { role?: string }) => mailbox?.role === 'trash',
+  // The real rule's Trash part: a message that is only there is destroyed.
+  isOnlyWhereDeleteDestroys: (email: { mailboxIds: Record<string, boolean> }, folders: Array<{ id: string; role?: string }>) =>
+    Object.keys(email.mailboxIds).every((id) => folders.some((folder) => folder.id === id && folder.role === 'trash')),
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
     deleteEmail: async (...args: unknown[]) => {
@@ -177,6 +178,16 @@ describe('Delete forever in a message window from Trash', () => {
   it('outside Trash Delete still moves to Trash without the permanent question', async () => {
     MESSAGE.mailboxIds = { inbox: true };
     store.selectedMailbox = 'inbox';
+    await open();
+    await deleteNow();
+    await waitFor(() => expect(calls.order).toEqual(['deleted', 'offer:delete', 'closed']));
+    expect(asked.questions).toHaveLength(0);
+    expect(calls.deleteArgs[0][2]).toBe(false);
+    expect((calls.offer[0][2] as unknown[]).length).toBe(1);
+  });
+
+  it('a message that is in another folder too goes to Trash, with Undo', async () => {
+    MESSAGE.mailboxIds = { trash: true, inbox: true };
     await open();
     await deleteNow();
     await waitFor(() => expect(calls.order).toEqual(['deleted', 'offer:delete', 'closed']));

@@ -156,7 +156,7 @@ import { useDeviceDetection } from "@/hooks/use-media-query";
 import { useIsPaneScoped } from "@/hooks/use-pane-context";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
-import { useEmailStore, resolveEmailBlobContext, bulkDeleteIsPermanent, type EmailBlobContext } from "@/stores/email-store";
+import { useEmailStore, resolveEmailBlobContext, deletesForGood, type EmailBlobContext } from "@/stores/email-store";
 import { trashRestoreTarget } from "@/lib/trash-restore-target";
 import { useListSelection } from "@/lib/plugin-sandbox/assistant/b.list-selection";
 import { readability } from "@/lib/plugin-sandbox/assistant/b.projection";
@@ -1674,10 +1674,10 @@ export function EmailViewer({
   const isInTrashFolder = currentMailboxRole === 'trash';
   const tActions = useTranslations('reader_actions');
   const tP3 = useTranslations('mail_p3_actions');
-  // Read for the re-render: bulkDeleteIsPermanent reads them from the store.
+  // Read for the re-render: deletesForGood reads them from the store.
   useSettingsStore((state) => state.deleteAction);
   useSettingsStore((state) => state.permanentlyDeleteJunk);
-  const deleteIsPermanent = bulkDeleteIsPermanent({ role: currentMailboxRole });
+  const deleteIsPermanent = deletesForGood(email ? [email] : [], { role: currentMailboxRole });
   // Marking your own outgoing mail as spam makes no sense - hide the action
   // in Sent, Drafts and Scheduled.
   const spamApplicable = spamApplicableIn(currentMailboxRole);

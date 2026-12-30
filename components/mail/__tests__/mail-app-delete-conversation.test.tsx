@@ -161,6 +161,27 @@ describe('Delete conversation in the reader (#1885)', () => {
     expect([...calls(client.batchDeleteEmails)[0][0]].sort()).toEqual(['m2', 'm3']);
   });
 
+  it('takes them out of the Trash alone when each is in another folder too', async () => {
+    client.removeEmailsFromMailbox = vi.fn().mockResolvedValue(undefined);
+    const both = [latest, reply].map((e) => ({ ...e, mailboxIds: { trash: true, inbox: true } }) as Email);
+    useEmailStore.setState({ selectedMailbox: 'trash' } as never);
+    setup(both, both[0]);
+    fireEvent.click(await screen.findByText('stub delete conversation', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.removeEmailsFromMailbox).toHaveBeenCalledWith(['m3', 'm2'], 'trash', undefined));
+    expect([...calls(client.batchMoveEmails), ...calls(client.batchDeleteEmails)]).toEqual([]);
+    expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
+  });
+
+  it('moves all of them to the Trash when only some are in another folder, without asking about "forever"', async () => {
+    const some = [{ ...latest, mailboxIds: { trash: true } }, { ...reply, mailboxIds: { trash: true, inbox: true } }] as Email[];
+    useEmailStore.setState({ selectedMailbox: 'trash' } as never);
+    setup(some, some[0]);
+    fireEvent.click(await screen.findByText('stub delete conversation', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalledWith(['m3', 'm2'], 'trash', undefined, false));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(client.batchDeleteEmails).not.toHaveBeenCalled();
+  });
+
   it('is not offered for a conversation of one message in the list', async () => {
     setup([latest, other], latest);
     await screen.findByText('stub viewer', {}, { timeout: 5000 });

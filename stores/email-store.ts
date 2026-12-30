@@ -662,6 +662,7 @@ interface EmailStore {
    * a write fails.
    */
   batchSetStarred: (client: IJMAPClient, starred: boolean) => Promise<boolean>;
+  /** `permanent`: what the user was told, and nothing else happens (deletesForGood). */
   batchDelete:(client: IJMAPClient, permanent?: boolean) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
@@ -3947,8 +3948,8 @@ export function findTrashMailbox(
 
 // Deleting in this folder destroys the mail rather than moving it to the
 // trash: in Trash, in Junk when the user chose that, and everywhere when the
-// "Delete action" setting says "Delete permanently". batchDelete and the
-// single delete decide the same way.
+// "Delete action" setting says "Delete permanently". What deleting messages
+// does is deletesForGood.
 export function bulkDeleteIsPermanent(mailbox: { role?: string | null } | undefined): boolean {
   const settings = useSettingsStore.getState();
   if (mailbox?.role === 'trash' || settings.deleteAction === 'permanent') return true;
@@ -3967,11 +3968,50 @@ export function viewedFolder(
     ?? (view.isUnifiedView && view.unifiedRole ? { role: view.unifiedRole } : undefined);
 }
 
+/** Whether every folder a message is in destroys (bulkDeleteIsPermanent). `folders`: its account's and no other's; one that isn't among them doesn't. */
+export function isOnlyWhereDeleteDestroys(email: Pick<Email, 'mailboxIds'>, folders: readonly Mailbox[]): boolean {
+  if (bulkDeleteIsPermanent(undefined)) return true;
+  const ids = Object.keys(email.mailboxIds ?? {}).filter((id) => email.mailboxIds![id]);
+  return ids.length > 0 && ids.every((id) => folders.some((mb) => (mb.id === id || mb.originalId === id) && bulkDeleteIsPermanent(mb)));
+}
+
+/**
+ * Whether Delete destroys these messages, in the list that shows `shown`:
+ * when it does so in that folder and each message is in no other kind of
+ * folder, by the folders of its own login and account. A search from the
+ * Trash lists other folders' messages too, and one in the Trash can be in
+ * the Inbox as well: with one of those, none is destroyed.
+ */
+export function deletesForGood(emails: readonly Email[], shown = viewedFolder(resolveActionMailboxes(), useEmailStore.getState())): boolean {
+  if (!bulkDeleteIsPermanent(shown)) return false;
+  const state = useEmailStore.getState();
+  const sourceOf = listRowSource(state);
+  return emails.every((email) => {
+    const { login, account } = sourceOf(email);
+    return isOnlyWhereDeleteDestroys(email, login && account ? accountFolders(state, login, account, loginClient(login)?.getAccountId() ?? '') : []);
+  });
+}
+
+/**
+ * The Trash (or Junk) on screen when deleting these messages takes them out
+ * of that folder alone: each is in another folder too, and stays there.
+ */
+export function leavesOnlyThisFolder(emails: readonly Email[]): boolean {
+  const folder = removalFolder(useEmailStore.getState());
+  return !!folder && bulkDeleteIsPermanent(folder) && emails.length > 0 && emails.every((email) => canRemoveFromFolder(email, folder));
+}
+
 // Whether deleting several selected emails asks first. A permanent delete
 // always does; moving them to the trash only while the user keeps the
 // prompt on. (#1225)
-export function shouldConfirmBulkDelete(mailbox: { role?: string | null } | undefined): boolean {
-  return bulkDeleteIsPermanent(mailbox) || useSettingsStore.getState().confirmBulkDelete;
+export function shouldConfirmBulkDelete(permanent: boolean): boolean {
+  return permanent || useSettingsStore.getState().confirmBulkDelete;
+}
+
+/** A message that went to the Trash it was in already: listed as before, in that folder alone. */
+function leftInTrash(email: Email, trash: Mailbox, read: boolean): Email {
+  const id = email.mailboxIds?.[trash.id] || !trash.originalId ? trash.id : trash.originalId;
+  return { ...email, mailboxIds: { [id]: true }, keywords: read ? { ...email.keywords, $seen: true } : email.keywords };
 }
 
 // Emptying Trash or Junk destroys their mail, as does every delete for users
@@ -5391,7 +5431,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // If in junk folder and setting is enabled, permanently delete
       const isInJunk = currentMailbox?.role === 'junk';
-      if (isInJunk && permanentlyDeleteJunk) {
+      if (forceDelete === undefined && isInJunk && permanentlyDeleteJunk) {
         forceDelete = true;
       }
 
@@ -5422,8 +5462,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           set((state) => {
             const target = matcherFor ? matcherFor(state) : isTarget;
             const listedRow = matcherFor ? state.emails.find(target) : row;
+            const wasInTrash = !!listedRow && inAccountFolder(listedRow, trashMailbox);
             const mailboxPatch = listedRow?.mailboxIds
               ? applyMailboxCounterUpdate(state, listedRow, (mailbox) => {
+                  if (wasInTrash && mailbox.id === trashMailbox.id) return mailbox;
                   if (emailInMailbox(listedRow, mailbox)) {
                     return {
                       ...mailbox,
@@ -5447,7 +5489,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
               : {};
 
             return {
-              emails: state.emails.filter(e => !target(e)),
+              emails: wasInTrash
+                ? state.emails.map(e => (target(e) ? leftInTrash(e, trashMailbox, alsoMarkRead) : e))
+                : state.emails.filter(e => !target(e)),
               selectedEmail: getNextSelectedEmailAfterRemovingRow(state, target),
               ...mailboxPatch,
             };
@@ -7217,25 +7261,28 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     return true;
   },
 
-  batchDelete: async (client, permanent = false): Promise<boolean> => {
+  batchDelete: async (client, permanent = deletesForGood(resolveSelectedEmails(get()))): Promise<boolean> => {
     const { selectedEmailKeys, selectedMailbox } = get();
     const mailboxes = resolveActionMailboxes();
     if (selectedEmailKeys.size === 0) return true;
-    if (permanent || bulkDeleteIsPermanent(viewedFolder(mailboxes, get()))) {
-      return permanentlyDeleteSelection(client);
-    }
+    if (permanent) return permanentlyDeleteSelection(client);
 
     // What another list or login shows by the time an answer is there is other mail:
     // its rows, ticks and open message stay, and so do the counts of another login.
     const isSameList = captureEmailListView();
     const epoch = currentStoreEpoch();
+    // Those that were in the Trash already stay listed there, by key.
+    const inTrash = new Map<string, (email: Email) => Email>();
     const patchAfter = (gone: Email[], isGone: (email: Email) => boolean, stillSelected: string[]) => ({
       ...(isSameList() ? {
-        emails: get().emails.filter(e => !isGone(e)),
+        emails: get().emails.flatMap(e => (!isGone(e) ? [e] : inTrash.has(emailKeyFor(e)) ? [inTrash.get(emailKeyFor(e))!(e)] : [])),
         selectedEmailKeys: new Set(stillSelected),
         selectedEmail: null,
       } : {}),
-      ...(currentStoreEpoch() === epoch ? applyBatchMailboxCounterUpdate(get(), gone, applyDeleteCounters) : {}),
+      ...(currentStoreEpoch() === epoch ? applyBatchMailboxCounterUpdate(get(), gone.map(e => {
+        const left = inTrash.get(emailKeyFor(e))?.(e).mailboxIds;
+        return left ? { ...e, mailboxIds: Object.fromEntries(Object.entries(e.mailboxIds ?? {}).filter(([id]) => !left[id])) } : e;
+      }), applyDeleteCounters) : {}),
     });
 
     if (emailHooks.onBeforeEmailDelete.size > 0) {
@@ -7311,7 +7358,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           }
           const trashId = trashMailbox.originalId || trashMailbox.id;
           await acctClient.batchMoveEmails(batch.ids, trashId, jmapIdFor(batch), alsoMarkRead);
-          batch.messages.forEach(email => movedKeys.add(emailKeyFor(email)));
+          batch.messages.forEach(email => {
+            movedKeys.add(emailKeyFor(email));
+            if (inAccountFolder(email, trashMailbox)) inTrash.set(emailKeyFor(email), (e) => leftInTrash(e, trashMailbox, alsoMarkRead));
+          });
           batch.ids.forEach(id => deletedIds.add(id));
         });
         await Promise.allSettled(promises);
