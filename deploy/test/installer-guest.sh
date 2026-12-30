@@ -432,8 +432,17 @@ remote_proxy() {
 	   sudo ip -n bw-proxy addr add 10.99.0.5/24 dev bw-peer && sudo ip -n bw-proxy addr add 10.99.0.6/24 dev bw-peer &&
 	   sudo ip -n bw-proxy link set bw-peer up && sudo ip -n bw-proxy link set lo up'
 	check "another machine can't reach port 3000" "! $from 10.99.0.5 $ready"
+	# The agent would replace the build under test with the newest release. It
+	# may have done so already: the installer puts the build back.
+	g 'sudo python3 -c "
+import json, os
+p = \"/etc/bulwark/dev.json\"
+d = json.load(open(p)) if os.path.exists(p) else {}
+d[\"versionServer\"] = \"http://127.0.0.1:9\"
+json.dump(d, open(p, \"w\"))
+os.chmod(p, 0o600)" && sudo systemctl restart bulwark-agent'
 	log "a trusted proxy on another machine"
-	g "sudo bulwark setup --trusted-proxy 10.99.0.5 $fw --yes" >&2
+	installer --trusted-proxy 10.99.0.5 --yes >&2
 	check "the trusted proxy reaches the webmail" "test \"\$($from 10.99.0.5 $ready)\" = 200"
 	check "127.0.0.1:3000 still answers" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
 	if [ -z "$fw" ]; then
