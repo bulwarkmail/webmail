@@ -16,6 +16,7 @@ import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 import { useMoveDialogStore } from '@/components/email/move-to-dialog';
+import { ReaderOpenFailure } from '@/components/email/reader-open-failure';
 
 // Which pane shows on a phone, a compact desktop and a computer after each
 // way of moving around the mail page, and what the single keys do.
@@ -650,11 +651,14 @@ describe('keys with rows ticked and another message open', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     client.getEmail = vi.fn().mockRejectedValue(new Error('No answer'));
     await show('the focused layout');
-    await waitFor(() => expect(seen.viewer!.emptyPane).toMatchObject({ kind: 'failure' }));
-    await press('Delete');
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(asked).toEqual([]);
+    const notice = () => seen.viewer!.emptyPaneContent as React.ReactElement<{ onBack: () => void }>;
+    await waitFor(() => expect(notice()?.type).toBe(ReaderOpenFailure));
     expect(seen.viewer!.email).toBeNull();
+    await press('Delete');
+    // Back in the list the same key takes them: once, so the first press did not.
+    await act(async () => { notice().props.onBack(); });
+    await press('Delete');
+    await waitFor(() => expect(asked).toEqual(['delete m1,m3']));
   });
 
   it('follows the window when it gets too narrow for both panes', async () => {
