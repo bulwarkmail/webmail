@@ -288,7 +288,7 @@ describe('the selection bar', () => {
       await waitFor(() => expect(batchArchive).toHaveBeenCalled());
       await new Promise(r => setTimeout(r, 600));
       fireEvent.click(screen.getByTestId('batch-spam'));
-      await waitFor(() => expect(batchMarkAsSpam).toHaveBeenCalledWith(expect.anything(), ['one', 'two']));
+      await waitFor(() => expect(batchMarkAsSpam).toHaveBeenCalledWith(expect.anything(), ['one', 'two'], new Set(['one', 'two'])));
     });
 
     // What a delete does is decided by where each message is: messages in

@@ -2007,6 +2007,16 @@ describe('batch spam', () => {
       const keys = useEmailStore.getState().emails.map(e => emailKeyFor(e));
       expect(keys).toEqual([emailKeyFor(emailB), emailKeyFor(emailB2)]);
     });
+
+    it('acts only on named keys when another account shares an email id in the selection', async () => {
+      await useEmailStore.getState().batchUndoSpam(clientA, ['same-id'], new Set([emailKeyFor(emailB)]));
+
+      expect(clientA.undoSpam).not.toHaveBeenCalled();
+      expect(clientB.undoSpam).toHaveBeenCalledTimes(1);
+      expect(clientB.undoSpam).toHaveBeenCalledWith('same-id', 'b-inbox', 'account-b');
+      expect(useEmailStore.getState().emails.map(emailKeyFor)).toEqual([emailKeyFor(emailA), emailKeyFor(emailB2)]);
+      expect(useEmailStore.getState().selectedEmailKeys).toEqual(new Set([emailKeyFor(emailA)]));
+    });
   });
 
   describe('markAsSpam without a known source folder', () => {

@@ -752,9 +752,10 @@ export function useEmailActions({
     const { leave, reopen } = leavingConversation(members);
     leave();
     const ids = members.map((member) => member.id);
+    const keys = keysOf(members);
     try {
       const store = emailStore.getState();
-      const done = spam ? await store.batchMarkAsSpam(client, ids) : await store.batchUndoSpam(client, ids);
+      const done = spam ? await store.batchMarkAsSpam(client, ids, keys) : await store.batchUndoSpam(client, ids, keys);
       if (!done) return;
       toastWithUndo(
         spam

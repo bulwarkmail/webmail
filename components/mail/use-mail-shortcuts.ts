@@ -452,12 +452,13 @@ export function useMailShortcuts({
           return;
         }
         const ids = messages.map(e => e.id);
+        const keys = new Set(messages.map(emailKeyFor));
         const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
         try {
           if (isInJunk) {
-            if (await batchUndoSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+            if (await batchUndoSpam(client, ids, keys)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
           } else {
-            if (await batchMarkAsSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+            if (await batchMarkAsSpam(client, ids, keys)) toastWithUndo(t('email_viewer.spam.toast_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
           }
         } catch (error) {
           console.error("Failed to batch toggle spam:", error);
