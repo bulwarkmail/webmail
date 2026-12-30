@@ -43,7 +43,7 @@ afterAll(() => rmSync(stateDir, { recursive: true, force: true }));
 
 const { encryptPayload, encryptSession } = await import('@/lib/auth/crypto');
 const { refreshTokenHash } = await import('@/lib/auth/session-age');
-const { createAdminSession } = await import('@/lib/admin/session');
+const { createAdminSession, requireAdminAuth } = await import('@/lib/admin/session');
 const sessionRoute = await import('@/app/api/auth/session/route');
 const tokenRoute = await import('@/app/api/auth/token/route');
 
@@ -124,6 +124,16 @@ describe('deleting cookies with cookieSameSite none', () => {
     requestWith({ ...tokenCookies(0), ...tokenCookies(3) });
     expect(deleted(await tokenRoute.DELETE(request('/api/auth/token?all=true', 'DELETE'))))
       .toEqual(deletions([...Object.keys(tokenCookies(0)), ...Object.keys(tokenCookies(3))]));
+  });
+
+  it('signs out of all accounts from the first slot to the last', async () => {
+    const both = <T>(of: (slot: number) => Record<string, T>) => ({ ...of(0), ...of(49) });
+    requestWith(both(passwordCookies));
+    expect(deleted(await sessionRoute.DELETE(request('/api/auth/session?all=true', 'DELETE'))))
+      .toEqual(deletions([...Object.keys(both(passwordCookies)), 'jmap_impersonation', 'jmap_impersonation_restore']));
+    requestWith(both(tokenCookies));
+    expect(deleted(await tokenRoute.DELETE(request('/api/auth/token?all=true', 'DELETE'))))
+      .toEqual(deletions(Object.keys(both(tokenCookies))));
   });
 
   it('keeps the answer to signing out of eight accounts within what a proxy takes', async () => {
@@ -211,6 +221,14 @@ describe('deleting cookies with cookieSameSite none', () => {
     requestWith({ admin_session: createAdminSession() });
     const overHttp = new NextRequest('http://webmail.example/api/admin/auth', { method: 'DELETE', headers: SAME_ORIGIN });
     expect(deleted(await DELETE(overHttp))).toEqual(deletions(['admin_session'], 'HttpOnly; SameSite=lax'));
+  });
+
+  it('drops a dashboard session that does not open in the same way', async () => {
+    requestWith({ admin_session: 'not-sealed-here' });
+    const refused = await requireAdminAuth(request('/api/admin/config', 'GET'));
+    if (!('error' in refused)) throw new Error('It opened');
+    expect(refused.error.status).toBe(401);
+    expect(deleted(refused.error)).toEqual(deletions(['admin_session'], 'Secure; HttpOnly; SameSite=lax'));
   });
 });
 
