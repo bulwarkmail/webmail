@@ -1269,7 +1269,7 @@ export const useContactStore = create<ContactStore>()(
               }
               continue;
             }
-            const rank = matchRank(lower, p.name, addr, p.description);
+            const rank = matchRank(lower, p.name, p.email, p.description);
             if (rank >= 0) {
               const displayName = p.description || p.name;
               const name = displayName !== p.email ? displayName : '';
@@ -1298,7 +1298,7 @@ export const useContactStore = create<ContactStore>()(
           for (const rec of [...collected, ...recentRecipients, ...shared]) {
             const addr = rec.email.toLowerCase();
             if (seenRecent.has(addr)) continue;
-            const rank = matchRank(lower, addr, rec.name);
+            const rank = matchRank(lower, rec.email, rec.name);
             if (rank >= 0) {
               add({ name: rec.name, email: rec.email }, rank);
               seenRecent.add(addr);

@@ -88,7 +88,7 @@ export function listSenderMatches(
     const key = address.toLowerCase();
     if (seen.has(key)) continue;
     const name = sender?.name?.trim() ?? "";
-    if (!foldCase(key).includes(q) && !foldCase(name).includes(q)) continue;
+    if (!foldCase(address).includes(q) && !foldCase(name).includes(q)) continue;
     seen.add(key);
     found.push({ name, email: address });
     if (found.length >= limit) break;

@@ -37,6 +37,8 @@ describe('search with Turkish dotted and dotless i', () => {
     ]);
     expect(listSenderMatches([{ from: [{ name: 'İpek', email: 'iy@example.com' }] }], 'ipek'))
       .toEqual([{ name: 'İpek', email: 'iy@example.com' }]);
+    expect(listSenderMatches([{ from: [{ name: '', email: 'İpek@example.com' }] }], 'ipek'))
+      .toEqual([{ name: '', email: 'İpek@example.com' }]);
     expect(splitHighlight('Hello IŞIL and İpek', 'ipek')).toEqual([
       { text: 'Hello IŞIL and ', match: false },
       { text: 'İpek', match: true },
