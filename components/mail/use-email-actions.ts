@@ -322,9 +322,9 @@ export function useEmailActions({
     // it. In Trash it always destroys. (#281 for the account routing)
     try {
       // false: a plugin stopped it and said why, so no "deleted" here.
-      const [key, held] = messageRef(emailStore.getState, emailToDelete);
+      const [key, held] = messageRef(emailStore.getState, now[0]);
       const where: [source?: EmailActionSource, view?: LeaveView] = held || view.selectedMailbox === null ? [held, view] : [];
-      if (await deleteEmail(client, emailToDelete.id, forGood ? 'anywhere' : permanent, key, ...where)) {
+      if (await deleteEmail(client, emailToDelete.id, forGood ? 'anywhere' : destroyed, key, ...where)) {
         toastWithUndo(
           destroyed ? t('notifications.email_deleted')
             : left ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(left, t) })
@@ -369,6 +369,7 @@ export function useEmailActions({
     const confirm = confirmAt(ask.confirm, openReaderPlace() ?? listRowPlace(target));
     const actionSource = { clientAccountId: source.clientAccountId, accountId: source.accountId, email: target };
     const asked = askedMessages(emailStore.getState, [target]);
+    const beforeRow = asked()?.[0];
     let folders: Mailbox[];
     let context: ReturnType<typeof resolveSourceActionContext>;
     try {
@@ -387,7 +388,8 @@ export function useEmailActions({
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = destroying && deleteDestroysIn(target, folders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
-    const leaving = permanent ? undefined : leftFolder(target, folders, currentLeaveView(emailStore.getState), () => false);
+    const view = currentLeaveView(emailStore.getState);
+    const leaving = permanent ? undefined : leftFolder(target, folders, view, () => false);
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolderName = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
@@ -403,14 +405,21 @@ export function useEmailActions({
     }
     const now = asked();
     if (!now) return sayGone();
-    const restorePoints = permanent ? null : restoreBatchesFor(emailStore.getState, now, client, { client: context.client, accountId: context.accountId });
+    // Use the conversation's own copy when the list row hasn't changed since asking
+    // (the conversation fetch may already carry fresher folders than an older list row);
+    // take the updated store row when it moved while the question was open.
+    const currentEmail = now[0] === beforeRow ? target : now[0];
+    // By where it is now, as the store decides it: destroyed only when the question said so.
+    const destroyed = permanent && deleteDestroysIn(currentEmail, folders);
+    const left = destroyed ? undefined : leftFolder(currentEmail, folders, view, () => false);
+    const restorePoints = destroyed ? null : restoreBatchesFor(emailStore.getState, [currentEmail], client, { client: context.client, accountId: context.accountId });
     await leave();
     try {
       // false: a plugin stopped it and said why.
-      if (await deleteEmail(client, target.id, destroying, emailKeyFor(target), actionSource)) {
+      if (await deleteEmail(client, target.id, destroyed, emailKeyFor(currentEmail), { ...actionSource, email: currentEmail }, view)) {
         toastWithUndo(
-          permanent ? t('notifications.email_deleted')
-            : leaving ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(leaving, t) })
+          destroyed ? t('notifications.email_deleted')
+            : left ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(left, t) })
               : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(emailStore.getState, client, restorePoints, undo, undefined, restore),
         );

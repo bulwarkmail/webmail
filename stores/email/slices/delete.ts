@@ -365,8 +365,10 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // only when the message is in nothing else (deleteDestroysIn). A
         // destroy is never asked for here without a question.
         const listed = !!target.row && !source;
-        const asked = !!forceDelete || (target.currentMailbox?.role === 'junk' && permanentlyDeleteJunk)
-          || !(deleteAction === 'trash' || deleteAction === 'trash-and-read');
+        const asked = forceDelete === false
+          ? false
+          : !!forceDelete || (target.currentMailbox?.role === 'junk' && permanentlyDeleteJunk)
+            || !(deleteAction === 'trash' || deleteAction === 'trash-and-read');
         // Asked to delete for good (Shift+Delete), it is destroyed wherever it is.
         const permanent = forceDelete === 'anywhere' || (listed
           ? !!forceDelete && deleteDestroys(get, target.row!, client)
