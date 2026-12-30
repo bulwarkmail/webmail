@@ -211,6 +211,7 @@ export function useMailShortcuts({
   // the list any ticked rows - never a hidden selection behind them.
   const phoneConversation = isMobile && activeView === 'viewer' ? conversationThread : null;
   const phoneListOnly = isMobile && activeView === 'list';
+  const phoneViewer = isMobile && activeView === 'viewer' && (!!conversationThread || !!selectedEmail);
   const visibleEmail = phoneConversation ? phoneConversation.latestEmail : (phoneListOnly ? null : selectedEmail);
   const visibleRowEmails = phoneConversation
     ? (disableThreading ? [phoneConversation.latestEmail] : conversationInList(phoneConversation.latestEmail, activeEmails))
@@ -452,12 +453,13 @@ export function useMailShortcuts({
           return;
         }
         const ids = messages.map(e => e.id);
+        const keys = new Set(messages.map(emailKeyFor));
         const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
         try {
           if (isInJunk) {
-            if (await batchUndoSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+            if (await batchUndoSpam(client, ids, keys)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
           } else {
-            if (await batchMarkAsSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+            if (await batchMarkAsSpam(client, ids, keys)) toastWithUndo(t('email_viewer.spam.toast_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
           }
         } catch (error) {
           console.error("Failed to batch toggle spam:", error);
@@ -600,8 +602,8 @@ export function useMailShortcuts({
     onToggleThreadExpansion: () => {
       // The reading pane shows the conversation; the list never unfolds it.
       if (isScheduledView || !client || paneConversationView) return;
-      if (!selectedEmail?.threadId) return;
-      const threadKey = threadKeyFor(selectedEmail);
+      if (!visibleEmail?.threadId) return;
+      const threadKey = threadKeyFor(visibleEmail);
       const store = emailStore.getState();
       const wasExpanded = store.expandedThreadIds.has(threadKey);
       store.toggleThreadExpansion(threadKey);
@@ -624,7 +626,7 @@ export function useMailShortcuts({
   // shortcuts then act on the message on screen, as its toolbar does, and
   // reach the selection again back in the list.
   const openEmailInWindow = useOpenEmailInWindow();
-  const shortcutsTargetSelection = selectedEmailKeys.size > 0 && !phoneConversation && !(mvShell && !cursorOnly && selectedEmail);
+  const shortcutsTargetSelection = selectedEmailKeys.size > 0 && !phoneViewer && !(mvShell && !cursorOnly && selectedEmail);
   const singleKeyShortcuts = useSettingsStore((s) => s.singleKeyShortcuts);
   // Under Pro this page stays mounted behind other tabs. Its mail shortcuts
   // are only for when it is in front: e on the Calendar tab archived the mail
@@ -844,7 +846,7 @@ export function useMailShortcuts({
   const desktopTarget = !showComposer && (!!visibleEmail || selectedEmailKeys.size > 0);
   // With several selected, a menu line acts on all of them or isn't offered: Reply to one
   // of seven, or Move for the open one only, would act on mail nobody picked.
-  const desktopMulti = selectedEmailKeys.size > 1 && !phoneConversation;
+  const desktopMulti = selectedEmailKeys.size > 1 && shortcutsTargetSelection;
   const desktopSingle = !showComposer && !!visibleEmail && !desktopMulti;
   // Message > Star on a selection does what the selection view's Star does: stars all of
   // them, or takes the star off when every one has it, and says which (desktop-p3-14).
@@ -946,8 +948,8 @@ export function useMailShortcuts({
     'message.reply': desktopSingle,
     'message.replyAll': desktopSingle,
     'message.forward': desktopSingle,
-    'message.markRead': desktopTarget && !(visibleEmail && (phoneConversation || selectedEmailKeys.size === 0) && visibleRowEmails.every((e) => e.keywords?.$seen)),
-    'message.markUnread': desktopTarget && !(visibleEmail && (phoneConversation || selectedEmailKeys.size === 0) && visibleRowEmails.every((e) => !e.keywords?.$seen)),
+    'message.markRead': desktopTarget && !(visibleEmail && !shortcutsTargetSelection && visibleRowEmails.every((e) => e.keywords?.$seen)),
+    'message.markUnread': desktopTarget && !(visibleEmail && !shortcutsTargetSelection && visibleRowEmails.every((e) => !e.keywords?.$seen)),
     // Checked: the shell says "Remove star".
     'message.star': desktopMulti
       ? { enabled: desktopTarget && !isScheduledView, checked: selectionAllStarred }

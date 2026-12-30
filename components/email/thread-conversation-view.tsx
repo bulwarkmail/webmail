@@ -923,11 +923,15 @@ export function ConversationEmailBody({
   const tnefShownApart = tnefDecoded(decoded.tnefHtml, decoded.tnefText, decoded.tnefAttachments);
   // The decrypted parts of an encrypted message take the place of its packaging.
   const decryptedShown = pluginBody.opened;
+  const decryptedParts = useMemo(
+    () => decryptedAttachmentParts(pluginBody.attachments, pluginBody.html, hideInlineImageAttachments && mailViewMode !== 'plain'),
+    [pluginBody.attachments, pluginBody.html, hideInlineImageAttachments, mailViewMode],
+  );
   const decodedParts = useMemo(
     () => (decryptedShown
-      ? decryptedAttachmentParts(pluginBody.attachments, pluginBody.html, hideInlineImageAttachments && mailViewMode !== 'plain')
-      : decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments)),
-    [decryptedShown, pluginBody.attachments, pluginBody.html, hideInlineImageAttachments, mailViewMode, decoded.tnefAttachments, decoded.embeddedAttachments],
+      ? decryptedParts
+      : [...decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments), ...decryptedParts]),
+    [decryptedShown, decryptedParts, decoded.tnefAttachments, decoded.embeddedAttachments],
   );
   const visibleAttachments = useMemo<ConversationAttachment[]>(
     () => [

@@ -18,6 +18,7 @@ import { withoutGoneFolder } from '@/stores/email/list-requests';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { clearUndoHistory, undoHistory } from '@/lib/undo-history';
 import { useEmailStore } from '@/stores/email-store';
+import { runInitialDataLoad } from '@/stores/email/folder-list';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -590,4 +591,124 @@ it('Back does not bring a message over a tag opened meanwhile', async () => {
   await act(async () => { late(withBody(message('m9'))); });
   await wait();
   expect(state().selectedEmail).toBeNull();
+});
+
+describe('a link that switches accounts', () => {
+  const otherMailbox = (id: string, role: string) => ({
+    id, originalId: id, name: role, role, accountId: 'other', isShared: false,
+    sortOrder: 0, totalEmails: 2, unreadEmails: 0, totalThreads: 2, unreadThreads: 0, isSubscribed: true,
+  }) as Mailbox;
+  const otherFolders = [otherMailbox('oa', 'inbox'), otherMailbox('oc', 'archive')];
+
+  it('loads the linked folder through the switched-to client when its snapshot is restored synchronously', async () => {
+    await runInitialDataLoad(otherClient, async () => true);
+    useAccountStore.setState({
+      accounts: [
+        { id: 'me', isConnected: true },
+        { id: 'other', isConnected: true },
+      ],
+    } as never);
+    useAuthStore.setState({
+      switchAccount: vi.fn(async (accountId: string) => {
+        if (accountId !== 'other') return;
+        useAuthStore.setState({ activeAccountId: 'other', client: otherClient });
+        useEmailStore.setState({
+          mailboxes: otherFolders,
+          selectedMailbox: 'oa',
+          emails: [message('m1', 'other', { mailboxIds: { oa: true } })],
+          oldRows: null,
+        } as never);
+      }),
+    } as never);
+    otherClient.getEmails.mockResolvedValue({
+      emails: [message('m9', 'other', { mailboxIds: { oc: true } })],
+      hasMore: false,
+      total: 1,
+    });
+
+    await show();
+    await follow({ kind: 'folder', ref: 'archive', accountId: 'other' });
+
+    expect(state().selectedMailbox).toBe('oc');
+    expect(otherClient.getEmails).toHaveBeenCalledTimes(1);
+    expect(otherClient.getEmails.mock.calls[0][0]).toBe('oc');
+    expect(state().oldRows).toBe(false);
+    expect(state().emails.map((e) => e.id)).toEqual(['m9']);
+  });
+
+  it('opens the owning folder behind a message link without folderRef after switching accounts when folders arrive asynchronously', async () => {
+    useAccountStore.setState({
+      accounts: [
+        { id: 'me', isConnected: true },
+        { id: 'other', isConnected: true },
+      ],
+    } as never);
+    useAuthStore.setState({
+      switchAccount: vi.fn(async (accountId: string) => {
+        if (accountId !== 'other') return;
+        useAuthStore.setState({ activeAccountId: 'other', client: otherClient });
+        useEmailStore.setState({
+          mailboxes: [],
+          selectedMailbox: '',
+          emails: [],
+          oldRows: false,
+        } as never);
+        setTimeout(() => {
+          useEmailStore.setState({ mailboxes: otherFolders, selectedMailbox: 'oa' } as never);
+        }, 20);
+      }),
+    } as never);
+    otherClient.getEmail.mockResolvedValue(withBody(message('m9', 'other', { mailboxIds: { oc: true } })));
+    otherClient.getEmails.mockResolvedValue({
+      emails: [message('m9', 'other', { mailboxIds: { oc: true } })],
+      hasMore: false,
+      total: 1,
+    });
+
+    await show();
+    await follow({ kind: 'message', id: 'm9', accountId: 'other' });
+
+    expect(state().selectedEmail?.id).toBe('m9');
+    expect(state().selectedMailbox).toBe('oc');
+    expect(otherClient.getEmails).toHaveBeenCalled();
+  });
+
+  it('opens the owning folder behind a thread link after switching accounts when folders arrive asynchronously', async () => {
+    useAccountStore.setState({
+      accounts: [
+        { id: 'me', isConnected: true },
+        { id: 'other', isConnected: true },
+      ],
+    } as never);
+    useAuthStore.setState({
+      switchAccount: vi.fn(async (accountId: string) => {
+        if (accountId !== 'other') return;
+        useAuthStore.setState({ activeAccountId: 'other', client: otherClient });
+        useEmailStore.setState({
+          mailboxes: [],
+          selectedMailbox: '',
+          emails: [],
+          oldRows: false,
+        } as never);
+        setTimeout(() => {
+          useEmailStore.setState({ mailboxes: otherFolders, selectedMailbox: 'oa' } as never);
+        }, 20);
+      }),
+    } as never);
+    const archived = withBody(message('m9', 'other', { mailboxIds: { oc: true } }));
+    otherClient.getThreadEmails.mockResolvedValue([archived]);
+    otherClient.getEmail.mockResolvedValue(archived);
+    otherClient.getEmails.mockResolvedValue({
+      emails: [message('m9', 'other', { mailboxIds: { oc: true } })],
+      hasMore: false,
+      total: 1,
+    });
+
+    await show();
+    await follow({ kind: 'thread', id: 't-m9', accountId: 'other' });
+
+    expect(state().selectedEmail?.id).toBe('m9');
+    expect(state().selectedMailbox).toBe('oc');
+    expect(otherClient.getEmails).toHaveBeenCalled();
+  });
 });

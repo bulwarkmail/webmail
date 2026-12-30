@@ -281,6 +281,28 @@ describe('panes on a phone', () => {
     expect(screen.queryByTestId('thread')).toBeNull();
     expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
   });
+
+  it('targets the open single message on a phone instead of hidden ticked list rows when Delete is pressed', async () => {
+    const prevBatchDelete = useEmailStore.getState().batchDelete;
+    const batchDelete = vi.fn().mockResolvedValue(true);
+    useEmailStore.setState({
+      batchDelete,
+      selectedEmailKeys: new Set(['m1', 'm3']),
+    } as never);
+    try {
+      render(<MailApp />);
+      await ready();
+      await open('m2');
+      expect(pane()).toBe('viewer');
+      expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
+
+      await press('Delete');
+      await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith(client, 'm2', false, expect.any(String)));
+      expect(batchDelete).not.toHaveBeenCalled();
+    } finally {
+      useEmailStore.setState({ batchDelete: prevBatchDelete } as never);
+    }
+  });
 });
 
 describe("the phone header's folder name", () => {

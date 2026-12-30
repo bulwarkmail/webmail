@@ -566,8 +566,8 @@ export interface EmailStore {
   markAsSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { keywords?: string[]; markRead?: boolean; onRecord?: (key: string) => void; held?: HeldMessage }) => Promise<boolean>;
   /** `emailKey` as for markAsSpam; `options.clearKeywords` are removed with the move back. */
   undoSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { clearKeywords?: string[]; record?: string; held?: HeldMessage }) => Promise<boolean>;
-  batchMarkAsSpam: (client: IJMAPClient, emailIds: string[]) => Promise<boolean>;
-  batchUndoSpam: (client: IJMAPClient, emailIds: string[]) => Promise<boolean>;
+  batchMarkAsSpam: (client: IJMAPClient, emailIds: string[], keys?: Set<string>) => Promise<boolean>;
+  batchUndoSpam: (client: IJMAPClient, emailIds: string[], keys?: Set<string>) => Promise<boolean>;
 
   // Push notification handlers
   setPushConnected: (connected: boolean) => void;
