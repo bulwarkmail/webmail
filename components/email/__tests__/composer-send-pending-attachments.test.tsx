@@ -206,6 +206,15 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);
   });
 
+  it('uploads and sends a file the browser has no type for as what its extension says', async () => {
+    const c = await openComposer(strict);
+    await c.add(new File(['AC1032'], 'Plan.DWG'));
+    expect(UploadXHR.instances[0].headers['Content-Type']).toBe('image/vnd.dwg');
+    await complete(0);
+    await c.sendNow();
+    expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'Plan.DWG', type: 'image/vnd.dwg' })]);
+  });
+
   it('saves an upload completed between autosave and close', async () => {
     const c = await openComposer(strict);
     await c.add(file('A.txt'));

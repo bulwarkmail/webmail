@@ -11,6 +11,7 @@ import { migrateLegacyFlatNodes } from '@/lib/files-legacy-migration';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
 import { jmapError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
+import { withTypeFromName } from '@/lib/media-type';
 import { aboutItem, folderDepthError } from '@/lib/file-errors';
 import { composedName } from '@/lib/file-name-rules';
 import { imageBlobUrl } from '@/lib/file-preview';
@@ -591,7 +592,7 @@ async function askUploadConflicts(
 /** A file whose content an upload replaced, as plugins see it (onAfterFileUpload). */
 function replacedView(id: string, file: File, type: string | undefined, folderPath: string): FileResourceView {
   return {
-    id, name: file.name, type: 'file', size: file.size, mimeType: type || file.type || 'application/octet-stream',
+    id, name: file.name, type: 'file', size: file.size, mimeType: type || withTypeFromName(file).type || 'application/octet-stream',
     path: folderPath, modified: new Date().toISOString(),
   };
 }
@@ -600,7 +601,7 @@ function replacedView(id: string, file: File, type: string | undefined, folderPa
 async function uploadsPluginsAllow(files: File[], pathOf: (file: File) => string): Promise<File[]> {
   const allowed: File[] = [];
   for (const file of files) {
-    if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path: pathOf(file) })) {
+    if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: withTypeFromName(file).type, path: pathOf(file) })) {
       allowed.push(file);
     }
   }
@@ -621,7 +622,7 @@ async function uploadBlobShowingProgress(
   show: (progress: UploadProgress) => void,
 ): Promise<BlobUpload> {
   show({ ...at, loaded: 0, total: file.size });
-  const upload = await client.uploadBlob(file, {
+  const upload = await client.uploadBlob(withTypeFromName(file), {
     signal,
     onProgress: (loaded, total) => show({ ...at, loaded, total }),
   });
@@ -648,7 +649,7 @@ async function fileUploadedBlob(
     void fileHooks.onAfterFileUpload.emit(replacedView(replaceId, file, upload.type, path));
     return;
   }
-  const node = await client.createFileNode(name, upload.blobId, upload.type || file.type || 'application/octet-stream', file.size, parentId);
+  const node = await client.createFileNode(name, upload.blobId, upload.type || withTypeFromName(file).type || 'application/octet-stream', file.size, parentId);
   void fileHooks.onAfterFileUpload.emit(fileToView(node, path));
 }
 

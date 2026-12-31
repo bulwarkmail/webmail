@@ -31,6 +31,12 @@ describe('processImageFile', () => {
     expect(made).toEqual([{ width: 512, height: 256, quality: 0.85 }]);
   });
 
+  it('takes a picture without a size of its own', async () => {
+    const made = pictures(0, 0, 0.2);
+    await process();
+    expect(made).toEqual([{ width: 1, height: 1, quality: 0.85 }]);
+  });
+
   it('lowers the quality before the size', async () => {
     const made = pictures(1024, 1024, 0.2);
     expect(bytesOf((await process()).uri)).toBeLessThanOrEqual(36_000);
