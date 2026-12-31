@@ -183,6 +183,33 @@ describe('the sign-in context of a long access token', () => {
     expect(store.get('jmap_stalwart_ctx')!.value).toBe(before);
   });
 
+  it('leaves a token out that would not fit an answer together with the slot\'s stamp', () => {
+    const access = accessToken(2050);
+    cache(0, access);
+    write(0, access);
+    expect(store.get('jmap_stalwart_ctx')!.value.length).toBeGreaterThan(2000);
+    store.set('jmap_signed_in', token(280));
+    write(0, access);
+    expect(store.get('jmap_stalwart_ctx')!.value.length).toBeLessThan(600);
+    expect(readStalwartAuthContextFromStore(store, 0)).toMatchObject(contextFor(access));
+  });
+
+  it('stays for a window that still has the token from before the last renewal, where there is no room for both', () => {
+    const access = [accessToken(2000), accessToken(2000)];
+    for (const slot of [0, 1]) {
+      store.set(slot ? 'jmap_rt_1' : 'jmap_rt', token(100));
+      cache(slot, access[slot]);
+    }
+    for (const slot of [0, 1]) write(slot, access[slot]);
+    const before = store.get('jmap_stalwart_ctx_1')!.value;
+    expect(before.length).toBeLessThan(600);
+    expect(write(1, accessToken(2000))).toBe(true);
+    expect(store.get('jmap_stalwart_ctx_1')!.value).toBe(before);
+    // Not for another account that signs in to the slot.
+    setStalwartAuthContextInStore(store, 1, { ...contextFor(accessToken(2000)), username: 'other@example.org' });
+    expect(readStalwartAuthContextFromStore(store, 1)!.username).toBe('other@example.org');
+  });
+
   it('stays where ending it would make no room', () => {
     const access = accessToken(3000);
     cache(0, access);
@@ -384,6 +411,17 @@ describe('provider sign-ins and their cookies', () => {
       await signOutOfAll();
     });
 
+    // The token route hands a token out down to its last 60 seconds, and the page writes the context right after.
+    it.each([240, 241, 270])('two accounts get through a reload %i seconds into their tokens of 300', async (at) => {
+      const tokens = [await signInWith(0, 2000), await signInWith(1, 2000)];
+      later(at);
+      for (const slot of [0, 1]) {
+        expect(await keepContext(slot, tokens[slot])).toBe(true);
+        expect(await contextOf(slot)).toMatchObject({ authHeader: `Bearer ${tokens[slot]}` });
+      }
+      await signOutOfAll();
+    });
+
     it('renews in the last minute, with a provider that refuses until then', async () => {
       const renewed = renewsLate(2700);
       const current = await signInWith(0, 2700);
@@ -505,7 +543,8 @@ describe('provider sign-ins and their cookies', () => {
 
     it('keeps the last token issued when a context with another one comes', async () => {
       const current = await signInWith(0, 2900);
-      expect(await keepContext(0, token(2900))).toBe(false);
+      expect(await keepContext(0, token(2900))).toBe(true);
+      expect(await contextOf(0)).toMatchObject({ authHeader: `Bearer ${current}` });
       expect((await reload(0)).body.access_token).toBe(current);
       expect(provider.asked).toBe(0);
     });

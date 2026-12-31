@@ -5,7 +5,7 @@ import { decryptPayload, decryptSession, encryptPayload, sessionAuthHeader, type
 import { maxSessionHoursOf } from '@/lib/auth/policy-address';
 import { isPastMaxAge, limitsEnforcedSince, readSignInStamp, signInStampCookieName } from '@/lib/auth/session-age';
 import { asideSessionCookieName, sessionCookieName, stalwartAuthContextCookieName } from '@/lib/auth/session-cookie';
-import { ACCESS_TOKEN_MIN_REMAINING_SECONDS, accessTokenCookieName, cachedAccessTokenExpiry, refreshTokenCookieName } from '@/lib/oauth/tokens';
+import { accessTokenCookieName, cachedAccessTokenExpiry, refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { revokeWopiTokens, type WopiSignIn } from '@/lib/wopi/revocation';
 import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearIdToken, idTokenCookieName } from '@/lib/oauth/end-session';
@@ -197,9 +197,9 @@ function lasting(cookieStore: CookieStore, slot: number, seconds: number) {
 
 interface SealedBesideToken { value: string; options: ReturnType<typeof lasting> }
 
-/** Seal a context without its token, for as long as that one isn't due for renewal; null when it is. */
+/** Seal a context without its token, for as long as that one lasts; null when it is over. */
 function sealBesideToken(cookieStore: CookieStore, slot: number, context: Omit<StalwartAuthContext, 'authHeader'>, token: string, expiresAt: number, cachedForThis = false): SealedBesideToken | null {
-  const left = expiresAt - Math.floor(Date.now() / 1000) - ACCESS_TOKEN_MIN_REMAINING_SECONDS;
+  const left = expiresAt - Math.floor(Date.now() / 1000);
   if (left <= 0) return null;
   const payload = { ...context, tokenHash: hashOf(slot, token), ...(cachedForThis ? { cachedForThis } : {}) } satisfies ContextBesideToken;
   return { value: encryptPayload(payload, 'session-context'), options: lasting(cookieStore, slot, left) };
@@ -399,14 +399,18 @@ export function setStalwartAuthContextInStore(
   const fits = cookieBytes(name, sealed) <= BROWSER_COOKIE_BYTES;
   const token = bearerToken(context.authHeader);
   const { authHeader: _token, ...rest } = credential;
-  const small = fitsSetCookieBudget([sealed]);
+  // The same answer can bring the slot's stamp.
+  const small = fitsSetCookieBudget([sealed, cookieStore.get(signInStampCookieName(slot))?.value]);
   const full = () => otherSignIns(cookieStore, slot).length > 0
     && headerBytesWithContext(cookieStore, slot, { [name]: sealed }) > COOKIE_HEADER_BYTES_WITH_CONTEXT;
   const beside = !!token && (!small || full())
-    && writeContextBesideToken(cookieStore, slot, { ...rest, ...(signedInAt !== undefined ? { signedInAt } : {}) }, token, small);
-  if (!beside && fits) cookieStore.set(name, sealed, getSignInCookieOptions(false));
+    && writeContextBesideToken(cookieStore, slot, { ...rest, ...(signedInAt !== undefined ? { signedInAt } : {}) }, token, fitsSetCookieBudget([sealed]));
+  // Another window has renewed since: what it wrote beside its token stays where there is no room for this one's.
+  const theirs = !beside && (!fits || full()) && contextBesideToken(cookieStore, slot) ? readStalwartAuthContextFromStore(cookieStore, slot) : null;
+  const kept = theirs?.username === context.username && theirs.serverUrl === context.serverUrl;
+  if (!beside && !kept && fits) cookieStore.set(name, sealed, getSignInCookieOptions(false));
   makeRoom(cookieStore, slot);
-  if (beside || fits) return true;
+  if (beside || kept || fits) return true;
   logger.warn('Sign-in context not kept: the access token is too long for the cookies, or other accounts take the room', { slot });
   clearStalwartAuthContextInStore(cookieStore, slot);
   return false;
