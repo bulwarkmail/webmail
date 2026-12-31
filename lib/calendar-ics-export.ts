@@ -9,16 +9,8 @@ import { fromWallClock, getWallClock, isValidTimeZone, parseLocalDateTime } from
 import { endInstant } from "@/lib/calendar-zoned-time";
 import { seriesOccursAt } from "@/lib/recurrence-expansion";
 import { descriptionAsText } from "@/lib/calendar-description";
+import { uriIn } from "@/lib/event-links";
 import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
-
-/** The URI a video link holds: the value itself, else the first web link in pasted text. */
-function uriIn(value: string): string | null {
-  const trimmed = value.trim();
-  if (/^[a-z][a-z0-9+.-]*:[^\s]+$/i.test(trimmed)) return trimmed;
-  const link = /https?:\/\/[^\s<>"']+/i.exec(trimmed)?.[0];
-  // Trailing punctuation belongs to the sentence, not the link.
-  return link ? link.replace(/[).,;:!?\]]+$/, "") : null;
-}
 
 // RFC 8984 §4.4.6 roles as RFC 5545 ROLE. REQ-PARTICIPANT is the default
 // and goes unsaid.

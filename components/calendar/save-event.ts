@@ -2,7 +2,7 @@
 
 import { toast } from "@/stores/toast-store";
 import { isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-description";
-import { descriptionWithJoinLine } from "@/lib/calendar-join-line";
+import { joinLineFields, joinLineLink } from "@/lib/calendar-join-line";
 import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
@@ -11,7 +11,7 @@ import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/c
 import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
 import { hasGuestsWithoutOrganizer, participantFieldsToSave } from "@/lib/calendar-participants";
-import { attendeeChanges, changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
+import { attendeeChanges, changesWhen, tellsGuests, type EditorAttendee, type EventEditorState } from "@/lib/recurrence-series-changes";
 import { eventLengthMs } from "@/lib/calendar-event-length";
 import { generateUUID } from "@/lib/uuid";
 import { confirmInvitationRecipients } from "@/lib/outgoing/external-recipients";
@@ -171,18 +171,6 @@ function eventDetails(form: EventDraft, { startStr, duration, endTimeZoneChanged
   return data;
 }
 
-/**
- * Guests on Google Calendar and Outlook never see `virtualLocations` (it leaves
- * as the iCalendar CONFERENCE property, which they ignore), so the meeting link
- * also goes into the plain-text description. The virtual location stays, for
- * the clients that do show it. Only an event that has guests gets the line.
- */
-function addJoinLine(form: EventDraft, data: Partial<CalendarEvent>, link: string, hasGuests: boolean) {
-  if (!hasGuests) return;
-  const fields = descriptionWithJoinLine(form.props.event, form.when.description, link);
-  if (fields) Object.assign(data, fields);
-}
-
 function applyRecurrenceAndAlerts(form: EventDraft, data: Partial<CalendarEvent>) {
   const { event, calendars } = form.props;
   const { calendarId } = form.calendar;
@@ -283,7 +271,7 @@ async function applyAttachments(form: EventDraft, data: Partial<CalendarEvent>) 
 
 export async function saveEvent(form: EventDraft) {
   const { event, onSave, currentUserEmails } = form.props;
-  const { t } = form.display;
+  const { t, tReminders, seed } = form.display;
   const { userIsOrganizer, resolveContactName } = form.permissions;
   const { title, description, location, virtualLocation, setVirtualLocation } = form.when;
   const { series, closeSaved } = form.discard;
@@ -309,7 +297,6 @@ export async function saveEvent(form: EventDraft) {
   const timing = eventTiming(form);
   const { startStr, when, timeZoneChanged, endTimeZoneChanged } = timing;
   const data = eventDetails(form, timing);
-  const hasGuests = effectiveAttendees.length > 0;
   const ruleChanged = applyRecurrenceAndAlerts(form, data);
 
   // An invitation can arrive without an organizer. Saving its existing
@@ -338,7 +325,6 @@ export async function saveEvent(form: EventDraft) {
   setIsSaving(true);
   try {
     const pluginLink = await applyFormPlugins(form, data, startStr, effectiveAttendees);
-    addJoinLine(form, data, (pluginLink ?? virtualLocation).trim(), hasGuests);
     if (series.repeats && !series.scoped) {
       // A link a plugin puts in as it saves is a change like a typed one: the form
       // takes it, and asks which occurrences get it.
@@ -362,7 +348,7 @@ export async function saveEvent(form: EventDraft) {
       if (!(await confirmInvitationRecipients(invited))) return;
     }
     if (!await applyAttachments(form, data)) return;
-    await onSave(data, shouldSendScheduling, {
+    const editor: EventEditorState = {
       initialAttendees,
       attendees: effectiveAttendees,
       when,
@@ -370,7 +356,17 @@ export async function saveEvent(form: EventDraft) {
       ...(timeZoneChanged ? { timeZoneChanged } : {}),
       ...(endTimeZoneChanged ? { endTimeZoneChanged } : {}),
       ...(organizerOnBehalf ? { organizer: organizerOnBehalf } : {}),
-    }, series.repeats ? series.scope : undefined);
+    };
+    // The meeting link as the description's last line, only with a save the
+    // guests hear of anyway. A series gets it where its scope is worked out.
+    if (saveGuests && tellsGuests(event, data, editor)) {
+      const word = tReminders("join");
+      if (series.repeats) editor.joinWord = word;
+      else Object.assign(data, joinLineFields({ ...event, ...data }, {
+        known: [joinLineLink(seed)], word, hasGuests: effectiveAttendees.length > 0,
+      }));
+    }
+    await onSave(data, shouldSendScheduling, editor, series.repeats ? series.scope : undefined);
   } finally {
     savingRef.current = false;
     setIsSaving(false);
