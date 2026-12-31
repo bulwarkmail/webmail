@@ -54,8 +54,8 @@ describe('page list scrollbar', () => {
   });
 
   it('leaves touch screens, which have no hover, alone', () => {
-    // Every page list rule sits in one @media (hover: hover) block.
-    const start = css.lastIndexOf('@media (hover: hover)', css.indexOf('[data-page-list]'));
+    // Every page list rule sits in one @media (any-hover: hover) block.
+    const start = css.lastIndexOf('@media (any-hover: hover)', css.indexOf('[data-page-list]'));
     expect(start).toBeGreaterThan(-1);
     let depth = 0;
     let end = css.indexOf('{', start);

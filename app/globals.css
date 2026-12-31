@@ -355,7 +355,7 @@ optgroup {
    pointer can hover, so touch screens keep theirs. This uses scrollbar-color,
    not ::-webkit-scrollbar-thumb: Chromium doesn't repaint the latter when
    only the list's :hover changes. */
-@media (hover: hover) {
+@media (any-hover: hover) {
   :root:not([data-native-scrollbars="on"]) [data-page-list] {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
