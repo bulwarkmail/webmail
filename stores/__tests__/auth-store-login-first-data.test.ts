@@ -10,6 +10,7 @@ vi.mock('@/lib/jmap/client', () => import('./helpers/login-client'));
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import * as nav from '@/lib/browser-navigation';
+import { JMAPClient } from '@/lib/jmap/client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -28,6 +29,16 @@ beforeEach(() => {
     if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
     return new Response('{}', { status: 200 });
   }));
+});
+
+it('reads the folders of each login that signs in, also beside another one', async () => {
+  const folders = vi.fn(async () => ({ mailboxes: [], states: {} }));
+  Object.assign(JMAPClient.prototype, { getAllMailboxesWithState: folders });
+  for (const [i, name] of ['bob', 'carol'].entries()) {
+    expect(await useAuthStore.getState().login(SERVER, `${name}@example.com`, 'pw', undefined, false)).toBe(true);
+    expect(folders).toHaveBeenCalledTimes(i + 1);
+    expect(folders.mock.contexts[i]).toBe(useAuthStore.getState().client);
+  }
 });
 
 it('asks for the first mail data before it shows the app as signed in, in the same task', async () => {

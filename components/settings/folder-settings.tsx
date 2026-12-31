@@ -57,6 +57,9 @@ const STANDARD_ROLES = ['inbox', 'drafts', 'sent', 'trash', 'junk', 'archive'] a
 // "Move to" value for the root of the folder tree.
 const TOP_LEVEL = '__top__';
 
+/** This page lists the active login's folders, also while Mail shows another login's. */
+const OWN = { ofActiveLogin: true };
+
 const ROLE_ICONS: Record<string, AppIcon> = {
   inbox: Inbox,
   drafts: FilePen,
@@ -259,7 +262,7 @@ function FoldersOfAccount() {
 
     if (!plan.parentChanged) {
       if (active.id === over.id) return; // dropped back where it started
-      reorderMailboxes(client, plan.orderedSiblingIds).catch(() => {
+      reorderMailboxes(client, plan.orderedSiblingIds, OWN).catch(() => {
         toast.error(t('reorder_error'));
       });
       return;
@@ -288,7 +291,7 @@ function FoldersOfAccount() {
     if (newParent) {
       setExpandedFolders(prev => new Set(prev).add(newParent.id));
     }
-    moveMailbox(client, activeId, plan.parentId, siblingsVisible ? plan.orderedSiblingIds : undefined).catch((err) => {
+    moveMailbox(client, activeId, plan.parentId, siblingsVisible ? plan.orderedSiblingIds : undefined, undefined, OWN).catch((err) => {
       toast.error(jmapErrorType(err) === 'alreadyExists' ? tDelete('name_taken') : t('move_error'));
     });
   };
@@ -354,7 +357,7 @@ function FoldersOfAccount() {
     }
     setIsMoving(true);
     try {
-      const failed = await moveMailboxes(client, ids, parentId);
+      const failed = await moveMailboxes(client, ids, parentId, OWN);
       if (parentId) setExpandedFolders(prev => new Set(prev).add(parentId));
       if (failed.length === 0) {
         toast.success(t('folders_moved', { count: ids.length }));
@@ -421,7 +424,7 @@ function FoldersOfAccount() {
     if (!client || !newFolderName.trim()) return;
     setIsLoading(true);
     try {
-      if (!(await createMailbox(client, newFolderName.trim(), creatingParentId ?? undefined))) return;
+      if (!(await createMailbox(client, newFolderName.trim(), creatingParentId ?? undefined, undefined, OWN))) return;
       closeCreate();
       toast.success(t('folder_created'));
     } catch {
@@ -435,7 +438,7 @@ function FoldersOfAccount() {
     if (!client || !editingName.trim()) return;
     setIsLoading(true);
     try {
-      if (!(await renameMailbox(client, mailboxId, editingName.trim()))) return;
+      if (!(await renameMailbox(client, mailboxId, editingName.trim(), OWN))) return;
       setEditingId(null);
       setEditingName('');
       toast.success(t('folder_renamed'));
@@ -458,10 +461,10 @@ function FoldersOfAccount() {
       if (mailboxId === '') {
         const current = ownMailboxes.find(m => m.role === role);
         if (current) {
-          await setMailboxRole(client, current.id, null);
+          await setMailboxRole(client, current.id, null, OWN);
         }
       } else {
-        await setMailboxRole(client, mailboxId, role);
+        await setMailboxRole(client, mailboxId, role, OWN);
       }
       toast.success(t('role_updated'));
     } catch {
@@ -768,7 +771,7 @@ function FoldersOfAccount() {
   const canToggleShown = (mb: MailboxNode) => hideUnsubscribedFolders && canHideFolder(mb);
   const toggleShown = (mb: MailboxNode) => {
     if (!client) return;
-    setMailboxSubscribed(client, mb.id, mb.isSubscribed === false).catch(() => {
+    setMailboxSubscribed(client, mb.id, mb.isSubscribed === false, OWN).catch(() => {
       toast.error(t('error_subscription'));
     });
   };

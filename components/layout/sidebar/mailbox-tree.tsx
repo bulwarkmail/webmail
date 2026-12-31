@@ -133,10 +133,11 @@ export function MailboxTreeRows({
   // with its preceding parents, without resetting paging on unread updates.
   const selectedIndex = rows.findIndex(({ node }) => node.id === props.selectedMailbox);
   // The folder being named, among the active login's: only those have a menu.
-  // Renames triggered from Unread/Recent place their field in FolderListSections.
+  // Renames triggered from Unread/Recent place their field in FolderListSections, and
+  // another login's open folder is renamed in a dialog (FolderNameFallback).
   const naming = useFolderNaming();
-  const namedInSection = naming?.request.kind === 'rename' && !!naming.request.section;
-  const named = !naming || namedInSection || props.isCollapsed || !props.onContextMenu ? null
+  const namedElsewhere = naming?.request.kind === 'rename' && (!!naming.request.section || !!naming.request.targetLoginId);
+  const named = !naming || namedElsewhere || props.isCollapsed || !props.onContextMenu ? null
     : naming.request.kind === 'rename' ? naming.request.mailboxId : naming.request.parentId;
   const namedIndex = named ? rows.findIndex(({ node }) => node.id === named) : -1;
   const visibleCount = Math.max(limit, selectedIndex + 1, namedIndex + 1);

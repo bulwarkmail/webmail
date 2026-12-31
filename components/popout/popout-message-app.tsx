@@ -12,6 +12,7 @@ import { severalLogins } from "@/lib/sole-login";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { noteWindowClient } from "@/stores/email/routing";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { usePolicyStore } from "@/stores/policy-store";
 import { toast } from "@/stores/toast-store";
@@ -204,12 +205,14 @@ function PopoutMessage({ emailId, accountId, ownerAccountId, fromLink }: { email
   const [foldersReady, setFoldersReady] = useState(mailboxes.length > 0);
   useEffect(() => {
     if (!client) return;
+    const leave = noteWindowClient(client);
     let cancelled = false;
     void Promise.resolve(useEmailStore.getState().fetchMailboxes(client)).catch(() => {}).finally(() => {
       if (!cancelled) setFoldersReady(true);
     });
     return () => {
       cancelled = true;
+      leave();
     };
     // Once per client: an account without folders shouldn't ask forever.
   }, [client]);

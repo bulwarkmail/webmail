@@ -483,9 +483,9 @@ describe('PopoutHost', () => {
     render(<PopoutHost />);
     await settle();
     const releasesAt = new Date(Date.now() + 5000).toISOString();
-    popout.post({ type: 'sent', requestId: 'r3', notice: { accountId: 'alice', scheduled: true, releasesAt, heldSubmissionId: 'sub-9' } });
+    popout.post({ type: 'sent', requestId: 'r3', notice: { accountId: 'alice', scheduled: true, releasesAt, heldSubmissionId: 'sub-9', heldSubmissionAccountId: 'team' } });
     await settle();
-    expect(noteUndoHold).toHaveBeenCalledWith(client, 'sub-9', releasesAt);
+    expect(noteUndoHold).toHaveBeenCalledWith(client, 'sub-9', releasesAt, 'team');
   });
 
   it('says once that a closed pop-out kept its draft, with Open and Discard', async () => {

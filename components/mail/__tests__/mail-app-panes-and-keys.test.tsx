@@ -678,7 +678,7 @@ describe('keys with rows ticked and another message open', () => {
     });
   });
 
-  it('Delete leaves the ticked rows alone behind a message that did not open', async () => {
+  it.each(['Back', 'Escape'])('Delete leaves the ticked rows alone behind a message that did not open, until %s', async (way) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     client.getEmail = vi.fn().mockRejectedValue(new Error('No answer'));
     await show('the focused layout');
@@ -687,7 +687,8 @@ describe('keys with rows ticked and another message open', () => {
     expect(seen.viewer!.email).toBeNull();
     await press('Delete');
     // Back in the list the same key takes them: once, so the first press did not.
-    await act(async () => { notice().props.onBack(); });
+    if (way === 'Back') await act(async () => { notice().props.onBack(); });
+    else await press('Escape');
     await press('Delete');
     await waitFor(() => expect(asked).toEqual(['delete m1,m3']));
   });

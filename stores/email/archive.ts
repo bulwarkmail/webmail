@@ -15,6 +15,7 @@ import { isClientOnScreen, loginClient, mailboxesInView, resolveActionClient } f
 import { dropFromSelection } from "@/stores/email/row-patches";
 import type { BatchFailure, SourceBatch } from "@/stores/email/source-batches";
 import { batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
+import { useAuthStore } from "@/stores/auth-store";
 import { setEmailState } from "@/stores/email/store-handle";
 import type { BatchActionTarget, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -287,30 +288,30 @@ export async function archiveAggregateSelection(get: StoreGet, set: StoreSet, pa
 
 /**
  * After a mailbox-list mutation (create/rename/delete/etc.), refresh the
- * cache for whichever account we're operating on. Writes the result to the
- * standard `mailboxes` slot for the active account, or the per-account
- * cache for non-active accounts so the Pro sidebar stays in sync.
+ * folders of the login it was in: the active login's (null), or the
+ * per-account cache of another one so the Pro sidebar stays in sync.
  */
-export async function refreshMailboxesForViewingAccount(get: StoreGet, set: StoreSet, fallbackClient: IJMAPClient): Promise<void> {
+export async function refreshMailboxesForViewingAccount(get: StoreGet, set: StoreSet, fallbackClient: IJMAPClient, viewingId = get().viewingAccountId): Promise<void> {
+  if (!viewingId) return get().fetchMailboxes(fallbackClient);
+  // It can be the active login by now, whose folders `mailboxes` is.
+  const own = viewingId === useAuthStore.getState().activeAccountId ? loginClient(viewingId) : undefined;
+  if (own) {
+    await get().fetchMailboxes(own);
+    if (get().accountMailboxes[viewingId]) await get().fetchAccountMailboxes(own, viewingId);
+    return;
+  }
   // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
   if (!isClientOnScreen(get, fallbackClient)) return;
-  // The answer is about this login: after an account switch it touches nothing.
-  const write = setForThisLogin(setEmailState);
-  const viewingId = get().viewingAccountId;
   try {
     // Never another login's folders under the browsed login's name.
-    const client = resolveActionClient(get, fallbackClient);
+    const client = resolveActionClient(get, fallbackClient, viewingId);
     const mailboxes = await client.getMailboxes();
-    if (viewingId) {
-      // Kept per login, so it is written under that login also after an
-      // account switch, as long as that login is still signed in.
-      if (loginClient(viewingId) !== client) return;
-      set((state) => ({
-        accountMailboxes: { ...state.accountMailboxes, [viewingId]: mailboxes },
-      }));
-    } else {
-      write({ mailboxes });
-    }
+    // Kept per login, so it is written under that login also after an
+    // account switch, as long as that login is still signed in.
+    if (loginClient(viewingId) !== client) return;
+    set((state) => ({
+      accountMailboxes: { ...state.accountMailboxes, [viewingId]: mailboxes },
+    }));
   } catch (error) {
     console.error('Failed to refresh mailboxes after mutation:', error);
   }
