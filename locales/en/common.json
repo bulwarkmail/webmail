@@ -2540,6 +2540,10 @@
         "label": "Show the whole conversation",
         "description": "Opens a message with the other messages of its conversation around it. When off, only the message you open is shown."
       },
+      "desktop_clicks": {
+        "label": "Select messages like a desktop mail program",
+        "description": "A click opens that message on its own and clears the selection. Ctrl/Cmd-click adds to it, so the message you have open is included. A theme that sets this keeps its own choice until you change it here."
+      },
       "external_content": {
         "label": "External content",
         "description": "How to handle images and external content",

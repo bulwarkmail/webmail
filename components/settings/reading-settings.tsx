@@ -56,6 +56,7 @@ export function ReadingSettings() {
     emailAlwaysLightMode,
     alwaysCollapseQuotes,
     showConversationInReader,
+    desktopClicks,
     stalwartSpamHeaders,
     updateSetting,
   } = useSettingsStore();
@@ -121,6 +122,16 @@ export function ReadingSettings() {
             checked={showConversationInReader}
             onChange={(checked) => updateSetting('showConversationInReader', checked)}
             testId="settings-show-conversation"
+          />
+        </SettingItem>
+        )}
+
+        {!isSettingHidden('desktopClicks') && (
+        <SettingItem label={t('desktop_clicks.label')} description={t('desktop_clicks.description')} locked={isSettingLocked('desktopClicks')}>
+          <ToggleSwitch
+            checked={desktopClicks}
+            onChange={(checked) => updateSetting('desktopClicks', checked)}
+            testId="settings-desktop-clicks"
           />
         </SettingItem>
         )}

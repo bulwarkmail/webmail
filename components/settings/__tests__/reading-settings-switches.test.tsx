@@ -60,6 +60,34 @@ describe('Reading > Mark as read after replying or forwarding (#1756)', () => {
   });
 });
 
+// #2748: Settings > Reading has "Select messages like a desktop mail program",
+// off by default and apart from the theme that sets desktopClicks.
+describe('Reading > Select messages like a desktop mail program (#2748)', () => {
+  beforeEach(() => {
+    useSettingsStore.getState().resetToDefaults();
+    usePolicyStore.setState({ isSettingHidden: () => false, isSettingLocked: () => false });
+  });
+
+  it('is off by default and turns on without touching the theme default', () => {
+    render(<ReadingSettings />);
+    const toggle = screen.getByTestId('settings-desktop-clicks');
+    expect(screen.getByText('desktop_clicks.label')).toBeInTheDocument();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(toggle);
+
+    expect(useSettingsStore.getState().desktopClicks).toBe(true);
+    expect(useSettingsStore.getState().ownLayout).toEqual({});
+  });
+
+  it('is gone when the organisation hides it', () => {
+    usePolicyStore.setState({ isSettingHidden: (key: string) => key === 'desktopClicks' });
+    render(<ReadingSettings />);
+    expect(screen.queryByTestId('settings-desktop-clicks')).toBeNull();
+    expect(screen.getByTestId('settings-show-conversation')).toBeInTheDocument();
+  });
+});
+
 // Settings > Reading has "Show the whole conversation", on by default.
 describe('Reading > Show the whole conversation', () => {
   beforeEach(() => {
