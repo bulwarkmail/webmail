@@ -50,6 +50,17 @@ describe('http.fetch', () => {
       .rejects.toThrow(/larger than/);
   });
 
+  it('never sends the browser\'s own sign-in along, whatever the plugin asks for', async () => {
+    const fetchSpy = vi.fn(async (_url: unknown, _init?: RequestInit) => responseAt('https://api.example.com/v1/items'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await dispatchApiCall(plugin(), 'http.fetch', ['https://api.example.com/v1/items', { credentials: 'include', headers: { Cookie: 'a=b', Accept: 'text/plain' } }]);
+
+    const init = fetchSpy.mock.calls[0][1]!;
+    expect(init.credentials).toBe('omit');
+    expect(init.headers).toEqual({ Accept: 'text/plain' });
+  });
+
   it('still refuses an origin that is not in the allowlist', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
