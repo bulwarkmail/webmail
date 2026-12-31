@@ -246,13 +246,19 @@ export function planSharedTagsSave(
     return { patches: [{ path: [], value: namespaceOf(next) }], result: { ...next, patchable: true } };
   }
   const patches: Array<{ path: string[]; value: unknown }> = [];
-  const whole = new Set(changes.filter((change) => !change.edit).map((change) => storedId(stored.entries, change.id)));
-  for (const id of new Set(changes.map((change) => storedId(stored.entries, change.id)))) {
-    const before = stored.entries[id];
-    const after = next.entries[id];
-    if (whole.has(id)) patches.push({ path: ['tags', id], value: after ?? null });
-    else if (before && after) {
-      for (const [field, value] of changedMembers(before, after)) patches.push({ path: ['tags', id, field], value });
+  const whole = new Set(changes.filter((change) => !change.edit).map((change) => change.id.toLowerCase()));
+  const spellings = [...new Set([...Object.keys(stored.entries), ...Object.keys(next.entries)])];
+  for (const folded of new Set(changes.map((change) => change.id.toLowerCase()))) {
+    // A tag deleted and made again can come back in another spelling: both are written.
+    const ids = spellings.filter((id) => id.toLowerCase() === folded);
+    if (ids.length === 0 && whole.has(folded)) ids.push(changes.find((change) => change.id.toLowerCase() === folded)!.id);
+    for (const id of ids) {
+      const before = stored.entries[id];
+      const after = next.entries[id];
+      if (whole.has(folded) || !before) patches.push({ path: ['tags', id], value: after ?? null });
+      else if (after) {
+        for (const [field, value] of changedMembers(before, after)) patches.push({ path: ['tags', id, field], value });
+      }
     }
   }
   if (next.extra.deleted !== stored.extra.deleted) {

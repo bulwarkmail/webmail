@@ -179,3 +179,12 @@ describe('notes about deleted tags', () => {
     expect(result.extra.deleted).not.toHaveProperty('gone-0');
   });
 });
+
+describe('a tag deleted and made again in another spelling', () => {
+  it('is deleted under the one and written under the other, in one save', () => {
+    const stored = readSharedTags({ tags: { Work: { label: 'Old', color: 'red' } } });
+    const { patches, result } = planSharedTagsSave(stored, [{ id: 'Work', value: null }, { id: 'work', value: { label: 'Work', color: 'red' } }]);
+    expect(patches).toEqual([{ path: ['tags', 'Work'], value: null }, { path: ['tags', 'work'], value: { label: 'Work', color: 'red' } }]);
+    expect(Object.keys(result.entries)).toEqual(['work']);
+  });
+});
