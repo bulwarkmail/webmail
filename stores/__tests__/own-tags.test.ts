@@ -626,6 +626,29 @@ describe('two tabs of one browser', () => {
     expect(serverNames(anna).sort()).toEqual(['A', 'B', 'Theirs']);
   });
 
+  it('agree on a change both sent at the same moment, and stop writing', async () => {
+    anna.offline = true;
+    addOwnTag({ id: 'one', label: 'One', color: 'blue' });
+    await settled();
+    const all = readOwnTags();
+    const sentBy = (request: string) => {
+      const [record] = all[ANNA];
+      localStorage.setItem(OWN_TAGS_KEY, JSON.stringify({ [ANNA]: [{ ...record, pending: record.pending.map((change) => ({ ...change, tried: [request] })) }] }));
+    };
+    sentBy('r1');
+    heard();
+    sentBy('r2');
+    const other = await openTab();
+    heard();
+    heard();
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    heard();
+    expect(writes).not.toHaveBeenCalled();
+    writes.mockRestore();
+    expect(readOwnTags()[ANNA][0].pending[0].tried).toEqual(expect.arrayContaining(['r1', 'r2']));
+    other.close();
+  });
+
   it('send what came in while a request was on its way', async () => {
     let answer!: () => void;
     const waits = new Promise<void>((resolve) => { answer = resolve; });
@@ -695,13 +718,17 @@ describe('a tab that is gone in the middle of a send', () => {
     expect(serverNames(anna)).toEqual(['A', 'Important', 'Clients']);
   });
 
-  it('doesn\'t wake the other one again and again when the server says no', async () => {
+  it.each([
+    ['', false],
+    [', nor when an earlier request got no answer', true],
+  ])('doesn\'t wake the other one again and again when the server says no%s', async (_name, isEarlier) => {
     const other = await openTab();
     vi.useFakeTimers();
     let tries = 0;
     anna.client.patchBulwarkMetadata.mockImplementation(async () => {
       tries++;
       await new Promise((resolve) => { setTimeout(resolve, 1_500); });
+      if (isEarlier && tries === 1) throw new TypeError('Failed to fetch');
       throw new MetadataRefusedError('forbidden', 'no');
     });
     addOwnTag(NEW);

@@ -244,9 +244,20 @@ describe('whether a waiting change still holds', () => {
     expect(joinChanges([made, behind], raised)).toEqual(both);
   });
 
+  it('the numbers of one id go up behind a change that keeps its own, and a delete can name either number of a tag', () => {
+    const late = { id: 'x', value: null, at: 100, of: 501, key: 'k2' };
+    expect(of(joinChanges([{ ...add, at: 501, key: 'k1' }, late], []))).toEqual([[501, undefined], [502, 501]]);
+    const gone = { id: 'x', value: null, at: 600, of: 599, key: 'k0' };
+    const [here, there] = [[gone, { ...add, at: 501, key: 'k1' }, late], [{ ...gone, at: 50, of: 49 }, { ...add, key: 'k1' }]];
+    const both = joinChanges(here, there);
+    expect(of(both)).toEqual([[600, 599], [601, undefined], [602, 601]]);
+    expect(joinChanges(there, here)).toEqual(both);
+    expect(joinChanges(both, there)).toEqual(both);
+  });
+
   it('a request that was refused says nothing about another one with the same change', () => {
-    const both = joinChanges(markTried([{ ...add, key: 'k1' }], 'r1'), markTried([{ ...add, key: 'k1' }], 'r2'));
-    expect(both[0].tried?.toSorted()).toEqual(['r1', 'r2']);
+    const both = joinChanges(markTried([{ ...add, key: 'k1' }], 'r2'), markTried([{ ...add, key: 'k1' }], 'r1'));
+    expect(both[0].tried).toEqual(['r1', 'r2']);
     const left = unmarkTried(both, new Set(['r1']));
     expect(settleChanges(readSharedTags(note(200)), left).left).toEqual([]);
     expect(unmarkTried(left, new Set(['r2']))).toEqual([{ ...add, key: 'k1' }]);

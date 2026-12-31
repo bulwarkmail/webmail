@@ -154,7 +154,7 @@ const toldKeys = new Map<string, string[]>();
 /** How much of the waiting changes was offered already, for the state `print` names. */
 const offers = new Map<string, { print: string; step: number }>();
 const lastPushRead = new Map<string, number>();
-const takenOver = new Map<string, { timer: ReturnType<typeof setTimeout>; isNew: boolean }>();
+const takenOver = new Map<string, { timer: ReturnType<typeof setTimeout>; isNew: boolean; requests: Set<string> }>();
 const OWN_MAPS = [servers, lastRead, doneKeys, toldKeys, offers, lastPushRead, takenOver];
 let unsubscribePush: (() => void) | null = null;
 let visibilityHandler: (() => void) | null = null;
@@ -217,8 +217,8 @@ function takeRecord(key: string, record: OwnTagsRecord): void {
   const mine = entryOf(key) ?? NEW_ENTRY;
   const known = new Map(mine.pending.map((change) => [change.key, change]));
   const isNew = (record.unsaved && !mine.unsaved) || record.pending.some((change) => !known.has(change.key));
-  const isSentThere = record.pending.some(({ key: name, tried }) => tried?.some((request) => !known.get(name)?.tried?.includes(request)));
-  if (clients.has(key) && (isNew || isSentThere)) finishForAnotherTab(key, isNew);
+  const sentThere = record.pending.flatMap(({ key: name, tried }) => (tried ?? []).filter((request) => !known.get(name)?.tried?.includes(request)));
+  if (clients.has(key) && (isNew || sentThere.length > 0)) finishForAnotherTab(key, isNew, sentThere);
   doneKeys.set(key, record.done);
   toldKeys.set(key, record.told);
   takingOver = true;
@@ -232,21 +232,23 @@ function takeRecord(key: string, record: OwnTagsRecord): void {
 }
 
 /** Another tab's waiting changes are here now: sent from here, after a fresh read, unless that tab does it soon. */
-function finishForAnotherTab(key: string, isNew: boolean): void {
+function finishForAnotherTab(key: string, isNew: boolean, requests: string[]): void {
   lastRead.delete(key);
   const waiting = takenOver.get(key);
   if (waiting) {
     waiting.isNew ||= isNew;
+    for (const request of requests) waiting.requests.add(request);
     return;
   }
   const timer = setTimeout(() => {
     const over = takenOver.get(key);
     takenOver.delete(key);
-    // Only known changes, and their request was refused since: that tab is there and tries again
+    // Only known changes, and that request was refused since: that tab is there and tries again
     // by itself. Two tabs would go on waking each other otherwise.
-    if (over?.isNew || entryOf(key)?.pending.some((change) => change.tried)) void flushOwnTags(loginOf(key));
+    const isOpen = entryOf(key)?.pending.some(({ tried }) => tried?.some((request) => over?.requests.has(request)));
+    if (over?.isNew || isOpen) void flushOwnTags(loginOf(key));
   }, TAKEN_OVER_MS);
-  takenOver.set(key, { timer, isNew });
+  takenOver.set(key, { timer, isNew, requests: new Set(requests) });
 }
 
 /**

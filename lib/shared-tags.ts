@@ -256,19 +256,20 @@ function stillHolds(stored: StoredSharedTags, change: SharedTagChange): boolean 
  * Raises the numbers of waiting changes, one after the other, so that those of
  * one id go on going up: a delete further back also names the new number of
  * the tag it is for. A tag that may have arrived keeps the number it had there.
+ * `other`: a second number the change has had, which a delete can name too.
  */
-function renumberer(): (change: SharedTagChange, least?: number) => SharedTagChange {
+function renumberer(): (change: SharedTagChange, least?: number, other?: number) => SharedTagChange {
   const renamed = new Map<string, number>();
   const last = new Map<string, number>();
-  return (change, least = 0) => {
+  return (change, least = 0, other = change.at) => {
     if (change.at === undefined || change.edit) return change;
     const id = change.id.toLowerCase();
     const of = renamed.get(`${id} ${String(change.of)}`);
     const behind = change.tried && makesTag(change) ? 0 : (last.get(id) ?? -1) + 1;
     const at = Math.max(change.at, least, behind);
+    last.set(id, Math.max(last.get(id) ?? 0, at));
+    if (makesTag(change)) for (const number of [change.at, other]) if (number !== at) renamed.set(`${id} ${number}`, at);
     if (at === change.at && of === undefined) return change;
-    if (makesTag(change)) renamed.set(`${id} ${change.at}`, at);
-    last.set(id, at);
     return { ...change, at, ...(of === undefined ? {} : { of }) };
   };
 }
@@ -315,8 +316,9 @@ export const unmarkTried = (changes: SharedTagChange[], refused: { has: (name: s
 const numberIn = (value: unknown): number => (typeof value === 'number' ? value : 0);
 
 /**
- * The waiting changes of two tabs as one queue, by key. Of a change that both
- * have, all its requests count, and the higher numbers: one tab may have
+ * The waiting changes of two tabs as one queue, by key, the same whichever tab
+ * joins them: each writes what differs from what it finds. Of a change that
+ * both have, all its requests count, and the higher numbers: one tab may have
  * raised them already.
  */
 export function joinChanges(a: SharedTagChange[], b: SharedTagChange[]): SharedTagChange[] {
@@ -328,12 +330,13 @@ export function joinChanges(a: SharedTagChange[], b: SharedTagChange[]): SharedT
     .map((change) => {
       const other = theirs.get(change.key!);
       if (!other || other === change) return renumber(change);
-      const tried = [...new Set([...(change.tried ?? []), ...(other.tried ?? [])])];
+      const tried = [...new Set([...(change.tried ?? []), ...(other.tried ?? [])])].sort();
       const of = numberIn(other.of) > numberIn(change.of) ? other.of : change.of;
       const both = { ...change, ...(of === undefined ? {} : { of }), ...(tried.length > 0 ? { tried } : {}) };
       if (change.at === undefined || other.at === undefined) return renumber(both);
-      // From the lower number to the higher one: what waits behind it can name either.
-      return renumber({ ...both, at: Math.min(change.at, other.at) }, Math.max(change.at, other.at));
+      // What waits behind it can name either number.
+      const high = Math.max(change.at, other.at);
+      return renumber({ ...both, at: Math.min(change.at, other.at) }, high, high);
     });
 }
 
