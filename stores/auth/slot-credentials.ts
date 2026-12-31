@@ -18,6 +18,7 @@ import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRef
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { freshLoginDone, freshLoginRequired, requireFreshLogin } from '@/lib/app-lock/sign-out';
 import { clearOnServer, noteSignOut, readyForSignIn, type Cleared } from '@/lib/auth/unfinished-sign-out';
+import { whileWritingContext } from '@/lib/auth/sign-in-lock';
 import { adoptSignInOf, movedBySignIn, signInElsewhere, storedSlotOwner } from './session-ownership';
 
 /** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
@@ -137,12 +138,17 @@ export async function syncStalwartAuthContext(
   // signed out must not get its context back.
   if (IS_LITE || closingSlots.has(slot)) return false;
   try {
-    const response = await trackSessionWrite(slot, (signal) => apiFetch('/api/auth/stalwart-context', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ serverUrl, username, authHeader, slot, ...(newSignIn ? { newSignIn, ...(sessionKept ? { sessionKept } : {}) } : {}), ...(tokenSignIn ? { tokenSignIn } : {}) }),
-      signal,
-    }));
+    const response = await trackSessionWrite(slot, (signal) => whileWritingContext(async () => {
+      // Signed out while it waited.
+      if (closingSlots.has(slot)) return null;
+      return apiFetch('/api/auth/stalwart-context', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serverUrl, username, authHeader, slot, ...(newSignIn ? { newSignIn, ...(sessionKept ? { sessionKept } : {}) } : {}), ...(tokenSignIn ? { tokenSignIn } : {}) }),
+        signal,
+      });
+    }, signal));
+    if (!response) return false;
 
     const body: unknown = await response.json().catch(() => null);
     const data = (isRecord(body) ? body : {}) as { error?: string; hint?: string; warning?: string };

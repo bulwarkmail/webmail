@@ -28,7 +28,16 @@ vi.mock('@/lib/oauth/cookie-config', async (original) => ({
 }));
 
 const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
+/** How long each cookie was last set for, in seconds; undefined for one that ends with the browser. */
+const lifetimes = new Map<string, number | undefined>();
+vi.mock('next/headers', () => ({ cookies: async () => {
+  const store = cookieJar(jar);
+  const set = (...args: Parameters<typeof store.set>) => {
+    lifetimes.set(String(args[0]), (args[2] as { maxAge?: number } | undefined)?.maxAge);
+    return store.set(...args);
+  };
+  return { ...store, set };
+} }));
 
 let policy: Partial<SettingsPolicy>;
 vi.mock('@/lib/admin/config-manager', () => ({
@@ -91,10 +100,10 @@ const store = async () => (await (await import('next/headers')).cookies()) as ne
 const restore = () => sessionRoute.PUT(new NextRequest('https://webmail.example/api/auth/session', { method: 'PUT', headers: SAME_ORIGIN }));
 const peek = () => sessionRoute.GET(new NextRequest('https://webmail.example/api/auth/session'));
 const refresh = () => tokenRoute.PUT(new NextRequest('https://webmail.example/api/auth/token?slot=0&force=true', { method: 'PUT', headers: SAME_ORIGIN }));
-const signInWithProvider = () => tokenRoute.POST(new NextRequest('https://webmail.example/api/auth/token?slot=0', {
+const signInWithProvider = (remember = true) => tokenRoute.POST(new NextRequest('https://webmail.example/api/auth/token?slot=0', {
   method: 'POST',
   headers: { ...SAME_ORIGIN, 'content-type': 'application/json' },
-  body: JSON.stringify({ code: 'c', code_verifier: 'v', redirect_uri: 'https://webmail.example/auth/callback', slot: 0 }),
+  body: JSON.stringify({ code: 'c', code_verifier: 'v', redirect_uri: 'https://webmail.example/auth/callback', slot: 0, remember }),
 }));
 
 let issued = 0;
@@ -282,8 +291,8 @@ describe('provider tokens (/api/auth/token)', () => {
 });
 
 describe('the auth context (/api/auth/stalwart-context)', () => {
-  it("names the account on a token sign-in's stamp", async () => {
-    await signInWithProvider();
+  it.each([[true, 2592000], [false, undefined]])("names the account on a token sign-in's stamp, which lasts as long as the sign-in: remembered %s", async (remember, lifetime) => {
+    await signInWithProvider(remember);
     const res = await contextRoute.POST(new NextRequest('https://webmail.example/api/auth/stalwart-context', {
       method: 'POST',
       headers: { ...SAME_ORIGIN, 'content-type': 'application/json' },
@@ -291,5 +300,22 @@ describe('the auth context (/api/auth/stalwart-context)', () => {
     }));
     expect(res.status).toBe(200);
     expect(readSignInStamp(await store(), 0, 'refresh-1')).toMatchObject({ signedInAt: NOW, account: 'org-alice@example.org' });
+    expect(lifetimes.get('jmap_signed_in')).toBe(lifetime);
+    expect(lifetimes.get('jmap_rt')).toBe(lifetime);
+  });
+
+  it("leaves it open whether a sign-in was remembered when its stamp doesn't say", async () => {
+    await signInWithProvider(false);
+    // From before stamps recorded it.
+    writeSignInStamp(await store(), 0, { signedInAt: NOW, refreshToken: 'refresh-1', serverId: null });
+    const res = await contextRoute.POST(new NextRequest('https://webmail.example/api/auth/stalwart-context', {
+      method: 'POST',
+      headers: { ...SAME_ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ serverUrl: SERVER, username: 'org-alice@example.org', authHeader: 'Bearer new', slot: 0 }),
+    }));
+    expect(res.status).toBe(200);
+    const stamp = readSignInStamp(await store(), 0, 'refresh-1');
+    expect(stamp).toMatchObject({ account: 'org-alice@example.org' });
+    expect(stamp?.remember).toBeUndefined();
   });
 });

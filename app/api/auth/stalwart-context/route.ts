@@ -8,6 +8,7 @@ import { readSignInStamp, writeSignInStamp } from '@/lib/auth/session-age';
 import { clearEarlierTokens, dropEarlierSession } from '@/lib/oauth/provider-sign-in-cookies';
 import { isTokenServer, refreshTokenServer } from '@/lib/oauth/slot-renewal';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
+import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { configManager } from '@/lib/admin/config-manager';
 import { isBasicAuthHeader, passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
@@ -159,7 +160,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
         ...(stamp.serverId !== undefined ? { serverId: stamp.serverId } : {}),
         ...(stamp.passwordLogin ? { passwordLogin: true } : {}),
         ...(stamp.customServer ? { customServer: stamp.customServer } : {}),
-      });
+      }, stamp.remember === undefined ? undefined : getSignInCookieOptions(stamp.remember));
     }
 
     const kept = await setStalwartAuthContext(slot, {
