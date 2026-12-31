@@ -9284,6 +9284,7 @@
       "oauth_client_id": "OAuth 客户端 ID",
       "oauth_issuer": "OAuth 签发者 URL",
       "oauth_secret": "OAuth 客户端密钥",
+      "oauth_secret_again": "客户端或其提供商已更改。请重新输入密钥。",
       "oauth_secret_needed": "全局密钥不用于此服务器。除非客户端是公开的，否则请输入该服务器自己的密钥。",
       "button_label": "登录按钮文字",
       "button_placeholder": "使用 Google 登录",

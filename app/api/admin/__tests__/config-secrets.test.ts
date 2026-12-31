@@ -135,6 +135,31 @@ describe('admin config secrets stay on the server', () => {
     expect(parseJmapServers(configManager.get('jmapServers'))[0]!.oauth).toEqual(withFile.oauth);
   });
 
+  it('drops a stored client secret and its file when the client or its provider changes', async () => {
+    const save = async (oauth: Record<string, string>, change: { url?: string; oauth: Record<string, unknown> }) => {
+      await configManager.setAdminConfig({ jmapServers: [{ ...SERVER, oauth }] });
+      const next = { ...SERVER, ...change, oauth: { ...change.oauth, hasClientSecret: true } };
+      expect((await patchConfig(req('/api/admin/config', 'PATCH', { jmapServers: [next] }))).status).toBe(200);
+      return parseJmapServers(configManager.get('jmapServers'))[0]!.oauth;
+    };
+    const issuer = { clientId: 'bulwark', issuerUrl: 'https://idp.example.com' };
+    const noIssuer = { clientId: 'bulwark' };
+    const secret = { clientSecret: 'per-server-s3cret' };
+    const file = { clientSecretFile: '/run/secrets/bridge' };
+    const elsewhere = 'https://other.example.com';
+    for (const own of [secret, file]) {
+      expect(await save({ ...issuer, ...own }, { oauth: { ...issuer, issuerUrl: elsewhere } })).toEqual({ ...issuer, issuerUrl: elsewhere });
+      expect(await save({ ...issuer, ...own }, { oauth: { ...issuer, clientId: 'other' } })).toEqual({ ...issuer, clientId: 'other' });
+      expect(await save({ ...issuer, ...own }, { oauth: noIssuer })).toEqual(noIssuer);
+      expect(await save({ ...noIssuer, ...own }, { url: elsewhere, oauth: noIssuer })).toEqual(noIssuer);
+      // The same provider: written with a slash, or the mail server moved while the issuer stays.
+      expect(await save({ ...issuer, ...own }, { url: elsewhere, oauth: { ...issuer, issuerUrl: `${issuer.issuerUrl}/` } })).toEqual({ ...issuer, ...own });
+    }
+    // One that comes with the change is the new client's.
+    expect(await save({ ...issuer, ...secret }, { oauth: { ...issuer, issuerUrl: elsewhere, clientSecret: 'new-s3cret' } }))
+      .toEqual({ ...issuer, issuerUrl: elsewhere, clientSecret: 'new-s3cret' });
+  });
+
   it('marks a server the global client secret is not used for, until it has its own', async () => {
     const marked = async (oauth: Record<string, string>) => {
       await configManager.setAdminConfig({ oauthClientId: 'webmail', oauthClientSecret: 'global-s3cret', jmapServers: [{ ...SERVER, oauth }] });

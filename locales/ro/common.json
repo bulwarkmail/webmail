@@ -9285,6 +9285,7 @@
       "oauth_client_id": "ID client OAuth",
       "oauth_issuer": "URL-ul emitentului OAuth",
       "oauth_secret": "Secret client OAuth",
+      "oauth_secret_again": "Clientul sau furnizorul lui s-a schimbat. Introduceți din nou secretul.",
       "oauth_secret_needed": "Secretul global nu este folosit pentru acest server. Introduceți-l pe al lui, dacă clientul nu este public.",
       "button_label": "Textul butonului de autentificare",
       "button_placeholder": "Conectați-vă cu Google",

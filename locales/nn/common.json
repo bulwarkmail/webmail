@@ -9283,6 +9283,7 @@
       "oauth_client_id": "OAuth-klient-ID",
       "oauth_issuer": "URL til OAuth-utstedaren",
       "oauth_secret": "OAuth-klienthemmelegheit",
+      "oauth_secret_again": "Klienten eller leverandøren er endra. Skriv inn hemmelegheita på nytt.",
       "oauth_secret_needed": "Den globale hemmelegheita vert ikkje brukt for denne tenaren. Skriv inn hans eiga, med mindre klienten er offentleg.",
       "button_label": "Tekst på innloggingsknappen",
       "button_placeholder": "Logg inn med Google",

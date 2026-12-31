@@ -9284,6 +9284,7 @@
       "oauth_client_id": "ID klienta OAuth",
       "oauth_issuer": "URL vydavateľa OAuth",
       "oauth_secret": "Tajný kľúč klienta OAuth",
+      "oauth_secret_again": "Klient alebo jeho poskytovateľ sa zmenil. Zadajte tajný kľúč znova.",
       "oauth_secret_needed": "Globálny tajný kľúč sa pre tento server nepoužíva. Zadajte jeho vlastný, ak klient nie je verejný.",
       "button_label": "Označenie tlačidla prihlásenia",
       "button_placeholder": "Prihlásiť sa cez Google",

@@ -9287,6 +9287,7 @@
       "oauth_client_id": "ID client OAuth",
       "oauth_issuer": "URL dell'emittente OAuth",
       "oauth_secret": "Segreto client OAuth",
+      "oauth_secret_again": "Il client o il suo provider è cambiato. Inserisci di nuovo il segreto.",
       "oauth_secret_needed": "Il segreto globale non viene usato per questo server. Inserisci il suo, a meno che il client sia pubblico.",
       "button_label": "Etichetta del pulsante di accesso",
       "button_placeholder": "Accedi con Google",

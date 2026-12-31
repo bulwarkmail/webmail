@@ -9288,6 +9288,7 @@
       "oauth_client_id": "ID клиента OAuth",
       "oauth_issuer": "URL издателя OAuth",
       "oauth_secret": "Секрет клиента OAuth",
+      "oauth_secret_again": "Клиент или его провайдер изменился. Введите секрет ещё раз.",
       "oauth_secret_needed": "Общий секрет для этого сервера не используется. Укажите его собственный, если клиент не публичный.",
       "button_label": "Надпись на кнопке входа",
       "button_placeholder": "Войти через Google",

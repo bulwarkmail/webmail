@@ -9280,6 +9280,7 @@
       "oauth_client_id": "معرّف عميل OAuth",
       "oauth_issuer": "عنوان URL لمُصدِر OAuth",
       "oauth_secret": "سر عميل OAuth",
+      "oauth_secret_again": "تغيّر العميل أو مزوّده. أدخل السر من جديد.",
       "oauth_secret_needed": "لا يُستخدم السر العام لهذا الخادم. أدخل السر الخاص به، إلا إذا كان العميل عامًا.",
       "button_label": "تسمية زر تسجيل الدخول",
       "button_placeholder": "تسجيل الدخول عبر Google",

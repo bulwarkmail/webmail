@@ -9287,6 +9287,7 @@
       "oauth_client_id": "ID ứng dụng khách OAuth",
       "oauth_issuer": "URL nhà phát hành OAuth",
       "oauth_secret": "Bí mật ứng dụng khách OAuth",
+      "oauth_secret_again": "Ứng dụng khách hoặc nhà cung cấp của nó đã thay đổi. Hãy nhập lại bí mật.",
       "oauth_secret_needed": "Bí mật chung không được dùng cho máy chủ này. Hãy nhập bí mật riêng của nó, trừ khi ứng dụng khách là công khai.",
       "button_label": "Nhãn nút đăng nhập",
       "button_placeholder": "Đăng nhập bằng Google",

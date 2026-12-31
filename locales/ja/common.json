@@ -9285,6 +9285,7 @@
       "oauth_client_id": "OAuth クライアント ID",
       "oauth_issuer": "OAuth 発行者の URL",
       "oauth_secret": "OAuth クライアントシークレット",
+      "oauth_secret_again": "クライアントまたはそのプロバイダーが変更されました。シークレットをもう一度入力してください。",
       "oauth_secret_needed": "このサーバーには全体のシークレットは使われません。公開クライアントでない限り、このサーバー用のシークレットを入力してください。",
       "button_label": "サインインボタンのラベル",
       "button_placeholder": "Google でサインイン",

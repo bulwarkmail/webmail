@@ -9289,6 +9289,7 @@
       "oauth_client_id": "ID odjemalca OAuth",
       "oauth_issuer": "URL izdajatelja OAuth",
       "oauth_secret": "Skrivnost odjemalca OAuth",
+      "oauth_secret_again": "Odjemalec ali njegov ponudnik se je spremenil. Znova vnesite skrivnost.",
       "oauth_secret_needed": "Globalna skrivnost se za ta strežnik ne uporablja. Vnesite njegovo, razen če je odjemalec javen.",
       "button_label": "Oznaka gumba za prijavo",
       "button_placeholder": "Prijava z Googlom",
