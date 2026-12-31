@@ -194,8 +194,10 @@ import {
   parseRecipient,
   parseRecipientList,
   formatRecipientList,
+  asciiRecipients,
   expandRecipients,
   invalidRecipientAddresses,
+  recipientsAsTyped,
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
@@ -224,7 +226,7 @@ import type { DesktopRecentFile } from "@/lib/desktop/types";
 import { RecentFilesMenuSection } from "@/components/email/recent-files-menu-section";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
-import { toUnicodeEmail } from "@/lib/idn";
+import { isSendableDomain, toAsciiEmail, toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
 import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
@@ -1417,7 +1419,7 @@ function ComposerSession({
   // may only accept the identity's own address there (Stalwart does), which
   // then shows in the Return-Path. Unless one of the account's identities owns
   // the override address - the send goes through that one - say so (#1009).
-  const overrideAddress = fromOverrideEnabled ? fromOverrideEmail.trim().toLowerCase() : '';
+  const overrideAddress = fromOverrideEnabled ? toAsciiEmail(fromOverrideEmail.trim()).toLowerCase() : '';
   const overrideEnvelopeFallback = overrideAddress && currentIdentity?.email
     && !identities.some((identity) => identity.email.toLowerCase() === overrideAddress
       && stripCrossAccountIdentityPrefix(identity.id).localAccountId === currentIdentityParts.localAccountId)
@@ -1770,7 +1772,7 @@ function ComposerSession({
       const hasUnenriched = recipients.some((r) => !r.extra?.enriched);
       if (!hasUnenriched) return;
 
-        const newChips = await emailHooks.onRecipientChipsChange.transform(recipients);
+        const newChips = recipientsAsTyped(await emailHooks.onRecipientChipsChange.transform(asciiRecipients(recipients)), recipients);
         const fullyEnriched = newChips.map((chip) => ({
           ...chip,
           extra: { ...chip.extra, enriched: true },
@@ -1903,13 +1905,13 @@ function ComposerSession({
       .map((r) => r.email.trim().toLowerCase()),
   ), [to, cc, bcc, bccInput, currentIdentity]);
   const findMentionContacts = useCallback((query: string) =>
-    getAutocomplete(query).filter((s) => !s.group && s.email && !onMessage.has(s.email.trim().toLowerCase())),
+    getAutocomplete(query).filter((s) => !s.group && s.email && !onMessage.has(toAsciiEmail(s.email.trim()).toLowerCase())),
   [getAutocomplete, onMessage]);
   const addMentionedRecipient = useCallback((candidate: MentionCandidate) => {
     const field = candidate.addsTo === 'cc' ? 'cc' : 'to';
     const setter = field === 'cc' ? setCc : setTo;
     setter((prev) => {
-      const key = candidate.email.toLowerCase();
+      const key = toAsciiEmail(candidate.email).toLowerCase();
       if (expandRecipients(prev).some((r) => r.email.trim().toLowerCase() === key)) return prev;
       return [...prev, { name: candidate.name, email: candidate.email }];
     });
@@ -2194,7 +2196,7 @@ function ComposerSession({
   // before sending. Else the identity's address, with its sub-address tag.
   const overrideActive = fromOverrideEnabled && fromOverrideEmail.trim().length > 0;
   const sender: { fromEmail?: string; fromName?: string; envelopeMailFrom?: string } = overrideActive
-    ? { fromEmail: fromOverrideEmail.trim(), fromName: fromOverrideName.trim() || undefined, envelopeMailFrom: fromOverrideEmail.trim() }
+    ? { fromEmail: toAsciiEmail(fromOverrideEmail.trim()), fromName: fromOverrideName.trim() || undefined, envelopeMailFrom: toAsciiEmail(fromOverrideEmail.trim()) }
     : {
         fromEmail: currentIdentity?.email
           ? subAddressTag
@@ -3068,9 +3070,9 @@ function ComposerSession({
   // The draft as plugins see it: onDraftChange, the frames above and below
   // the body, and clicks on plugin entries in the Send menu.
   const draftSnapshot = () => ({
-    to: withInput(to, toInput).map(r => formatRecipient(r.name, r.email)),
-    cc: withInput(cc, ccInput).map(r => formatRecipient(r.name, r.email)),
-    bcc: withInput(bcc, bccInput).map(r => formatRecipient(r.name, r.email)),
+    to: asciiRecipients(withInput(to, toInput)).map(r => formatRecipient(r.name, r.email)),
+    cc: asciiRecipients(withInput(cc, ccInput)).map(r => formatRecipient(r.name, r.email)),
+    bcc: asciiRecipients(withInput(bcc, bccInput)).map(r => formatRecipient(r.name, r.email)),
     subject,
     htmlBody: plainTextMode ? '' : body,
     textBody: plainTextMode ? body : htmlToPlainText(body),
@@ -3599,7 +3601,7 @@ function ComposerSession({
       // The identity's automatic Bcc (Identity.bcc) is the user's own setup,
       // not a recipient they picked: checks see only the typed Bcc.
       bcc: expandRecipients(withInput(bcc, bccInput)).map(r => r.email),
-      fromEmail: (fromOverrideEnabled && fromOverrideEmail.trim()) || currentIdentity?.email || undefined,
+      fromEmail: (overrideActive && sender.fromEmail) || currentIdentity?.email || undefined,
       identityId: currentIdentity?.id,
       mode,
       plainText: plainTextMode,
@@ -4026,6 +4028,7 @@ function ComposerSession({
       ...withInput(cc, ccInput),
       ...withInput(bcc, bccInput),
     ]);
+    if (overrideActive && !isSendableDomain(sender.fromEmail ?? '')) invalidRecipients.push(fromOverrideEmail.trim());
     if (invalidRecipients.length > 0) {
       toast.error(t('validation.invalid_recipients', { addresses: invalidRecipients.join(', ') }));
       return;
@@ -5026,7 +5029,9 @@ function ComposerSession({
                     value={fromOverrideEmail}
                     onChange={(e) => { markSenderEdited(); setFromOverrideEmail(e.target.value); }}
                     placeholder={t('from_override.email_placeholder')}
-                    type="email"
+                    type="text"
+                    inputMode="email"
+                    autoCapitalize="none"
                     className="h-7 text-sm flex-[2] min-w-32 font-mono"
                     aria-label={t('from_override.email_label')}
                   />
@@ -5221,7 +5226,7 @@ function ComposerSession({
                   onClick={() => setShowDockFrom((v) => !v)}
                   className={cn("text-xs h-7 px-2", dockFromShown && "bg-muted")}
                   aria-pressed={dockFromShown}
-                  title={currentIdentity?.email ? `${t('from')}: ${currentIdentity.email}` : t('from')}
+                  title={currentIdentity?.email ? `${t('from')}: ${toUnicodeEmail(currentIdentity.email)}` : t('from')}
                   data-testid="composer-dock-from"
                 >
                   {t('from')}

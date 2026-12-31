@@ -11,6 +11,13 @@ mocks.settingsState.timeZone = 'Pacific/Honolulu';
 // The organisation's domains for the message's account (external-sender-chip).
 const internalMail = vi.hoisted(() => ({ domains: [] as string[], askedFor: [] as Array<string | null | undefined> }));
 
+// The addresses of the logins that aren't the active one, as last read.
+const otherLogins = vi.hoisted(() => ({ identities: [] as Array<{ email: string }> }));
+vi.mock('@/hooks/use-pro-multi-account-identities', async (original) => ({
+  ...(await original<typeof import('@/hooks/use-pro-multi-account-identities')>()),
+  cachedIdentitiesForAccount: () => otherLogins.identities,
+}));
+
 vi.mock('next-intl', async () => (await import('./helpers/invitation-mocks')).invitationTexts());
 
 vi.mock('@/i18n/navigation', () => ({
@@ -63,6 +70,7 @@ describe('CalendarInvitationBanner', () => {
     mocks.sourceClientMock.fetchBlob.mockRejectedValue(new Error('no blob'));
     mocks.authState.getClientForAccount.mockClear();
     mocks.authState.identities = [{ email: 'user@example.com' }];
+    otherLogins.identities = [];
     mocks.emailState.viewingAccountId = null;
     mocks.emailState.selectedMailbox = 'inbox';
     mocks.emailState.mailboxes = [];
@@ -310,6 +318,27 @@ describe('CalendarInvitationBanner', () => {
       expect(screen.getByRole('heading', { name: 'My Sent Invite' })).toBeInTheDocument();
     });
 
+    expect(screen.queryByText(/sent from/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['this login', 'user@bücher.example', 'user@xn--bcher-kva.example', undefined],
+    ['this login', 'user@xn--bcher-kva.example', 'user@bücher.example', undefined],
+    ['another login', 'user@bücher.example', 'user@xn--bcher-kva.example', 'login-b'],
+  ])('knows the user of %s as the sender: %s sends as %s', async (_login, own, from, sourceClientAccountId) => {
+    if (sourceClientAccountId) otherLogins.identities = [{ email: own }];
+    else mocks.authState.identities = [{ email: own }];
+    const invite = [{
+      uid: 'uid-own-idn',
+      title: 'Own Invite',
+      start: '2026-03-22T14:00:00Z',
+      organizerCalendarAddress: 'mailto:boss@example.com',
+      participants: { guest: { '@type': 'Participant', email: 'guest@example.com', name: 'Guest', roles: { attendee: true }, participationStatus: 'needs-action' } },
+    }];
+    mocks.clientMock.parseCalendarEvents.mockResolvedValue(invite);
+    mocks.sourceClientMock.parseCalendarEvents.mockResolvedValue(invite);
+    render(<CalendarInvitationBanner email={makeEmail({ id: 'email-own-idn', from: [{ email: from }], sourceClientAccountId })} />);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Own Invite' })).toBeInTheDocument());
     expect(screen.queryByText(/sent from/i)).not.toBeInTheDocument();
   });
 

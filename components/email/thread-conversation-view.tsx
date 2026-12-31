@@ -591,7 +591,7 @@ function EmailCard({
           </div>
           {/* The address under the name, as the reader has it. */}
           {isExpanded && sender?.email && sender.name && sender.name !== sender.email && (
-            <div className="text-xs text-muted-foreground mb-0.5 break-words" data-conversation-sender-address=""><BreakableAddress text={sender.email} /></div>
+            <div className="text-xs text-muted-foreground mb-0.5 break-words" data-conversation-sender-address=""><BreakableAddress text={formatAddress(sender.email)} /></div>
           )}
           <div className="text-sm text-muted-foreground">
             {email.isScheduled && email.scheduledSendAt ? (

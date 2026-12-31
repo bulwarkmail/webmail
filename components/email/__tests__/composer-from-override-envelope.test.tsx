@@ -55,7 +55,13 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { info: () => {}, error: () => {}, success: () => {} },
 }));
 
-vi.mock('@/lib/plugin-hooks', async () => (await import('./helpers/composer-mocks')).pluginHooks());
+const plugins = vi.hoisted(() => ({ asked: [] as string[], drafts: [] as string[][] }));
+vi.mock('@/lib/plugin-hooks', async () => (await import('./helpers/composer-mocks')).pluginHooks({
+  emailHooks: {
+    onRecipientChipsChange: { transform: async (chips: Array<{ email: string }>) => { plugins.asked.push(...chips.map((chip) => chip.email)); return chips; } },
+    onDraftChange: { emit: (draft: { to: string[] }) => { plugins.drafts.push(draft.to); } },
+  },
+}));
 vi.mock('@/lib/email-sanitization', async () => (await import('./helpers/composer-mocks')).noSanitizing());
 vi.mock('@/lib/html-escape', async (original) => (await import('./helpers/composer-mocks')).noEscaping(await original()));
 
@@ -112,6 +118,17 @@ describe('composer From override envelope (#1009)', () => {
       identityId: 'id-me',
       envelopeMailFrom: 'shop@example.com',
     });
+  });
+
+  it('sends a From on an international domain in ASCII form, and none that is another than it reads', async () => {
+    const onSend = vi.fn();
+    const { unmount } = render(<EmailComposer initialData={{ ...DRAFT, fromOverrideEmail: 'shop@exa\u00admple.com' }} onSend={onSend} />);
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onSend).not.toHaveBeenCalled();
+    unmount();
+    render(<EmailComposer initialData={{ ...DRAFT, fromOverrideEmail: 'shop@bücher.de' }} onSend={onSend} />);
+    expect(await send(onSend)).toMatchObject({ fromEmail: 'shop@xn--bcher-kva.de', envelopeMailFrom: 'shop@xn--bcher-kva.de' });
   });
 
   it("warns that the server may use the identity's address instead", () => {
@@ -208,4 +225,14 @@ it('hides sub-addressing and ignores a restored tag independently of custom From
   } finally {
     usePolicyStore.setState({ policy });
   }
+});
+
+it('shows plugins a recipient on an international domain in the ASCII form it is sent in', async () => {
+  plugins.asked.length = plugins.drafts.length = 0;
+  const onSend = vi.fn();
+  render(<EmailComposer initialData={{ ...DRAFT, fromOverrideEnabled: false, to: 'info@bücher.de' }} onSend={onSend} />);
+  await waitFor(() => expect(plugins.asked).toEqual(['info@xn--bcher-kva.de']));
+  expect(screen.getByText('info@bücher.de')).toBeInTheDocument();
+  fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Hi' } });
+  await waitFor(() => expect(plugins.drafts.at(-1)).toEqual(['info@xn--bcher-kva.de']), { timeout: 4000 });
 });

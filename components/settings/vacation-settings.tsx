@@ -17,7 +17,8 @@ import { ownDomains } from '@/lib/sieve/vacation-audience';
 import { sanitizeEmailHtml, sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { utf8Bytes } from '@/lib/utf8-bytes';
-import { isValidEmail } from '@/lib/validation';
+import { toAsciiEmail, toUnicodeEmail } from '@/lib/idn';
+import { isValidRecipient } from '@/lib/validation';
 import { Loader2, AlertTriangle, Eye, EyeOff, Check } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
 import { cn } from '@/lib/cn';
@@ -176,7 +177,7 @@ export function VacationSettings() {
   const [needAddress, setNeedAddress] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [forwardEnabled, setForwardEnabled] = useState(() => (forward?.enabled ?? false) && !hasEnded(fromDate, toDate));
-  const [forwardTo, setForwardTo] = useState(forward?.to ?? '');
+  const [forwardTo, setForwardTo] = useState(toUnicodeEmail(forward?.to ?? ''));
   const [forwardKeep, setForwardKeep] = useState(forward?.keepCopy ?? false);
   const [audienceOnly, setAudienceOnly] = useState<'all' | 'internal' | 'external'>(audience?.only ?? 'all');
   // "Internal" are the account's own domains, as its identities give them.
@@ -260,7 +261,7 @@ export function VacationSettings() {
     // save ran, which the next save sends; the same goes for the recipients.
     if (fresh || (!sent.forward && sent.forwardFields === forwardFields)) {
       setForwardEnabled((stored.forward?.enabled ?? false) && !ended);
-      setForwardTo(stored.forward?.to ?? '');
+      setForwardTo(toUnicodeEmail(stored.forward?.to ?? ''));
       setForwardKeep(stored.forward?.keepCopy ?? false);
       setNeedAddress(false);
     }
@@ -322,13 +323,13 @@ export function VacationSettings() {
 
   // Forwarding as a save stores it: an address that is off is kept for next
   // time if it is usable, and dropped otherwise.
-  const forwardInvalid = forwardAvailable && forwardEnabled && !isValidEmail(forwardTo);
+  const forwardInvalid = forwardAvailable && forwardEnabled && !isValidRecipient(forwardTo);
   // The address field shows while forwarding is off too, so typing one
   // there before switching on is not a change of its own.
   const forwardSettings = !forwardAvailable
     ? undefined
-    : forwardEnabled || (forward && isValidEmail(forwardTo))
-      ? { enabled: forwardEnabled, to: forwardTo, keepCopy: forwardKeep }
+    : forwardEnabled || (forward && isValidRecipient(forwardTo))
+      ? { enabled: forwardEnabled, to: toAsciiEmail(forwardTo), keepCopy: forwardKeep }
       : null;
   // Only what was changed here is sent: the rest stays as the server has it,
   // which another tab or device may have changed since this one loaded.
@@ -408,7 +409,7 @@ export function VacationSettings() {
     changeNow(setLocalEnabled)(on);
   };
   const switchForward = (on: boolean) => {
-    if (on && !isValidEmail(forwardTo)) {
+    if (on && !isValidRecipient(forwardTo)) {
       setNeedAddress(true);
       return;
     }
@@ -752,19 +753,21 @@ export function VacationSettings() {
           {/* The address shows while forwarding is off, so it can be filled in before switching on. */}
           <SettingItem label={t('forward.to_label')}>
             <input
-              type="email"
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
               value={forwardTo}
               onChange={(e) => changeTyped(setForwardTo)(e.target.value)}
               placeholder={t('forward.to_placeholder')}
               aria-label={t('forward.to_label')}
-              aria-invalid={forwardInvalid || (needAddress && !isValidEmail(forwardTo))}
+              aria-invalid={forwardInvalid || (needAddress && !isValidRecipient(forwardTo))}
               className="w-64 max-w-full px-3 py-1.5 text-sm rounded-md bg-muted border border-border text-foreground placeholder:text-muted-foreground focus:outline-hidden transition-colors duration-150 hover:border-muted-foreground"
             />
           </SettingItem>
           <FieldMessage
             text={forwardInvalid
               ? t('warnings.forward_address')
-              : needAddress && !isValidEmail(forwardTo) ? tx('enter_address_first') : null}
+              : needAddress && !isValidRecipient(forwardTo) ? tx('enter_address_first') : null}
           />
           {forwardEnabled && (
             <>

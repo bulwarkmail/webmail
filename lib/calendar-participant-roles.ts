@@ -8,7 +8,7 @@
  * writes the iCalendar from its own (measured on 1.0.3, 1.3.2 and 1.4.0).
  */
 
-import { calendarEmail, normalizedParticipantEmail, participantMatchesEmail } from './calendar-address';
+import { calendarAddressKey, normalizedParticipantEmail, participantMatchesEmail } from './calendar-address';
 import { pointerToken, pointerTokenValue } from './jmap/patch-pointer';
 import type { CalendarEvent, CalendarParticipant } from './jmap/types';
 
@@ -49,7 +49,7 @@ export function hasOwnerMark(p: RoleFields): boolean {
 }
 
 function addressOf(calendarAddress: unknown): string | null {
-  return typeof calendarAddress === 'string' && calendarAddress ? calendarEmail(calendarAddress).trim().toLowerCase() : null;
+  return typeof calendarAddress === 'string' && calendarAddress ? calendarAddressKey(calendarAddress) : null;
 }
 
 /** Who a participant in a file is: their calendar address, whatever its EMAIL parameter (`email`) says. */
@@ -280,6 +280,6 @@ function writtenOverride(entry: unknown, update: boolean): unknown {
  */
 export function ownsEventOnServer(event: Pick<CalendarEvent, 'participants'>, emails: string[]): boolean {
   const marked = Object.values(event.participants ?? {}).filter(isMarkedOwner);
-  const lower = emails.map((email) => email.toLowerCase());
+  const lower = emails.map(calendarAddressKey);
   return marked.length === 0 || marked.some((p) => participantMatchesEmail(p, lower));
 }

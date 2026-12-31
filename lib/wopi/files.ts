@@ -46,11 +46,16 @@ async function callJmap(ctx: WopiJmapContext, methodCalls: unknown[]): Promise<J
   return json.methodResponses ?? [];
 }
 
-/** The document as the server has it now, with the rights that hold for it (rightsOnFile). */
+/**
+ * The document as the server has it now, with the rights that hold for it
+ * (rightsOnFile). `rights: false` for a caller that asks for none: its folder
+ * isn't read then.
+ */
 export async function getWopiFileNode(
   ctx: WopiJmapContext,
   accountId: string,
   fileId: string,
+  { rights = true }: { rights?: boolean } = {},
 ): Promise<FileNode | null> {
   const read = async (id: string, properties: string[]) => {
     const [name, payload] = (await callJmap(ctx, [['FileNode/get', { accountId, ids: [id], properties }, 'g0']]))[0] ?? [];
@@ -59,7 +64,7 @@ export async function getWopiFileNode(
   const found = await read(fileId, WOPI_FILE_NODE_PROPERTIES);
   if (!found) return null;
   const node = fromDraftFileNode(found);
-  if (node.myRights || !node.parentId) return node;
+  if (!rights || node.myRights || !node.parentId) return node;
   return { ...node, myRights: rightsOnFile(node, await read(node.parentId, ['id', 'myRights'])) };
 }
 
