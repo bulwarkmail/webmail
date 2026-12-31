@@ -46,6 +46,13 @@ describe('the quick filter', () => {
     expect(tags.map((tag) => tag.textContent)).toEqual(['Club']);
     fireEvent.click(tags[0]);
     expect(quick()?.tags).toEqual({ ids: ['club'], match: 'any' });
+    // A pinned filter with another account's tag: that one doesn't count here, and goes with the next pick.
+    act(() => { useEmailStore.getState().setSearchFilters({ quick: { pinned: true, tags: { ids: ['secret'], match: 'any' } } }); });
+    const pressed = () => [...container.querySelectorAll('[data-quick-filter-tags] button[aria-pressed="true"]')].length;
+    expect(pressed()).toBe(0);
+    fireEvent.click(container.querySelectorAll('[data-quick-filter-tags] button')[0]);
+    expect(quick()?.tags).toEqual({ ids: ['club'], match: 'any' });
+    expect(pressed()).toBe(1);
     unmount();
     resetSharedTags();
     useEmailStore.setState({ viewingAccountId: null });

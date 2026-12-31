@@ -37,7 +37,7 @@
 
 import { create } from 'zustand';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { MetadataChangedError, MetadataPatchError, MetadataTooLargeError, MetadataUnsupportedError } from '@/lib/jmap/bulwark-metadata';
+import { MetadataChangedError, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError } from '@/lib/jmap/bulwark-metadata';
 import { tagIdFromKeyword } from '@/lib/keyword-discovery';
 import {
   EMPTY_SHARED_TAGS,
@@ -154,8 +154,8 @@ const toldKeys = new Map<string, string[]>();
 /** How much of the waiting changes was offered already, for the state `print` names. */
 const offers = new Map<string, { print: string; step: number }>();
 const lastPushRead = new Map<string, number>();
-const takenOverTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const OWN_MAPS = [servers, lastRead, doneKeys, toldKeys, offers, lastPushRead, takenOverTimers];
+const takenOver = new Map<string, { timer: ReturnType<typeof setTimeout>; isNew: boolean }>();
+const OWN_MAPS = [servers, lastRead, doneKeys, toldKeys, offers, lastPushRead, takenOver];
 let unsubscribePush: (() => void) | null = null;
 let visibilityHandler: (() => void) | null = null;
 let onlineHandler: (() => void) | null = null;
@@ -167,6 +167,8 @@ const NEW_ENTRY: SharedTagsEntry = {
 const entryOf = (key: string): SharedTagsEntry | undefined => useSharedTagsStore.getState().entries[key];
 
 function setEntry(key: string, patch: Partial<SharedTagsEntry>): void {
+  // Whose it is from now on: the account list can have another server for the login before that one connects.
+  if (isOwn(key) && !servers.has(key) && ownerOf(key).server) servers.set(key, ownerOf(key).server);
   useSharedTagsStore.setState((state) => {
     const previous = state.entries[key] ?? NEW_ENTRY;
     const next = { ...previous, ...patch };
@@ -213,8 +215,10 @@ function recordOf(key: string): OwnTagsRecord {
 
 function takeRecord(key: string, record: OwnTagsRecord): void {
   const mine = entryOf(key) ?? NEW_ENTRY;
-  const known = new Set(mine.pending.map((change) => change.key));
-  if (clients.has(key) && ((record.unsaved && !mine.unsaved) || record.pending.some((change) => !known.has(change.key)))) finishForAnotherTab(key);
+  const known = new Map(mine.pending.map((change) => [change.key, change]));
+  const isNew = (record.unsaved && !mine.unsaved) || record.pending.some((change) => !known.has(change.key));
+  const isSentThere = record.pending.some(({ key: name, tried }) => tried?.some((request) => !known.get(name)?.tried?.includes(request)));
+  if (clients.has(key) && (isNew || isSentThere)) finishForAnotherTab(key, isNew);
   doneKeys.set(key, record.done);
   toldKeys.set(key, record.told);
   takingOver = true;
@@ -228,23 +232,31 @@ function takeRecord(key: string, record: OwnTagsRecord): void {
 }
 
 /** Another tab's waiting changes are here now: sent from here, after a fresh read, unless that tab does it soon. */
-function finishForAnotherTab(key: string): void {
+function finishForAnotherTab(key: string, isNew: boolean): void {
   lastRead.delete(key);
-  if (takenOverTimers.has(key)) return;
-  takenOverTimers.set(key, setTimeout(() => {
-    takenOverTimers.delete(key);
-    void flushOwnTags(loginOf(key));
-  }, TAKEN_OVER_MS));
+  const waiting = takenOver.get(key);
+  if (waiting) {
+    waiting.isNew ||= isNew;
+    return;
+  }
+  const timer = setTimeout(() => {
+    const over = takenOver.get(key);
+    takenOver.delete(key);
+    // Only known changes, and their request was refused since: that tab is there and tries again
+    // by itself. Two tabs would go on waking each other otherwise.
+    if (over?.isNew || entryOf(key)?.pending.some((change) => change.tried)) void flushOwnTags(loginOf(key));
+  }, TAKEN_OVER_MS);
+  takenOver.set(key, { timer, isNew });
 }
 
 /**
- * Whether this browser still lists the login, as the tab that wrote the list
- * last left it. A tab hears late that its login signed out in another one:
+ * Whether this browser still lists the login as signed in, as the tab that
+ * wrote the list last left it. A tab hears late that its login signed out in another one:
  * until then it must not put back what that one took away.
  */
 function isListedHere(login: string): boolean {
-  const accounts = readStoredJson<{ state?: { accounts?: Array<{ id?: unknown }> } }>('account-registry')?.state?.accounts;
-  return Array.isArray(accounts) && accounts.some((account) => account?.id === login);
+  const accounts = readStoredJson<{ state?: { accounts?: Array<{ id?: unknown; awaitingSignIn?: unknown }> } }>('account-registry')?.state?.accounts;
+  return Array.isArray(accounts) && accounts.some((account) => account?.id === login && account.awaitingSignIn !== true);
 }
 
 const writeRecord = (login: string, record: OwnTagsRecord): void => writeOwnTags(login, isListedHere(login) ? record : onlyUnsent(record));
@@ -275,13 +287,10 @@ export function takeOwnTagsFromBrowser(only?: string): void {
     if ((only === undefined && !account && !entryOf(key)) || account?.impersonated) continue;
     const { server } = ownerOf(key);
     const kept = (records[login] ?? []).filter((record) => record.server === server).sort((a, b) => b.knownAt - a.knownAt);
-    // Before the login connects, the account it was last time, on that server.
+    // Before the login connects, the account it was last time.
     if (!accountIds.has(key)) {
       const last = kept.find((record) => record.accountId !== '');
-      if (last) {
-        accountIds.set(key, last.accountId);
-        servers.set(key, server);
-      }
+      if (last) accountIds.set(key, last.accountId);
     }
     const owner = ownerOf(key);
     const theirs = kept.filter((record) => belongsTo(record, owner));
@@ -455,15 +464,10 @@ function nextOffer(key: string, entry: SharedTagsEntry): SharedTagChange[] | nul
 }
 
 /** Notes in the browser that the changes go out now, before they do: this tab can be closed any moment. */
-function noteTried(key: string, stored: StoredSharedTags, offer: SharedTagChange[]): string {
+function noteTried(key: string, offer: SharedTagChange[]): string {
   const request = newKey();
-  const tried = new Map(markTried(stored, offer, request).map((change) => [change.key, change]));
-  setEntry(key, {
-    pending: (entryOf(key)?.pending ?? []).map((change) => {
-      const { tried: name, over } = tried.get(change.key) ?? change;
-      return { ...change, ...(name ? { tried: name } : {}), ...(over === undefined ? {} : { over }) };
-    }),
-  });
+  const sent = new Set(offer.map((change) => change.key));
+  setEntry(key, { pending: (entryOf(key)?.pending ?? []).map((change) => (sent.has(change.key) ? markTried([change], request)[0] : change)) });
   return request;
 }
 
@@ -498,7 +502,7 @@ async function sendOwn(key: string, client: SharedTagsClient, accountId: string)
         // A map written whole must not go over what another browser wrote since the read.
         const isWhole = plan.patches.some(({ path }) => path.length < 2);
         const since = lastRead.get(key);
-        request = noteTried(key, entry.stored, offer);
+        request = noteTried(key, offer);
         // Another tab had written something else: that is in now, and the plan is an old one.
         if (entryOf(key)?.stored !== entry.stored || lastRead.get(key) !== since) {
           noteRefused(key, request);
@@ -514,7 +518,9 @@ async function sendOwn(key: string, client: SharedTagsClient, accountId: string)
       if (clients.get(key) !== client) return;
       const isTooLarge = error instanceof MetadataTooLargeError;
       const conflict = error instanceof MetadataPatchError || error instanceof MetadataChangedError;
-      if (request && (isTooLarge || conflict)) noteRefused(key, request);
+      // The last two: nothing went out, or the server said no to it.
+      const isRefused = isTooLarge || conflict || error instanceof MetadataUnsupportedError || error instanceof MetadataRefusedError;
+      if (request && isRefused) noteRefused(key, request);
       if (isTooLarge) {
         offers.set(key, { print: printOf(entry), step: (offers.get(key)?.step ?? 0) + 1 });
         continue;
@@ -849,7 +855,7 @@ export function forgetTagsOf(login: string | null, only?: string): void {
   if (keys.length === 0) return;
   for (const key of keys) {
     clearTimeout(pushTimers.get(key));
-    clearTimeout(takenOverTimers.get(key));
+    clearTimeout(takenOver.get(key)?.timer);
     clearTimeout(retryTimers.get(key)?.timer);
     for (const kept of [clients, inflight, turns, accountIds, groupConfirmed, ownStates, pushTimers, retryTimers, retryDelays, ...OWN_MAPS]) kept.delete(key);
   }
@@ -879,7 +885,7 @@ export function resetSharedTags(): void {
   groupConfirmed.clear();
   ownStates.clear();
   retryDelays.clear();
-  for (const timer of takenOverTimers.values()) clearTimeout(timer);
+  for (const { timer } of takenOver.values()) clearTimeout(timer);
   for (const kept of OWN_MAPS) kept.clear();
   for (const timer of pushTimers.values()) clearTimeout(timer);
   pushTimers.clear();

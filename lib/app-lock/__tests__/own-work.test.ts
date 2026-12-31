@@ -27,7 +27,7 @@ describe('own work joined from two sessions', () => {
   it('takes each login\'s later tags with the unsent changes of both, and brings no deleted tag back', () => {
     const tags = (knownAt: number, entries: object, extra: object, pending: object[], done: string[] = []) =>
       ({ accountId: 'a', server: 's', knownAt, stored: { entries, extra, patchable: true }, pending, done, told: [] });
-    const make = (id: string, at: number, key: string) => ({ id, value: { label: id }, at, key, tried: `${key}-out` });
+    const make = (id: string, at: number, key: string) => ({ id, value: { label: id }, at, key, tried: [`${key}-out`] });
     // Sealed with two tags on their way. One was sent and deleted elsewhere since, the other never arrived.
     const sealed = { 'a@x': [tags(1, { a: {} }, { deleted: {} }, [make('gone', 100, 'k1'), make('mine', 100, 'k2')])], 'b@x': [tags(1, { b: {} }, {}, [])] };
     const since = { 'a@x': [tags(2, { a: {} }, { deleted: { gone: 200 } }, [make('new', 300, 'k3')])] };

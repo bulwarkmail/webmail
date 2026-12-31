@@ -12,6 +12,7 @@ import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { cn } from "@/lib/cn";
 import { isComposingKey } from "@/lib/composing-key";
 import { QUICK_FILTER_FIELDS, isQuickFilterOn, type QuickFilter } from "@/lib/jmap/search-utils";
+import { pickedTagsOf } from "@/lib/known-tag-ids";
 import { useAuthStore } from "@/stores/auth-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -87,7 +88,8 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
   };
   const toggle = (key: "unread" | "starred" | "attachment") => apply({ [key]: quick?.[key] ? undefined : true });
   const picked = quick?.tags;
-  const pickedIds = picked?.ids ?? [];
+  // As the server is asked (stores/email/asked-filters.ts).
+  const pickedIds = (oneLogin ? pickedTagsOf(picked?.ids, login) : picked?.ids) ?? [];
   const pickTag = (id: string) => {
     const ids = pickedIds.includes(id) ? pickedIds.filter((other) => other !== id) : [...pickedIds, id];
     apply({ tags: { ids: ids.length > 0 ? ids : undefined, match: picked?.match ?? "any" } });

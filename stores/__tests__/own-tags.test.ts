@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as metadata from '@/lib/jmap/bulwark-metadata';
 import {
-  MAX_METADATA_ENTRY_BYTES, MetadataChangedError, MetadataPatchError, MetadataTooLargeError, metadataValueBytes,
+  MAX_METADATA_ENTRY_BYTES, MetadataChangedError, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, metadataValueBytes,
 } from '@/lib/jmap/bulwark-metadata';
 import { moveBeside } from '@/lib/offline/beside-store';
 import { SET_ASIDE_PREFIX } from '@/lib/offline/state';
@@ -503,6 +504,16 @@ describe('signing out', () => {
       expect(localStorage.getItem(OWN_TAGS_KEY)).toContain('Invoices');
     });
 
+    it('with its data kept for the next sign-in puts nothing back either', async () => {
+      const registry = JSON.parse(localStorage.getItem('account-registry')!);
+      for (const account of registry.state.accounts) if (account.id === ANNA) account.awaitingSignIn = true;
+      localStorage.setItem('account-registry', JSON.stringify(registry));
+      forgetSignedOutCopies(ANNA);
+      await writeAgain();
+      expect(localStorage.getItem(OWN_TAGS_KEY)).not.toContain('Clients');
+      expect(localStorage.getItem(OWN_TAGS_KEY)).toContain('Invoices');
+    });
+
     it('of everyone clears the same here, also what this one wrote meanwhile', async () => {
       forgetSignedOutCopies(ANNA);
       await writeAgain();
@@ -541,6 +552,8 @@ const heard = () => window.dispatchEvent(new StorageEvent('storage', { key: OWN_
 /** Another tab of this browser: its own copy of every store, on the same storage and the same account. */
 async function openTab() {
   vi.resetModules();
+  // Both tabs know the errors the one server here throws.
+  vi.doMock('@/lib/jmap/bulwark-metadata', () => metadata);
   const listen = vi.spyOn(window, 'addEventListener');
   const [auth, policy, accounts, owner, own, shared, settingsStore] = await Promise.all([
     import('@/stores/auth-store'), import('@/stores/policy-store'), import('@/stores/account-store'), import('@/stores/settings-owner'),
@@ -548,6 +561,7 @@ async function openTab() {
   ]);
   const listeners = listen.mock.calls.filter(([type]) => type === 'storage');
   listen.mockRestore();
+  vi.doUnmock('@/lib/jmap/bulwark-metadata');
   settingsStore.useSettingsStore.setState({ ...DEFAULT_SETTINGS });
   policy.usePolicyStore.setState({ loaded: true });
   owner.noteSettingsSyncOffered(false);
@@ -639,7 +653,7 @@ describe('a tab that is gone in the middle of a send', () => {
     const other = await openTab();
     anna.client.patchBulwarkMetadata.mockImplementationOnce(async (_id, _key, sent) => {
       // What is in storage by now is all that is left of it.
-      expect(readOwnTags()[ANNA][0].pending).toEqual([expect.objectContaining({ id: 'new', tried: expect.any(String) })]);
+      expect(readOwnTags()[ANNA][0].pending).toEqual([expect.objectContaining({ id: 'new', tried: [expect.any(String)] })]);
       if (arrives) anna.write(sent);
       return new Promise<never>(() => {});
     });
@@ -659,6 +673,44 @@ describe('a tab that is gone in the middle of a send', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(serverNames(anna)).toEqual(['A', 'New']);
     expect(patches()).toBe(before + 1);
+  });
+
+  it('has a change sent by the one that is left that this one knew, too', async () => {
+    // There was no room for it at first, and both tabs keep it.
+    anna.limit = metadataValueBytes(anna.namespace);
+    addOwnTag(NEW);
+    await settled();
+    expect(readOwnTags()[ANNA][0].held).toBeDefined();
+    anna.limit = MAX_METADATA_ENTRY_BYTES;
+    // The other one sent it, the server took it, and somebody renamed it since.
+    const all = readOwnTags();
+    const [change] = all[ANNA][0].pending;
+    anna.write([{ path: ['tags', 'new'], value: { ...put('new', 'Important', 'green'), made: change.at } }]);
+    all[ANNA][0].pending = [{ ...change, tried: ['zz-other'] }];
+    localStorage.setItem(OWN_TAGS_KEY, JSON.stringify(all));
+    vi.useFakeTimers();
+    heard();
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(serverNames(anna)).toEqual(['A', 'Important', 'Clients']);
+  });
+
+  it('doesn\'t wake the other one again and again when the server says no', async () => {
+    const other = await openTab();
+    vi.useFakeTimers();
+    let tries = 0;
+    anna.client.patchBulwarkMetadata.mockImplementation(async () => {
+      tries++;
+      await new Promise((resolve) => { setTimeout(resolve, 1_500); });
+      throw new MetadataRefusedError('forbidden', 'no');
+    });
+    addOwnTag(NEW);
+    for (let i = 0; i < 50; i++) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      heard();
+    }
+    expect(tries).toBeLessThanOrEqual(3);
+    other.close();
   });
 
   it('leaves what others made of the tag since alone, also when the next change here comes at once', async () => {
@@ -852,6 +904,21 @@ describe('a change that comes late', () => {
     expect(serverNames(anna)).toEqual(['A', 'Clients']);
   });
 
+  it.each([
+    ['the pause after a failed read', () => new MetadataUnsupportedError()],
+    ['a server that says no', () => new MetadataRefusedError('forbidden', 'no')],
+  ])('a tag isn\'t given up after %s: it never arrived', async (_name, refusal) => {
+    anna.client.patchBulwarkMetadata.mockRejectedValueOnce(refusal());
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(readOwnTags()[ANNA][0].pending).toEqual([expect.not.objectContaining({ tried: expect.anything() })]);
+    anna.write([{ path: ['deleted', 'clients'], value: inSeconds(3600) }]);
+    await connectAgain();
+    expect(serverNames(anna)).toEqual(['A', 'Clients']);
+    // Its number is above the note it went over.
+    expect(anna.namespace!.tags.clients.made).toBeGreaterThan(inSeconds(3590));
+  });
+
   it('a request that was refused doesn\'t count as one that may have arrived', async () => {
     anna.namespace = { tags: { a: put('a', 'A', 'red') } };
     reload();
@@ -1027,6 +1094,18 @@ describe('the same address', () => {
     await start();
     expect(names()).toEqual(DEFAULT_KEYWORDS.map((tag) => tag.label));
     expect(anna.namespace).toBeNull();
+  });
+
+  it('is another account when a tag was made before the first one ever connected', async () => {
+    const auth = useAuthStore.getState();
+    useAuthStore.setState({ client: null, getClientForAccount: (() => undefined) as never });
+    addOwnTag({ id: 'secret', label: 'Secret', color: 'red' });
+    const elsewhere = () => useAccountStore.setState((state) => ({ accounts: state.accounts.map((account) => (account.id === ANNA ? { ...account, serverUrl: 'https://mail.example.org/b' } : account)) }));
+    elsewhere();
+    useAuthStore.setState({ client: auth.client, getClientForAccount: auth.getClientForAccount });
+    await start();
+    expect(names()).not.toContain('Secret');
+    expect(JSON.stringify(anna.writes)).not.toContain('Secret');
   });
 
   it('keeps its account in a tab when another tab writes for another one', async () => {

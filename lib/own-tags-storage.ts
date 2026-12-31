@@ -11,7 +11,7 @@
  */
 
 import { isRecord } from '@/lib/is-record';
-import { rebaseChanges, settleChanges, unmarkTried, type SharedTagChange, type StoredSharedTags } from '@/lib/shared-tags';
+import { joinChanges, rebaseChanges, settleChanges, unmarkTried, type SharedTagChange, type StoredSharedTags } from '@/lib/shared-tags';
 import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
 export const OWN_TAGS_KEY = 'account-tags';
@@ -117,11 +117,7 @@ export function mergeOwnTags(a: OwnTagsRecord, b: OwnTagsRecord): OwnTagsRecord 
   const [older, newer] = isLater ? [a, b] : [b, a];
   const done = new Set([...a.done, ...b.done]);
   // A request one of them knows of may have arrived, unless the other knows better.
-  const byKey = new Map<string, SharedTagChange>();
-  for (const change of unmarkTried([...older.pending, ...newer.pending], done)) {
-    if (change.tried || !byKey.get(change.key!)?.tried) byKey.set(change.key!, change);
-  }
-  let pending = [...byKey.values()].filter((change) => !done.has(change.key!)).sort((x, y) => (x.key! < y.key! ? -1 : 1));
+  let pending = unmarkTried(joinChanges(newer.pending, older.pending), done).filter((change) => !done.has(change.key!));
   const { stored } = newer;
   let gone: SharedTagChange[] = [];
   if (stored && !newer.unsaved) {

@@ -180,10 +180,8 @@ export interface SharedTagChange {
    * behind. The part before the dot is the same for what was done in one go.
    */
   key?: string;
-  /** Names the request it went out with, as long as nobody knows whether that arrived. */
-  tried?: string;
-  /** The higher note of a deleted tag that request went over. */
-  over?: number;
+  /** Names the requests it went out with, as long as nobody knows whether they arrived. */
+  tried?: string[];
 }
 
 /** Whether a change makes a tag, and doesn't only edit or delete one. */
@@ -241,8 +239,8 @@ export function applySharedTagChanges(stored: StoredSharedTags, changes: SharedT
  * that very tag, and making a tag never writes over one that is there. A
  * change that never went out can't have arrived, so a tag made without a
  * connection is made, also when another one of that name was deleted
- * meanwhile. One that may have arrived has been deleted since when a note is
- * there it didn't go over: a delete always notes more than the `made` it saw.
+ * meanwhile. One that may have arrived has been deleted since when the note is
+ * above its number: a delete always notes more than the `made` it saw.
  */
 function stillHolds(stored: StoredSharedTags, change: SharedTagChange): boolean {
   if (change.edit) return true;
@@ -251,15 +249,43 @@ function stillHolds(stored: StoredSharedTags, change: SharedTagChange): boolean 
   if (change.value === null) return entry ? entry.made === change.of : note === undefined;
   if (entry) return false;
   if (note === undefined) return true;
-  return change.at !== undefined && (!change.tried || note <= change.at || note === change.over);
+  return change.at !== undefined && (!change.tried || note <= change.at);
 }
 
-/** Which waiting changes of a login's own tags still hold, one after the other, against what the server has now. */
+/**
+ * Raises the numbers of waiting changes, one after the other, so that those of
+ * one id go on going up: a delete further back also names the new number of
+ * the tag it is for. A tag that may have arrived keeps the number it had there.
+ */
+function renumberer(): (change: SharedTagChange, least?: number) => SharedTagChange {
+  const renamed = new Map<string, number>();
+  const last = new Map<string, number>();
+  return (change, least = 0) => {
+    if (change.at === undefined || change.edit) return change;
+    const id = change.id.toLowerCase();
+    const of = renamed.get(`${id} ${String(change.of)}`);
+    const behind = change.tried && makesTag(change) ? 0 : (last.get(id) ?? -1) + 1;
+    const at = Math.max(change.at, least, behind);
+    if (at === change.at && of === undefined) return change;
+    if (makesTag(change)) renamed.set(`${id} ${change.at}`, at);
+    last.set(id, at);
+    return { ...change, at, ...(of === undefined ? {} : { of }) };
+  };
+}
+
+/**
+ * Which waiting changes of a login's own tags still hold, one after the other,
+ * against what the server has now. A tag that goes over a note nobody here had
+ * seen gets a number above it, unless it may have arrived with the one it has.
+ */
 export function settleChanges(stored: StoredSharedTags, changes: SharedTagChange[]): { left: SharedTagChange[]; gone: SharedTagChange[] } {
   const left: SharedTagChange[] = [];
   const gone: SharedTagChange[] = [];
+  const renumber = renumberer();
   let state = stored;
-  for (const change of changes) {
+  for (const waiting of changes) {
+    const note = makesTag(waiting) && !waiting.tried ? noteOf(state, waiting.id) : undefined;
+    const change = renumber(waiting, note === undefined ? 0 : note + 1);
     if (!stillHolds(state, change)) {
       gone.push(change);
       continue;
@@ -270,25 +296,46 @@ export function settleChanges(stored: StoredSharedTags, changes: SharedTagChange
   return { left, gone };
 }
 
-/** The changes as they go out with the request `tried`: from here on they may have arrived. */
-export function markTried(stored: StoredSharedTags, changes: SharedTagChange[], tried: string): SharedTagChange[] {
-  let state = stored;
-  return changes.map((change) => {
-    const note = noteOf(state, change.id);
-    state = applySharedTagChanges(state, [change]);
-    if (change.tried) return change;
-    return { ...change, tried, ...(makesTag(change) && note !== undefined && note > (change.at ?? 0) ? { over: note } : {}) };
-  });
-}
+/** So many requests without an answer say enough: with each try more a list would only grow. */
+const MAX_TRIED = 3;
 
-/** The changes whose request, one of `refused`, is known not to have arrived, as if it never went out. */
-export const unmarkTried = (changes: SharedTagChange[], refused: { has: (tried: string) => boolean }): SharedTagChange[] =>
+/** The changes as they go out with the request `name`: from here on they may have arrived. */
+export const markTried = (changes: SharedTagChange[], name: string): SharedTagChange[] =>
+  changes.map((change) => ((change.tried?.length ?? 0) < MAX_TRIED ? { ...change, tried: [...(change.tried ?? []), name] } : change));
+
+/** The changes without the requests that are known not to have arrived. */
+export const unmarkTried = (changes: SharedTagChange[], refused: { has: (name: string) => boolean }): SharedTagChange[] =>
   changes.map((change) => {
-    if (!change.tried || !refused.has(change.tried)) return change;
-    const { tried: _tried, over: _over, ...rest } = change;
-    void _tried; void _over;
-    return rest;
+    if (!change.tried?.some((name) => refused.has(name))) return change;
+    const { tried, ...rest } = change;
+    const others = tried.filter((name) => !refused.has(name));
+    return others.length > 0 ? { ...rest, tried: others } : rest;
   });
+
+const numberIn = (value: unknown): number => (typeof value === 'number' ? value : 0);
+
+/**
+ * The waiting changes of two tabs as one queue, by key. Of a change that both
+ * have, all its requests count, and the higher numbers: one tab may have
+ * raised them already.
+ */
+export function joinChanges(a: SharedTagChange[], b: SharedTagChange[]): SharedTagChange[] {
+  const theirs = new Map(b.map((change) => [change.key!, change]));
+  const mine = new Set(a.map((change) => change.key!));
+  const renumber = renumberer();
+  return [...a, ...b.filter((change) => !mine.has(change.key!))]
+    .sort((x, y) => (x.key! < y.key! ? -1 : 1))
+    .map((change) => {
+      const other = theirs.get(change.key!);
+      if (!other || other === change) return renumber(change);
+      const tried = [...new Set([...(change.tried ?? []), ...(other.tried ?? [])])];
+      const of = numberIn(other.of) > numberIn(change.of) ? other.of : change.of;
+      const both = { ...change, ...(of === undefined ? {} : { of }), ...(tried.length > 0 ? { tried } : {}) };
+      if (change.at === undefined || other.at === undefined) return renumber(both);
+      // From the lower number to the higher one: what waits behind it can name either.
+      return renumber({ ...both, at: Math.min(change.at, other.at) }, Math.max(change.at, other.at));
+    });
+}
 
 /**
  * Changes made to the list `from`, for a list `to` that lacks some of its

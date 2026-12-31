@@ -30,3 +30,14 @@ export function knownTagIds(loginId?: string | null): string[] {
   const login = loginId ?? activeLogin();
   return collectTagIds(ownTags(login), login, useSharedTagsStore.getState().entries);
 }
+
+/**
+ * The tags picked in the quick filter that count for one login: only its own.
+ * Undefined when none is left, which stands for every tag it has.
+ */
+export function pickedTagsOf(ids: string[] | undefined, loginId: string | null | undefined): string[] | undefined {
+  if (!ids) return undefined;
+  const known = new Set(knownTagIds(loginId).map((id) => id.toLowerCase()));
+  const left = ids.filter((id) => known.has(id.toLowerCase()));
+  return left.length === 0 ? undefined : left.length === ids.length ? ids : left;
+}
