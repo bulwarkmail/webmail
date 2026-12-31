@@ -7,6 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let pathname = '/tasks';
 
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, params?: Record<string, unknown>) =>
+    key === 'name_overdue' && params ? `${params.name}, ${params.count} overdue` : key,
+  useLocale: () => 'en',
+}));
 vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/keyboard-shortcuts-modal', () => ({ KeyboardShortcutsModal: () => null }));
@@ -36,7 +41,7 @@ beforeEach(() => {
   useAuthStore.setState({
     client: { supportsCalendars: () => true, supportsFiles: () => false, supportsContacts: () => false } as never,
   });
-  useSettingsStore.setState({ enableCalendarTasks: true, showTasksApp: true });
+  useSettingsStore.setState({ enableCalendarTasks: true, showTasksApp: true, unreadCountStyle: 'count' });
   usePolicyStore.setState({ isFeatureEnabled: () => true } as never);
   useTaskStore.setState({ tasks: [], fetchTasks: vi.fn().mockResolvedValue(undefined) } as never);
 });
@@ -119,7 +124,8 @@ describe('the overdue badge (#2754)', () => {
     expect(badge()?.textContent).toBe('99+');
   });
 
-  it('is a dot when the rail is collapsed, still naming the count', () => {
+  it('is a dot when unreadCountStyle is dot, still naming the count', () => {
+    useSettingsStore.setState({ unreadCountStyle: 'dot' });
     useTaskStore.setState({ tasks: [overdueTask('a', '2026-10-01')] } as never);
     render(<NavigationRail orientation="vertical" collapsed />);
     expect(badge()).toBeNull();
