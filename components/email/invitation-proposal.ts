@@ -3,6 +3,7 @@ import type { CalendarEvent } from '@/lib/jmap/types';
 import { formatEventSummary, type EventSummary } from '@/lib/calendar-invitation-schedule';
 import { sameRecurrenceId, type CancellationRemoval } from '@/lib/calendar-cancellation';
 import { descriptionAsText, plainDescriptionFields } from '@/lib/calendar-description';
+import { joinLineFields, joinLineLink } from '@/lib/calendar-join-line';
 import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
 
 // What an invitation would change in the calendar: the events a
@@ -115,6 +116,10 @@ export function buildProposalPatch(
   const proposedLink = meetingLink(proposedEvent);
   if (proposedLink && proposedLink !== meetingLink(currentEvent)) {
     patch.virtualLocations = proposedEvent.virtualLocations;
+    // The line for the link in the organizer's description goes with it.
+    if (!replaces) {
+      Object.assign(patch, joinLineFields({ ...currentEvent, ...patch }, { known: [joinLineLink(currentEvent)], hasGuests: true }));
+    }
   }
 
   if (replaces) {

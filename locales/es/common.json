@@ -2551,6 +2551,10 @@
         "label": "Mostrar toda la conversación",
         "description": "Abre un mensaje junto con los demás mensajes de su conversación. Si está desactivado, solo se muestra el mensaje que abres."
       },
+      "desktop_clicks": {
+        "label": "Seleccionar mensajes como en un programa de correo de escritorio",
+        "description": "Ctrl, ⌘ o Mayús + clic incluye el mensaje abierto. Un clic normal quita la selección."
+      },
       "external_content": {
         "label": "Contenido Externo",
         "description": "Cómo manejar imágenes y contenido externo",

@@ -2544,6 +2544,10 @@
         "label": "显示整个会话",
         "description": "打开邮件时一并显示同一会话中的其他邮件。关闭后，只显示你打开的邮件。"
       },
+      "desktop_clicks": {
+        "label": "像桌面邮件程序那样选择邮件",
+        "description": "按住 Ctrl、⌘ 或 Shift 点击时，会一并选中已打开的邮件。普通点击会取消选择。"
+      },
       "external_content": {
         "label": "外部内容",
         "description": "如何处理图像和外部内容",

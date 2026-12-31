@@ -2545,6 +2545,10 @@
         "label": "Vis hele samtalen",
         "description": "Åbner en besked sammen med de andre beskeder i samtalen. Når det er slået fra, vises kun den besked, du åbner."
       },
+      "desktop_clicks": {
+        "label": "Vælg beskeder som i et mailprogram på computeren",
+        "description": "Ctrl-, ⌘- eller Shift-klik tager den åbne besked med. Et almindeligt klik rydder markeringen."
+      },
       "external_content": {
         "label": "Eksternt indhold",
         "description": "Hvordan billeder og eksternt indhold håndteres",

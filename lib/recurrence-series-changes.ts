@@ -50,6 +50,11 @@ export interface EventEditorState {
   endTimeZoneChanged?: boolean;
   /** The calendar owner the user organizes for as a delegate (#1761). */
   organizer?: OrganizerOnBehalf;
+  /**
+   * The word before the meeting link in the description (lib/calendar-join-line.ts),
+   * when this save writes that line: the guests hear of it anyway.
+   */
+  joinWord?: string;
 }
 
 /**
@@ -445,6 +450,21 @@ export function isOwnChange(occurrence: CalendarEvent, updates: Partial<Calendar
     && Object.keys(next).length === Object.keys(people).length
     && Object.entries(next).every(([id, p]) => stableJson(p) === stableJson(people[id]))
     && Object.keys(changedEditorFields(occurrence, updates, {})).every((key) => OWN_FIELDS.has(key));
+}
+
+/** The fields Stalwart mails the guests about, in every version. */
+const TOLD_FIELDS = new Set(['title', 'description', 'locations', 'virtualLocations', 'status']);
+
+/**
+ * Whether the guests get a mail about `updates`, what the editor wrote for
+ * `event`, or get their first one. Not for what only some versions mail about
+ * (privacy, attachments: 1.4).
+ */
+export function tellsGuests(event: CalendarEvent | null | undefined, updates: Partial<CalendarEvent>, editor: EventEditorState): boolean {
+  return !event
+    || changesWhen(event, editor.when) || !!editor.timeZoneChanged || !!editor.ruleChanged
+    || attendeeChanges(editor.initialAttendees, editor.attendees).changed
+    || Object.keys(changedEditorFields(event, updates, {})).some((key) => TOLD_FIELDS.has(key));
 }
 
 /**

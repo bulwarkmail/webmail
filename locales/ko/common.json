@@ -2543,6 +2543,10 @@
         "label": "대화 전체 표시",
         "description": "메시지를 같은 대화의 다른 메시지와 함께 엽니다. 끄면 연 메시지만 표시합니다."
       },
+      "desktop_clicks": {
+        "label": "데스크톱 메일 프로그램처럼 메시지 선택",
+        "description": "Ctrl, ⌘ 또는 Shift+클릭하면 열려 있는 메시지도 함께 선택돼요. 그냥 클릭하면 선택이 해제돼요."
+      },
       "external_content": {
         "label": "외부 콘텐츠",
         "description": "이미지나 외부 콘텐츠를 어떻게 처리할지 설정해요",

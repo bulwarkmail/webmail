@@ -2548,6 +2548,10 @@
         "label": "Mostrar a conversa inteira",
         "description": "Abre uma mensagem junto com as outras mensagens da conversa. Quando desativado, só a mensagem que você abre é mostrada."
       },
+      "desktop_clicks": {
+        "label": "Selecionar mensagens como em um programa de e-mail de computador",
+        "description": "Ctrl, ⌘ ou Shift + clique inclui a mensagem aberta. Um clique simples limpa a seleção."
+      },
       "external_content": {
         "label": "Conteúdo externo",
         "description": "Como lidar com imagens e conteúdo externo",

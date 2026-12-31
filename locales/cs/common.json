@@ -2545,6 +2545,10 @@
         "label": "Zobrazovat celou konverzaci",
         "description": "Otevře zprávu spolu s ostatními zprávami její konverzace. Když je vypnuto, zobrazí se jen zpráva, kterou otevřete."
       },
+      "desktop_clicks": {
+        "label": "Vybírat zprávy jako v poštovním programu pro počítač",
+        "description": "Kliknutí s Ctrl, ⌘ nebo Shift zahrne i otevřenou zprávu. Obyčejné kliknutí výběr zruší."
+      },
       "external_content": {
         "label": "Externí obsah",
         "description": "Jak zacházet s obrázky a externím obsahem",

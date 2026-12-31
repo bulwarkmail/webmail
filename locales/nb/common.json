@@ -2545,6 +2545,10 @@
         "label": "Vis hele samtalen",
         "description": "Åpner en melding sammen med de andre meldingene i samtalen. Når dette er av, vises bare meldingen du åpner."
       },
+      "desktop_clicks": {
+        "label": "Velg meldinger som i et e-postprogram på datamaskinen",
+        "description": "Ctrl-, ⌘- eller Shift-klikk tar med den åpne meldingen. Et vanlig klikk fjerner utvalget."
+      },
       "external_content": {
         "label": "Eksternt innhold",
         "description": "Hvordan håndtere bilder og eksternt innhold",

@@ -73,6 +73,11 @@ export const ACCESS_TOKEN_MIN_REMAINING_SECONDS = 60;
  */
 const MAX_CACHED_ACCESS_TOKEN_BYTES = 3300;
 
+/** When the cached access token expires (seconds); 0 without one. */
+export function cachedAccessTokenExpiry(value: string | undefined): number {
+  return Number(/^(\d+)\./.exec(value ?? '')?.[1] ?? 0);
+}
+
 /** Serialise an access token plus its absolute expiry for cookie storage. */
 export function encodeCachedAccessToken(token: string, expiresInSeconds: number): string | null {
   const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;

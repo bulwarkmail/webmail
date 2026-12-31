@@ -2545,6 +2545,10 @@
         "label": "Hele gesprek tonen",
         "description": "Opent een bericht samen met de andere berichten van het gesprek. Als dit uit staat, wordt alleen het bericht getoond dat je opent."
       },
+      "desktop_clicks": {
+        "label": "Berichten selecteren zoals in een mailprogramma op de computer",
+        "description": "Ctrl-, ⌘- of Shift-klik neemt het geopende bericht mee. Een gewone klik wist de selectie."
+      },
       "external_content": {
         "label": "Externe inhoud",
         "description": "Hoe afbeeldingen en externe inhoud moeten worden verwerkt",

@@ -2544,6 +2544,10 @@
         "label": "A teljes beszélgetés megjelenítése",
         "description": "Az üzenetet a beszélgetés többi üzenetével együtt nyitja meg. Kikapcsolva csak a megnyitott üzenet látható."
       },
+      "desktop_clicks": {
+        "label": "Üzenetek kijelölése, mint egy asztali levelezőprogramban",
+        "description": "A Ctrl, ⌘ vagy Shift + kattintás a megnyitott üzenetet is kijelöli. Egy sima kattintás törli a kijelölést."
+      },
       "external_content": {
         "label": "Külső tartalom",
         "description": "Képek és külső tartalmak kezelése",

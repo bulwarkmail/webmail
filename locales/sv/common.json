@@ -2553,6 +2553,10 @@
         "label": "Visa hela konversationen",
         "description": "Öppnar ett meddelande tillsammans med de andra meddelandena i konversationen. När det är av visas bara meddelandet du öppnar."
       },
+      "desktop_clicks": {
+        "label": "Markera meddelanden som i ett e-postprogram på datorn",
+        "description": "Ctrl-, ⌘- eller Shift-klick tar med det öppna meddelandet. Ett vanligt klick avmarkerar allt."
+      },
       "external_content": {
         "label": "Externt innehåll",
         "description": "Hur bilder och externt innehåll ska hanteras",

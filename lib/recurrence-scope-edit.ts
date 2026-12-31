@@ -9,6 +9,7 @@ import { parseISO } from 'date-fns';
 import type { RecurrenceEditScope } from '@/components/calendar/recurrence-scope-dialog';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
+import { joinLineFields, joinLineLink, seriesJoinLineFields } from '@/lib/calendar-join-line';
 import { hasAnsweredAttendees, hasGuestsWithoutOrganizer, userOrganizes } from '@/lib/calendar-participants';
 import {
   buildFallbackExcludePatch,
@@ -128,6 +129,12 @@ class SeriesSplitNeedsServerError extends Error {
     super('Splitting a series needs the server');
     this.name = 'SeriesSplitNeedsServerError';
   }
+}
+
+/** The line for the meeting link in a series and its dates (lib/calendar-join-line.ts), when this save writes it. */
+function seriesJoinLines(edit: OccurrenceEdit, before: Partial<CalendarEvent>, after: Partial<CalendarEvent>): Partial<CalendarEvent> {
+  const word = edit.editor?.joinWord;
+  return word ? seriesJoinLineFields(before, after, { word, openedLink: joinLineLink(edit.event) }) : {};
 }
 
 /** The store actions resolve to false when a plugin stopped the write. */
@@ -265,7 +272,12 @@ async function giveSeriesKeywords(
 
 async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEditActions): Promise<OccurrenceOutcome> {
   const { client, updateEvent, findMasterEvent } = actions;
-  const { event, updates } = edit;
+  const { event, editor } = edit;
+  const updates = editor?.joinWord
+    ? { ...edit.updates, ...joinLineFields({ ...event, ...edit.updates }, {
+        known: [joinLineLink(event)], word: editor.joinWord, hasGuests: editor.attendees.length > 0,
+      }) }
+    : edit.updates;
   const sendScheduling = edit.sendScheduling && !isOwnChange(event, updates);
   // Privacy is the whole series': Stalwart 1.0 refuses one occurrence
   // whose privacy differs from its series'. The series takes it first,
@@ -339,6 +351,7 @@ async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: Occurrenc
     editor: edit.editor,
     overrides: removed,
   });
+  Object.assign(newEventData, seriesJoinLines(edit, { ...master, recurrenceOverrides: removed }, newEventData));
   try {
     // The calendar store answers most failures with null, and reports
     // them itself: the series was left ended, and the rest gone for
@@ -377,6 +390,7 @@ async function saveWholeSeries(edit: OccurrenceEdit, actions: OccurrenceEditActi
       userEmails: edit.userEmails,
       resolveName: edit.resolveName,
     });
+    Object.assign(seriesUpdates, seriesJoinLines(edit, master, { ...master, ...seriesUpdates }));
   } else {
     seriesUpdates = { ...updates };
     delete seriesUpdates.recurrenceId;

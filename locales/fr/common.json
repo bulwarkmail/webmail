@@ -2549,6 +2549,10 @@
         "label": "Afficher toute la conversation",
         "description": "Ouvre un message avec les autres messages de sa conversation. Lorsque cette option est désactivée, seul le message ouvert est affiché."
       },
+      "desktop_clicks": {
+        "label": "Sélectionner les messages comme dans un logiciel de messagerie",
+        "description": "Ctrl, ⌘ ou Maj + clic inclut le message ouvert. Un clic simple annule la sélection."
+      },
       "external_content": {
         "label": "Contenu externe",
         "description": "Comment gérer les images et le contenu externe",
