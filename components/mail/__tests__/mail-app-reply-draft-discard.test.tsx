@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
@@ -41,7 +42,8 @@ vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: (props: ComposerProps) => {
     server.composer = props;
-    React.useEffect(() => {
+    // With the drawing: a click right after it would close a composer that saves first.
+    React.useLayoutEffect(() => {
       const ref = props.requestCloseRef;
       if (!ref || !server.savesFirst) return;
       ref.current = () => {};
@@ -139,6 +141,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
+  // Its answer could come after the test's window is gone.
+  usePolicyStore.setState({ fetchPolicy: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
