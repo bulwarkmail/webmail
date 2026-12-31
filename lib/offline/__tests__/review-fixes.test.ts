@@ -42,7 +42,7 @@ import { consumeLost } from '../lost';
 import { getOutboxHooks } from '../outbox-hooks';
 import { installFakeLocks } from '@/lib/app-lock/__tests__/fake-locks';
 import { shellFiles } from '../shell';
-import { isOfflineNow, OFFLINE_ACCOUNTS_KEY, OFFLINE_EVICTED_KEY, setServerDown, useOfflineStore, writeEnabled } from '../state';
+import { isOfflineNow, OFFLINE_ACCOUNTS_KEY, OFFLINE_EVICTED_KEY, OFFLINE_HEALTH_KEY, setServerDown, useOfflineStore, writeEnabled } from '../state';
 
 // Whose the store is, isn't asked here (store-owner.test.ts).
 vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
@@ -284,6 +284,27 @@ describe('a message another tab put in the outbox', () => {
     answer();
     await before;
     expect(useOfflineStore.getState().outbox).toEqual([]);
+  });
+
+  it('shows nothing of a read that was under way when everything was deleted', async () => {
+    writeEnabled(['acc']);
+    await queueSend('acc', { subject: 'Private', to: [] }, { kind: 'email', args: [] });
+    const area = store.area.bind(store);
+    let answer = () => {};
+    const answered = new Promise<void>((done) => { answer = done; });
+    let reads = 0;
+    vi.spyOn(store, 'area').mockImplementation(async (account, call, params) => {
+      const result = await area(account, call, params);
+      if (call === 'outbox.read' && (reads += 1) === 1) await answered;
+      return result as never;
+    });
+    const before = refreshQueueState();
+    await vi.waitFor(() => expect(reads).toBe(1));
+    await wipeEverything();
+    answer();
+    await before;
+    expect(useOfflineStore.getState().outbox).toEqual([]);
+    expect(localStorage.getItem(OFFLINE_HEALTH_KEY) ?? '').not.toContain('acc');
   });
 });
 
@@ -593,8 +614,12 @@ describe('waiting mail after a normal start', () => {
       let sent = () => {};
       void navigator.locks.request('bulwark-offline-flush:acc', () => new Promise<void>((done) => { sent = done; }));
       stop = startOfflineMode();
+      await vi.advanceTimersByTimeAsync(5_000);
+      const { fetchPolicy } = usePolicyStore.getState();
+      vi.mocked(fetchPolicy).mockClear();
       await vi.advanceTimersByTimeAsync(3 * SENDING_STALE_MS);
       expect((await readQueue('acc')).outbox[0].status).toBe('sending');
+      expect(fetchPolicy).not.toHaveBeenCalled();
       sent();
       await vi.advanceTimersByTimeAsync(SENDING_STALE_MS + 1_000);
       expect((await readQueue('acc')).outbox[0].status).toBe('uncertain');

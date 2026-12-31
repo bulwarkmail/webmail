@@ -682,26 +682,26 @@ function refreshQueueAfterEvent(): void {
   });
 }
 
-let queueReads = 0;
-let latestQueueRead: Promise<void> = Promise.resolve();
+const EMPTY_QUEUE = { outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [] };
 
-/**
- * Reads the queue into the store, for the outbox view and the banner. Of two
- * at once only the one that began later writes, or a message that is gone
- * would come back. Both end when it has.
- */
-export function refreshQueueState(): Promise<void> {
-  const turn = ++queueReads;
-  latestQueueRead = readQueueState(() => turn === queueReads);
-  return latestQueueRead;
+let queueReads = 0;
+/** The latest read the store shows. One that began earlier writes nothing after it, or a message that is gone would come back. */
+let shownRead = 0;
+
+/** After an account went: a read still running says nothing about what is left. */
+function dropQueueReads(): void {
+  shownRead = ++queueReads;
 }
 
-async function readQueueState(isLatest: () => boolean): Promise<void> {
+/** Reads the queue into the store, for the outbox view and the banner. */
+export async function refreshQueueState(): Promise<void> {
   if (!offlineSupported()) return;
+  const read = ++queueReads;
   // Nothing is kept for an account that hasn't it on; and opening the
   // store would create it (on the sign-in page, after a sign-out).
   if (visibleAccounts().length === 0) {
-    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [] });
+    shownRead = read;
+    useOfflineStore.setState(EMPTY_QUEUE);
     stopStaleCheck();
     return;
   }
@@ -721,7 +721,8 @@ async function readQueueState(isLatest: () => boolean): Promise<void> {
     }));
     const accounts = visibleAccounts();
     const areas = await Promise.all(accounts.map(readAreaState));
-    if (!isLatest()) return await latestQueueRead;
+    if (read < shownRead) return;
+    shownRead = read;
     // What an account's store can't tell right now is still there.
     const shown = useOfflineStore.getState();
     const unread = shown.outbox.filter((row) => failed.includes(row.account));
@@ -1757,6 +1758,7 @@ export async function wipeAccount(account: string, options: { justSignedOut?: bo
   if (readEnabled().includes(account)) {
     changeEnabled((enabled) => enabled.filter((id) => id !== account));
   }
+  dropQueueReads();
   forgetAccountState(account);
   // Still signed in (switched off in settings), the record goes on saying whose a store kept later is.
   if (!options.stays && !useAccountStore.getState().accounts.some((entry) => entry.id === account && !entry.awaitingSignIn)) forgetStoreOwners((id) => id === account);
@@ -1781,6 +1783,8 @@ export async function wipeEverything(): Promise<void> {
   for (const timer of syncTimers.values()) clearTimeout(timer);
   syncTimers.clear();
   writeEnabled([]);
+  dropQueueReads();
+  stopStaleCheck();
   // Turned off by hand and still signed in: that stays their word.
   forgetAllAccountState(signedInAccountIds());
   getStore().stop();
@@ -1795,7 +1799,7 @@ export async function wipeEverything(): Promise<void> {
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ ...EMPTY_QUEUE, syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
@@ -2126,7 +2130,10 @@ function checkStaleSendsLater(): void {
   if (staleCheck) return;
   staleCheck = setTimeout(() => {
     staleCheck = null;
-    void refreshQueueState().then(() => scheduleFlushAll(0));
+    void refreshQueueState().then(() => {
+      // One still going, however long its upload takes, has its tab.
+      if (useOfflineStore.getState().outbox.some((row) => row.status === 'uncertain')) scheduleFlushAll(0);
+    });
   }, SENDING_STALE_MS + 1_000);
 }
 
@@ -2166,13 +2173,15 @@ onFullSignOut(({ keepLocalStore }) => {
     getStore().stop();
     writeEnabled([]);
   }
+  dropQueueReads();
+  stopStaleCheck();
   confirmed.clear();
   named.clear();
   useOfflineStore.setState((s) => ({
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], usage: {},
+    ...EMPTY_QUEUE, usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));
