@@ -68,6 +68,8 @@ If **Not spam** in a shared mailbox seemed to do nothing, use it again. One of y
 
 If you reported a whole conversation as spam in the unified inbox, look into the Junk folders of your other accounts too: a message there may have gone along, and Undo didn't bring it back.
 
+On computers that several people use, clear the browser's cookies for Bulwark's address once after the update. If **Sign out of all accounts** failed there earlier, sign-ins can still be in the browser, and signing out again doesn't remove all of them.
+
 The [notes of 1.26.3](https://github.com/bulwarkmail/webmail/releases/tag/1.26.3) say what else to look for. If you come from 1.25.2 or older, read those of [1.22.9](https://github.com/bulwarkmail/webmail/releases/tag/1.22.9) as well.
 
 ### Mail
@@ -110,6 +112,7 @@ The [notes of 1.26.3](https://github.com/bulwarkmail/webmail/releases/tag/1.26.3
 - **Accounts**: Mail and changes that were never sent are only opened, sent or deleted for the account that made them. What an earlier account with the same name left on the device stays closed and encrypted. A notice says so, and **Settings > Offline** can delete it
 - **Accounts**: An account that waits for a new sign-in is only taken over when the server confirms that it is the same one
 - **Drafts**: When a plugin that has to work on a draft can't finish, the draft stays in the composer and a message says so
+- **Sign-in**: **Sign out of all accounts** also signs you out behind nginx with its default settings, and signing out works when Bulwark is embedded in another site (`COOKIE_SAME_SITE=none`). Until now the sign-in could stay in the browser
 - **Sign-in**: Over IPv6, sign-in tries are also counted for the whole network a client comes from, not only for its own part of it
 - **Sign-in**: Several people behind one address can sign in at the same moment. Only wrong passwords count towards the limit (#2518, thanks @rev2ret)
 - **Mail**: On servers that encrypt new mail on upload, the copy in Sent is stored encrypted too (#2061, thanks @betschki)
@@ -124,7 +127,6 @@ The [notes of 1.26.3](https://github.com/bulwarkmail/webmail/releases/tag/1.26.3
 - **Sign-in**: With the sign-in page open in two tabs, the second one no longer calls the right password wrong after you signed in on the first (#2570)
 - **Sign-in**: When the mail server takes too long to answer, the message says that it can't be reached, not that an unexpected error occurred (#2637)
 - **Sign-in**: With two mail servers on one host, under different ports or paths, every tab stays with the server it signed in at (#2565)
-- **Sign-in**: Cookies are cleared with the options they were set with
 - **Mail**: In the Focused list, Back with a reply open closes the reply. The screen used to freeze until a reload (#2621, thanks @rev2ret and @chutescarabee7)
 - **Mail**: Reply all keeps the address of a group you belong to (#2514, thanks @rev2ret), and a reply goes out from the team mailbox also when you are in To and the team is in Cc (#2574, thanks @GainaOctavian)
 - **Mail**: **Send now** on an opened scheduled message says that the message was sent, and no longer offers Cancel (#2643)
