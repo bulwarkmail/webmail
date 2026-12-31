@@ -1,15 +1,16 @@
 import { useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { retryAfterMinutes, uploadRateLimit } from "@/lib/jmap/core/upload-errors";
+import { isServerBusy, retryAfterMinutes, uploadRateLimit } from "@/lib/jmap/core/upload-errors";
 
 /**
- * The line that explains an upload the server refused with HTTP 429 (too
- * many uploads), with the wait the server asked for when it said; undefined
- * for any other error.
+ * The line that explains an upload the server refused for a time: too many
+ * uploads (HTTP 429), with the wait the server asked for when it said, or too
+ * many at once. Undefined for any other error.
  */
 export function useUploadRateLimitText(): (error: unknown) => string | undefined {
   const t = useTranslations("upload_rate_limit");
   return useCallback((error: unknown) => {
+    if (isServerBusy(error)) return t("server_busy");
     const limit = uploadRateLimit(error);
     if (!limit) return undefined;
     return limit.retryAfterMs !== undefined

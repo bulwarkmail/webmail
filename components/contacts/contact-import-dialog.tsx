@@ -8,20 +8,24 @@ import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
 import { parseVCard } from "@/lib/vcard/parse";
 import { detectDuplicates } from "@/lib/vcard/duplicates";
+import { bareUid, ownerKey, remapImportedGroupMembers } from "@/lib/contacts/merge";
 import {
   CSV_TARGET_GROUPS, csvToContacts, isCsvFile, matchColumns, readCsv,
   type CsvColumn, type CsvTable, type CsvTarget,
 } from "@/lib/contacts/csv-import";
 import { decodeText } from "@/lib/decode-text";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
-import { getContactDisplayName, getContactPrimaryEmail, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
+import { getContactDisplayName, getContactPrimaryEmail, TRUSTED_SENDERS_BOOK_NAME, type ContactsBeforeImport, type NotImported } from "@/stores/contact-store";
+import { toast } from "@/stores/toast-store";
 import { isOfflineNow } from "@/lib/offline/state";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { AccountGroupedOptions } from "@/components/calendar/calendar-select";
 
 interface ContactImportDialogProps {
   existingContacts: ContactCard[];
-  onImport: (contacts: ContactCard[], addressBookId?: string) => Promise<number>;
+  /** The contacts to look for duplicates in, when `existingContacts` may not be complete. */
+  loadExisting?: () => Promise<ContactsBeforeImport>;
+  onImport: (contacts: ContactCard[], addressBookId?: string, onNotImported?: (left: NotImported) => void) => Promise<number>;
   onClose: () => void;
   /** A file opened from the OS: read at once, as if picked here. */
   initialFile?: File | null;
@@ -47,8 +51,16 @@ function targetKey(target: CsvTarget): string {
   return `t_${target.replace(/\./g, "_")}`;
 }
 
+// Group members can only refer to cards in the same login and account.
+function importDuplicates(existing: ContactCard[], incoming: ContactCard[], book?: AddressBook) {
+  if (!book || !incoming.some((card) => card.kind === "group")) return detectDuplicates(existing, incoming);
+  const owner = ownerKey(book);
+  return detectDuplicates(existing.filter((card) => ownerKey(card) === owner), incoming);
+}
+
 export function ContactImportDialog({
   existingContacts,
+  loadExisting,
   onImport,
   onClose,
   initialFile,
@@ -60,19 +72,25 @@ export function ContactImportDialog({
   // The app's own Trusted Senders book isn't one the sidebar shows, so it isn't offered here (pim-p3-15).
   const addressBooks = allBooks.filter((book) => book.isShared || book.name !== TRUSTED_SENDERS_BOOK_NAME);
   const tPc = useTranslations("ux_p3_pim_pc");
-  const existingIds = new Set(existingContacts.map((c) => c.id));
   // Skip the rows already in Contacts, or put what they have into the cards they matched.
   const [dupeMode, setDupeMode] = useState<"skip" | "update">("skip");
   const t = useTranslations("contacts");
   const shownName = useCollectionNames();
   const tCsv = useTranslations("ux_pim_cimport");
   const tLaunch = useTranslations("pwaLaunch");
+  const tCommon = useTranslations("common");
   const fileRef = useRef<HTMLInputElement>(null);
+  /** What the duplicates were looked for in, and the newest look. */
+  const [looked, setLooked] = useState<ContactsBeforeImport | null>(null);
+  const existingIds = new Set((looked?.contacts ?? existingContacts).map((c) => c.id));
+  const lookSeq = useRef(0);
+  /** A card of a try before this one had no answer. It may be there, also in another account than the one chosen now. */
+  const lost = useRef(false);
   const [parsed, setParsed] = useState<ContactCard[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [duplicates, setDuplicates] = useState<Map<number, string>>(new Map());
   const [isImporting, setIsImporting] = useState(false);
-  const [result, setResult] = useState<number | null>(null);
+  const [result, setResult] = useState<{ count: number; left: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A CSV file waits for its columns to be matched before the preview.
   const [csv, setCsv] = useState<{ table: CsvTable; fileName: string } | null>(null);
@@ -83,9 +101,13 @@ export function ContactImportDialog({
     return (addressBooks.find((b) => b.isDefault) ?? addressBooks[0])?.id ?? "";
   };
   const [bookId, setBookId] = useState(pickBook);
+  const book = addressBooks.find((b) => b.id === bookId);
 
-  const showCards = useCallback((contacts: ContactCard[]) => {
-    const dupes = detectDuplicates(existingContacts, contacts);
+  const showCards = useCallback(async (contacts: ContactCard[]) => {
+    lookSeq.current += 1;
+    const found = loadExisting ? await loadExisting() : null;
+    const dupes = importDuplicates(found?.contacts ?? existingContacts, contacts, book);
+    setLooked(found);
     setParsed(contacts);
     setDuplicates(dupes);
     setDupeMode("skip");
@@ -94,7 +116,7 @@ export function ContactImportDialog({
       if (!dupes.has(idx)) initialSelected.add(idx);
     });
     setSelected(initialSelected);
-  }, [existingContacts]);
+  }, [existingContacts, loadExisting, book]);
 
   const readFile = useCallback(async (file: File) => {
     setError(null);
@@ -131,7 +153,7 @@ export function ContactImportDialog({
         return;
       }
 
-      showCards(contacts);
+      await showCards(contacts);
     } catch (error) {
       console.error('Failed to parse vCard:', error);
       setError(t("import.parse_error"));
@@ -176,7 +198,7 @@ export function ContactImportDialog({
 
   const anyColumnMatched = columns.some((c) => c.target !== "skip" && c.target !== "type");
 
-  const continueFromColumns = () => {
+  const continueFromColumns = async () => {
     if (!csv) return;
     const contacts = csvToContacts(csv.table, columns);
     if (contacts.length === 0) {
@@ -184,8 +206,8 @@ export function ContactImportDialog({
       return;
     }
     setError(null);
+    await showCards(contacts);
     setMatching(false);
-    showCards(contacts);
   };
 
   const backToColumns = () => {
@@ -220,26 +242,107 @@ export function ContactImportDialog({
     });
   };
 
+  /** A new look counts only together with the duplicates found in it. */
+  const takeLook = (found: ContactsBeforeImport | null, target = book, previous = duplicates) => {
+    const pool = found?.contacts ?? existingContacts;
+    const poolIds = new Set(pool.map((c) => c.id));
+    const dupes = importDuplicates(pool, parsed, target);
+    setLooked(found);
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const idx of previous.keys()) if (!dupes.has(idx)) next.add(idx);
+      for (const [idx, match] of dupes) {
+        if (!previous.has(idx) && !(dupeMode === "update" && onUpdateExisting && poolIds.has(match))) next.delete(idx);
+      }
+      return next;
+    });
+    setDuplicates(dupes);
+    return dupes;
+  };
+
+  /** Another book: its account may be one that didn't answer when the duplicates were looked for. */
+  const chooseBook = async (id: string) => {
+    setBookId(id);
+    setError(null);
+    const seq = ++lookSeq.current;
+    const target = addressBooks.find((b) => b.id === id);
+    const current = parsed.some((card) => card.kind === "group") ? takeLook(looked, target) : duplicates;
+    if (!loadExisting || !looked || looked.answered(id)) return;
+    const found = await loadExisting();
+    if (seq === lookSeq.current) takeLook(found, target, current);
+  };
+
   const handleImport = async () => {
     const chosen = parsed.map((card, idx) => ({ card, idx })).filter(({ idx }) => selected.has(idx));
     if (chosen.length === 0) return;
-    const toImport = chosen.filter(({ idx }) => !updatesExisting(idx)).map(({ card }) => card);
-    const toUpdate = chosen.filter(({ idx }) => updatesExisting(idx)).map(({ card, idx }) => ({ existingId: duplicates.get(idx)!, card }));
-
     setIsImporting(true);
+    setError(null);
+    const target = addressBooks.length > 0 && bookId ? bookId : undefined;
+    let latestLook = looked;
+    const isOffline = () => (latestLook ? latestLook.isOffline(target) : isOfflineNow());
     try {
-      const target = addressBooks.length > 0 && bookId ? bookId : undefined;
-      const count = (toImport.length > 0 ? await onImport(toImport, target) : 0)
+      // Where the cards go it has to be known what is there already: an account that didn't
+      // answer, or a try before this one that broke off, may have some of them.
+      let found: Map<number, string> | null = null;
+      let existingPool = looked?.contacts ?? existingContacts;
+      if (loadExisting && looked && (lost.current || !looked.answered(target))) {
+        lookSeq.current += 1;
+        const again = await loadExisting();
+        latestLook = again;
+        found = takeLook(again);
+        existingPool = again.contacts;
+        if (!again.answered(target)) {
+          setError(isOffline() ? tLaunch("contacts_need_server") : t("import.not_loaded"));
+          return;
+        }
+        if (again.complete) lost.current = false;
+      }
+      const activeDupes = found ?? duplicates;
+      const activeExistingIds = found ? new Set(existingPool.map((c) => c.id)) : existingIds;
+      const willUpdate = (idx: number) => {
+        const match = activeDupes.get(idx);
+        return dupeMode === "update" && !!onUpdateExisting && match !== undefined && activeExistingIds.has(match);
+      };
+      const isThere = (idx: number) => !willUpdate(idx) && !!found?.has(idx) && !duplicates.has(idx);
+      const already = chosen.filter(({ idx }) => isThere(idx)).length;
+      const toImportEntries = chosen.filter(({ idx }) => !willUpdate(idx) && !isThere(idx));
+      const importingIndexes = new Set(toImportEntries.map(({ idx }) => idx));
+      const cardsById = new Map<string, ContactCard>();
+      for (const card of parsed) cardsById.set(card.id, card);
+      for (const card of existingPool) cardsById.set(card.id, card);
+      const memberMap = new Map<string, string>();
+      for (const [idx, matchedId] of activeDupes) {
+        if (importingIndexes.has(idx)) continue;
+        const incoming = parsed[idx];
+        const matched = cardsById.get(matchedId);
+        if (!incoming?.uid || !matched) continue;
+        memberMap.set(bareUid(incoming.uid), matched.uid || matched.originalId || matched.id);
+      }
+      const toImport = toImportEntries.map(({ card }) => remapImportedGroupMembers(card, memberMap));
+      const toUpdate = chosen
+        .filter(({ idx }) => willUpdate(idx))
+        .map(({ card, idx }) => ({ existingId: activeDupes.get(idx)!, card: remapImportedGroupMembers(card, memberMap) }));
+      let left: NotImported | undefined;
+      const count = already + (toImport.length > 0 ? await onImport(toImport, target, (l) => { left = l; }) : 0)
         + (toUpdate.length > 0 && onUpdateExisting ? await onUpdateExisting(toUpdate) : 0);
+      const missing = chosen.length - count;
+      const title = t("import.not_imported", { count: missing });
+      const what = left ? left.reason ?? tCommon("import_again") : undefined;
+      if (left && !left.reason) lost.current = true;
+      if (count === 0) {
+        setError(isOffline() ? tLaunch("contacts_need_server") : left?.reason ? `${title}: ${left.reason}` : title);
+        return;
+      }
       if (onImported) {
         onClose();
         onImported(count, target);
+        if (missing > 0) toast.error(title, what);
         return;
       }
-      setResult(count);
+      setResult({ count, left: missing > 0 ? [title, what].filter(Boolean).join(". ") : null });
     } catch (error) {
       console.error('Failed to import contacts:', error);
-      setError(isOfflineNow() ? tLaunch("contacts_need_server") : t("import.failed"));
+      setError(isOffline() ? tLaunch("contacts_need_server") : t("import.failed"));
     } finally {
       setIsImporting(false);
     }
@@ -265,7 +368,7 @@ export function ContactImportDialog({
       <Button variant="outline" onClick={onClose}>
         {t("form.cancel")}
       </Button>
-      <Button onClick={continueFromColumns} disabled={!anyColumnMatched}>
+      <Button onClick={() => void continueFromColumns()} disabled={!anyColumnMatched}>
         {tCsv("continue")}
       </Button>
     </>
@@ -304,7 +407,8 @@ export function ContactImportDialog({
             <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center mb-4">
               <Check className="w-6 h-6 text-green-600 dark:text-green-400" />
             </div>
-            <p className="text-sm font-medium">{t("import.success", { count: result })}</p>
+            <p className="text-sm font-medium">{t("import.success", { count: result.count })}</p>
+            {result.left && <p role="alert" className="text-sm text-destructive mt-2 max-w-sm text-center">{result.left}</p>}
             <Button variant="outline" size="sm" onClick={onClose} className="mt-4">
               {t("import.close")}
             </Button>
@@ -392,7 +496,7 @@ export function ContactImportDialog({
                 <span className="font-medium shrink-0">{tCsv("import_into")}</span>
                 <select
                   value={bookId}
-                  onChange={(e) => setBookId(e.target.value)}
+                  onChange={(e) => void chooseBook(e.target.value)}
                   className="flex-1 min-w-0 text-sm bg-transparent border border-input rounded-md px-2.5 py-1.5 text-foreground focus:outline-hidden hover:border-muted-foreground/50 transition-colors"
                 >
                   <AccountGroupedOptions
@@ -401,6 +505,10 @@ export function ContactImportDialog({
                   />
                 </select>
               </label>
+            )}
+
+            {looked && !looked.complete && (
+              <p className="text-sm text-muted-foreground" data-testid="import-not-all-read">{t("import.not_all_read")}</p>
             )}
 
             <div className="flex items-center justify-between">

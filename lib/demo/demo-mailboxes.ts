@@ -10,7 +10,7 @@ export class DemoMailboxes extends DemoDomain {
   async getMailboxes(accountId?: string, options?: { includeHidden?: boolean }): Promise<Mailbox[]> {
     if (accountId && accountId !== this.data.accountId) {
       const all = this.data.sharedMailboxes[accountId]?.mailboxes ?? [];
-      return options?.includeHidden ? [...all] : splitHiddenFolders(all, false).visible;
+      return (options?.includeHidden ? all : splitHiddenFolders(all, false).visible).map((mb) => ({ ...mb, accountId, isShared: true }));
     }
     return [...this.data.mailboxes];
   }
@@ -54,6 +54,7 @@ export class DemoMailboxes extends DemoDomain {
       parentId,
       isSubscribed: true,
       myRights: { ...DEFAULT_MAILBOX_RIGHTS },
+      accountId: this.data.accountId,
     };
     this.data.mailboxes.push(mb);
     return mb;

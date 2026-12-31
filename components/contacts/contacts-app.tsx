@@ -51,9 +51,9 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
   const { formKey, fromDrawer, guard, keepDraft, restored, routerBack } = page.editorGuard;
   const { accountClients, launchedFile, listPane, multiAccountEnabled, refreshIndicator, sidebarPane } = page.links;
   const { allKeywords, allOrganizations, displayedContacts, groups, individuals, selectedContact, selectedGroup, selectedGroupMembers, sidePanel, sidePanelTitle } = page.data;
-  const { canMoveContacts, handleCreateAddressBook, handleDeleteAddressBook, handleDeleteKeyword, handleDropContacts, handleDropContactsToCategory, handleImportContacts, handleImported, handleMoveContacts, handleRenameAddressBook, handleRenameKeyword, handleSelectCategory, handleUpdateFromImport, isContactReadOnly, movingFromBookId, startCreateAddressBook, writableBooks } = page.categories;
+  const { canMoveContacts, handleCreateAddressBook, handleDeleteAddressBook, handleDeleteKeyword, handleDropContacts, handleDropContactsToCategory, handleImportContacts, loadContactsBeforeImport, handleImported, handleMoveContacts, handleRenameAddressBook, handleRenameKeyword, handleSelectCategory, handleUpdateFromImport, isContactReadOnly, movingFromBookId, startCreateAddressBook, writableBooks } = page.categories;
   const { duplicateGroups, handleAddContactToGroup, handleBulkMerge, handleCancel, handleCopyToNew, handleCreateNew, handleDelete, handleDeleteContact, handleEdit, handleEditContact, handleMergeCards, handleRemoveRelated, handleSaveEdit, handleSaveNew, handleSelectContact, mergeable, openBookId, runMerge } = page.contactActions;
-  const { handleAddDirectoryEntryToContacts, handleBulkAddToGroup, handleBulkAddToGroupConfirm, handleBulkCompose, handleBulkDelete, handleBulkExport, handleComposeContact, handleComposeDirectory, handleComposeGroupFromSidebar, handleCreateGroup, handleCreateGroupFromSelection, handleDeleteGroup, handleDeleteGroupFromSidebar, handleEditGroup, handleEditGroupFromSidebar, handleRemoveGroupMember, handleSaveGroup } = page.groupActions;
+  const { handleAddDirectoryEntryToContacts, handleBulkAddToGroup, handleBulkAddToGroupConfirm, handleBulkCompose, handleBulkDelete, handleBulkExport, handleComposeContact, handleComposeDirectory, handleComposeGroupFromSidebar, handleCreateGroup, handleCreateGroupFromSelection, handleDeleteGroup, handleDeleteGroupFromSidebar, handleEditGroup, handleExportGroup, handleEditGroupFromSidebar, handleRemoveGroupMember, handleSaveGroup } = page.groupActions;
   if (!isAuthenticated) {
     return isEmbedded
       ? <ContactsSkeletonBody embedded />
@@ -164,6 +164,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
       onImport={fromDrawer(() => setShowImportDialog(true))}
       onEditGroup={fromDrawer(guard(handleEditGroupFromSidebar))}
       onDeleteGroup={(groupId) => void handleDeleteGroupFromSidebar(groupId)}
+      onExportGroup={(groupId) => void handleExportGroup(groupId)}
       onComposeGroup={fromDrawer(handleComposeGroupFromSidebar)}
       onDropContacts={handleDropContacts}
       onDropContactsToCategory={handleDropContactsToCategory}
@@ -472,6 +473,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     handleCreateGroupFromSelection={handleCreateGroupFromSelection}
                     handleDelete={handleDelete}
                     handleDeleteGroup={handleDeleteGroup}
+                    handleExportGroup={handleExportGroup}
                     handleEdit={handleEdit}
                     handleEditGroup={handleEditGroup}
                     handleMergeCards={handleMergeCards}
@@ -545,6 +547,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
         <ContactImportDialog
           key={`${launchedFile.file.name}:${launchedFile.file.lastModified}`}
           existingContacts={contacts}
+          loadExisting={loadContactsBeforeImport}
           onImport={handleImportContacts}
           initialFile={launchedFile.file}
           onClose={launchedFile.done}
@@ -557,6 +560,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
       {showImportDialog && (
         <ContactImportDialog
           existingContacts={contacts}
+          loadExisting={loadContactsBeforeImport}
           onImport={handleImportContacts}
           onClose={() => setShowImportDialog(false)}
           addressBooks={supportsSync ? writableBooks : []}

@@ -167,8 +167,19 @@
       "server_too_old": "Bulwark به Stalwart 1.0.3 یا جدیدتر نیاز دارد. Stalwart را به‌روز کنید یا تا آن زمان از Bulwark 1.22 استفاده کنید.",
       "too_many_attempts": "تلاش‌های ورود بیش از حد است. بعداً دوباره امتحان کنید.",
       "too_many_attempts_minutes": "تلاش‌های ورود بیش از حد است. {minutes, plural, one {# دقیقه} other {# دقیقه}} دیگر دوباره امتحان کنید.",
-      "too_many_attempts_until": "تلاش‌های ورود بیش از حد است. بعد از {time} دوباره امتحان کنید."
+      "too_many_attempts_until": "تلاش‌های ورود بیش از حد است. بعد از {time} دوباره امتحان کنید.",
+      "other_account": "ورود پذیرفته شد، اما سرور ایمیل تأیید نمی‌کند که این همان حساب است.",
+      "name_in_use": "این نشانی متعلق به حساب دیگری بود که هنوز در این مرورگر است. ابتدا آن حساب را از اینجا حذف کنید و سپس دوباره وارد شوید.",
+      "not_waiting": "این حساب در برگهٔ دیگری وارد یا حذف شده است. صفحهٔ ورود را دوباره باز کنید.",
+      "account_limit": "فهرست حساب‌ها پر است. ابتدا یک حساب را از اینجا حذف کنید و سپس دوباره وارد شوید.",
+      "store_not_cleared": "داده‌هایی که با این نام در این دستگاه نگه داشته شده کنار گذاشته نشد. زبانه‌های دیگر Bulwark را ببندید و دوباره امتحان کنید.",
+      "browser_storage_full": "فضای ذخیره‌سازی مرورگر برای Bulwark پر است، برای همین داده‌هایی که با این نام اینجا نگه داشته شده کنار گذاشته نشد. از حسابی که دیگر اینجا لازم ندارید خارج شوید و دوباره امتحان کنید، یا داده‌های این سایت را در تنظیمات مرورگر پاک کنید. با این کار پیام‌های ارسال‌نشده‌ای هم که اینجا نگه داشته شده پاک می‌شود."
     },
+    "remove_unsent": "همراه با این حساب حذف می‌شود: {items}.",
+    "remove_unsent_unknown": "ممکن است این حساب در اینجا پیام‌های ارسال‌نشده یا تغییرات ذخیره‌نشده داشته باشد. آن‌ها حذف می‌شوند.",
+    "sign_in_as_new": "ورود به‌عنوان حساب جدید",
+    "sign_out_unfinished": "خروج کامل نشد، بنابراین شاید این مرورگر هنوز وارد حساب باشد. پاک کردن داده‌های این سایت در مرورگر هم به آن پایان می‌دهد.",
+    "sign_out_again": "خروج دوباره",
     "show_password": "نمایش رمز عبور",
     "hide_password": "مخفی کردن رمز عبور",
     "totp_toggle": "یک کد از برنامهٔ احراز هویتم دارم",
@@ -203,10 +214,10 @@
     "demo_tagline": "تجربه یک سرویس ایمیل کامل. بدون نیاز به حساب کاربری.",
     "demo_no_signup": "نیازی به ثبت‌نام نیست - آزادانه با داده‌های نمونه کاوش کنید",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "برنامهٔ موبایل Bulwark باز شود؟",
+      "description": "این صفحهٔ ورود توسط برنامه‌ای روی این دستگاه باز شده است. ورود شما برای {username} به برنامه‌ای که لینک Bulwark را ثبت کرده است تحویل داده می‌شود. تنها در صورتی ادامه دهید که این کار را از برنامهٔ موبایل Bulwark آغاز کرده‌اید.",
+      "confirm": "تحویل به برنامه",
+      "cancel": "ماندن در وب‌میل"
     },
     "web_app": {
       "entry_title": "کد نمایش‌داده‌شده در مرورگر را وارد کنید",
@@ -366,9 +377,9 @@
     "unified_all_mail": "همه ایمیل‌ها",
     "unified_all_starred": "همه ستاره‌دارها",
     "unified_all_unread": "همه خوانده‌نشده‌ها",
-    "remove_account": "Remove account",
+    "remove_account": "حذف حساب",
     "remove_account_title": "حساب حذف شود؟",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "{account} از این دستگاه حذف شود؟ بعداً می‌توانید دوباره آن را اضافه کنید.",
     "labels": "برچسب‌ها",
     "create_label": "ایجاد برچسب جدید",
     "mv_tasks": "وظایف",
@@ -398,7 +409,7 @@
     "mailto_label": "باز کردن پیوندهای ایمیل در {appName}",
     "mailto_description": "کلیک روی نشانی ایمیل در یک وب‌سایت، پیام تازه‌ای در {appName} آغاز می‌کند.",
     "protocol_open_mode_label": "نحوهٔ باز شدن پیوندها",
-    "protocol_open_mode_description": "انتخاب کنید لینک‌ها در تب جدید باز شوند یا نشست فعال.",
+    "protocol_open_mode_description": "انتخاب کنید {appName} لینک‌های mailto: و webcal: را در برگهٔ جدید باز کند یا از نشست باز استفاده کند. گزینهٔ نشست فعال به مجوز اعلان نیاز دارد تا اگر مرورگر فوکوس را مسدود کرد، با کلیک روی اعلان جایگزین بتوانید {appName} را به جلو بیاورید.",
     "protocol_open_mode_active_session": "باز کردن در نشست فعال",
     "protocol_open_mode_new_tab": "همیشه در تب جدید",
     "focus_notification_title": "باز کردن {appName}",
@@ -412,7 +423,7 @@
     "registration_failed": "ثبت پروتکل ناموفق بود",
     "opening_mailto": "در حال باز کردن ویرایشگر...",
     "opening_webcal": "در حال باز کردن تقویم...",
-    "browser_note": "مرورگر یا سیستم عامل ممکن است تأیید شما را بخواهد.",
+    "browser_note": "مرورگر یا سیستم‌عامل شما ممکن است تأیید شما را بخواهد و پیش از انتخاب {appName} به‌عنوان برنامهٔ پیش‌فرض، نصب آن را لازم بداند.",
     "select_account_title": "انتخاب حساب",
     "select_mailto_account": "انتخاب کنید کدام حساب این لینک ایمیل را باز کند.",
     "select_webcal_account": "انتخاب کنید کدام حساب این لینک تقویم را باز کند.",
@@ -672,7 +683,7 @@
     "forward": "ارسال مجدد",
     "delete": "حذف",
     "archive": "بایگانی",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "صندوق بایگانی پیدا نشد؛ ایمیل بایگانی نمی‌شود",
     "star": "ستاره‌دار کردن",
     "unstar": "حذف ستاره",
     "mark_unread": "علامت‌گذاری خوانده نشده",
@@ -924,7 +935,7 @@
       "refresh_info_organizer": "شرکت‌کننده آخرین جزئیات رویداد را درخواست کرده.",
       "declined_counter_info": "برگزارکننده پیشنهاد متقابل را رد کرد.",
       "authentication_failed_info": "بررسی احراز هویت ایمیل ناموفق بود. با احتیاط عمل کنید.",
-      "authentication_missing_info": "این دعوت‌نامه فاقد احراز هویت ایمیل است.",
+      "authentication_missing_info": "مشخص نیست چه کسی این پیام را فرستاده است. اگر چیزی غیرعادی به نظر می‌رسد، از فرستنده بپرسید.",
       "sender_mismatch_info": "این دعوت‌نامه از {sender} ارسال شده ولی برگزارکننده {organizer} است.",
       "sender_mismatch_unverified_info": "از {sender} ارسال شده ولی برگزارکننده {organizer} است و پیام تأیید نشد.",
       "attendee_mismatch_info": "این پاسخ از {sender} ارسال شده ولی شرکت‌کننده‌ی پاسخ‌دهنده {attendee} است.",
@@ -949,7 +960,6 @@
       "change_location": "مکان",
       "change_description": "توضیحات",
       "change_empty": "هیچ",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "اعمال تغییرات پیشنهادی",
       "proposal_applied": "تغییرات پیشنهادی اعمال شد.",
       "review_proposal": "بررسی پیشنهاد",
@@ -1115,6 +1125,29 @@
     "partly_signed": "بخشی از این پیام تحت پوشش امضای آن نیست.",
     "partly_signed_show_all": "نمایش همه"
   },
+  "invitation_update": {
+    "checking": "در حال بررسی تقویم شما…",
+    "update_event": "به‌روزرسانی رویداد",
+    "newer_info": "این پیام نسخهٔ تازه‌تری از این رویداد دارد. تقویم شما هنوز نسخهٔ قدیمی را دارد.",
+    "newer_changes": "چه چیزی تغییر می‌کند",
+    "newer_confirm_title": "بدون تأیید هویت فرستنده به‌روزرسانی شود؟",
+    "newer_confirm": "مشخص نیست چه کسی این پیام را فرستاده است. تقویم شما زمان، مکان و متن را از آن می‌گیرد.",
+    "day_gone": "این روز دیگر در تقویم شما نیست.",
+    "other_days_info": "تقویم شما فقط روزهای دیگری از این مجموعه را دارد.",
+    "other_day_info": "تقویم شما فقط روزهای دیگری از این مجموعه را دارد. برای افزودن محتوای این پیام، آن‌ها را در تقویم حذف کنید.",
+    "answer_open": "این پاسخ هنوز در تقویم شما نیست.",
+    "answer_current": "این پاسخ در تقویم شما هست.",
+    "answer_older": "تقویم شما پاسخ تازه‌تری از {name} دارد.",
+    "answer_old_time": "این پاسخ برای زمان قبلی این رویداد است.",
+    "answer_delegated": "{name} شخص دیگری را می‌فرستد. تقویم شما همان‌طور که هست می‌ماند.",
+    "answer_not_invited": "{name} در فهرست مهمانان نیست.",
+    "answer_not_from_guest": "این پاسخ از نشانی دیگری غیر از نشانی مهمان فرستاده شده است.",
+    "answer_not_found": "این رویداد در تقویم شما نیست.",
+    "answer_failed": "امکان بررسی اینکه آیا این پاسخ در تقویم شما هست یا نه وجود نداشت.",
+    "check_again": "بررسی دوباره",
+    "answer_confirm": "مشخص نیست چه کسی این پیام را فرستاده است. تقویم شما این پاسخ را از آن می‌گیرد.",
+    "mail_gone": "این پیام دیگر روی سرور نیست."
+  },
   "reader_actions": {
     "restore": "بازیابی",
     "delete_forever": "حذف برای همیشه"
@@ -1185,9 +1218,9 @@
     "delete_forever_message": "دیگر نمی‌توانید آن را برگردانید.",
     "delete_forever_batch_message": "{count, plural, one {دیگر نمی‌توانید آن را برگردانید.} other {دیگر نمی‌توانید آن‌ها را برگردانید.}}",
     "delete_conversation_forever_title": "این گفتگو برای همیشه حذف شود؟",
-    "delete_conversation_forever_message": "{count, plural, other {دیگر نمی‌توانید # پیام آن را برگردانید.}}",
+    "delete_conversation_forever_message": "{count, plural, one {دیگر نمی‌توانید پیام آن را برگردانید.} other {دیگر نمی‌توانید # پیام آن را برگردانید.}}",
     "delete_mixed_message": "{forever, plural, other {# پیام برای همیشه حذف می‌شود}}، {trash, plural, other {# پیام به سطل زباله منتقل می‌شود}}.",
-    "leave_line": "{count, plural, other {# پیام از {folder} خارج می‌شوند و در پوشه‌های دیگرشان می‌مانند.}}",
+    "leave_line": "{count, plural, one {از {folder} خارج می‌شود و در پوشهٔ دیگرش می‌ماند.} other {# پیام از {folder} خارج می‌شوند و در پوشه‌های دیگرشان می‌مانند.}}",
     "leave_title": "حذف از {folder}؟",
     "remove": "حذف",
     "delete_conversations_title": "{count, plural, one {این گفتگو حذف شود؟} other {# گفتگو حذف شوند؟}}",
@@ -1242,6 +1275,7 @@
     "received_claim": "طبقه‌بندی فرستنده: {name}"
   },
   "email_composer": {
+    "signed_text_only": "در پاسخ فقط متن امضاشده نقل‌قول می‌شود.",
     "minimize": "کوچک کردن",
     "maximize": "تمام‌صفحه",
     "restore": "بازگردانی",
@@ -1277,6 +1311,7 @@
     "add_link": "افزودن لینک",
     "draft_saved": "پیش‌نویس ذخیره شد",
     "save_failed": "ذخیره ناموفق بود",
+    "plugin_save_failed": "پیش‌نویس ذخیره نشد چون یک افزونه نتوانست آن را آماده کند.",
     "discard_signed_out": "پیش‌نویس حذف نشد: حسابی که در آن ذخیره شده دیگر وارد نشده است. در پیش‌نویس‌های همان حساب می‌ماند.",
     "to_placeholder": "آدرس ایمیل گیرندگان",
     "cc_placeholder": "گیرندگان رونوشت",
@@ -1344,6 +1379,8 @@
     },
     "upload_cancel": "لغو بارگذاری",
     "upload_failed": "بارگذاری {filename} ناموفق بود",
+    "signature_images_offline_signed": "در پیام‌هایی که آفلاین امضا یا رمزگذاری می‌شوند، تصاویر امضا به‌صورت پیوند باقی می‌مانند.",
+    "signature_images_not_embedded": "{count, plural, one {یک تصویر امضا جاسازی نشد و به‌صورت پیوند ارسال شد} other {# تصویر امضا جاسازی نشدند و به‌صورت پیوند ارسال شدند}}",
     "attachment_too_large": "«{name}» بزرگ‌تر از حدی است که سرور اجازه می‌دهد ({max} برای هر فایل)",
     "attachments_total_too_large": "پیوست‌ها از سقف {max} سرور برای هر پیام بیشتر می‌شوند",
     "drop_files": "فایل‌ها را اینجا رها کنید",
@@ -1522,7 +1559,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "تعداد بارگذاری‌ها بیش از حد است. {minutes, plural, one {# دقیقه} other {# دقیقه}} دیگر دوباره امتحان کنید.",
-    "retry_later": "تعداد بارگذاری‌ها بیش از حد است. بعداً دوباره امتحان کنید."
+    "retry_later": "تعداد بارگذاری‌ها بیش از حد است. بعداً دوباره امتحان کنید.",
+    "server_busy": "سرور ایمیل مشغول است. چند لحظه دیگر دوباره امتحان کنید."
   },
   "attachment_rename": {
     "rename": "تغییر نام",
@@ -1587,6 +1625,7 @@
     "pull_to_refresh": "برای تازه‌سازی بکشید",
     "release_to_refresh": "برای تازه‌سازی رها کنید",
     "refreshing": "در حال تازه‌سازی…",
+    "import_again": "برای افزودن موارد جامانده، درون‌ریزی را تکرار کنید.",
     "move_item_up": "انتقال {name} به بالا",
     "move_item_down": "انتقال {name} به پایین"
   },
@@ -1614,10 +1653,10 @@
     "server_said": "پاسخ سرور: {reason}",
     "delete_refused": "سرور بدون ذکر دلیل از حذف آن‌ها خودداری کرد.",
     "delete_trash_missing": "یکی از حساب‌ها پوشه سطل زباله ندارد.",
-    "spam_own_copies": "{count, plural, other {به‌عنوان هرزنامه گزارش نشد: این پیام‌ها را خودتان فرستاده‌اید.}}",
-    "row_only_drafts": "{count, plural, other {تغییری نکرد: این‌ها پیش‌نویس هستند. برای تغییرشان پیش‌نویس‌ها را باز کنید.}}",
-    "archive_own_copies": "{count, plural, other {بایگانی نشد: این پیام‌ها را خودتان فرستاده‌اید و در ارسال‌شده می‌مانند.}}",
-    "left_folder": "{count, plural, other {# پیام از {folder} برداشته شد. در پوشه‌های دیگرشان می‌مانند.}}",
+    "spam_own_copies": "{count, plural, one {به‌عنوان هرزنامه گزارش نشد: این پیام را خودتان فرستاده‌اید.} other {به‌عنوان هرزنامه گزارش نشد: این پیام‌ها را خودتان فرستاده‌اید.}}",
+    "row_only_drafts": "{count, plural, one {تغییری نکرد: این یک پیش‌نویس است. برای تغییرش پیش‌نویس‌ها را باز کنید.} other {تغییری نکرد: این‌ها پیش‌نویس هستند. برای تغییرشان پیش‌نویس‌ها را باز کنید.}}",
+    "archive_own_copies": "{count, plural, one {بایگانی نشد: این پیام را خودتان فرستاده‌اید و در ارسال‌شده می‌ماند.} other {بایگانی نشد: این پیام‌ها را خودتان فرستاده‌اید و در ارسال‌شده می‌مانند.}}",
+    "left_folder": "{count, plural, one {از {folder} برداشته شد. در پوشهٔ دیگرش می‌ماند.} other {# پیام از {folder} برداشته شد. در پوشه‌های دیگرشان می‌مانند.}}",
     "plugin_stopped_action": "یک افزونه این عمل را متوقف کرد.",
     "error_loading": "بارگذاری ایمیل‌ها ناموفق بود",
     "accounts_not_loaded": "ایمیل‌های {accounts} بارگذاری نشد.",
@@ -1835,6 +1874,12 @@
       "admin_enforced": "اجباری از سوی مدیر",
       "show_all": "نمایش همه {count} پوسته",
       "show_fewer": "نمایش کمتر",
+      "more": "پوسته‌های بیشتر",
+      "more_browse": "مرور پوسته‌ها",
+      "more_open": "باز کردن فروشگاه",
+      "more_ask": "از مدیر خود بخواهید پوسته‌های بیشتری اضافه کند",
+      "moved": "پوسته {name} اکنون در فهرست افزونه‌ها است. وقتی مدیر شما آن را اضافه کند، برمی‌گردد.",
+      "moved_admin": "پوسته {name} اکنون در فهرست افزونه‌ها است. وقتی آن را نصب کنید، برمی‌گردد.",
       "changes": "همچنین {parts} را تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد.",
       "part": {
         "tabs": "زبانه‌ها",
@@ -1845,7 +1890,36 @@
         "writing": "نوشتن",
         "keys": "میانبرهای صفحه کلید"
       },
-      "changes_much": "چیدمان پنجره، فهرست پیام‌ها و میانبرهای صفحه کلید را هم تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد."
+      "changes_much": "چیدمان پنجره، فهرست پیام‌ها و میانبرهای صفحه کلید را هم تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد.",
+      "custom_tokens": {
+        "title": "سفارشی‌سازی رنگ‌ها",
+        "description": "رنگ‌های دلخواه را در پوستهٔ فعال تغییر دهید.",
+        "reset_all": "بازنشانی همه",
+        "reset_one": "بازنشانی رنگ",
+        "reset_variant": "بازنشانی رنگ‌ها ({mode})",
+        "groups": {
+          "accent": "تأکید",
+          "surfaces": "سطوح",
+          "text": "متن",
+          "status": "حاشیه‌ها و وضعیت"
+        },
+        "tokens": {
+          "primary": "رنگ تأکیدی اصلی",
+          "selection": "انتخاب",
+          "unread": "نشانگر پیام‌های خوانده‌نشده",
+          "background": "پس‌زمینه",
+          "sidebar": "نوار کناری",
+          "card": "کارت‌ها و منوها",
+          "foreground": "متن اصلی",
+          "muted_foreground": "متن فرعی",
+          "border": "حاشیه‌ها",
+          "input": "حاشیهٔ فیلدها",
+          "destructive": "خطا",
+          "success": "موفقیت",
+          "warning": "هشدار",
+          "info": "اطلاعات"
+        }
+      }
     },
     "tab_groups": {
       "apps": "برنامه‌ها",
@@ -1971,8 +2045,8 @@
         "label": "صندوق پستی یکپارچه",
         "description": "نمایش پوشه‌های ترکیبی (صندوق ورودی، ارسال‌شده و غیره) برای حساب فعال و پوشه‌های مشترک آن. این بخش فقط وقتی نمایش داده می‌شود که چیزی برای ترکیب باشد: ادغام همهٔ حساب‌ها روشن باشد و بیش از یک حساب متصل باشد، صندوق ورودی گروهی در پایین گنجانده شده باشد، یا همه ایمیل‌ها، خوانده‌نشده یا ستاره‌دار روشن باشد. این سه گزینه جدا هستند و فقط پس از روشن‌کردن مدیر نمایش داده می‌شوند.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "در همهٔ حساب‌ها",
+          "description": "به‌جای ماندن در حساب فعال، صندوق یکپارچه را در همهٔ حساب‌های متصل ادغام کنید."
         },
         "include_group": {
           "label": "شامل صندوق ورودی گروه‌ها",
@@ -1993,7 +2067,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "هر ردیف پیام را با رنگ اولین برچسب آن سایه‌دار کنید. برای ساده ماندن ردیف‌ها آن را غیرفعال کنید؛ نقطه‌ها و نشان‌های برچسب همچنان رنگ را نشان می‌دهند."
       },
       "show_folder_total_count": {
         "label": "نمایش تعداد کل پیام‌ها",
@@ -2124,7 +2198,7 @@
         "relay_locked_desc": "قابل تغییر نیست",
         "status_active": "فعال روی این دستگاه",
         "status_inactive": "فعال نشده",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "اعلان فوری وب (Web Push) در Bulwark Lite در دسترس نیست و به سرور Bulwark نیاز دارد.",
         "status_demo": "اعلان‌های پس‌زمینه در نسخهٔ نمایشی در دسترس نیستند.",
         "status_busy": "در حال کار…",
         "enable": "روشن کردن در این دستگاه",
@@ -2161,11 +2235,11 @@
         "error_teardown": "اعلان فوری در این مرورگر خاموش شد، اما دسترسی به سرور ایمیل یا رله ممکن نبود. ممکن است تا چند روز اعلان‌ها برسند. برای قطع زودتر آن‌ها، وقتی دوباره آنلاین شدید تنظیمات پیشرفته را روشن کنید و این دستگاه را در بخش دستگاه‌های ثبت‌شده لغو کنید."
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "همهٔ حساب‌ها",
+        "description": "اعلان فوری را هم‌زمان برای چند حساب روشن یا خاموش کنید. یک اشتراک مرورگر همهٔ آن‌ها را پوشش می‌دهد.",
+        "select_all": "انتخاب همهٔ حساب‌های متصل",
+        "state_on": "اعلان‌ها روشن",
+        "state_off": "اعلان‌ها خاموش"
       },
       "sound_selection": {
         "title": "صدا",
@@ -2180,8 +2254,8 @@
         "enabled_desc": "نمایش اعلان هنگام ایمیل جدید",
         "sound": "صدا برای نامهٔ تازه",
         "sound_desc": "پخش هشدار صوتی",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "فقط صندوق ورودی",
+        "inbox_only_desc": "فقط برای ایمیل‌هایی که به صندوق ورودی می‌رسند اعلان بده؛ از ایمیل‌هایی که فیلتر به پوشهٔ دیگری می‌برد صرف‌نظر کن"
       },
       "calendar": {
         "title": "اعلان‌های تقویم",
@@ -2220,8 +2294,8 @@
         "preview_older": "قدیمی‌تر:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "منطقهٔ قالب تاریخ",
+        "description": "ترتیب تاریخ‌های عددی (روز، ماه، سال)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2240,9 +2314,9 @@
         "monday": "دوشنبه"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "منطقهٔ زمانی",
+        "description": "ساعت‌های ایمیل و تقویم را به‌جای منطقهٔ زمانی مرورگر، با این منطقهٔ زمانی نشان بده",
+        "auto": "خودکار ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2301,6 +2375,16 @@
         "delay_3s": "بعد از ۳ ثانیه",
         "delay_5s": "بعد از ۵ ثانیه",
         "never": "هرگز"
+      },
+      "return_to_list_after_action": {
+        "label": "بازگشت به فهرست پس از حذف، بایگانی، انتقال یا علامت‌گذاری به‌عنوان خوانده‌نشده"
+      },
+      "after_action": {
+        "label": "پس از حذف، بایگانی، انتقال یا علامت‌گذاری به‌عنوان خوانده‌نشده",
+        "automatic": "خودکار",
+        "automatic_description": "وقتی فهرست همچنان نمایان است پیام بعدی، در غیر این صورت بازگشت به فهرست.",
+        "list": "بازگشت به فهرست",
+        "next": "باز کردن پیام بعدی"
       },
       "delete_action": {
         "label": "عملیات حذف",
@@ -2592,10 +2676,6 @@
         "reading_pane": "باز کردن در قاب خواندن",
         "new_window": "باز کردن در پنجره‌ای جدید"
       },
-      "return_to_list_after_action": {
-        "label": "بازگشت به فهرست پس از حذف، بایگانی، انتقال یا علامت‌گذاری به‌عنوان خوانده‌نشده",
-        "description": "پس از حذف، بایگانی، انتقال، گزارش هرزنامه یا علامت‌گذاری پیام باز به‌عنوان خوانده‌نشده، به‌جای باز کردن پیام بعدی به فهرست پیام‌ها بازگردید."
-      },
       "swipe_right_action": {
         "label": "عملکرد کشیدن به راست (موبایل)",
         "description": "در دستگاه‌های لمسی، عملی که هنگام کشیدن یک پیام به راست در فهرست انجام می‌شود."
@@ -2672,42 +2752,43 @@
         "add": "افزودن"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "پشتیبان فهرست حساب‌ها",
+        "description": "فهرست حساب‌های این مرورگر را با رمز عبوری که فقط خودتان می‌دانید به‌صورت رمزگذاری‌شده روی سرور نگه دارید و در دستگاه دیگری برگردانید. رمز عبور صندوق‌های ایمیل ذخیره نمی‌شود: خودتان وارد هر حساب بازیابی‌شده می‌شوید.",
+        "description_passwords": "فهرست حساب‌های این مرورگر را با رمز عبوری که فقط خودتان می‌دانید به‌صورت رمزگذاری‌شده روی سرور نگه دارید و در دستگاه دیگری برگردانید. می‌توانید رمز عبور صندوق‌های ایمیل را هم بگنجانید تا حساب‌های بازیابی‌شده به‌طور خودکار وارد شوند.",
+        "status_none": "هیچ فهرستی برای {account} ذخیره نشده است.",
+        "status_saved": "یک فهرست برای {account} ذخیره شده است.",
+        "save": "ذخیرهٔ فهرست",
+        "restore": "بازیابی فهرست",
+        "delete": "حذف فهرست ذخیره‌شده",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "فهرست حساب‌های ذخیره‌شده از سرور حذف شود؟",
         "delete_message": "دستگاه‌های دیگر دیگر نمی‌توانند حساب‌ها را از آن بازیابی کنند.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "password": "رمز عبور پشتیبان",
+        "password_hint": "دست‌کم ۱۰ نویسه. قابل بازیابی نیست: اگر فراموشش کنید، فهرست را دوباره با رمز جدیدی ذخیره کنید.",
+        "restore_hint": "رمز عبوری که هنگام ذخیرهٔ فهرست انتخاب شده است.",
+        "confirm": "تأیید رمز عبور",
+        "include_passwords": "گنجاندن رمز عبور صندوق‌های ایمیل",
+        "include_passwords_hint": "حساب‌هایی که اینجا با رمز عبور وارد شده‌اند پس از بازیابی به‌طور خودکار وارد می‌شوند. هر کسی که رمز عبور پشتیبان را بداند به همهٔ صندوق‌های این فهرست دسترسی پیدا می‌کند.",
+        "saved": "فهرست ذخیره شد ({count, plural, one {# حساب} other {# حساب}}).",
+        "restored": "حساب‌های اضافه‌شده: {added}. حساب‌هایی که از قبل اینجا بودند و به‌روزرسانی شدند: {updated}. برای ورود، هر حساب جدید را از فهرست حساب‌ها باز کنید.",
+        "restored_signed_in": "حساب‌های اضافه‌شده: {added}. حساب‌هایی که از قبل اینجا بودند و به‌روزرسانی شدند: {updated}.",
+        "skipped": "{count, plural, one {# حساب اضافه نشد} other {# حساب اضافه نشدند}}: به سقف تعداد حساب‌ها رسیده‌اید.",
+        "saved_passwords": "رمز عبور برای {count, plural, one {# حساب} other {# حساب}} گنجانده شد.",
+        "signed_in": "ورود به {count, plural, one {# حساب} other {# حساب}} با رمز عبور ذخیره‌شده انجام شد.",
+        "sign_in_failed": "{count, plural, one {# رمز عبور ذخیره‌شده رد شد} other {# رمز عبور ذخیره‌شده رد شدند}}: از فهرست حساب‌ها وارد آن حساب‌ها شوید.",
+        "deleted": "فهرست ذخیره‌شده حذف شد.",
+        "save_again": "اگر قبلاً فهرستی ذخیره کرده‌اید، دوباره آن را ذخیره کنید.",
+        "prompt_title": "سایر حساب‌های شما بازیابی شوند؟",
+        "prompt_description": "فهرستی از حساب‌ها برای {account} ذخیره شده است. رمز عبور پشتیبان آن را وارد کنید تا به این مرورگر اضافه شوند، یا بعداً از تنظیمات این کار را انجام دهید.",
+        "prompt_not_now": "فعلاً نه",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "رمزهای عبور با هم مطابقت ندارند.",
+          "password_length": "دست‌کم ۱۰ نویسه وارد کنید.",
+          "unlock_failed": "رمز عبور نادرست است یا فهرست برای حساب دیگری ذخیره شده است.",
+          "owner_signin_required": "دوباره وارد این حساب شوید و سپس دوباره امتحان کنید.",
+          "https_required": "این کار به اتصال امن (HTTPS) نیاز دارد.",
+          "storage_failed": "سرور نتوانست فهرست را بخواند یا ذخیره کند. بعداً دوباره تلاش کنید."
         },
         "other_server": "{count, plural, one {# حساب اضافه نشد} other {# حساب اضافه نشدند}}: این مرورگر از قبل حسابی با همین نام کاربری روی سرور دیگری در همین نشانی دارد. ابتدا آن حساب را حذف کنید و سپس فهرست را دوباره بازیابی کنید."
       },
@@ -2779,7 +2860,7 @@
       "title": "امنیت حساب",
       "description": "مدیریت امنیت",
       "detecting": "شناسایی قابلیت‌ها...",
-      "not_available": "در دسترس نیست",
+      "not_available": "مدیریت امنیت حساب برای این سرور ایمیل در دسترس نیست. ممکن است مجوزهای لازم غیرفعال باشند. برای جزئیات به <a href=\"https://bulwarkmail.org/docs/guides/account-security\" class=\"underline hover:opacity-80\" target=\"_blank\">مستندات</a> مراجعه کنید.",
       "password": {
         "title": "تغییر رمز عبور",
         "current": "رمز فعلی",
@@ -3070,7 +3151,6 @@
       "error_create": "ایجاد پوشه ناموفق بود",
       "error_rename": "تغییر نام پوشه ناموفق بود",
       "error_delete": "حذف پوشه ناموفق بود",
-      "error_delete_has_children": "نمی‌توان پوشه را حذف کرد: همچنان زیرپوشه دارد. ابتدا آنها را حذف یا منتقل کنید.",
       "error_delete_has_email": "نمی‌توان پوشه را حذف کرد: همچنان حاوی ایمیل است. ابتدا آنها را منتقل یا حذف کنید.",
       "error_role": "به‌روزرسانی نقش پوشه ناموفق بود",
       "hide_unsubscribed": {
@@ -3132,7 +3212,7 @@
         "button": "مشاهده میانبرها"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "تازه‌سازی داده‌های حافظهٔ پنهان",
         "description": "بارگیری دوباره مخاطبان، تقویم‌ها و پوشه‌ها از سرور. وارد حساب می‌مانید.",
         "button": "Refresh",
         "confirm_title": "داده‌های ذخیره‌شده موقت تازه شوند؟"
@@ -3267,6 +3347,7 @@
       "title": "فیلترهای ایمیل",
       "description": "ایجاد قوانین برای مرتب‌سازی خودکار، برچسب‌گذاری و مدیریت ایمیل‌های ورودی",
       "add_rule": "افزودن قانون",
+      "account_hint": "قوانین فقط روی ایمیل‌هایی اجرا می‌شوند که به حساب انتخاب‌شده می‌رسند.",
       "no_rules": "قانون فیلتری نیست",
       "vacation_active": "پاسخ‌گوی خودکار فعال است",
       "vacation_active_description": "پاسخ خودکار برای پیام‌های ورودی فعال است",
@@ -3382,6 +3463,7 @@
         "validate": "اعتبارسنجی",
         "cancel": "انصراف",
         "save": "ذخیره",
+        "reply_off": "تا زمانی که این اسکریپت فعال است، پاسخ خودکار شما ارسال نمی‌شود.",
         "overwrite_title": "قوانین بصری جایگزین شوند؟",
         "overwrite_message": "این اسکریپت دیگر قوانینی را که در ویرایشگر بصری ساخته‌اید ندارد. ذخیرهٔ آن جایگزین آن‌ها می‌شود و قابل بازگشت نیست.",
         "show_current": "نمایش اسکریپت فعلی",
@@ -3392,6 +3474,11 @@
       "script_rule": "به‌صورت اسکریپت نوشته شده",
       "made_elsewhere": "در برنامه‌ای دیگر ساخته شده",
       "show_script": "نمایش اسکریپت",
+      "scripts_off": "هیچ اسکریپت فیلتری فعال نیست",
+      "scripts_off_where": "در تنظیمات > فیلترها یکی را انتخاب کنید.",
+      "scripts_off_pick": "اسکریپت فیلتر را انتخاب کنید",
+      "switch_on": "فعال کردن",
+      "reset_reply_off": "پاسخ خودکار شما نیز غیرفعال می‌شود.",
       "script_mode_title": "فیلترهای شما یک اسکریپت است",
       "managed_by_tooltip": "مدیریت شده توسط {source}. در آن برنامه ویرایش کنید یا از ویرایشگر خام Sieve استفاده کنید.",
       "server_rules": "قوانین سرور",
@@ -4406,7 +4493,6 @@
     "toast_error_empty_all_partial": "زباله‌دان خالی شد، اما برخی حساب‌ها ناموفق بودند",
     "toast_error_empty_all": "خالی کردن زباله‌دان ناموفق بود",
     "delete_confirm_title": "حذف پوشه",
-    "delete_confirm_message": "پوشه \"{name}\" حذف شود؟",
     "prompt_new_folder": "نام پوشه جدید",
     "placeholder_folder_name": "نام پوشه",
     "create": "ایجاد",
@@ -4422,9 +4508,20 @@
     "toast_error_create": "خطای ایجاد",
     "toast_error_rename": "خطای تغییر نام",
     "toast_error_delete": "خطای حذف",
-    "toast_error_delete_has_children": "زیرپوشه دارد",
-    "delete_with_contents_message": "پوشه «{name}» هنوز شامل {count, plural, one {۱ پیام} other {# پیام}} است. پوشه و همه پیام‌های آن حذف شود؟ این عمل قابل بازگشت نیست.",
-    "delete_with_contents_confirm": "حذف پوشه و پیام‌ها",
+    "trash_tree": "«{name}» ({contents}) به زباله‌دان منتقل شود؟",
+    "delete_tree_forever": "«{name}» ({contents}) برای همیشه حذف شود؟",
+    "trash_tree_rules": "«{name}» ({contents}) به زباله‌دان منتقل و {ruleCount, plural, =1 {قانون فیلتر} other {قوانین فیلتر}} {rules} غیرفعال {ruleCount, plural, =1 {شود} other {شوند}}؟",
+    "disable_rules": "{ruleCount, plural, =1 {قانون فیلتر} other {قوانین فیلتر}} {rules} {ruleCount, plural, =1 {غیرفعال می‌شود} other {غیرفعال می‌شوند}}.",
+    "readonly_rules": "{ruleCount, plural, =1 {قانون فیلتر} other {قوانین فیلتر}} {rules} {ruleCount, plural, =1 {فعال می‌ماند} other {فعال می‌مانند}}.",
+    "filters_unavailable": "بررسی همهٔ فیلترها در اینجا ممکن نیست.",
+    "empty_tree": "محتوای زباله‌دان ({folders} و {messages}) برای همیشه حذف شود؟",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# پوشه} other {# پوشه}}",
+    "tree_changed": "محتوای پوشه تغییر کرد. آن را بررسی و دوباره تلاش کنید.",
+    "move_unknown": "انتقال تأیید نشد. زباله‌دان را بررسی کنید.",
+    "delete_incomplete": "ممکن است بعضی از پوشه‌ها قبلاً حذف شده باشند. پوشه‌های باقی‌مانده را بررسی کنید.",
+    "filters_off": "ممکن است برخی فیلترها هنوز غیرفعال باشند. فیلترها را بررسی کنید.",
+    "folder_restored": "پوشه بازیابی شد. قوانین فیلتری را که هنوز غیرفعال‌اند بررسی کنید.",
     "hide_folder": "پنهان کردن از نوار کناری",
     "change_shared_account_icon": "تغییر نماد یا تصویر…",
     "mark_all_confirm": "همه پیام‌های خوانده نشده علامت‌گذاری شوند؟ این کار برگشت‌پذیر نیست.",
@@ -4537,8 +4634,7 @@
     "collapse_named": "جمع کردن مکالمه: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {نمایش # پیام قدیمی‌تر} other {نمایش # پیام قدیمی‌تر}}",
-    "return_to_list_follows_layout": "تا وقتی آن را تغییر ندهید، از چیدمان پیروی می‌کند: وقتی فهرست و پیام کنار هم هستند خاموش، در غیر این صورت روشن."
+    "show_older": "{count, plural, one {نمایش # پیام قدیمی‌تر} other {نمایش # پیام قدیمی‌تر}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "تعویض حساب را بالای پوشه‌ها نشان می‌دهد. خاموشش کنید تا با آواتار خود در نوار ناوبری حساب را عوض کنید."
@@ -5015,6 +5111,8 @@
       "save_failed": "ذخیره گروه ناموفق بود",
       "created": "گروه ایجاد شد",
       "updated": "گروه به‌روزرسانی شد",
+      "deleted": "گروه حذف شد",
+      "exported": "خروجی گروه گرفته شد",
       "members_label": "اعضا",
       "search_members": "جستجوی مخاطبین برای افزودن...",
       "no_members": "عضوی در این گروه نیست",
@@ -5039,6 +5137,9 @@
       "import_button": "وارد کردن",
       "importing": "در حال وارد کردن...",
       "success": "{count, plural, one {۱ مخاطب وارد شد} other {# مخاطب وارد شد}}",
+      "not_imported": "{count, plural, one {۱ مخاطب وارد نشد} other {# مخاطب وارد نشد}}",
+      "not_loaded": "مخاطبان شما بارگیری نشدند، بنابراین معلوم نیست کدام‌ها از قبل وجود دارند. دوباره امتحان کنید.",
+      "not_all_read": "خواندن بعضی از دفترچه‌های آدرس ممکن نبود. به همین دلیل ممکن است برخی از مخاطبین تکراری اینجا علامت‌گذاری نشده باشند.",
       "failed": "وارد کردن ناموفق بود",
       "close": "بستن",
       "file_too_large": "حجم فایل بیش از حد است (حداکثر ۵ مگابایت)"
@@ -5388,11 +5489,11 @@
     "delete_dialog": {
       "event_title": "رویداد حذف شود؟",
       "event_message": "\"{title}\" حذف خواهد شد. این کار قابل بازگشت نیست.",
-      "event_message_attendees": "\"{title}\" حذف خواهد شد و شرکت‌کنندگان اطلاعیه لغو دریافت می‌کنند.",
+      "event_message_attendees": "«{title}» حذف می‌شود و همهٔ کسانی که از اینجا دعوت شده‌اند پیام لغو رویداد را دریافت می‌کنند.",
       "task_message": "\"{title}\" حذف خواهد شد. این کار قابل بازگشت نیست.",
       "subscription_title": "اشتراک تقویم لغو شود؟",
       "confirm": "حذف",
-      "others_cancellation": "{count, plural, =1 {شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کند.} one {{count} شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کنند.} other {{count} شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کنند.}}"
+      "others_cancellation": "همهٔ کسانی که از اینجا دعوت شده‌اند پیام لغو رویداد را دریافت می‌کنند."
     },
     "attachments": {
       "title": "پیوست‌ها",
@@ -5530,6 +5631,28 @@
       "bah": "بهمن",
       "esf": "اسفند"
     },
+    "telling": {
+      "unreachable": "سرور ایمیل برای ارسال در دسترس نیست.",
+      "refused": "سرور ایمیل {names} را نپذیرفت.",
+      "unknownSender": "سرور تقویم نگفت که آیا خودش دعوت‌نامه می‌فرستد، بنابراین هیچ دعوت‌نامه‌ای فرستاده نشد.",
+      "uncertain": "مشخص نیست پیام به {names} رسیده باشد.",
+      "not_yet": "دیگران هنوز از این تغییر خبر ندارند. به‌محض اینکه بتوان آن را فرستاد، به آن‌ها اطلاع داده می‌شود.",
+      "not_yet_organizer": "برگزارکننده هنوز از این تغییر خبر ندارد. به‌محض اینکه بتوان آن را فرستاد، به او اطلاع داده می‌شود.",
+      "uncertain_wait": "پیش از ارسال دوباره ۱۵ دقیقه صبر کنید.",
+      "notInvited": "برای {names} از اینجا دعوت‌نامه‌ای فرستاده نشده بود، پس پیام لغو رویداد هم فرستاده نشد.",
+      "noAddress": "برای {names} نشانی ایمیل معتبری وجود ندارد.",
+      "over": "جلسه تمام شده است، بنابراین به کسی پیام داده نشد.",
+      "tooMany": "دعوت‌نامه‌ها حداکثر برای {limit} نفر در ساعت فرستاده می‌شوند. بعداً دوباره تلاش کنید.",
+      "tooManyGuests": "دعوت‌نامه‌ها حداکثر برای {limit} نفر در ساعت فرستاده می‌شوند و این جلسه افراد بیشتری دارد.",
+      "notYours": "در میان نشانی‌های فرستندهٔ شما نیست: {names}.",
+      "organizerChanged": "برگزارکنندهٔ رویداد را نمی‌توان تغییر داد.",
+      "told": "پیام پیش‌تر به {names} رسیده است.",
+      "messageRefused": "سرور ایمیل پیام به {names} را نپذیرفت.",
+      "notTried": "سرور ایمیل بیش از حد طول داد، بنابراین چیزی به {names} فرستاده نشد.",
+      "notSaved": "پیام فرستاده شد، اما رویداد ذخیره نشد.",
+      "notSetUp": "هیچ سرور ایمیلی برای ارسال تنظیم نشده است.",
+      "missed": "بی‌خبر: {names}."
+    },
     "notifications": {
       "event_created": "رویداد ایجاد شد",
       "event_updated": "رویداد به‌روزرسانی شد",
@@ -5546,6 +5669,7 @@
       "calendar_created": "تقویم ایجاد شد",
       "calendar_deleted": "تقویم حذف شد",
       "event_move_error": "انتقال رویداد ناموفق بود",
+      "event_move_other_account": "این تقویم به حساب دیگری تعلق دارد، بنابراین رویداد را نمی‌توان به آنجا منتقل کرد. چیزی ذخیره نشد.",
       "event_resize_error": "تغییر اندازه رویداد ناموفق بود",
       "alert_title": "رویداد پیش رو",
       "alert_now": "همین الان شروع می‌شود",
@@ -5554,6 +5678,11 @@
       "invitations_denied_title": "ارسال دعوت‌نامه‌ها ممکن نیست",
       "invitations_denied": "سرور از ارسال دعوت‌نامه‌ها خودداری کرد: {reason}. رویداد بدون ارسال آن‌ها ذخیره شود؟",
       "save_without_invitations": "ذخیره بدون دعوت‌نامه",
+      "not_told": "به همه اطلاع داده نشد",
+      "telling_denied_title": "نمی‌توان به دیگران اطلاع داد",
+      "telling_denied": "{reason} بدون اطلاع دادن ادامه می‌دهید؟",
+      "delete_without_telling": "حذف بدون اطلاع",
+      "save_without_telling": "ذخیره بدون اطلاع",
       "rsvp_updated": "پاسخ به‌روزرسانی شد",
       "rsvp_error": "به‌روزرسانی پاسخ ناموفق بود",
       "participant_limit": "سرور برای هر رویداد، با احتساب برگزارکننده، حداکثر {max, plural, one {# شرکت‌کننده} other {# شرکت‌کننده}} را می‌پذیرد، به همین دلیل این تغییر را رد کرد. مدیر سیستم می‌تواند این محدودیت را افزایش دهد.",
@@ -5610,6 +5739,7 @@
       "importing": "در حال وارد کردن رویدادها...",
       "success": "{count} رویداد وارد شد",
       "refused": "{count} رویداد وارد نشد: {reason}",
+      "not_imported": "{count} رویداد وارد نشد",
       "error": "وارد کردن تقویم ناموفق بود",
       "file_too_large": "حجم فایل بیش از ۱۰ مگابایت است",
       "invalid_format": "فرمت فایل تقویم نامعتبر است"
@@ -5846,6 +5976,10 @@
   "ux_pim_event": {
     "time_zone": "منطقه زمانی",
     "time_zone_line": "منطقه زمانی: {zone}",
+    "different_end_time_zone": "منطقه زمانی دیگر برای پایان",
+    "end_time_zone": "منطقه زمانی پایان",
+    "end_time_zone_line": "منطقه زمانی پایان: {zone}",
+    "use_start_time_zone": "استفاده از منطقه زمانی شروع",
     "your_time": "{times} به وقت شما",
     "zone_times": "{times} {zone} ({local} به وقت شما)",
     "zone_only": "{times} {zone}",
@@ -5879,7 +6013,10 @@
     "updated": "{name} «{title}» را به‌روزرسانی کرد",
     "cancelled": "{name} «{title}» را لغو کرد",
     "untitled": "رویداد بدون عنوان",
-    "summary": "تغییرات در رویدادهایی که در آن‌ها شرکت دارید: {count}"
+    "summary": "تغییرات در رویدادهایی که در آن‌ها شرکت دارید: {count}",
+    "added": "{name} «{title}» را اضافه کرد",
+    "calendar_of": "تقویم: {owner}",
+    "shared_summary": "تغییرات در تقویم‌های به‌اشتراک‌گذاشته‌شده با شما: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} تا {end} انتخاب شد.",
@@ -5930,6 +6067,11 @@
     "read_failed": "خواندن پیام ممکن نشد. دوباره امتحان کنید.",
     "images_dropped": "{count, plural, one {یک تصویر بارگذاری نشد و کنار گذاشته شد.} other {# تصویر بارگذاری نشدند و کنار گذاشته شدند.}}",
     "too_large_to_sync": "این قالب بزرگ‌تر از ۸ KB است که سرور برای هر قالب نگه می‌دارد، پس فقط در این مرورگر می‌ماند."
+  },
+  "color_picker": {
+    "hue": "فام",
+    "saturation": "اشباع",
+    "brightness": "روشنایی"
   },
   "flag_colors": {
     "menu": "رنگ ستاره",
@@ -6278,6 +6420,7 @@
     "suggestions_to": "جستجوی ایمیل‌های به {address}",
     "suggestions_remove_recent": "حذف از جستجوهای اخیر",
     "has_words": "شامل کلمات",
+    "message_body": "متن پیام",
     "size": "اندازه",
     "date_within": "تاریخ",
     "search_in": "جستجو در",
@@ -6851,6 +6994,19 @@
     "reload": "بارگیری دوباره"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# پیام ارسال‌نشده} other {# پیام ارسال‌نشده}}",
+      "changes": "{count, plural, one {# تغییر که در سرور ذخیره نشد} other {# تغییر که در سرور ذخیره نشدند}}"
+    },
+    "set_aside": {
+      "text": "از حساب قبلی با این نام، به‌صورت بسته در این دستگاه نگه داشته شده است: {items}.",
+      "text_unknown": "ممکن است پیام‌های ارسال‌نشده یا تغییرات ذخیره‌نشدهٔ حساب قبلی با این نام به‌صورت بسته در این دستگاه نگه داشته شده باشند.",
+      "delete": "حذف",
+      "delete_note": "نه نمایش داده می‌شوند و نه ارسال می‌شوند. حذف قابل بازگشت نیست.",
+      "checking": "Bulwark هنوز چیزی را که برای این حساب در این دستگاه نگه داشته شده بررسی می‌کند. بستن زبانه‌های دیگر آن کمک می‌کند.",
+      "own": "پیام‌ها و تغییرات ارسال‌نشدهٔ پیشین شما در این دستگاه نگه داشته شده است. وقتی چیز دیگری در انتظار ارسال نباشد برمی‌گردند.",
+      "since": "از {date}"
+    },
     "settings": {
       "title": "آفلاین",
       "description": "روی این دستگاه بدون اتصال، ایمیل بخوانید و بنویسید.",
@@ -6925,6 +7081,9 @@
     "dismiss": "بستن",
     "dismiss_label": "بستن یادداشت درباره {subject}",
     "banner": "تغییراتی که اعمال نشدند: {count}",
+    "waiting_title": "تغییراتی که هنوز در انتظارند",
+    "waiting_description": "این تغییرات را در حالت آفلاین انجام دادید. هنوز روی سرور نیستند و خودکار دوباره امتحان می‌شوند.",
+    "waiting_banner": "تغییراتی که هنوز در انتظارند: {count}",
     "toast": "تغییرات آفلاین که اعمال نشدند: {count}. صندوق خروجی نشان می‌دهد کدام‌ها.",
     "storage_failed": "در این دستگاه جایی برای ایمیل آفلاین نمانده است. فضا را آزاد کنید یا در تنظیمات مقدار کمتری نگه دارید.",
     "signout_changes_title": "با تغییرات ذخیره‌نشده از حساب خارج می‌شوید؟",
@@ -6952,11 +7111,11 @@
     "confirm_accounts": "از همهٔ حساب‌ها خارج می‌شوید",
     "confirm_button": "حذف همه چیز",
     "note_unknown": "سازمان شما داده‌های این حساب را از این دستگاه حذف کرد. شاید پیام‌های ارسال‌نشده هم حذف شده باشند.",
-    "refused_waiting": "پیام‌های ارسال‌نشده در انتظار گذرواژه جدید شما: {count}. تا {date} نگه داشته می‌شوند.",
+    "refused_waiting": "{count, plural, =1 {۱ پیام ارسال‌نشده تا {date} در انتظار رمز عبور جدید شما می‌ماند.} other {# پیام ارسال‌نشده تا {date} در انتظار رمز عبور جدید شما می‌مانند.}}",
     "refused_waiting_unknown": "شاید پیام‌های ارسال‌نشده در انتظار گذرواژه جدید شما باشند. تا {date} نگه داشته می‌شوند.",
     "confirm_unsent_unknown": "شاید پیام‌های ارسال‌نشده اینجا منتظر باشند. از بین خواهند رفت.",
     "confirm_templates": "الگوهای ایمیل ذخیره‌شده در این دستگاه",
-    "session_waiting": "پیام‌های ارسال‌نشده در انتظار ورود بعدی شما: {count}. تا {date} نگه داشته می‌شوند.",
+    "session_waiting": "{count, plural, =1 {۱ پیام ارسال‌نشده تا {date} در انتظار ورود دوبارهٔ شما می‌ماند.} other {# پیام ارسال‌نشده تا {date} در انتظار ورود دوبارهٔ شما می‌مانند.}}",
     "session_waiting_unknown": "شاید پیام‌های ارسال‌نشده در انتظار ورود بعدی شما باشند. تا {date} نگه داشته می‌شوند.",
     "needs_sign_in": "نیاز به ورود دارد",
     "switcher_waiting": "پیام‌های ارسال‌نشده: {count}. در {date} از این دستگاه حذف می‌شوند.",
@@ -7172,6 +7331,7 @@
       "error_signature_unchecked": "امضای این افزونه بررسی نشد. دفعهٔ بعد که برنامه را باز کنید، به‌محض اینکه بررسی کار کند، دوباره کار می‌کند.",
       "error_signing_key_gone": "سرور دیگر کلیدی را که این افزونه با آن امضا شده فهرست نمی‌کند، به همین دلیل اجرا نمی‌شود. مدیر شما می‌تواند آن را حذف و دوباره نصب کند.",
       "error_signing_key_changed": "کلید امضای سرور تغییر کرده است. این افزونه به‌محض اینکه مدیر شما آن را امضا کند، دوباره اجرا می‌شود.",
+      "error_signing_key_not_pinned": "سرور افزونه‌ها را با کلیدی امضا می‌کند که این وب‌میل به آن اعتماد ندارد، بنابراین افزونه خاموش می‌ماند. با مدیر سیستم تماس بگیرید.",
       "accounts_heading": "حساب‌های متصل",
       "account_waiting": "{label} روی {host} (ورود کامل نشده)",
       "forward_heading": "ایمیل را هدایت می‌کند به",
@@ -7180,6 +7340,7 @@
       "forward_remove_label": "توقف هدایت به {address}",
       "disconnect": "قطع اتصال",
       "disconnect_failed": "قطع اتصال {label} ممکن نشد",
+      "connect_again": "اگر قبلاً حساب‌هایی را اینجا متصل کرده‌اید، دوباره آن‌ها را متصل کنید.",
       "install_needs_version": "این افزونه به Bulwark {required} یا جدیدتر نیاز دارد. این Bulwark {current} است: از مدیر بخواهید آن را به‌روز کند، یا نسخه قدیمی‌تری از افزونه را نصب کنید.",
       "install_storage": "این مرورگر نتوانست افزونه را ذخیره کند ({details}). کمی فضا آزاد کنید یا به این سایت اجازه ذخیره داده بدهید و دوباره امتحان کنید.",
       "toast_updated": "{name} به {version} به‌روز شد",
@@ -7617,7 +7778,7 @@
     "account_error": "جستجو در {account} ممکن نشد",
     "recent_searches": "جستجوهای اخیر",
     "recurring": "تکرارشونده",
-    "no_subject": "(no subject)",
+    "no_subject": "(بدون موضوع)",
     "flat_by_date": "تخت بر اساس تاریخ",
     "grouped": "گروه‌بندی‌شده",
     "load_more": "بارگذاری بیشتر",
@@ -8263,6 +8424,22 @@
       "saved": "نام شما ذخیره شد.",
       "error": "نام شما ذخیره نشد. دوباره امتحان کنید."
     },
+    "your_picture": {
+      "label": "تصویر شما",
+      "description": "در کارت مخاطب شما ذخیره می‌شود.",
+      "change": "تغییر",
+      "remove": "حذف",
+      "saved": "تصویر شما ذخیره شد.",
+      "removed": "تصویر شما حذف شد.",
+      "save_error": "ذخیره تصویر شما ممکن نشد. دوباره تلاش کنید.",
+      "remove_error": "حذف تصویر شما ممکن نشد. دوباره تلاش کنید.",
+      "not_writable": "دفترچه آدرس شخصی قابل نوشتن وجود ندارد.",
+      "offline": "در حالت آفلاین در دسترس نیست.",
+      "load_failed": "بارگیری مخاطبان ممکن نشد.",
+      "loading": "در حال بارگیری مخاطبین…",
+      "change_aria": "تغییر تصویر",
+      "remove_aria": "حذف تصویر"
+    },
     "addresses": {
       "description": "نشانی‌هایی که می‌توانید از آن‌ها نامه بفرستید، هر کدام با نام و امضای خودش.",
       "title": "نشانی‌ها و امضاها",
@@ -8297,12 +8474,15 @@
       "use_label": "امضا",
       "own": "امضای خودش",
       "same_as": "مانند {address}",
-      "shared_note": "از امضای {address} استفاده می‌کند. آن را همان‌جا ویرایش کنید."
+      "shared_note": "از امضای {address} استفاده می‌کند. آن را همان‌جا ویرایش کنید.",
+      "embed_images_label": "جاسازی تصاویر در پیام‌های ارسالی",
+      "embed_images_hint": "تصاویر https امضا دانلود و به هر پیامی که از وب‌میل ارسال می‌شود پیوست می‌شوند، تا حتی وقتی گیرنده محتوای خارجی را مسدود کرده است نمایش داده شوند."
     },
     "search": {
       "addresses": "هویت هویت‌ها نام مستعار فرستنده نشانی فرستنده نشانی از identity alias sender",
       "signatures": "امضا امضای ایمیل پانویس هویت فرستنده نشانی از signature",
-      "your_name": "نام نمایشی نام کامل نام فرستنده display name"
+      "your_name": "نام نمایشی نام کامل نام فرستنده display name",
+      "your_picture": "آواتار عکس تصویر پروفایل avatar photo picture"
     }
   },
   "desktop_sign_in": {
@@ -9883,6 +10063,7 @@
       "attention_session_secret": "SESSION_SECRET تنظیم نشده یا از مقدار پیش‌فرض استفاده می‌کند. نشست‌ها امن نیستند.",
       "attention_admin_password": "ADMIN_PASSWORD هنوز در متغیرهای محیطی تنظیم شده است. اکنون که hash به‌صورت امن ذخیره شده، آن را حذف کنید.",
       "attention_node": "این سرور با Node.js {version} کار می‌کند که یک حفرهٔ امنیتی جدی دارد: درخواستی از بیرون می‌تواند آن را از کار بیندازد یا روی آن کد اجرا کند. Node.js را به 26.15.1 یا بالاتر به‌روز کنید، یا از Node.js 24 استفاده کنید، و Bulwark را دوباره راه‌اندازی کنید.",
+      "attention_mixed_build": "این سرور هنوز نسخهٔ {running} را اجرا می‌کند، با اینکه پوشهٔ آن فایل‌های نسخهٔ {installed} را دارد: پوشهٔ پنهان .next جایگزین نشده است. {installed} را در یک پوشهٔ خالی باز کنید و Bulwark را دوباره راه‌اندازی کنید.",
       "licence_attention": "مجوز: {parts}. هیچ چیزی خاموش نمی‌شود.",
       "licence_expired": "منقضی شده",
       "licence_ends_in": "{count, plural, one {# روز دیگر تمام می‌شود} other {# روز دیگر تمام می‌شود}}",
@@ -9998,6 +10179,8 @@
       "availability_description": "اینکه آیا کاربران {kind, select, theme {این پوسته} other {این افزونه}} را دریافت می‌کنند و آیا می‌توانند آن را خاموش کنند.",
       "for_users": "برای کاربران",
       "plugin_off": "افزونه برای همه خاموش است. ابتدا آن را از بالای همین صفحه روشن کنید.",
+      "held_back": "متوقف‌شده",
+      "held_back_description": "اکنون هیچ کاربری آن را ندارد: این افزونه به سرویس‌های بیرونی وصل می‌شود و «بدون ترافیک شخص ثالث» روشن است (کاربران > امنیت).",
       "theme_always_on": "برای همه همیشه روشن",
       "theme_always_on_description": "کاربران نمی‌توانند آن را غیرفعال کنند. روشن کردن این گزینه پوسته را هم فعال می‌کند.",
       "source": "منبع",
@@ -10336,6 +10519,9 @@
       "website_url": "نشانی وب‌سایت شرکت",
       "username_placeholder": "متن راهنمای فیلد ایمیل در صفحهٔ ورود",
       "forgot_password_url": "نشانی فراموشی رمز عبور",
+      "welcome_title": "عنوان خوشامدگویی",
+      "welcome_text": "متن خوشامدگویی",
+      "welcome_text_description": "همراه با عنوان در کارت ورود نمایش داده می‌شود، یا در چیدمان دوبخشی روی صفحهٔ عریض کنار آن. خط خالی پاراگراف تازه‌ای آغاز می‌کند. **پررنگ**، *کج* و [پیوندها](https://example.com) کار می‌کنند.",
       "accessibility_statement_url": "نشانی بیانیهٔ دسترس‌پذیری",
       "accessibility_feedback_url": "گزارش یک مانع (URL یا ایمیل)",
       "feedback_placeholder": "{url} یا {email}",
@@ -11291,7 +11477,7 @@
         "builtin_connector_in_mode": "نقطهٔ پایانی قابلیت‌ها که رابط از آن می‌پرسد، با کد 404 پاسخ می‌دهد.",
         "builtin_favicons_used_by": "آیکون فرستندگان کنار پیام‌ها، که {path} آن‌ها را دریافت می‌کند.",
         "builtin_sender_icons_off": "کاربران می‌توانند آیکون فرستندگان را در تنظیمات > فهرست پیام‌ها خاموش کنند.",
-        "builtin_favicons_in_mode": "آواتارها حروف اول را نشان می‌دهند؛ {path} پیش از هر درخواستی با کد 403 پاسخ می‌دهد.",
+        "builtin_favicons_in_mode": "خاموش، مگر اینکه {variable} به میزبان دیگری اشاره کند.",
         "builtin_bimi_host": "'<'دامنهٔ فرستنده'>' (BIMI)",
         "builtin_bimi_used_by": "لوگوهای برند (BIMI) برای پیام‌هایی که از DMARC می‌گذرند، که {path} آن‌ها را جست‌وجو می‌کند: رکوردهای TXT در دامنهٔ فرستنده، سپس لوگو، گواهی نشان تجاری و CRL که آن رکوردها نام می‌برند.",
         "builtin_bimi_in_mode": "آواتارها لوگوی برند نشان نمی‌دهند؛ {path} پیش از هر جست‌وجویی با کد 403 پاسخ می‌دهد.",
@@ -11319,6 +11505,7 @@
         "kind_sidebar_app": "برنامهٔ نوار کناری",
         "kind_wopi": "ویرایشگر سند (WOPI)",
         "kind_libretranslate": "ترجمه (LibreTranslate)",
+        "kind_sender_icons": "آیکون فرستندگان",
         "kind_error_reporting": "گزارش خطا",
         "kind_tracing": "ردیابی (OTLP)",
         "kind_branding": "تصویر هویت بصری",
@@ -11907,6 +12094,10 @@
     "security": "رمزگذاری",
     "security_none": "هیچ",
     "path": "مسیر",
+    "invitations": "چه کسی دعوت‌نامه‌ها را می‌فرستد",
+    "invitations_auto": "خودکار",
+    "invitations_proxy": "این پراکسی",
+    "invitations_server": "سرور تقویم",
     "summary": "{host}، درگاه {port}، {security}",
     "off": "خاموش",
     "change": "تغییر",

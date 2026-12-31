@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Calendar, Mailbox } from '@/lib/jmap/types';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -15,7 +16,7 @@ import { FilterSettings } from '../filter-settings';
 // "Delete …?", Cancel first, the destructive verb last.
 
 vi.mock('@/stores/toast-store', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  toast: { success: vi.fn(), update: vi.fn(), dismiss: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 vi.mock('../settings-section', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../settings-section')>()),
@@ -48,13 +49,15 @@ describe('deleting a folder', () => {
     mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
   };
   let deleteMailbox: ReturnType<typeof vi.fn>;
+  const updateMailbox = vi.fn();
   beforeEach(() => {
     deleteMailbox = vi.fn(async () => true);
-    useAuthStore.setState({ client: {} } as never);
+    updateMailbox.mockClear();
+    const client = makeClientDouble({ deleteMailbox, updateMailbox, getMailboxes: async () => useEmailStore.getState().mailboxes });
+    useAuthStore.setState({ client } as never);
     useEmailStore.setState({
-      mailboxes: [{ id: 'old', name: 'Old stuff', sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, myRights: rights, isSubscribed: true, isShared: false } as Mailbox],
+      mailboxes: [{ id: 'old', name: 'Old stuff', sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, myRights: rights, isSubscribed: true, isShared: false } as Mailbox, { id: "bin", name: "Trash", role: "trash", myRights: rights } as Mailbox],
       fetchMailboxes: vi.fn(),
-      deleteMailbox,
     } as never);
   });
 
@@ -62,33 +65,34 @@ describe('deleting a folder', () => {
     render(<FolderSettings />);
     fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
 
+    await screen.findByRole('group');
     const row = question();
-    expect(row.getByText('delete_confirm_message')).toBeTruthy();
+    expect(row.getByText(/mailbox_context_menu.trash_tree/)).toBeTruthy();
     const [cancel, confirm] = row.getAllByRole('button');
     expect(cancel.textContent).toBe('cancel');
-    expect(confirm.textContent).toBe('delete_folder');
+    expect(confirm.textContent).toBe('mail_p2_folders.empty_folder_move');
     await act(async () => { fireEvent.click(cancel); });
     expect(deleteMailbox).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
-    fireEvent.click(question().getAllByRole('button')[1]);
-    await waitFor(() => expect(deleteMailbox).toHaveBeenCalledWith(expect.anything(), 'old', undefined));
+    fireEvent.click(await screen.findByRole('button', { name: 'mail_p2_folders.empty_folder_move' }));
+    await waitFor(() => expect(updateMailbox).toHaveBeenCalledWith('old', { parentId: 'bin' }, undefined));
   });
 
-  it('says that the messages go too when the folder has mail, and takes them along', async () => {
-    useEmailStore.setState((s) => ({ mailboxes: s.mailboxes.map((m) => ({ ...m, totalEmails: 12 })) }));
+  it('asks for permanent deletion only under Trash', async () => {
+    useEmailStore.setState(s => ({ mailboxes: s.mailboxes.map(m => m.id === 'old' ? { ...m, parentId: 'bin', totalEmails: 12 } : m) }));
     render(<FolderSettings />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
-    expect(question().getByText('delete_with_contents_message')).toBeTruthy();
-    fireEvent.click(question().getByRole('button', { name: 'delete_with_contents_confirm' }));
-    await waitFor(() => expect(deleteMailbox).toHaveBeenCalledWith(expect.anything(), 'old', { removeEmails: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'expand' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'mail_p2_folders.empty_folder_delete' }));
+    await waitFor(() => expect(deleteMailbox).toHaveBeenCalledWith('old', undefined, { removeEmails: true }));
   });
 
   it('forgets the question when another account comes on screen, whose folders can have the same ids', async () => {
     useAuthStore.setState({ activeAccountId: 'a' });
     render(<FolderSettings />);
     fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
-    expect(screen.getByRole('group')).toBeTruthy();
+    expect(await screen.findByRole('group')).toBeTruthy();
     act(() => useAuthStore.setState({ activeAccountId: 'b' }));
     expect(screen.queryByRole('group')).toBeNull();
     expect(deleteMailbox).not.toHaveBeenCalled();
@@ -132,7 +136,7 @@ describe('deleting a calendar and clearing its events', () => {
 describe('resetting the raw script to the visual builder', () => {
   it('asks in its line before throwing the script away', async () => {
     const updateSieveScript = vi.fn(async () => {});
-    useAuthStore.setState({ client: { updateSieveScript, getSieveAccountId: () => 'primary' } as never });
+    useAuthStore.setState({ client: { updateSieveScript, getSieveAccountId: () => 'primary', getSieveScripts: async () => [] } as never });
     useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
     useFilterStore.setState({
       rules: [], rawScript: 'keep;', isSupported: true, isLoading: false, isOpaque: true, activeScriptId: 's1',
@@ -143,7 +147,7 @@ describe('resetting the raw script to the visual builder', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /reset_to_visual/ }));
     expect(useFilterStore.getState().isOpaque).toBe(true);
-    expect(question().getByText('reset_title')).toBeTruthy();
+    expect(await screen.findByText('reset_title')).toBeTruthy();
 
     fireEvent.click(question().getByRole('button', { name: 'confirm_reset' }));
     await waitFor(() => expect(useFilterStore.getState().isOpaque).toBe(false));

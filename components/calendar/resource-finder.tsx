@@ -6,6 +6,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import type { CalendarResource } from '@/lib/admin/organisation-policy';
 import type { EditorAttendee } from '@/lib/recurrence-series-changes';
 import { useAttendeeAvailability } from './participant-availability';
+import { calendarAddressKey } from '@/lib/calendar-address';
 
 interface Props {
   attendees: EditorAttendee[];
@@ -36,10 +37,10 @@ function Directory({ attendees, start, end, onAdd, list }: Props & { list: Calen
   const [query, setQuery] = useState('');
   const [minimum, setMinimum] = useState('');
 
-  const invited = new Set(attendees.map(a => a.email.toLowerCase()));
+  const invited = new Set(attendees.map(a => calendarAddressKey(a.email)));
   const terms = query.toLowerCase().trim().split(/\s+/);
   const matches = list.filter(r => {
-    if (invited.has(r.email) || r.capacity < Number(minimum)) return false;
+    if (invited.has(calendarAddressKey(r.email)) || r.capacity < Number(minimum)) return false;
     const text = [r.name, r.category, r.email, r.location, r.equipment, r.accessibility].join(' ').toLowerCase();
     return terms.every(term => text.includes(term));
   });

@@ -20,12 +20,19 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     const setHere = setForThisLogin(set);
     await cancelHeldSubmission(client, submissionId, accountId);
     const pending = get().pendingUndoSend;
-    const matchesAccount = (id?: string) => !id || !accountId || id === accountId;
+    const primary = client.getAccountId?.();
+    const targetAccount = accountId ?? primary;
+    const matchesAccount = (id?: string) => {
+      const resolved = id ?? primary;
+      if (targetAccount && resolved) return resolved === targetAccount;
+      return !id || !accountId || id === accountId;
+    };
     if (pending?.submissionId === submissionId && matchesAccount(pending.submissionAccountId)) {
       set({ pendingUndoSend: null });
     }
     if (!emailId || !isClientOnScreen(get, client)) return;
-    const matches = (e: Email) => e.id === emailId && matchesAccount(e.scheduledAccountId)
+    const matches = (e: Email) => e.id === emailId
+      && matchesAccount(e.scheduledAccountId ?? e.sourceAccountId)
       && (!e.emailSubmissionId || e.emailSubmissionId === submissionId);
     setHere(state => ({
       selectedEmail: state.selectedEmail && matches(state.selectedEmail) ? null : state.selectedEmail,
@@ -236,9 +243,13 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     cancelScheduledEmailForEdit: async (client, email) => {
       if (!email.emailSubmissionId) return null;
-      await cancel(client, email.emailSubmissionId, email.scheduledAccountId, email.id);
+      if (email.sourceAccountId && email.scheduledAccountId && email.sourceAccountId !== email.scheduledAccountId) {
+        throw new Error('Scheduled submission does not belong to this message');
+      }
+      const accountId = email.scheduledAccountId ?? email.sourceAccountId;
+      await cancel(client, email.emailSubmissionId, accountId, email.id);
       try {
-        return await recoverCopy(client, email.id, email.scheduledAccountId, !!email.isSmimeScheduled);
+        return await recoverCopy(client, email.id, accountId, !!email.isSmimeScheduled);
       } finally {
         await get().fetchScheduledEmails(client);
       }
@@ -254,14 +265,17 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       pauseHeldSend(client, send, true);
       try {
         result = await client.rescheduleEmailSubmission(submissionId, emailId, identityId, delayedUntil, accountId ?? owner?.scheduledAccountId);
-        replaceHeldSend(client, send, result.emailSubmissionId || submissionId, result.sendAt || delayedUntil);
+        replaceHeldSend(client, send, result.emailSubmissionId || submissionId, result.sendAt || delayedUntil, true);
         const pendingUndoSend = get().pendingUndoSend;
         // The send in its Undo time outlives an account switch: Undo must cancel
         // the submission that exists now, also after one.
         if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
-          set({ pendingUndoSend: { ...pendingUndoSend, submissionId: result.emailSubmissionId || submissionId, sendAt: result.sendAt || delayedUntil } });
+          set({ pendingUndoSend: {
+            ...pendingUndoSend, scheduledByUser: true, countsBefore: undefined,
+            submissionId: result.emailSubmissionId || submissionId, sendAt: result.sendAt || delayedUntil,
+          } });
         }
-        return result;
+        return { ...result, scheduledByUser: true };
       } catch (error) {
         // The original was put back under a new id; Undo has to cancel that one.
         if (error instanceof RescheduleRestoredError) {
@@ -283,17 +297,27 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       } finally {
         await get().fetchScheduledEmails(client);
         if (result && get().selectedEmail?.id === emailId) {
-          const refreshed = get().scheduledEmails.find(email => email.id === emailId && inAccount(email.scheduledAccountId));
-          setHere(state => ({
-            selectedEmail: refreshed || (state.selectedEmail ? {
-              ...state.selectedEmail,
-              emailSubmissionId: result?.emailSubmissionId || submissionId,
-              scheduledSendAt: result?.sendAt || delayedUntil,
-              scheduledIdentityId: identityId,
-              scheduledUndoStatus: 'pending' as const,
-              isScheduled: true,
-            } : state.selectedEmail),
-          }));
+          const primary = client.getAccountId?.();
+          const targetAccount = send.submissionAccountId ?? primary;
+          const matchesSelected = (selected: Email) => {
+            if (selected.id !== emailId) return false;
+            const selectedAccount = selected.scheduledAccountId ?? selected.sourceAccountId ?? primary;
+            if (targetAccount && selectedAccount) return selectedAccount === targetAccount;
+            return inAccount(selected.scheduledAccountId ?? selected.sourceAccountId);
+          };
+          if (matchesSelected(get().selectedEmail!)) {
+            const refreshed = get().scheduledEmails.find(email => email.id === emailId && inAccount(email.scheduledAccountId));
+            setHere(state => (state.selectedEmail && matchesSelected(state.selectedEmail) ? {
+              selectedEmail: refreshed || {
+                ...state.selectedEmail,
+                emailSubmissionId: result?.emailSubmissionId || submissionId,
+                scheduledSendAt: result?.sendAt || delayedUntil,
+                scheduledIdentityId: identityId,
+                scheduledUndoStatus: 'pending' as const,
+                isScheduled: true,
+              },
+            } : state));
+          }
         }
       }
     },

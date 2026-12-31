@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { resolveEmailActionContext, emailLinkSource } from '@/stores/email/routing';
 import { type EmailActionSource } from '@/stores/email/types';
 import { stampProSource } from '@/components/pro/pro-email-view';
@@ -661,6 +662,7 @@ describe('tab message namesake', () => {
     it('Delete forever (own message in Trash) does not destroy the group mailbox\'s same-id message', async () => {
       // In the own Trash (b), whose raw id is the group's Trash too.
       const inTrash = { ...tabEmail, mailboxIds: { b: true } } as typeof tabEmail;
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ b: 'trash' }) });
       await useEmailStore.getState().deleteEmail(client, inTrash.id, true, emailKeyFor(inTrash), sourceOf(inTrash));
       expect(client.deleteEmail).toHaveBeenCalledTimes(1);
       for (const call of client.deleteEmail.mock.calls) {
@@ -671,7 +673,9 @@ describe('tab message namesake', () => {
 
     it('the "Delete permanently" setting destroys the own message, not the group one', async () => {
       useSettingsStore.setState({ deleteAction: 'permanent' } as never);
-      await useEmailStore.getState().deleteEmail(client, tabEmail.id, false, emailKeyFor(tabEmail), sourceOf(tabEmail));
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ a: 'inbox' }) });
+      // Its question said "forever" (forceDelete): the store destroys only then.
+      await useEmailStore.getState().deleteEmail(client, tabEmail.id, true, emailKeyFor(tabEmail), sourceOf(tabEmail));
       expect(client.deleteEmail).toHaveBeenCalledTimes(1);
       expect(client.deleteEmail.mock.calls[0][1]).not.toBe(GROUP);
       expect(client.moveToTrash).not.toHaveBeenCalled();
@@ -949,7 +953,7 @@ describe('shared folder actions', () => {
   // carry the viewed shared folder's owner accountId (reached via the active
   // client), exactly like the single-email path and `fetchEmails` already do.
 
-  const makeClient = (): IJMAPClient => makeClientDouble();
+  const makeClient = (): IJMAPClient => makeClientDouble({ getEmailPlaces: placesAsShown });
 
   describe('non-unified shared-folder batch action routing', () => {
     let activeClient: IJMAPClient; // account-a, the logged-in user, also reaches owner-x
@@ -1565,6 +1569,42 @@ describe('thread key', () => {
       expect(clientA.getThreadEmails.mock.calls).toEqual([['t7', 'acct-team']]);
     });
 
+    describe('a conversation on its way when its folder goes', () => {
+      const teamInbox = makeInbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
+      let settle: { answer: () => void; fail: () => void };
+      let unfolding: Promise<unknown>;
+
+      beforeEach(() => {
+        const arrived = new Promise<void>((resolve, reject) => { settle = { answer: resolve, fail: () => reject(new Error('timeout')) }; });
+        Object.assign(clientA, { getThreadEmails: vi.fn(async () => { await arrived; return [inAccount('a', 'a-full-1')]; }) });
+        useEmailStore.setState({ isUnifiedView: false, crossView: null, selectedMailbox: 'inbox', mailboxes: [makeInbox(), teamInbox], emails: [inAccount('a', 'a1')] });
+        unfolding = useEmailStore.getState().fetchThreadEmails(clientA, threadKeyFor(a1));
+      });
+
+      it('stays out of the next folder\'s list', async () => {
+        useEmailStore.getState().selectMailbox(teamInbox.id);
+        settle.answer();
+        await unfolding;
+        expect(useEmailStore.getState().threadEmailsCache.size).toBe(0);
+      });
+
+      it('leaves one unfolding there loading when it fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        useEmailStore.getState().selectMailbox(teamInbox.id);
+        useEmailStore.setState({ isLoadingThread: 'next' });
+        settle.fail();
+        await unfolding;
+        expect(useEmailStore.getState().isLoadingThread).toBe('next');
+      });
+
+      it('ends its loading when the folder is gone', async () => {
+        useEmailStore.setState({ selectedMailbox: teamInbox.id });
+        settle.answer();
+        await unfolding;
+        expect(useEmailStore.getState().isLoadingThread).toBeNull();
+      });
+    });
+
     it('marks only the owning account\'s messages read when a thread is expanded', async () => {
       await useEmailStore.getState().markThreadAsRead(clientA, threadKeyFor(a1));
 
@@ -1625,7 +1665,7 @@ describe('unified actions', () => {
     return emailKeyFor({ id, sourceClientAccountId: login, sourceAccountId: account });
   }
 
-  const makeClient = (): IJMAPClient => makeClientDouble();
+  const makeClient = (): IJMAPClient => makeClientDouble({ getEmailPlaces: placesAsShown });
 
   /** What `client` reads with Mailbox/get, by account (bulk archive reads its folders live). */
   function servesFolders(client: IJMAPClient, byAccount: Record<string, Mailbox[]>): IJMAPClient {
@@ -2577,7 +2617,7 @@ describe('chained fetch switch', () => {
     });
 
     it('not spam: a try after a failed one still goes to the folder it came from', async () => {
-      useEmailStore.setState({ spamUndoCache: new Map([['x', { emailId: 'x', originalMailboxId: 'archive' }]]) });
+      useEmailStore.setState({ spamUndoCache: new Map([[emailKeyFor({ id: 'x', sourceClientAccountId: 'login-a', sourceAccountId: (a as unknown as { getAccountId?: () => string }).getAccountId?.() }), { emailId: 'x', originalMailboxId: 'archive' }]]) });
       mk(a).undoSpam.mockRejectedValueOnce(new Error('offline'));
       await expect(useEmailStore.getState().undoSpam(a, 'x')).rejects.toThrow('offline');
       await useEmailStore.getState().undoSpam(a, 'x');

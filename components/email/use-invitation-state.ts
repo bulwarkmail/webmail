@@ -9,6 +9,7 @@ import { findCalendarAttachment, getInvitationMethod, isSeriesInvitation } from 
 import { planCancellationRemoval, type CancellationRemoval } from "@/lib/calendar-cancellation";
 import { cancellationTargets } from "./invitation-proposal";
 import { errorMessage } from "@/lib/error-message";
+import { inInvitationAccount } from "@/lib/invitation-update";
 
 type BannerState = 'loading' | 'parsed' | 'rsvp-sent' | 'imported' | 'error';
 
@@ -44,6 +45,9 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
   }, [allCalendars, activeLocalAccountId]);
 
   const [state, setState] = useState<BannerState>('loading');
+  // Whether the calendar is still being asked for the event of a message whose
+  // event isn't listed.
+  const [isLookingUp, setIsLookingUp] = useState(false);
   const [parsedEvent, setParsedEvent] = useState<Partial<CalendarEvent> | null>(null);
   const [rsvpStatus, setRsvpStatus] = useState<string | null>(null);
   const [answeredAt, setAnsweredAt] = useState<Date | null>(null);
@@ -106,6 +110,7 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
       setRawIcs(rawText);
 
       setState('parsed');
+      setIsLookingUp(false);
 
       // Hydrate the calendar store with the matching event in the background -
       // only needed for the "already in calendar" pill, must not block the banner.
@@ -113,10 +118,13 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
       // 1000 events plus multiple /get batches just to find one match.
       if (parsed.uid && supportsCalendar && sharedMailAccount) {
         // The copy in the shared or group account the message belongs to.
-        void loadSharedCopyRef.current(parsed.uid).catch(() => { /* ignore lookup failure */ });
+        setIsLookingUp(true);
+        void loadSharedCopyRef.current(parsed.uid).catch(() => { /* ignore lookup failure */ })
+          .finally(() => setIsLookingUp(false));
       } else if (parsed.uid && supportsCalendar && client) {
-        const storeHasIt = useCalendarStore.getState().events.some((e) => e.uid === parsed.uid);
+        const storeHasIt = useCalendarStore.getState().events.some((e) => inInvitationAccount(e, activeLocalAccountId) && e.uid === parsed.uid);
         if (!storeHasIt) {
+          setIsLookingUp(true);
           client.queryCalendarEvents({ uid: parsed.uid })
             .then((matching) => {
               if (matching.length === 0) return;
@@ -126,14 +134,15 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
                 return newEvents.length > 0 ? { events: [...s.events, ...newEvents] } : s;
               });
             })
-            .catch(() => { /* ignore lookup failure */ });
+            .catch(() => { /* ignore lookup failure */ })
+            .finally(() => setIsLookingUp(false));
         }
       }
     } catch (err) {
       setParseError(errorMessage(err));
       setState('error');
     }
-  }, [calendarInvitationParsingEnabled, client, parseClient, blobAccountId, attachment, supportsCalendar, sharedMailAccount, loadSharedCopyRef]);
+  }, [calendarInvitationParsingEnabled, client, parseClient, blobAccountId, attachment, supportsCalendar, sharedMailAccount, loadSharedCopyRef, activeLocalAccountId]);
 
   useEffect(() => {
     if (attachment && calendarInvitationParsingEnabled) {
@@ -191,5 +200,5 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
       .catch(() => { /* no remove action then */ });
     return () => { current = false; };
   }, [client, supportsCalendar, isCancellation, parsedEvent]);
-  return { supportsCalendar, calendars, state, setState, parsedEvent, rsvpStatus, setRsvpStatus, answeredAt, setAnsweredAt, actionNotice, setActionNotice, replierAdded, setReplierAdded, actionError, setActionError, isProcessing, setIsProcessing, showCalendarPicker, setShowCalendarPicker, pickerPosition, setPickerPosition, pickerTriggerRef, selectedCalendarId, isCollapsed, setIsCollapsed, parseError, cancelRemoval, setCancelRemoval, cancelTargets, setCancelTargets, seriesMaster, attachment, method, isCancellation };
+  return { supportsCalendar, calendars, state, setState, isLookingUp, parsedEvent, rsvpStatus, setRsvpStatus, answeredAt, setAnsweredAt, actionNotice, setActionNotice, replierAdded, setReplierAdded, actionError, setActionError, isProcessing, setIsProcessing, showCalendarPicker, setShowCalendarPicker, pickerPosition, setPickerPosition, pickerTriggerRef, selectedCalendarId, isCollapsed, setIsCollapsed, parseError, cancelRemoval, setCancelRemoval, cancelTargets, setCancelTargets, seriesMaster, setSeriesMaster, attachment, method, isCancellation };
 }

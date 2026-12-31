@@ -230,8 +230,28 @@ describe('plugin sandbox runtime on the plugin origin', () => {
     document.head.appendChild(meta);
   }
 
+  // What the sandbox build inlines when no key is pinned (pinned-signing-keys.ts).
+  beforeEach(() => { vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', ''); });
   afterEach(() => {
+    vi.unstubAllEnvs();
     document.head.querySelectorAll('meta[name="bulwark-host-origin"], meta[name="bulwark-bundle-key"]').forEach((meta) => meta.remove());
+  });
+
+  it.each([
+    ['the page pins signing keys and this frame was built without them', '', true, 'frames were built without them'],
+    ['this frame was built without a value for the pin', undefined, undefined, 'built without the setting'],
+  ])('does not run a signed bundle when %s', async (_name, builtIn, signingKeysPinned, error) => {
+    vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', builtIn);
+    nameHost(WEBMAIL_ORIGIN);
+    nameKey();
+    framed = true;
+    await mountRuntime();
+
+    const init = signedInit(sign(PREFIX + BUNDLE));
+    post(hostWindow, WEBMAIL_ORIGIN, { ...init, payload: { ...init.payload, signingKeysPinned } });
+    await decided(() => expect(initErrors()).toEqual([expect.stringContaining(error)]));
+
+    expect(marker.__sandboxBundleRan).toBeUndefined();
   });
 
   it('takes the webmail the document names as its host', async () => {

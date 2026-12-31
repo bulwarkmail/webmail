@@ -21,11 +21,11 @@ const { useMailShortcuts } = await import('../use-mail-shortcuts');
 const mail = (id: string, threadId: string, seen = true) => ({ id, threadId, keywords: seen ? { $seen: true } : {} }) as unknown as Email;
 const LIST = [mail('a1', 'a', false), mail('a2', 'a'), mail('b1', 'b', false), mail('b2', 'b', false), mail('c1', 'c', false)];
 
-function setup(selectedEmail: Email, selected = new Set<string>()) {
+function setup(selectedEmail: Email, selected = new Set<string>(), messageCoversList = false) {
   const later = Object.fromEntries(['handleEmailSelect', 'deleteSelectedRows', 'handleDelete', 'markReadWithUndo', 'markReadRow', 'setTagRow', 'handleForward'].map((name) => [name, vi.fn().mockResolvedValue(undefined)]));
   useEmailStore.setState({ selectedEmail });
   renderHook(() => useMailShortcuts(mailShortcutOptions(selectedEmail, {
-    activeEmails: LIST, client: {} as never, selectedEmailKeys: selected, later: laterHandlers(later),
+    activeEmails: LIST, client: {} as never, selectedEmailKeys: selected, messageCoversList, later: laterHandlers(later),
   })));
   return { handlers: shortcuts.handlers!, later };
 }
@@ -82,6 +82,15 @@ describe('Thunderbird\'s keys in Mail', () => {
     expect(later.setTagRow).toHaveBeenLastCalledWith('a2', null, expect.anything(), [LIST[1]]);
     handlers.onTag!(5);
     expect(later.setTagRow).toHaveBeenCalledTimes(2);
+  });
+
+  it('a digit tags the open message in the list\'s place, not the rows ticked behind it', () => {
+    const batchSetTag = vi.fn(async () => true);
+    useEmailStore.setState({ batchSetTag, selectedEmailKeys: new Set(['b1', 'b2']) });
+    const { handlers, later } = setup(LIST[4], new Set(['b1', 'b2']), true);
+    handlers.onTag!(1);
+    expect(later.setTagRow).toHaveBeenCalledExactlyOnceWith('c1', 'red', 'c1', [LIST[4]]);
+    expect(batchSetTag).not.toHaveBeenCalled();
   });
 
   it('Shift+Delete is for good on the open message and on ticked ones, Delete is not', () => {

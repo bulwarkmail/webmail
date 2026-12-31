@@ -19,6 +19,8 @@ export interface StalwartCredentials {
   accountName: string;
   /** What the mail server reported as the account's address at sign-in (StoredLogin.address). */
   address?: string;
+  /** The user the mail server named at sign-in (StoredLogin.sessionName). */
+  sessionName?: string;
   slot: number;
   /**
    * Whether `serverUrl` matches an admin-configured server. A `false` here
@@ -81,6 +83,7 @@ export async function stalwartCredentialsOfSlot(
     username: context.username,
     accountName: context.accountName ?? context.username,
     ...(context.address !== undefined ? { address: context.address } : {}),
+    ...(context.sessionName !== undefined ? { sessionName: context.sessionName } : {}),
     slot,
     trusted: await isTrustedJmapServerUrl(serverUrl),
     ...(context.signedInAt !== undefined ? { signedInAt: context.signedInAt } : {}),

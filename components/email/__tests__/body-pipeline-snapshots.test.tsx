@@ -19,7 +19,7 @@ vi.mock('@/components/tour/tour-provider', () => ({
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => ({ enabled: false }), canWopiOpen: () => false }));
-vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => () => false }));
+vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => (address: string) => address }));
 
 const TNEF_HTML = '<p onmouseover="alert(1)">From winmail.dat</p><img src="https://t.example/tnef.gif"><script>alert(2)</script>';
 vi.mock('@/lib/tnef', async (importOriginal) => {

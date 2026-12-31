@@ -7,24 +7,28 @@
 import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { confirmDismissal } from "./core";
 import { generateUUID } from '@/lib/uuid';
-import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions } from "./types";
+import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, GuestAnswerReport, InvitationTakeOver } from "./types";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
 import { normalizeCalendarEventLike } from "@/lib/calendar-event-normalization";
+import { writeParticipantRoles } from "@/lib/calendar-participant-roles";
 import { parseDurationSeconds } from "@/lib/calendar-duration";
 import { SYNTHETIC_ID_PROBE, RECURRENCE_BASE_PROPERTIES, hydrateRecurrenceInstances, isServerRecurrenceInstance } from "@/lib/recurrence-instances";
 import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-component-detection";
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
+import { withoutGuestComments } from "./guest-comments";
+import { canGoOnWithoutTelling, noteNotTold, tellingReason } from "./not-told";
+import { refusesSentBy, withBareSentBy } from "./sent-by";
 import { jmapError, type JmapErrorInfo, jmapErrorType, jmapSetError } from "./core/errors";
 import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { CALENDAR_PRESETS } from "./share-rights";
-import { CALENDARS_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
+import { CALENDARS_CAPABILITY, INVITATION_UPDATES_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
@@ -48,10 +52,45 @@ export class CalendarSteps {
    * Pending event notifications (invitations, updates, cancellations made by
    * other participants), oldest first. `event` is requested for the title
    * only; the default property set omits it.
+   *
+   * Those of shared accounts come along: the server keeps them for everyone
+   * who is subscribed to the calendar, and each person dismisses their own
+   * (Stalwart from 1.0). Their ids are scoped to the account.
    */
   async getCalendarEventNotifications(): Promise<CalendarEventNotification[]> {
     if (!this.c.api.supportsCalendars()) return [];
-    const accountId = this.c.api.getCalendarsAccountId();
+    const primaryId = this.c.api.getCalendarsAccountId();
+    const accountIds = this.#getCalendarCapableAccountIds().filter((id) =>
+      !(this.eventNotificationsDenied.has(id) || (id !== primaryId && this.calendarAccessDenied.has(id))));
+    const perAccount = await this.#acrossAccounts(accountIds, async (accountId) => {
+      try {
+        const notifications = await this.#accountEventNotifications(accountId);
+        if (accountId === primaryId) return notifications;
+        return notifications.map((n): CalendarEventNotification => ({
+          ...n,
+          id: scopedId(accountId, n.id),
+          accountId,
+          accountName: this.c.accounts[accountId]?.name || accountId,
+          isShared: true,
+        }));
+      } catch (error) {
+        // Stalwart 0.16 answers members of the account only, and a role may
+        // refuse notifications on the primary account while shared accounts allow them.
+        if (deniesAccountAccess(error)) {
+          this.eventNotificationsDenied.add(accountId);
+          return [];
+        }
+        if (accountId === primaryId) throw error;
+        console.error(`Failed to load calendar event notifications for account ${accountId}:`, error);
+        return [];
+      }
+    });
+    return perAccount.flat();
+  }
+  // Shared accounts that refuse their event notifications. Apart from
+  // calendarAccessDenied: the calendars themselves may well be readable.
+  private eventNotificationsDenied = new Set<string>();
+  async #accountEventNotifications(accountId: string): Promise<CalendarEventNotification[]> {
     // A page at a time: unacknowledged notifications pile up, and a /get of
     // more ids than maxObjectsInGet fails as a whole, so none would ever be
     // shown and acknowledged again.
@@ -59,43 +98,85 @@ export class CalendarSteps {
     // keep the loop going.
     const MAX_NOTIFICATIONS = 20000;
     const limit = this.c.api.getMaxObjectsInGet();
+    const canChain = this.c.api.getMaxCallsInRequest() >= 2;
+    const notifProps = ["id", "created", "changedBy", "comment", "type", "calendarEventId", "isDraft", "event"];
     const notifications: CalendarEventNotification[] = [];
     for (let position = 0; position < MAX_NOTIFICATIONS; position += limit) {
-      const response = await sendBatch(this.c.transport, [
-        call("CalendarEventNotification/query", {
-          accountId,
-          sort: [{ property: "created", isAscending: true }],
-          position,
-          limit,
-        }),
-        call("CalendarEventNotification/get", {
-          accountId,
-          "#ids": { resultOf: "0", name: "CalendarEventNotification/query", path: "/ids" },
-          properties: ["id", "created", "changedBy", "comment", "type", "calendarEventId", "isDraft", "event"],
-        }, "1"),
-      ], this.c.calendarUsing());
-      const queryResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/query");
-      const getResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/get");
-      if (!queryResp || !getResp) {
-        const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { description?: string } | undefined;
-        throw new Error(error?.description || "Failed to load calendar event notifications");
+      let ids: string[];
+      let list: CalendarEventNotification[];
+      if (canChain) {
+        const response = await sendBatch(this.c.transport, [
+          call("CalendarEventNotification/query", {
+            accountId,
+            sort: [{ property: "created", isAscending: true }],
+            position,
+            limit,
+          }),
+          call("CalendarEventNotification/get", {
+            accountId,
+            "#ids": { resultOf: "0", name: "CalendarEventNotification/query", path: "/ids" },
+            properties: notifProps,
+          }, "1"),
+        ], this.c.calendarUsing());
+        const queryResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/query");
+        const getResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/get");
+        if (!queryResp || !getResp) {
+          const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { type?: string; description?: string } | undefined;
+          throw jmapError(error?.description || "Failed to load calendar event notifications", error);
+        }
+        ids = (queryResp[1] as { ids?: string[] }).ids ?? [];
+        list = (getResp[1] as { list?: CalendarEventNotification[] }).list ?? [];
+      } else {
+        const queryResp = await invoke(this.c.transport,
+          call("CalendarEventNotification/query", {
+            accountId,
+            sort: [{ property: "created", isAscending: true }],
+            position,
+            limit,
+          }),
+          { onError: 'throw', message: "Failed to load calendar event notifications", serverReason: 'description', jmap: true },
+          this.c.calendarUsing(),
+        );
+        ids = (queryResp.ids ?? []) as string[];
+        if (ids.length === 0) return notifications;
+        const getResp = await invoke(this.c.transport,
+          call("CalendarEventNotification/get", { accountId, ids, properties: notifProps }),
+          { onError: 'throw', message: "Failed to load calendar event notifications", serverReason: 'description', jmap: true },
+          this.c.calendarUsing(),
+        );
+        list = (getResp.list ?? []) as CalendarEventNotification[];
       }
-      notifications.push(...((getResp[1] as { list?: CalendarEventNotification[] }).list ?? []));
-      const ids = (queryResp[1] as { ids?: string[] }).ids ?? [];
+      notifications.push(...list);
       if (ids.length < limit) return notifications;
     }
     return notifications;
   }
-  /** Acknowledges (destroys) event notifications that have been shown. */
+  /**
+   * Acknowledges (destroys) event notifications that have been shown, each in
+   * the account its id is scoped to. When one account fails the others are
+   * still done, and the first error is thrown at the end.
+   */
   async destroyCalendarEventNotifications(ids: string[]): Promise<void> {
     if (ids.length === 0 || !this.c.api.supportsCalendars()) return;
-    const accountId = this.c.api.getCalendarsAccountId();
-    for (const batch of batched(ids, this.c.api.getMaxObjectsInSet())) {
-      const response = await sendBatch(this.c.transport, [
-        call("CalendarEventNotification/set", { accountId, destroy: batch }),
-      ], this.c.calendarUsing());
-      confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications", batch);
+    const byAccount = new Map<string, string[]>();
+    for (const scoped of ids) {
+      const { accountId, id } = this.#splitCalendarObjectId(scoped);
+      byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), id]);
     }
+    const errors: unknown[] = [];
+    for (const [accountId, accountIds] of byAccount) {
+      try {
+        for (const batch of batched(accountIds, this.c.api.getMaxObjectsInSet())) {
+          const response = await sendBatch(this.c.transport, [
+            call("CalendarEventNotification/set", { accountId, destroy: batch }),
+          ], this.c.calendarUsing());
+          confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications", batch);
+        }
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length) throw errors[0];
   }
   // ── ParticipantIdentity (draft-ietf-jmap-calendars §6) ─────────
 
@@ -132,11 +213,12 @@ export class CalendarSteps {
     const methodCalls: Call[] = [
       call("Calendar/get", { accountId, properties: CALENDAR_PROPERTIES }),
     ];
+    const maxCalls = this.c.api.getMaxCallsInRequest();
     const isPrimary = accountId === this.c.api.getCalendarsAccountId();
-    const carriesProbe = !this.syntheticCalendarIdSupport && isPrimary;
+    const carriesProbe = !this.syntheticCalendarIdSupport && isPrimary && methodCalls.length < maxCalls;
     if (carriesProbe) methodCalls.push(this.#syntheticIdProbeCall(accountId));
     const timeZone = getUserTimeZone();
-    const checksTimeZone = isPrimary && !!timeZone && timeZone !== 'UTC' && !this.timeZoneProbes.has(timeZone);
+    const checksTimeZone = isPrimary && !!timeZone && timeZone !== 'UTC' && !this.timeZoneProbes.has(timeZone) && methodCalls.length < maxCalls;
     if (checksTimeZone) methodCalls.push(this.#timeZoneProbeCall(accountId, timeZone));
     const pending = sendBatch(this.c.transport, methodCalls, this.c.calendarUsing(), options?.background ? { background: true } : undefined);
     if (carriesProbe) this.#rememberSyntheticIdProbe(pending);
@@ -633,7 +715,7 @@ export class CalendarSteps {
     const allEvents = await this.#fetchCalendarEventsById(accountId, ids, properties, { timeZone });
     return (allEvents as unknown as CalendarEvent[])
       .filter((event) => !isTaskLikeObject(event as unknown as ScannedCalendarObject))
-      .map((event) => normalizeCalendarEventLike(event));
+      .map((event) => normalizeCalendarEventLike(event, 'server'));
   }
   /**
    * CalendarEvent/get of `ids` in batches of maxObjectsInGet. With
@@ -650,17 +732,19 @@ export class CalendarSteps {
   ): Promise<Record<string, unknown>[]> {
     const { withOverrides = false, timeZone } = options;
     const objects: Record<string, unknown>[] = [];
+    const canChain = !withOverrides || this.c.api.getMaxCallsInRequest() >= 2;
     for (const batch of batched(ids, this.c.api.getMaxObjectsInGet())) {
       const args = { accountId, ids: batch, ...(timeZone ? { timeZone } : {}) };
-      const calls: Call[] = [call("CalendarEvent/get", { ...args, properties: [...properties] })];
-      if (withOverrides) {
-        calls.push(call("CalendarEvent/get", { ...args, properties: [...OVERRIDE_PROPERTIES] }, "1"));
-      }
-      const response = await sendBatch(this.c.transport, calls, this.c.calendarUsing());
+      const mainCall = call("CalendarEvent/get", { ...args, properties: [...properties] });
+      const overrideCall = withOverrides
+        ? call("CalendarEvent/get", { ...args, properties: [...OVERRIDE_PROPERTIES] }, canChain ? "1" : "0")
+        : null;
+      const response = await sendBatch(this.c.transport, overrideCall && canChain ? [mainCall, overrideCall] : [mainCall], this.c.calendarUsing());
       const list = (methodResult(response, "0", "CalendarEvent/get").list || []) as Record<string, unknown>[];
-      if (withOverrides) {
+      if (overrideCall) {
+        const overrideResponse = canChain ? response : await sendBatch(this.c.transport, [overrideCall], this.c.calendarUsing());
         const overrides = new Map<unknown, unknown>();
-        for (const entry of (methodResult(response, "1", "CalendarEvent/get").list || []) as Record<string, unknown>[]) {
+        for (const entry of (methodResult(overrideResponse, canChain ? "1" : "0", "CalendarEvent/get").list || []) as Record<string, unknown>[]) {
           if ('recurrenceOverrides' in entry) overrides.set(entry.id, entry.recurrenceOverrides);
         }
         for (const object of list) {
@@ -945,7 +1029,7 @@ export class CalendarSteps {
     });
     const normalized = (allEvents as unknown as CalendarEvent[])
       .filter((event) => !isTaskLikeObject(event as unknown as ScannedCalendarObject))
-      .map((event) => normalizeCalendarEventLike(event));
+      .map((event) => normalizeCalendarEventLike(event, 'server'));
     const filtered = expandRecurrences
       ? await this.#hydrateExpandedOccurrences(normalized, accountId, timeZone)
       : normalized;
@@ -1121,7 +1205,7 @@ export class CalendarSteps {
 
     const bases = new Map<string, Partial<CalendarEvent>>();
     for (const base of await this.#fetchCalendarEventsById(accountId, baseIds, RECURRENCE_BASE_PROPERTIES, { timeZone })) {
-      if (typeof base.id === 'string') bases.set(base.id, normalizeCalendarEventLike(base as Partial<CalendarEvent>));
+      if (typeof base.id === 'string') bases.set(base.id, normalizeCalendarEventLike(base as Partial<CalendarEvent>, 'server'));
     }
     return hydrateRecurrenceInstances(events, bases);
   }
@@ -1130,7 +1214,14 @@ export class CalendarSteps {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
     const [event] = await this.#withCalendarTimeZone((timeZone) =>
       this.#fetchCalendarEventsById(accountId, [id], CALENDAR_EVENT_PROPERTIES, { withOverrides: true, timeZone }));
-    return event ? normalizeCalendarEventLike(event as unknown as CalendarEvent) : null;
+    return event ? normalizeCalendarEventLike(event as unknown as CalendarEvent, 'server') : null;
+  }
+  /** A CalendarEvent/set, sent once more with bare `sentBy` addresses when the server refuses them otherwise. */
+  async #sendCalendarWrite(setArgs: Record<string, unknown>): Promise<JmapResponse> {
+    const send = (args: Record<string, unknown>) => sendBatch(this.c.transport, [call("CalendarEvent/set", args)], this.c.calendarUsing());
+    const response = await send(setArgs);
+    const bare = refusesSentBy(resultOf(answerAt(response), "CalendarEvent/set")) ? withBareSentBy(setArgs) : null;
+    return bare ? send(bare) : response;
   }
   async createCalendarEvent(event: Partial<CalendarEvent>, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<CalendarEvent> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
@@ -1138,6 +1229,7 @@ export class CalendarSteps {
     // Strip client-only shared fields before sending to JMAP
     const { originalId: _oi, baseEventId: _be, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, ...cleanEvent } = event as CalendarEvent;
     cleanRecurrenceRules(cleanEvent as unknown as Record<string, unknown>);
+    writeParticipantRoles(cleanEvent as unknown as Record<string, unknown>);
     // Chosen here, not by the server: if the answer is lost, this finds the event again.
     cleanEvent.uid ||= generateUUID();
 
@@ -1155,16 +1247,14 @@ export class CalendarSteps {
     const setArgs: Record<string, unknown> = {
       accountId,
       create: {
-        "new-event": cleanEvent
+        "new-event": this.#written(cleanEvent)
       }
     };
     if (sendSchedulingMessages !== undefined) {
       setArgs.sendSchedulingMessages = sendSchedulingMessages;
     }
 
-    const response = await sendBatch(this.c.transport, [
-      call("CalendarEvent/set", setArgs)
-    ], this.c.calendarUsing());
+    const response = await this.#sendCalendarWrite(setArgs);
 
     debug.log('calendar', 'CalendarEvent/create raw set response', answerAt(response)?.[1] || null);
 
@@ -1177,8 +1267,8 @@ export class CalendarSteps {
         debug.warn('calendar', 'CalendarEvent/create invalid properties', error.properties);
         debug.warn('calendar', 'CalendarEvent/create sent keys', Object.keys(cleanEvent));
         debug.groupEnd();
-        if (sendSchedulingMessages && error.type === 'forbidden') {
-          throw new SchedulingDeniedError(error.description || 'forbidden');
+        if (sendSchedulingMessages && this.#isAboutTelling(error)) {
+          throw this.#cannotTell(error);
         }
         throw jmapSetError(error.description || "Failed to create calendar event", error);
       }
@@ -1190,6 +1280,7 @@ export class CalendarSteps {
       });
 
       if (createdId) {
+        noteNotTold(result);
         // The event exists from here on, and its invitations are on their
         // way: a failed read-back must not report a failed create, or a
         // retry creates the event twice. Fall back to what was sent.
@@ -1201,7 +1292,7 @@ export class CalendarSteps {
         }
         if (!created) {
           debug.warn('calendar', 'CalendarEvent/create returns the sent event for the created id', { createdId, targetAccountId });
-          created = normalizeCalendarEventLike({ ...cleanEvent, ...result.created["new-event"], id: createdId } as CalendarEvent);
+          created = normalizeCalendarEventLike({ ...cleanEvent, ...result.created["new-event"], id: createdId } as CalendarEvent, 'server');
         }
         debug.log('calendar', 'CalendarEvent/create fetched created event', created);
         debug.groupEnd();
@@ -1240,8 +1331,9 @@ export class CalendarSteps {
       for (const { event, index } of batch) {
         const { originalId: _oi, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, ...clean } = event as CalendarEvent;
         cleanRecurrenceRules(clean as unknown as Record<string, unknown>);
+        writeParticipantRoles(clean as unknown as Record<string, unknown>);
         clean.uid ||= generateUUID();
-        createMap[`new-${index}`] = clean;
+        createMap[`new-${index}`] = this.#written(clean);
       }
 
       // No iMIP scheduling messages when importing (only joining a forwarded
@@ -1261,6 +1353,7 @@ export class CalendarSteps {
 
       const result = resultOf(answerAt(response), "CalendarEvent/set");
       if (result) {
+        noteNotTold(result);
         for (const { index } of batch) {
           const key = `new-${index}`;
           if (result.created?.[key]?.id) {
@@ -1291,7 +1384,7 @@ export class CalendarSteps {
     }
     const fetchedById = new Map(fetched.map((event) => [event.id, event]));
     const createdEvents = createdIds.map((id) =>
-      normalizeCalendarEventLike((fetchedById.get(id) ?? sentById.get(id)) as unknown as CalendarEvent));
+      normalizeCalendarEventLike((fetchedById.get(id) ?? sentById.get(id)) as unknown as CalendarEvent, 'server'));
 
     debug.log('calendar', 'CalendarEvent/batchCreate result', {
       requested: events.length,
@@ -1314,11 +1407,12 @@ export class CalendarSteps {
     const { id: _id, uid: _uid, '@type': _typ, created: _cr, updated: _up, sequence: _sq, isOrigin: _io, isDraft: _idr, originalId: _oi, baseEventId: _be, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, progressUpdated: _pu, ...cleanUpdates } = updates as CalendarEvent & { progressUpdated?: string | null };
     if (options?.keepSequence && _sq != null) (cleanUpdates as Partial<CalendarEvent>).sequence = _sq;
     cleanRecurrenceRules(cleanUpdates as unknown as Record<string, unknown>);
+    writeParticipantRoles(cleanUpdates as unknown as Record<string, unknown>, true);
 
     const setArgs: Record<string, unknown> = {
       accountId,
       update: {
-        [eventId]: cleanUpdates
+        [eventId]: this.#written(cleanUpdates)
       }
     };
     if (sendSchedulingMessages !== undefined) {
@@ -1336,9 +1430,7 @@ export class CalendarSteps {
       replyTo: (cleanUpdates as Record<string, unknown>).replyTo || null,
     });
 
-    const response = await sendBatch(this.c.transport, [
-      call("CalendarEvent/set", setArgs)
-    ], this.c.calendarUsing());
+    const response = await this.#sendCalendarWrite(setArgs);
 
     const methodError = methodErrorOf(answerAt(response));
     if (methodError) {
@@ -1353,13 +1445,14 @@ export class CalendarSteps {
       if (result.notUpdated?.[eventId]) {
         const error = result.notUpdated[eventId];
         debug.error('CalendarEvent/set notUpdated', { eventId, error });
-        if (sendSchedulingMessages && error.type === 'forbidden') {
-          throw new SchedulingDeniedError(error.description || 'forbidden');
+        if (sendSchedulingMessages && this.#isAboutTelling(error)) {
+          throw this.#cannotTell(error);
         }
         // Keep the SetError type: the store retries some refusals
         // differently (isOverrideSeriesKeyRejection).
         throw jmapSetError(error.description || "Failed to update calendar event", error);
       }
+      noteNotTold(result);
       debug.log('calendar', 'CalendarEvent/set update full response', { result });
       debug.log('calendar', 'CalendarEvent/set update success', { eventId, updated: result.updated ? Object.keys(result.updated) : null });
       return;
@@ -1390,13 +1483,65 @@ export class CalendarSteps {
       const parsed = result.parsed?.[blobId];
       if (parsed) {
         return (Array.isArray(parsed) ? parsed : [parsed])
-          .map((event) => normalizeCalendarEventLike(event as Partial<CalendarEvent>));
+          .map((event) => normalizeCalendarEventLike(event as Partial<CalendarEvent>, 'file'));
       }
 
       return [];
     }
 
     throw new Error("Failed to parse calendar file");
+  }
+  /** Whether the server takes a change it couldn't tell the others of when it is asked again without telling them. */
+  #goesOnWithoutTelling(): boolean {
+    return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  }
+  /** A guest's comment stays with the organizer on a server that lists this (Legacy Proxy). */
+  #written<T>(event: T): T {
+    return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY) ? event : withoutGuestComments(event);
+  }
+  /** Whether a refusal is about telling the others: `forbidden`, or any other type with a reason for it (notSaved keeps the calendar server's). */
+  #isAboutTelling(error: JmapErrorInfo): boolean {
+    return error.type === 'forbidden' || tellingReason(error.reason) !== null;
+  }
+  #cannotTell(error: JmapErrorInfo): SchedulingDeniedError {
+    const details = tellingReason(error.reason, error.description);
+    return new SchedulingDeniedError(error.description || 'forbidden', this.#goesOnWithoutTelling() && canGoOnWithoutTelling(details), details);
+  }
+  /**
+   * Puts the organizer's version of a meeting, the calendar part `blobId` of
+   * a mail, over the copy in the calendar; with `onlyCheck` says only whether
+   * it is newer; with `addDays`, when the calendar holds single days of a
+   * series only, puts the series next to them. The server compares the mail's From with the organizer of
+   * the stored event; whether that From can be believed is the caller's to
+   * judge. Null when the server doesn't offer it.
+   */
+  async takeOverInvitation(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean } = {}): Promise<InvitationTakeOver | null> {
+    // A guest's answer after all, whatever the mail calls it: asked before anything is written.
+    if (!options.onlyCheck && await this.takeOverInvitation(blobId, { onlyCheck: true }) === 'notAnUpdate') return 'notAnUpdate';
+    const result = await this.#takeOver<{ outcome?: InvitationTakeOver; answers?: unknown }>(blobId, options);
+    return result?.answers ? 'notAnUpdate' : result?.outcome ?? null;
+  }
+  /**
+   * Writes a guest's answer, the calendar part `blobId` of a mail, into the
+   * event the user organizes; with `onlyCheck` says only what it is to it.
+   * The server compares the mail's From with the guest of the stored event;
+   * whether that From can be believed is the caller's to judge. Null when
+   * the server doesn't offer it, and when it took the mail for something else
+   * than an answer: the file says what it is, whatever the mail calls it, and
+   * the organizer's version would change the whole event.
+   */
+  async takeOverGuestAnswer(blobId: string, options: { onlyCheck?: boolean } = {}): Promise<GuestAnswerReport | null> {
+    if (!options.onlyCheck && !(await this.takeOverGuestAnswer(blobId, { onlyCheck: true }))) return null;
+    const result = await this.#takeOver<Partial<GuestAnswerReport>>(blobId, options);
+    return result?.outcome && result.answers ? { outcome: result.outcome, guest: result.guest ?? null, answers: result.answers } : null;
+  }
+  async #takeOver<T>(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean }): Promise<T | null> {
+    if (!this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY)) return null;
+    return await invoke(this.c.transport,
+      call("CalendarEvent/takeOver", { accountId: this.c.api.getCalendarsAccountId(), blobId, ...options }),
+      { onError: 'throw', message: 'Failed to update the event', serverReason: true, jmap: true },
+      this.c.calendarUsing(),
+    ) as T;
   }
   async deleteCalendarEvent(eventId: string, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
@@ -1428,8 +1573,12 @@ export class CalendarSteps {
       if (result.notDestroyed?.[eventId]) {
         const error = result.notDestroyed[eventId];
         debug.error('CalendarEvent/set notDestroyed', { eventId, error });
+        if (sendSchedulingMessages && this.#goesOnWithoutTelling() && this.#isAboutTelling(error)) {
+          throw this.#cannotTell(error);
+        }
         throw new Error(error.description || "Failed to delete calendar event");
       }
+      noteNotTold(result);
       debug.log('calendar', 'CalendarEvent/set destroy success', { eventId, destroyed: result.destroyed });
       return;
     }

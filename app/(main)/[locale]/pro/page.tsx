@@ -22,6 +22,7 @@ import { usePaneBox } from '@/hooks/use-pane-box';
 import { useWindowRowHeight } from '@/hooks/use-window-row-height';
 import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
 import { EmbeddedContext } from "@/hooks/use-is-embedded";
+import { PushPromptSlot } from "@/components/push-prompt-slot";
 import { OrgAnnouncement } from "@/components/org/org-announcement";
 import { PolicyMissingNotice } from "@/components/org/policy-missing-notice";
 import { ImpersonationReturnBar } from "@/components/impersonation/impersonation-return-bar";
@@ -637,6 +638,7 @@ export default function ProHome() {
       <OrgAnnouncement />
       <PolicyMissingNotice />
       <ImpersonationReturnBar />
+      <PushPromptSlot />
     </>
   );
 

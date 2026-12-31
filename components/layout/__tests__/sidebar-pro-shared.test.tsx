@@ -63,6 +63,17 @@ describe('Pro sidebar shared mailboxes with several logins (#1486)', () => {
     } as never);
   });
 
+  it('passes the owning login to Delete on a folder outside the active group', async () => {
+    const onDeleteFolder = vi.fn();
+    const projects = own('work', 'Projects', null);
+    projects.myRights.mayDelete = true;
+    render(<Sidebar mailboxes={activeMailboxes} selectedMailbox="a-inbox" multiAccountMode
+      accountMailboxes={{ b: [...otherOwn.b, projects] }} onDeleteFolder={onDeleteFolder} />);
+    fireEvent.contextMenu(screen.getByText('Projects'));
+    fireEvent.click(await screen.findByTestId('mailbox-delete'));
+    expect(onDeleteFolder).toHaveBeenCalledWith('work', expect.any(String), 'b');
+  });
+
   it('lists the shared mailboxes of a login that is not the active one', () => {
     render(
       <Sidebar

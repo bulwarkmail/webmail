@@ -167,8 +167,19 @@
       "server_too_old": "Bulwark kræver Stalwart 1.0.3 eller nyere. Opdater Stalwart, eller brug Bulwark 1.22 indtil da.",
       "too_many_attempts": "For mange loginforsøg. Prøv igen senere.",
       "too_many_attempts_minutes": "For mange loginforsøg. Prøv igen om {minutes, plural, one {# minut} other {# minutter}}.",
-      "too_many_attempts_until": "For mange loginforsøg. Prøv igen efter {time}."
+      "too_many_attempts_until": "For mange loginforsøg. Prøv igen efter {time}.",
+      "other_account": "Login blev accepteret, men mailserveren bekræfter ikke, at det er den samme konto.",
+      "name_in_use": "Adressen tilhørte en anden konto, som stadig er i denne browser. Fjern først den konto her, og log derefter ind igen.",
+      "not_waiting": "Denne konto blev logget ind eller fjernet i en anden fane. Åbn loginsiden igen.",
+      "account_limit": "Kontolisten er fuld. Fjern først en konto her, og log derefter ind igen.",
+      "store_not_cleared": "Data, der er gemt på denne enhed under dette navn, kunne ikke lægges til side. Luk Bulwarks andre faner, og prøv igen.",
+      "browser_storage_full": "Browserens lager til Bulwark er fuldt, så data, der er gemt her under dette navn, kunne ikke lægges til side. Log ud af en konto, du ikke længere har brug for her, og prøv igen, eller slet dette websteds data i browserens indstillinger. Det sletter også usendte beskeder, der er gemt her."
     },
+    "remove_unsent": "Slettes sammen med denne konto: {items}.",
+    "remove_unsent_unknown": "Denne konto kan have usendte beskeder eller ikke-gemte ændringer her. De slettes.",
+    "sign_in_as_new": "Log ind som ny konto",
+    "sign_out_unfinished": "Du blev ikke logget helt ud, så denne browser kan stadig være logget ind. Det slutter også, hvis du sletter dette websteds data i browseren.",
+    "sign_out_again": "Log ud igen",
     "show_password": "Vis adgangskode",
     "hide_password": "Skjul adgangskode",
     "totp_toggle": "Jeg har en kode fra min godkendelsesapp",
@@ -203,10 +214,10 @@
     "demo_tagline": "Oplev en fuldt udstyret e-mailklient. Ingen konto påkrævet.",
     "demo_no_signup": "Ingen tilmelding nødvendig - udforsk frit med eksempeldata",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Åbn Bulwark-mobilappen?",
+      "description": "Denne loginside blev åbnet af en app på denne enhed. Dit login til {username} videregives til den app, der har registreret Bulwark-linket. Fortsæt kun, hvis du startede dette fra Bulwark-mobilappen.",
+      "confirm": "Giv videre til appen",
+      "cancel": "Bliv i webmailen"
     },
     "web_app": {
       "entry_title": "Indtast koden fra din browser",
@@ -366,9 +377,9 @@
     "unified_all_unread": "Alle ulæste",
     "unified_all_starred": "Alle med stjerne",
     "unified_all_mail": "Al post",
-    "remove_account": "Remove account",
+    "remove_account": "Fjern konto",
     "remove_account_title": "Fjern konto?",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "Fjern {account} fra denne enhed? Du kan tilføje den igen senere.",
     "labels": "Etiketter",
     "create_label": "Opret ny etiket",
     "mv_tasks": "Opgaver",
@@ -557,7 +568,7 @@
     },
     "permanent_delete_confirm_title": "Slet denne e-mail permanent?",
     "permanent_delete_confirm_message": "Denne e-mail vil blive slettet permanent. Denne handling kan ikke fortrydes.",
-    "permanent_delete_confirm_batch_message": "Disse {count, plural, one {1 e-mail} other {# e-mails}} vil blive slettet permanent. Denne handling kan ikke fortrydes.",
+    "permanent_delete_confirm_batch_message": "{count, plural, one {Denne e-mail} other {Disse # e-mails}} vil blive slettet permanent. Denne handling kan ikke fortrydes.",
     "empty_folder": {
       "button": "Tøm mappe",
       "confirm_title": "Tøm mappe",
@@ -672,7 +683,7 @@
     "forward": "Videresend",
     "delete": "Slet",
     "archive": "Arkivér",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "Arkivmappe blev ikke fundet — kan ikke arkivere e-mail",
     "star": "Stjernemarkér",
     "unstar": "Fjern stjernemarkering",
     "mark_unread": "Markér som ulæst",
@@ -924,7 +935,7 @@
       "refresh_info_organizer": "En deltager anmodede om de seneste begivenhedsdetaljer.",
       "declined_counter_info": "Organisatoren afviste et modforslag.",
       "authentication_failed_info": "Mailgodkendelseskontrol for denne invitation mislykkedes. Vær forsigtig med kalenderhandlinger.",
-      "authentication_missing_info": "Denne invitation inkluderer ikke bekræftet mailgodkendelse. Bekræft detaljerne med organisatoren, hvis noget ser usædvanligt ud.",
+      "authentication_missing_info": "Det er ikke sikkert, hvem der har sendt denne besked. Spørg afsenderen, hvis noget ser usædvanligt ud.",
       "sender_mismatch_info": "Denne invitation blev sendt fra {sender}, mens organisatoren i kalenderdataene er {organizer}.",
       "sender_mismatch_unverified_info": "Denne invitation blev sendt fra {sender}, mens organisatoren i kalenderdataene er {organizer}, og beskeden kunne ikke bekræftes.",
       "attendee_mismatch_info": "Dette svar blev sendt fra {sender}, mens deltageren, der svarer i kalenderdataene, er {attendee}.",
@@ -949,7 +960,6 @@
       "change_location": "Sted",
       "change_description": "Beskrivelse",
       "change_empty": "Ingen",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Anvend foreslåede ændringer",
       "proposal_applied": "Foreslåede ændringer anvendt.",
       "review_proposal": "Gennemgå forslag",
@@ -1115,6 +1125,29 @@
     "partly_signed": "En del af denne besked er ikke dækket af dens signatur.",
     "partly_signed_show_all": "Vis alt"
   },
+  "invitation_update": {
+    "checking": "Tjekker din kalender…",
+    "update_event": "Opdater begivenhed",
+    "newer_info": "Denne besked har en nyere version af begivenheden. Din kalender har stadig den gamle.",
+    "newer_changes": "Hvad ændres?",
+    "newer_confirm_title": "Opdater uden bekræftet afsender?",
+    "newer_confirm": "Det er ikke sikkert, hvem der har sendt denne besked. Din kalender ville overtage tid, sted og tekst fra den.",
+    "day_gone": "Denne dag er ikke længere i din kalender.",
+    "other_days_info": "Din kalender har kun andre dage i denne serie.",
+    "other_day_info": "Din kalender har kun andre dage i denne serie. Slet dem der for at tilføje det, beskeden indeholder.",
+    "answer_open": "Din kalender har ikke dette svar endnu.",
+    "answer_current": "Din kalender har dette svar.",
+    "answer_older": "Din kalender har et nyere svar fra {name}.",
+    "answer_old_time": "Dette svar gælder et tidligere tidspunkt for begivenheden.",
+    "answer_delegated": "{name} sender en anden. Din kalender forbliver, som den er.",
+    "answer_not_invited": "{name} er ikke på gæstelisten.",
+    "answer_not_from_guest": "Dette svar blev sendt fra en anden adresse end gæstens.",
+    "answer_not_found": "Denne begivenhed er ikke i din kalender.",
+    "answer_failed": "Det kunne ikke kontrolleres, om din kalender har dette svar.",
+    "check_again": "Kontrollér igen",
+    "answer_confirm": "Det er ikke sikkert, hvem der har sendt denne besked. Din kalender ville overtage dette svar.",
+    "mail_gone": "Denne besked er ikke længere på serveren."
+  },
   "reader_actions": {
     "restore": "Gendan",
     "delete_forever": "Slet permanent"
@@ -1242,6 +1275,7 @@
     "received_claim": "Afsenderens klassificering: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret citerer kun den signerede tekst.",
     "minimize": "Minimer",
     "maximize": "Fuld skærm",
     "restore": "Gendan",
@@ -1277,6 +1311,7 @@
     "add_link": "Tilføj link",
     "draft_saved": "Kladde gemt",
     "save_failed": "Kunne ikke gemme",
+    "plugin_save_failed": "Kladden blev ikke gemt, fordi et plugin ikke kunne klargøre den.",
     "discard_signed_out": "Kladden blev ikke slettet: kontoen, den blev gemt i, er ikke længere logget ind. Den bliver i den kontos kladder.",
     "to_placeholder": "Modtageres e-mailadresser",
     "cc_placeholder": "Cc-modtagere",
@@ -1344,6 +1379,8 @@
     },
     "upload_cancel": "Annuller upload",
     "upload_failed": "Kunne ikke uploade {filename}",
+    "signature_images_offline_signed": "Signaturbilleder forbliver links i beskeder, der signeres eller krypteres offline.",
+    "signature_images_not_embedded": "{count, plural, one {Et signaturbillede kunne ikke indlejres og blev sendt som et link} other {# signaturbilleder kunne ikke indlejres og blev sendt som links}}",
     "attachment_too_large": "\"{name}\" er større, end serveren tillader ({max} pr. fil)",
     "attachments_total_too_large": "Vedhæftningerne ville overskride serverens grænse på {max} pr. besked",
     "drop_files": "Træk filer hertil for at vedhæfte",
@@ -1525,7 +1562,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "For mange uploads. Prøv igen om {minutes, plural, one {# minut} other {# minutter}}.",
-    "retry_later": "For mange uploads. Prøv igen senere."
+    "retry_later": "For mange uploads. Prøv igen senere.",
+    "server_busy": "Mailserveren er optaget. Prøv igen om et øjeblik."
   },
   "attachment_rename": {
     "rename": "Omdøb",
@@ -1590,6 +1628,7 @@
     "pull_to_refresh": "Træk for at opdatere",
     "release_to_refresh": "Slip for at opdatere",
     "refreshing": "Opdaterer…",
+    "import_again": "Gentag importen for at tilføje det, der mangler.",
     "move_item_up": "Flyt {name} op",
     "move_item_down": "Flyt {name} ned"
   },
@@ -1838,6 +1877,12 @@
       "admin_enforced": "Gennemtvunget af administrator",
       "show_all": "Vis alle {count} temaer",
       "show_fewer": "Vis færre",
+      "more": "Flere temaer",
+      "more_browse": "Gennemse temaer",
+      "more_open": "Åbn markedspladsen",
+      "more_ask": "Bed din administrator om at tilføje flere",
+      "moved": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når din administrator tilføjer det.",
+      "moved_admin": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når du installerer det.",
       "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
       "part": {
         "tabs": "faner",
@@ -1848,7 +1893,36 @@
         "writing": "skrivningen",
         "keys": "tastaturgenvejene"
       },
-      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema."
+      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
+      "custom_tokens": {
+        "title": "Tilpas farver",
+        "description": "Skift enkelte farver i det aktive tema.",
+        "reset_all": "Nulstil alle",
+        "reset_one": "Nulstil farve",
+        "reset_variant": "Nulstil farver ({mode})",
+        "groups": {
+          "accent": "Fremhævning",
+          "surfaces": "Flader",
+          "text": "Tekst",
+          "status": "Kanter og status"
+        },
+        "tokens": {
+          "primary": "Primær fremhævningsfarve",
+          "selection": "Markering",
+          "unread": "Markering af ulæste beskeder",
+          "background": "Baggrund",
+          "sidebar": "Sidepanel",
+          "card": "Kort og menuer",
+          "foreground": "Primær tekst",
+          "muted_foreground": "Sekundær tekst",
+          "border": "Kanter",
+          "input": "Feltkanter",
+          "destructive": "Fejl",
+          "success": "Succes",
+          "warning": "Advarsel",
+          "info": "Information"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -1974,8 +2048,8 @@
         "label": "Samlet postkasse",
         "description": "Vis samlede mapper (Indbakke, Sendt osv.) for den aktive konto og dens delte mapper. Sektionen vises kun, når der er noget at samle: sammenlægning på tværs af alle konti er slået til med mere end én tilknyttet konto, en gruppepostkasse er inkluderet nedenfor, eller Al post, Ulæste eller Med stjerne er slået til. De tre er særskilte valg, som først vises, når din administrator slår dem til.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "På tværs af alle konti",
+          "description": "Sammenlæg den samlede postkasse på tværs af alle tilknyttede konti i stedet for kun den aktive konto."
         },
         "include_group": {
           "label": "Inkluder gruppepostkasser",
@@ -1987,8 +2061,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "Gælder for {account}.",
+        "no_folders": "Ingen mapper tilgængelige."
       },
       "colorful_sidebar_icons": {
         "label": "Farverige sidepane-ikoner",
@@ -1996,7 +2070,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "Giv hver beskedrække farvetone efter dens første etiket. Slå fra for at holde rækkerne neutrale; etiketprikker og mærker viser stadig farven."
       },
       "show_folder_total_count": {
         "label": "Vis samlet antal beskeder",
@@ -2127,7 +2201,7 @@
         "relay_locked_desc": "Push-relæ-URL'en er indstillet af din administrator og kan ikke ændres.",
         "status_active": "Aktiv på denne enhed",
         "status_inactive": "Ikke aktiveret på denne enhed",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Web Push er ikke tilgængelig i Bulwark Lite — det kræver Bulwark-serveren.",
         "status_demo": "Baggrundsnotifikationer er ikke tilgængelige i demoen.",
         "status_busy": "Arbejder…",
         "enable": "Slå til på denne enhed",
@@ -2164,11 +2238,11 @@
         "error_teardown": "Push er slået fra i denne browser, men mailserveren eller relayet kunne ikke nås. Der kan stadig komme notifikationer i nogle dage. Vil du stoppe dem før, så slå avancerede indstillinger til, når du er online igen, og tilbagekald denne enhed under Registrerede enheder."
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Alle konti",
+        "description": "Slå push-notifikationer til eller fra for flere konti på én gang. Ét browserabonnement dækker dem alle.",
+        "select_all": "Vælg alle tilknyttede konti",
+        "state_on": "notifikationer til",
+        "state_off": "notifikationer fra"
       },
       "sound_selection": {
         "title": "Lyd",
@@ -2183,8 +2257,8 @@
         "enabled_desc": "Vis notifikationer, når nye e-mails ankommer",
         "sound": "Lyd ved ny mail",
         "sound_desc": "Afspil en lydadvarsel, når nye e-mails ankommer",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Kun Indbakke",
+        "inbox_only_desc": "Giv kun besked om mail, der lander i Indbakke; spring mail over, som et filter flytter til en anden mappe"
       },
       "calendar": {
         "title": "Kalendernotifikationer",
@@ -2223,8 +2297,8 @@
         "preview_older": "Ældre:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "Område for datoformat",
+        "description": "Hvordan numeriske datoer opstilles (dag, måned, år)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2243,9 +2317,9 @@
         "monday": "Mandag"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "Tidszone",
+        "description": "Vis e-mail- og kalendertider i denne tidszone i stedet for den, din browser angiver",
+        "auto": "Automatisk ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2304,6 +2378,16 @@
         "delay_3s": "Efter 3 sekunder",
         "delay_5s": "Efter 5 sekunder",
         "never": "Aldrig"
+      },
+      "return_to_list_after_action": {
+        "label": "Vend tilbage til listen efter sletning, arkivering, flytning eller markering som ulæst"
+      },
+      "after_action": {
+        "label": "Efter sletning, arkivering, flytning eller markering som ulæst",
+        "automatic": "Automatisk",
+        "automatic_description": "Næste besked, når listen forbliver synlig, ellers tilbage til listen.",
+        "list": "Vend tilbage til listen",
+        "next": "Åbn den næste besked"
       },
       "delete_action": {
         "label": "Slet-handling",
@@ -2595,10 +2679,6 @@
         "reading_pane": "Åbn i læseruden",
         "new_window": "Åbn i et nyt vindue"
       },
-      "return_to_list_after_action": {
-        "label": "Vend tilbage til listen efter sletning, arkivering, flytning eller markering som ulæst",
-        "description": "Efter sletning, arkivering, flytning, rapportering som spam eller markering af den åbne besked som ulæst vendes der tilbage til beskedlisten i stedet for at åbne den næste besked."
-      },
       "swipe_right_action": {
         "label": "Handling ved strygning til højre (mobil)",
         "description": "På touch-enheder den handling, der udføres, når du stryger en besked til højre i listen."
@@ -2675,42 +2755,43 @@
         "add": "Tilføj konto"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "Sikkerhedskopi af kontoliste",
+        "description": "Gem listen over konti i denne browser på serveren, krypteret med en adgangskode kun du kender, og gendan den på en anden enhed. Postkasseadgangskoder gemmes ikke: du logger selv ind på hver gendannet konto.",
+        "description_passwords": "Gem listen over konti i denne browser på serveren, krypteret med en adgangskode kun du kender, og gendan den på en anden enhed. Du kan medtage postkasseadgangskoderne, så gendannede konti logger ind af sig selv.",
+        "status_none": "Der er ikke gemt nogen liste for {account}.",
+        "status_saved": "Der er gemt en liste for {account}.",
+        "save": "Gem liste",
+        "restore": "Gendan liste",
+        "delete": "Slet gemt liste",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "Slet den gemte kontoliste fra serveren?",
         "delete_message": "Andre enheder kan ikke længere gendanne kontiene fra den.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "password": "Sikkerhedskopiadgangskode",
+        "password_hint": "Mindst 10 tegn. Den kan ikke gendannes: hvis du glemmer den, skal du gemme listen igen med en ny.",
+        "restore_hint": "Adgangskoden, der blev valgt, da listen blev gemt.",
+        "confirm": "Bekræft adgangskode",
+        "include_passwords": "Medtag postkasseadgangskoder",
+        "include_passwords_hint": "Konti, der er logget ind her med adgangskode, logger ind af sig selv efter gendannelse. Alle, der kender sikkerhedskopiadgangskoden, får adgang til hver postkasse på listen.",
+        "saved": "Liste gemt ({count, plural, one {# konto} other {# konti}}).",
+        "restored": "Tilføjede konti: {added}. Allerede tilstedeværende opdaterede konti: {updated}. Åbn hver ny konto fra kontolisten for at logge ind.",
+        "restored_signed_in": "Tilføjede konti: {added}. Allerede tilstedeværende opdaterede konti: {updated}.",
+        "skipped": "{count, plural, one {# konto blev} other {# konti blev}} ikke tilføjet: kontogrænsen er nået.",
+        "saved_passwords": "Adgangskoder medtaget for {count, plural, one {# konto} other {# konti}}.",
+        "signed_in": "Logget ind på {count, plural, one {# konto} other {# konti}} med den gemte adgangskode.",
+        "sign_in_failed": "{count, plural, one {# gemt adgangskode blev} other {# gemte adgangskoder blev}} afvist: log ind på de konti fra kontolisten.",
+        "deleted": "Gemt liste slettet.",
+        "save_again": "Hvis du tidligere har gemt en liste, skal du gemme den igen.",
+        "prompt_title": "Gendan dine andre konti?",
+        "prompt_description": "Der er gemt en kontoliste for {account}. Indtast sikkerhedskopiadgangskoden for at tilføje dem i denne browser, eller gør det senere under Indstillinger.",
+        "prompt_not_now": "Ikke nu",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "Adgangskoderne stemmer ikke overens.",
+          "password_length": "Brug mindst 10 tegn.",
+          "unlock_failed": "Forkert adgangskode, eller listen blev gemt for en anden konto.",
+          "owner_signin_required": "Log ind på denne konto igen, og prøv derefter på ny.",
+          "https_required": "Dette kræver en sikker forbindelse (HTTPS).",
+          "storage_failed": "Serveren kunne ikke læse eller gemme listen. Prøv igen senere."
         },
         "other_server": "{count, plural, one {# konto blev} other {# konti blev}} ikke tilføjet: Denne browser har allerede en konto med samme brugernavn på en anden server på samme adresse. Fjern først den konto, og gendan derefter listen igen."
       },
@@ -3069,7 +3150,6 @@
       "error_create": "Kunne ikke oprette mappe",
       "error_rename": "Kunne ikke omdøbe mappe",
       "error_delete": "Kunne ikke slette mappe",
-      "error_delete_has_children": "Kan ikke slette mappe: den indeholder stadig undermapper. Slet eller flyt dem først.",
       "error_delete_has_email": "Kan ikke slette mappe: den indeholder stadig e-mails. Flyt eller slet dem først.",
       "error_role": "Kunne ikke opdatere mappens rolle",
       "hide_unsubscribed": {
@@ -3131,7 +3211,7 @@
         "button": "Vis genveje"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "Opdater cachelagrede data",
         "description": "Indlæs kontakter, kalendere og mapper fra serveren igen. Du forbliver logget ind.",
         "button": "Refresh",
         "confirm_title": "Opdater cachelagrede data?"
@@ -3266,6 +3346,7 @@
       "title": "E-mail-filtre",
       "description": "Opret regler til automatisk at sortere, mærke og administrere indkommende e-mails",
       "add_rule": "Tilføj regel",
+      "account_hint": "Regler gælder kun for mail, der ankommer til den valgte konto.",
       "no_rules": "Ingen filterregler",
       "vacation_active": "Fraværsbeskeder er aktive",
       "vacation_active_description": "Auto-svar er aktiveret for indkommende beskeder",
@@ -3381,6 +3462,7 @@
         "validate": "Valider",
         "cancel": "Annuller",
         "save": "Gem",
+        "reply_off": "Dit automatiske svar sendes ikke, mens dette script er aktivt.",
         "overwrite_title": "Erstat dine visuelle regler?",
         "overwrite_message": "Dette script indeholder ikke de regler, du har oprettet i den visuelle editor. Hvis du gemmer det, erstattes de, og det kan ikke fortrydes.",
         "show_current": "Vis det aktuelle script",
@@ -3391,6 +3473,11 @@
       "script_rule": "Skrevet som script",
       "made_elsewhere": "Lavet i en anden app",
       "show_script": "Vis script",
+      "scripts_off": "Ingen filterscripts er aktive",
+      "scripts_off_where": "Vælg et under Indstillinger > Filtre.",
+      "scripts_off_pick": "Vælg et filterscript",
+      "switch_on": "Slå til",
+      "reset_reply_off": "Dit automatiske svar slås også fra.",
       "script_mode_title": "Dine filtre er et script",
       "managed_by_tooltip": "Administreres af {source}. Redigér det i den pågældende app, eller brug raw Sieve-editoren.",
       "server_rules": "Serverregler",
@@ -4409,7 +4496,6 @@
     "toast_error_empty_all_partial": "Papirkurv tømt, men nogle konti mislykkedes",
     "toast_error_empty_all": "Kunne ikke tømme papirkurv",
     "delete_confirm_title": "Slet mappe",
-    "delete_confirm_message": "Slet mappen \"{name}\" permanent? Denne handling kan ikke fortrydes.",
     "prompt_new_folder": "Indtast et navn til den nye mappe.",
     "placeholder_folder_name": "Mappenavn",
     "create": "Opret",
@@ -4425,9 +4511,20 @@
     "toast_error_create": "Kunne ikke oprette mappe",
     "toast_error_rename": "Kunne ikke omdøbe mappe",
     "toast_error_delete": "Kunne ikke slette mappe",
-    "toast_error_delete_has_children": "Mappen har undermapper. Fjern dem først.",
-    "delete_with_contents_message": "Mappen \"{name}\" indeholder stadig {count, plural, one {1 besked} other {# beskeder}}. Slet mappen og alle dens beskeder? Dette kan ikke fortrydes.",
-    "delete_with_contents_confirm": "Slet mappe og beskeder",
+    "trash_tree": "Flyt “{name}” ({contents}) til papirkurven?",
+    "delete_tree_forever": "Slet “{name}” ({contents}) permanent?",
+    "trash_tree_rules": "Flyt “{name}” ({contents}) til papirkurven og slå {ruleCount, plural, =1 {filterreglen} other {filterreglerne}} {rules} fra?",
+    "disable_rules": "{ruleCount, plural, =1 {Filterreglen} other {Filterreglerne}} {rules} slås fra.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filterreglen} other {Filterreglerne}} {rules} {ruleCount, plural, =1 {forbliver aktiv} other {forbliver aktive}}.",
+    "filters_unavailable": "Ikke alle filtre kan kontrolleres her.",
+    "empty_tree": "Slet {folders} og {messages} permanent fra papirkurven?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# mappe} other {# mapper}}",
+    "tree_changed": "Mappens indhold er ændret. Tjek det, og prøv igen.",
+    "move_unknown": "Flytningen kunne ikke bekræftes. Tjek papirkurven.",
+    "delete_incomplete": "Nogle mapper er muligvis allerede slettet. Tjek, hvilke der er tilbage.",
+    "filters_off": "Nogle filtre kan stadig være slået fra. Tjek filtrene.",
+    "folder_restored": "Mappen er gendannet. Tjek, hvilke filterregler der stadig er slået fra.",
     "hide_folder": "Skjul i sidepanelet",
     "change_shared_account_icon": "Skift ikon eller billede…",
     "mark_all_confirm": "Markér alle ulæste beskeder på din personlige konto som læst? Det kan ikke fortrydes.",
@@ -4540,8 +4637,7 @@
     "collapse_named": "Skjul samtale: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Vis # ældre besked} other {Vis # ældre beskeder}}",
-    "return_to_list_follows_layout": "Indtil du ændrer det, følger det layoutet: fra, når listen og beskeden står side om side, ellers til."
+    "show_older": "{count, plural, one {Vis # ældre besked} other {Vis # ældre beskeder}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Vis kontoskifteren over mapperne. Slå det fra for at skifte konto med din avatar på navigationslinjen."
@@ -5016,6 +5112,8 @@
       "save_failed": "Kunne ikke gemme gruppe",
       "created": "Gruppe oprettet",
       "updated": "Gruppe opdateret",
+      "deleted": "Gruppe slettet",
+      "exported": "Gruppe eksporteret",
       "members_label": "Medlemmer",
       "search_members": "Søg efter kontakter at tilføje...",
       "no_members": "Ingen medlemmer i denne gruppe",
@@ -5024,7 +5122,7 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address.",
+      "no_member_emails": "Denne gruppe har ingen medlemmer med en e-mailadresse.",
       "contacts_kept": "Kontakterne i den bevares."
     },
     "import": {
@@ -5040,6 +5138,9 @@
       "import_button": "Importér",
       "importing": "Importerer...",
       "success": "{count, plural, one {1 kontakt importeret} other {# kontakter importeret}}",
+      "not_imported": "{count, plural, one {1 kontakt kunne ikke importeres} other {# kontakter kunne ikke importeres}}",
+      "not_loaded": "Dine kontakter kunne ikke indlæses, så det er uklart, hvilke der allerede er der. Prøv igen.",
+      "not_all_read": "Ikke alle adressebøger kunne læses, så måske er ikke alle dubletter markeret her.",
       "failed": "Import mislykkedes",
       "close": "Luk",
       "file_too_large": "Filen er for stor (max 5 MB)"
@@ -5391,11 +5492,11 @@
     "delete_dialog": {
       "event_title": "Slet begivenhed?",
       "event_message": "\"{title}\" bliver slettet. Det kan ikke fortrydes.",
-      "event_message_attendees": "\"{title}\" bliver slettet, og deltagerne får en aflysning.",
+      "event_message_attendees": "\"{title}\" slettes, og alle, der er inviteret herfra, får en aflysning.",
       "task_message": "\"{title}\" bliver slettet. Det kan ikke fortrydes.",
       "subscription_title": "Afmeld kalender?",
       "confirm": "Slet",
-      "others_cancellation": "{count, plural, one {Den anden deltager får en aflysning.} other {De {count} andre deltagere får en aflysning.}}"
+      "others_cancellation": "Alle, der er inviteret herfra, får en aflysning."
     },
     "attachments": {
       "title": "Vedhæftninger",
@@ -5533,6 +5634,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Mailserveren til afsendelse kan ikke nås.",
+      "refused": "Mailserveren afviste {names}.",
+      "unknownSender": "Kalenderserveren oplyste ikke, om den selv sender invitationer, så der blev ikke sendt nogen.",
+      "uncertain": "Det er ikke sikkert, at beskeden er nået frem til {names}.",
+      "not_yet": "De andre kender ikke til denne ændring endnu. De får besked, så snart den kan sendes.",
+      "not_yet_organizer": "Arrangøren kender ikke til denne ændring endnu. Vedkommende får besked, så snart den kan sendes.",
+      "uncertain_wait": "Vent 15 minutter, før du sender den igen.",
+      "notInvited": "{names} fik ingen invitation herfra og derfor heller ingen aflysning.",
+      "noAddress": "Der er ingen gyldig e-mailadresse til {names}.",
+      "over": "Mødet er slut, så ingen har fået besked.",
+      "tooMany": "Invitationer går til højst {limit, plural, =1 {# person} other {# personer}} i timen. Prøv igen senere.",
+      "tooManyGuests": "Invitationer går til højst {limit, plural, =1 {# person} other {# personer}} i timen, og dette møde har flere.",
+      "notYours": "Ikke blandt dine afsenderadresser: {names}.",
+      "organizerChanged": "Organisatoren af en begivenhed kan ikke ændres.",
+      "told": "{names} har allerede fået beskeden.",
+      "messageRefused": "Mailserveren afviste beskeden til {names}.",
+      "notTried": "Mailserveren var for længe om det, så der blev ikke sendt noget til {names}.",
+      "notSaved": "Beskeden blev sendt, men begivenheden blev ikke gemt.",
+      "notSetUp": "Der er ikke konfigureret en mailserver til afsendelse.",
+      "missed": "Ikke informeret: {names}."
+    },
     "notifications": {
       "event_created": "Begivenhed oprettet",
       "event_updated": "Begivenhed opdateret",
@@ -5549,6 +5672,7 @@
       "calendar_created": "Kalender oprettet",
       "calendar_deleted": "Kalender slettet",
       "event_move_error": "Kunne ikke flytte begivenhed",
+      "event_move_other_account": "Kalenderen hører til en anden konto, så begivenheden kan ikke flyttes dertil. Intet blev gemt.",
       "event_resize_error": "Kunne ikke ændre størrelse på begivenhed",
       "alert_title": "Kommende begivenhed",
       "alert_now": "Starter nu",
@@ -5557,6 +5681,11 @@
       "invitations_denied_title": "Invitationerne kan ikke sendes",
       "invitations_denied": "Serveren afviste at sende invitationerne: {reason}. Gem begivenheden uden at sende dem?",
       "save_without_invitations": "Gem uden invitationer",
+      "not_told": "Ikke alle fik besked",
+      "telling_denied_title": "De andre kan ikke få besked",
+      "telling_denied": "{reason} Vil du fortsætte uden at give besked?",
+      "delete_without_telling": "Slet uden at give besked",
+      "save_without_telling": "Gem uden at give besked",
       "rsvp_updated": "Svar opdateret",
       "rsvp_error": "Kunne ikke opdatere svar",
       "participant_limit": "Serveren tillader højst {max, plural, one {# deltager} other {# deltagere}} pr. begivenhed, arrangøren medregnet, så ændringen blev afvist. En administrator kan hæve grænsen.",
@@ -5610,6 +5739,7 @@
       "importing": "Importerer begivenheder...",
       "success": "{count, plural, one {# begivenhed importeret} other {# begivenheder importeret}}",
       "refused": "{count, plural, one {# begivenhed kunne ikke importeres} other {# begivenheder kunne ikke importeres}}: {reason}",
+      "not_imported": "{count, plural, one {# begivenhed kunne ikke importeres} other {# begivenheder kunne ikke importeres}}",
       "error": "Kunne ikke importere kalender",
       "file_too_large": "Filen overstiger 10 MB grænsen",
       "invalid_format": "Ugyldigt kalenderfilformat"
@@ -5849,6 +5979,10 @@
   "ux_pim_event": {
     "time_zone": "Tidszone",
     "time_zone_line": "Tidszone: {zone}",
+    "different_end_time_zone": "Anden tidszone for slut",
+    "end_time_zone": "Tidszone for slut",
+    "end_time_zone_line": "Tidszone for slut: {zone}",
+    "use_start_time_zone": "Brug tidszonen for start",
     "your_time": "{times} din tid",
     "zone_times": "{times} {zone} ({local} din tid)",
     "zone_only": "{times} {zone}",
@@ -5882,7 +6016,10 @@
     "updated": "{name} har opdateret \"{title}\"",
     "cancelled": "{name} har aflyst \"{title}\"",
     "untitled": "Unavngivet begivenhed",
-    "summary": "Ændringer i begivenheder, du deltager i: {count}"
+    "summary": "Ændringer i begivenheder, du deltager i: {count}",
+    "added": "{name} har tilføjet \"{title}\"",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Ændringer i kalendere, der er delt med dig: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} valgt.",
@@ -5933,6 +6070,11 @@
     "read_failed": "Meddelelsen kunne ikke læses. Prøv igen.",
     "images_dropped": "{count, plural, one {Ét billede kunne ikke indlæses og blev udeladt.} other {# billeder kunne ikke indlæses og blev udeladt.}}",
     "too_large_to_sync": "Skabelonen er større end de 8 KB, serveren gemmer pr. skabelon, så den bliver kun i denne browser."
+  },
+  "color_picker": {
+    "hue": "Farvetone",
+    "saturation": "Mætning",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarve",
@@ -6281,6 +6423,7 @@
     "suggestions_to": "Søg efter mails til {address}",
     "suggestions_remove_recent": "Fjern fra seneste søgninger",
     "has_words": "Indeholder ordene",
+    "message_body": "Beskedens tekst",
     "size": "Størrelse",
     "date_within": "Dato",
     "search_in": "Søg i",
@@ -6446,8 +6589,8 @@
     "duplicate_error": "Kunne ikke duplikere",
     "share": "Share",
     "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "shared_with_me": "Delt med mig",
+    "shared_by": "Delt af {name}",
     "shared_files_from": "Filer fra {name}",
     "create_file_success": "Fil oprettet",
     "create_file_error": "Kunne ikke oprette fil",
@@ -6854,6 +6997,19 @@
     "reload": "Genindlæs"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# usendt besked} other {# usendte beskeder}}",
+      "changes": "{count, plural, one {# ændring, der ikke blev gemt på serveren} other {# ændringer, der ikke blev gemt på serveren}}"
+    },
+    "set_aside": {
+      "text": "Ligger lukket på denne enhed fra en tidligere konto med dette navn: {items}.",
+      "text_unknown": "Der kan ligge usendte beskeder eller ikke-gemte ændringer fra en tidligere konto med dette navn lukket på denne enhed.",
+      "delete": "Slet",
+      "delete_note": "De hverken vises eller sendes. Sletningen kan ikke fortrydes.",
+      "checking": "Bulwark kontrollerer stadig noget, der er gemt på denne enhed til denne konto. Det hjælper at lukke de andre faner.",
+      "own": "Dine tidligere beskeder og ændringer, der ikke er sendt, er gemt på denne enhed. De kommer tilbage, når intet andet venter på at blive sendt.",
+      "since": "Siden {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Læs og skriv mail på denne enhed uden forbindelse.",
@@ -6928,6 +7084,9 @@
     "dismiss": "Afvis",
     "dismiss_label": "Afvis noten om {subject}",
     "banner": "Ændringer, der ikke blev gennemført: {count}",
+    "waiting_title": "Ændringer, der stadig venter",
+    "waiting_description": "Du lavede disse ændringer offline. De er ikke på serveren endnu og prøves automatisk igen.",
+    "waiting_banner": "Ændringer, der stadig venter: {count}",
     "toast": "Ændringer lavet offline, der ikke blev gennemført: {count}. Udbakken viser hvilke.",
     "storage_failed": "Denne enhed har ikke mere plads til offlinemail. Frigør plads, eller behold mindre i indstillingerne.",
     "signout_changes_title": "Log ud med ændringer, der ikke er gemt?",
@@ -6955,11 +7114,11 @@
     "confirm_accounts": "Alle konti logges ud",
     "confirm_button": "Fjern alt",
     "note_unknown": "Din organisation har fjernet denne kontos data fra denne enhed. Usendte beskeder kan også være slettet.",
-    "refused_waiting": "Usendte beskeder, der venter på din nye adgangskode: {count}. De bliver til {date}.",
+    "refused_waiting": "{count, plural, one {# usendt besked venter} other {# usendte beskeder venter}} på din nye adgangskode indtil {date}.",
     "refused_waiting_unknown": "Usendte beskeder venter måske på din nye adgangskode. De bliver til {date}.",
     "confirm_unsent_unknown": "Der venter måske usendte beskeder her. De går tabt.",
     "confirm_templates": "E-mailskabeloner gemt på denne enhed",
-    "session_waiting": "Usendte beskeder, der venter på din næste login: {count}. De bliver til {date}.",
+    "session_waiting": "{count, plural, one {# usendt besked venter} other {# usendte beskeder venter}} på dit næste login indtil {date}.",
     "session_waiting_unknown": "Usendte beskeder venter måske på din næste login. De bliver til {date}.",
     "needs_sign_in": "Kræver login",
     "switcher_waiting": "Usendte beskeder: {count}. Slettes fra denne enhed den {date}.",
@@ -7175,6 +7334,7 @@
       "error_signature_unchecked": "Pluginnets signatur kunne ikke kontrolleres. Det kører igen, næste gang appen åbnes, når kontrollen virker.",
       "error_signing_key_gone": "Serveren viser ikke længere den nøgle, som dette plugin blev signeret med, så det kører ikke. Din administrator kan fjerne det og installere det igen.",
       "error_signing_key_changed": "Serverens signeringsnøgle er ændret. Dette plugin starter igen, når din administrator har signeret det.",
+      "error_signing_key_not_pinned": "Serveren signerer plugins med en nøgle, som denne webmail ikke stoler på, så pluginet forbliver slået fra. Kontakt din administrator.",
       "accounts_heading": "Forbundne konti",
       "account_waiting": "{label} på {host} (login ikke afsluttet)",
       "forward_heading": "Videresender post til",
@@ -7183,6 +7343,7 @@
       "forward_remove_label": "Stop videresendelse til {address}",
       "disconnect": "Afbryd forbindelse",
       "disconnect_failed": "Kunne ikke afbryde forbindelsen til {label}",
+      "connect_again": "Hvis du tidligere har forbundet konti her, skal du forbinde dem igen.",
       "install_needs_version": "Dette plugin kræver Bulwark {required} eller nyere. Dette er Bulwark {current}: bed din administrator om at opdatere, eller installer en ældre version af pluginnet.",
       "install_storage": "Denne browser kunne ikke gemme pluginnet ({details}). Frigør diskplads eller tillad dette websted at gemme data, og prøv igen.",
       "toast_updated": "{name} opdateret til {version}",
@@ -7620,7 +7781,7 @@
     "account_error": "Kunne ikke søge i {account}",
     "recent_searches": "Seneste søgninger",
     "recurring": "Tilbagevendende",
-    "no_subject": "(no subject)",
+    "no_subject": "(intet emne)",
     "flat_by_date": "Fladt efter dato",
     "grouped": "Grupperet",
     "load_more": "Indlæs flere",
@@ -8266,6 +8427,22 @@
       "saved": "Dit navn er gemt.",
       "error": "Dit navn kunne ikke gemmes. Prøv igen."
     },
+    "your_picture": {
+      "label": "Dit billede",
+      "description": "Gemmes på dit kontaktkort.",
+      "change": "Skift",
+      "remove": "Fjern",
+      "saved": "Dit billede er gemt.",
+      "removed": "Dit billede blev fjernet.",
+      "save_error": "Dit billede kunne ikke gemmes. Prøv igen.",
+      "remove_error": "Dit billede kunne ikke fjernes. Prøv igen.",
+      "not_writable": "Ingen skrivbar personlig adressebog.",
+      "offline": "Utilgængelig offline.",
+      "load_failed": "Kontakter kunne ikke indlæses.",
+      "loading": "Indlæser kontakter…",
+      "change_aria": "Skift billede",
+      "remove_aria": "Fjern billede"
+    },
     "addresses": {
       "description": "De adresser, du kan sende fra, hver med sit eget navn og sin egen signatur.",
       "title": "Adresser og signaturer",
@@ -8300,12 +8477,15 @@
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruger signaturen fra {address}. Rediger den dér."
+      "shared_note": "Bruger signaturen fra {address}. Rediger den dér.",
+      "embed_images_label": "Indlejr billeder i sendte beskeder",
+      "embed_images_hint": "Signaturens https-billeder hentes og vedhæftes hver besked, der sendes fra webmailen, så de vises, selv når modtageren blokerer eksternt indhold."
     },
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",
       "signatures": "signatur e-mailsignatur sidefod identitet afsender fra-adresse signature",
-      "your_name": "visningsnavn fulde navn afsendernavn display name"
+      "your_name": "visningsnavn fulde navn afsendernavn display name",
+      "your_picture": "avatar foto billede profilbillede portræt"
     }
   },
   "desktop_sign_in": {
@@ -9886,6 +10066,7 @@
       "attention_session_secret": "SESSION_SECRET er ikke sat eller bruger en standardværdi. Sessionerne er ikke sikre.",
       "attention_admin_password": "ADMIN_PASSWORD er stadig sat i miljøvariablerne. Fjern den, nu hvor hashen er gemt sikkert.",
       "attention_node": "Denne server kører Node.js {version}, som har et alvorligt sikkerhedshul: En forespørgsel udefra kan få den til at gå ned eller køre kode på den. Opdater Node.js til 26.15.1 eller nyere, eller brug Node.js 24, og genstart Bulwark.",
+      "attention_mixed_build": "Denne server kører stadig {running}, selvom dens mappe har filer fra {installed}: den skjulte mappe .next blev ikke udskiftet. Pak {installed} ud i en tom mappe, og genstart Bulwark.",
       "licence_attention": "Licens: {parts}. Intet bliver slået fra.",
       "licence_expired": "udløbet",
       "licence_ends_in": "{count, plural, one {udløber om # dag} other {udløber om # dage}}",
@@ -10001,6 +10182,8 @@
       "availability_description": "{kind, select, theme {Om brugerne får dette tema, og om de kan slå det fra.} other {Om brugerne får dette plugin, og om de kan slå det fra.}}",
       "for_users": "For brugere",
       "plugin_off": "Pluginnet er slået fra for alle. Slå det først til øverst på denne side.",
+      "held_back": "Holdt tilbage",
+      "held_back_description": "Ingen har det nu: dette plugin forbinder til eksterne tjenester, og \"Ingen trafik til tredjeparter\" er slået til (Brugere > Sikkerhed).",
       "theme_always_on": "Altid slået til for alle",
       "theme_always_on_description": "Brugerne kan ikke deaktivere det. Når dette slås til, aktiveres temaet også.",
       "source": "Kilde",
@@ -10339,6 +10522,9 @@
       "website_url": "URL til firmaets websted",
       "username_placeholder": "Eksempeltekst til e-mailadressen ved login",
       "forgot_password_url": "URL til \"Har du glemt din adgangskode?\"",
+      "welcome_title": "Velkomstoverskrift",
+      "welcome_text": "Velkomsttekst",
+      "welcome_text_description": "Vises sammen med overskriften i loginkortet eller ved siden af det i det delte layout på en bred skærm. En tom linje starter et nyt afsnit. **Fed**, *kursiv* og [links](https://example.com) virker.",
       "accessibility_statement_url": "URL til tilgængelighedserklæring",
       "accessibility_feedback_url": "Rapportér en barriere (URL eller e-mailadresse)",
       "feedback_placeholder": "{url} eller {email}",
@@ -11294,7 +11480,7 @@
         "builtin_connector_in_mode": "Det capabilities-endepunkt, som connectoren spørger, svarer 404.",
         "builtin_favicons_used_by": "Afsenderikoner ved siden af beskeder, hentet af {path}.",
         "builtin_sender_icons_off": "Brugerne kan slå afsenderikoner fra under Indstillinger > Beskedliste.",
-        "builtin_favicons_in_mode": "Avatarer viser initialer; {path} svarer 403 før enhver forespørgsel.",
+        "builtin_favicons_in_mode": "Slået fra, medmindre {variable} peger på en anden vært.",
         "builtin_bimi_host": "'<'afsenderdomæne'>' (BIMI)",
         "builtin_bimi_used_by": "Brandlogoer (BIMI) til beskeder, der består DMARC, slået op af {path}: TXT-poster hos afsenderens domæne, derefter logoet, mærkecertifikatet og den CRL, de angiver.",
         "builtin_bimi_in_mode": "Avatarer viser ingen brandlogoer; {path} svarer 403 før ethvert opslag.",
@@ -11322,6 +11508,7 @@
         "kind_sidebar_app": "Sidepanel-app",
         "kind_wopi": "Dokumenteditor (WOPI)",
         "kind_libretranslate": "Oversættelse (LibreTranslate)",
+        "kind_sender_icons": "Afsenderikoner",
         "kind_error_reporting": "Fejlrapportering",
         "kind_tracing": "Sporing (OTLP)",
         "kind_branding": "Brandingbillede",
@@ -11910,6 +12097,10 @@
     "security": "Kryptering",
     "security_none": "Ingen",
     "path": "Sti",
+    "invitations": "Hvem sender invitationer",
+    "invitations_auto": "Automatisk",
+    "invitations_proxy": "Denne proxy",
+    "invitations_server": "Kalenderserveren",
     "summary": "{host}, port {port}, {security}",
     "off": "Fra",
     "change": "Skift",

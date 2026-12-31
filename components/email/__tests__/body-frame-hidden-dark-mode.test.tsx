@@ -67,7 +67,7 @@ describe('hidden iframe in Firefox (null getComputedStyle)', () => {
         fit={{ enabled: false }}
         downloadsOffRef={{ current: false }}
         selectionMenu={{ openRef: { current: () => false } }}
-        onCidLink={() => {}}
+        onCidLink={() => {}} cidParts={new Map()}
       />,
     );
 

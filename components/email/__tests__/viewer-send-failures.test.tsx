@@ -1,8 +1,10 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { NoLongerScheduledError, SendUnconfirmedError, SubmissionQuotaError } from '@/lib/jmap/email-submission';
 import { RequestNotSentError } from '@/lib/jmap/core/errors';
+import { emailHooks } from '@/lib/plugin-hooks';
 import { quickReplyBoxFor } from '@/lib/quick-reply-boxes';
 import { toast } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -105,7 +107,7 @@ describe('viewer send failures', () => {
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('submission_quota'));
-    expect(onQuickReply).toHaveBeenCalledWith('Thanks!', { composerId: expect.any(String), quickReplyKey: expect.any(String) });
+    expect(onQuickReply).toHaveBeenCalledWith('Thanks!', { composerId: expect.any(String), quickReplyKey: expect.any(String), signal: expect.any(AbortSignal) });
     expect((box as HTMLTextAreaElement).value).toBe('Thanks!');
   });
 
@@ -207,6 +209,39 @@ describe('viewer send failures', () => {
 
     await waitFor(() => expect(onRescheduleScheduled).toHaveBeenCalledTimes(1));
     expect(new Date(onRescheduleScheduled.mock.calls[0][0]).getHours()).toBe(13);
+  });
+
+  it('checks and learns the delayed-send limit for a shared scheduled message account', async () => {
+    const onRescheduleScheduled = vi.fn().mockResolvedValue(undefined);
+    const WEEK = 7 * 86400;
+    const MONTH = 30 * 86400;
+    const hasDelayedSend = vi.fn((accountId?: string) => accountId === 'shared-team');
+    const getMaxDelayedSend = vi.fn((accountId?: string) => (accountId === 'shared-team' ? WEEK : 0));
+    const findMaxDelayedSend = vi.fn(async (accountId?: string) => (accountId === 'shared-team' ? MONTH : WEEK));
+    useAuthStore.setState({ client: { hasDelayedSend, getMaxDelayedSend, findMaxDelayedSend } as never });
+    render(
+      <EmailViewer
+        email={makeEmail({ ...scheduled(), scheduledAccountId: 'shared-team' })}
+        mailboxes={mailboxes}
+        selectedMailbox="inbox"
+        currentMailboxRole="inbox"
+        onRescheduleScheduled={onRescheduleScheduled}
+      />,
+    );
+
+    fireEvent.click(screen.getAllByText('reschedule_send').at(-1)!);
+    const dialog = await screen.findByRole('dialog');
+    const dateInput = (dialog.querySelector('input[type="text"], input[type="date"]') ?? screen.getByLabelText('date_of')) as HTMLInputElement;
+    await waitFor(() => expect(dateInput.value).not.toBe(''));
+    const inTenDays = new Date(Date.now() + 10 * 86_400_000);
+    const yyyy = inTenDays.getFullYear();
+    const mm = String(inTenDays.getMonth() + 1).padStart(2, '0');
+    const dd = String(inTenDays.getDate()).padStart(2, '0');
+    fireEvent.change(dateInput, { target: { value: `${yyyy}-${mm}-${dd}` } });
+    fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((b) => b.getAttribute('type') === 'submit')!);
+
+    await waitFor(() => expect(onRescheduleScheduled).toHaveBeenCalledTimes(1));
+    expect(findMaxDelayedSend).toHaveBeenCalledWith('shared-team');
   });
 
   it('says the message was already sent when it went out while room was made on Stalwart 1.0', async () => {
@@ -450,11 +485,11 @@ describe('a quick reply whose send fails', () => {
   const clientA = { getAccountId: () => 'acc-a' };
   const box = () => screen.getByPlaceholderText('quick_reply_to') as HTMLTextAreaElement;
   let save: ReturnType<typeof vi.fn<(body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>>>;
-  let openDraft: ReturnType<typeof vi.fn<(draftId: string, login: string) => void>>;
+  let openDraft: ReturnType<typeof vi.fn<(draftId: string, login: string, answers: unknown) => void>>;
   beforeEach(() => {
     useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: (id: string) => (id === 'login-a' ? clientA : undefined) } as never);
     save = vi.fn<(body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>>().mockResolvedValue('draft-1');
-    openDraft = vi.fn<(draftId: string, login: string) => void>();
+    openDraft = vi.fn<(draftId: string, login: string, answers: unknown) => void>();
   });
   afterEach(() => {
     useAuthStore.setState({ isAuthenticated: false, activeAccountId: null, getClientForAccount: () => undefined } as never);
@@ -512,7 +547,7 @@ describe('a quick reply whose send fails', () => {
     expect(notice.options.message).toBe('submission_quota');
     expect(notice.options.action!.label).toBe('open_draft');
     notice.options.action!.onClick();
-    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a');
+    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a', expect.objectContaining({ keyword: '$answered', login: 'login-a' }));
   });
 
   it('moved on: the next message keeps its own text and the reply is saved as a draft to its own message', async () => {
@@ -574,7 +609,7 @@ describe('a quick reply whose send fails', () => {
     const notice = lastNotice();
     expect(notice.title).toBe('quick_reply_saved_to_drafts');
     notice.options.action!.onClick();
-    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a');
+    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a', expect.objectContaining({ keyword: '$answered', login: 'login-a' }));
     await leaveTo(makeEmail());
     await leaveTo(makeEmail({ id: 'e3' }));
     expect(save).toHaveBeenCalledOnce();
@@ -701,7 +736,8 @@ describe('a quick reply typed and left without sending it', () => {
   const handOver = vi.fn<(body: string) => boolean>();
   beforeEach(() => {
     resetComposeFlushRegistry();
-    useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: () => ({ getAccountId: () => 'acc-a' }) } as never);
+    const client = { getAccountId: () => 'acc-a' };
+    useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: () => client } as never);
     save.mockReset().mockResolvedValue('draft-1');
     handOver.mockReset().mockReturnValue(true);
   });
@@ -720,6 +756,36 @@ describe('a quick reply typed and left without sending it', () => {
     return event.defaultPrevented;
   };
 
+  it('keeps a quick reply in the window where a plugin prepares it', () => {
+    const hook = emailHooks.onPrepareDraftSave.register('prepare', draft => draft);
+    try {
+      typed();
+      expect(closeWindow()).toBe(true);
+      expect(handOver).not.toHaveBeenCalled();
+      expect(box().value).toBe('Half a thought');
+    } finally {
+      hook.dispose();
+    }
+  });
+
+  it('puts a refused save back only under the message it answers', async () => {
+    save.mockRejectedValueOnce(new Error('Drafts refused'));
+    const { show } = typed();
+    show(makeEmail({ id: 'e2' }));
+    await settle();
+    expect(box().value).toBe('');
+    show(makeEmail());
+    await waitFor(() => expect(box().value).toBe('Half a thought'));
+  });
+
+  it('restores a refused save when the reader mounts again in Strict Mode', async () => {
+    save.mockRejectedValueOnce(new Error('Drafts refused'));
+    typed().unmount();
+    await settle();
+    render(<EmailViewer email={makeEmail()} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={vi.fn()} onSaveQuickReplyDraft={save} />, { reactStrictMode: true });
+    await waitFor(() => expect(box().value).toBe('Half a thought'));
+  });
+
   it('is saved once as a draft reply to its own message, through its login', async () => {
     const { show, unmount } = typed();
     show(makeEmail({ id: 'e2' }));
@@ -729,6 +795,58 @@ describe('a quick reply typed and left without sending it', () => {
     await settle();
     expect(save).toHaveBeenCalledOnce();
     expect(save).toHaveBeenCalledWith('Half a thought', expect.objectContaining({ email: expect.objectContaining({ id: 'e1' }), login: 'login-a' }));
+  });
+
+  it('keeps typing in place when an existing draft arrives and does not create another on leaving', async () => {
+    const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' as const, onQuickReply: vi.fn(), onSaveQuickReplyDraft: save };
+    const view = render(<EmailViewer email={makeEmail()} {...props} />);
+    const input = box();
+    fireEvent.change(input, { target: { value: 'Half a thought' } });
+    const replyDraft = { preview: 'Already saved', onEdit: vi.fn(), onDiscard: vi.fn() };
+    view.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
+    expect(box()).toBe(input);
+    view.rerender(<EmailViewer email={makeEmail({ id: 'e2' })} {...props} />);
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+    expect(closeWindow()).toBe(true);
+    view.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
+    await waitFor(() => expect(box().value).toBe('Half a thought'));
+    fireEvent.change(box(), { target: { value: 'The whole thought' } });
+    await act(async () => { expect((await flushComposers(1000)).failed).toBe(0); });
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith('The whole thought', { email: expect.objectContaining({ id: 'e1' }), login: 'login-a' });
+  });
+
+  it('saves interrupted typing separately on sign-out even after leaving the reader', async () => {
+    const { rerender, unmount } = typed();
+    rerender(<EmailViewer email={makeEmail()} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox"
+      onQuickReply={vi.fn()} onSaveQuickReplyDraft={save} replyDraft={{ preview: 'Already saved', onEdit: vi.fn(), onDiscard: vi.fn() }} />);
+    unmount();
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    expect(await flushComposers(1000)).toMatchObject({ failed: 0, settled: 1 });
+    expect(save).toHaveBeenCalledExactlyOnceWith('Half a thought', { email: expect.objectContaining({ id: 'e1' }), login: 'login-a' });
+    expect(closeWindow()).toBe(false);
+  });
+
+  it('keeps interrupted typing from two open readers for the same message on sign-out', async () => {
+    const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' as const, onQuickReply: vi.fn(), onSaveQuickReplyDraft: save };
+    const replyDraft = { preview: 'Already saved', onEdit: vi.fn(), onDiscard: vi.fn() };
+    const first = render(<EmailViewer email={makeEmail()} {...props} />);
+    const second = render(<EmailViewer email={makeEmail()} {...props} />);
+    const boxes = screen.getAllByPlaceholderText('quick_reply_to') as HTMLTextAreaElement[];
+    fireEvent.change(boxes[0], { target: { value: 'First reader thought' } });
+    fireEvent.change(boxes[1], { target: { value: 'Second reader thought' } });
+    first.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
+    second.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
+    first.unmount();
+    second.unmount();
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    expect(await flushComposers(1000)).toMatchObject({ failed: 0, settled: 2 });
+    expect(save.mock.calls.map(([text]) => text)).toEqual(['First reader thought', 'Second reader thought']);
+    expect(closeWindow()).toBe(false);
   });
 
   it('is saved when the reader closes', async () => {
@@ -755,9 +873,11 @@ describe('a quick reply typed and left without sending it', () => {
 
   it('is one draft when the user types on after a sign-out that did not happen, and none once the reply is out', async () => {
     let next = 0;
+    const deleteEmail = vi.fn(async () => {});
     const client = {
+      ...draftMethods(deleteEmail),
       getAccountId: () => 'acc-a', resolveSendAccountId: async () => 'acc-a',
-      createDraft: vi.fn(async (...args: unknown[]) => { void args; next += 1; return `draft-${next}`; }), deleteEmail: vi.fn(async () => {}),
+      createDraft: vi.fn(async (...args: unknown[]) => { void args; next += 1; return `draft-${next}`; }), deleteEmail,
     };
     useAuthStore.setState({ getClientForAccount: () => client } as never);
     save.mockImplementation((body, extra) => saveQuickReplyDraft({

@@ -1,8 +1,10 @@
-import { beginEmailListRequest, captureEmailListQuery, setForThisLogin } from "@/stores/email/list-requests";
+import { destroyTrashChildren, trashChildren } from '@/lib/folder-trash';
+import { beginFirstPage, captureEmailListQuery, newList, noList, setForThisLogin } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import type { Email, Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
+import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { positionsByAccount, fetchUnifiedEmails, fetchCrossViewEmails, resolveJmapTarget, unifiedEmptyTargets, type UnifiedAccountClient } from "@/lib/unified-mailbox";
@@ -83,7 +85,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         listHold: null,
         viewToken: token,
       });
-      const isCurrentView = beginEmailListRequest(get);
+      const { isCurrentView, end } = beginFirstPage(get);
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const order = getMessageListOrderFor(role);
@@ -94,7 +96,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         // while this was in flight — don't let a stale response overwrite it.
         if (!isCurrentView()) return;
         set({
-          emails,
+          ...newList(emails),
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           listOrder: order,
@@ -111,16 +113,16 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           error: message,
           listError: message,
           isLoading: false,
-          emails: [],
-          hasMoreEmails: false,
-          totalEmails: 0,
+          ...noList(),
         });
+      } finally {
+        end();
       }
     },
 
     loadMoreUnifiedEmails: async (accounts) => {
-      const { isLoadingMore, hasMoreEmails, emails, unifiedRole } = get();
-      if (isLoadingMore || !hasMoreEmails || !unifiedRole) return;
+      const { isLoadingMore, hasMoreEmails, emails, unifiedRole, oldRows } = get();
+      if (isLoadingMore || !hasMoreEmails || !unifiedRole || oldRows) return;
       // A page of a view the user has left belongs to no list (loadMoreEmails).
       const isCurrentView = captureEmailListQuery(get);
 
@@ -171,7 +173,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       }
     },
 
-    emptyUnifiedMailbox: async (accounts, role) => {
+    emptyUnifiedMailbox: async (accounts, role, confirmed) => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const errors = new Map<string, string>();
@@ -188,6 +190,17 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       const counts = await Promise.all(targets.map(async ({ account, mailbox }): Promise<number> => {
         try {
           const { jmapMailboxId, jmapAccountId } = resolveJmapTarget(account, mailbox);
+          const children = trashChildren(mailbox, account.mailboxes);
+          if (children.length || (confirmed && role === 'trash')) {
+            try {
+              await destroyTrashChildren(account.client, jmapAccountId, mailbox, children);
+            } finally {
+              if (children.length && loginClient(account.clientAccountId) === account.client) {
+                if (account.clientAccountId === useAuthStore.getState().activeAccountId) await get().fetchMailboxes(account.client);
+                else await get().fetchAccountMailboxes(account.client, account.clientAccountId);
+              }
+            }
+          }
           const count = await account.client.emptyMailbox(jmapMailboxId, jmapAccountId);
           void emailHooks.onMailboxEmpty.emit({ mailboxId: mailbox.id, role: mailbox.role ?? null, count: mailbox.totalEmails });
           set((state) => zeroedFolderPatch(state, account.clientAccountId, mailbox.id));
@@ -240,7 +253,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         listHold: null,
         viewToken: token,
       });
-      const isCurrentView = beginEmailListRequest(get);
+      const { isCurrentView, end } = beginFirstPage(get);
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const teamFilter = unifiedTeamFilterFor();
@@ -250,7 +263,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         // while this was in flight — don't let a stale response overwrite it.
         if (!isCurrentView()) return;
         set({
-          emails,
+          ...newList(emails),
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           isLoading: false,
@@ -265,10 +278,10 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           error: message,
           listError: message,
           isLoading: false,
-          emails: [],
-          hasMoreEmails: false,
-          totalEmails: 0,
+          ...noList(),
         });
+      } finally {
+        end();
       }
     },
 

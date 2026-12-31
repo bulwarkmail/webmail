@@ -60,6 +60,13 @@ describe('optional attendees in the event editor', () => {
     expect(participants.bob.roles).toEqual({ attendee: true });
   });
 
+  it('saves an explicit guest change even if the event names no organizer', async () => {
+    const event = { ...meeting({ bob: person('bob@example.org', { attendee: true }) }), organizerCalendarAddress: null };
+    const participants = await edit(event, () => fireEvent.click(screen.getByTestId('participant-optional-toggle')));
+
+    expect(participants.bob.roles).toMatchObject({ optional: true });
+  });
+
   it('marks an attendee optional, and required again, from their chip', async () => {
     const participants = await edit(own(), () => {
       const toggles = screen.getAllByTestId('participant-optional-toggle');
@@ -70,6 +77,26 @@ describe('optional attendees in the event editor', () => {
 
     expect(participants.bob.roles).toEqual({ attendee: true, optional: true });
     expect(participants.carol.roles).toEqual({ attendee: true, chair: true });
+  });
+
+  // An empty DESCRIPTION is a change to the meeting: Stalwart mails every guest (measured on 1.0.3, 1.3.2 and 1.4.0).
+  it('sends no empty description and no all-day field that says nothing new', async () => {
+    const saved = async (description: string | undefined, change: () => void, more = {}) => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(<EventModal event={{ ...own(), description, ...more } as CalendarEvent} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
+      change();
+      fireEvent.click(screen.getByText('form.save'));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      cleanup();
+      return onSave.mock.calls[0][0] as Partial<CalendarEvent>;
+    };
+
+    const untouched = await saved(undefined, () => {}, { showWithoutTime: undefined });
+    expect(untouched).not.toHaveProperty('description');
+    // The same goes for this one on 1.4.0, for a meeting made before the upgrade from 1.3.
+    expect(untouched).not.toHaveProperty('showWithoutTime');
+    expect(await saved(undefined, () => fireEvent.click(screen.getByLabelText('events.all_day')))).toMatchObject({ showWithoutTime: true });
+    expect(await saved('Agenda', () => fireEvent.change(screen.getByDisplayValue('Agenda'), { target: { value: '' } }))).toMatchObject({ description: '' });
   });
 
   it('starts a new attendee as required', async () => {

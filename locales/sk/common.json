@@ -167,8 +167,19 @@
       "server_too_old": "Bulwark potrebuje Stalwart 1.0.3 alebo novší. Aktualizujte Stalwart, alebo dovtedy používajte Bulwark 1.22.",
       "too_many_attempts": "Príliš veľa pokusov o prihlásenie. Skúste to znova neskôr.",
       "too_many_attempts_minutes": "Príliš veľa pokusov o prihlásenie. Skúste to znova o {minutes, plural, one {# minútu} few {# minúty} many {# minúty} other {# minút}}.",
-      "too_many_attempts_until": "Príliš veľa pokusov o prihlásenie. Skúste to znova po tomto čase: {time}."
+      "too_many_attempts_until": "Príliš veľa pokusov o prihlásenie. Skúste to znova po tomto čase: {time}.",
+      "other_account": "Prihlásenie bolo prijaté, ale poštový server nepotvrdil, že ide o rovnaký účet.",
+      "name_in_use": "Táto adresa patrila inému účtu, ktorý je stále v tomto prehliadači. Najprv tu tento účet odstráňte a potom sa znova prihláste.",
+      "not_waiting": "Tento účet bol prihlásený alebo odstránený na inej karte. Otvorte prihlasovaciu stránku znova.",
+      "account_limit": "Zoznam účtov je plný. Najprv tu niektorý účet odstráňte a potom sa znova prihláste.",
+      "store_not_cleared": "Údaje uložené v tomto zariadení pod týmto názvom sa nepodarilo odložiť nabok. Zatvorte ostatné karty Bulwarku a skúste to znova.",
+      "browser_storage_full": "Úložisko prehliadača pre Bulwark je plné, preto sa údaje uložené tu pod týmto názvom nepodarilo odložiť nabok. Odhláste účet, ktorý tu už nepotrebujete, a skúste to znova, alebo vymažte údaje tejto stránky v nastaveniach prehliadača. Tým sa vymažú aj neodoslané správy uložené tu."
     },
+    "remove_unsent": "S týmto účtom sa odstráni: {items}.",
+    "remove_unsent_unknown": "Tento účet tu môže mať neodoslané správy alebo neuložené zmeny. Odstránia sa.",
+    "sign_in_as_new": "Prihlásiť sa ako nový účet",
+    "sign_out_unfinished": "Odhlásenie sa nedokončilo, takže tento prehliadač môže byť stále prihlásený. Ukončíte to aj vymazaním údajov tejto stránky v prehliadači.",
+    "sign_out_again": "Odhlásiť sa znova",
     "show_password": "Zobraziť heslo",
     "hide_password": "Skryť heslo",
     "totp_toggle": "Mám kód z overovacej aplikácie",
@@ -203,10 +214,10 @@
     "demo_tagline": "Vyskúšajte plnohodnotného e-mailového klienta. Účet nie je potrebný.",
     "demo_no_signup": "Bez registrácie – voľne preskúmajte s ukážkovými dátami",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Otvoriť mobilnú aplikáciu Bulwark?",
+      "description": "Túto prihlasovaciu stránku otvorila aplikácia na tomto zariadení. Vaše prihlásenie pre {username} sa odovzdá aplikácii, ktorá zaregistrovala odkaz Bulwark. Pokračujte len vtedy, ak ste to spustili z mobilnej aplikácie Bulwark.",
+      "confirm": "Odovzdať aplikácii",
+      "cancel": "Zostať vo webmaile"
     },
     "web_app": {
       "entry_title": "Zadajte kód z prehliadača",
@@ -412,7 +423,7 @@
     "registration_failed": "Registrácia obslužnej aplikácie protokolu zlyhala",
     "opening_mailto": "Otvára sa editor...",
     "opening_webcal": "Otvára sa kalendár...",
-    "browser_note": "Prehľadávač alebo operáčný systém vás môže požiadať o potvrdenie.",
+    "browser_note": "Váš prehliadač alebo operačný systém vás môže požiadať o potvrdenie a môže vyžadovať, aby bola aplikácia {appName} nainštalovaná skôr, než ju vyberiete ako predvolenú aplikáciu.",
     "select_account_title": "Vybrať účet",
     "select_mailto_account": "Vyberte účet, v ktorom sa má tento e-mailový odkaz otvoriť.",
     "select_webcal_account": "Vyberte účet, v ktorom sa má tento kalendárový odkaz otvoriť.",
@@ -535,7 +546,7 @@
       "select": "Vybrať e-maily",
       "select_row": "Vybrať {sender}: {subject}",
       "select_all": "Vybrať všetko",
-      "selected_messages": "{count, plural, one {1 e-mail} other {# e-mailov}} vybraných",
+      "selected_messages": "{count, plural, one {Vybraný 1 e-mail} few {Vybrané # e-maily} other {Vybraných # e-mailov}}",
       "mark_read": "Označiť ako prečítané",
       "mark_unread": "Označiť ako neprečítané",
       "delete": "Odstrániť",
@@ -557,7 +568,7 @@
     },
     "permanent_delete_confirm_title": "Trvalo odstrániť tento e-mail?",
     "permanent_delete_confirm_message": "Tento e-mail bude trvalo odstránený. Túto akciu nie je možné vrátiť.",
-    "permanent_delete_confirm_batch_message": "Týchto {count, plural, one {1 e-mail} other {# e-mailov}} bude trvalo odstránených. Túto akciu nie je možné vrátiť.",
+    "permanent_delete_confirm_batch_message": "{count, plural, one {Tento 1 e-mail bude natrvalo odstránený.} few {Tieto # e-maily budú natrvalo odstránené.} other {Týchto # e-mailov bude natrvalo odstránených.}} Túto akciu nie je možné vrátiť.",
     "empty_folder": {
       "button": "Vyprázdniť priečinku",
       "confirm_title": "Vyprázdniť priečinku",
@@ -569,7 +580,7 @@
     },
     "no_scheduled_emails": "Žiadne naplánované e-maily",
     "no_scheduled_emails_description": "Správy naplánované na neskôr sa zobrazia tu.",
-    "scheduled_count": "{count, plural, one {1 naplánovaný e-mail} other {# naplánovaných e-mailov}}",
+    "scheduled_count": "{count, plural, one {1 naplánovaný e-mail} few {# naplánované e-maily} other {# naplánovaných e-mailov}}",
     "cancel_scheduled_send": "Zrušiť odoslanie",
     "reschedule_send": "Prenaplánovať",
     "cancel_and_edit": "Zrušiť a upraviť",
@@ -672,7 +683,7 @@
     "forward": "Preposlať",
     "delete": "Odstrániť",
     "archive": "Archivovať",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "Priečinok Archív sa nenašiel — e-mail nie je možné archivovať",
     "star": "Označiť hviezdičkou",
     "unstar": "Odstrániť hviezdičku",
     "mark_unread": "Označiť ako neprečítané",
@@ -904,7 +915,7 @@
       "cancelled_title": "Udalosť zrušená",
       "organizer": "Organizátor: {name}",
       "organizer_label": "Organizátor:",
-      "attendees": "{count, plural, one {# účastník} other {# účastníkov}}",
+      "attendees": "{count, plural, one {# účastník} few {# účastníci} other {# účastníkov}}",
       "accept": "Prijаť",
       "maybe": "Možno",
       "decline": "Odmietnuť",
@@ -924,7 +935,7 @@
       "refresh_info_organizer": "Účastník požiadal o najnovšie podrobnosti o udalosti.",
       "declined_counter_info": "Organizátor zamietol protinavárh.",
       "authentication_failed_info": "Overenie správ pre túto pozvánku zlyhalo. Zaobchádzajte s akciami kalendára opatrne.",
-      "authentication_missing_info": "Táto pozvánka neobsahuje overené overenie správ. Potvrdte podrobnosti s organizátorom.",
+      "authentication_missing_info": "Nie je isté, kto túto správu odoslal. Ak sa vám niečo zdá nezvyčajné, opýtajte sa odosielateľa.",
       "sender_mismatch_info": "Táto pozvánka bola odoslaná od {sender}, zatiaľčo organizátor v dátach kalendára je {organizer}.",
       "sender_mismatch_unverified_info": "Táto pozvánka bola odoslaná od {sender}, zatiaľčo organizátor v dátach kalendára je {organizer}, a správu sa nepodarilo overiť.",
       "attendee_mismatch_info": "Táto odpoveď bola odoslaná od {sender}, zatiaľ čo odpovedajúci účastník v dátach kalendára je {attendee}.",
@@ -949,7 +960,6 @@
       "change_location": "Miesto",
       "change_description": "Popis",
       "change_empty": "Žiadne",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Použiť navrhované zmeny",
       "proposal_applied": "Navrhované zmeny boli použité.",
       "review_proposal": "Skontrolovať návrh",
@@ -1115,6 +1125,29 @@
     "partly_signed": "Časť tejto správy nie je pokrytá jej podpisom.",
     "partly_signed_show_all": "Zobraziť všetko"
   },
+  "invitation_update": {
+    "checking": "Kontroluje sa kalendár…",
+    "update_event": "Aktualizovať udalosť",
+    "newer_info": "Táto správa obsahuje novšiu verziu udalosti. Vo vašom kalendári je ešte stará.",
+    "newer_changes": "Čo sa mení",
+    "newer_confirm_title": "Aktualizovať bez potvrdeného odosielateľa?",
+    "newer_confirm": "Nie je isté, kto túto správu odoslal. Kalendár by z nej prevzal čas, miesto a text.",
+    "day_gone": "Tento deň už vo vašom kalendári nie je.",
+    "other_days_info": "Vo vašom kalendári sú iba iné dni tejto série.",
+    "other_day_info": "Vo vašom kalendári sú iba iné dni tejto série. Odstráňte ich tam, ak chcete pridať obsah tejto správy.",
+    "answer_open": "Vo vašom kalendári táto odpoveď ešte nie je.",
+    "answer_current": "Táto odpoveď je vo vašom kalendári.",
+    "answer_older": "Vo vašom kalendári je novšia odpoveď od {name}.",
+    "answer_old_time": "Táto odpoveď platí pre skorší čas udalosti.",
+    "answer_delegated": "{name} posiela niekoho iného. Váš kalendár zostáva bez zmeny.",
+    "answer_not_invited": "{name} nie je na zozname hostí.",
+    "answer_not_from_guest": "Táto odpoveď prišla z inej adresy, než je adresa hosťa.",
+    "answer_not_found": "Táto udalosť nie je vo vašom kalendári.",
+    "answer_failed": "Nepodarilo sa overiť, či je táto odpoveď vo vašom kalendári.",
+    "check_again": "Overiť znova",
+    "answer_confirm": "Nie je isté, kto túto správu odoslal. Kalendár by z nej prevzal túto odpoveď.",
+    "mail_gone": "Táto správa už na serveri nie je."
+  },
   "reader_actions": {
     "restore": "Obnoviť",
     "delete_forever": "Odstrániť natrvalo"
@@ -1179,7 +1212,7 @@
     "delete": "Odstrániť",
     "archive": "Archivovať",
     "delete_confirm_title": "Odstrániť tieto e-maily?",
-    "delete_confirm_message": "Naozaj chcete odstrániť {count, plural, one {1 e-mail} other {# e-mailov}}?",
+    "delete_confirm_message": "Naozaj chcete odstrániť {count, plural, one {1 e-mail} few {# e-maily} other {# e-mailov}}?",
     "delete_forever_title": "Odstrániť túto správu natrvalo?",
     "delete_forever_batch_title": "{count, plural, one {Odstrániť túto správu natrvalo?} other {Odstrániť tieto správy (#) natrvalo?}}",
     "delete_forever_message": "Nebude ju možné obnoviť.",
@@ -1190,13 +1223,13 @@
     "leave_line": "{count, plural, one {Opustí {folder} a zostane vo svojom druhom priečinku.} few {# správy opustia {folder} a zostanú vo svojich ďalších priečinkoch.} other {# správ opustí {folder} a zostane vo svojich ďalších priečinkoch.}}",
     "leave_title": "Odobrať z priečinka {folder}?",
     "remove": "Odobrať",
-    "delete_conversations_title": "{count, plural, one {Vymazať túto konverzáciu?} other {Vymazať # konverzácií?}}",
+    "delete_conversations_title": "{count, plural, one {Vymazať túto konverzáciu?} few {Vymazať # konverzácie?} other {Vymazať # konverzácií?}}",
     "delete_conversations_message": "{count, plural, one {Jej správy sa presunú do koša.} other {Ich správy sa presunú do koša.}}",
-    "delete_conversations_confirm_message": "Naozaj chcete vymazať {count, plural, one {1 konverzáciu} other {# konverzácií}}?",
-    "delete_conversations_forever_title": "{count, plural, one {Vymazať túto konverzáciu natrvalo?} other {Vymazať týchto # konverzácií natrvalo?}}",
-    "delete_mixed_forever_leave": "{forever, plural, one {# správa bude vymazaná natrvalo} other {# správ bude vymazaných natrvalo}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} other {# opustia {folder} a zostanú v iných priečinkoch}}.",
-    "delete_mixed_trash_leave": "{trash, plural, one {# správa sa presunie do koša} other {# správ sa presunie do koša}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} other {# opustia {folder} a zostanú v iných priečinkoch}}.",
-    "delete_mixed_all": "{forever, plural, one {# správa bude vymazaná natrvalo} other {# správ bude vymazaných natrvalo}}, {trash, plural, other {# do koša}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} other {# opustia {folder} a zostanú v iných priečinkoch}}."
+    "delete_conversations_confirm_message": "Naozaj chcete vymazať {count, plural, one {1 konverzáciu} few {# konverzácie} other {# konverzácií}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Vymazať túto konverzáciu natrvalo?} few {Vymazať tieto # konverzácie natrvalo?} other {Vymazať týchto # konverzácií natrvalo?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# správa bude vymazaná natrvalo} few {# správy budú vymazané natrvalo} other {# správ bude vymazaných natrvalo}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} few {# opustia {folder} a zostanú v iných priečinkoch} other {# opustí {folder} a zostane v iných priečinkoch}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# správa sa presunie do koša} few {# správy sa presunú do koša} other {# správ sa presunie do koša}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} few {# opustia {folder} a zostanú v iných priečinkoch} other {# opustí {folder} a zostane v iných priečinkoch}}.",
+    "delete_mixed_all": "{forever, plural, one {# správa bude vymazaná natrvalo} few {# správy budú vymazané natrvalo} other {# správ bude vymazaných natrvalo}}, {trash, plural, one {# do koša} few {# do koša} other {# do koša}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} few {# opustia {folder} a zostanú v iných priečinkoch} other {# opustí {folder} a zostane v iných priečinkoch}}."
   },
   "external_mail": {
     "sender_label": "Externé",
@@ -1242,6 +1275,7 @@
     "received_claim": "Klasifikácia odosielateľa: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpoveď cituje iba podpísaný text.",
     "minimize": "Minimalizovať",
     "maximize": "Celá obrazovka",
     "restore": "Obnoviť",
@@ -1269,7 +1303,7 @@
       "empty_folder": "Tento priečinok je prázdny",
       "load_failed": "Vaše súbory sa nepodarilo načítať"
     },
-    "discard": "Zahoditť",
+    "discard": "Zahodiť",
     "discard_draft_title": "Zahoditť koncept?",
     "discard_draft_message": "Koncept sa odstráni.",
     "saving": "Ukladánie...",
@@ -1277,6 +1311,7 @@
     "add_link": "Pridať odkaz",
     "draft_saved": "Koncept bol uložený",
     "save_failed": "Uloženie zlyhalo",
+    "plugin_save_failed": "Koncept sa neuložil, pretože ho doplnok nedokázal pripraviť.",
     "discard_signed_out": "Koncept nebol odstránený: účet, v ktorom bol uložený, už nie je prihlásený. Zostáva v konceptoch tohto účtu.",
     "to_placeholder": "E-mailové adresy príjemcov",
     "cc_placeholder": "Príjemcovia kópie",
@@ -1344,6 +1379,8 @@
     },
     "upload_cancel": "Zrušiť nahrávanie",
     "upload_failed": "Súbor {filename} sa nepodarilo nahrať",
+    "signature_images_offline_signed": "V správach podpísaných alebo zašifrovaných offline zostanú obrázky podpisu ako odkazy.",
+    "signature_images_not_embedded": "{count, plural, one {Obrázok podpisu sa nepodarilo vložiť a bol odoslaný ako odkaz} few {# obrázky podpisu sa nepodarilo vložiť a boli odoslané ako odkazy} other {# obrázkov podpisu sa nepodarilo vložiť a namiesto nich sa odoslali odkazy}}",
     "attachment_too_large": "„{name}“ je väčší, než server povoľuje ({max} na súbor)",
     "attachments_total_too_large": "Prílohy by prekročili limit servera {max} na správu",
     "drop_files": "Presuňte súbory sem na priloženie",
@@ -1527,7 +1564,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Príliš veľa nahrávaní. Skúste to znova o {minutes, plural, one {# minútu} few {# minúty} many {# minúty} other {# minút}}.",
-    "retry_later": "Príliš veľa nahrávaní. Skúste to znova neskôr."
+    "retry_later": "Príliš veľa nahrávaní. Skúste to znova neskôr.",
+    "server_busy": "Poštový server je zaneprázdnený. Skúste to o chvíľu znova."
   },
   "attachment_rename": {
     "rename": "Premenovať",
@@ -1592,6 +1630,7 @@
     "pull_to_refresh": "Potiahnutím obnovíte",
     "release_to_refresh": "Uvoľnením obnovíte",
     "refreshing": "Obnovuje sa…",
+    "import_again": "Zopakujte import, doplní sa, čo chýba.",
     "move_item_up": "Posunúť {name} nahor",
     "move_item_down": "Posunúť {name} nadol"
   },
@@ -1650,7 +1689,7 @@
     "filters_save_failed": "Uloženie filtrov zlyhalo",
     "filters_deleted": "Pravidlo filtra bolo odstránené",
     "templates_exported": "Šablóny boli exportované",
-    "templates_imported": "{count, plural, one {# šablóna} other {# šablón}} importovaných",
+    "templates_imported": "{count, plural, one {# šablóna importovaná} few {# šablóny importované} other {# šablón importovaných}}",
     "templates_import_errors": "Niektoré šablóny sa nepodarilo importovať",
     "templates_import_empty": "V súbore neboli nájdené žiadne šablóny",
     "export_email_error": "Export e-mailu zlyhal",
@@ -1675,9 +1714,9 @@
     "tag_removed": "Štítok odstránený",
     "tag_removed_count": "{count, plural, one {Štítok odstránený z # e-mailu} few {Štítok odstránený z # e-mailov} other {Štítok odstránený z # e-mailov}}",
     "new_mail_count": "{count, plural, one {# nová správa} few {# nové správy} other {# nových správ}}",
-    "deleted_mixed_forever_leave": "{forever, plural, one {# správa vymazaná natrvalo} other {# správ vymazaných natrvalo}}, {leave, plural, other {# odobraté z priečinka {folder}}}",
-    "deleted_mixed_trash_leave": "{trash, plural, one {# správa presunutá do koša} other {# správ presunutých do koša}}, {leave, plural, other {# odobraté z priečinka {folder}}}",
-    "deleted_mixed_all": "{forever, plural, one {# správa vymazaná natrvalo} other {# správ vymazaných natrvalo}}, {trash, plural, other {# do koša}}, {leave, plural, other {# odobraté z priečinka {folder}}}"
+    "deleted_mixed_forever_leave": "{forever, plural, one {# správa vymazaná natrvalo} few {# správy vymazané natrvalo} other {# správ vymazaných natrvalo}}, {leave, plural, one {# odobratá z priečinka {folder}} few {# odobraté z priečinka {folder}} other {# odobratých z priečinka {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# správa presunutá do koša} few {# správy presunuté do koša} other {# správ presunutých do koša}}, {leave, plural, one {# odobratá z priečinka {folder}} few {# odobraté z priečinka {folder}} other {# odobratých z priečinka {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# správa vymazaná natrvalo} few {# správy vymazané natrvalo} other {# správ vymazaných natrvalo}}, {trash, plural, one {# do koša} few {# do koša} other {# do koša}}, {leave, plural, one {# odobratá z priečinka {folder}} few {# odobraté z priečinka {folder}} other {# odobratých z priečinka {folder}}}"
   },
   "org_notice": {
     "label": "Oznámenie",
@@ -1840,6 +1879,12 @@
       "admin_enforced": "Vynútené správcom",
       "show_all": "Zobraziť všetky motívy ({count})",
       "show_fewer": "Zobraziť menej",
+      "more": "Ďalšie motívy",
+      "more_browse": "Prehliadať motívy",
+      "more_open": "Otvoriť Marketplace",
+      "more_ask": "Požiadajte správcu, aby pridal ďalšie",
+      "moved": "Motív {name} je teraz v katalógu rozšírení. Vráti sa, keď ho správca pridá.",
+      "moved_admin": "Motív {name} je teraz v katalógu rozšírení. Vráti sa, keď ho nainštalujete.",
       "changes": "Mení aj {parts}. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív.",
       "part": {
         "tabs": "karty",
@@ -1850,7 +1895,36 @@
         "writing": "písanie",
         "keys": "klávesové skratky"
       },
-      "changes_much": "Zmení aj usporiadanie okna, zoznamu správ a klávesových skratiek. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív."
+      "changes_much": "Zmení aj usporiadanie okna, zoznamu správ a klávesových skratiek. Vaše vlastné nastavenia sa vrátia, keď vyberiete iný motív.",
+      "custom_tokens": {
+        "title": "Prispôsobiť farby",
+        "description": "Zmeňte jednotlivé farby aktívneho motívu.",
+        "reset_all": "Obnoviť všetko",
+        "reset_one": "Obnoviť farbu",
+        "reset_variant": "Obnoviť farby ({mode})",
+        "groups": {
+          "accent": "Zvýraznenie",
+          "surfaces": "Plochy",
+          "text": "Text",
+          "status": "Orámovanie a stav"
+        },
+        "tokens": {
+          "primary": "Hlavná farba zvýraznenia",
+          "selection": "Výber",
+          "unread": "Označenie neprečítaných správ",
+          "background": "Pozadie",
+          "sidebar": "Bočný panel",
+          "card": "Karty a ponuky",
+          "foreground": "Hlavný text",
+          "muted_foreground": "Vedľajší text",
+          "border": "Orámovanie",
+          "input": "Orámovanie polí",
+          "destructive": "Chyba",
+          "success": "Úspech",
+          "warning": "Upozornenie",
+          "info": "Informácie"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikácie",
@@ -1998,7 +2072,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "Podfarbí každý riadok správy farbou jeho prvej značky. Vypnutím ostanú riadky bez podfarbenia; bodky a štítky značiek farbu naďalej zobrazia."
       },
       "show_folder_total_count": {
         "label": "Zobraziť celkový počet správ",
@@ -2122,11 +2196,11 @@
         "relax": "Relaxačný"
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Všetky účty",
+        "description": "Zapnite alebo vypnite push oznámenia pre viac účtov naraz. Jedno predplatné prehliadača obslúži všetky.",
+        "select_all": "Vybrať všetky pripojené účty",
+        "state_on": "oznámenia zapnuté",
+        "state_off": "oznámenia vypnuté"
       },
       "sound_selection": {
         "title": "Zvuk",
@@ -2141,8 +2215,8 @@
         "enabled_desc": "Zobrazovať oznámenia pri príchode nových e-mailov",
         "sound": "Zvuk pri novej pošte",
         "sound_desc": "Prehrať zvukové upozornenie pri príchode nových e-mailov",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Len Doručená pošta",
+        "inbox_only_desc": "Oznamovať len poštu, ktorá príde do Doručenej pošty; vynechať poštu, ktorú filter presunie do iného priečinka"
       },
       "calendar": {
         "title": "Oznámenia kalendára",
@@ -2160,7 +2234,7 @@
         "relay_locked_desc": "URL push relay bola nastavená administrátorom a nedá sa zmeniť.",
         "status_active": "Aktívne na tomto zariadení",
         "status_inactive": "Nie je povolené na tomto zariadení",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Web Push nie je k dispozícii v Bulwark Lite — vyžaduje server Bulwark.",
         "status_demo": "Oznámenia na pozadí nie sú v ukážke k dispozícii.",
         "status_busy": "Pracujem…",
         "enable": "Zapnúť v tomto zariadení",
@@ -2225,8 +2299,8 @@
         "preview_older": "Staršie:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "Región formátu dátumu",
+        "description": "Poradie čísel v dátumoch (deň, mesiac, rok)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2245,9 +2319,9 @@
         "monday": "Pondelok"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "Časové pásmo",
+        "description": "Zobrazovať časy v pošte a kalendári v tomto časovom pásme namiesto pásma prehliadača",
+        "auto": "Automaticky ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2307,6 +2381,16 @@
         "delay_5s": "Po 5 sekundách",
         "never": "Nikdy"
       },
+      "return_to_list_after_action": {
+        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané"
+      },
+      "after_action": {
+        "label": "Po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
+        "automatic": "Automaticky",
+        "automatic_description": "Ďalšia správa, keď zoznam zostáva viditeľný, inak návrat na zoznam.",
+        "list": "Vrátiť sa na zoznam",
+        "next": "Otvoriť ďalšiu správu"
+      },
       "delete_action": {
         "label": "Akcia odstránenia",
         "description": "Čo sa stane po odstránení e-mailu",
@@ -2335,7 +2419,7 @@
         "year": "Priečinok pre každý rok",
         "month": "Priečinok pre každý mesiac",
         "reorganize": "Reorganizovať existujúci archív",
-        "reorganize_success": "{count, plural, =0 {Žiadne e-maily na reorganizáciu} =1 {1 e-mail reorganizovaný} other {# e-mailov reorganizovaných}}",
+        "reorganize_success": "{count, plural, =0 {Žiadne e-maily na reorganizáciu} one {1 e-mail reorganizovaný} few {# e-maily reorganizované} other {# e-mailov reorganizovaných}}",
         "reorganize_error": "Nepodarilo sa reorganizovať archív"
       },
       "permanently_delete_junk": {
@@ -2597,10 +2681,6 @@
         "reading_pane": "Otvoriť na table čítania",
         "new_window": "Otvoriť v novom okne"
       },
-      "return_to_list_after_action": {
-        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
-        "description": "Po odstránení, archivovaní, presunutí, nahlásení ako spam alebo označení otvorenej správy ako neprečítanej sa vrátiť na zoznam správ."
-      },
       "swipe_right_action": {
         "label": "Akcia pri potiahnutí doprava (mobil)",
         "description": "Na dotykových zariadeniach akcia, ktorá sa vykoná pri potiahnutí správy v zozname doprava."
@@ -2677,42 +2757,43 @@
         "add": "Pridať účet"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "Záloha zoznamu účtov",
+        "description": "Uložte si zoznam účtov z tohto prehliadača na server, zašifrovaný heslom, ktoré poznáte len vy, a obnovte ho na inom zariadení. Heslá schránok sa neukladajú: do každého obnoveného účtu sa prihlásite sami.",
+        "description_passwords": "Uložte si zoznam účtov z tohto prehliadača na server, zašifrovaný heslom, ktoré poznáte len vy, a obnovte ho na inom zariadení. Môžete zahrnúť aj heslá schránok, aby sa obnovené účty prihlásili samy.",
+        "status_none": "Pre účet {account} nie je uložený žiadny zoznam.",
+        "status_saved": "Pre účet {account} je uložený zoznam.",
+        "save": "Uložiť zoznam",
+        "restore": "Obnoviť zoznam",
+        "delete": "Odstrániť uložený zoznam",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "Odstrániť uložený zoznam účtov zo servera?",
         "delete_message": "Iné zariadenia z neho už účty neobnovia.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "password": "Heslo zálohy",
+        "password_hint": "Aspoň 10 znakov. Nedá sa obnoviť: ak ho zabudnete, uložte zoznam znova s novým heslom.",
+        "restore_hint": "Heslo zvolené pri uložení zoznamu.",
+        "confirm": "Potvrdiť heslo",
+        "include_passwords": "Zahrnúť heslá schránok",
+        "include_passwords_hint": "Účty prihlásené tu heslom sa po obnovení prihlásia samy. Ktokoľvek pozná heslo zálohy, získa prístup do všetkých schránok v zozname.",
+        "saved": "Zoznam uložený ({count, plural, one {# účet} few {# účty} other {# účtov}}).",
+        "restored": "Pridané účty: {added}. Už prítomné aktualizované účty: {updated}. Otvorte každý nový účet zo zoznamu účtov a prihláste sa.",
+        "restored_signed_in": "Pridané účty: {added}. Už prítomné aktualizované účty: {updated}.",
+        "skipped": "{count, plural, one {# účet nebol pridaný} few {# účty neboli pridané} other {# účtov nebolo pridaných}}: bol dosiahnutý limit účtov.",
+        "saved_passwords": "Heslá zahrnuté pre {count, plural, one {# účet} few {# účty} other {# účtov}}.",
+        "signed_in": "Prihlásené k {count, plural, one {# účtu} few {# účtom} other {# účtom}} pomocou uloženého hesla.",
+        "sign_in_failed": "{count, plural, one {# uložené heslo bolo odmietnuté} few {# uložené heslá boli odmietnuté} other {# uložených hesiel bolo odmietnutých}}: prihláste sa k týmto účtom zo zoznamu účtov.",
+        "deleted": "Uložený zoznam bol odstránený.",
+        "save_again": "Ak ste si už predtým uložili zoznam, uložte ho znova.",
+        "prompt_title": "Obnoviť ostatné účty?",
+        "prompt_description": "Pre účet {account} je uložený zoznam účtov. Zadajte heslo zálohy a pridajte ich do tohto prehliadača, alebo to urobte neskôr v Nastaveniach.",
+        "prompt_not_now": "Teraz nie",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "Heslá sa nezhodujú.",
+          "password_length": "Použite aspoň 10 znakov.",
+          "unlock_failed": "Nesprávne heslo, alebo bol zoznam uložený pre iný účet.",
+          "owner_signin_required": "Prihláste sa k tomuto účtu znova a skúste to opäť.",
+          "https_required": "Vyžaduje zabezpečené pripojenie (HTTPS).",
+          "storage_failed": "Server nemohol zoznam prečítať ani uložiť. Skúste to znova neskôr."
         },
         "other_server": "{count, plural, one {# účet nebol pridaný} few {# účty neboli pridané} many {# účtu nebolo pridaných} other {# účtov nebolo pridaných}}: v tomto prehliadači už je účet s rovnakým používateľským menom na inom serveri s rovnakou adresou. Najprv tento účet odstráňte a potom zoznam obnovte znova."
       },
@@ -2784,7 +2865,7 @@
       "title": "Zabezpečenie účtu",
       "description": "Správa hesla, dvojfaktorového overenia a nastavení zabezpečenia",
       "detecting": "Zisťovanie možností servera...",
-      "not_available": "Správa zabezpečenia účtu nie je pre tento poštový server k dispozícii.",
+      "not_available": "Správa zabezpečenia účtu nie je pre tento poštový server k dispozícii. Požadované oprávnenia môžu byť vypnuté. Podrobnosti nájdete v <a href=\"https://bulwarkmail.org/docs/guides/account-security\" class=\"underline hover:opacity-80\" target=\"_blank\">dokumentácii</a>.",
       "password": {
         "title": "Zmeniť heslo",
         "current": "Aktuálne heslo",
@@ -3075,7 +3156,6 @@
       "error_create": "Priečinok sa nepodarilo vytvoriť",
       "error_rename": "Priečinok sa nepodarilo premenovať",
       "error_delete": "Priečinok sa nepodarilo odstrániť",
-      "error_delete_has_children": "Priečinok sa nedá odstrániť: stále obsahuje podpriečinky. Najprv ich odstráňte alebo presuňte.",
       "error_delete_has_email": "Priečinok sa nedá odstrániť: stále obsahuje e-maily. Najprv ich presuňte alebo odstráňte.",
       "error_role": "Rolu priečinka sa nepodarilo aktualizovať",
       "hide_unsubscribed": {
@@ -3272,6 +3352,7 @@
       "title": "E-mailové filtre",
       "description": "Vytvárajte pravidlá na automatické triedenie, štítkovanie a správu prichádzajúcich e-mailov",
       "add_rule": "Pridať pravidlo",
+      "account_hint": "Pravidlá sa použijú len na poštu, ktorá príde do vybraného účtu.",
       "no_rules": "Žiadne pravidlá filtrov",
       "vacation_active": "Automatická odpoveď je aktívna",
       "vacation_active_description": "Automatická odpoveď je zapnutá pre prichádzajúce správy",
@@ -3387,6 +3468,7 @@
         "validate": "Overiť",
         "cancel": "Zrušiť",
         "save": "Uložiť",
+        "reply_off": "Kým je tento skript aktívny, automatická odpoveď sa neodosiela.",
         "overwrite_title": "Nahradiť vizuálne pravidlá?",
         "overwrite_message": "Tento skript už neobsahuje pravidlá, ktoré ste vytvorili vo vizuálnom editore. Uložením ich nahradíte a nedá sa to vrátiť späť.",
         "show_current": "Zobraziť aktuálny skript",
@@ -3397,6 +3479,11 @@
       "script_rule": "Napísané ako skript",
       "made_elsewhere": "Vytvorené v inej aplikácii",
       "show_script": "Zobraziť skript",
+      "scripts_off": "Žiadny skript filtrov nie je aktívny",
+      "scripts_off_where": "Vyberte ho v časti Nastavenia > Filtre.",
+      "scripts_off_pick": "Vyberte skript filtrov",
+      "switch_on": "Zapnúť",
+      "reset_reply_off": "Vypne sa aj automatická odpoveď.",
       "script_mode_title": "Vaše filtre sú skript",
       "managed_by_tooltip": "Spravované aplikáciou {source}. Upravte to v danej aplikácii alebo použite editor zdrojového kódu Sieve.",
       "server_rules": "Pravidlá servera",
@@ -3515,7 +3602,7 @@
       "confirm_delete": "Odstrániť",
       "no_templates": "Žiadne šablóny",
       "manage": "Spravovať šablóny",
-      "count": "{count, plural, one {# šablóna} other {# šablón}}",
+      "count": "{count, plural, one {# šablóna} few {# šablóny} other {# šablón}}",
       "export_import": "Export a import",
       "export_import_description": "Vytvorte zálohu šablón alebo ich preneste na iné zariadenie",
       "export": "Exportovať",
@@ -4411,12 +4498,11 @@
     "toast_error_empty_all_partial": "Kôš bol vyprázdnený, no pri niektorých účtoch to zlyhalo",
     "toast_error_empty_all": "Vyprázdnenie koša zlyhalo",
     "delete_confirm_title": "Zmazať priečinok",
-    "delete_confirm_message": "Trvalo zmazať priečinok \"{name}\"? Túto akciu nie je možné vrátiť.",
     "prompt_new_folder": "Zadajte názov nového priečinka.",
     "placeholder_folder_name": "Názov priečinka",
     "create": "Vytvoriť",
     "rename_confirm": "Premenovať",
-    "toast_marked_read_count": "Označených {count, plural, one {1 správa} other {# správ}} ako prečítaných",
+    "toast_marked_read_count": "{count, plural, one {Označená 1 správa ako prečítaná} few {Označené # správy ako prečítané} other {Označených # správ ako prečítaných}}",
     "toast_already_read": "Žiadne neprečítané správy",
     "toast_emptied": "Priečinok vyprázdnený",
     "toast_folder_created": "Priečinok vytvorený",
@@ -4427,9 +4513,20 @@
     "toast_error_create": "Nepodarilo sa vytvoriť priečinok",
     "toast_error_rename": "Nepodarilo sa premenovať priečinok",
     "toast_error_delete": "Nepodarilo sa zmazať priečinok",
-    "toast_error_delete_has_children": "Priečinok obsahuje podpriečinky. Najprv ich odstráňte.",
-    "delete_with_contents_message": "Priečinok „{name}“ stále obsahuje {count, plural, one {1 správu} few {# správy} other {# správ}}. Odstrániť priečinok aj všetky jeho správy? Túto akciu nie je možné vrátiť späť.",
-    "delete_with_contents_confirm": "Odstrániť priečinok a správy",
+    "trash_tree": "Presunúť „{name}“ ({contents}) do koša?",
+    "delete_tree_forever": "Natrvalo odstrániť „{name}“ ({contents})?",
+    "trash_tree_rules": "Presunúť „{name}“ ({contents}) do koša a vypnúť {ruleCount, plural, =1 {pravidlo filtra} other {pravidlá filtrov}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Vypne sa pravidlo filtra} other {Vypnú sa pravidlá filtrov}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Pravidlo filtra} other {Pravidlá filtrov}} {rules} {ruleCount, plural, =1 {zostane aktívne} other {zostanú aktívne}}.",
+    "filters_unavailable": "Tu sa nedajú skontrolovať všetky filtre.",
+    "empty_tree": "Natrvalo odstrániť obsah koša ({folders} a {messages})?",
+    "quoted": "„{name}“",
+    "folder_count": "{count, plural, one {# priečinok} few {# priečinky} many {# priečinka} other {# priečinkov}}",
+    "tree_changed": "Obsah priečinka sa zmenil. Skontrolujte ho a skúste to znova.",
+    "move_unknown": "Presun sa nepodarilo potvrdiť. Skontrolujte kôš.",
+    "delete_incomplete": "Niektoré priečinky už mohli byť odstránené. Skontrolujte, ktoré zostali.",
+    "filters_off": "Niektoré filtre môžu byť stále vypnuté. Skontrolujte ich.",
+    "folder_restored": "Priečinok bol obnovený. Skontrolujte, ktoré pravidlá filtrov zostali vypnuté.",
     "hide_folder": "Skryť z bočného panela",
     "change_shared_account_icon": "Zmeniť ikonu alebo obrázok…",
     "mark_all_confirm": "Označiť každú neprečítanú správu vo vašom osobnom účte ako prečítanú? Nedá sa to vrátiť späť.",
@@ -4542,8 +4639,7 @@
     "collapse_named": "Zbaliť konverzáciu: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}",
-    "return_to_list_follows_layout": "Kým to nezmeníte, riadi sa to rozložením: vypnuté, keď sú zoznam a správa vedľa seba, inak zapnuté."
+    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zobrazí prepínač účtov nad priečinkami. Po vypnutí prepínate účty avatarom na navigačnej lište."
@@ -4882,8 +4978,8 @@
       "related_unknown": "Neznámy kontakt",
       "related_remove": "Odstrániť zo súvisiacich kontaktov",
       "more_actions": "Viac akcií",
-      "age_years": "{count, plural, one {1 rok} other {# rokov}}",
-      "years_since": "{count, plural, one {1 rok} other {# rokov}}"
+      "age_years": "{count, plural, one {1 rok} few {# roky} other {# rokov}}",
+      "years_since": "{count, plural, one {1 rok} few {# roky} other {# rokov}}"
     },
     "activity": {
       "recent_emails": "Nedávne e-maily",
@@ -5020,10 +5116,12 @@
       "save_failed": "Uloženie skupiny zlyhalo",
       "created": "Skupina bola vytvorená",
       "updated": "Skupina bola aktualizovaná",
+      "deleted": "Skupina bola odstránená",
+      "exported": "Skupina bola exportovaná",
       "members_label": "Členovia",
       "search_members": "Hľadať kontakty na pridanie...",
       "no_members": "Táto skupina nemá žiadnych členov",
-      "member_count": "{count, plural, =0 {Žiadni členovia} one {1 člen} other {# členov}}",
+      "member_count": "{count, plural, =0 {Žiadni členovia} one {1 člen} few {# členovia} other {# členov}}",
       "send_email": "Poslať e-mail",
       "send_email_to": "Komu",
       "send_email_cc": "Kópia",
@@ -5036,28 +5134,31 @@
       "file_types": "súbory .vcf alebo .vcard",
       "no_contacts": "V súbore neboli nájdené žiadne kontakty",
       "parse_error": "Spracovanie súboru vCard zlyhalo",
-      "found": "{count, plural, one {Nájdený 1 kontakt} other {Nájdených # kontaktov}}",
+      "found": "{count, plural, one {Nájdený 1 kontakt} few {Nájdené # kontakty} other {Nájdených # kontaktov}}",
       "duplicate": "Duplikát",
       "select_all": "Vybrať všetko",
       "deselect_all": "Zrušiť výber všetkého",
-      "selected": "{count, plural, one {1 vybraný} other {# vybraných}}",
+      "selected": "{count, plural, one {1 vybraný} few {# vybrané} other {# vybraných}}",
       "import_button": "Importovať",
       "importing": "Importovanie...",
-      "success": "{count, plural, one {Importovaný 1 kontakt} other {Importovaných # kontaktov}}",
+      "success": "{count, plural, one {Importovaný 1 kontakt} few {Importované # kontakty} other {Importovaných # kontaktov}}",
+      "not_imported": "{count, plural, one {1 kontakt sa nepodarilo importovať} few {# kontakty sa nepodarilo importovať} many {# kontaktu sa nepodarilo importovať} other {# kontaktov sa nepodarilo importovať}}",
+      "not_loaded": "Kontakty sa nepodarilo načítať, takže nie je jasné, ktoré už existujú. Skúste to znova.",
+      "not_all_read": "Nepodarilo sa načítať všetky adresáre, preto tu nemusia byť označené všetky duplikáty.",
       "failed": "Import zlyhal",
       "close": "Zavrieť",
       "file_too_large": "Súbor je príliš veľký (max. 5 MB)"
     },
     "export": {
       "title": "Exportovať kontakty",
-      "success": "{count, plural, one {Exportovaný 1 kontakt} other {Exportovaných # kontaktov}}",
+      "success": "{count, plural, one {Exportovaný 1 kontakt} few {Exportované # kontakty} other {Exportovaných # kontaktov}}",
       "exporting": "Exportovanie..."
     },
     "bulk": {
-      "selected": "{count, plural, one {1 vybraný} other {# vybraných}}",
+      "selected": "{count, plural, one {1 vybraný} few {# vybrané} other {# vybraných}}",
       "select_all": "Vybrať všetko",
-      "delete_confirm": "Odstrániť {count, plural, one {1 kontakt} other {# kontaktov}}?",
-      "deleted": "{count, plural, one {Odstránený 1 kontakt} other {Odstránených # kontaktov}}",
+      "delete_confirm": "Odstrániť {count, plural, one {1 kontakt} few {# kontakty} other {# kontaktov}}?",
+      "deleted": "{count, plural, one {Odstránený 1 kontakt} few {Odstránené # kontakty} other {Odstránených # kontaktov}}",
       "add_to_group": "Pridať do skupiny",
       "choose_group": "Vyberte skupinu",
       "new_group": "Nová skupina…",
@@ -5302,7 +5403,7 @@
       "invited_by": "Pozvánka od {name}",
       "rsvp_label": "Vaša odpoveď",
       "limit_warning": "Viac ako {max, plural, one {# účastník} few {# účastníci} many {# účastníka} other {# účastníkov}} vrátane organizátora: server môže odmietnuť uloženie tejto udalosti. Správca môže limit zvýšiť.",
-      "count": "{count, plural, one {# účastník} other {# účastníkov}}",
+      "count": "{count, plural, one {# účastník} few {# účastníci} other {# účastníkov}}",
       "optional": "Nepovinný",
       "optional_role": "nepovinný"
     },
@@ -5393,11 +5494,11 @@
     "delete_dialog": {
       "event_title": "Odstrániť udalosť?",
       "event_message": "Udalosť \"{title}\" bude odstránená. Túto akciu nemožno vrátiť.",
-      "event_message_attendees": "Udalosť \"{title}\" bude odstránená a účastníci dostanú zrušenie.",
+      "event_message_attendees": "Udalosť „{title}“ sa odstráni a všetci, ktorí boli pozvaní odtiaľto, dostanú oznámenie o zrušení.",
       "task_message": "Úloha \"{title}\" bude odstránená. Túto akciu nemožno vrátiť.",
       "subscription_title": "Zrušiť odber kalendára?",
       "confirm": "Odstrániť",
-      "others_cancellation": "{count, plural, one {Druhý účastník dostane zrušenie.} few {Ostatní {count} účastníci dostanú zrušenie.} other {Ostatných {count} účastníkov dostane zrušenie.}}"
+      "others_cancellation": "Všetci, ktorí boli pozvaní odtiaľto, dostanú oznámenie o zrušení."
     },
     "attachments": {
       "title": "Prílohy",
@@ -5413,10 +5514,10 @@
       "title": "Pripomenutia",
       "none": "Žiadne pripomenutia",
       "at_time": "V čase udalosti",
-      "minutes_before": "{count, plural, one {# minútu pred} other {# minút pred}}",
-      "hours_before": "{count, plural, one {# hodinu pred} other {# hodín pred}}",
-      "days_before": "{count, plural, one {# deň pred} other {# dní pred}}",
-      "weeks_before": "{count, plural, one {# týždeň pred} other {# týždňov pred}}",
+      "minutes_before": "{count, plural, one {# minútu pred} few {# minúty pred} other {# minút pred}}",
+      "hours_before": "{count, plural, one {# hodinu pred} few {# hodiny pred} other {# hodín pred}}",
+      "days_before": "{count, plural, one {# deň pred} few {# dni pred} other {# dní pred}}",
+      "weeks_before": "{count, plural, one {# týždeň pred} few {# týždne pred} other {# týždňov pred}}",
       "unit_minutes_before": "minút pred",
       "unit_hours_before": "hodín pred",
       "unit_days_before": "dní pred",
@@ -5535,6 +5636,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Poštový server na odosielanie nie je dostupný.",
+      "refused": "Poštový server odmietol: {names}.",
+      "unknownSender": "Kalendárový server neuviedol, či pozvánky posiela sám, preto sa žiadne neodoslali.",
+      "uncertain": "Nie je isté, či správa dorazila: {names}.",
+      "not_yet": "Ostatní o tejto zmene ešte nevedia. Dozvedia sa o nej, hneď ako ju bude možné odoslať.",
+      "not_yet_organizer": "Organizátor o tejto zmene ešte nevie. Dozvie sa o nej, hneď ako ju bude možné odoslať.",
+      "uncertain_wait": "Pred ďalším odoslaním počkajte 15 minút.",
+      "notInvited": "Týmto hosťom sa odtiaľto neposlala pozvánka, preto nedostali ani oznámenie o zrušení: {names}.",
+      "noAddress": "Chýba platná e-mailová adresa: {names}.",
+      "over": "Stretnutie sa už skončilo, preto sa nikomu nepísalo.",
+      "tooMany": "Pozvánky možno poslať najviac {limit, plural, =1 {# človeku} other {# ľuďom}} za hodinu. Skúste to neskôr.",
+      "tooManyGuests": "Pozvánky možno poslať najviac {limit, plural, =1 {# človeku} other {# ľuďom}} za hodinu a toto stretnutie ich má viac.",
+      "notYours": "Nie je medzi vašimi adresami odosielateľa: {names}.",
+      "organizerChanged": "Organizátora udalosti nemožno zmeniť.",
+      "told": "Správa už odišla na: {names}.",
+      "messageRefused": "Poštový server odmietol správu pre: {names}.",
+      "notTried": "Poštovému serveru to trvalo príliš dlho, preto sa nič neodoslalo na: {names}.",
+      "notSaved": "Správa odišla, ale udalosť sa neuložila.",
+      "notSetUp": "Nie je nastavený žiadny poštový server na odosielanie.",
+      "missed": "Správu nedostali: {names}."
+    },
     "notifications": {
       "event_created": "Udalosť bola vytvorená",
       "event_updated": "Udalosť bola aktualizovaná",
@@ -5551,6 +5674,7 @@
       "calendar_created": "Kalendár bol vytvorený",
       "calendar_deleted": "Kalendár bol odstránený",
       "event_move_error": "Presun udalosti zlyhal",
+      "event_move_other_account": "Kalendár patrí k inému účtu, preto doň udalosť nemožno presunúť. Nič sa neuložilo.",
       "event_resize_error": "Zmena veľkosti udalosti zlyhala",
       "alert_title": "Nadchádzajúca udalosť",
       "alert_now": "Začína teraz",
@@ -5559,6 +5683,11 @@
       "invitations_denied_title": "Pozvánky nie je možné odoslať",
       "invitations_denied": "Server odmietol odoslať pozvánky: {reason}. Uložiť udalosť bez ich odoslania?",
       "save_without_invitations": "Uložiť bez pozvánok",
+      "not_told": "Nie všetci dostali správu",
+      "telling_denied_title": "Ostatným nemožno dať vedieť",
+      "telling_denied": "{reason} Pokračovať bez oznámenia?",
+      "delete_without_telling": "Odstrániť bez oznámenia",
+      "save_without_telling": "Uložiť bez oznámenia",
       "rsvp_updated": "Odpoveď bola aktualizovaná",
       "rsvp_error": "Aktualizácia odpovede zlyhala",
       "participant_limit": "Server povoľuje najviac {max, plural, one {# účastníka} few {# účastníkov} many {# účastníka} other {# účastníkov}} na udalosť vrátane organizátora, preto túto zmenu odmietol. Správca môže limit zvýšiť.",
@@ -5615,6 +5744,7 @@
       "importing": "Importovanie udalostí...",
       "success": "{count, plural, one {Importovaná # udalosť} few {Importované # udalosti} many {Importovanej # udalosti} other {Importovaných # udalostí}}",
       "refused": "{count, plural, one {# udalosť sa nepodarilo importovať} few {# udalosti sa nepodarilo importovať} many {# udalosti sa nepodarilo importovať} other {# udalostí sa nepodarilo importovať}}: {reason}",
+      "not_imported": "{count, plural, one {# udalosť sa nepodarilo importovať} few {# udalosti sa nepodarilo importovať} many {# udalosti sa nepodarilo importovať} other {# udalostí sa nepodarilo importovať}}",
       "error": "Import kalendára zlyhal",
       "file_too_large": "Súbor prekračuje limit 10 MB",
       "invalid_format": "Neplatný formát súboru kalendára"
@@ -5851,6 +5981,10 @@
   "ux_pim_event": {
     "time_zone": "Časové pásmo",
     "time_zone_line": "Časové pásmo: {zone}",
+    "different_end_time_zone": "Iné časové pásmo konca",
+    "end_time_zone": "Časové pásmo konca",
+    "end_time_zone_line": "Časové pásmo konca: {zone}",
+    "use_start_time_zone": "Použiť časové pásmo začiatku",
     "your_time": "{times} váš čas",
     "zone_times": "{times} {zone} ({local} váš čas)",
     "zone_only": "{times} {zone}",
@@ -5884,7 +6018,10 @@
     "updated": "{name} aktualizoval(a) „{title}“",
     "cancelled": "{name} zrušil(a) „{title}“",
     "untitled": "Udalosť bez názvu",
-    "summary": "Zmeny udalostí, ktorých sa zúčastňujete: {count}"
+    "summary": "Zmeny udalostí, ktorých sa zúčastňujete: {count}",
+    "added": "{name} pridal(a) „{title}“",
+    "calendar_of": "Kalendár: {owner}",
+    "shared_summary": "Zmeny v kalendároch, ktoré s vami niekto zdieľa: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Vybraté {start} až {end}.",
@@ -5935,6 +6072,11 @@
     "read_failed": "Správu sa nepodarilo prečítať. Skúste to znova.",
     "images_dropped": "{count, plural, one {Jeden obrázok sa nepodarilo načítať a bol vynechaný.} few {# obrázky sa nepodarilo načítať a boli vynechané.} other {# obrázkov sa nepodarilo načítať a boli vynechané.}}",
     "too_large_to_sync": "Táto šablóna je väčšia ako 8 KB, ktoré server ukladá na jednu šablónu, takže zostane iba v tomto prehliadači."
+  },
+  "color_picker": {
+    "hue": "Odtieň",
+    "saturation": "Sýtosť",
+    "brightness": "Jas"
   },
   "flag_colors": {
     "menu": "Farba hviezdičky",
@@ -6275,7 +6417,7 @@
     "clear_all": "Vymazať všetko",
     "toggle_filters": "Filtre",
     "advanced_filters_tooltip": "Pokročilé filtre hľadania",
-    "results_found": "{count, plural, =0 {Neboli nájdené žiadne výsledky} one {# výsledok nájdený} other {# výsledkov nájdených}}",
+    "results_found": "{count, plural, =0 {Neboli nájdené žiadne výsledky} one {# výsledok nájdený} few {# výsledky nájdené} other {# výsledkov nájdených}}",
     "results_found_more": "{count}+ výsledkov nájdených",
     "suggestions_recent": "Nedávne vyhľadávania",
     "suggestions_people": "Ľudia",
@@ -6283,6 +6425,7 @@
     "suggestions_to": "Hľadať e-maily pre {address}",
     "suggestions_remove_recent": "Odstrániť z nedávnych vyhľadávaní",
     "has_words": "Obsahuje slová",
+    "message_body": "Text správy",
     "size": "Veľkosť",
     "date_within": "Dátum",
     "search_in": "Hľadať v",
@@ -6352,7 +6495,7 @@
     "symlink": "Symbolický odkaz",
     "no_accounts": "Žiadne pripojené účty.",
     "uploading": "Nahrávanie...",
-    "upload_success": "{count, plural, one {1 súbor nahraný} other {# súborov nahraných}}",
+    "upload_success": "{count, plural, one {1 súbor nahraný} few {# súbory nahrané} other {# súborov nahraných}}",
     "upload_error": "Nahranie súboru zlyhalo",
     "upload_failed": "{count, plural, one {1 súbor sa nepodarilo nahrať} few {# súbory sa nepodarilo nahrať} other {# súborov sa nepodarilo nahrať}}",
     "error_over_quota": "Dosiahli ste limit počtu súborov alebo priečinkov. Niektoré odstráňte a skúste to znova.",
@@ -6428,7 +6571,7 @@
     "cut": "Vystrihnúť",
     "copy": "Kopírovať",
     "paste": "Vložiť",
-    "move_success": "{count, plural, one {1 položka presunutá} other {# položiek presunutých}}",
+    "move_success": "{count, plural, one {1 položka presunutá} few {# položky presunuté} other {# položiek presunutých}}",
     "move_error": "Presun zlyhal",
     "move_to": "Presunúť do…",
     "move_to_title": "Presunúť do",
@@ -6856,6 +6999,19 @@
     "reload": "Načítať znova"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# neodoslaná správa} few {# neodoslané správy} many {# neodoslanej správy} other {# neodoslaných správ}}",
+      "changes": "{count, plural, one {# zmena neuložená na serveri} few {# zmeny neuložené na serveri} many {# zmeny neuloženej na serveri} other {# zmien neuložených na serveri}}"
+    },
+    "set_aside": {
+      "text": "V tomto zariadení je uzavreto uložené z predchádzajúceho účtu s týmto názvom: {items}.",
+      "text_unknown": "V tomto zariadení môžu byť uzavreto uložené neodoslané správy alebo neuložené zmeny predchádzajúceho účtu s týmto názvom.",
+      "delete": "Odstrániť",
+      "delete_note": "Nezobrazujú sa ani neodosielajú. Odstránenie sa nedá vrátiť späť.",
+      "checking": "Bulwark ešte overuje niečo, čo je v tomto zariadení uložené pre tento účet. Pomôže zatvoriť jeho ostatné karty.",
+      "own": "Vaše predchádzajúce neodoslané správy a zmeny sú uložené v tomto zariadení. Vrátia sa, keď na odoslanie nebude čakať nič iné.",
+      "since": "Od {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Čítajte a píšte poštu na tomto zariadení bez pripojenia.",
@@ -6930,6 +7086,9 @@
     "dismiss": "Zavrieť",
     "dismiss_label": "Zavrieť poznámku o {subject}",
     "banner": "Nepoužité zmeny: {count}",
+    "waiting_title": "Zmeny, ktoré ešte čakajú",
+    "waiting_description": "Tieto zmeny ste urobili offline. Na serveri ešte nie sú. Aplikácia sa ich automaticky pokúsi uložiť znova.",
+    "waiting_banner": "Zmeny, ktoré ešte čakajú: {count}",
     "toast": "Nepoužité zmeny urobené offline: {count}. Ktoré to sú, ukazuje pošta na odoslanie.",
     "storage_failed": "V tomto zariadení už nie je miesto na poštu offline. Uvoľnite miesto alebo v nastaveniach ponechajte menej.",
     "signout_changes_title": "Odhlásiť sa s neuloženými zmenami?",
@@ -6957,11 +7116,11 @@
     "confirm_accounts": "Všetky účty sa odhlásia",
     "confirm_button": "Odstrániť všetko",
     "note_unknown": "Vaša organizácia odstránila údaje tohto účtu z tohto zariadenia. Možno boli odstránené aj neodoslané správy.",
-    "refused_waiting": "Neodoslané správy čakajúce na nové heslo: {count}. Zostanú do {date}.",
+    "refused_waiting": "{count, plural, one {# neodoslaná správa čaká} few {# neodoslané správy čakajú} other {# neodoslaných správ čaká}} na vaše nové heslo do {date}.",
     "refused_waiting_unknown": "Na nové heslo možno čakajú neodoslané správy. Zostanú do {date}.",
     "confirm_unsent_unknown": "Možno tu čakajú neodoslané správy. Stratia sa.",
     "confirm_templates": "Šablóny e-mailov uložené v tomto zariadení",
-    "session_waiting": "Neodoslané správy čakajúce na ďalšie prihlásenie: {count}. Zostanú do {date}.",
+    "session_waiting": "{count, plural, one {# neodoslaná správa čaká} few {# neodoslané správy čakajú} other {# neodoslaných správ čaká}} na vaše ďalšie prihlásenie do {date}.",
     "session_waiting_unknown": "Na ďalšie prihlásenie možno čakajú neodoslané správy. Zostanú do {date}.",
     "needs_sign_in": "Vyžaduje prihlásenie",
     "switcher_waiting": "Neodoslané správy: {count}. Odstránia sa z tohto zariadenia {date}.",
@@ -7177,6 +7336,7 @@
       "error_signature_unchecked": "Podpis tohto doplnku sa nepodarilo overiť. Znova pobeží, keď nabudúce otvoríte aplikáciu a overenie bude fungovať.",
       "error_signing_key_gone": "Server už neuvádza kľúč, ktorým bol tento doplnok podpísaný, preto nebeží. Váš správca ho môže odstrániť a nainštalovať znova.",
       "error_signing_key_changed": "Podpisový kľúč servera sa zmenil. Tento doplnok sa znova spustí, keď ho váš správca podpíše.",
+      "error_signing_key_not_pinned": "Server podpisuje doplnky kľúčom, ktorému tento webmail nedôveruje, preto doplnok zostáva vypnutý. Obráťte sa na správcu.",
       "accounts_heading": "Pripojené účty",
       "account_waiting": "{label} na {host} (prihlásenie nedokončené)",
       "forward_heading": "Preposiela poštu na",
@@ -7185,6 +7345,7 @@
       "forward_remove_label": "Prestať preposielať na {address}",
       "disconnect": "Odpojiť",
       "disconnect_failed": "{label} sa nepodarilo odpojiť",
+      "connect_again": "Ak ste tu už predtým pripojili účty, pripojte ich znova.",
       "install_needs_version": "Tento doplnok potrebuje Bulwark {required} alebo novší. Toto je Bulwark {current}: požiadajte správcu o aktualizáciu alebo nainštalujte staršiu verziu doplnku.",
       "install_storage": "Tento prehliadač nemohol doplnok uložiť ({details}). Uvoľnite miesto na disku alebo povoľte tejto stránke ukladať údaje a skúste to znova.",
       "toast_updated": "{name} aktualizovaný na {version}",
@@ -7622,7 +7783,7 @@
     "account_error": "Nepodarilo sa prehľadať {account}",
     "recent_searches": "Nedávne hľadania",
     "recurring": "Opakovaná",
-    "no_subject": "(no subject)",
+    "no_subject": "(bez predmetu)",
     "flat_by_date": "Plocho podľa dátumu",
     "grouped": "Zoskupené",
     "load_more": "Načítať ďalšie",
@@ -8268,6 +8429,22 @@
       "saved": "Vaše meno je uložené.",
       "error": "Vaše meno sa nepodarilo uložiť. Skúste to znova."
     },
+    "your_picture": {
+      "label": "Vaša fotka",
+      "description": "Ukladá sa na vašu kartu kontaktu.",
+      "change": "Zmeniť",
+      "remove": "Odstrániť",
+      "saved": "Vaša fotka bola uložená.",
+      "removed": "Vaša fotka bola odstránená.",
+      "save_error": "Vašu fotku sa nepodarilo uložiť. Skúste to znova.",
+      "remove_error": "Vašu fotku sa nepodarilo odstrániť. Skúste to znova.",
+      "not_writable": "Žiadny osobný adresár na zápis.",
+      "offline": "Nedostupné v režime offline.",
+      "load_failed": "Kontakty sa nepodarilo načítať.",
+      "loading": "Načítavanie kontaktov…",
+      "change_aria": "Zmeniť obrázok",
+      "remove_aria": "Odstrániť obrázok"
+    },
     "addresses": {
       "description": "Adresy, z ktorých môžete odosielať, každá s vlastným menom a podpisom.",
       "title": "Adresy a podpisy",
@@ -8302,12 +8479,15 @@
       "use_label": "Podpis",
       "own": "Vlastný podpis",
       "same_as": "Rovnaký ako {address}",
-      "shared_note": "Používa podpis adresy {address}. Upravte ho tam."
+      "shared_note": "Používa podpis adresy {address}. Upravte ho tam.",
+      "embed_images_label": "Vkladať obrázky do odoslaných správ",
+      "embed_images_hint": "Obrázky podpisu s adresou https sa stiahnu a priložia ku každej správe odoslanej z webmailu, takže sa zobrazia aj príjemcovi, ktorý blokuje externý obsah."
     },
     "search": {
       "addresses": "identita identity alias odosielateľ adresa odosielateľa adresa od identity sender",
       "signatures": "podpis e-mailový podpis päta identita odosielateľ adresa od signature",
-      "your_name": "zobrazované meno celé meno meno odosielateľa display name"
+      "your_name": "zobrazované meno celé meno meno odosielateľa display name",
+      "your_picture": "avatar fotka fotografia obrázok profilová fotka"
     }
   },
   "desktop_sign_in": {
@@ -9888,6 +10068,7 @@
       "attention_session_secret": "SESSION_SECRET nie je nastavený alebo používa predvolenú hodnotu. Relácie nie sú bezpečné.",
       "attention_admin_password": "ADMIN_PASSWORD je stále nastavené v premenných prostredia. Odstráňte ho, hash je už bezpečne uložený.",
       "attention_node": "Tento server beží na Node.js {version}, ktorý má závažnú bezpečnostnú chybu: požiadavka zvonka ho môže zhodiť alebo na ňom spustiť kód. Aktualizujte Node.js na 26.15.1 alebo novší, prípadne použite Node.js 24, a reštartujte Bulwark.",
+      "attention_mixed_build": "Tento server stále beží na verzii {running}, hoci jeho priečinok obsahuje súbory verzie {installed}: skrytý priečinok .next nebol nahradený. Rozbaľte {installed} do prázdneho priečinka a reštartujte Bulwark.",
       "licence_attention": "Licencia: {parts}. Nič sa nevypína.",
       "licence_expired": "vypršala",
       "licence_ends_in": "{count, plural, one {končí o # deň} few {končí o # dni} many {končí o # dňa} other {končí o # dní}}",
@@ -10003,6 +10184,8 @@
       "availability_description": "Či používatelia dostanú {kind, select, theme {tento motív} other {tento doplnok}} a či ho môžu vypnúť.",
       "for_users": "Pre používateľov",
       "plugin_off": "Doplnok je pre všetkých vypnutý. Najprv ho zapnite hore na tejto stránke.",
+      "held_back": "Pozastavený",
+      "held_back_description": "Nikto ho teraz nemá: tento doplnok sa pripája k externým službám a je zapnutá možnosť „Žiadny prenos k tretím stranám“ (Používatelia > Zabezpečenie).",
       "theme_always_on": "Vždy zapnutý pre všetkých",
       "theme_always_on_description": "Používatelia ho nemôžu deaktivovať. Zapnutím tejto voľby sa zapne aj motív.",
       "source": "Zdroj",
@@ -10341,6 +10524,9 @@
       "website_url": "URL webu firmy",
       "username_placeholder": "Zástupný text poľa e-mailu pri prihlásení",
       "forgot_password_url": "URL pre „Zabudli ste heslo?“",
+      "welcome_title": "Uvítací nadpis",
+      "welcome_text": "Uvítací text",
+      "welcome_text_description": "Zobrazuje sa s nadpisom v prihlasovacej karte alebo vedľa nej pri rozdelenom rozložení na širokej obrazovke. Prázdny riadok začína nový odsek. Funguje **tučné písmo**, *kurzíva* aj [odkazy](https://example.com).",
       "accessibility_statement_url": "URL vyhlásenia o prístupnosti",
       "accessibility_feedback_url": "Nahlásiť bariéru (URL alebo e-mail)",
       "feedback_placeholder": "{url} alebo {email}",
@@ -11296,7 +11482,7 @@
         "builtin_connector_in_mode": "Koncový bod schopností, ktorého sa konektor pýta, odpovedá 404.",
         "builtin_favicons_used_by": "Ikony odosielateľov vedľa správ, načítavané cez {path}.",
         "builtin_sender_icons_off": "Používatelia môžu ikony odosielateľov vypnúť v Nastavenia > Zoznam správ.",
-        "builtin_favicons_in_mode": "Avatary zobrazujú iniciály; {path} odpovie 403 ešte pred akoukoľvek požiadavkou.",
+        "builtin_favicons_in_mode": "Vypnuté, ak {variable} neukazuje na iného hostiteľa.",
         "builtin_bimi_host": "'<'doména odosielateľa'>' (BIMI)",
         "builtin_bimi_used_by": "Logá značiek (BIMI) pre správy, ktoré prejdú DMARC, vyhľadávané cez {path}: záznamy TXT v doméne odosielateľa, potom logo, certifikát ochrannej známky a CRL, ktoré uvádzajú.",
         "builtin_bimi_in_mode": "Avatary nezobrazujú logá značiek; {path} odpovie 403 ešte pred akýmkoľvek vyhľadaním.",
@@ -11324,6 +11510,7 @@
         "kind_sidebar_app": "Aplikácia bočného panela",
         "kind_wopi": "Editor dokumentov (WOPI)",
         "kind_libretranslate": "Preklad (LibreTranslate)",
+        "kind_sender_icons": "Ikony odosielateľov",
         "kind_error_reporting": "Hlásenie chýb",
         "kind_tracing": "Trasovanie (OTLP)",
         "kind_branding": "Obrázok vizuálnej identity",
@@ -11912,6 +12099,10 @@
     "security": "Šifrovanie",
     "security_none": "Žiadne",
     "path": "Cesta",
+    "invitations": "Kto posiela pozvánky",
+    "invitations_auto": "Automaticky",
+    "invitations_proxy": "Táto proxy",
+    "invitations_server": "Kalendárový server",
     "summary": "{host}, port {port}, {security}",
     "off": "Vypnuté",
     "change": "Zmeniť",

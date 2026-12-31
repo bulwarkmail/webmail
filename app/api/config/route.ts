@@ -12,6 +12,19 @@ import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { parsePluginFrameLabel } from '@/lib/plugin-sandbox/frame-origin';
 import { browserErrorSettings } from '@/lib/error-reporting/settings';
 import { parseTrustedAuthservIds } from '@/lib/trusted-authserv';
+import { isVersionSatisfied } from '@/lib/version-compare';
+import { envConfiguredFaviconUpstream } from '@/lib/favicon-upstream';
+import { envFlag } from '@/lib/env-flag';
+
+/**
+ * The first Stalwart that refuses a free/busy lookup the user may not make
+ * instead of answering it empty (lib/jmap/free-busy.ts, which is the browser's).
+ */
+const REFUSES_HIDDEN_FREE_BUSY_SINCE = '1.3.2';
+const STABLE_VERSION = /^v?\d+\.\d+(?:\.\d+)?$/i;
+
+/** The browser refuses the whole config for one value of the wrong type. */
+const stringOrEmpty = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /**
  * Runtime configuration endpoint
@@ -52,6 +65,18 @@ export async function GET(request: NextRequest) {
     stalwartFeaturesEnabled && configManager.get<boolean>('stalwartJmapPassthroughEnabled', true);
   const allowedFrameAncestors = configManager.get<string>('allowedFrameAncestors', '');
   const autoPickByDomain = configManager.get<boolean>('jmapServerAutoPickByDomain', false);
+  const jmapServers = boundServer ? [boundServer] : parseJmapServers(configManager.get<unknown>('jmapServers', []));
+  const allowCustomJmapEndpoint = configManager.get<boolean>('allowCustomJmapEndpoint', false);
+  // STALWART_VERSION is one server's, and setting it alone does not prove
+  // Calendar.shareFreeBusy is enabled (a shared group calendar still yields
+  // an empty list when sharing is off). Require both on a single server.
+  const stalwartVersion = process.env.STALWART_VERSION?.trim() ?? '';
+  const stalwartFreeBusySharing = envFlag('STALWART_FREE_BUSY_SHARING') === true;
+  const singleServer = !allowCustomJmapEndpoint && !boundServer && jmapServers.length === 0;
+  const refusesHiddenFreeBusy = singleServer
+    && stalwartFreeBusySharing
+    && STABLE_VERSION.test(stalwartVersion)
+    && isVersionSatisfied(stalwartVersion, REFUSES_HIDDEN_FREE_BUSY_SINCE);
 
   return NextResponse.json(
     {
@@ -82,6 +107,8 @@ export async function GET(request: NextRequest) {
       loginWebsiteUrl: branded<string>('loginWebsiteUrl', ''),
       loginUsernamePlaceholder: branded<string>('loginUsernamePlaceholder', ''),
       loginForgotPasswordUrl: httpUrlOrEmpty(branded<string>('loginForgotPasswordUrl', '')),
+      loginWelcomeTitle: stringOrEmpty(branded<unknown>('loginWelcomeTitle', '')),
+      loginWelcomeText: stringOrEmpty(branded<unknown>('loginWelcomeText', '')),
       loginLogoMaxHeight: configManager.get<string>('loginLogoMaxHeight', ''),
       loginLogoMaxWidth: configManager.get<string>('loginLogoMaxWidth', ''),
       loginShowHeading: configManager.get<boolean>('loginShowHeading', true),
@@ -93,10 +120,10 @@ export async function GET(request: NextRequest) {
       // Session cookies hold the unticked sign-in, sealed like a remembered one.
       browserSessionSignIn: configManager.get<boolean>('browserSessionSignIn', false) && hasSessionSecret(),
       demoMode: configManager.get<boolean>('demoMode', false),
-      allowCustomJmapEndpoint: configManager.get<boolean>('allowCustomJmapEndpoint', false),
+      allowCustomJmapEndpoint,
       // The domain lists name every organisation served here; the login page
       // only needs them to pick the server by the typed address.
-      jmapServers: redactJmapServers(boundServer ? [boundServer] : parseJmapServers(configManager.get<unknown>('jmapServers', [])))
+      jmapServers: redactJmapServers(jmapServers)
         .map((server) => (autoPickByDomain ? server : { ...server, domains: [] })),
       jmapServerAutoPickByDomain: autoPickByDomain,
       autoSsoEnabled: configManager.get<boolean>('autoSsoEnabled', false),
@@ -114,10 +141,14 @@ export async function GET(request: NextRequest) {
       // Whose Authentication-Results the sender check acts on (lib/trusted-authserv.ts).
       trustedAuthservIds: parseTrustedAuthservIds(configManager.get<string>('trustedAuthservIds', '')),
       stalwartSpamHeaders: configManager.get<boolean>('stalwartSpamHeaders', false),
+      refusesHiddenFreeBusy,
       // Where the browser loads privileged plugin frames from (lib/plugin-sandbox/frame-origin.ts).
       pluginFrameSubdomain: parsePluginFrameLabel(configManager.get<string>('pluginFrameSubdomain', '')),
       // Browser-side switches of lib/outgoing-hosts.ts read this (#903).
       noThirdPartyTraffic: await isNoThirdPartyTrafficOn(),
+      // FAVICON_UPSTREAM_URL points at a host the admin configured, so sender
+      // icons stay available even in the mode.
+      customFaviconUpstream: envConfiguredFaviconUpstream() !== null,
       // Error reporting (lib/error-reporting/client.ts): off unless a DSN is
       // set or this server counts errors. The DSN is public by design.
       errorReporting: await browserErrorSettings(),

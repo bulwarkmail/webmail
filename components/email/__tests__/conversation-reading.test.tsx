@@ -13,7 +13,7 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
 }));
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => ({ enabled: false }), canWopiOpen: () => false }));
-vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => () => false }));
+vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => (address: string) => address }));
 
 const { ThreadConversationView } = await import('@/components/email/thread-conversation-view');
 const { useSettingsStore } = await import('@/stores/settings-store');
@@ -73,7 +73,7 @@ describe('conversation message surface', () => {
     useThemeStore.setState({ resolvedTheme: 'dark' });
     const { container, rerender } = show([mail('a')]);
     const before = srcdoc(container);
-    useThemeStore.setState({ activeThemeId: 'builtin-nord' });
+    useThemeStore.setState({ activeThemeId: 'builtin-onyx' });
     const latest = mail('a');
     rerender(<ThreadConversationView thread={{ threadId: 't1', emails: [latest], latestEmail: latest } as never} emails={[latest] as never} onBack={() => {}} />);
     expect(srcdoc(container)).not.toBe(before);

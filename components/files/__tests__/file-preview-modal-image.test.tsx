@@ -56,6 +56,16 @@ describe('FilePreviewModal image URLs', () => {
     expect(created.map((b) => b.type)).toEqual(['application/octet-stream']);
   });
 
+  it('offers the download, once, in place of a picture the browser cannot show', async () => {
+    await previewSrc('scan.tiff', 'image/tiff', 'II*');
+    expect(screen.queryByText('no_preview')).toBeNull();
+    fireEvent.error(screen.getByAltText('scan.tiff'));
+    expect(screen.queryByAltText('scan.tiff')).toBeNull();
+    expect(screen.getByText('no_preview')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'download' })).toHaveLength(1);
+    expect(newTabEntry()).toBeNull();
+  });
+
   it('keeps raster images as object URLs of their own type', async () => {
     expect(await previewSrc('photo.png', 'image/png', new Uint8Array([137, 80, 78, 71]))).toBe('blob:test');
     expect(created.map((b) => b.type)).toEqual(['image/png']);

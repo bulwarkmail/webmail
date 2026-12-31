@@ -1,3 +1,4 @@
+import { adoptEmbeddedImages, rewriteInlineImages, type InlineImage } from "@/components/email/composer-blobs";
 import { attachmentsFromForward } from "@/components/email/composer-attachments";
 import { collectReferencedCids } from "@/lib/attachment-visibility";
 import { addBodyMediaToAttachments } from "@/lib/jmap/body-media-attachments";
@@ -13,6 +14,9 @@ import {
   formatRecipient,
   parseRecipient,
   parseRecipientList,
+  asciiRecipients,
+  defaultSuggestionIndex,
+  recipientsAsTyped,
   formatRecipientList,
   splitPastedRecipients,
   waitForPendingUploads,
@@ -211,6 +215,19 @@ describe("replaceInlineImagePlaceholders", () => {
   it("returns input unchanged when the map is empty", () => {
     const html = '<img src="..." data-cid="x">';
     expect(replaceInlineImagePlaceholders(html, new Map())).toBe(html);
+  });
+
+  it("keeps a forwarded image name through a saved body and removes the draft marker on send", async () => {
+    const html = replaceInlineImagePlaceholders(
+      '<img src="cid:pic" data-cid="pic">',
+      new Map([["pic", "data:image/png;base64,AAAA"]]),
+      new Map([["pic", 'map & "key".png']]),
+    );
+    const images: InlineImage[] = [];
+    await adoptEmbeddedImages({ uploadBlob: async () => ({ blobId: "new" }) } as never, html, images);
+    const sent = rewriteInlineImages(html, images);
+    expect(sent.attachments[0].name).toBe('map & "key".png');
+    expect(sent.html).not.toContain('data-inline-name');
   });
 
   it("swaps the placeholder src to the data URL for matching cids", () => {
@@ -620,6 +637,20 @@ describe('contact group recipients (RFC 5322 group syntax)', () => {
 describe("getQuoteBodies", () => {
   const part = (partId: string, type: string) => ({ partId, blobId: "b", size: 1, type });
 
+  it("flags a reply that quotes only the signed text", () => {
+    const first = part("a", "text/plain");
+    const second = part("b", "text/plain");
+    const message = {
+      textBody: [first, second], htmlBody: [first, second],
+      bodyStructure: { ...part("root", "multipart/mixed"), subParts: [first, {
+        ...part("signed", "multipart/signed"), subParts: [second, part("s", "application/pgp-signature")],
+      }] },
+      bodyValues: { a: { value: "Extra" }, b: { value: "Signed" } },
+    };
+    expect(getQuoteBodies(message)).toMatchObject({ body: "Signed", signedTextOnly: true });
+    expect(getQuoteBodies(message, "forward")).not.toHaveProperty("signedTextOnly");
+  });
+
   it("converts an HTML-only message's shared part into readable text (#649)", () => {
     const { body, htmlBody } = getQuoteBodies({
       textBody: [part("1", "text/html")],
@@ -704,5 +735,42 @@ describe("getQuoteBodies", () => {
     const { body, htmlBody } = getQuoteBodies({ preview: "preview text" });
     expect(body).toBe("preview text");
     expect(htmlBody).toBeUndefined();
+  });
+});
+
+describe('recipients on an international domain', () => {
+  it('are taken as typed or pasted, and leave the composer with the ASCII domain, once', () => {
+    expect(invalidRecipientAddresses([{ email: 'info@bücher.de' }, { email: 'bücher@bücher.de' }, { email: 'a@bü cher.de' }]))
+      .toEqual(['bücher@bücher.de', 'a@bü cher.de']);
+    expect(splitPastedRecipients('Shop <info@bücher.de>, b@example.org').valid)
+      .toEqual([{ name: 'Shop', email: 'info@bücher.de' }, { email: 'b@example.org' }]);
+    expect(expandRecipients([{ name: 'Shop', email: 'info@bücher.de' }, { email: 'info@xn--bcher-kva.de' }]))
+      .toEqual([{ name: 'Shop', email: 'info@xn--bcher-kva.de' }]);
+  });
+
+  it('are the same ones as in ASCII form when pasted or suggested', () => {
+    expect(splitPastedRecipients('info@bücher.de, b@example.org, B@example.org', ['info@xn--bcher-kva.de']).valid).toEqual([{ email: 'b@example.org' }]);
+    expect(defaultSuggestionIndex('info@bücher.de', [{ email: 'x@example.org' }, { email: 'info@xn--bcher-kva.de' }])).toBe(1);
+  });
+
+  it('are shown to plugins in ASCII form and stay as typed in the field', () => {
+    const typed = [{ email: 'a@example.org' }, { email: 'info@bücher.de' }, { name: 'Team', email: '', group: { members: [{ email: 'x@bücher.de' }] } }];
+    const asked = asciiRecipients(typed);
+    expect(asked[0]).toBe(typed[0]);
+    expect(asked.map((r) => r.group?.members[0].email ?? r.email)).toEqual(['a@example.org', 'info@xn--bcher-kva.de', 'x@xn--bcher-kva.de']);
+    const answered = asked.map((r) => ({ ...r, extra: { color: 'success' as const } }));
+    expect(recipientsAsTyped(answered, typed)).toEqual(typed.map((r) => ({ ...r, extra: { color: 'success' } })));
+    expect(recipientsAsTyped([{ email: 'other@example.org' }], typed)).toEqual([{ email: 'other@example.org' }]);
+  });
+
+  it('stay as typed when a plugin moves a group, and when one address is there in both forms', () => {
+    const typed = [
+      { email: 'info@bücher.de' },
+      { email: 'info@xn--bcher-kva.de' },
+      { name: 'Team', email: '', group: { members: [{ email: 'x@bücher.de' }] } },
+      { name: 'Board', email: '', group: { members: [{ email: 'y@bücher.de' }] } },
+    ];
+    const [first, second, team, board] = asciiRecipients(typed);
+    expect(recipientsAsTyped([board, first, second, team], typed)).toEqual([typed[3], typed[0], typed[1], typed[2]]);
   });
 });

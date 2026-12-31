@@ -7,7 +7,7 @@ import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { pinUpstreamJmapUrl } from '@/lib/stalwart/upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { loginClientAddress } from '@/lib/auth/client-address';
-import { reserveVerifyProbe, type BudgetRefund } from '@/lib/auth/verify-budget';
+import { reserveVerifyProbe, type BudgetAttempt } from '@/lib/auth/verify-budget';
 import { isStoreUnavailable } from '@/lib/auth/store-unavailable';
 import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
@@ -79,29 +79,30 @@ export async function POST(request: NextRequest) {
     // Wrong passwords tried from here count against this server's address
     // upstream; over budget the browser probes the JMAP server itself.
     const clientIp = loginClientAddress(request, upstreamUrl);
-    let refund: BudgetRefund | null;
+    let attempt: BudgetAttempt | null;
     try {
-      refund = await reserveVerifyProbe(clientIp);
+      attempt = await reserveVerifyProbe(clientIp);
     } catch (error) {
       // The shared store is down: the budget can't be counted, so nothing
       // is sent upstream and the browser probes for itself.
       if (isStoreUnavailable(error)) return respond('inconclusive');
       throw error;
     }
-    if (!refund) return respond('inconclusive');
+    if (!attempt) return respond('inconclusive');
 
     const authHeader = hasToken
       ? `Bearer ${token}`
       : 'Basic ' + Buffer.from(username + ':' + password).toString('base64');
     try {
       await verifyJmapAuth(upstreamUrl, authHeader, { trusted: upstreamTrusted, clientIp, extraHeaders: extraAccount.headers });
-      await refund();
+      await attempt.refund();
       return respond('ok');
     } catch (error) {
       if (error instanceof JmapAuthVerificationError && error.upstreamStatus === 401) {
+        await attempt.fail();
         return respond('unauthorized');
       }
-      await refund();
+      await attempt.refund();
       if (error instanceof JmapAuthVerificationError && error.upstreamStatus === 429) {
         return tooManyAttempts(error.retryAfter ?? null);
       }

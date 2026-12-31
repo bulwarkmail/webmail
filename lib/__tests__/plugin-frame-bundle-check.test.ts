@@ -1,12 +1,16 @@
 // A frame on the plugin origin runs a bundle only with the server's signature
 // for a privileged frame, under the key in its own document (protocol.ts,
 // frame-bundle-check.ts).
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHash, generateKeyPairSync, sign as nodeSign } from 'node:crypto';
 import { generateCompositeKeyPair, signComposite } from '@/lib/pqc/signature';
 import { SIGNATURE_CONTEXTS, type SignatureContext } from '@/lib/pqc/ids';
 import { assertBundleSigned } from '../plugin-sandbox/frame-bundle-check';
 import { statementText } from '../plugin-sandbox/bundle-statement';
+
+// What the sandbox build inlines when no key is pinned (pinned-signing-keys.ts).
+beforeAll(() => { vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', ''); });
+afterAll(() => { vi.unstubAllEnvs(); });
 
 const CODE = 'module.exports = { activate() {} };';
 const PREFIX = 'bulwark-privileged-frame-bundle-v1\n';

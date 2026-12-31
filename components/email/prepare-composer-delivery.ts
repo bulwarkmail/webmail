@@ -5,12 +5,14 @@ import type { ReplyThreadingHeaders } from '@/lib/email-threading';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
+import { hasMarkedSignatureImage, linkedForSigning } from '@/lib/signature-inline-images';
+import { inlineSignatureImages } from '@/lib/data-images';
 import { debug } from '@/lib/debug';
 import { toast } from '@/stores/toast-store';
 import { finalizeOutgoing, type OutgoingContext, type OutgoingBodies } from '@/lib/outgoing/send-pipeline';
 import { classifyOutgoing, labelsPolicyFor, resolveLabel, type OriginalMessage } from '@/lib/outgoing/classification';
 import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from '@/lib/outgoing/classification-raw';
-import { endComposeTakeover, openComposeTakeover } from '@/lib/outgoing/compose-takeover';
+import { endComposeTakeover, newTakeoverImageId, openComposeTakeover } from '@/lib/outgoing/compose-takeover';
 import { cleanOutgoingKeywords } from '@/lib/outgoing/outgoing-keywords';
 import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, sendHeldNow, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '@/lib/outgoing/send-check-payload';
@@ -134,12 +136,25 @@ async function tryTakeover(
   } = input;
   const sentAttachments = input.attachments();
 
+  // The client's sendEmail makes parts of signature images; a plugin that
+  // submits the message does without it. It may also leave the send to the
+  // host, so nothing is uploaded: it reads them from memory.
+  const images = new Map<string, Blob>();
+  const forSigning = sealed.html && emailHooks.onComposeSend.size ? linkedForSigning(sealed.html) : sealed.html;
+  const handed = forSigning && emailHooks.onComposeSend.size
+    ? await inlineSignatureImages(forSigning, async (file) => {
+      const blobId = newTakeoverImageId();
+      images.set(blobId, file);
+      return { blobId };
+    })
+    : { html: sealed.html, parts: [] };
+
   const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
   const composeSendRequest = {
     labelToken: labelToken ?? undefined,
     ...copyRecipients(input.recipients),
     subject: takeoverLabelled.subject,
-    htmlBody: sealed.html || '',
+    htmlBody: handed.html || '',
     textBody: sealed.text,
     identityId: currentIdentity?.id || '',
     fromEmail,
@@ -152,7 +167,7 @@ async function tryTakeover(
     attachments: [
       ...sentAttachments
         .map(a => ({ name: a.name, type: a.type || 'application/octet-stream', size: a.size, blobId: a.blobId, cid: a.cid })),
-      ...inlineAttachments.map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
+      ...[...inlineAttachments, ...handed.parts].map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
     ],
   };
   let pluginOutcome: Awaited<ReturnType<typeof emailHooks.onComposeSend.takeOver>>;
@@ -167,7 +182,7 @@ async function tryTakeover(
     priority: priority !== 'normal' ? priority : undefined,
     requestDsn: sendDsn || undefined,
     requireTls: requireTls || undefined,
-  });
+  }, images);
   let encryptedSubmission = false;
   let rejected = false;
   try {
@@ -206,7 +221,9 @@ async function tryTakeover(
     toast.error(t('send_plugin_failed'));
     return;
   }
-  return pluginOutcome === 'handled' ? 'handled' as const : 'default' as const;
+  if (pluginOutcome !== 'handled') return 'default' as const;
+  return { handled: true as const, delayedUntil: effectiveDelayedUntil,
+    offlineSignedImages: !!sealed.html && forSigning !== sealed.html && hasMarkedSignatureImage(sealed.html) };
 }
 
 /** Run the checks and finalisers in send order. A stopped send leaves the
@@ -263,7 +280,7 @@ async function checkAndPrepare(input: Delivery, memory: ConfirmMemory) {
   const delayedUntil = input.sendDelayTime();
   const outcome = await tryTakeover(input, labelPolicy, sendLabel, takeoverLabelled, sealed, delayedUntil);
   if (!outcome || outcome === 'changed') return outcome;
-  if (outcome === 'handled') return { handled: true as const, delayedUntil };
+  if (outcome !== 'default') return outcome;
 
   const uploadedAttachments = outgoingParts(input.attachments(), inlineAttachments);
   const tags = input.tags.map(id => KEYWORD_PREFIX + id);

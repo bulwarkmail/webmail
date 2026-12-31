@@ -7,6 +7,8 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { LABEL_PRESETS } from '@/lib/classification/presets';
+import * as availability from '@/lib/offline/availability';
+import * as popout from '@/lib/popout/channel';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { buildQuoteHeader } from '@/lib/quote-header';
 import type { EmailTemplate } from '@/lib/template-types';
@@ -113,6 +115,8 @@ vi.mock('@/stores/settings-store', () => {
 
 vi.mock('@/stores/auth-store', async () => (await import('./helpers/composer-mocks')).authStore());
 
+vi.mock('@/hooks/use-config', () => ({ getCachedConfig: () => ({ rememberMeEnabled: true }) }));
+
 const ME = {
   id: 'id-me',
   email: 'me@example.com',
@@ -133,14 +137,15 @@ vi.mock('@/stores/account-store', async () => (await import('./helpers/composer-
 
 vi.mock('@/stores/contact-store', async () => (await import('./helpers/composer-mocks')).contactStore({
   sentMailboxId: null,
+  collectSentRecipients: async () => {},
   getAutocomplete: () => [],
   getGroupRecipients: () => [],
   searchRecipients: async () => [],
 }));
 
-const toasts = vi.hoisted(() => ({ error: vi.fn() }));
+const toasts = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({
-  toast: Object.assign(() => {}, { info: () => {}, error: toasts.error, success: () => {}, warning: () => {} }),
+  toast: Object.assign(() => {}, { info: () => {}, error: toasts.error, success: () => {}, warning: toasts.warning }),
 }));
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 
@@ -224,6 +229,163 @@ afterEach(() => {
   cleanup();
   useAuthStore.setState({ client: null, activeAccountId: null });
   vi.clearAllMocks();
+});
+
+describe('a signature picture marked for embedding', () => {
+  const LOGO = 'https://brand.example/logo.png';
+
+  beforeEach(() => {
+    sendClient();
+    identities.list = [{ ...ME, htmlSignature: `<p>Best<img src="${LOGO}" class="bulwark-embed"></p>` }];
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const serveImage = (status: number) => vi.stubGlobal('fetch', vi.fn(async () =>
+    new Response(new Uint8Array([137, 80, 78, 71]), { status, headers: { 'Content-Type': 'image/png' } })));
+
+  it('leaves the primary logo linked when replying as an alias without a signature', async () => {
+    const logo = LOGO.replace('logo', 'primary');
+    identities.list = [{ ...ME, htmlSignature: `<img src="${logo}" class="bulwark-embed">` }, { ...TEAM, textSignature: '' }];
+    serveImage(200);
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={{ ...PLAIN_ORIGINAL, to: [{ email: TEAM.email }], cc: [] }} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.fromEmail).toBe(TEAM.email);
+    expect(message.htmlBody).toContain(`src="${logo}"`);
+    expect(message.htmlBody).not.toContain('bulwark-embed');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(['duplicate', 'unlisted', 'listed'])('uses the selected signature only for a matching From override (%s)', async kind => {
+    const matches = kind === 'duplicate';
+    const logo = LOGO.replace('logo', kind);
+    const img = `<img src="${logo}" class="bulwark-embed">`;
+    identities.list = [{ ...ME, id: 'first', htmlSignature: '' }, { ...ME, htmlSignature: img }];
+    if (kind === 'listed') identities.list.push({ ...TEAM, htmlSignature: '<p>Team</p>' });
+    serveImage(200);
+    const onSend = vi.fn();
+    render(<EmailComposer ownWindow={{}} initialData={{
+      to: 'bob@example.com', cc: '', bcc: '', subject: 'Override', showCc: false, showBcc: false,
+      selectedIdentityId: ME.id, subAddressTag: '', mode: 'compose', draftId: null,
+      fromOverrideEnabled: true, fromOverrideEmail: matches ? ME.email : TEAM.email,
+      body: `<p>Body</p><div data-signature-block-node>${img}</div>`,
+    }} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.fromEmail).toBe(matches ? ME.email : TEAM.email);
+    if (matches) expect(message.htmlBody).toContain('src="data:image/png');
+    else {
+      expect(fetch).not.toHaveBeenCalled();
+      expect(message.htmlBody).toContain(logo);
+      expect(message.htmlBody).not.toContain('bulwark-embed');
+      expect(message.linkedSignatureImages).toEqual([logo]);
+    }
+  });
+
+  it.each([
+    { offline: false, taken: true },
+    { offline: true, taken: true },
+    { offline: false, taken: false },
+  ])('keeps the plugin picture notice visible (offline $offline, main window $taken)', async ({ offline, taken }) => {
+    const claimed = Promise.withResolvers<{ taken: boolean; flagged: boolean }>();
+    const announce = vi.spyOn(popout, 'announceSentToMainWindow').mockReturnValue(claimed.promise);
+    const unsubscribe = emailHooks.onComposeSend.register('sign', (() => false) as never);
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(!offline);
+    const outbox = vi.spyOn(availability, 'keptCopyUsable').mockReturnValue(true);
+    const onClose = vi.fn();
+    try {
+      serveImage(413);
+      render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} ownWindow={{}} onClose={onClose} />);
+      fireEvent.click(sendButton());
+      await waitFor(() => expect(announce).toHaveBeenCalled());
+      expect(announce.mock.calls[0][0]).toMatchObject(offline
+        ? { offlineSignedImages: true } : { linkedSignatureImages: [LOGO] });
+      expect(onClose).not.toHaveBeenCalled();
+      vi.useFakeTimers();
+      await act(async () => claimed.resolve({ taken, flagged: false }));
+      if (taken) expect(toasts.warning).not.toHaveBeenCalled();
+      else {
+        expect(toasts.warning).toHaveBeenCalledWith(expect.stringContaining('signature_images_not_embedded'),
+          { message: LOGO, duration: popout.WARNING_READ_MS });
+        await act(() => vi.advanceTimersByTimeAsync(popout.WARNING_READ_MS - 1));
+        expect(onClose).not.toHaveBeenCalled();
+        await act(() => vi.advanceTimersByTimeAsync(1));
+      }
+      expect(onClose).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      unsubscribe.dispose();
+      announce.mockRestore();
+      online.mockRestore();
+      outbox.mockRestore();
+    }
+  });
+
+  it('closes without saving a draft during the plugin picture notice', async () => {
+    const createDraft = draftClient();
+    const announce = vi.spyOn(popout, 'announceSentToMainWindow').mockResolvedValue({ taken: false, flagged: false });
+    const handler = emailHooks.onComposeSend.register('sign', (() => false) as never);
+    const onDraftKept = vi.fn();
+    const onClose = vi.fn();
+    try {
+      serveImage(413);
+      render(<EmailComposer ownWindow={{ onDraftKept }} onClose={onClose}
+        prefill={{ to: ['bob@example.com'], subject: 'Notice' }} initialDraftText="Hello" />);
+      fireEvent.click(sendButton());
+      await waitFor(() => expect(toasts.warning).toHaveBeenCalled());
+      fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Edited notice' } });
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('composer-close'));
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(createDraft).not.toHaveBeenCalled();
+      expect(onDraftKept).not.toHaveBeenCalled();
+    } finally {
+      handler.dispose();
+      announce.mockRestore();
+    }
+  });
+
+  it('hands the link notice to the composer window when a picture cannot load', async () => {
+    serveImage(413);
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} ownWindow={{}} onSend={onSend} />);
+    expect(await sent(onSend)).toMatchObject({ linkedSignatureImages: [LOGO] });
+  });
+
+  it('stops the picture request when the composer closes', async () => {
+    const onSend = vi.fn();
+    const pending = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new Error('Closed')));
+    }));
+    vi.stubGlobal('fetch', pending);
+    const view = render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(pending).toHaveBeenCalled());
+    view.unmount();
+    expect(pending.mock.calls[0][1].signal?.aborted).toBe(true);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  // Failing first: a fetched picture is kept for the messages after it.
+  it('goes out as a link when it can not be fetched', async () => {
+    serveImage(502);
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).toContain(`src="${LOGO}"`);
+    expect(message.htmlBody).not.toContain('bulwark-embed');
+  });
+
+  it.each([
+    ['in a new message, whose body holds the signature', { prefill: { to: ['bob@example.com'], subject: 'S' } }],
+    ['in a reply, whose signature is added at send', { mode: 'reply' as const, replyTo: PLAIN_ORIGINAL }],
+  ])('is in the message as sent %s', async (_, props) => {
+    serveImage(200);
+    const onSend = vi.fn();
+    render(<EmailComposer {...props} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).toContain('src="data:image/png;base64,iVBORw=="');
+    expect(message.htmlBody).not.toContain(` src="${LOGO}"`);
+  });
 });
 
 // ─── What is sent ────────────────────────────────────────────────────────────
@@ -365,6 +527,7 @@ describe('what the composer sends', () => {
       mode: 'compose',
       draftId: 'draft-1',
       draftAccountId: 'shared-1',
+      draftLocalAccountId: 'acct-A',
       attachments: [
         { blobId: 'part-1', name: 'a.txt', type: 'text/plain', size: 5 },
         { blobId: 'part-2', name: 'img.png', type: 'image/png', size: 6, cid: 'img@x', disposition: 'inline' },
@@ -488,7 +651,7 @@ describe('what the composer saves as a draft', () => {
         initialData={{
           to: 'bob@example.com', cc: '', bcc: 'Secret <secret@example.com>', subject: 'Again', body: '<p>Body</p>',
           showCc: false, showBcc: true, selectedIdentityId: 'id-team', subAddressTag: 'x', mode: 'compose',
-          draftId: 'draft-1', draftAccountId: 'shared-1', tags: ['red'], priority: 'low',
+          draftId: 'draft-1', draftAccountId: 'shared-1', draftLocalAccountId: 'acct-A', tags: ['red'], priority: 'low',
           attachments: [{ blobId: 'part-1', name: 'a.txt', type: 'text/plain', size: 5 }],
         }}
       />,
@@ -717,13 +880,40 @@ describe('draft save timing', () => {
 
   const reopened: ComposerDraftData = {
     to: 'bob@example.com', cc: '', bcc: '', showCc: false, showBcc: false, subject: 'Existing subject',
-    body: '<p>Draft text</p>', mode: 'compose', draftId: 'old', selectedIdentityId: 'id-me', subAddressTag: '',
+    body: '<p>Draft text</p>', mode: 'compose', draftId: 'old', draftLocalAccountId: 'acct-A', selectedIdentityId: 'id-me', subAddressTag: '',
   };
 
   function unsignedDraft() {
     identities.list = [ME, TEAM].map(({ id, name, email }) => ({ id, name, email }));
     return draftClient();
   }
+
+  it('saves the full typing burst in a new tab before a quick reload', async () => {
+    const save = unsignedDraft();
+    render(<EmailComposer onOpenDraft={vi.fn()} />);
+    change('F');
+    await tick(50);
+    change('Fresh');
+    await tick(50);
+    change('Fresh test reply');
+    await tick(500);
+    expect(save.mock.calls.at(-1)?.[1]).toBe('Fresh test reply');
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a new compose tab a draft to reopen before the normal debounce', async () => {
+    const save = unsignedDraft();
+    const onOpenDraft = vi.fn();
+    render(<EmailComposer onOpenDraft={onOpenDraft} />);
+    change('First words');
+    await tick(300);
+    expect(onOpenDraft).toHaveBeenCalledWith(expect.objectContaining({ draftId: 'draft-new' }));
+    change('More words');
+    await tick(100);
+    expect(save).toHaveBeenCalledTimes(1);
+    await tick(300);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
 
   it('saves the identity picked during debounce and tells the plugin and next host the same identity', async () => {
     const save = unsignedDraft();

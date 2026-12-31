@@ -51,6 +51,8 @@ interface VacationStore {
   forwardUnknown: boolean;
   /** The most forwards the filter rules let one message collect (see readVacationFilters). */
   otherForwards: number;
+  /** None of the account's filter scripts is on (see readVacationFilters). */
+  filtersOff: boolean;
   /**
    * Set while the reply shown is one that only Stalwart's old "vacation"
    * script holds (see fetchVacationResponse), with the account it was read
@@ -132,6 +134,7 @@ function fromFilters(filters: VacationFilters, isEnabled: boolean, period: Vacat
     audienceAvailable: filters.audienceAvailable,
     notRunning: notRunning(filters, isEnabled, period),
     otherForwards: filters.otherForwards,
+    filtersOff: filters.filtersOff,
   };
 }
 
@@ -163,6 +166,7 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
   notRunning: false,
   forwardUnknown: false,
   otherForwards: 0,
+  filtersOff: false,
   replyOnlyInScript: null,
   isLoading: false,
   isSaving: false,
@@ -220,6 +224,7 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
         audienceAvailable: false,
         notRunning: false,
         otherForwards: 0,
+        filtersOff: false,
         forwardUnknown: sieve && !filters,
         ...(filters ? fromFilters(filters, isEnabled, { from: reply.fromDate, until: reply.toDate }) : {}),
         replyOnlyInScript,
@@ -327,11 +332,13 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
     if (needsSync && hasSieve(client, accountId)) {
       const enabled = vacationUpdates.isEnabled ?? state.isEnabled;
       let synced = false;
+      let syncError: unknown;
       try {
         await syncVacationWithFilters(client, enabled, accountId, forwardSettings, audience, period, lastActive);
         synced = true;
       } catch (error) {
         debug.error('Failed to keep filters active next to the vacation response:', error);
+        syncError = error;
         // Forwarding that is or was on may now not run, or still run; an
         // auto-reply meant for some senders may go to everyone, or the other
         // way round.
@@ -342,6 +349,12 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
       // What the filters script holds now, and whether it runs. After a
       // failed save the card keeps what the user set, to save it again.
       const filters = await readVacationFilters(client, accountId).catch(() => null);
+      if (!enabled && (filters?.stalwartVacation?.isActive || (before.isEnabled && !filters && syncError !== undefined))) {
+        set(superseded()
+          ? { isSaving: false }
+          : { isSaving: false, error: syncError instanceof Error ? syncError.message : 'save_error' });
+        throw syncError ?? new Error('The previous vacation script is still active');
+      }
       if (filters) {
         filtersState = synced ? fromFilters(filters, enabled, period) : { notRunning: notRunning(filters, enabled, period) };
       } else if (synced) {
@@ -383,6 +396,7 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
       notRunning: false,
       forwardUnknown: false,
       otherForwards: 0,
+      filtersOff: false,
       replyOnlyInScript: null,
       isLoading: false,
       isSaving: false,

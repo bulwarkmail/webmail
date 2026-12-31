@@ -167,8 +167,19 @@
       "server_too_old": "Bulwark には Stalwart 1.0.3 以降が必要です。Stalwart を更新するか、それまでは Bulwark 1.22 をお使いください。",
       "too_many_attempts": "サインインの試行が多すぎます。しばらくしてからもう一度お試しください。",
       "too_many_attempts_minutes": "サインインの試行が多すぎます。{minutes, plural, other {#分}}後にもう一度お試しください。",
-      "too_many_attempts_until": "サインインの試行が多すぎます。{time}以降にもう一度お試しください。"
+      "too_many_attempts_until": "サインインの試行が多すぎます。{time}以降にもう一度お試しください。",
+      "other_account": "サインインは受け付けられましたが、同じアカウントであることをメールサーバーが確認できませんでした。",
+      "name_in_use": "このアドレスは、このブラウザーにまだ残っている別のアカウントのものでした。先にそのアカウントをここから削除してから、もう一度サインインしてください。",
+      "not_waiting": "このアカウントは別のタブでサインインまたは削除されました。サインインページを開き直してください。",
+      "account_limit": "アカウントの一覧がいっぱいです。先にここからアカウントを削除してから、もう一度サインインしてください。",
+      "store_not_cleared": "この名前でこの端末に保存されているデータを別に保管できませんでした。Bulwark のほかのタブを閉じて、もう一度お試しください。",
+      "browser_storage_full": "ブラウザーの Bulwark 用ストレージがいっぱいのため、この名前でここに保存されているデータを別に保管できませんでした。ここで不要になったアカウントからサインアウトしてもう一度試すか、ブラウザーの設定でこのサイトのデータを削除してください。削除すると、ここに保存されている未送信のメールも消えます。"
     },
+    "remove_unsent": "このアカウントと一緒に削除されます: {items}。",
+    "remove_unsent_unknown": "このアカウントの未送信メッセージまたは未保存の変更がここにある可能性があります。それらは削除されます。",
+    "sign_in_as_new": "新しいアカウントとしてサインイン",
+    "sign_out_unfinished": "サインアウトが完了しなかったため、このブラウザーはまだサインインしたままの可能性があります。ブラウザーでこのサイトのデータを削除しても終了できます。",
+    "sign_out_again": "もう一度サインアウト",
     "show_password": "パスワードを表示",
     "hide_password": "パスワードを隠す",
     "totp_toggle": "認証アプリのコードがあります",
@@ -203,10 +214,10 @@
     "demo_tagline": "フル機能のメールクライアントを体験。アカウント不要。",
     "demo_no_signup": "登録不要 - サンプルデータで自由に探索",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Bulwark モバイルアプリを開きますか？",
+      "description": "このサインインページは、このデバイス上のアプリから開かれました。{username} のサインイン情報は Bulwark リンクを登録したアプリに引き継がれます。Bulwark モバイルアプリから操作を開始した場合のみ続行してください。",
+      "confirm": "アプリに引き継ぐ",
+      "cancel": "Web メールにとどまる"
     },
     "web_app": {
       "entry_title": "ブラウザに表示されたコードを入力",
@@ -366,9 +377,9 @@
     "unified_all_unread": "すべての未読",
     "unified_all_starred": "すべてのスター付き",
     "unified_all_mail": "すべてのメール",
-    "remove_account": "Remove account",
+    "remove_account": "アカウントを削除",
     "remove_account_title": "アカウントを削除しますか？",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "{account} をこのデバイスから削除しますか？後で再び追加できます。",
     "labels": "ラベル",
     "create_label": "新しいラベルを作成",
     "mv_tasks": "タスク",
@@ -672,7 +683,7 @@
     "forward": "転送",
     "delete": "削除",
     "archive": "アーカイブ",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "アーカイブフォルダーが見つからないため、メールをアーカイブできません",
     "star": "スターを付ける",
     "unstar": "スターを外す",
     "mark_unread": "未読にする",
@@ -898,7 +909,7 @@
       "refresh_info_organizer": "参加者が最新のイベント詳細を要求しました。",
       "declined_counter_info": "主催者が対案を拒否しました。",
       "authentication_failed_info": "この招待メールの認証チェックに失敗しました。カレンダー操作は慎重に行ってください。",
-      "authentication_missing_info": "この招待には検証済みのメール認証がありません。不審な点があれば主催者に詳細を確認してください。",
+      "authentication_missing_info": "このメッセージの送信者は確認されていません。不審な点があれば送信者に確認してください。",
       "sender_mismatch_info": "この招待は {sender} から送信されましたが、カレンダーデータ上の主催者は {organizer} です。",
       "sender_mismatch_unverified_info": "この招待は {sender} から送信されましたが、カレンダーデータ上の主催者は {organizer} であり、メッセージも検証できませんでした。",
       "attendee_mismatch_info": "この返信は {sender} から送信されましたが、カレンダーデータ上で返信している参加者は {attendee} です。",
@@ -923,7 +934,6 @@
       "change_location": "場所",
       "change_description": "説明",
       "change_empty": "なし",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "提案された変更を適用",
       "proposal_applied": "提案された変更を適用しました。",
       "review_proposal": "提案を確認",
@@ -1115,6 +1125,29 @@
     "partly_signed": "このメッセージの一部は署名の対象に含まれていません。",
     "partly_signed_show_all": "すべて表示"
   },
+  "invitation_update": {
+    "checking": "カレンダーを確認しています…",
+    "update_event": "予定を更新",
+    "newer_info": "このメッセージには、この予定の新しい版が含まれています。カレンダーにはまだ古い版があります。",
+    "newer_changes": "変更点",
+    "newer_confirm_title": "送信者が未確認のまま更新しますか？",
+    "newer_confirm": "このメッセージの送信者は確認されていません。日時、場所、本文がカレンダーに反映されます。",
+    "day_gone": "この日はもうカレンダーにありません。",
+    "other_days_info": "カレンダーには、この繰り返し予定の別の日だけがあります。",
+    "other_day_info": "カレンダーには、この繰り返し予定の別の日だけがあります。このメッセージの内容を追加するには、カレンダーでそれらを削除してください。",
+    "answer_open": "この返信はまだカレンダーにありません。",
+    "answer_current": "この返信はカレンダーに入っています。",
+    "answer_older": "カレンダーには {name} さんのより新しい返信があります。",
+    "answer_old_time": "この返信は、予定の以前の日時に対するものです。",
+    "answer_delegated": "{name} さんは代わりの人を出席させます。カレンダーは変わりません。",
+    "answer_not_invited": "{name} さんは参加者一覧にいません。",
+    "answer_not_from_guest": "この返信は、参加者のメールアドレスとは異なるアドレスから送信されました。",
+    "answer_not_found": "この予定はカレンダーにありません。",
+    "answer_failed": "この返信がカレンダーにあるかどうかを確認できませんでした。",
+    "check_again": "もう一度確認",
+    "answer_confirm": "このメッセージの送信者は確認されていません。この返信がカレンダーに反映されます。",
+    "mail_gone": "このメッセージはもうサーバーにありません。"
+  },
   "reader_actions": {
     "restore": "元に戻す",
     "delete_forever": "完全に削除"
@@ -1242,6 +1275,7 @@
     "received_claim": "送信者が設定した機密区分: {name}"
   },
   "email_composer": {
+    "signed_text_only": "返信には署名された本文のみを引用します。",
     "minimize": "最小化",
     "maximize": "全画面表示",
     "restore": "元に戻す",
@@ -1261,7 +1295,7 @@
     "send": "送信",
     "cancel": "キャンセル",
     "attach": "添付",
-    "attach_photos": "Photos & Videos",
+    "attach_photos": "写真と動画",
     "attach_files": "Files",
     "attach_from_files": "ファイルから添付",
     "files_picker": {
@@ -1275,6 +1309,7 @@
     "saving": "保存中...",
     "draft_saved": "下書きを保存しました",
     "save_failed": "保存に失敗しました",
+    "plugin_save_failed": "プラグインが下書きの準備を完了できなかったため、保存されませんでした。",
     "discard_signed_out": "下書きは削除されませんでした: 保存先のアカウントはサインアウトされています。下書きはそのアカウントの下書きフォルダーに残ります。",
     "to_placeholder": "受信者のメールアドレス",
     "cc_placeholder": "CC受信者",
@@ -1342,6 +1377,8 @@
     },
     "upload_cancel": "アップロードをキャンセル",
     "upload_failed": "{filename} のアップロードに失敗しました",
+    "signature_images_offline_signed": "オフラインで署名または暗号化したメッセージでは、署名の画像はリンクのままになります。",
+    "signature_images_not_embedded": "{count, plural, other {署名の画像 # 件を埋め込めなかったため、リンクとして送信しました}}",
     "attachment_too_large": "「{name}」はサーバーの上限を超えています（1 ファイルあたり {max}）",
     "attachments_total_too_large": "添付ファイルがサーバーの上限（1 通あたり {max}）を超えます",
     "send_failed": "メールの送信に失敗しました",
@@ -1528,7 +1565,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "アップロードが多すぎます。{minutes, plural, other {#分}}後にもう一度お試しください。",
-    "retry_later": "アップロードが多すぎます。しばらくしてからもう一度お試しください。"
+    "retry_later": "アップロードが多すぎます。しばらくしてからもう一度お試しください。",
+    "server_busy": "メールサーバーが混み合っています。少し待ってからもう一度お試しください。"
   },
   "attachment_rename": {
     "rename": "名前を変更",
@@ -1593,6 +1631,7 @@
     "pull_to_refresh": "引っ張って更新",
     "release_to_refresh": "離して更新",
     "refreshing": "更新中…",
+    "import_again": "不足分を追加するには、もう一度インポートしてください。",
     "move_item_up": "{name}を上へ移動",
     "move_item_down": "{name}を下へ移動"
   },
@@ -1838,6 +1877,12 @@
       "admin_enforced": "管理者により固定",
       "show_all": "すべてのテーマ（{count}件）を表示",
       "show_fewer": "表示を減らす",
+      "more": "その他のテーマ",
+      "more_browse": "テーマを見る",
+      "more_open": "マーケットプレイスを開く",
+      "more_ask": "テーマの追加は管理者に依頼してください",
+      "moved": "{name}はアドオンディレクトリに移りました。管理者が追加すると元に戻ります。",
+      "moved_admin": "{name}はアドオンディレクトリに移りました。インストールすると元に戻ります。",
       "changes": "{parts}も変更されます。別のテーマを選ぶと、ご自身の設定に戻ります。",
       "part": {
         "tabs": "タブ",
@@ -1848,7 +1893,36 @@
         "writing": "書き方",
         "keys": "キーボードショートカット"
       },
-      "changes_much": "ウィンドウ、メッセージ一覧、キーボードショートカットの配置も変わります。別のテーマを選ぶと、ご自身の設定に戻ります。"
+      "changes_much": "ウィンドウ、メッセージ一覧、キーボードショートカットの配置も変わります。別のテーマを選ぶと、ご自身の設定に戻ります。",
+      "custom_tokens": {
+        "title": "色をカスタマイズ",
+        "description": "現在のテーマのカラートークンを個別に上書きします。",
+        "reset_all": "すべてリセット",
+        "reset_one": "色をリセット",
+        "reset_variant": "{mode}の色をリセット",
+        "groups": {
+          "accent": "アクセント",
+          "surfaces": "サーフェス",
+          "text": "テキスト",
+          "status": "枠線とステータス"
+        },
+        "tokens": {
+          "primary": "メインアクセント",
+          "selection": "選択状態",
+          "unread": "未読マーク",
+          "background": "背景",
+          "sidebar": "サイドバー",
+          "card": "カードとメニュー",
+          "foreground": "本文テキスト",
+          "muted_foreground": "補助テキスト",
+          "border": "枠線",
+          "input": "入力欄の枠線",
+          "destructive": "エラー",
+          "success": "成功",
+          "warning": "警告",
+          "info": "情報"
+        }
+      }
     },
     "tab_groups": {
       "apps": "アプリ",
@@ -1974,8 +2048,8 @@
         "label": "統合メールボックス",
         "description": "アクティブなアカウントとその共有フォルダーの統合フォルダー（受信トレイ、送信済みなど）を表示します。このセクションは、まとめる対象があるときだけ表示されます。すべてのアカウントの統合がオンで複数のアカウントが接続されている場合、下でグループ受信トレイを含めている場合、またはすべてのメール・未読・スター付きのいずれかがオンの場合です。この 3 つは個別のオプションで、管理者がオンにするまで表示されません。",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "すべてのアカウントをまとめる",
+          "description": "アクティブなアカウントだけでなく、接続済みのすべてのアカウントを統合メールボックスにまとめます。"
         },
         "include_group": {
           "label": "グループ受信トレイを含める",
@@ -1987,8 +2061,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "{account} に適用されます。",
+        "no_folders": "利用可能なフォルダーがありません。"
       },
       "colorful_sidebar_icons": {
         "label": "カラフルなサイドバーアイコン",
@@ -1996,7 +2070,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "各メッセージ行に最初のタグの色を薄く付けます。オフにすると行は無地のままになりますが、タグの点とチップの色は表示されます。"
       },
       "show_folder_total_count": {
         "label": "メッセージの総数を表示",
@@ -2120,11 +2194,11 @@
         "relax": "リラックス"
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "すべてのアカウント",
+        "description": "複数のアカウントのプッシュ通知をまとめてオンまたはオフにします。1 つのブラウザー購読ですべてに対応します。",
+        "select_all": "接続済みのすべてのアカウントを選択",
+        "state_on": "通知オン",
+        "state_off": "通知オフ"
       },
       "sound_selection": {
         "title": "音",
@@ -2139,8 +2213,8 @@
         "enabled_desc": "新しいメールが届いたときに通知を表示",
         "sound": "新着メールの音",
         "sound_desc": "新しいメールが届いたときに音を鳴らす",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "受信トレイのみ",
+        "inbox_only_desc": "受信トレイに届いたメールのみ通知し、フィルターで他のフォルダーに振り分けられたメールは通知しません"
       },
       "calendar": {
         "title": "カレンダー通知",
@@ -2165,7 +2239,7 @@
         "status_active": "このデバイスで有効",
         "status_busy": "処理中…",
         "status_inactive": "このデバイスでは有効になっていません",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Web プッシュ通知は Bulwark Lite では利用できません。Bulwark サーバーが必要です。",
         "status_demo": "デモではバックグラウンド通知を利用できません。",
         "title": "{appName} を閉じているときの通知",
         "devices_title": "登録済みのデバイス",
@@ -2223,8 +2297,8 @@
         "preview_older": "それ以前:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "日付形式の地域",
+        "description": "数値による日付の並び順（年・月・日）",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2243,9 +2317,9 @@
         "monday": "月曜日"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "タイムゾーン",
+        "description": "ブラウザーが報告するタイムゾーンではなく、このタイムゾーンでメールとカレンダーの時刻を表示します",
+        "auto": "自動 ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2304,6 +2378,16 @@
         "delay_3s": "3秒後",
         "delay_5s": "5秒後",
         "never": "既読にしない"
+      },
+      "return_to_list_after_action": {
+        "label": "削除、アーカイブ、移動、または未読にした後に一覧へ戻る"
+      },
+      "after_action": {
+        "label": "削除、アーカイブ、移動、または未読にした後",
+        "automatic": "自動",
+        "automatic_description": "一覧が表示されたままなら次のメッセージを開き、それ以外は一覧に戻ります。",
+        "list": "一覧へ戻る",
+        "next": "次のメッセージを開く"
       },
       "delete_action": {
         "label": "削除動作",
@@ -2595,10 +2679,6 @@
         "reading_pane": "閲覧ウィンドウで開く",
         "new_window": "新しいウィンドウで開く"
       },
-      "return_to_list_after_action": {
-        "label": "削除、アーカイブ、移動、または未読にした後に一覧へ戻る",
-        "description": "開いているメッセージを削除、アーカイブ、移動、迷惑メールとして報告、または未読にした後、次のメッセージを開かずにメッセージ一覧へ戻ります。"
-      },
       "swipe_right_action": {
         "label": "右スワイプの操作（モバイル）",
         "description": "タッチデバイスで、リスト内のメッセージを右にスワイプしたときに実行される操作です。"
@@ -2675,42 +2755,43 @@
         "add": "アカウントを追加"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "アカウント一覧のバックアップ",
+        "description": "このブラウザーにあるアカウント一覧を、あなただけが知るパスワードで暗号化してサーバーに保存し、別のデバイスで復元できます。メールボックスのパスワードは保存されないため、復元した各アカウントへはご自身でサインインします。",
+        "description_passwords": "このブラウザーにあるアカウント一覧を、あなただけが知るパスワードで暗号化してサーバーに保存し、別のデバイスで復元できます。メールボックスのパスワードを含めると、復元したアカウントへ自動的にサインインできます。",
+        "status_none": "{account} のリストは保存されていません。",
+        "status_saved": "{account} のリストが保存されています。",
+        "save": "リストを保存",
+        "restore": "リストを復元",
+        "delete": "保存済みリストを削除",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "保存済みのアカウント一覧をサーバーから削除しますか？",
         "delete_message": "ほかのデバイスからこのリストでアカウントを復元できなくなります。",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "password": "バックアップ用パスワード",
+        "password_hint": "10 文字以上。忘れた場合は復元できないため、新しいパスワードでリストを保存し直してください。",
+        "restore_hint": "リストを保存したときに設定したパスワードです。",
+        "confirm": "パスワードを確認",
+        "include_passwords": "メールボックスのパスワードを含める",
+        "include_passwords_hint": "ここでパスワードでサインインしているアカウントは、復元後に自動でサインインされます。バックアップ用パスワードを知る人は、一覧のすべてのメールボックスにアクセスできます。",
+        "saved": "リストを保存しました（{count, plural, other {# 件のアカウント}}）。",
+        "restored": "追加したアカウント: {added} 件。すでに登録されていて更新したアカウント: {updated} 件。新しい各アカウントはアカウント一覧から開いてサインインしてください。",
+        "restored_signed_in": "追加したアカウント: {added} 件。すでに登録されていて更新したアカウント: {updated} 件。",
+        "skipped": "{count, plural, other {# 件のアカウント}}は追加されませんでした。アカウント数の上限に達しています。",
+        "saved_passwords": "{count, plural, other {# 件のアカウント}}のパスワードを含めました。",
+        "signed_in": "保存されたパスワードで {count, plural, other {# 件のアカウント}}にサインインしました。",
+        "sign_in_failed": "{count, plural, other {# 件の保存されたパスワード}}が拒否されました。該当アカウントにはアカウント一覧からサインインしてください。",
+        "deleted": "保存済みリストを削除しました。",
+        "save_again": "以前にリストを保存していた場合は、もう一度保存してください。",
+        "prompt_title": "他のアカウントを復元しますか？",
+        "prompt_description": "{account} のアカウント一覧が保存されています。バックアップ用パスワードを入力してこのブラウザーに追加するか、後で設定から復元できます。",
+        "prompt_not_now": "今はしない",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "パスワードが一致しません。",
+          "password_length": "10 文字以上で入力してください。",
+          "unlock_failed": "パスワードが間違っているか、別のアカウント用に保存されたリストです。",
+          "owner_signin_required": "このアカウントにもう一度サインインしてから再試行してください。",
+          "https_required": "安全な接続（HTTPS）が必要です。",
+          "storage_failed": "サーバーがリストを読み込めないか保存できませんでした。後でもう一度お試しください。"
         },
         "other_server": "{count, plural, other {# 件のアカウント}}は追加されませんでした。このブラウザーには、同じアドレスの別のサーバーに同じユーザー名のアカウントがすでにあります。先にそのアカウントを削除してから、もう一度リストを復元してください。"
       },
@@ -3069,7 +3150,6 @@
       "error_create": "フォルダーの作成に失敗しました",
       "error_rename": "フォルダー名の変更に失敗しました",
       "error_delete": "フォルダーの削除に失敗しました",
-      "error_delete_has_children": "フォルダーを削除できません：サブフォルダーが含まれています。先にサブフォルダーを削除または移動してください。",
       "error_delete_has_email": "フォルダーを削除できません：メールが含まれています。先にメールを移動または削除してください。",
       "error_role": "フォルダーの役割の更新に失敗しました",
       "hide_unsubscribed": {
@@ -3131,7 +3211,7 @@
         "button": "ショートカットを表示"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "キャッシュデータを更新",
         "description": "連絡先、カレンダー、フォルダーをサーバーから再読み込みします。サインインしたままです。",
         "button": "Refresh",
         "confirm_title": "キャッシュされたデータを更新しますか?"
@@ -3266,6 +3346,7 @@
       "title": "メールフィルター",
       "description": "受信メールを自動で振り分け、ラベル付け、管理するルールを作成します",
       "add_rule": "ルールを追加",
+      "account_hint": "ルールは、選択したアカウントに届くメールにのみ適用されます。",
       "no_rules": "フィルタールールなし",
       "vacation_active": "不在応答が有効です",
       "vacation_active_description": "受信メッセージへの自動返信が有効になっています",
@@ -3381,6 +3462,7 @@
         "validate": "検証",
         "cancel": "キャンセル",
         "save": "保存",
+        "reply_off": "このスクリプトが有効な間は、自動応答が送信されません。",
         "overwrite_title": "ビジュアルルールを置き換えますか？",
         "overwrite_message": "このスクリプトには、ビジュアルエディターで作成したルールが含まれていません。保存するとそれらが置き換えられ、元に戻せません。",
         "show_current": "現在のスクリプトを表示",
@@ -3391,6 +3473,11 @@
       "script_rule": "スクリプトとして記述",
       "made_elsewhere": "別のアプリで作成",
       "show_script": "スクリプトを表示",
+      "scripts_off": "有効なフィルタースクリプトがありません",
+      "scripts_off_where": "設定 > フィルターでスクリプトを選んでください。",
+      "scripts_off_pick": "フィルタースクリプトを選択",
+      "switch_on": "有効にする",
+      "reset_reply_off": "自動応答もオフになります。",
       "script_mode_title": "フィルタはスクリプトです",
       "managed_by_tooltip": "{source} によって管理されています。そのアプリで編集するか、生の Sieve エディターを使用してください。",
       "server_rules": "サーバーのルール",
@@ -4412,7 +4499,6 @@
     "toast_error_empty_all_partial": "ゴミ箱を空にしましたが、一部のアカウントで失敗しました",
     "toast_error_empty_all": "ゴミ箱を空にできませんでした",
     "delete_confirm_title": "フォルダーを削除",
-    "delete_confirm_message": "フォルダー \"{name}\" を完全に削除しますか？この操作は元に戻せません。",
     "prompt_new_folder": "新しいフォルダーの名前を入力してください。",
     "toast_marked_read_count": "{count, plural, one {1件のメッセージ} other {#件のメッセージ}}を既読にしました",
     "toast_already_read": "未読メッセージはありません",
@@ -4425,9 +4511,20 @@
     "toast_error_create": "フォルダーを作成できませんでした",
     "toast_error_rename": "フォルダー名を変更できませんでした",
     "toast_error_delete": "フォルダーを削除できませんでした",
-    "toast_error_delete_has_children": "フォルダーにサブフォルダーがあります。先に削除してください。",
-    "delete_with_contents_message": "フォルダー「{name}」にはまだ {count} 件のメッセージがあります。フォルダーとすべてのメッセージを削除しますか？この操作は元に戻せません。",
-    "delete_with_contents_confirm": "フォルダーとメッセージを削除",
+    "trash_tree": "「{name}」（{contents}）をゴミ箱に移動しますか？",
+    "delete_tree_forever": "「{name}」（{contents}）を完全に削除しますか？",
+    "trash_tree_rules": "「{name}」（{contents}）をゴミ箱に移動し、フィルタールール{rules}を無効にしますか？",
+    "disable_rules": "フィルタールール{rules}を無効にします。",
+    "readonly_rules": "フィルタールール{rules}は有効なままです。",
+    "filters_unavailable": "ここでは一部のフィルターを確認できません。",
+    "empty_tree": "ゴミ箱の中身（{folders}と{messages}）を完全に削除しますか？",
+    "quoted": "「{name}」",
+    "folder_count": "{count, plural, other {#個のフォルダ}}",
+    "tree_changed": "フォルダの内容が変わりました。確認してからもう一度お試しください。",
+    "move_unknown": "移動を確認できませんでした。ゴミ箱を確認してください。",
+    "delete_incomplete": "一部のフォルダーはすでに削除された可能性があります。残っているフォルダーを確認してください。",
+    "filters_off": "一部のフィルターが無効なままの可能性があります。フィルターを確認してください。",
+    "folder_restored": "フォルダを復元しました。無効なままのフィルタールールを確認してください。",
     "placeholder_folder_name": "フォルダー名",
     "create": "作成",
     "rename_confirm": "名前を変更",
@@ -4543,8 +4640,7 @@
     "collapse_named": "会話を折りたたむ: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {以前のメッセージを # 件表示}}",
-    "return_to_list_follows_layout": "変更するまでは、レイアウトに合わせて切り替わります。一覧とメッセージが横に並ぶ場合はオフ、それ以外はオンです。"
+    "show_older": "{count, plural, other {以前のメッセージを # 件表示}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "フォルダーの上にアカウント切替を表示します。オフにすると、ナビゲーションレールのアバターでアカウントを切り替えます。"
@@ -4866,7 +4962,7 @@
       "calendar_uri": "カレンダーURL",
       "scheduling_uri": "スケジュールURL",
       "freebusy_uri": "空き状況URL",
-      "section_contact": "Contact details",
+      "section_contact": "連絡先の詳細",
       "section_work": "Work",
       "section_personal": "Personal",
       "email_default_label": "Email",
@@ -4887,13 +4983,13 @@
     "activity": {
       "recent_emails": "Recent Emails",
       "upcoming_events": "Upcoming Events",
-      "no_emails": "No recent emails",
-      "no_events": "No upcoming events",
-      "no_subject": "(No subject)",
-      "no_title": "(No title)",
+      "no_emails": "最近のメールはありません",
+      "no_events": "今後の予定はありません",
+      "no_subject": "（件名なし）",
+      "no_title": "（タイトルなし）",
       "load_failed": "Failed to load",
-      "unknown_sender": "Unknown sender",
-      "all_day": "All day"
+      "unknown_sender": "不明な送信者",
+      "all_day": "終日"
     },
     "form": {
       "create_title": "新しい連絡先",
@@ -5019,6 +5115,8 @@
       "save_failed": "グループの保存に失敗しました",
       "created": "グループを作成しました",
       "updated": "グループを更新しました",
+      "deleted": "グループを削除しました",
+      "exported": "グループをエクスポートしました",
       "members_label": "メンバー",
       "search_members": "追加する連絡先を検索...",
       "no_members": "このグループにメンバーがいません",
@@ -5027,7 +5125,7 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address.",
+      "no_member_emails": "このグループにはメールアドレスを持つメンバーがいません。",
       "contacts_kept": "グループ内の連絡先は残ります。"
     },
     "import": {
@@ -5043,6 +5141,9 @@
       "import_button": "インポート",
       "importing": "インポート中...",
       "success": "{count, plural, other {#件の連絡先をインポートしました}}",
+      "not_imported": "{count, plural, other {#件の連絡先をインポートできませんでした}}",
+      "not_loaded": "連絡先を読み込めなかったため、どれがすでにあるか確認できません。もう一度お試しください。",
+      "not_all_read": "読み込めなかったアドレス帳があるため、ここに表示されない重複があるかもしれません。",
       "failed": "インポートに失敗しました",
       "close": "閉じる",
       "file_too_large": "ファイルが大きすぎます（最大5 MB）"
@@ -5394,11 +5495,11 @@
     "delete_dialog": {
       "event_title": "予定を削除しますか？",
       "event_message": "「{title}」を削除します。元に戻すことはできません。",
-      "event_message_attendees": "「{title}」を削除し、参加者にキャンセルを通知します。",
+      "event_message_attendees": "「{title}」が削除され、ここから招待した全員にキャンセルが届きます。",
       "task_message": "「{title}」を削除します。元に戻すことはできません。",
       "subscription_title": "カレンダーの購読を解除しますか？",
       "confirm": "削除",
-      "others_cancellation": "{count, plural, other {他の参加者{count}人にキャンセルが通知されます。}}"
+      "others_cancellation": "ここから招待した全員にキャンセルが届きます。"
     },
     "attachments": {
       "title": "添付ファイル",
@@ -5510,6 +5611,28 @@
       "sat": "土",
       "sun": "日"
     },
+    "telling": {
+      "unreachable": "送信用のメールサーバーに接続できません。",
+      "refused": "メールサーバーが {names} を拒否しました。",
+      "unknownSender": "カレンダーサーバーが招待状を自ら送るかどうかを応答しなかったため、招待状は送信されませんでした。",
+      "uncertain": "{names} にメッセージが届いたか確認できません。",
+      "not_yet": "この変更はまだほかの参加者に伝わっていません。送信できるようになり次第、通知されます。",
+      "not_yet_organizer": "この変更はまだ主催者に伝わっていません。送信できるようになり次第、通知されます。",
+      "uncertain_wait": "15 分待ってから再送してください。",
+      "notInvited": "{names} にはここから招待状を送っていないため、キャンセルも送られませんでした。",
+      "noAddress": "{names} の有効なメールアドレスがありません。",
+      "over": "会議は終了しているため、誰にも通知していません。",
+      "tooMany": "招待状を送れるのは 1 時間に最大 {limit} 人です。後でもう一度お試しください。",
+      "tooManyGuests": "招待状を送れるのは 1 時間に最大 {limit} 人ですが、この会議の参加者はそれより多くなっています。",
+      "notYours": "{names} はあなたの送信元アドレスではありません。",
+      "organizerChanged": "予定の主催者は変更できません。",
+      "told": "{names} にはすでにメッセージが届いています。",
+      "messageRefused": "メールサーバーが {names} 宛てのメッセージを拒否しました。",
+      "notTried": "メールサーバーの処理に時間がかかりすぎたため、{names} には何も送信されていません。",
+      "notSaved": "メッセージは送信されましたが、予定は保存されませんでした。",
+      "notSetUp": "送信用のメールサーバーが設定されていません。",
+      "missed": "通知されていない人: {names}。"
+    },
     "notifications": {
       "event_created": "予定を作成しました",
       "event_updated": "予定を更新しました",
@@ -5526,6 +5649,7 @@
       "calendar_created": "カレンダーを作成しました",
       "calendar_deleted": "カレンダーを削除しました",
       "event_move_error": "イベントの移動に失敗しました",
+      "event_move_other_account": "このカレンダーは別のアカウントのものなので、予定を移動できません。何も保存されていません。",
       "event_resize_error": "イベントのサイズ変更に失敗しました",
       "alert_title": "予定のイベント",
       "alert_now": "まもなく開始",
@@ -5534,6 +5658,11 @@
       "invitations_denied_title": "招待状を送信できません",
       "invitations_denied": "サーバーが招待状の送信を拒否しました: {reason}。招待状を送らずに予定を保存しますか？",
       "save_without_invitations": "招待状なしで保存",
+      "not_told": "一部の人に通知されませんでした",
+      "telling_denied_title": "ほかの参加者に通知できません",
+      "telling_denied": "{reason}通知せずに続けますか？",
+      "delete_without_telling": "通知せずに削除",
+      "save_without_telling": "通知せずに保存",
       "rsvp_updated": "回答を更新しました",
       "rsvp_error": "回答の更新に失敗しました",
       "participant_limit": "サーバーでは1件の予定につき参加者は主催者を含めて{max, plural, other {#人}}までのため、この変更は拒否されました。管理者が上限を引き上げることができます。",
@@ -5587,6 +5716,7 @@
       "importing": "イベントをインポート中...",
       "success": "{count}件のイベントをインポートしました",
       "refused": "{count}件のイベントをインポートできませんでした: {reason}",
+      "not_imported": "{count}件のイベントをインポートできませんでした",
       "error": "カレンダーのインポートに失敗しました",
       "file_too_large": "ファイルサイズが10MBを超えています",
       "invalid_format": "無効なカレンダーファイル形式"
@@ -5852,6 +5982,10 @@
   "ux_pim_event": {
     "time_zone": "タイムゾーン",
     "time_zone_line": "タイムゾーン: {zone}",
+    "different_end_time_zone": "終了時刻に別のタイムゾーンを使用",
+    "end_time_zone": "終了のタイムゾーン",
+    "end_time_zone_line": "終了のタイムゾーン: {zone}",
+    "use_start_time_zone": "開始のタイムゾーンを使用",
     "your_time": "あなたの時刻 {times}",
     "zone_times": "{times} {zone}（あなたの時刻 {local}）",
     "zone_only": "{times} {zone}",
@@ -5927,6 +6061,7 @@
     "suggestions_to": "{address} 宛のメールを検索",
     "suggestions_remove_recent": "最近の検索から削除",
     "has_words": "含む",
+    "message_body": "メッセージ本文",
     "size": "サイズ",
     "date_within": "日付",
     "search_in": "検索対象",
@@ -6092,8 +6227,8 @@
     "duplicate_error": "複製に失敗しました",
     "share": "Share",
     "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "shared_with_me": "自分と共有",
+    "shared_by": "{name} さんが共有",
     "shared_files_from": "{name} からのファイル",
     "create_file_success": "ファイルを作成しました",
     "create_file_error": "ファイルの作成に失敗しました",
@@ -6478,7 +6613,10 @@
     "updated": "{name} さんが「{title}」を更新しました",
     "cancelled": "{name} さんが「{title}」をキャンセルしました",
     "untitled": "無題の予定",
-    "summary": "参加している予定の変更: {count} 件"
+    "summary": "参加している予定の変更: {count} 件",
+    "added": "{name} さんが「{title}」を追加しました",
+    "calendar_of": "カレンダー: {owner}",
+    "shared_summary": "共有されているカレンダーの変更: {count} 件"
   },
   "calendar_month_select": {
     "selected_range": "{start}から{end}を選択しました。",
@@ -6529,6 +6667,11 @@
     "read_failed": "メッセージを読み込めませんでした。もう一度お試しください。",
     "images_dropped": "{count, plural, other {# 件の画像を読み込めなかったため、含めませんでした。}}",
     "too_large_to_sync": "このテンプレートはサーバーがテンプレートごとに保存できる 8 KB を超えているため、このブラウザーにのみ保存されます。"
+  },
+  "color_picker": {
+    "hue": "色相",
+    "saturation": "彩度",
+    "brightness": "明度"
   },
   "flag_colors": {
     "menu": "スターの色",
@@ -6857,6 +7000,19 @@
     "reload": "再読み込み"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, other {未送信のメッセージ#件}}",
+      "changes": "{count, plural, other {サーバーに保存されなかった変更#件}}"
+    },
+    "set_aside": {
+      "text": "以前この名前だったアカウントのものが、開けない状態でこのデバイスに保管されています: {items}。",
+      "text_unknown": "以前この名前だったアカウントの未送信メッセージまたは未保存の変更が、開けない状態でこのデバイスに保管されている可能性があります。",
+      "delete": "削除",
+      "delete_note": "表示も送信もされません。削除は元に戻せません。",
+      "checking": "このアカウント用にこの端末に保存されているものを Bulwark がまだ確認しています。ほかのタブを閉じると早く終わります。",
+      "own": "以前の未送信のメッセージと変更はこの端末に保管されています。ほかに送信待ちのものがなくなると元に戻ります。",
+      "since": "{date} から"
+    },
     "settings": {
       "title": "オフライン",
       "description": "接続がなくても、このデバイスでメールを読み書きできます。",
@@ -6931,6 +7087,9 @@
     "dismiss": "閉じる",
     "dismiss_label": "{subject} のメモを閉じる",
     "banner": "適用されなかった変更: {count}",
+    "waiting_title": "まだ待機中の変更",
+    "waiting_description": "これらの変更はオフライン中に行われました。まだサーバーに届いておらず、自動的に再試行されます。",
+    "waiting_banner": "まだ待機中の変更: {count}",
     "toast": "オフライン中の変更で適用されなかったもの: {count} 件。送信トレイで確認できます。",
     "storage_failed": "このデバイスにはオフラインメール用の空き容量がありません。空き容量を増やすか、設定で保存する量を減らしてください。",
     "signout_changes_title": "未保存の変更があるままサインアウトしますか？",
@@ -7178,6 +7337,7 @@
       "error_signature_unchecked": "このプラグインの署名を確認できませんでした。確認ができるようになると、次回アプリを開いたときに再び動作します。",
       "error_signing_key_gone": "このプラグインの署名に使われた鍵がサーバーに表示されなくなったため、実行されません。管理者が削除して再インストールできます。",
       "error_signing_key_changed": "サーバーの署名鍵が変更されました。管理者が署名し直すと、このプラグインは再び起動します。",
+      "error_signing_key_not_pinned": "サーバーはこのウェブメールが信頼していない鍵でプラグインに署名しているため、プラグインはオフのままです。管理者に問い合わせてください。",
       "accounts_heading": "接続済みのアカウント",
       "account_waiting": "{host} の {label} (サインイン未完了)",
       "forward_heading": "メールの転送先",
@@ -7186,6 +7346,7 @@
       "forward_remove_label": "{address} への転送を停止",
       "disconnect": "接続を解除",
       "disconnect_failed": "{label} の接続を解除できませんでした",
+      "connect_again": "以前ここでアカウントを接続していた場合は、もう一度接続してください。",
       "install_needs_version": "このプラグインには Bulwark {required} 以降が必要です。これは Bulwark {current} です。管理者に更新を依頼するか、プラグインの古いバージョンをインストールしてください。",
       "install_storage": "このブラウザーにプラグインを保存できませんでした ({details})。空き容量を増やすか、このサイトにデータの保存を許可してから、もう一度お試しください。",
       "toast_updated": "{name} を {version} に更新しました",
@@ -7623,7 +7784,7 @@
     "account_error": "{account} を検索できませんでした",
     "recent_searches": "最近の検索",
     "recurring": "繰り返し",
-    "no_subject": "(no subject)",
+    "no_subject": "（件名なし）",
     "flat_by_date": "日付順のフラット表示",
     "grouped": "グループ表示",
     "load_more": "さらに読み込む",
@@ -8269,6 +8430,22 @@
       "saved": "名前を保存しました。",
       "error": "名前を保存できませんでした。もう一度お試しください。"
     },
+    "your_picture": {
+      "label": "あなたの写真",
+      "description": "自分の連絡先カードに保存されます。",
+      "change": "変更",
+      "remove": "削除",
+      "saved": "写真を保存しました。",
+      "removed": "写真を削除しました。",
+      "save_error": "写真を保存できませんでした。もう一度お試しください。",
+      "remove_error": "写真を削除できませんでした。もう一度お試しください。",
+      "not_writable": "書き込み可能な個人アドレス帳がありません。",
+      "offline": "オフライン中は利用できません。",
+      "load_failed": "連絡先を読み込めませんでした。",
+      "loading": "連絡先を読み込み中…",
+      "change_aria": "画像を変更",
+      "remove_aria": "画像を削除"
+    },
     "addresses": {
       "description": "送信に使えるアドレスです。アドレスごとに名前と署名があります。",
       "title": "アドレスと署名",
@@ -8303,12 +8480,15 @@
       "use_label": "署名",
       "own": "このアドレス専用の署名",
       "same_as": "{address} と同じ",
-      "shared_note": "{address} の署名を使っています。編集はそちらで行います。"
+      "shared_note": "{address} の署名を使っています。編集はそちらで行います。",
+      "embed_images_label": "送信メッセージに画像を埋め込む",
+      "embed_images_hint": "署名の https 画像はダウンロードされ、Web メールから送信するすべてのメッセージに添付されます。受信者が外部コンテンツをブロックしていても表示されます。"
     },
     "search": {
       "addresses": "ID アイデンティティ エイリアス 差出人 差出人アドレス 送信元アドレス identity alias sender",
       "signatures": "署名 メール署名 フッター アイデンティティ 差出人 送信元アドレス signature",
-      "your_name": "表示名 氏名 差出人名 display name"
+      "your_name": "表示名 氏名 差出人名 display name",
+      "your_picture": "アバター 写真 画像 プロフィール写真 顔写真 avatar photo"
     }
   },
   "desktop_sign_in": {
@@ -9889,6 +10069,7 @@
       "attention_session_secret": "SESSION_SECRET が設定されていないか、既定値のままです。セッションは安全ではありません。",
       "attention_admin_password": "ADMIN_PASSWORD がまだ環境変数に設定されています。ハッシュは安全に保存されているので、削除してください。",
       "attention_node": "このサーバーは Node.js {version} で動作しています。このバージョンには重大なセキュリティ上の欠陥があり、外部からのリクエストでサーバーが停止したり、コードを実行されたりするおそれがあります。Node.js を 26.15.1 以降に更新するか Node.js 24 を使用し、Bulwark を再起動してください。",
+      "attention_mixed_build": "このサーバーのフォルダーには {installed} のファイルがありますが、まだ {running} が動作しています。隠しフォルダー .next が置き換えられていません。{installed} を空のフォルダーに展開し、Bulwark を再起動してください。",
       "licence_attention": "ライセンス: {parts}。機能は何も停止されません。",
       "licence_expired": "期限切れ",
       "licence_ends_in": "{count, plural, other {あと # 日で終了}}",
@@ -10004,6 +10185,8 @@
       "availability_description": "ユーザーがこの{kind, select, theme {テーマ} other {プラグイン}}を利用できるかどうか、またオフにできるかどうかを決めます。",
       "for_users": "ユーザー向け",
       "plugin_off": "このプラグインは全員に対してオフです。まずこのページの上部でオンにしてください。",
+      "held_back": "保留中",
+      "held_back_description": "このプラグインは外部サービスに接続します。「ユーザー > セキュリティ」で「サードパーティ通信なし」がオンになっているため、現在はどのユーザーも使用できません。",
       "theme_always_on": "全員に常にオン",
       "theme_always_on_description": "ユーザーは無効にできません。これをオンにすると、テーマも有効になります。",
       "source": "入手元",
@@ -10342,6 +10525,9 @@
       "website_url": "会社の Web サイトの URL",
       "username_placeholder": "ログイン用メールアドレスのプレースホルダー",
       "forgot_password_url": "「パスワードをお忘れですか？」の URL",
+      "welcome_title": "ウェルカムタイトル",
+      "welcome_text": "ウェルカムメッセージ",
+      "welcome_text_description": "タイトルとともにサインインカードに表示されます。幅の広い画面で分割レイアウトを使う場合は、カードの横に表示されます。空行で新しい段落になります。**太字**、*斜体*、[リンク](https://example.com) が使えます。",
       "accessibility_statement_url": "アクセシビリティ方針の URL",
       "accessibility_feedback_url": "バリアを報告（URL またはメールアドレス）",
       "feedback_placeholder": "{url} または {email}",
@@ -11297,7 +11483,7 @@
         "builtin_connector_in_mode": "コネクターが問い合わせる機能エンドポイントは 404 を返します。",
         "builtin_favicons_used_by": "メッセージの横に表示される送信者アイコンで、{path} が取得します。",
         "builtin_sender_icons_off": "ユーザーは設定 > メッセージ一覧で送信者アイコンをオフにできます。",
-        "builtin_favicons_in_mode": "アバターにはイニシャルが表示されます。{path} はリクエストを行う前に 403 を返します。",
+        "builtin_favicons_in_mode": "{variable} が別のホストを指していない限り、オフです。",
         "builtin_bimi_host": "'<'送信者のドメイン'>'（BIMI）",
         "builtin_bimi_used_by": "DMARC に合格したメッセージのブランドロゴ（BIMI）で、{path} が検索します。送信者のドメインの TXT レコードを確認し、次にそこで指定されたロゴ、マーク証明書、CRL を取得します。",
         "builtin_bimi_in_mode": "アバターにブランドロゴは表示されません。{path} は検索を行う前に 403 を返します。",
@@ -11325,6 +11511,7 @@
         "kind_sidebar_app": "サイドバーアプリ",
         "kind_wopi": "ドキュメントエディター（WOPI）",
         "kind_libretranslate": "翻訳（LibreTranslate）",
+        "kind_sender_icons": "送信者アイコン",
         "kind_error_reporting": "エラーレポート",
         "kind_tracing": "トレーシング（OTLP）",
         "kind_branding": "ブランディング画像",
@@ -11913,6 +12100,10 @@
     "security": "暗号化",
     "security_none": "なし",
     "path": "パス",
+    "invitations": "招待状の送信元",
+    "invitations_auto": "自動",
+    "invitations_proxy": "このプロキシ",
+    "invitations_server": "カレンダーサーバー",
     "summary": "{host}、ポート {port}、{security}",
     "off": "オフ",
     "change": "変更",

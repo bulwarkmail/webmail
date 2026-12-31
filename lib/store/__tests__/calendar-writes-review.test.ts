@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { calendarArea } from '../calendar';
+import { collides, holdsPatch } from '../calendar/patches';
 import { listUpcomingAlerts } from '../calendar/reminders';
 import { TransportError, type JmapResponse, type MethodCall, type StoreSession } from '../engine/transport';
 import { NOW, calendarStore, conflicts, flush, getOne, queryIds, setCalls, setEvent, type CalendarStore } from './helpers/calendar-store';
@@ -80,6 +82,258 @@ describe('an edit after a create whose answer got lost', () => {
     await flush(s);
     expect(setCalls(s.server)).toEqual([]);
     expect(pending(s)).toEqual([]);
+  });
+});
+
+describe('a queued change that reached the server, but not everybody', () => {
+  it('is said, as one made online', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    failSets(s, () => ({ methodResponses: [['CalendarEvent/set', { updated: { e1: null }, notTold: { e1: [{ code: 'over', description: 'the meeting is over' }] } }, 's']] }) as unknown as JmapResponse);
+    await flush(s);
+    expect(s.events.filter((event) => event.type === 'notTold')).toEqual([{ type: 'notTold', account: 'a@fake.test', reasons: [{ code: 'over', description: 'the meeting is over' }] }]);
+  });
+});
+
+describe('a queued change nobody can be told of', () => {
+  const refusal = (reason: Record<string, unknown>) => ({ type: 'forbidden', description: 'nobody can be told', reason });
+  /** The server refuses writes that tell the others, for the reason `why` gives. */
+  const refuse = (s: CalendarStore, why: () => Record<string, unknown> | null) => failSets(s, (args) => {
+    const reason = args.sendSchedulingMessages ? why() : null;
+    if (!reason) return null;
+    const refused = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, refusal(reason)]));
+    return { methodResponses: [['CalendarEvent/set', {
+      notCreated: refused(Object.keys((args.create ?? {}) as object)),
+      notUpdated: refused(Object.keys((args.update ?? {}) as object)),
+      notDestroyed: refused((args.destroy ?? []) as string[]),
+    }, 's']] } as unknown as JmapResponse;
+  });
+  const goOn = (s: CalendarStore, id: number) => s.engine.areaCall('calendar.goOnWithoutTelling', { id });
+  const waiting = (s: CalendarStore) => s.engine.areaCall('calendar.waiting', {}) as Promise<{ id: number; recordId: string; kind: string; title: string | null; telling: { code: string } | null }[]>;
+  const sendQuietly = (s: CalendarStore, id: number) => s.engine.areaCall('calendar.sendWithoutTelling', { id });
+
+  it('waits with its message while that may pass, and goes out later', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    let reason: Record<string, unknown> | null = null;
+    refuse(s, () => reason);
+    for (const code of ['unreachable', 'tooMany', 'notTried']) {
+      reason = { code };
+      expect(await flush(s), code).toMatchObject({ conflicts: 0, pending: 1 });
+    }
+    reason = null;
+    expect(await flush(s)).toMatchObject({ pending: 0 });
+    expect(setCalls(s.server).at(-1)![1]).toMatchObject({ sendSchedulingMessages: true, update: { e1: { title: 'Moved' } } });
+    expect(await conflicts(s)).toEqual([]);
+  });
+
+  it('is listed with the reason from the first refusal, until it went out', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    // Not tried yet: said at the event only.
+    expect(await waiting(s)).toMatchObject([{ recordId: 'e1', telling: null }]);
+    let reason: Record<string, unknown> | null = { code: 'unreachable' };
+    refuse(s, () => reason);
+    await flush(s);
+    expect(await waiting(s)).toMatchObject([{ kind: 'update', title: 'Moved', telling: { code: 'unreachable' } }]);
+    reason = { code: 'tooMany', limit: 100, emails: ['ben@example.org'] };
+    await flush(s);
+    expect(await waiting(s)).toMatchObject([{ telling: { code: 'tooMany' } }]);
+    reason = null;
+    await flush(s);
+    expect(await waiting(s)).toEqual([]);
+  });
+
+  it('goes out without telling them while it waits, when the user wants that', async () => {
+    const s = await synced('1.0', (server) => server.addEvent({ id: 'e2', title: 'Other' }));
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    await setEvent(s, { destroy: ['e2'], sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'unreachable' }));
+    await flush(s);
+    const [moved, deleted] = await waiting(s);
+    expect([moved.kind, deleted.kind]).toEqual(['update', 'destroy']);
+    await sendQuietly(s, moved.id);
+    await flush(s);
+    expect(s.server.events.get('e1')?.title).toBe('Moved');
+    // Only the one that was picked.
+    expect(s.server.events.has('e2')).toBe(true);
+    await s.engine.areaCall('calendar.sendWithoutTelling', { id: deleted.id, destroy: true });
+    await flush(s);
+    expect(s.server.events.has('e2')).toBe(false);
+    expect(await waiting(s)).toEqual([]);
+  });
+
+  it('ignores a stale silent save after a waiting edit turns into a delete at the same sequence', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'unreachable' }));
+    await flush(s);
+    const [edit] = await waiting(s);
+    await setEvent(s, { destroy: ['e1'], sendSchedulingMessages: true });
+    await flush(s);
+    const [deleted] = await waiting(s);
+    expect(deleted.id).toBe(edit.id);
+    expect(deleted.kind).toBe('destroy');
+    await sendQuietly(s, edit.id);
+    await flush(s);
+    expect(s.server.events.has('e1')).toBe(true);
+    expect(await waiting(s)).toMatchObject([{ id: deleted.id, kind: 'destroy', telling: { code: 'unreachable' } }]);
+  });
+
+  it('keeps the cancellation queued when only a waiting edit is sent quietly', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    await setEvent(s, { update: { e1: { description: 'Bring the plan' } }, sendSchedulingMessages: false });
+    await setEvent(s, { destroy: ['e1'], sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'unreachable' }));
+    await flush(s);
+    await sendQuietly(s, (await waiting(s))[0].id);
+    await flush(s);
+    expect(await waiting(s)).toMatchObject([{ kind: 'destroy', telling: { code: 'unreachable' } }]);
+    expect(s.server.events.get('e1')?.title).toBe('Moved');
+  });
+
+  it('leaves the list when the new event is deleted without telling them', async () => {
+    const s = await synced();
+    const id = (await setEvent(s, { create: { c: NEW }, sendSchedulingMessages: true })).created.c.id as string;
+    refuse(s, () => ({ code: 'unreachable' }));
+    await flush(s);
+    expect(await waiting(s)).toMatchObject([{ recordId: id, telling: { code: 'unreachable' } }]);
+    await setEvent(s, { destroy: [id], sendSchedulingMessages: false });
+    expect(await waiting(s)).toEqual([]);
+  });
+
+  it('is given up at once when the meeting has more people than ever get a message in an hour', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    const emails = ['ben@example.org', 'cara@example.org', 'dan@example.org'];
+    // Those who were invited before don't count.
+    let counted: number | undefined = 2;
+    refuse(s, () => ({ code: 'tooMany', limit: 2, emails, counted }));
+    expect(await flush(s)).toMatchObject({ conflicts: 0, pending: 1 });
+    expect(await waiting(s)).toMatchObject([{ telling: { code: 'tooMany' } }]);
+    // From a server that doesn't say how many do, all of them.
+    counted = undefined;
+    expect(await flush(s)).toMatchObject({ conflicts: 1, pending: 0 });
+    expect(await conflicts(s)).toMatchObject([{ reason: 'refused', telling: { code: 'tooMany' } }]);
+  });
+
+  it('leaves alone what lost against somebody else\'s newer change', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Mine' } } });
+    s.server.patchEvent('e1', { title: 'Theirs' });
+    await flush(s);
+    await setEvent(s, { update: { e1: { description: 'Bring the plan' } }, sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'noAddress', emails: ['Ben'] }));
+    await flush(s);
+    const [older, picked] = await conflicts(s);
+    expect([older.reason, picked.reason]).toEqual(['changedOnServer', 'refused']);
+    await goOn(s, picked.id);
+    await flush(s);
+    expect(s.server.events.get('e1')).toMatchObject({ title: 'Theirs', description: 'Bring the plan' });
+    expect(await conflicts(s)).toMatchObject([{ id: older.id, reason: 'changedOnServer' }]);
+  });
+
+  it('only lets the delete retry a refused edit followed by a delete', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    await setEvent(s, { update: { e1: { description: 'Bring the plan' } }, sendSchedulingMessages: false });
+    await setEvent(s, { destroy: ['e1'], sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'noAddress', emails: ['Ben'] }));
+    await flush(s);
+    const [edit, , deletion] = await conflicts(s);
+    await goOn(s, edit.id);
+    await flush(s);
+    expect(s.server.events.get('e1')?.title).toBe('Meeting');
+    expect((await conflicts(s)).filter((row) => !row.hasLaterWrite)).toMatchObject([{ kind: 'destroy' }]);
+    await goOn(s, deletion.id);
+    await flush(s);
+    expect(s.server.events.has('e1')).toBe(false);
+    expect(await conflicts(s)).toEqual([]);
+  });
+
+  it('leaves alone what was refused at another time', async () => {
+    const s = await synced();
+    refuse(s, () => ({ code: 'noAddress', emails: ['Ben'] }));
+    await setEvent(s, { update: { e1: { title: 'First' } }, sendSchedulingMessages: true });
+    await flush(s);
+    s.db.run('UPDATE calendar_conflict SET created_at = created_at - 60000');
+    await setEvent(s, { update: { e1: { description: 'Second' } }, sendSchedulingMessages: true });
+    await flush(s);
+    const [first, second] = await conflicts(s);
+    await goOn(s, second.id);
+    await flush(s);
+    expect(s.server.events.get('e1')).toMatchObject({ title: 'Meeting', description: 'Second' });
+    expect(await conflicts(s)).toMatchObject([{ id: first.id }]);
+  });
+
+  it('says so when the event is gone by the time it is made without telling them', async () => {
+    const s = await synced('1.0', (server) => server.addEvent({ id: 'e2', title: 'Other' }));
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    await setEvent(s, { destroy: ['e2'], sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'noAddress', emails: ['Ben'] }));
+    await flush(s);
+    s.server.removeEvent('e1');
+    s.server.removeEvent('e2');
+    await s.engine.requestSync();
+    for (const { id } of await conflicts(s)) await goOn(s, id);
+    // Nothing is left to do for the one that was to be deleted.
+    expect(await conflicts(s)).toMatchObject([{ recordId: 'e1', reason: 'destroyedOnServer', telling: null }]);
+  });
+
+  it('invites nobody when a new event is sent again without telling them', async () => {
+    const s = await synced();
+    await setEvent(s, { create: { c: NEW }, sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'noAddress', emails: ['Ben'] }));
+    await flush(s);
+    const [kept] = await conflicts(s);
+    expect(kept).toMatchObject({ kind: 'create', telling: { code: 'noAddress' } });
+    await goOn(s, kept.id);
+    await flush(s);
+    const creates = setCalls(s.server).filter(([, args]) => args.create);
+    expect(creates.map(([, args]) => args.sendSchedulingMessages)).toEqual([false]);
+    expect([...s.server.events.values()].filter((event) => event.title === 'Fresh')).toHaveLength(1);
+  });
+
+  it('isn\'t sent again once some of them have the message', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'tooMany', told: ['ben@example.org'] }));
+    expect(await flush(s)).toMatchObject({ conflicts: 1, pending: 0 });
+  });
+
+  it('is kept with the reason, and made without telling them when the user wants that', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    await setEvent(s, { update: { e1: { description: 'Bring the plan' } }, sendSchedulingMessages: false });
+    refuse(s, () => ({ code: 'noAddress', emails: ['Ben'] }));
+    await flush(s);
+    const kept = await conflicts(s);
+    expect(kept).toHaveLength(2);
+    expect(kept[0].telling).toEqual({ code: 'noAddress', emails: ['Ben'], description: 'nobody can be told' });
+    await goOn(s, kept[0].id);
+    expect(await waiting(s)).toEqual([]);
+    expect(await getOne(s, 'e1')).toMatchObject({ title: 'Moved', description: 'Bring the plan' });
+    await flush(s);
+    expect(await conflicts(s)).toEqual([]);
+    expect(s.server.events.get('e1')).toMatchObject({ title: 'Moved', description: 'Bring the plan' });
+  });
+
+  it('names what the server needs to give a reason, exactly when it lists it', async () => {
+    for (const lists of [true, false]) {
+      const s = calendarStore('1.0', lists ? { ...CALENDAR_SESSION, capabilities: { ...CALENDAR_SESSION.capabilities, [INVITATION_UPDATES_CAPABILITY]: {} } } : CALENDAR_SESSION);
+      s.server.addEvent({ id: 'e1', title: 'Meeting' });
+      await s.engine.requestSync();
+      const named: string[][] = [];
+      const real = s.server.request.bind(s.server);
+      s.server.request = async (calls: MethodCall[], using?: string[]) => {
+        if (calls.some(([name]) => name === 'CalendarEvent/set')) named.push(using ?? []);
+        return real(calls, using);
+      };
+      await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+      await flush(s);
+      expect(named.map((using) => using.includes(INVITATION_UPDATES_CAPABILITY))).toEqual([lists]);
+    }
   });
 });
 
@@ -286,6 +540,78 @@ describe('a lost answer on an edit', () => {
     expect(setCalls(s.server)).toEqual([]);
     expect(pending(s)).toEqual([]);
     expect(await conflicts(s)).toEqual([]);
+  });
+});
+
+// Stalwart 1.4 answers a taken uid with alreadyExists, and gives participants
+// `role` and `isOwner` for the `roles` an older one stored (measured 2026-12-28).
+describe('Stalwart 1.4', () => {
+  const guests = (a: Record<string, unknown>, boss: Record<string, unknown>) => ({
+    a: { '@type': 'Participant', calendarAddress: 'mailto:a@example.org', participationStatus: 'needs-action', ...a },
+    boss: { '@type': 'Participant', calendarAddress: 'mailto:boss@example.org', participationStatus: 'accepted', ...boss },
+  });
+  const OLD = guests({ roles: { attendee: true, optional: true } }, { roles: { owner: true } });
+  const NEW_FORM = guests({ roles: { attendee: true }, role: 'optional' }, { isOwner: true });
+
+  it('finds the event of a create it refuses as alreadyExists', async () => {
+    const s = await synced();
+    await setEvent(s, { create: { c: { ...NEW, uid: 'taken@example.org' } } });
+    s.db.run('UPDATE calendar_pending SET attempted = 0');
+    failSets(s, (args) => {
+      if (!args.create) return null;
+      // It got there after the sync a flush starts with.
+      s.server.addEvent({ ...NEW, id: 'there', uid: 'taken@example.org' });
+      return { methodResponses: [['CalendarEvent/set', { notCreated: { c: { type: 'alreadyExists', description: 'An event with UID taken@example.org already exists.', existingId: 'there' } } }, 's']] };
+    });
+    expect(await flush(s)).toMatchObject({ conflicts: 0, pending: 0 });
+    expect(await conflicts(s)).toEqual([]);
+    expect(await queryIds(s, {})).toContain('there');
+  });
+
+  it('gets the delegate of an answer as a bare address once it refuses mailto:', async () => {
+    const s = await synced('1.0', (server) => server.addEvent({ id: 'r', participants: OLD }));
+    await setEvent(s, { update: { r: { 'participants/a/participationStatus': 'accepted', 'participants/a/sentBy': 'mailto:me@example.org' } }, sendSchedulingMessages: true });
+    failSets(s, (args) => (JSON.stringify(args).includes('"mailto:me@')
+      ? { methodResponses: [['CalendarEvent/set', { notUpdated: { r: { type: 'invalidProperties', description: 'The email and sentBy properties must be valid email addresses.', properties: ['participants'] } } }, 's']] }
+      : null));
+    expect(await flush(s)).toMatchObject({ sent: 1, conflicts: 0, pending: 0 });
+    expect(s.server.events.get('r')?.participants).toMatchObject({ a: { participationStatus: 'accepted', sentBy: 'me@example.org' } });
+  });
+
+  it('takes that bare address for the one sent, so a lost answer mails nobody twice', () => {
+    const bare = { participants: { a: { ...NEW_FORM.a, sentBy: 'me@example.org' } } };
+    const patch = { 'participants/a/sentBy': 'mailto:me@example.org' };
+    expect(holdsPatch(bare, patch)).toBe(true);
+    expect(holdsPatch(bare, { participants: { a: { ...NEW_FORM.a, sentBy: 'mailto:me@example.org' } } })).toBe(true);
+    expect(collides({ patch: { 'participants/a/sentBy': null }, base: patch, sent: null }, bare)).toBe(false);
+    expect(holdsPatch(bare, { 'participants/a/sentBy': 'mailto:you@example.org' })).toBe(false);
+  });
+
+  it('sees a guest who lost a role or the event', () => {
+    const guest = { '@type': 'Participant', calendarAddress: 'mailto:a@example.org' };
+    expect(holdsPatch({ participants: { a: { ...guest, role: 'optional' } } }, { participants: { a: guest } })).toBe(false);
+    expect(holdsPatch({ participants: { a: { ...guest, isOwner: true } } }, { participants: { a: { ...guest, roles: { attendee: true }, role: 'required' } } })).toBe(false);
+    expect(holdsPatch({ participants: { a: guest } }, { participants: { a: { ...guest, roles: { attendee: true }, role: 'required' } } })).toBe(true);
+  });
+
+  it('is no conflict for a waiting change to one date when the server was updated meanwhile', () => {
+    const key = `recurrenceOverrides/${K1}`;
+    const state = { patch: { [key]: { title: 'B', participants: OLD } }, base: { [key]: { title: 'A', participants: OLD } }, sent: null };
+    expect(collides(state, { recurrenceOverrides: { [K1]: { title: 'A', participants: NEW_FORM } } })).toBe(false);
+    expect(collides(state, { recurrenceOverrides: { [K1]: { title: 'C', participants: NEW_FORM } } })).toBe(true);
+  });
+
+  it('takes participants it gives back in the other form for the ones sent', () => {
+    expect(holdsPatch({ participants: NEW_FORM }, { participants: OLD })).toBe(true);
+    expect(holdsPatch({ participants: OLD }, { participants: NEW_FORM })).toBe(true);
+    expect(collides({ patch: { participants: null }, base: { participants: OLD }, sent: null }, { participants: NEW_FORM })).toBe(false);
+  });
+
+  it('does not take an optional attendee for a required one', () => {
+    const required = guests({ roles: { attendee: true }, role: 'required' }, { isOwner: true });
+    expect(holdsPatch({ participants: NEW_FORM }, { participants: required })).toBe(false);
+    expect(holdsPatch({ participants: OLD }, { participants: guests({ roles: { attendee: true } }, { roles: { owner: true } }) })).toBe(false);
+    expect(collides({ patch: { participants: null }, base: { participants: OLD }, sent: null }, { participants: required })).toBe(true);
   });
 });
 

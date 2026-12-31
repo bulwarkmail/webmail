@@ -52,6 +52,20 @@ export async function markOriginal(client: IJMAPClient, emailId: string, keyword
 }
 
 /**
+ * Flags the message a sent reply draft answers: the one it was opened with
+ * (`answers`), else the one its In-Reply-To names.
+ */
+export async function markAnsweredByDraft(
+  client: IJMAPClient,
+  sendClient: IJMAPClient,
+  result: SendEmailResult,
+  { answers, inReplyTo, localAccountId }: { answers?: ReplyAnswer; inReplyTo?: readonly string[]; localAccountId?: string },
+): Promise<void> {
+  if (!answers) return markAnsweredByInReplyTo(sendClient, result, inReplyTo, localAccountId);
+  return markOriginal(client, answers.emailId, answers.keyword, { clientAccountId: answers.login, accountId: answers.accountId }, result);
+}
+
+/**
  * Flags the parent message with `$answered` when sending a reply draft that
  * carries `inReplyTo` without a local `originalEmailId` (e.g. a draft created
  * by another JMAP/IMAP client, #985). Looks up the sent message's thread in

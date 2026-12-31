@@ -8,6 +8,17 @@ beforeEach(() => {
 });
 
 describe('theme hooks', () => {
+  it('ignores a light theme transform that finishes after switching to dark', async () => {
+    const light = Promise.withResolvers<string>();
+    themeHooks.onThemeBeforeApply.register('slow', (css, { variant }) => variant === 'light' ? light.promise : css);
+    const store = useThemeStore.getState();
+    store.activateTheme('builtin-qui');
+    store.setTheme('dark');
+    light.resolve(':root { --color-primary: #112233; }');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.getElementById('active-theme')?.textContent).toContain('.dark');
+  });
+
   it('tells plugins when the colour scheme changes', () => {
     const fn = vi.fn();
     themeHooks.onThemeChange.register('t', fn);

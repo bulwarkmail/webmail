@@ -14,14 +14,24 @@ import { logger, isJsonLogFormat } from "./lib/logger";
 import { installBodyBudget } from "./lib/security/request-body-budget";
 import { errorMessage } from "./lib/error-message";
 import { unsafeNodeVersion } from "./lib/node-version";
+import { mixedBuild } from "./lib/installed-build";
 import { envFlag, reportEnvSwitches } from "@/lib/env-flag";
 import { CONFIG_ENV_MAP } from "./lib/admin/types";
 
 const pkg = JSON.parse(
   readFileSync(`${process.cwd()}/package.json`, "utf-8")
 );
-const current: string = pkg.version ?? "0.0.0";
+// The compiled version is the one that runs; package.json can be from another release (lib/installed-build.ts).
+const current: string = process.env.NEXT_PUBLIC_APP_VERSION || pkg.version || "0.0.0";
 logger.info(`Bulwark Webmail v${current}`, { version: current });
+const mixed = mixedBuild();
+if (mixed) {
+  logger.error(
+    `The files in ${process.cwd()} are from two releases: VERSION says ${mixed.installed}, but the compiled code in .next is ${mixed.running}, and that is what runs. ` +
+    `Unpack ${mixed.installed} into an empty folder, so the hidden .next folder is replaced too, and restart Bulwark. After a git pull, run npm run build again.`,
+    { ...mixed },
+  );
+}
 const unsafeNode = unsafeNodeVersion();
 if (unsafeNode) {
   logger.error(
@@ -158,6 +168,10 @@ Promise.resolve()
     if (!shared) setLocalBootState("done");
   })
   .then(async () => {
+    const { resolveFaviconUpstream } = await import("./lib/favicon-upstream");
+    if (!resolveFaviconUpstream(process.env.FAVICON_UPSTREAM_URL)) {
+      logger.warn("FAVICON_UPSTREAM_URL is not usable, so messages show no sender icons. Set an http(s) address with {domain} after the host, such as https://icons.example.com/{domain}.ico");
+    }
     // Anonymous telemetry, off by default. Admins turn it on in the admin UI
     // or with BULWARK_TELEMETRY=on; BULWARK_TELEMETRY=off or an empty
     // collector URL keeps it from sending.

@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onNotTold } from '@/lib/jmap/not-told';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { addDays, addHours, addMinutes, startOfDay } from 'date-fns';
+import { getParticipantList, movedEventUpdates } from '@/lib/calendar-participants';
 import { followingSeriesData, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from '@/lib/recurrence-series-changes';
 import { deleteOccurrence, saveOccurrenceEdit, type OccurrenceEditActions } from '@/lib/recurrence-scope-edit';
 import { expandRecurringEvents } from '@/lib/recurrence-expansion';
@@ -915,6 +918,44 @@ describe('this and following when the store cannot create the new series', () =>
     expect([id, send]).toEqual(['b', true]);
     expect(restore).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
   });
+
+  it('takes a day kept without its series for all there is, whatever part is picked', async () => {
+    const day = { ...series('1.0'), id: 'd1', recurrenceRules: null, recurrenceOverrides: null, recurrenceId: '2026-09-15T10:00:00' } as unknown as CalendarEvent;
+    for (const scope of ['this', 'this_and_future', 'all'] as const) {
+      const updateEvent = vi.fn().mockResolvedValue(true);
+      const deleteEvent = vi.fn().mockResolvedValue(true);
+      const found = { client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => null };
+      await expect(deleteOccurrence(scope, { event: day, userEmails: [ORGANIZER] }, { ...found, deleteEvent })).resolves.toBe(true);
+      expect(deleteEvent).toHaveBeenCalledWith(found.client, 'd1', undefined);
+      await expect(saveOccurrenceEdit(scope, { event: day, updates: { title: 'New' }, userEmails: [ORGANIZER] }, { ...found, createEvent: vi.fn() })).resolves.toBe(true);
+      expect(updateEvent).toHaveBeenCalledWith(found.client, 'd1', { title: 'New' }, undefined);
+    }
+  });
+
+  it.each([
+    ['tells the guests that the series goes on, when the new one was refused', false],
+    ['puts the series back without telling them when they can\'t be told, and says so', true],
+  ])('%s', async (_name, unreachable) => {
+    const occurrence = serverOccurrence('1.0');
+    const denied = new SchedulingDeniedError("the mail server can't be reached", true, { code: 'unreachable', description: 'x' });
+    const said: string[] = [];
+    const stop = onNotTold((reasons) => said.push(...reasons.map((reason) => reason.code)));
+    const updateEvent = vi.fn(async (_client: IJMAPClient, _id: string, _updates: unknown, send?: boolean) => {
+      if (unreachable && send && updateEvent.mock.calls.length > 1) throw denied;
+      return true;
+    });
+    await expect(saveOccurrenceEdit('this_and_future', {
+      event: occurrence, updates: editorUpdates(occurrence, { title: 'Planning, room 2' }), editor: editorOn(occurrence),
+      sendScheduling: true, userEmails: [ORGANIZER],
+    }, {
+      client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => series('1.0'),
+      createEvent: vi.fn().mockRejectedValue(denied),
+    })).rejects.toBe(denied);
+    stop();
+    expect(updateEvent.mock.calls.map((call) => call[3])).toEqual(unreachable ? [true, true, false] : [true, true]);
+    expect(updateEvent.mock.lastCall![2]).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
+    expect(said).toEqual(unreachable ? ['unreachable'] : []);
+  });
 });
 
 function actions(master: CalendarEvent | null) {
@@ -928,10 +969,96 @@ function actions(master: CalendarEvent | null) {
   } satisfies OccurrenceEditActions;
 }
 
+describe.each(occurrences)('an attendee editing one occurrence on Stalwart %s', (_label, version, make) => {
+  afterEach(() => useCalendarStore.getState().clearState());
+
+  it('keeps the colour change local without copying guests or the organizer into a new override', async () => {
+    const event = { ...make(), recurrenceOverrides: null };
+    useCalendarStore.setState({ events: [event], calendars: [], error: null });
+    const updateCalendarEvent = vi.fn().mockResolvedValue(undefined);
+    const client = { updateCalendarEvent, queryAllCalendarEvents: vi.fn().mockResolvedValue([]) } as unknown as IJMAPClient;
+
+    await saveOccurrenceEdit('this', {
+      event, updates: { color: '#ef4444' }, userEmails: [ATTENDEE], editor: editorOn(event), sendScheduling: false,
+    }, { ...actions(series(version)), client, updateEvent: useCalendarStore.getState().updateEvent });
+
+    const patch = updateCalendarEvent.mock.calls[0][1];
+    const override = event.baseEventId ? patch : patch.recurrenceOverrides[event.recurrenceId!];
+    expect(override.color).toBe('#ef4444');
+    expect(override).not.toHaveProperty('participants');
+    expect(override).not.toHaveProperty('organizerCalendarAddress');
+  });
+});
+
+// Stalwart mails every guest about the first change to one occurrence, a colour too (1.3.2 and 1.4.0).
+describe('an own change to one occurrence', () => {
+  const sent = async (change: Partial<CalendarEvent>) => {
+    const event = { ...serverOccurrence('1.0'), recurrenceOverrides: null } as CalendarEvent;
+    const deps = actions(series('1.0'));
+    await saveOccurrenceEdit('this', { event, updates: editorUpdates(event, change), sendScheduling: true, userEmails: [ORGANIZER], editor: editorOn(event) }, deps);
+    return deps.updateEvent.mock.calls.some(([, , , send]) => send === true);
+  };
+  const people = () => serverOccurrence('1.0').participants!;
+
+  it('is told to nobody', async () => {
+    expect(await sent({ color: '#ef4444' })).toBe(false);
+    expect(await sent({ alerts: { a: { '@type': 'Alert', action: 'display' } } } as unknown as Partial<CalendarEvent>)).toBe(false);
+  });
+
+  it('is told with anything the guests need to know', async () => {
+    expect(await sent({ color: '#ef4444', title: 'Review' })).toBe(true);
+    expect(await sent({ start: '2026-10-19T12:00:00' })).toBe(true);
+    expect(await sent({ duration: 'PT2H' })).toBe(true);
+    expect(await sent({ participants: { ...people(), c: participant('1.0', 'new@example.org', false, 'needs-action') } })).toBe(true);
+    expect(await sent({ participants: { ...people(), b: { ...people().b, roles: { attendee: true, optional: true } } } })).toBe(true);
+  });
+});
+
+describe('a series with guests but no organizer', () => {
+  const master = {
+    ...series('1.0'), organizerCalendarAddress: null, recurrenceOverrides: null,
+    participants: { b: participant('1.0', ATTENDEE, false, 'accepted') },
+  } as CalendarEvent;
+
+  it('moves all events without making the attendee the organizer', async () => {
+    const deps = actions(master);
+    const updates = { start: '2026-10-05T12:00:00' } as Partial<CalendarEvent>;
+    await saveOccurrenceEdit('all', {
+      event: master, updates, userEmails: [ATTENDEE],
+      editor: editorOn(master, { when: whenAfterMove(master, updates) }),
+    }, deps);
+    const patch = deps.updateEvent.mock.calls[0][2];
+    expect(patch.start).toBe(updates.start);
+    expect(patch).not.toHaveProperty('participants');
+    expect(patch).not.toHaveProperty('organizerCalendarAddress');
+  });
+
+  it('changes the colour of one event without writing guests into its override', async () => {
+    const deps = actions(master);
+    await saveOccurrenceEdit('this', {
+      event: master, updates: { color: '#ef4444' }, userEmails: [ATTENDEE], editor: editorOn(master),
+    }, deps);
+    const override = deps.updateEvent.mock.calls[0][2].recurrenceOverrides[master.start];
+    expect(override.color).toBe('#ef4444');
+    expect(override).not.toHaveProperty('participants');
+    expect(override).not.toHaveProperty('organizerCalendarAddress');
+  });
+});
+
 // 19 October dragged from 10:00 to 12:00 in the grid: the drag writes only
 // the new start, and the occurrence still carries the instants of 10:00.
 describe.each(occurrences)('an occurrence dragged to another time on Stalwart %s', (_label, version, make) => {
   const dragged = { start: '2026-10-19T12:00:00' } as Partial<CalendarEvent>;
+
+  it('keeps the length of the rest of the series with "This and all following"', async () => {
+    const occurrence = make();
+    const deps = actions(series(version));
+    await saveOccurrenceEdit('this_and_future', {
+      event: occurrence, updates: dragged, sendScheduling: false, userEmails: [ORGANIZER],
+      editor: { initialAttendees: [], attendees: [], when: whenAfterMove(occurrence, dragged), ruleChanged: false },
+    }, deps);
+    expect(deps.createEvent.mock.calls[0][1].duration).toBe(series(version).duration);
+  });
 
   it('starts the rest of the series at the new time with "This and all following"', async () => {
     const occurrence = make();
@@ -961,6 +1088,29 @@ describe.each(occurrences)('an occurrence dragged to another time on Stalwart %s
     const occurrence = make();
     const when = whenAfterMove(occurrence, { duration: 'PT2H' });
     expect(when.end.getTime() - when.start.getTime()).toBe(2 * 3_600_000);
+  });
+});
+
+describe.each([
+  ['2026-03-22', '2026-03-29', 'PT2H'],
+  ['2026-10-18', '2026-10-25', 'PT4H'],
+])('resizing a Berlin occurrence from 01:00 to 04:00 on the clock change after %s', (first, day, elapsed) => {
+  it.each(['all', 'this_and_future', 'this'] as const)('uses the right duration for %s', async (scope) => {
+    const master = {
+      ...series('1.0'), start: `${first}T01:00:00`, utcStart: null, utcEnd: null, recurrenceOverrides: null,
+    };
+    const start = `${day}T01:00:00`;
+    const occurrence = { ...master, id: 'maaaaac', baseEventId: master.id, start, recurrenceId: start };
+    const updates = { duration: elapsed };
+    const deps = actions(master);
+
+    await saveOccurrenceEdit(scope, {
+      event: occurrence, updates, userEmails: [ORGANIZER],
+      editor: editorOn(occurrence, { when: whenAfterMove(occurrence, updates) }),
+    }, deps);
+
+    const saved = scope === 'this_and_future' ? deps.createEvent.mock.calls[0][1] : deps.updateEvent.mock.calls[0][2];
+    expect(saved.duration).toBe(scope === 'this' ? elapsed : 'PT3H');
   });
 });
 
@@ -1340,6 +1490,34 @@ describe.each(occurrences)('saving this and the following occurrences on Stalwar
   });
 });
 
+// use-calendar-save.ts, handleMoveEvent: a drag writes when it happens, and the participants only when someone is asked again.
+describe('dragging a series nobody has answered', () => {
+  const optional = { ...participant('1.0', ATTENDEE, false, 'needs-action'), roles: { attendee: true, optional: true } };
+  const master = { ...series('1.0'), recurrenceOverrides: null, participants: { org: participant('1.0', ORGANIZER, true, 'accepted'), b: optional } } as CalendarEvent;
+  const occurrence = { ...serverOccurrence('1.0'), recurrenceOverrides: null, participants: master.participants } as CalendarEvent;
+  const drag = async (scope: 'this' | 'this_and_future' | 'all') => {
+    const deps = actions(master);
+    const { updates } = movedEventUpdates(occurrence, { start: '2026-10-19T12:00:00' } as Partial<CalendarEvent>, [ORGANIZER]);
+    const attendees = getParticipantList(occurrence).filter((p) => !p.isOrganizer).map((p) => ({ name: p.name, email: p.email }));
+    await saveOccurrenceEdit(scope, { event: occurrence, updates, sendScheduling: true, userEmails: [ORGANIZER], editor: { ...editorOn(occurrence, { when: whenAfterMove(occurrence, updates) }), initialAttendees: attendees, attendees } }, deps);
+    return deps;
+  };
+
+  it('keeps the guests on this and the following ones', async () => {
+    const deps = await drag('this_and_future');
+    const [, created] = deps.createEvent.mock.calls[0];
+    expect(created.organizerCalendarAddress).toBe(`mailto:${ORGANIZER}`);
+    expect(Object.values(created.participants ?? {}).map((p) => (p as CalendarParticipant).calendarAddress)).toEqual([`mailto:${ORGANIZER}`, `mailto:${ATTENDEE}`]);
+    expect(created.participants?.b.roles).toMatchObject({ optional: true });
+  });
+
+  it('keeps who is optional on all of them', async () => {
+    const deps = await drag('all');
+    const patch = deps.updateEvent.mock.calls[0][2];
+    expect(patch.participants ? patch.participants.b.roles : { optional: true }).toMatchObject({ optional: true });
+  });
+});
+
 describe('the new series from this and the following occurrences', () => {
   it('starts at the occurrence and leaves the old series\' identity behind', () => {
     const occurrence = serverOccurrence('1.0');
@@ -1349,6 +1527,20 @@ describe('the new series from this and the following occurrences', () => {
     expect(data).not.toHaveProperty('recurrenceId');
     // Without participants in the change there are none to ask.
     expect(data).not.toHaveProperty('participants');
+  });
+
+  it('leaves what the guests answered to the old series there', () => {
+    const occurrence = { ...series('1.0'), id: 'occ', recurrenceId: '2026-10-19T10:00:00', start: '2026-10-19T10:00:00' } as CalendarEvent;
+    const ben = { '@type': 'Participant', name: 'Ben', calendarAddress: 'mailto:ben@example.org', roles: { attendee: true } };
+    const data = followingSeriesData(occurrence, series('1.0'), { participants: {
+      boss: { ...ben, isOwner: true, roles: { owner: true }, sentBy: 'delegate@example.org', participationStatus: 'accepted' },
+      b: { ...ben, isOwner: true, participationStatus: 'accepted', participationComment: 'Bringing slides', sentBy: 'assistant@example.org', scheduleStatus: ['2.0'], scheduleUpdated: '2026-10-01T08:00:00Z', scheduleSequence: 2 },
+    } as unknown as CalendarEvent['participants'] }, null);
+
+    expect(data.participants).toEqual({
+      boss: { ...ben, isOwner: true, roles: { owner: true }, sentBy: 'delegate@example.org', participationStatus: 'accepted' },
+      b: { ...ben, participationStatus: 'needs-action' },
+    });
   });
 });
 

@@ -9,7 +9,7 @@ import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
 import { boundedString, reserveDesktopHandoffPark, stashHandoff } from '@/lib/auth/handoff-store';
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
-import { reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { reserveLoginAttempt, type BudgetAttempt } from '@/lib/auth/verify-budget';
 import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
 import { JmapAuthVerificationError, verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
 import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
@@ -32,6 +32,8 @@ import { jsonError } from '@/lib/api/responses';
 export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
+  let parkAttempt: BudgetAttempt | null = null;
+  let loginAttempt: BudgetAttempt | null = null;
   try {
     const body = await readJsonBody(request);
     const challenge = body?.code_challenge;
@@ -55,10 +57,13 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     const clientIp = loginClientAddress(request, upstream);
     // Before anything goes upstream, so a code is never spent on a sign-in that can't finish.
-    const refundPark = await reserveDesktopHandoffPark(clientIp);
-    if (!refundPark) return tooManyAttempts();
-    const refundLogin = await reserveLoginAttempt(clientIp);
-    if (!refundLogin) return tooManyAttempts();
+    parkAttempt = await reserveDesktopHandoffPark(clientIp);
+    if (!parkAttempt) return tooManyAttempts();
+    loginAttempt = await reserveLoginAttempt(clientIp);
+    if (!loginAttempt) {
+      await parkAttempt.fail();
+      return tooManyAttempts();
+    }
 
     const configuredClientId =
       entry?.oauth?.clientId || configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID;
@@ -97,30 +102,41 @@ export const POST = noStore(async function POST(request: NextRequest) {
         expires_in: login.tokens.expires_in ?? 3600,
         signed_in_at: Date.now(),
       };
-      await refundLogin();
+      await loginAttempt.refund();
     } else if (login.error === 'invalid_credentials') {
+      await loginAttempt.fail();
+      await parkAttempt.fail();
       return jsonError('invalid_credentials', 401);
     } else if (login.error === 'totp_required') {
-      await refundLogin();
+      await loginAttempt.refund();
+      await parkAttempt.fail();
       return jsonError('totp_required', 401);
     } else if (login.error === 'server_too_old') {
-      await refundLogin();
+      await loginAttempt.refund();
+      await parkAttempt.fail();
       return jsonError('server_too_old', 409);
     } else if (login.status === 429) {
-      await refundLogin();
+      await loginAttempt.refund();
+      await parkAttempt.fail();
       return tooManyAttempts(login.retryAfter ?? null);
     } else if (totp) {
-      await refundLogin();
+      await loginAttempt.refund();
+      await parkAttempt.fail();
       return jsonError('login_failed', 502);
     } else {
       // The last resort: a server with no token login, or one that won't give this client any.
       try {
         await verifyJmapAuth(upstream, `Basic ${Buffer.from(`${body.username}:${body.password}`).toString('base64')}`, { trusted, clientIp });
-        await refundLogin();
+        await loginAttempt.refund();
       } catch (error) {
         const status = error instanceof JmapAuthVerificationError ? error.upstreamStatus : undefined;
-        if (status === 401) return jsonError('invalid_credentials', 401);
-        await refundLogin();
+        if (status === 401) {
+          await loginAttempt.fail();
+          await parkAttempt.fail();
+          return jsonError('invalid_credentials', 401);
+        }
+        await loginAttempt.refund();
+        await parkAttempt.fail();
         if (status === 429) return tooManyAttempts((error as JmapAuthVerificationError).retryAfter ?? null);
         return status === 402 ? jsonError('totp_required', 401) : jsonError('login_failed', 502);
       }
@@ -128,10 +144,13 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
 
     const code = await stashHandoff(parked, { challenge, state });
-    await refundPark();
+    await parkAttempt.refund();
     logger.info('Desktop hand-off parked', { flow: parked.flow });
     return NextResponse.json({ code });
   } catch (error) {
+    // A park that did not finish still counts against both budgets.
+    await parkAttempt?.fail();
+    await loginAttempt?.fail();
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
     logger.error('Desktop hand-off park error', { error: loggableError(error) });
     return jsonError('Internal server error', 500);

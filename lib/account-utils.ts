@@ -23,14 +23,35 @@ export function generateAccountId(username: string, serverUrl: string): string {
   }
 }
 
+type SignsInAs = { id: string; username: string; serverUrl: string };
+
+/**
+ * The account of the list that signs in as `username` on that host. Beside one
+ * that got the name later, the one whose id is made from it.
+ */
+export function accountNamed<T extends SignsInAs>(accounts: readonly T[], username: string, serverUrl: string): T | undefined {
+  const id = generateAccountId(username, serverUrl);
+  const named = accounts.filter((account) => generateAccountId(account.username, account.serverUrl) === id);
+  return named.find((account) => account.id === id) ?? named[0];
+}
+
+/**
+ * The id of the account that signs in as `username`. One renamed on the mail
+ * server keeps the id made from its old name, so the list comes first.
+ */
+export function accountIdFor(accounts: readonly SignsInAs[], username: string, serverUrl: string): string {
+  return accountNamed(accounts, username, serverUrl)?.id ?? generateAccountId(username, serverUrl);
+}
+
 /** The id of the login `client` is signed in as; null when it can't say. */
 export function loginOfClient(
   client: { getUsername?: () => string; getServerUrl?: () => string } | null | undefined,
+  accounts: readonly SignsInAs[],
 ): string | null {
   try {
     const username = client?.getUsername?.();
     const serverUrl = client?.getServerUrl?.();
-    return username && serverUrl ? generateAccountId(username, serverUrl) : null;
+    return username && serverUrl ? accountIdFor(accounts, username, serverUrl) : null;
   } catch {
     return null;
   }

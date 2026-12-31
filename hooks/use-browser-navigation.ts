@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { isCustomView } from "@/lib/jmap/types";
 import { generateUUID } from "@/lib/uuid";
-import { pushPageEntry } from "@/hooks/use-close-on-back";
+import { pushPageEntry, restorableLayer, skipClosedLayer } from "@/hooks/use-close-on-back";
 import type { ProPaneId } from "@/stores/pro-tab-store";
 
 export interface NavSnapshot {
@@ -12,6 +12,8 @@ export interface NavSnapshot {
   threadId: string | null;
   composerOpen: boolean;
   sidebarOpen: boolean;
+  /** Resume the reader when Pro takes over a reloaded message link. */
+  fullscreen?: boolean;
   /**
    * The login the snapshot was taken in. Folder, message and conversation
    * ids name other things in any other login, so the page restores them only
@@ -100,6 +102,16 @@ function readStoredState(): StoredNavState | undefined {
   return raw[STATE_KEY] as StoredNavState | undefined;
 }
 
+// The redirect to Pro replaces the browser entry. Keep only the reader
+// step and its identity until the linked message has loaded in the shell.
+let reloadedReader: { nav: StoredNavState; layer: NonNullable<ReturnType<typeof restorableLayer>> } | null = null;
+
+export function rememberReaderForRedirect(): void {
+  const nav = readStoredState();
+  const layer = restorableLayer();
+  reloadedReader = nav?.tab && nav.emailId && layer ? { nav, layer } : null;
+}
+
 /** The Pro tab the current history entry was written for, if the Pro shell wrote it. */
 export function historyEntryTab(): { id: string; pane: ProPaneId } | null {
   const tab = readStoredState()?.tab;
@@ -141,6 +153,7 @@ export function useBrowserNavigation({
   const isApplyingPopRef = useRef(false);
   const restoreRef = useRef(onRestore);
   const buildUrlRef = useRef(buildUrl);
+  const lastNavId = useRef<number | undefined>(undefined);
   const initializedRef = useRef(false);
   const privateViews = useRef(new Map<string, string>());
 
@@ -156,9 +169,14 @@ export function useBrowserNavigation({
     if (typeof window === "undefined" || !owner) return;
 
     const handlePop = (event: PopStateEvent) => {
+      reloadedReader = null;
       const raw = event.state as Record<string, unknown> | null;
       const state = restoreSnapshot(raw?.[STATE_KEY] as StoredNavState | undefined, privateViews.current);
       if (!state) return;
+      // The layer copied the page's navId. Coming from that page means
+      // Forward, coming from a later message means Back.
+      if (raw && skipClosedLayer(raw, state.navId === lastNavId.current)) return;
+      lastNavId.current = state.navId;
 
       // Hold the "applying pop" flag for the entire restore - including any
       // async work like fetching email content - so the resulting state
@@ -220,10 +238,32 @@ export function useBrowserNavigation({
       ...shownTab,
     };
 
+    // While the linked message loads, the shell may publish its folder
+    // first. A different tab or login cancels the handoff.
+    if (reloadedReader && snapshot.tab && (snapshot.emailId ||
+      snapshot.tab.id !== reloadedReader.nav.tab?.id || snapshot.login !== reloadedReader.nav.login)) {
+      const { nav, layer } = reloadedReader;
+      reloadedReader = null;
+      if (snapshotsEqual(nav, snapshot)) {
+        window.history.replaceState({ ...window.history.state, [STATE_KEY]: nav, ...layer }, "");
+        navIdCounter = Math.max(navIdCounter, nav.navId);
+        lastNavId.current = nav.navId;
+        initializedRef.current = true;
+        void restoreRef.current({ ...snapshot, fullscreen: true });
+        return;
+      }
+    }
+
     const existing = restoreSnapshot(readStoredState(), privateViews.current);
-    if (snapshotsEqual(existing, snapshot)) return;
+    if (snapshotsEqual(existing, snapshot)) {
+      lastNavId.current = existing?.navId;
+      // A reload already has its initial entry. The next tab needs its own.
+      initializedRef.current = true;
+      return;
+    }
 
     const stored = storeSnapshot(snapshot, privateViews.current);
+    lastNavId.current = stored.navId;
     const baseState = (window.history.state ?? {}) as Record<string, unknown>;
     const newState = { ...baseState, [STATE_KEY]: stored };
     // `history.pushState(state, "", undefined)` keeps the current URL, which is

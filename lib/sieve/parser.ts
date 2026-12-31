@@ -10,14 +10,15 @@ import type {
   VacationSieveConfig,
 } from '@/lib/jmap/sieve-types';
 import { debug } from '@/lib/debug';
-import { isPeriodBoundary } from '@/lib/sieve/period';
+import { PERIOD_REQUIRES, isPeriodBoundary, periodTests, supportsPeriods } from '@/lib/sieve/period';
 import { isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
-import { findOwnBlocks, isWritten } from '@/lib/sieve/own-blocks';
-import { vacationCommandLine } from '@/lib/sieve/generator';
+import { findOwnBlocks, isComment, isWritten, sieveTokens, statementOf } from '@/lib/sieve/own-blocks';
+import { isServerVacationScript, metadataComment, vacationCommandLine, vacationIncludeLines } from '@/lib/sieve/generator';
+import { includedNames, scriptActions } from '@/lib/sieve/script-actions';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
-import { skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
+import { lineAt, pastLine, skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
 import {
   ATTACHMENT_ANY_TEST_RE,
   ATTACHMENT_NAME_HEADERS,
@@ -25,6 +26,7 @@ import {
   FLAGGED_FLAG,
   METADATA_BEGIN,
   METADATA_END,
+  RULE_COMMENT_PREFIX,
   SEEN_FLAG,
   fieldForHeader,
   isConditionField,
@@ -57,6 +59,18 @@ export interface ParseResult {
    * lib/sieve/plugin-sections). Only set when the script has any.
    */
   pluginSections?: PluginSection[];
+  /** Comments that belong to no row. Only set when the script has any. */
+  comments?: ScriptComments;
+}
+
+/** Comments someone wrote in the script outside every rule of the list. */
+export interface ScriptComments {
+  /** Ahead of the first statement that does something. */
+  above: string;
+  /** Behind the last one, and those next to a rule the generator writes again. */
+  below: string;
+  /** Notes above or inside a rule, keyed by its metadata id. */
+  byRule?: Map<string, string>;
 }
 
 const OPAQUE: ParseResult = { rules: [], isOpaque: true, externalRequires: [] };
@@ -128,7 +142,11 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
 
   const vacation = { isEnabled: true, subject, textBody: mimeBody ? mimeBody[1].trim() : reason };
   if (!isWritten(statements[0].statement, [vacationCommandLine(vacation)])) return null;
-  return { rules: [], isOpaque: false, vacation, externalRequires: [] };
+  const { blocks, trailing } = scanScript(content);
+  return {
+    rules: [], isOpaque: false, vacation, externalRequires: [],
+    ...commentsPart(blocks.flatMap(blockNotes), [trailing]),
+  };
 }
 
 /** The `:tag` arguments of a statement without comments, lower-cased. Strings are skipped. */
@@ -222,6 +240,11 @@ interface TopBlock {
 }
 
 function scanTopLevel(content: string): TopBlock[] {
+  return scanScript(content).blocks;
+}
+
+/** The top-level statements of `content`, and what stands behind the last one. */
+function scanScript(content: string): { blocks: TopBlock[]; trailing: string } {
   const blocks: TopBlock[] = [];
   let i = 0;
   let segmentStart = 0;
@@ -263,7 +286,37 @@ function scanTopLevel(content: string): TopBlock[] {
     }
   }
 
-  return blocks;
+  return { blocks, trailing: content.slice(segmentStart) };
+}
+
+/** What stands ahead of a block's statement. */
+const leadingText = (block: TopBlock): string => block.raw.slice(0, block.raw.length - block.statement.length);
+
+/** `parts` that are comments, with a blank line between them. */
+function joinComments(parts: string[]): string {
+  return parts.map((part) => part.trim()).filter((part) => part && !withoutComments(part).trim()).join('\n\n');
+}
+
+/** Only the heading of the matched rule belongs to the generator. */
+function withoutHeading(leading: string, rule?: FilterRule): string {
+  const heading = rule && RULE_COMMENT_PREFIX + rule.name.replace(/\s+/g, ' ').trimEnd();
+  for (const start of topLevelCommentLines(leading).reverse()) {
+    const line = lineAt(leading, start).trim();
+    if (heading ? line !== heading.trimEnd() : !/^# (?:Vacation auto-reply|Vacation forwarding|Rule:.*)$/.test(line)) continue;
+    return leading.slice(0, start) + leading.slice(pastLine(leading, start));
+  }
+  return leading;
+}
+
+/** A require list is rebuilt from its extensions, so its notes go above it. */
+function blockNotes(block: TopBlock): string[] {
+  return [leadingText(block), ...sieveTokens(block.statement).filter(isComment)];
+}
+
+/** The `comments` of a ParseResult. */
+function commentsPart(above: string[], below: string[], byRule?: Map<string, string>): { comments?: ScriptComments } {
+  const comments = { above: joinComments(above), below: joinComments(below), ...(byRule?.size ? { byRule } : {}) };
+  return comments.above || comments.below || byRule?.size ? { comments } : {};
 }
 
 /** The capabilities the top-level `require` statements of `content` name. */
@@ -696,7 +749,7 @@ function parseIfBlockToRule(block: TopBlock, idPrefix: string, index: number): F
     }
   }
 
-  const leading = block.raw.slice(0, block.statement ? block.raw.length - block.statement.length : 0);
+  const leading = leadingText(block);
   const originLabel = detectOriginLabel(leading);
   const name = extractName(leading, `Rule ${index + 1}`);
 
@@ -715,7 +768,7 @@ function parseIfBlockToRule(block: TopBlock, idPrefix: string, index: number): F
 }
 
 function makeOpaqueRule(block: TopBlock, idPrefix: string, index: number): FilterRule {
-  const leading = block.raw.slice(0, block.raw.length - block.statement.length);
+  const leading = leadingText(block);
   const originLabel = detectOriginLabel(leading);
   const name = extractName(leading, `External rule ${index + 1}`);
   return {
@@ -806,8 +859,13 @@ function extractNextcloudRegions(content: string): {
 function parseExternalRules(
   content: string,
   idPrefix: string,
-): { rules: FilterRule[]; externalRequires: string[]; hasContent: boolean } {
-  const blocks = scanTopLevel(content);
+): {
+  rules: FilterRule[]; externalRequires: string[]; hasContent: boolean;
+  /** Comments ahead of a `require`, and behind the last statement. */
+  loose: { above: string[]; trailing: string };
+} {
+  const { blocks, trailing } = scanScript(content);
+  const above: string[] = [];
   const rules: FilterRule[] = [];
   const externalRequires: string[] = [];
   let index = 0;
@@ -817,6 +875,7 @@ function parseExternalRules(
       for (const tok of stringValues(block.statement)) {
         if (!externalRequires.includes(tok)) externalRequires.push(tok);
       }
+      above.push(...blockNotes(block));
       continue;
     }
 
@@ -832,11 +891,13 @@ function parseExternalRules(
     index++;
   }
 
-  return { rules, externalRequires, hasContent: blocks.length > 0 };
+  return { rules, externalRequires, hasContent: blocks.length > 0, loose: { above, trailing } };
 }
 
 /** The metadata block, if it is complete and valid, and the script after it. */
-function readMetadata(content: string, beginIdx: number): { metadata: FilterMetadata; afterMetadata: string } | null {
+function readMetadata(content: string, beginIdx: number): {
+  metadata: FilterMetadata; afterMetadata: string; belowExternalHeader: string;
+} | null {
   const endIdx = content.indexOf(METADATA_END, beginIdx);
   if (endIdx === -1) return null;
   // The comment ends at its first "*/". Anything between that and the end
@@ -861,6 +922,12 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
   for (const rule of metadata.rules) {
     if (!isValidRule(rule)) return null;
   }
+  if (metadata.vacation !== undefined) {
+    const reply = metadata.vacation;
+    if (!reply || typeof reply.isEnabled !== 'boolean' || typeof reply.textBody !== 'string') return null;
+    if (reply.subject === undefined) reply.subject = '';
+    if (typeof reply.subject !== 'string') return null;
+  }
   // Forwarding that cannot be read could be written back without its
   // period; as with a rule, the script then counts as edited by hand.
   if (metadata.vacationForward !== undefined && !isValidVacationForward(metadata.vacationForward)) {
@@ -874,15 +941,122 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
   // Bulwark save may have emitted its "External rules" header here; strip
   // it so it does not get re-attached to the first external rule's rawBlock
   // and written out twice on the next save.
-  const afterMetadata = content.slice(endIdx + METADATA_END.length).replace(EXTERNAL_RULES_HEADER_RE, '');
-  return { metadata, afterMetadata };
+  const body = content.slice(endIdx + METADATA_END.length);
+  const header = EXTERNAL_RULES_HEADER_RE.exec(body);
+  return {
+    metadata,
+    afterMetadata: body.replace(EXTERNAL_RULES_HEADER_RE, ''),
+    belowExternalHeader: header ? body.slice(header.index + header[0].length) : '',
+  };
+}
+
+/** Whether activating `content` may add or update Bulwark's own vacation include. */
+export function canAddVacationInclude(content: string, parsed: Pick<ParseResult, 'isOpaque' | 'vacationScriptName'>): boolean {
+  if (parsed.isOpaque) return false;
+  if (scriptActions(content).some((action) => action.type === 'reply')) return false;
+  if (!parsed.vacationScriptName && includedNames(content).some(isServerVacationScript)) return false;
+  return true;
+}
+
+/** Add the active reply to an idle script without moving any of its rules. */
+export function withVacationInclude(
+  content: string,
+  name: string,
+  options?: { vacationAudienceIdle?: boolean; extensions?: readonly string[] },
+): string {
+  const start = content.indexOf(METADATA_BEGIN);
+  const end = start < 0 ? 0 : content.indexOf(METADATA_END, start) + METADATA_END.length;
+  const metadata = start < 0
+    ? { version: 1 as const, rules: [], vacation: detectVacationOnlyScript(content)?.vacation }
+    : readMetadata(content, start)?.metadata;
+  if (!metadata) return content;
+
+  const audience = !options?.vacationAudienceIdle ? metadata.vacationAudience : undefined;
+  const audiencePeriod = audience && supportsPeriods(options?.extensions) ? periodTests(audience) : null;
+
+  const previous = parseScript(content).vacationScriptName;
+  if (previous) {
+    if (previous === name) return content;
+    const shapes = [
+      vacationIncludeLines(previous, undefined, null),
+      ...(metadata.vacationAudience ? [
+        vacationIncludeLines(previous, metadata.vacationAudience, null),
+        vacationIncludeLines(previous, metadata.vacationAudience, periodTests(metadata.vacationAudience)),
+      ] : []),
+    ];
+    let offset = 0;
+    for (const block of scanTopLevel(content)) {
+      offset += block.raw.length;
+      if (offset <= end || !shapes.some((lines) => isWritten(block.statement, lines))) continue;
+      // The included script name is the last string token in the block,
+      // after any envelope or date tests wrapping it.
+      const blockStart = offset - block.statement.length;
+      let stringAt: [number, number] | null = null;
+      for (let i = blockStart; i < offset;) {
+        const next = skipToken(content, i);
+        if (content.charCodeAt(i) === 34) stringAt = [i, next];
+        i = next > i ? next : i + 1;
+      }
+      if (stringAt) return content.slice(0, stringAt[0]) + JSON.stringify(name) + content.slice(stringAt[1]);
+    }
+  }
+
+  let reqEnd = 0;
+  const requires: string[] = [];
+  for (const block of scanTopLevel(content)) {
+    if (block.kind !== 'require') break;
+    reqEnd += block.raw.length;
+    requires.push(...stringValues(block.statement));
+  }
+  const needed = [
+    'include',
+    ...(audience ? ['envelope'] : []),
+    ...(audiencePeriod?.length ? PERIOD_REQUIRES : []),
+  ].filter((ext) => !requires.includes(ext));
+  const requireLines = needed.length === 0 ? []
+    : needed.length === 1 ? [`require "${needed[0]}";`]
+      : [`require [${needed.map((ext) => `"${ext}"`).join(', ')}];`];
+  const includeLines = vacationIncludeLines(name, audience, audiencePeriod);
+  const header = metadataComment({ ...metadata, includeVacation: true });
+
+  // Server rules or a plugin section may stand above the metadata block.
+  // Any added `require` must precede them (RFC 5228 §3.2), while the include
+  // stays below the metadata block so Bulwark reads it back as its own.
+  if (start > 0 && reqEnd <= start && scanTopLevel(content.slice(reqEnd, start)).length > 0) {
+    const beforeMeta = requireLines.length === 0
+      ? content.slice(0, start)
+      : reqEnd === 0
+        ? [...requireLines, content.slice(0, start)].join('\n')
+        : [content.slice(0, reqEnd), ...requireLines, content.slice(reqEnd, start)].join('\n');
+    return [beforeMeta + header, ...includeLines, content.slice(end)].join('\n');
+  }
+
+  // Nextcloud wraps its `require` line in a marker pair: step past the
+  // closing marker so the include is not swallowed into that region.
+  let at = Math.max(reqEnd, end);
+  if (start < 0 && reqEnd > 0) {
+    const openMarkers = topLevelCommentLines(content.slice(0, reqEnd))
+      .filter((pos) => content.startsWith(NEXTCLOUD_BLOCK_MARKER, pos)).length;
+    if (openMarkers % 2 === 1) {
+      const nextLine = pastLine(content, at);
+      if (lineAt(content, nextLine).trim() === NEXTCLOUD_BLOCK_MARKER) at = pastLine(content, nextLine);
+    }
+  }
+
+  const prefix = start < 0 ? header + '\n' : content.slice(0, start) + header;
+  return [
+    prefix + content.slice(end, at),
+    ...requireLines,
+    ...includeLines,
+    content.slice(at),
+  ].join('\n');
 }
 
 /** A script with Bulwark's metadata block. */
 function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   const read = readMetadata(content, beginIdx);
   if (!read) return OPAQUE;
-  const { metadata, afterMetadata } = read;
+  const { metadata, afterMetadata, belowExternalHeader } = read;
   const above = readPreamble(content.slice(0, beginIdx));
   // The server rules region is the host's, kept as it is (server-rules.ts).
   // Plugin sections are kept aside as they are; the save decides on each.
@@ -904,7 +1078,20 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     return values;
   });
 
-  const own = findOwnBlocks(external.rules, metadata);
+  const own = findOwnBlocks(external.rules, metadata, belowExternalHeader);
+  if (!own || (metadata.includeVacation === true && !own.include)) return OPAQUE;
+  const byRule = new Map<string, string>();
+  const loose: string[] = [];
+  for (const block of own.own) {
+    const rule = own.byBlock.get(block);
+    const raw = block.rawBlock ?? '';
+    const statement = statementOf(raw);
+    const leading = withoutHeading(raw.slice(0, raw.length - statement.length), rule);
+    const notes = joinComments([leading, ...sieveTokens(statement).filter(isComment)]);
+    if (!notes) continue;
+    if (rule) byRule.set(rule.id, notes);
+    else loose.push(notes);
+  }
   const filteredExternal = external.rules.filter(r => !own.own.has(r));
 
   // The include a save keeps, by the name it was written with: "vacation", or
@@ -937,6 +1124,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
     ...(serverRules ? { serverRules } : {}),
     ...sectionsPart([...above.sections, ...plugin.sections], above.requires),
+    ...commentsPart([...above.comments, ...external.loose.above], [...loose, external.loose.trailing], byRule),
   };
 }
 
@@ -947,15 +1135,17 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
  * Comments and `require` lines are none.
  */
 function readPreamble(preamble: string): {
-  sections: PluginSection[]; serverRules: string; requires: string[]; hasStatements: boolean;
+  sections: PluginSection[]; serverRules: string; requires: string[]; hasStatements: boolean; comments: string[];
 } {
   const plugin = extractPluginSections(preamble);
   const server = extractServerRules(plugin.cleaned);
+  const { blocks, trailing } = scanScript(server.cleaned);
   return {
     sections: plugin.sections,
     serverRules: server.serverRules,
     requires: requiredCapabilities(preamble),
-    hasStatements: scanTopLevel(server.cleaned).some((block) => block.kind !== 'require'),
+    hasStatements: blocks.some((block) => block.kind !== 'require'),
+    comments: [...blocks.flatMap(blockNotes), trailing],
   };
 }
 
@@ -994,6 +1184,9 @@ export function parseScript(content: string): ParseResult {
   const serverPart = {
     ...(server.serverRules ? { serverRules: server.serverRules } : {}),
     ...sectionsPart(plugin.sections, []),
+    ...(external.hasContent
+      ? commentsPart(external.loose.above, [external.loose.trailing])
+      : commentsPart([external.loose.trailing], [])),
   };
 
   const allRules = [...nextcloud.rules, ...external.rules];

@@ -2,6 +2,7 @@
 
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
 import { emailKeyFor, conversationInList } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
 import { debug } from "@/lib/debug";
 import { moveFoldersFor } from "@/stores/email/routing";
 import { type Email, type ThreadGroup, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
@@ -12,6 +13,7 @@ import { type useTranslations } from "next-intl";
 import { lazyComponent } from "@/lib/lazy-component";
 import { MailConversationSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import type { StoreGet } from "@/stores/email/types";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 // A phone's conversation only opens on request: it stays out of the first
 // script, and is warmed with the viewer once the first rows are on screen.
@@ -42,20 +44,20 @@ export interface PhoneConversationProps {
   handleDeleteConversation: (members: Email[], leave: () => void, reopen?: (() => void) | undefined) => Promise<void>;
   handleDeleteConversationMessage: (target: Email, source: EmailBlobContext, steps: { leave: () => unknown; restore: () => void }) => Promise<void>;
   handleMoveConversation: ((members: Email[], leave: () => void, reopen?: (() => void) | undefined) => void) | undefined;
-  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
+  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; blobId?: string } | undefined) => Promise<void>;
   handleDownloadConversationAttachment: (blobId: string, name: string, type: string | undefined, source: EmailBlobContext) => Promise<boolean>;
-  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
+  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; answers?: ReplyAnswer; }) => Promise<void>;
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
   handleMarkAsSpam: (emailToMark?: Email | null) => Promise<void>;
   handleSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMobileBack: () => void;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
-  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined) => Promise<void>;
+  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined, picked?: Email) => Promise<void>;
   handleTogglePinned: (emailToPin: Email) => Promise<void>;
   handleUndoSpam: (emailToRestore?: Email | null) => Promise<void>;
   isLoadingConversation: boolean;
@@ -104,8 +106,9 @@ export function renderPhoneConversation(get: StoreGet, {
         setConversationEmails((prev) => prev.filter((e) => e.id !== draft.id));
         discardWithUndo(() => {
           void handleDiscardDraft(draft.id, {
-            accountId: conversationBlobSource?.accountId,
+            accountId: conversationBlobSource?.accountId ?? conversationBlobSource?.client?.getAccountId(),
             localAccountId: conversationBlobSource?.clientAccountId ?? activeAccountId ?? undefined,
+            blobId: draft.blobId,
           });
         }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => {
           // Opened again since, it was read with the draft still in it.
@@ -170,7 +173,7 @@ export function renderPhoneConversation(get: StoreGet, {
             : undefined,
           onMoveToMailbox: offered.unavailable
             ? undefined
-            : (mailboxId: string) => leaving(() => handleMoveToMailbox(target.id, mailboxId, emailKeyFor(target)))(),
+            : (mailboxId: string) => leaving(() => handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target))(),
           onReplyWithAttachments: (all: boolean) => void handleReplyWithAttachments(all, target),
           onForwardAsAttachment: () => void handleForwardAsAttachment(target),
           onMarkAsRead: client ? (read: boolean) => {
@@ -180,7 +183,7 @@ export function renderPhoneConversation(get: StoreGet, {
           } : undefined,
           onToggleStar: client ? () => void toggleStarWithUndo(target).catch(toastUpdateFailure) : undefined,
           onTogglePinned: () => void handleTogglePinned(target),
-          onSetTag: (tagId: string | null) => void handleSetTag(target.id, tagId, emailKeyFor(target)),
+          onSetTag: (tagId: string | null) => void handleSetTag(target.id, tagId, actionKeyFor(target), undefined, target),
           onMarkAsSpam: conversationSpamApplicable && !conversationInJunk
             ? leaving(() => (members.length > 1 ? handleSpamRow(target, members) : handleMarkAsSpam(target)))
             : undefined,

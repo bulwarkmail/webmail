@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { noteSignedIn } from '@/lib/auth/unfinished-sign-out';
 import { replaceWindowLocation } from '@/lib/browser-navigation';
 import { IMPERSONATION_MARKER_COOKIE } from '@/lib/impersonation/marker-cookie';
 import { dropPersistedAccountState, sendAccountRegistry } from '@/lib/impersonation/return-client';
@@ -36,7 +37,9 @@ import { useAccountStore } from '@/stores/account-store';
 /** Reads and expires the marker cookie; true when it was there. */
 function takeMarkerCookie(): boolean {
   const present = document.cookie.split(';').some((c) => c.trim().startsWith(`${IMPERSONATION_MARKER_COOKIE}=`));
-  if (present) document.cookie = `${IMPERSONATION_MARKER_COOKIE}=; Max-Age=0; path=/`;
+  // The page can't read cookieSameSite; over HTTPS these flags fit whatever it is.
+  const flags = window.location.protocol === 'https:' ? '; SameSite=None; Secure' : '';
+  if (present) document.cookie = `${IMPERSONATION_MARKER_COOKIE}=; Max-Age=0; path=/${flags}`;
   return present;
 }
 
@@ -47,6 +50,8 @@ export function ImpersonationReconciler() {
     if (params.get('impersonated') !== '1') return;
     if (!takeMarkerCookie()) return;
 
+    // The handoff signed in to slot 0: an unfinished sign-out has nothing to clear there.
+    noteSignedIn(0);
     sendAccountRegistry();
     dropPersistedAccountState();
     // The page's sign-in check runs on this same load, after this effect.

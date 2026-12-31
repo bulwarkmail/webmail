@@ -167,8 +167,19 @@
       "server_too_old": "Bulwark necessita Stalwart 1.0.3 o posterior. Actualitzeu Stalwart o feu servir Bulwark 1.22 mentrestant.",
       "too_many_attempts": "Massa intents d'inici de sessió. Torneu-ho a provar més tard.",
       "too_many_attempts_minutes": "Massa intents d'inici de sessió. Torneu-ho a provar d'aquí a {minutes, plural, one {# minut} other {# minuts}}.",
-      "too_many_attempts_until": "Massa intents d'inici de sessió. Torneu-ho a provar després d'aquesta hora: {time}."
+      "too_many_attempts_until": "Massa intents d'inici de sessió. Torneu-ho a provar després d'aquesta hora: {time}.",
+      "other_account": "S'ha acceptat l'inici de sessió, però el servidor de correu no confirma que sigui el mateix compte.",
+      "name_in_use": "Aquesta adreça era d'un altre compte que encara és en aquest navegador. Primer elimineu aquell compte d'aquí i torneu a iniciar la sessió.",
+      "not_waiting": "S'ha iniciat la sessió en aquest compte o s'ha eliminat en una altra pestanya. Torneu a obrir la pàgina d'inici de sessió.",
+      "account_limit": "La llista de comptes és plena. Primer elimineu un compte d'aquí i torneu a iniciar la sessió.",
+      "store_not_cleared": "Les dades desades en aquest dispositiu amb aquest nom no s'han pogut apartar. Tanqueu les altres pestanyes de Bulwark i proveu-ho de nou.",
+      "browser_storage_full": "L'emmagatzematge del navegador per a Bulwark és ple i les dades desades aquí amb aquest nom no s'han pogut apartar. Tanqueu la sessió d'un compte que ja no necessiteu aquí i proveu-ho de nou, o suprimiu les dades d'aquest lloc a la configuració del navegador. Això també suprimeix els missatges no enviats desats aquí."
     },
+    "remove_unsent": "Amb aquest compte se suprimiran: {items}.",
+    "remove_unsent_unknown": "És possible que aquest compte tingui aquí missatges no enviats o canvis no desats. Se suprimiran.",
+    "sign_in_as_new": "Inicia la sessió com a compte nou",
+    "sign_out_unfinished": "La sessió no s'ha acabat de tancar i pot ser que encara estigui oberta en aquest navegador. També es tanca si suprimiu les dades d'aquest lloc al navegador.",
+    "sign_out_again": "Torna a tancar la sessió",
     "show_password": "Mostra la contrasenya",
     "hide_password": "Amaga la contrasenya",
     "totp_toggle": "Tinc un codi de la meva aplicació d'autenticació",
@@ -203,10 +214,10 @@
     "demo_tagline": "Proveu un client de correu complet. No cal cap compte.",
     "demo_no_signup": "No cal registrar-se - exploreu lliurement amb dades d'exemple",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Voleu obrir l'aplicació mòbil de Bulwark?",
+      "description": "Aquesta pàgina d'inici de sessió l'ha oberta una aplicació d'aquest dispositiu. El vostre inici de sessió per a {username} es passarà a l'aplicació que ha registrat l'enllaç de Bulwark. Continueu només si ho heu iniciat des de l'aplicació mòbil de Bulwark.",
+      "confirm": "Passa a l'aplicació",
+      "cancel": "Continua al correu web"
     },
     "web_app": {
       "entry_title": "Introdueix el codi del navegador",
@@ -557,7 +568,7 @@
     },
     "permanent_delete_confirm_title": "Vols suprimir definitivament aquest correu?",
     "permanent_delete_confirm_message": "Aquest correu se suprimirà definitivament. Aquesta acció no es pot desfer.",
-    "permanent_delete_confirm_batch_message": "Aquests {count, plural, one {1 correu} other {# correus}} se suprimiran definitivament. Aquesta acció no es pot desfer.",
+    "permanent_delete_confirm_batch_message": "{count, plural, one {Aquest correu se suprimirà definitivament.} other {Aquests # correus se suprimiran definitivament.}} Aquesta acció no es pot desfer.",
     "empty_folder": {
       "button": "Buida la carpeta",
       "confirm_title": "Buida la carpeta",
@@ -672,7 +683,7 @@
     "forward": "Reenvia",
     "delete": "Suprimeix",
     "archive": "Arxiva",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "No s'ha trobat la carpeta Arxiu: no es pot arxivar el correu",
     "star": "Marca amb estrella",
     "unstar": "Treu l'estrella",
     "mark_unread": "Marca com a no llegit",
@@ -924,7 +935,7 @@
       "refresh_info_organizer": "Un assistent ha sol·licitat els detalls més recents de l'esdeveniment.",
       "declined_counter_info": "L'organitzador ha rebutjat una contraproposta.",
       "authentication_failed_info": "Les comprovacions d'autenticació del correu d'aquesta invitació han fallat. Tracteu les accions del calendari amb precaució.",
-      "authentication_missing_info": "Aquesta invitació no inclou autenticació de correu verificada. Confirmeu els detalls amb l'organitzador si alguna cosa sembla estranya.",
+      "authentication_missing_info": "No és segur qui ha enviat aquest missatge. Pregunteu-ho al remitent si alguna cosa sembla estranya.",
       "sender_mismatch_info": "Aquesta invitació s'ha enviat des de {sender}, mentre que l'organitzador indicat a les dades del calendari és {organizer}.",
       "sender_mismatch_unverified_info": "Aquesta invitació s'ha enviat des de {sender}, mentre que l'organitzador indicat a les dades del calendari és {organizer}, i no s'ha pogut verificar el missatge.",
       "attendee_mismatch_info": "Aquesta resposta s'ha enviat des de {sender}, mentre que l'assistent que respon a les dades del calendari és {attendee}.",
@@ -949,7 +960,6 @@
       "change_location": "Ubicació",
       "change_description": "Descripció",
       "change_empty": "Cap",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Aplica els canvis proposats",
       "proposal_applied": "S'han aplicat els canvis proposats.",
       "review_proposal": "Revisa la proposta",
@@ -1115,6 +1125,29 @@
     "partly_signed": "Una part d'aquest missatge no està coberta per la seva signatura.",
     "partly_signed_show_all": "Mostra-ho tot"
   },
+  "invitation_update": {
+    "checking": "S’està comprovant el calendari…",
+    "update_event": "Actualitza l'esdeveniment",
+    "newer_info": "Aquest missatge porta una versió més nova d'aquest esdeveniment. El vostre calendari encara té l'antiga.",
+    "newer_changes": "Què canvia",
+    "newer_confirm_title": "Voleu actualitzar sense un remitent confirmat?",
+    "newer_confirm": "No és segur qui ha enviat aquest missatge. El vostre calendari n'agafaria l'hora, el lloc i el text.",
+    "day_gone": "Aquest dia ja no és al vostre calendari.",
+    "other_days_info": "El vostre calendari només té altres dies d'aquesta sèrie.",
+    "other_day_info": "El vostre calendari només té altres dies d'aquesta sèrie. Suprimiu-los allà per afegir el que porta aquest missatge.",
+    "answer_open": "El vostre calendari encara no té aquesta resposta.",
+    "answer_current": "El vostre calendari té aquesta resposta.",
+    "answer_older": "El vostre calendari té una resposta més nova de {name}.",
+    "answer_old_time": "Aquesta resposta és per a una hora anterior de l'esdeveniment.",
+    "answer_delegated": "{name} hi envia una altra persona. El vostre calendari queda com està.",
+    "answer_not_invited": "{name} no és a la llista de convidats.",
+    "answer_not_from_guest": "Aquesta resposta s'ha enviat des d'una adreça que no és la del convidat.",
+    "answer_not_found": "Aquest esdeveniment no és al vostre calendari.",
+    "answer_failed": "No s'ha pogut comprovar si el vostre calendari té aquesta resposta.",
+    "check_again": "Torna a comprovar",
+    "answer_confirm": "No és segur qui ha enviat aquest missatge. El vostre calendari n'agafaria aquesta resposta.",
+    "mail_gone": "Aquest missatge ja no és al servidor."
+  },
   "reader_actions": {
     "restore": "Restaura",
     "delete_forever": "Suprimeix per sempre"
@@ -1242,6 +1275,7 @@
     "received_claim": "Classificació del remitent: {name}"
   },
   "email_composer": {
+    "signed_text_only": "La resposta només cita el text signat.",
     "minimize": "Minimitza",
     "maximize": "Pantalla completa",
     "restore": "Restaura",
@@ -1277,6 +1311,7 @@
     "add_link": "Afegeix un enllaç",
     "draft_saved": "S'ha desat l'esborrany",
     "save_failed": "No s'ha pogut desar",
+    "plugin_save_failed": "No s'ha desat l'esborrany perquè un connector no l'ha pogut preparar.",
     "discard_signed_out": "No s'ha suprimit l'esborrany: el compte on es va desar ja no té la sessió iniciada. Es queda als esborranys d'aquell compte.",
     "to_placeholder": "Adreces electròniques dels destinataris",
     "cc_placeholder": "Destinataris amb CC",
@@ -1344,6 +1379,8 @@
     },
     "upload_cancel": "Cancel·la la pujada",
     "upload_failed": "No s'ha pogut pujar {filename}",
+    "signature_images_offline_signed": "Les imatges de la signatura es mantenen com a enllaços als missatges signats o xifrats sense connexió.",
+    "signature_images_not_embedded": "{count, plural, one {No s'ha pogut incrustar una imatge de la signatura i s'ha enviat com a enllaç} other {No s'han pogut incrustar # imatges de la signatura i s'han enviat com a enllaços}}",
     "attachment_too_large": "«{name}» supera la mida que permet el servidor ({max} per fitxer)",
     "attachments_total_too_large": "Els adjunts superarien el límit del servidor de {max} per missatge",
     "drop_files": "Deixeu anar els fitxers per adjuntar-los",
@@ -1528,7 +1565,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Massa pujades. Torneu-ho a provar d'aquí a {minutes, plural, one {# minut} other {# minuts}}.",
-    "retry_later": "Massa pujades. Torneu-ho a provar més tard."
+    "retry_later": "Massa pujades. Torneu-ho a provar més tard.",
+    "server_busy": "El servidor de correu està ocupat. Torneu-ho a provar d'aquí a un moment."
   },
   "attachment_rename": {
     "rename": "Canvia el nom",
@@ -1593,6 +1631,7 @@
     "pull_to_refresh": "Estira per actualitzar",
     "release_to_refresh": "Deixa anar per actualitzar",
     "refreshing": "S'està actualitzant…",
+    "import_again": "Repetiu la importació per afegir el que falta.",
     "move_item_up": "Mou {name} amunt",
     "move_item_down": "Mou {name} avall"
   },
@@ -1676,9 +1715,9 @@
     "tag_removed": "S'ha tret l'etiqueta",
     "tag_removed_count": "{count, plural, one {S'ha tret l'etiqueta de # correu} other {S'ha tret l'etiqueta de # correus}}",
     "new_mail_count": "{count, plural, one {# missatge nou} other {# missatges nous}}",
-    "deleted_mixed_forever_leave": "{forever, plural, one {# missatge suprimit per sempre} other {# missatges suprimits per sempre}}, {leave, plural, other {# tret de {folder}}}",
-    "deleted_mixed_trash_leave": "{trash, plural, one {# missatge mogut a la paperera} other {# missatges moguts a la paperera}}, {leave, plural, other {# tret de {folder}}}",
-    "deleted_mixed_all": "{forever, plural, one {# missatge suprimit per sempre} other {# missatges suprimits per sempre}}, {trash, plural, other {# a la paperera}}, {leave, plural, other {# tret de {folder}}}"
+    "deleted_mixed_forever_leave": "{forever, plural, one {# missatge suprimit per sempre} other {# missatges suprimits per sempre}}, {leave, plural, one {# tret de {folder}} other {# trets de {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# missatge mogut a la paperera} other {# missatges moguts a la paperera}}, {leave, plural, one {# tret de {folder}} other {# trets de {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# missatge suprimit per sempre} other {# missatges suprimits per sempre}}, {trash, plural, other {# a la paperera}}, {leave, plural, one {# tret de {folder}} other {# trets de {folder}}}"
   },
   "org_notice": {
     "label": "Avís",
@@ -1841,6 +1880,12 @@
       "admin_enforced": "Imposat per l'administrador",
       "show_all": "Mostra els {count} temes",
       "show_fewer": "Mostra'n menys",
+      "more": "Més temes",
+      "more_browse": "Explora els temes",
+      "more_open": "Obre el mercat",
+      "more_ask": "Demaneu al vostre administrador que n'afegeixi més",
+      "moved": "{name} ara és al directori d'extensions. Tornarà quan el vostre administrador l'afegeixi.",
+      "moved_admin": "{name} ara és al directori d'extensions. Tornarà quan l'instal·leu.",
       "changes": "També canvia {parts}. La vostra configuració torna quan trieu un altre tema.",
       "part": {
         "tabs": "les pestanyes",
@@ -1851,7 +1896,36 @@
         "writing": "la redacció",
         "keys": "les dreceres de teclat"
       },
-      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema."
+      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema.",
+      "custom_tokens": {
+        "title": "Personalitza els colors",
+        "description": "Canvia colors concrets del tema actiu.",
+        "reset_all": "Restableix-ho tot",
+        "reset_one": "Restableix el color",
+        "reset_variant": "Restableix els colors ({mode})",
+        "groups": {
+          "accent": "Ressaltat",
+          "surfaces": "Superfícies",
+          "text": "Text",
+          "status": "Vores i estat"
+        },
+        "tokens": {
+          "primary": "Color de ressaltat principal",
+          "selection": "Selecció",
+          "unread": "Indicador de missatges no llegits",
+          "background": "Fons",
+          "sidebar": "Barra lateral",
+          "card": "Targetes i menús",
+          "foreground": "Text principal",
+          "muted_foreground": "Text secundari",
+          "border": "Vores",
+          "input": "Vores dels camps",
+          "destructive": "Error",
+          "success": "Èxit",
+          "warning": "Avís",
+          "info": "Informació"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicacions",
@@ -2130,7 +2204,7 @@
         "relay_locked_desc": "L'URL del repetidor push l'ha establert l'administrador i no es pot canviar.",
         "status_active": "Actiu en aquest dispositiu",
         "status_inactive": "No activat en aquest dispositiu",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Web Push no està disponible a Bulwark Lite; necessita el servidor de Bulwark.",
         "status_demo": "Les notificacions en segon pla no estan disponibles a la demo.",
         "status_busy": "Treballant…",
         "enable": "Activa en aquest dispositiu",
@@ -2167,11 +2241,11 @@
         "error_teardown": "Les notificacions push estan desactivades en aquest navegador, però no s'ha pogut accedir al servidor de correu o al repetidor. Encara poden arribar notificacions durant uns dies. Per aturar-les abans, activa la configuració avançada quan tornis a tenir connexió i revoca aquest dispositiu a Dispositius registrats."
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Tots els comptes",
+        "description": "Activeu o desactiveu les notificacions push per a diversos comptes alhora. Una sola subscripció del navegador serveix per a tots.",
+        "select_all": "Selecciona tots els comptes connectats",
+        "state_on": "notificacions activades",
+        "state_off": "notificacions desactivades"
       },
       "sound_selection": {
         "title": "So",
@@ -2186,8 +2260,8 @@
         "enabled_desc": "Mostra notificacions quan arribin correus nous",
         "sound": "So per al correu nou",
         "sound_desc": "Reprodueix un avís sonor quan arribin correus nous",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Només safata d'entrada",
+        "inbox_only_desc": "Notifica només el correu que arriba a la safata d'entrada; omet el correu que un filtre desa en una altra carpeta"
       },
       "calendar": {
         "title": "Notificacions de calendari",
@@ -2246,9 +2320,9 @@
         "monday": "Dilluns"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "Fus horari",
+        "description": "Mostra les hores del correu i del calendari en aquest fus horari en lloc del que indica el navegador",
+        "auto": "Automàtic ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2307,6 +2381,16 @@
         "delay_3s": "Després de 3 segons",
         "delay_5s": "Després de 5 segons",
         "never": "Mai"
+      },
+      "return_to_list_after_action": {
+        "label": "Torna a la llista després de suprimir, arxivar, moure o marcar com a no llegit"
+      },
+      "after_action": {
+        "label": "Després de suprimir, arxivar, moure o marcar com a no llegit",
+        "automatic": "Automàtic",
+        "automatic_description": "Missatge següent quan la llista continua visible; en cas contrari, torna a la llista.",
+        "list": "Torna a la llista",
+        "next": "Obre el missatge següent"
       },
       "delete_action": {
         "label": "Acció de supressió",
@@ -2598,10 +2682,6 @@
         "reading_pane": "Obre al panell de lectura",
         "new_window": "Obre en una finestra nova"
       },
-      "return_to_list_after_action": {
-        "label": "Torna a la llista després de suprimir, arxivar, moure o marcar com a no llegit",
-        "description": "Després de suprimir, arxivar, moure, denunciar com a brossa o marcar com a no llegit el missatge obert, torna a la llista de missatges en lloc d'obrir el següent."
-      },
       "swipe_right_action": {
         "label": "Acció en lliscar a la dreta (mòbil)",
         "description": "En dispositius tàctils, l'acció que es fa quan llisqueu un missatge cap a la dreta a la llista."
@@ -2678,42 +2758,43 @@
         "add": "Afegeix un compte"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "Còpia de seguretat de la llista de comptes",
+        "description": "Deseu la llista de comptes d'aquest navegador al servidor, xifrada amb una contrasenya que només coneixeu vós, i recupereu-la en un altre dispositiu. Les contrasenyes de les bústies no es desen: haureu d'iniciar la sessió a cada compte restaurat.",
+        "description_passwords": "Deseu la llista de comptes d'aquest navegador al servidor, xifrada amb una contrasenya que només coneixeu vós, i recupereu-la en un altre dispositiu. Podeu incloure-hi les contrasenyes de les bústies perquè els comptes restaurats iniciïn sessió automàticament.",
+        "status_none": "No hi ha cap llista desada per a {account}.",
+        "status_saved": "Hi ha una llista desada per a {account}.",
+        "save": "Desa la llista",
+        "restore": "Restaura la llista",
+        "delete": "Suprimeix la llista desada",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "Voleu suprimir del servidor la llista de comptes desada?",
         "delete_message": "Els altres dispositius ja no en podran restaurar els comptes.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "password": "Contrasenya de còpia",
+        "password_hint": "Com a mínim 10 caràcters. No es pot recuperar: si l'oblideu, deseu la llista de nou amb una contrasenya nova.",
+        "restore_hint": "La contrasenya escollida quan es va desar la llista.",
+        "confirm": "Confirma la contrasenya",
+        "include_passwords": "Inclou les contrasenyes de les bústies",
+        "include_passwords_hint": "Els comptes amb sessió iniciada aquí amb contrasenya iniciaran sessió automàticament després de restaurar. Qualsevol persona que sàpiga la contrasenya de còpia accedirà a totes les bústies de la llista.",
+        "saved": "Llista desada ({count, plural, one {# compte} other {# comptes}}).",
+        "restored": "Comptes afegits: {added}. Comptes ja existents actualitzats: {updated}. Obriu cada compte nou des de la llista de comptes per iniciar la sessió.",
+        "restored_signed_in": "Comptes afegits: {added}. Comptes ja existents actualitzats: {updated}.",
+        "skipped": "{count, plural, one {No s'ha afegit # compte} other {No s'han afegit # comptes}}: s'ha arribat al límit de comptes.",
+        "saved_passwords": "Contrasenyes incloses per a {count, plural, one {# compte} other {# comptes}}.",
+        "signed_in": "Sessió iniciada en {count, plural, one {# compte} other {# comptes}} amb la contrasenya desada.",
+        "sign_in_failed": "{count, plural, one {S'ha rebutjat # contrasenya desada} other {S'han rebutjat # contrasenyes desades}}: inicieu la sessió en aquests comptes des de la llista de comptes.",
+        "deleted": "S'ha suprimit la llista desada.",
+        "save_again": "Si abans ja n'havíeu desat una, torneu-la a desar.",
+        "prompt_title": "Voleu restaurar els altres comptes?",
+        "prompt_description": "Hi ha una llista de comptes desada per a {account}. Introduïu-ne la contrasenya de còpia per afegir-los a aquest navegador, o feu-ho més tard des de Configuració.",
+        "prompt_not_now": "Ara no",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "Les contrasenyes no coincideixen.",
+          "password_length": "Feu servir almenys 10 caràcters.",
+          "unlock_failed": "Contrasenya incorrecta, o bé la llista s'ha desat per a un altre compte.",
+          "owner_signin_required": "Torneu a iniciar la sessió en aquest compte i proveu-ho de nou.",
+          "https_required": "Cal una connexió segura (HTTPS).",
+          "storage_failed": "El servidor no ha pogut llegir ni desar la llista. Torneu-ho a provar més tard."
         },
         "other_server": "{count, plural, one {No s'ha afegit # compte} other {No s'han afegit # comptes}}: aquest navegador ja té un compte amb el mateix nom d'usuari en un altre servidor a la mateixa adreça. Elimineu primer aquest compte i torneu a restaurar la llista."
       },
@@ -3076,7 +3157,6 @@
       "error_create": "No s'ha pogut crear la carpeta",
       "error_rename": "No s'ha pogut canviar el nom de la carpeta",
       "error_delete": "No s'ha pogut suprimir la carpeta",
-      "error_delete_has_children": "No es pot suprimir la carpeta: encara conté subcarpetes. Suprimiu-les o moveu-les primer.",
       "error_delete_has_email": "No es pot suprimir la carpeta: encara conté correus. Moveu-los o suprimiu-los primer.",
       "error_role": "No s'ha pogut actualitzar el rol de la carpeta",
       "hide_unsubscribed": {
@@ -3236,7 +3316,7 @@
       },
       "attachment_template": {
         "label": "Nom del fitxer adjunt",
-        "description": "Plantilla utilitzada en baixar o arrossegar un fitxer adjunt. Si ometeu «{filename}» i «{ext}», es conserva l'extensió original."
+        "description": "Plantilla utilitzada en baixar o arrossegar un fitxer adjunt. Si ometeu '{filename}' i '{ext}', es conserva l'extensió original."
       },
       "bundle_template": {
         "label": "Nom del fitxer .zip de diversos correus",
@@ -3273,6 +3353,7 @@
       "title": "Filtres de correu",
       "description": "Creeu regles per ordenar, etiquetar i gestionar automàticament els correus entrants",
       "add_rule": "Afegeix una regla",
+      "account_hint": "Les regles només s'apliquen al correu que arriba al compte seleccionat.",
       "no_rules": "Cap regla de filtre",
       "vacation_active": "La resposta automàtica està activa",
       "vacation_active_description": "La resposta automàtica està activada per als missatges entrants",
@@ -3388,6 +3469,7 @@
         "validate": "Valida",
         "cancel": "Cancel·la",
         "save": "Desa",
+        "reply_off": "Mentre aquest script estigui actiu, no s'enviarà la resposta automàtica.",
         "overwrite_title": "Voleu substituir les regles visuals?",
         "overwrite_message": "Aquest script no conté les regles que heu creat a l'editor visual. Si el deseu, les substituirà, i no es pot desfer.",
         "show_current": "Mostra l'script actual",
@@ -3398,6 +3480,11 @@
       "script_rule": "Escrita com a script",
       "made_elsewhere": "Creada en una altra aplicació",
       "show_script": "Mostra l'script",
+      "scripts_off": "Cap script de filtres està actiu",
+      "scripts_off_where": "Tria'n un a Configuració > Filtres.",
+      "scripts_off_pick": "Tria un script de filtres",
+      "switch_on": "Activa",
+      "reset_reply_off": "També es desactivarà la resposta automàtica.",
       "script_mode_title": "Els teus filtres són un script",
       "managed_by_tooltip": "Gestionat per {source}. Editeu-ho en aquesta aplicació, o utilitzeu l'editor Sieve en brut.",
       "server_rules": "Regles del servidor",
@@ -4412,7 +4499,6 @@
     "toast_error_empty_all_partial": "S’ha buidat la paperera, però alguns comptes han fallat",
     "toast_error_empty_all": "No s’ha pogut buidar la paperera",
     "delete_confirm_title": "Suprimeix la carpeta",
-    "delete_confirm_message": "Voleu suprimir definitivament la carpeta «{name}»? Aquesta acció no es pot desfer.",
     "prompt_new_folder": "Introduïu un nom per a la carpeta nova.",
     "placeholder_folder_name": "Nom de la carpeta",
     "create": "Crea",
@@ -4428,9 +4514,20 @@
     "toast_error_create": "No s'ha pogut crear la carpeta",
     "toast_error_rename": "No s'ha pogut canviar el nom de la carpeta",
     "toast_error_delete": "No s'ha pogut suprimir la carpeta",
-    "toast_error_delete_has_children": "La carpeta té subcarpetes. Elimineu-les primer.",
-    "delete_with_contents_message": "La carpeta \"{name}\" encara conté {count, plural, one {1 missatge} other {# missatges}}. Vols suprimir la carpeta i tots els seus missatges? No es pot desfer.",
-    "delete_with_contents_confirm": "Suprimeix la carpeta i els missatges",
+    "trash_tree": "Vols moure «{name}» ({contents}) a la paperera?",
+    "delete_tree_forever": "Vols suprimir «{name}» ({contents}) definitivament?",
+    "trash_tree_rules": "Vols moure «{name}» ({contents}) a la paperera i desactivar {ruleCount, plural, =1 {la regla de filtre} other {les regles de filtre}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Es desactivarà la regla de filtre} other {Es desactivaran les regles de filtre}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {La regla de filtre} other {Les regles de filtre}} {rules} {ruleCount, plural, =1 {continuarà activa} other {continuaran actives}}.",
+    "filters_unavailable": "Aquí no es poden comprovar tots els filtres.",
+    "empty_tree": "Vols suprimir definitivament {folders} i {messages} de la paperera?",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# carpeta} other {# carpetes}}",
+    "tree_changed": "El contingut de la carpeta ha canviat. Revisa’l i torna-ho a provar.",
+    "move_unknown": "No s’ha pogut confirmar el trasllat. Revisa la paperera.",
+    "delete_incomplete": "Pot ser que ja s’hagin suprimit algunes carpetes. Revisa quines queden.",
+    "filters_off": "Pot ser que alguns filtres encara estiguin desactivats. Revisa els filtres.",
+    "folder_restored": "Carpeta restaurada. Revisa quines regles de filtre encara estan desactivades.",
     "hide_folder": "Amaga de la barra lateral",
     "change_shared_account_icon": "Canvia la icona o la imatge…",
     "mark_all_confirm": "Voleu marcar tots els missatges no llegits del vostre compte personal com a llegits? No es pot desfer.",
@@ -4543,8 +4640,7 @@
     "collapse_named": "Replega la conversa: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostra # missatge anterior} other {Mostra # missatges anteriors}}",
-    "return_to_list_follows_layout": "Mentre no ho canviïs, segueix el disseny: desactivat quan la llista i el missatge són l'un al costat de l'altre, activat en els altres casos."
+    "show_older": "{count, plural, one {Mostra # missatge anterior} other {Mostra # missatges anteriors}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Mostra el selector de comptes sobre les carpetes. Desactiva-ho per canviar de compte amb el teu avatar a la barra de navegació."
@@ -5021,6 +5117,8 @@
       "save_failed": "No s'ha pogut desar el grup",
       "created": "Grup creat",
       "updated": "Grup actualitzat",
+      "deleted": "Grup suprimit",
+      "exported": "Grup exportat",
       "members_label": "Membres",
       "search_members": "Cerca contactes per afegir...",
       "no_members": "Cap membre en aquest grup",
@@ -5045,6 +5143,9 @@
       "import_button": "Importa",
       "importing": "Important...",
       "success": "{count, plural, one {1 contacte importat} other {# contactes importats}}",
+      "not_imported": "{count, plural, one {No s'ha pogut importar 1 contacte} other {No s'han pogut importar # contactes}}",
+      "not_loaded": "No s'han pogut carregar els contactes, de manera que no se sap quins ja hi són. Torneu-ho a provar.",
+      "not_all_read": "No s'han pogut llegir totes les llibretes d'adreces, de manera que pot ser que aquí no s'hagin marcat tots els duplicats.",
       "failed": "No s'ha pogut importar",
       "close": "Tanca",
       "file_too_large": "El fitxer és massa gran (màxim 5 MB)"
@@ -5394,11 +5495,11 @@
     "delete_dialog": {
       "event_title": "Voleu suprimir l'esdeveniment?",
       "event_message": "Se suprimirà «{title}». No es pot desfer.",
-      "event_message_attendees": "Se suprimirà «{title}» i els participants rebran una cancel·lació.",
+      "event_message_attendees": "Se suprimirà «{title}» i tothom qui s'ha convidat des d'aquí rebrà una cancel·lació.",
       "task_message": "Se suprimirà «{title}». No es pot desfer.",
       "subscription_title": "Voleu cancel·lar la subscripció al calendari?",
       "confirm": "Suprimeix",
-      "others_cancellation": "{count, plural, one {L'altre participant rep una cancel·lació.} other {Els altres {count} participants reben una cancel·lació.}}"
+      "others_cancellation": "Tothom qui s'ha convidat des d'aquí rep una cancel·lació."
     },
     "attachments": {
       "title": "Fitxers adjunts",
@@ -5536,6 +5637,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "No es pot contactar amb el servidor de correu per a l'enviament.",
+      "refused": "El servidor de correu ha rebutjat {names}.",
+      "unknownSender": "El servidor de calendari no ha indicat si envia ell mateix les invitacions, i per això no se n'ha enviat cap.",
+      "uncertain": "No és segur que el missatge hagi arribat a {names}.",
+      "not_yet": "Els altres encara no saben res d'aquest canvi. Se'ls avisarà tan bon punt es pugui enviar.",
+      "not_yet_organizer": "L'organitzador encara no sap res d'aquest canvi. Se l'avisarà tan bon punt es pugui enviar.",
+      "uncertain_wait": "Espereu 15 minuts abans de tornar-lo a enviar.",
+      "notInvited": "Sense invitació des d'aquí i, per tant, sense cancel·lació: {names}.",
+      "noAddress": "No hi ha cap adreça electrònica vàlida per a {names}.",
+      "over": "La reunió ja s'ha acabat, i per això no s'ha escrit a ningú.",
+      "tooMany": "Les invitacions van com a màxim a {limit, plural, =1 {# persona} other {# persones}} per hora. Torneu-ho a provar més tard.",
+      "tooManyGuests": "Les invitacions van com a màxim a {limit, plural, =1 {# persona} other {# persones}} per hora, i aquesta reunió en té més.",
+      "notYours": "No és entre les vostres adreces de remitent: {names}.",
+      "organizerChanged": "No es pot canviar l'organitzador d'un esdeveniment.",
+      "told": "El missatge ja s'ha enviat a {names}.",
+      "messageRefused": "El servidor de correu ha rebutjat el missatge per a {names}.",
+      "notTried": "El servidor de correu ha trigat massa, de manera que no s'ha enviat res a {names}.",
+      "notSaved": "El missatge s'ha enviat, però l'esdeveniment no s'ha desat.",
+      "notSetUp": "No hi ha cap servidor de correu configurat per a l'enviament.",
+      "missed": "Sense avisar: {names}."
+    },
     "notifications": {
       "event_created": "Esdeveniment creat",
       "event_updated": "Esdeveniment actualitzat",
@@ -5552,6 +5675,7 @@
       "calendar_created": "Calendari creat",
       "calendar_deleted": "Calendari suprimit",
       "event_move_error": "No s'ha pogut moure l'esdeveniment",
+      "event_move_other_account": "El calendari és d'un altre compte, així que l'esdeveniment no s'hi pot moure. No s'ha desat res.",
       "event_resize_error": "No s'ha pogut redimensionar l'esdeveniment",
       "alert_title": "Esdeveniment proper",
       "alert_now": "Comença ara",
@@ -5560,6 +5684,11 @@
       "invitations_denied_title": "No es poden enviar les invitacions",
       "invitations_denied": "El servidor ha refusat enviar les invitacions: {reason}. Voleu desar l'esdeveniment sense enviar-les?",
       "save_without_invitations": "Desa sense invitacions",
+      "not_told": "No s'ha avisat tothom",
+      "telling_denied_title": "No es pot avisar els altres",
+      "telling_denied": "{reason} Voleu continuar sense avisar-los?",
+      "delete_without_telling": "Suprimeix sense avisar",
+      "save_without_telling": "Desa sense avisar",
       "rsvp_updated": "Resposta actualitzada",
       "rsvp_error": "No s'ha pogut actualitzar la resposta",
       "participant_limit": "El servidor permet com a màxim {max, plural, one {# participant} other {# participants}} per esdeveniment, inclòs l'organitzador, per això ha rebutjat aquest canvi. Un administrador pot augmentar el límit.",
@@ -5616,6 +5745,7 @@
       "importing": "Important els esdeveniments...",
       "success": "{count, plural, one {# esdeveniment importat} other {# esdeveniments importats}}",
       "refused": "{count, plural, one {No s'ha pogut importar # esdeveniment} other {No s'han pogut importar # esdeveniments}}: {reason}",
+      "not_imported": "{count, plural, one {No s'ha pogut importar # esdeveniment} other {No s'han pogut importar # esdeveniments}}",
       "error": "No s'ha pogut importar el calendari",
       "file_too_large": "El fitxer supera el límit de 10 MB",
       "invalid_format": "Format de fitxer de calendari no vàlid"
@@ -5700,7 +5830,7 @@
       "section_title": "Calendaris subscrits",
       "description": "Subscriviu-vos a un canal iCalendar extern. Els esdeveniments se sincronitzaran automàticament en el seu propi calendari. Admet URL https:// i webcal://.",
       "url_label": "URL del calendari",
-      "url_placeholder": "https://example.com/calendar.ics or webcal://...",
+      "url_placeholder": "https://example.com/calendar.ics o webcal://...",
       "name_label": "Nom del calendari",
       "name_placeholder": "p. ex. Festius",
       "color_label": "Color",
@@ -5852,6 +5982,10 @@
   "ux_pim_event": {
     "time_zone": "Fus horari",
     "time_zone_line": "Fus horari: {zone}",
+    "different_end_time_zone": "Un altre fus horari al final",
+    "end_time_zone": "Fus horari del final",
+    "end_time_zone_line": "Fus horari del final: {zone}",
+    "use_start_time_zone": "Usa el fus horari de l'inici",
     "your_time": "{times} la vostra hora",
     "zone_times": "{times} {zone} ({local} la vostra hora)",
     "zone_only": "{times} {zone}",
@@ -5885,7 +6019,10 @@
     "updated": "{name} ha actualitzat \"{title}\"",
     "cancelled": "{name} ha cancel·lat \"{title}\"",
     "untitled": "Esdeveniment sense títol",
-    "summary": "Canvis en esdeveniments en què participes: {count}"
+    "summary": "Canvis en esdeveniments en què participes: {count}",
+    "added": "{name} ha afegit \"{title}\"",
+    "calendar_of": "Calendari: {owner}",
+    "shared_summary": "Canvis en calendaris compartits amb tu: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Seleccionat de {start} a {end}.",
@@ -5936,6 +6073,11 @@
     "read_failed": "No s'ha pogut llegir el missatge. Torna-ho a provar.",
     "images_dropped": "{count, plural, one {No s'ha pogut carregar una imatge i s'ha deixat fora.} other {No s'han pogut carregar # imatges i s'han deixat fora.}}",
     "too_large_to_sync": "Aquesta plantilla supera els 8 kB que el servidor desa per plantilla, així que només es quedarà en aquest navegador."
+  },
+  "color_picker": {
+    "hue": "To",
+    "saturation": "Saturació",
+    "brightness": "Brillantor"
   },
   "flag_colors": {
     "menu": "Color de l'estrella",
@@ -6284,6 +6426,7 @@
     "suggestions_to": "Cerca correu per a {address}",
     "suggestions_remove_recent": "Elimina de les cerques recents",
     "has_words": "Conté les paraules",
+    "message_body": "Cos del missatge",
     "size": "Mida",
     "date_within": "Data",
     "search_in": "Cerca a",
@@ -6857,6 +7000,19 @@
     "reload": "Torna a carregar"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# missatge sense enviar} other {# missatges sense enviar}}",
+      "changes": "{count, plural, one {# canvi que no s'ha desat al servidor} other {# canvis que no s'han desat al servidor}}"
+    },
+    "set_aside": {
+      "text": "Es conserven tancats en aquest dispositiu, d'un compte anterior amb aquest nom: {items}.",
+      "text_unknown": "És possible que en aquest dispositiu es conservin tancats missatges no enviats o canvis no desats d'un compte anterior amb aquest nom.",
+      "delete": "Suprimeix",
+      "delete_note": "No es mostren ni s'envien. La supressió no es pot desfer.",
+      "checking": "Bulwark encara comprova una cosa desada en aquest dispositiu per a aquest compte. Tancar les seves altres pestanyes hi ajuda.",
+      "own": "Els vostres missatges i canvis anteriors no enviats estan desats en aquest dispositiu. Tornaran quan no hi hagi res més pendent d'enviar.",
+      "since": "Des del {date}"
+    },
     "settings": {
       "title": "Sense connexió",
       "description": "Llegiu i escriviu correu en aquest dispositiu sense connexió.",
@@ -6931,6 +7087,9 @@
     "dismiss": "Descarta",
     "dismiss_label": "Descarta la nota sobre {subject}",
     "banner": "Canvis no aplicats: {count}",
+    "waiting_title": "Canvis que encara esperen",
+    "waiting_description": "Heu fet aquests canvis sense connexió. Encara no són al servidor i es tornen a provar automàticament.",
+    "waiting_banner": "Canvis que encara esperen: {count}",
     "toast": "Canvis fets sense connexió que no s'han aplicat: {count}. La safata de sortida indica quins.",
     "storage_failed": "Aquest dispositiu no té més espai per al correu sense connexió. Allibereu espai o conserveu-ne menys a la configuració.",
     "signout_changes_title": "Voleu tancar la sessió amb canvis sense desar?",
@@ -6958,11 +7117,11 @@
     "confirm_accounts": "Es tanca la sessió de tots els comptes",
     "confirm_button": "Treu-ho tot",
     "note_unknown": "La teva organització ha eliminat les dades d'aquest compte d'aquest dispositiu. És possible que també s'hagin suprimit missatges sense enviar.",
-    "refused_waiting": "Missatges sense enviar que esperen la teva contrasenya nova: {count}. Es conserven fins al {date}.",
+    "refused_waiting": "{count, plural, one {# missatge sense enviar espera} other {# missatges sense enviar esperen}} la vostra nova contrasenya fins al {date}.",
     "refused_waiting_unknown": "És possible que hi hagi missatges sense enviar esperant la teva contrasenya nova. Es conserven fins al {date}.",
     "confirm_unsent_unknown": "És possible que hi hagi missatges sense enviar esperant aquí. Es perdran.",
     "confirm_templates": "Plantilles de correu desades en aquest dispositiu",
-    "session_waiting": "Missatges sense enviar que esperen el teu proper inici de sessió: {count}. Es conserven fins al {date}.",
+    "session_waiting": "{count, plural, one {# missatge sense enviar espera} other {# missatges sense enviar esperen}} el vostre proper inici de sessió fins al {date}.",
     "session_waiting_unknown": "És possible que hi hagi missatges sense enviar esperant el teu proper inici de sessió. Es conserven fins al {date}.",
     "needs_sign_in": "Cal iniciar la sessió",
     "switcher_waiting": "Missatges sense enviar: {count}. S'eliminaran d'aquest dispositiu el {date}.",
@@ -7178,6 +7337,7 @@
       "error_signature_unchecked": "No s'ha pogut comprovar la signatura d'aquest connector. Tornarà a funcionar la propera vegada que obriu l'aplicació, quan la comprovació funcioni.",
       "error_signing_key_gone": "El servidor ja no inclou la clau amb què es va signar aquest connector, per això no s'executa. El vostre administrador pot treure'l i tornar-lo a instal·lar.",
       "error_signing_key_changed": "La clau de signatura del servidor ha canviat. Aquest connector es tornarà a iniciar quan el vostre administrador l'hagi signat.",
+      "error_signing_key_not_pinned": "El servidor signa els connectors amb una clau en què aquest webmail no confia, així que el connector continua desactivat. Consulteu l'administrador.",
       "accounts_heading": "Comptes connectats",
       "account_waiting": "{label} a {host} (inici de sessió sense acabar)",
       "forward_heading": "Reenvia el correu a",
@@ -7186,6 +7346,7 @@
       "forward_remove_label": "Deixa de reenviar a {address}",
       "disconnect": "Desconnecta",
       "disconnect_failed": "No s'ha pogut desconnectar {label}",
+      "connect_again": "Si abans ja hi havíeu connectat comptes, torneu-los a connectar.",
       "install_needs_version": "Aquest connector necessita Bulwark {required} o posterior. Aquest és Bulwark {current}: demaneu a l'administrador que l'actualitzi o instal·leu una versió anterior del connector.",
       "install_storage": "Aquest navegador no ha pogut desar el connector ({details}). Allibereu espai o permeteu que aquest lloc desi dades i torneu-ho a provar.",
       "toast_updated": "{name} s'ha actualitzat a {version}",
@@ -7623,7 +7784,7 @@
     "account_error": "No s'ha pogut cercar a {account}",
     "recent_searches": "Cerques recents",
     "recurring": "Periòdic",
-    "no_subject": "(no subject)",
+    "no_subject": "(sense assumpte)",
     "flat_by_date": "Pla per data",
     "grouped": "Agrupat",
     "load_more": "Carrega'n més",
@@ -8269,6 +8430,22 @@
       "saved": "S'ha desat el vostre nom.",
       "error": "No s'ha pogut desar el vostre nom. Torneu-ho a provar."
     },
+    "your_picture": {
+      "label": "La vostra imatge",
+      "description": "Es desa a la vostra targeta de contacte.",
+      "change": "Canvia",
+      "remove": "Elimina",
+      "saved": "S’ha desat la vostra imatge.",
+      "removed": "S’ha eliminat la vostra imatge.",
+      "save_error": "No s’ha pogut desar la vostra imatge. Torneu-ho a provar.",
+      "remove_error": "No s’ha pogut eliminar la vostra imatge. Torneu-ho a provar.",
+      "not_writable": "No hi ha cap llibreta d’adreces personal on es pugui escriure.",
+      "offline": "No disponible fora de línia.",
+      "load_failed": "No s’han pogut carregar els contactes.",
+      "loading": "S’estan carregant els contactes…",
+      "change_aria": "Canvia la imatge",
+      "remove_aria": "Elimina la imatge"
+    },
     "addresses": {
       "description": "Les adreces des de les quals podeu enviar, cadascuna amb el seu nom i la seva signatura.",
       "title": "Adreces i signatures",
@@ -8303,12 +8480,15 @@
       "use_label": "Signatura",
       "own": "La seva pròpia signatura",
       "same_as": "La mateixa que {address}",
-      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà."
+      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà.",
+      "embed_images_label": "Incrusta les imatges als missatges enviats",
+      "embed_images_hint": "Les imatges https de la signatura es baixen i s'adjunten a cada missatge enviat des del correu web, de manera que es veuen fins i tot quan el destinatari bloqueja el contingut extern."
     },
     "search": {
       "addresses": "identitat identitats àlies remitent adreça del remitent adreça de identity alias sender",
       "signatures": "signatura signatura de correu peu identitat remitent adreça de signature",
-      "your_name": "nom visible nom complet nom del remitent display name"
+      "your_name": "nom visible nom complet nom del remitent display name",
+      "your_picture": "avatar foto imatge retrat perfil"
     }
   },
   "desktop_sign_in": {
@@ -9889,6 +10069,7 @@
       "attention_session_secret": "SESSION_SECRET no està definit o fa servir un valor per defecte. Les sessions no són segures.",
       "attention_admin_password": "ADMIN_PASSWORD encara està definit a les variables d'entorn. Suprimiu-lo, el hash ja està desat de manera segura.",
       "attention_node": "Aquest servidor fa servir Node.js {version}, que té un forat de seguretat greu: una petició de fora el pot fer caure o executar-hi codi. Actualitzeu Node.js a la versió 26.15.1 o posterior, o feu servir Node.js 24, i reinicieu Bulwark.",
+      "attention_mixed_build": "Aquest servidor encara executa {running}, tot i que la seva carpeta té fitxers de {installed}: la carpeta oculta .next no s'ha substituït. Descomprimiu {installed} en una carpeta buida i reinicieu Bulwark.",
       "licence_attention": "Llicència: {parts}. No es desactiva res.",
       "licence_expired": "caducada",
       "licence_ends_in": "{count, plural, one {acaba d'aquí a # dia} other {acaba d'aquí a # dies}}",
@@ -10004,6 +10185,8 @@
       "availability_description": "Si els usuaris reben aquest {kind, select, theme {tema} other {connector}} i si el poden desactivar.",
       "for_users": "Per als usuaris",
       "plugin_off": "El connector està desactivat per a tothom. Primer activeu-lo a la part superior d'aquesta pàgina.",
+      "held_back": "Retingut",
+      "held_back_description": "Ningú no el té: aquest connector es connecta a serveis externs i «Sense trànsit de tercers» està activat (Usuaris > Seguretat).",
       "theme_always_on": "Sempre activat per a tothom",
       "theme_always_on_description": "Els usuaris no el poden desactivar. Activar-ho també habilita el tema.",
       "source": "Origen",
@@ -10342,6 +10525,9 @@
       "website_url": "URL del lloc web de l'empresa",
       "username_placeholder": "Text d'exemple del correu a l'inici de sessió",
       "forgot_password_url": "URL de «Heu oblidat la contrasenya?»",
+      "welcome_title": "Títol de benvinguda",
+      "welcome_text": "Text de benvinguda",
+      "welcome_text_description": "Es mostra amb el títol a la targeta d’inici de sessió, o al seu costat amb la disposició dividida en una pantalla ampla. Una línia en blanc comença un paràgraf nou. La **negreta**, la *cursiva* i els [enllaços](https://example.com) funcionen.",
       "accessibility_statement_url": "URL de la declaració d'accessibilitat",
       "accessibility_feedback_url": "Informa d'una barrera (URL o correu electrònic)",
       "feedback_placeholder": "{url} o {email}",
@@ -11297,7 +11483,7 @@
         "builtin_connector_in_mode": "El punt d'accés de capacitats que consulta el servei Connector respon 404.",
         "builtin_favicons_used_by": "Icones dels remitents al costat dels missatges, obtingudes per {path}.",
         "builtin_sender_icons_off": "Els usuaris poden desactivar les icones dels remitents a Configuració > Llista de missatges.",
-        "builtin_favicons_in_mode": "Els avatars mostren inicials; {path} respon 403 abans de qualsevol sol·licitud.",
+        "builtin_favicons_in_mode": "Desactivat, tret que {variable} apunti a un altre amfitrió.",
         "builtin_bimi_host": "'<'domini del remitent'>' (BIMI)",
         "builtin_bimi_used_by": "Logotips de marca (BIMI) per als missatges que superen DMARC, consultats per {path}: registres TXT al domini del remitent i, després, el logotip, el certificat de marca i la CRL que indiquen.",
         "builtin_bimi_in_mode": "Els avatars no mostren logotips de marca; {path} respon 403 abans de qualsevol consulta.",
@@ -11325,6 +11511,7 @@
         "kind_sidebar_app": "Aplicació de la barra lateral",
         "kind_wopi": "Editor de documents (WOPI)",
         "kind_libretranslate": "Traducció (LibreTranslate)",
+        "kind_sender_icons": "Icones dels remitents",
         "kind_error_reporting": "Informes d'errors",
         "kind_tracing": "Traçabilitat (OTLP)",
         "kind_branding": "Imatge de marca",
@@ -11913,6 +12100,10 @@
     "security": "Xifratge",
     "security_none": "Cap",
     "path": "Camí",
+    "invitations": "Qui envia les invitacions",
+    "invitations_auto": "Automàtic",
+    "invitations_proxy": "Aquest proxy",
+    "invitations_server": "El servidor de calendaris",
     "summary": "{host}, port {port}, {security}",
     "off": "Desactivat",
     "change": "Canvia",

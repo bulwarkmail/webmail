@@ -1,3 +1,4 @@
+import { trashChildren, trashIds } from '@/lib/folder-trash';
 import { KEYWORD_FLAGGED, KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { customViewName, isCustomView } from "@/lib/jmap/types";
 import type { Email, Mailbox, UnifiedMailboxRole, CrossView } from '@/lib/jmap/types';
@@ -146,10 +147,12 @@ export function unifiedEmptyTargets(
 export function unifiedEmptySummary(
   accounts: UnifiedAccountClient[],
   role: UnifiedMailboxRole,
-): { count: number; shared: string[]; kept: string[] } {
+): { count: number; folders?: number; shared: string[]; kept: string[] } {
   const { targets, kept } = unifiedEmptyTargets(accounts, role);
+  const children = targets.flatMap(({ account, mailbox }) => trashChildren(mailbox, account.mailboxes));
   return {
-    count: targets.reduce((sum, { mailbox }) => sum + (mailbox.totalEmails ?? 0), 0),
+    ...(children.length && { folders: children.length }),
+    count: [...children, ...targets.map(t => t.mailbox)].reduce((sum, m) => sum + (m.totalEmails ?? 0), 0),
     shared: targets.filter(({ account }) => account.isShared).map(({ account }) => account.accountLabel),
     kept: kept.map((account) => account.accountLabel),
   };
@@ -194,6 +197,7 @@ export function trashAndJunkIds(account: UnifiedAccountClient): string[] {
   return (['trash', 'junk'] as const)
     .map((role) => findMailboxByRole(account.mailboxes, role))
     .filter((mailbox): mailbox is Mailbox => Boolean(mailbox))
+    .flatMap(m => [m, ...trashChildren(m, account.mailboxes)])
     .map((mailbox) => jmapMailboxIdOf(account, mailbox));
 }
 
@@ -452,11 +456,13 @@ export function fetchUnifiedMailboxCounts(
  * custom/no-role folders).
  */
 export function getCrossIncludedMailboxes(account: UnifiedAccountClient): Mailbox[] {
+  const trash = trashIds(account.mailboxes);
+  const available = account.mailboxes.filter(m => m.role === 'trash' || !trash.has(m.id));
   if (account.crossIncludedMailboxIds) {
     const selected = new Set(account.crossIncludedMailboxIds);
-    return account.mailboxes.filter((m) => selected.has(m.id));
+    return available.filter((m) => selected.has(m.id));
   }
-  return account.mailboxes.filter((m) => !CROSS_EXCLUDED_ROLES.has(m.role ?? ''));
+  return available.filter((m) => !CROSS_EXCLUDED_ROLES.has(m.role ?? ''));
 }
 
 /**
@@ -506,7 +512,8 @@ async function fanOutCrossQuery(
       const folder = account.customFolders?.find(f => f.name === customViewName(view));
       if (!folder) return null;
       const selected = new Set(folder.mailboxIds);
-      included = account.mailboxes.filter(m => !m.isShared && selected.has(m.id));
+      const trash = trashIds(account.mailboxes);
+      included = account.mailboxes.filter(m => !m.isShared && selected.has(m.id) && (m.role === 'trash' || !trash.has(m.id)));
     } else {
       included = getCrossIncludedMailboxes(account);
     }

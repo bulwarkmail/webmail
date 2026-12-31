@@ -7,7 +7,8 @@ import type { IJMAPClient } from '../../jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { findParticipantByEmails, getInvitationTrustAssessment } from '../../calendar-invitation';
+import { findCalendarAttachment, findParticipantByEmails, getInvitationTrustAssessment } from '../../calendar-invitation';
+import { applyInvitationUpdate, checkInvitationUpdate, copyOf, inInvitationAccount } from '../../invitation-update';
 import { answerInvitation, attendeeOf, joinAddress, readOwnInvitation, type RsvpStatus } from '../../calendar-rsvp';
 import { takesEvents } from '../../calendar-targets';
 import { readId, sessionClient } from '../host-api-input';
@@ -27,17 +28,19 @@ function identityEmails(): string[] {
   return [...new Set(emails)];
 }
 
-function ownCalendars(): Calendar[] {
+function ownCalendars(login: string | null): Calendar[] {
   const { calendars } = useCalendarStore.getState();
-  return calendars.filter((c) => !c.isShared && takesEvents(c, calendars));
+  return calendars.filter((c) => inInvitationAccount(c, login) && takesEvents(c, calendars));
 }
 
 /** The copy of the invitation in the user's own calendar, with its participants loaded. */
-async function ownCopy(client: IJMAPClient, uid: string | undefined): Promise<CalendarEvent | null> {
+async function ownCopy(client: IJMAPClient, invitation: Partial<CalendarEvent>, login: string | null): Promise<CalendarEvent | null> {
+  const { uid } = invitation;
   if (!uid) return null;
-  const known = useCalendarStore.getState().events.find((e) => e.uid === uid && !e.isShared);
+  const mine = (e: CalendarEvent) => inInvitationAccount(e, login) && e.uid === uid;
+  const known = copyOf(useCalendarStore.getState().events.filter(mine), invitation);
   if (known) return known;
-  const found = (await client.queryCalendarEvents({ uid })).find((e) => !e.recurrenceId) ?? null;
+  const found = copyOf((await client.queryCalendarEvents({ uid })).filter(mine), invitation);
   if (found) {
     useCalendarStore.setState((s) => (s.events.some((e) => e.id === found.id) ? s : { events: [...s.events, found] }));
   }
@@ -59,6 +62,7 @@ export async function doCalendarRespond(emailIdArg: unknown, statusArg: unknown)
   if (!STATUSES.includes(statusArg as RsvpStatus)) throw new Error(`${method}: status must be one of ${STATUSES.join(', ')}`);
   const status = statusArg as RsvpStatus;
   const client = sessionClient(method);
+  const login = useAuthStore.getState().activeAccountId;
   if (!useSettingsStore.getState().calendarInvitationParsingEnabled) {
     throw new Error(`${method}: reading invitations is switched off in Settings > Calendar`);
   }
@@ -83,17 +87,31 @@ export async function doCalendarRespond(emailIdArg: unknown, statusArg: unknown)
   const trust = getInvitationTrustAssessment(parsedEvent, email, itip, emails);
   if (trust?.level === 'warning') throw new Error(`${method}: the invitation may not come from who it names; answer it in the reader`);
 
-  const existing = await ownCopy(client, parsedEvent.uid);
+  let existing = await ownCopy(client, parsedEvent, login);
+  const blobId = findCalendarAttachment(email)?.blobId;
+  if (existing && blobId && parsedEvent.uid) {
+    const update = await checkInvitationUpdate(client, blobId);
+    if (update === 'gone') throw new Error(`${method}: no message with id "${emailId}"`);
+    if (update === 'failed') throw new Error(`${method}: the server did not say whether the invitation is newer than the event in the calendar; try again`);
+    // As in the reader, where the user is asked when nothing confirms the sender.
+    const takesOver = update === 'newer' || update === 'otherDays';
+    if (takesOver && (trust.level !== 'trusted' || (update === 'otherDays' && parsedEvent.recurrenceId))) {
+      throw new Error(`${method}: the invitation is about another version of an event in the calendar; answer it in the reader`);
+    }
+    if (takesOver) existing = await applyInvitationUpdate(client, blobId, parsedEvent, login, update === 'otherDays');
+  }
   const { participant: myParticipant, isOrganizer } = attendeeOf(
     (existing ? findParticipantByEmails(existing, emails) : null) ?? findParticipantByEmails(parsedEvent, emails),
+    parsedEvent,
   );
   if (isOrganizer) throw new Error(`${method}: the user organises this event`);
-  const calendars = ownCalendars();
+  const calendars = ownCalendars(login);
   const calendarId = (calendars.find((c) => c.isDefault) ?? calendars[0])?.id;
 
   const store = useCalendarStore.getState();
   const outcome = await answerInvitation({
     client,
+    login,
     store: { rsvpEvent: store.rsvpEvent, updateEvent: store.updateEvent, importEvents: store.importEvents, events: () => useCalendarStore.getState().events },
     parsedEvent,
     existingEvent: existing,
@@ -105,7 +123,7 @@ export async function doCalendarRespond(emailIdArg: unknown, statusArg: unknown)
       const { primaryIdentity, identities } = useAuthStore.getState();
       return joinAddress(email, [primaryIdentity, ...identities].filter((i) => i != null));
     })(),
-    findImported: (uid) => ownCopy(client, uid),
+    findImported: () => ownCopy(client, parsedEvent, login),
     resolveExisting: async () => {
       if (!existing) return null;
       if (existing.participants && Object.keys(existing.participants).length > 0) return existing;

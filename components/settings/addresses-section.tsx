@@ -14,13 +14,17 @@ import { OrgLockedNote } from './org-locked-note';
 import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { useDiscardChanges, type ButtonRow } from './use-discard-changes';
 import { SignatureRefusedError } from '@/lib/jmap/signature-error';
+import { setSignatureImageEmbedding, signatureImageEmbedding } from '@/lib/signature-inline-images';
+import { useConfig } from '@/hooks/use-config';
+import { IS_LITE } from '@/lib/lite';
+import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { getPlainTextSignature } from '@/lib/signature-utils';
-import { isValidEmail, validateEmailList } from '@/lib/validation';
-import { toUnicodeEmail } from '@/lib/idn';
+import { isValidRecipient, validateEmailList } from '@/lib/validation';
+import { toAsciiEmail, toUnicodeEmail } from '@/lib/idn';
 import { sortIdentities } from '@/lib/identity-order';
 import { isReplyOnlyIdentity, setIdentityReplyOnly } from '@/lib/reply-only-identities';
 import { copySignatureToUsers, setSignatureSource, signatureFieldsOf, signatureSourceOf } from '@/lib/shared-signatures';
@@ -50,12 +54,12 @@ function addressLabel(identity: Pick<Identity, 'name' | 'email'>): string {
 }
 
 function addressList(addresses: EmailAddress[] | null | undefined): string {
-  return addresses?.map((a) => a.email).join(', ') ?? '';
+  return addresses?.map((a) => toUnicodeEmail(a.email)).join(', ') ?? '';
 }
 
 function parseAddressList(input: string): EmailAddress[] | null {
   const emails = input.split(',').map((e) => e.trim()).filter(Boolean);
-  return emails.length ? emails.map((email) => ({ email })) : null;
+  return emails.length ? emails.map((email) => ({ email: toAsciiEmail(email) })) : null;
 }
 
 /** Reloads the addresses from the server, the default one first, and tells the rest of the app. */
@@ -578,15 +582,16 @@ function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValidEmail(email.trim())) { setError(tContact('email_invalid')); return; }
+    const address = toAsciiEmail(email.trim());
+    if (!isValidRecipient(address)) { setError(tContact('email_invalid')); return; }
     if (!client) return;
     setBusy(true);
     try {
-      if (!(await createIdentityWithHooks(client, { name: name.trim(), email: email.trim() }))) return;
+      if (!(await createIdentityWithHooks(client, { name: name.trim(), email: address }))) return;
       await reloadIdentities();
       toast.success(t('added'));
       onDirtyChange(false);
-      onDone(email.trim());
+      onDone(address);
     } catch (err) {
       setError(t('add_failed', { reason: err instanceof Error ? err.message : '' }));
     } finally {
@@ -600,7 +605,9 @@ function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
         <label htmlFor={emailId} className="block text-sm font-medium text-foreground mb-1">{tForm('email_label')}</label>
         <Input
           id={emailId}
-          type="email"
+          type="text"
+          inputMode="email"
+          autoCapitalize="none"
           autoFocus
           maxLength={254}
           value={email}
@@ -688,6 +695,10 @@ function OwnSignatureEditor({ identity, onStatus, labelAction, note }: {
   labelAction?: ReactNode;
   note?: ReactNode;
 }) {
+  const t = useTranslations('uxs2_ident.signatures');
+  const embedHintId = useId();
+  const noThirdParty = useNoThirdPartyTraffic();
+  const { rememberMeEnabled } = useConfig();
   const client = useAuthStore((s) => s.client);
   const plainTextMode = useSettingsStore((s) => s.plainTextMode);
 
@@ -758,6 +769,9 @@ function OwnSignatureEditor({ identity, onStatus, labelAction, note }: {
     timer.current = setTimeout(() => { void flushRef.current(); }, SIGNATURE_SAVE_DELAY_MS);
   };
 
+  // The marker lives in the signature itself, so toggling rewrites the HTML.
+  const imageEmbedding = useMemo(() => signatureImageEmbedding(draft.html), [draft.html]);
+
   return (
     <div
       data-testid="address-signature"
@@ -774,6 +788,23 @@ function OwnSignatureEditor({ identity, onStatus, labelAction, note }: {
         labelAction={labelAction}
         note={note}
       />
+      {!IS_LITE && rememberMeEnabled && !noThirdParty && !plainTextMode && imageEmbedding.images > 0 && (
+        <div className="mt-2">
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={imageEmbedding.embedded}
+              ref={(box) => { if (box) box.indeterminate = imageEmbedding.mixed; }}
+              onChange={(e) => onChange({ htmlSignature: setSignatureImageEmbedding(draft.html, e.target.checked) })}
+              aria-describedby={embedHintId}
+              className="rounded border-border text-primary focus:ring-ring"
+              data-testid="signature-embed-images"
+            />
+            {t('embed_images_label')}
+          </label>
+          <p id={embedHintId} className="text-xs text-muted-foreground mt-1">{t('embed_images_hint')}</p>
+        </div>
+      )}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type BatchActionTarget } from '@/stores/email/types';
-import { emailKeyFor } from '@/lib/thread-utils';
+import { actionKeyFor } from '@/lib/mail-origin';
 import { useFilterStore } from '@/stores/filter-store';
 import { useManagedAccountStore } from '@/stores/managed-account-store';
 import { emailHooks } from '@/lib/plugin-hooks';
@@ -21,6 +21,7 @@ import {
   readAccountFilters,
   restoreAccountFilters,
   updateAccountFilters,
+  UnsureFiltersError,
   FiltersSaveVetoedError,
   type FiltersChange,
 } from './account-filters';
@@ -90,7 +91,7 @@ export function ensureFiltersStatus(target: QuickRuleTarget): void {
   if (cached && (cached.status === 'loading' || Date.now() - cached.at < STATUS_TTL_MS)) return;
   quick.setStatus(target.key, 'loading');
   readAccountFilters(target.client, target.sieveAccountId)
-    .then(f => useQuickRuleStore.getState().setStatus(target.key, f.parsed.isOpaque ? 'opaque' : 'ready'))
+    .then(f => useQuickRuleStore.getState().setStatus(target.key, f.unsure ? 'unsure' : f.parsed.isOpaque ? 'opaque' : 'ready'))
     .catch(() => useQuickRuleStore.getState().setStatus(target.key, 'error'));
 }
 
@@ -100,6 +101,10 @@ function reportWriteError(error: unknown, target: QuickRuleTarget, text: QuickRu
   if (error instanceof OpaqueFiltersError) {
     useQuickRuleStore.getState().setStatus(target.key, 'opaque');
     toast.error(text.menu('rules.opaque_hint'));
+    return;
+  }
+  if (error instanceof UnsureFiltersError) {
+    toast.error(text.filters('scripts_off'), text.filters('scripts_off_where'));
     return;
   }
   toast.error(text.notifications('filters_save_failed'), error instanceof Error ? error.message : undefined);
@@ -173,7 +178,7 @@ export async function executePlan(target: QuickRuleTarget, plan: RetroPlan): Pro
           if (!ids.has(row.id)) continue;
           const where = resolveEmailBlobContext(mainMailView(), row, viewClient);
           if (where.client !== target.client || (where.accountId ?? target.client.getAccountId()) !== target.accountId) continue;
-          store().setEmailKeywordsLocal(row.id, { ...row.keywords, [step.keyword]: true }, emailKeyFor(row));
+          store().setEmailKeywordsLocal(row.id, { ...row.keywords, [step.keyword]: true }, actionKeyFor(row));
         }
         void emailHooks.onEmailKeywordChange.emit(change);
         break;
@@ -272,8 +277,8 @@ export async function openRuleWithSenders(
     toast.error(text.menu('rules.load_failed'), error instanceof Error ? error.message : undefined);
     return;
   }
-  if (filters.parsed.isOpaque) {
-    reportWriteError(new OpaqueFiltersError(), target, text);
+  if (filters.unsure || filters.parsed.isOpaque) {
+    reportWriteError(filters.unsure ? new UnsureFiltersError() : new OpaqueFiltersError(), target, text);
     return;
   }
   const current = filters.parsed.rules.find(rule => rule.id === ruleId);
@@ -317,8 +322,8 @@ export async function openRuleEditor(
   let rule = fallback;
   try {
     const filters = await readAccountFilters(target.client, target.sieveAccountId);
-    if (filters.parsed.isOpaque) {
-      reportWriteError(new OpaqueFiltersError(), target, text);
+    if (filters.unsure || filters.parsed.isOpaque) {
+      reportWriteError(filters.unsure ? new UnsureFiltersError() : new OpaqueFiltersError(), target, text);
       return;
     }
     rule = filters.parsed.rules.find(r => r.id === ruleId) ?? fallback;

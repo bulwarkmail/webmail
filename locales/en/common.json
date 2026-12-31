@@ -167,8 +167,19 @@
       "server_too_old": "Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.",
       "too_many_attempts": "Too many sign-in attempts. Try again later.",
       "too_many_attempts_minutes": "Too many sign-in attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-      "too_many_attempts_until": "Too many sign-in attempts. Try again after {time}."
+      "too_many_attempts_until": "Too many sign-in attempts. Try again after {time}.",
+      "other_account": "The sign-in was accepted, but the mail server does not confirm that this is the same account.",
+      "name_in_use": "This address belonged to another account that is still in this browser. Remove that account here first, then sign in again.",
+      "not_waiting": "This account was signed in or removed in another tab. Open the sign-in page again.",
+      "account_limit": "The account list is full. Remove an account here first, then sign in again.",
+      "store_not_cleared": "Data kept on this device for this name could not be set aside. Close Bulwark's other tabs and try again.",
+      "browser_storage_full": "The browser's storage for Bulwark is full, so data kept here for this name could not be set aside. Sign out of an account you no longer need here and try again, or delete this site's data in the browser settings. That also deletes unsent messages kept here."
     },
+    "remove_unsent": "Deleted together with this account: {items}.",
+    "remove_unsent_unknown": "This account may have unsent messages or unsaved changes here. They will be deleted.",
+    "sign_in_as_new": "Sign in as a new account",
+    "sign_out_unfinished": "Signing out didn't finish, so this browser may still be signed in. Deleting this site's data in the browser ends that too.",
+    "sign_out_again": "Sign out again",
     "show_password": "Show password",
     "hide_password": "Hide password",
     "totp_toggle": "I have a code from my authenticator app",
@@ -924,7 +935,7 @@
       "refresh_info_organizer": "An attendee requested the latest event details.",
       "declined_counter_info": "The organizer declined a counter proposal.",
       "authentication_failed_info": "Mail authentication checks for this invitation failed. Treat calendar actions with caution.",
-      "authentication_missing_info": "This invitation does not include verified mail authentication. Confirm the details with the organizer if anything looks unusual.",
+      "authentication_missing_info": "It isn't certain who sent this message. Ask the sender if anything looks unusual.",
       "sender_mismatch_info": "This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}.",
       "sender_mismatch_unverified_info": "This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}, and the message could not be verified.",
       "attendee_mismatch_info": "This response was sent from {sender}, while the attendee answering in the calendar data is {attendee}.",
@@ -949,7 +960,6 @@
       "change_location": "Location",
       "change_description": "Description",
       "change_empty": "None",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Apply proposed changes",
       "proposal_applied": "Proposed changes applied.",
       "review_proposal": "Review proposal",
@@ -1115,6 +1125,29 @@
     "partly_signed": "Part of this message isn't covered by its signature.",
     "partly_signed_show_all": "Show all"
   },
+  "invitation_update": {
+    "checking": "Checking your calendar…",
+    "update_event": "Update event",
+    "newer_info": "This message has a newer version of this event. Your calendar still has the old one.",
+    "newer_changes": "What changes",
+    "newer_confirm_title": "Update without a confirmed sender?",
+    "newer_confirm": "It isn't certain who sent this message. Your calendar would take over its time, place and text.",
+    "day_gone": "This day is no longer in your calendar.",
+    "other_days_info": "Your calendar has only other days of this series.",
+    "other_day_info": "Your calendar has only other days of this series. Delete them there to add what this message brings.",
+    "answer_open": "Your calendar doesn't have this answer yet.",
+    "answer_current": "Your calendar has this answer.",
+    "answer_older": "Your calendar has a newer answer from {name}.",
+    "answer_old_time": "This answer is for an earlier time of the event.",
+    "answer_delegated": "{name} sends someone else. Your calendar stays as it is.",
+    "answer_not_invited": "{name} isn't on the guest list.",
+    "answer_not_from_guest": "This answer was sent from another address than the guest's.",
+    "answer_not_found": "This event isn't in your calendar.",
+    "answer_failed": "It couldn't be checked whether your calendar has this answer.",
+    "check_again": "Check again",
+    "answer_confirm": "It isn't certain who sent this message. Your calendar would take over this answer.",
+    "mail_gone": "This message is no longer on the server."
+  },
   "reader_actions": {
     "restore": "Restore",
     "delete_forever": "Delete forever"
@@ -1242,6 +1275,7 @@
     "received_claim": "Sender''s label: {name}"
   },
   "email_composer": {
+    "signed_text_only": "This reply quotes only the signed text.",
     "minimize": "Minimize",
     "maximize": "Full screen",
     "restore": "Restore",
@@ -1278,6 +1312,7 @@
     "add_link": "Add link",
     "draft_saved": "Draft saved",
     "save_failed": "Failed to save",
+    "plugin_save_failed": "A plugin couldn't prepare the draft, so it wasn't saved.",
     "discard_signed_out": "The draft was not deleted: the account it was saved in is no longer signed in. It stays in that account's Drafts.",
     "to_placeholder": "Recipient email addresses",
     "cc_placeholder": "Cc recipients",
@@ -1345,6 +1380,8 @@
     },
     "upload_cancel": "Cancel upload",
     "upload_failed": "Failed to upload {filename}",
+    "signature_images_offline_signed": "Signature images stay as links in messages signed or encrypted offline.",
+    "signature_images_not_embedded": "{count, plural, one {A signature image could not be embedded and was sent as a link} other {# signature images could not be embedded and were sent as links}}",
     "attachment_too_large": "\"{name}\" is larger than the server allows ({max} per file)",
     "attachments_total_too_large": "The attachments would exceed the server's limit of {max} per message",
     "drop_files": "Drop files to attach",
@@ -1530,7 +1567,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Too many uploads. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-    "retry_later": "Too many uploads. Try again later."
+    "retry_later": "Too many uploads. Try again later.",
+    "server_busy": "The mail server is busy. Try again in a moment."
   },
   "attachment_rename": {
     "rename": "Rename",
@@ -1595,6 +1633,7 @@
     "pull_to_refresh": "Pull to refresh",
     "release_to_refresh": "Release to refresh",
     "refreshing": "Refreshing…",
+    "import_again": "Repeat the import to add what is missing.",
     "move_item_up": "Move {name} up",
     "move_item_down": "Move {name} down"
   },
@@ -1843,6 +1882,12 @@
       "admin_enforced": "Admin enforced",
       "show_all": "Show all {count} themes",
       "show_fewer": "Show fewer",
+      "more": "More themes",
+      "more_browse": "Browse themes",
+      "more_open": "Open the marketplace",
+      "more_ask": "Ask your administrator to add more",
+      "moved": "{name} is in the extension directory now. It comes back once your administrator adds it.",
+      "moved_admin": "{name} is in the extension directory now. It comes back once you install it.",
       "changes": "Also changes {parts}. Your own settings return when you pick another theme.",
       "part": {
         "tabs": "tabs",
@@ -1853,7 +1898,36 @@
         "writing": "writing",
         "keys": "the keyboard shortcuts"
       },
-      "changes_much": "Also rearranges the window, the message list and the keyboard shortcuts. Your own settings return when you pick another theme."
+      "changes_much": "Also rearranges the window, the message list and the keyboard shortcuts. Your own settings return when you pick another theme.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2601,8 +2675,14 @@
         "new_window": "Open in a new window"
       },
       "return_to_list_after_action": {
-        "label": "Return to list after delete, archive, move or mark unread",
-        "description": "After deleting, archiving, moving, reporting as spam or marking the open message unread, go back to the message list instead of opening the next message."
+        "label": "Return to list after delete, archive, move or mark unread"
+      },
+      "after_action": {
+        "label": "After deleting, archiving, moving or marking unread",
+        "automatic": "Automatic",
+        "automatic_description": "Next message when the list stays visible, back to the list otherwise.",
+        "list": "Go back to the list",
+        "next": "Open the next message"
       },
       "swipe_right_action": {
         "label": "Swipe right action (mobile)",
@@ -2705,6 +2785,7 @@
         "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
         "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
         "deleted": "Saved list deleted.",
+        "save_again": "If you saved one before, save it again.",
         "prompt_title": "Restore your other accounts?",
         "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
         "prompt_not_now": "Not now",
@@ -3078,7 +3159,6 @@
       "error_create": "Couldn't create the folder",
       "error_rename": "Couldn't rename the folder",
       "error_delete": "Couldn't delete the folder",
-      "error_delete_has_children": "Couldn't delete the folder: it still contains subfolders. Delete or move them first.",
       "error_delete_has_email": "Couldn't delete the folder: it still contains emails. Move or delete them first.",
       "error_role": "Couldn't change the folder role",
       "hide_unsubscribed": {
@@ -3275,6 +3355,7 @@
       "title": "Email filters",
       "description": "Create rules to automatically sort, label, and manage incoming emails",
       "add_rule": "New rule",
+      "account_hint": "Rules only run on mail that arrives in the selected account.",
       "no_rules": "No filter rules",
       "vacation_active": "Out of office is on",
       "vacation_active_description": "Auto-reply is enabled for incoming messages",
@@ -3390,6 +3471,7 @@
         "validate": "Validate",
         "cancel": "Cancel",
         "save": "Save",
+        "reply_off": "Your automatic reply will stop while this script is active.",
         "overwrite_title": "Replace your visual rules?",
         "overwrite_message": "This script no longer holds the rules you made in the visual builder. Saving it replaces them, and this can't be undone.",
         "show_current": "Show the current script",
@@ -3400,6 +3482,11 @@
       "script_rule": "Written as a script",
       "made_elsewhere": "Made in another app",
       "show_script": "Show script",
+      "scripts_off": "No filter script is active",
+      "scripts_off_where": "Choose one in Settings > Filters.",
+      "scripts_off_pick": "Choose a filter script",
+      "switch_on": "Switch on",
+      "reset_reply_off": "This also turns off your automatic reply.",
       "script_mode_title": "Your filters are a script",
       "managed_by_tooltip": "Managed by {source}. Edit it in that app, or use the raw Sieve editor.",
       "server_rules": "Server rules",
@@ -4414,7 +4501,6 @@
     "toast_error_empty_all_partial": "Trash emptied, but some accounts failed",
     "toast_error_empty_all": "Failed to empty trash",
     "delete_confirm_title": "Delete folder",
-    "delete_confirm_message": "Permanently delete the folder \"{name}\"? This action cannot be undone.",
     "prompt_new_folder": "Enter a name for the new folder.",
     "placeholder_folder_name": "Folder name",
     "create": "Create",
@@ -4430,9 +4516,20 @@
     "toast_error_create": "Failed to create folder",
     "toast_error_rename": "Failed to rename folder",
     "toast_error_delete": "Failed to delete folder",
-    "toast_error_delete_has_children": "Folder has subfolders. Remove them first.",
-    "delete_with_contents_message": "The folder \"{name}\" still contains {count, plural, one {1 message} other {# messages}}. Delete the folder and all of its messages? This cannot be undone.",
-    "delete_with_contents_confirm": "Delete folder and messages",
+    "trash_tree": "Move “{name}” ({contents}) to Trash?",
+    "delete_tree_forever": "Delete “{name}” ({contents}) forever?",
+    "trash_tree_rules": "Move “{name}” ({contents}) to Trash and turn off {ruleCount, plural, =1 {the filter} other {the filters}} {rules}?",
+    "disable_rules": "This turns off {ruleCount, plural, =1 {the filter} other {the filters}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {The filter} other {The filters}} {rules} will stay active.",
+    "filters_unavailable": "Some filters can’t be checked here.",
+    "empty_tree": "Delete {folders} and {messages} from Trash forever?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# folder} other {# folders}}",
+    "tree_changed": "The folder contents changed. Check them and try again.",
+    "move_unknown": "Couldn’t confirm the move. Check Trash.",
+    "delete_incomplete": "Some folders may already have been deleted. Check what’s left.",
+    "filters_off": "Some filters may still be off. Check Filters.",
+    "folder_restored": "Folder restored. Check Filters for rules that are still off.",
     "hide_folder": "Hide from sidebar",
     "change_shared_account_icon": "Change icon or image…",
     "mark_all_confirm": "Mark every unread message in your personal account as read? You can't undo this.",
@@ -4545,8 +4642,7 @@
     "collapse_named": "Collapse conversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}",
-    "return_to_list_follows_layout": "Until you change it, this follows the layout: off when the list and the message are side by side, on otherwise."
+    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Show the account switcher above the folders. Turn this off to switch accounts with your avatar on the navigation rail."
@@ -5023,6 +5119,8 @@
       "save_failed": "Couldn't save the group",
       "created": "Group created",
       "updated": "Group updated",
+      "deleted": "Group deleted",
+      "exported": "Group exported",
       "members_label": "Members",
       "search_members": "Search contacts to add...",
       "no_members": "No members in this group",
@@ -5047,6 +5145,9 @@
       "import_button": "Import",
       "importing": "Importing...",
       "success": "{count, plural, one {1 contact imported} other {# contacts imported}}",
+      "not_imported": "{count, plural, one {1 contact couldn't be imported} other {# contacts couldn't be imported}}",
+      "not_loaded": "Your contacts couldn't be loaded, so it isn't clear which ones are already there. Try again.",
+      "not_all_read": "Not every address book could be read, so some duplicates may not be marked here.",
       "failed": "Import failed",
       "close": "Close",
       "file_too_large": "File is too large (max 5 MB)"
@@ -5396,11 +5497,11 @@
     "delete_dialog": {
       "event_title": "Delete event?",
       "event_message": "\"{title}\" will be deleted. This can't be undone.",
-      "event_message_attendees": "\"{title}\" will be deleted, and its participants will get a cancellation.",
+      "event_message_attendees": "\"{title}\" will be deleted, and everyone invited from here gets a cancellation.",
       "task_message": "\"{title}\" will be deleted. This can't be undone.",
       "subscription_title": "Unsubscribe from calendar?",
       "confirm": "Delete",
-      "others_cancellation": "{count, plural, one {The other participant gets a cancellation.} other {The {count} other participants get a cancellation.}}"
+      "others_cancellation": "Everyone invited from here gets a cancellation."
     },
     "attachments": {
       "title": "Attachments",
@@ -5538,6 +5639,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "The mail server for sending can't be reached.",
+      "refused": "The mail server refused {names}.",
+      "unknownSender": "The calendar server didn't say whether it sends invitations itself, so none were sent.",
+      "uncertain": "It isn't certain that the message reached {names}.",
+      "not_yet": "The others don't know of this change yet. They are told as soon as it can be sent.",
+      "not_yet_organizer": "The organizer doesn't know of this change yet. They are told as soon as it can be sent.",
+      "uncertain_wait": "Wait 15 minutes before you send it again.",
+      "notInvited": "{names} got no invitation from here, so no cancellation either.",
+      "noAddress": "There is no valid email address for {names}.",
+      "over": "The meeting is over, so nobody was written to.",
+      "tooMany": "The hourly limit on invitees is {limit}. Try again later.",
+      "tooManyGuests": "This meeting has more guests than the hourly limit of {limit}.",
+      "notYours": "Not among your sender addresses: {names}.",
+      "organizerChanged": "The organizer of an event can't be changed.",
+      "told": "{names} already got the message.",
+      "messageRefused": "The mail server refused the message to {names}.",
+      "notTried": "The mail server took too long, so nothing was sent to {names}.",
+      "notSaved": "The message went out, but the event wasn't saved.",
+      "notSetUp": "No mail server for sending is set up.",
+      "missed": "Not told: {names}."
+    },
     "notifications": {
       "event_created": "Event created",
       "event_updated": "Event updated",
@@ -5554,6 +5677,7 @@
       "calendar_created": "Calendar created",
       "calendar_deleted": "Calendar deleted",
       "event_move_error": "Couldn't move event",
+      "event_move_other_account": "The calendar belongs to another account, so the event can't be moved there. Nothing was saved.",
       "event_resize_error": "Couldn't resize event",
       "alert_title": "Upcoming event",
       "alert_now": "Starting now",
@@ -5562,6 +5686,11 @@
       "invitations_denied_title": "Invitations can't be sent",
       "invitations_denied": "The server refused to send the invitations: {reason}. Save the event without sending them?",
       "save_without_invitations": "Save without invitations",
+      "not_told": "Not everyone was told",
+      "telling_denied_title": "The others can't be told",
+      "telling_denied": "{reason} Go on without telling them?",
+      "delete_without_telling": "Delete without telling",
+      "save_without_telling": "Save without telling",
       "rsvp_updated": "Response updated",
       "rsvp_error": "Couldn't send your response",
       "participant_limit": "The server allows at most {max, plural, one {# participant} other {# participants}} per event, including the organizer, so it refused this change. An administrator can raise the limit.",
@@ -5618,6 +5747,7 @@
       "importing": "Importing events…",
       "success": "{count, plural, one {# event imported} other {# events imported}}",
       "refused": "{count, plural, one {# event} other {# events}} could not be imported: {reason}",
+      "not_imported": "{count, plural, one {# event} other {# events}} could not be imported",
       "error": "Couldn't import calendar",
       "file_too_large": "File exceeds 10MB limit",
       "invalid_format": "Invalid calendar file format"
@@ -5854,6 +5984,10 @@
   "ux_pim_event": {
     "time_zone": "Time zone",
     "time_zone_line": "Time zone: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "{times} your time",
     "zone_times": "{times} {zone} ({local} your time)",
     "zone_only": "{times} {zone}",
@@ -5887,7 +6021,10 @@
     "updated": "{name} updated \"{title}\"",
     "cancelled": "{name} cancelled \"{title}\"",
     "untitled": "Untitled event",
-    "summary": "Changes to events you take part in: {count}"
+    "summary": "Changes to events you take part in: {count}",
+    "added": "{name} added \"{title}\"",
+    "calendar_of": "Calendar: {owner}",
+    "shared_summary": "Changes in calendars shared with you: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} to {end} selected.",
@@ -5938,6 +6075,11 @@
     "read_failed": "Couldn't read the message. Try again.",
     "images_dropped": "{count, plural, one {One image couldn't be loaded and was left out.} other {# images couldn't be loaded and were left out.}}",
     "too_large_to_sync": "This template is larger than the 8 KB the server keeps per template, so it will stay in this browser only."
+  },
+  "color_picker": {
+    "hue": "Hue",
+    "saturation": "Saturation",
+    "brightness": "Brightness"
   },
   "flag_colors": {
     "menu": "Star color",
@@ -6286,6 +6428,7 @@
     "suggestions_to": "Search mail to {address}",
     "suggestions_remove_recent": "Remove from recent searches",
     "has_words": "Has the words",
+    "message_body": "Message body",
     "size": "Size",
     "date_within": "Date",
     "search_in": "Search in",
@@ -6859,6 +7002,19 @@
     "reload": "Reload"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# unsent message} other {# unsent messages}}",
+      "changes": "{count, plural, one {# change that wasn't saved on the server} other {# changes that weren't saved on the server}}"
+    },
+    "set_aside": {
+      "text": "Kept closed on this device, from an earlier account with this name: {items}.",
+      "text_unknown": "Unsent messages or unsaved changes of an earlier account with this name may be kept closed on this device.",
+      "delete": "Delete",
+      "delete_note": "This is neither shown nor sent. Deleting it can't be undone.",
+      "checking": "Bulwark is still checking something kept on this device for this account. Closing its other tabs helps.",
+      "own": "Your unsent messages and changes from before are kept on this device. They come back once nothing else is waiting to be sent.",
+      "since": "Since {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Read and write mail on this device without a connection.",
@@ -6933,6 +7089,9 @@
     "dismiss": "Dismiss",
     "dismiss_label": "Dismiss the note about {subject}",
     "banner": "Changes that didn't go through: {count}",
+    "waiting_title": "Changes that still wait",
+    "waiting_description": "You made these changes offline. They aren't on the server yet, and are tried again by themselves.",
+    "waiting_banner": "Changes that still wait: {count}",
     "toast": "Changes you made offline weren't applied: {count}. The outbox shows which.",
     "storage_failed": "This device has no room left for offline mail. Free up space, or keep less in Settings.",
     "signout_changes_title": "Sign out with unsaved changes?",
@@ -7180,6 +7339,7 @@
       "error_signature_unchecked": "Couldn't check this plugin's signature. It runs again the next time the app starts, once the check works.",
       "error_signing_key_gone": "The server no longer lists the key this plugin was signed with, so it doesn't run. Your administrator can remove it and install it again.",
       "error_signing_key_changed": "The server's signing key changed. This plugin starts again once your administrator has signed it.",
+      "error_signing_key_not_pinned": "The server signs plugins with a key this webmail doesn't trust, so the plugin stays off. Ask your administrator.",
       "accounts_heading": "Connected accounts",
       "account_waiting": "{label} on {host} (sign-in not finished)",
       "forward_heading": "Forwards mail to",
@@ -7188,6 +7348,7 @@
       "forward_remove_label": "Stop forwarding to {address}",
       "disconnect": "Disconnect",
       "disconnect_failed": "Could not disconnect {label}",
+      "connect_again": "If you connected accounts here before, connect them again.",
       "install_needs_version": "This plugin needs Bulwark {required} or later. This is Bulwark {current}: ask your administrator to update it, or install an older version of the plugin.",
       "install_storage": "This browser couldn't store the plugin ({details}). Free some disk space or allow this site to store data, then try again.",
       "toast_updated": "{name} updated to {version}",
@@ -8271,6 +8432,22 @@
       "saved": "Your name is saved.",
       "error": "Your name could not be saved. Try again."
     },
+    "your_picture": {
+      "label": "Your picture",
+      "description": "Saves to your contact card.",
+      "change": "Change",
+      "remove": "Remove",
+      "saved": "Your picture is saved.",
+      "removed": "Your picture was removed.",
+      "save_error": "Your picture could not be saved. Try again.",
+      "remove_error": "Your picture could not be removed. Try again.",
+      "not_writable": "No writable personal address book.",
+      "offline": "Unavailable while offline.",
+      "load_failed": "Contacts could not be loaded.",
+      "loading": "Loading contacts…",
+      "change_aria": "Change picture",
+      "remove_aria": "Remove picture"
+    },
     "addresses": {
       "description": "The addresses you can send from, each with its own name and signature.",
       "title": "Addresses and signatures",
@@ -8305,12 +8482,15 @@
       "use_label": "Signature",
       "own": "Its own signature",
       "same_as": "Same as {address}",
-      "shared_note": "Uses the signature of {address}. Edit it there."
+      "shared_note": "Uses the signature of {address}. Edit it there.",
+      "embed_images_label": "Embed images in sent messages",
+      "embed_images_hint": "The signature's https images are downloaded and attached to every message sent from the webmail, so they show even when the recipient blocks remote content."
     },
     "search": {
       "addresses": "identity identities alias aliases sender sender address from address from name",
       "signatures": "signature email signature sign-off footer identity sender from address",
-      "your_name": "display name full name sender name from name"
+      "your_name": "display name full name sender name from name",
+      "your_picture": "avatar photo picture portrait profile picture"
     }
   },
   "desktop_sign_in": {
@@ -9891,6 +10071,7 @@
       "attention_session_secret": "SESSION_SECRET is not set or using a default value. Sessions are insecure.",
       "attention_admin_password": "ADMIN_PASSWORD is still set in environment variables. Remove it now that the hash is stored securely.",
       "attention_node": "This server runs Node.js {version}, which has a serious security hole: a request from outside can crash it or run code on it. Update Node.js to 26.15.1 or later, or use Node.js 24, and restart Bulwark.",
+      "attention_mixed_build": "This server still runs {running}, although its folder has files of {installed}: the hidden .next folder was not replaced. Unpack {installed} into an empty folder and restart Bulwark.",
       "licence_attention": "Licence: {parts}. Nothing is switched off.",
       "licence_expired": "expired",
       "licence_ends_in": "{count, plural, one {ends in # day} other {ends in # days}}",
@@ -10006,6 +10187,8 @@
       "availability_description": "Whether users get this {kind, select, theme {theme} other {plugin}} and whether they can turn it off.",
       "for_users": "For users",
       "plugin_off": "The plugin is off for everyone. Turn it on at the top of this page first.",
+      "held_back": "Held back",
+      "held_back_description": "No user has it now: this plugin connects to outside services, and \"No third-party traffic\" is on (Users > Security).",
       "theme_always_on": "Always on for everyone",
       "theme_always_on_description": "Users can't deactivate it. Turning this on also enables the theme.",
       "source": "Source",
@@ -10344,6 +10527,9 @@
       "website_url": "Company website URL",
       "username_placeholder": "Login email placeholder",
       "forgot_password_url": "Forgot password URL",
+      "welcome_title": "Welcome title",
+      "welcome_text": "Welcome text",
+      "welcome_text_description": "Shown with the title in the sign-in card, or beside it in the split layout on a wide screen. An empty line starts a new paragraph. **Bold**, *italic* and [links](https://example.com) work.",
       "accessibility_statement_url": "Accessibility statement URL",
       "accessibility_feedback_url": "Report a barrier (URL or email)",
       "feedback_placeholder": "{url} or {email}",
@@ -11299,7 +11485,7 @@
         "builtin_connector_in_mode": "The capabilities endpoint the connector asks answers 404.",
         "builtin_favicons_used_by": "Sender icons next to messages, fetched by {path}.",
         "builtin_sender_icons_off": "Users can turn sender icons off in Settings > Message list.",
-        "builtin_favicons_in_mode": "Avatars show initials; {path} answers 403 before any request.",
+        "builtin_favicons_in_mode": "Off, unless {variable} points at another host.",
         "builtin_bimi_host": "'<'sender domain'>' (BIMI)",
         "builtin_bimi_used_by": "Brand logos (BIMI) for messages that pass DMARC, looked up by {path}: TXT records at the sender's domain, then the logo, mark certificate and CRL they name.",
         "builtin_bimi_in_mode": "Avatars show no brand logos; {path} answers 403 before any lookup.",
@@ -11327,6 +11513,7 @@
         "kind_sidebar_app": "Sidebar app",
         "kind_wopi": "Document editor (WOPI)",
         "kind_libretranslate": "Translation (LibreTranslate)",
+        "kind_sender_icons": "Sender icons",
         "kind_error_reporting": "Error reporting",
         "kind_tracing": "Tracing (OTLP)",
         "kind_branding": "Branding image",
@@ -11915,6 +12102,10 @@
     "security": "Encryption",
     "security_none": "None",
     "path": "Path",
+    "invitations": "Who sends invitations",
+    "invitations_auto": "Automatic",
+    "invitations_proxy": "This proxy",
+    "invitations_server": "The calendar server",
     "summary": "{host}, port {port}, {security}",
     "off": "Off",
     "change": "Change",

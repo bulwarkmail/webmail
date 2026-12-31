@@ -13,7 +13,7 @@ import { loginIsHere } from '@/lib/login-client';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { noteDraftReplacedElsewhere } from '@/lib/offline/queue';
 import { draftSaved } from '@/lib/plugin-composer-hooks';
-import { emailHooks } from '@/lib/plugin-hooks';
+import { DraftPreparationError, hasDraftHooks, prepareDraftSave, type PreparedDraft } from '@/lib/plugin-draft-save';
 import { debug } from '@/lib/debug';
 import { announce as announceStatus } from '@/lib/announce';
 import { unnamedAttachmentName } from '@/lib/attachment-name';
@@ -36,9 +36,6 @@ import type { ComposerDraftData, EmailComposerProps } from './email-composer';
 /** How often an automatic sign-out looks whether a send in flight has finished. */
 const SEND_WAIT_POLL_MS = 100;
 
-/** How long a plugin may take over onBeforeDraftAutoSave before the save goes on without it. */
-const DRAFT_HOOK_TIMEOUT_MS = 5000;
-
 export function useDraftVersion(initialData: ComposerDraftData | null | undefined) {
   const [draftId, setDraftId] = useState<string | null>(initialData?.draftId ?? null);
   // Mirror of draftId for synchronous reads inside chained saves; React's
@@ -48,6 +45,8 @@ export function useDraftVersion(initialData: ComposerDraftData | null | undefine
   // Where draftId lives, when not in the own account; kept in step with it.
   const [draftAccountId, setDraftAccountId] = useState<string | undefined>(initialData?.draftAccountId);
   const draftAccountIdRef = useRef<string | undefined>(initialData?.draftAccountId);
+  // What draftId looked like when it was opened or saved; kept in step with it.
+  const draftBlobIdRef = useRef<string | undefined>(initialData?.draftBlobId);
   // The login draftId was saved through (see ComposerDraftData); kept in step with it.
   const draftLocalAccountIdRef = useRef<string | undefined>(initialData?.draftLocalAccountId);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -63,6 +62,7 @@ export function useDraftVersion(initialData: ComposerDraftData | null | undefine
   // errors and returns null - the same value it returns for an empty draft -
   // so this is the only way to distinguish the two.
   const saveFailedRef = useRef(false);
+  const pluginSaveFailedRef = useRef(false);
   // Ref to latest saveDraft for use in event handlers with stale closures
   const saveDraftRef = useRef<(opts?: { auto?: boolean; announce?: boolean }) => Promise<string | null>>(() => Promise.resolve(null));
 
@@ -71,8 +71,8 @@ export function useDraftVersion(initialData: ComposerDraftData | null | undefine
   const isSendingRef = useRef(false);
   const saveCloseAttemptRef = useRef<{ cancelled: boolean; saving: boolean } | null>(null);
   return {
-    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
-    inflightSaveRef, saveFailedRef, saveDraftRef, lastDraftIdRef, rescueRequestRef, isSendingRef,
+    draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
+    inflightSaveRef, saveFailedRef, pluginSaveFailedRef, saveDraftRef, lastDraftIdRef, rescueRequestRef, isSendingRef,
     saveCloseAttemptRef, draftId, setDraftId, draftAccountId, setDraftAccountId,
     saveStatus, setSaveStatus, savedOnDevice,
     setSavedOnDevice,
@@ -106,7 +106,7 @@ interface Session {
 export function useDraftSession(version: Version, session: Session) {
   const {
     draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, inflightSaveRef,
-    saveFailedRef, saveDraftRef, rescueRequestRef, isSendingRef,
+    saveFailedRef, pluginSaveFailedRef, saveDraftRef, rescueRequestRef, isSendingRef,
   } = version;
   const {
     effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
@@ -157,7 +157,7 @@ export function useDraftSession(version: Version, session: Session) {
       const auth = useAuthStore.getState();
       if (!auth.isAuthenticated || isAppLockedNow()) return;
       keepRescuedDraft(state);
-      toast.error(t('save_failed'));
+      if (!pluginSaveFailedRef.current) toast.error(t('save_failed'));
     }
   };
   // The composer's own login was signed out, removed or refused: the message is
@@ -218,7 +218,8 @@ export function useDraftSession(version: Version, session: Session) {
     else noteOpenDraft(effectiveSessionKey, draft);
   });
   useEffect(() => {
-    if (draftIdRef.current) noteDraftRef.current({ draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
+    // Only with its login: after a restart it is read by that and its id.
+    if (draftIdRef.current && draftLocalAccountIdRef.current) noteDraftRef.current({ draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current, ownerAccountId: draftAccountIdRef.current });
     return () => {
       noteOpenDraft(effectiveSessionKey, null);
       heldRef.current?.release();
@@ -265,7 +266,7 @@ export function useDraftSession(version: Version, session: Session) {
       //   would likely fail too, with nobody looking;
       // - a save is running: its new id is unknown, and two saves make two drafts.
       const canHandOver = own.rescueDraft
-        && emailHooks.onBeforeDraftAutoSave.size === 0
+        && !hasDraftHooks()
         && !saveFailedRef.current
         && navigator.onLine !== false
         && !inflightSaveRef.current;
@@ -334,7 +335,7 @@ interface DraftFields {
   attachmentsRef: RefObject<ComposerAttachment[]>;
   setAttachments: Dispatch<SetStateAction<ComposerAttachment[]>>;
   rehomeForeignBlobs: (accountId?: string, cids?: ReadonlySet<string>, copied?: Map<string, string>) => Promise<void>;
-  removeDraftVersion: (id: string, localAccountId?: string, accountId?: string) => Promise<void>;
+  removeDraftVersion: (id: string, localAccountId?: string, accountId?: string, blobId?: string) => Promise<void>;
   toStr: string;
   ccStr: string;
   bccStr: string;
@@ -347,8 +348,8 @@ interface DraftFields {
 export function useDraftSaving(version: Version, session: ReturnType<typeof useDraftSession>, fields: DraftFields) {
   const t = useTranslations('email_composer');
   const {
-    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
-    inflightSaveRef, saveFailedRef, saveDraftRef, lastDraftIdRef, rescueRequestRef,
+    draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
+    inflightSaveRef, saveFailedRef, pluginSaveFailedRef, saveDraftRef, lastDraftIdRef, rescueRequestRef,
     saveCloseAttemptRef, setDraftId, setDraftAccountId, setSaveStatus,
     setSavedOnDevice,
   } = version;
@@ -418,8 +419,8 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     const { fromEmail, fromName } = sender;
     const login = fields.login;
     const previousLogin = draftLocalAccountIdRef.current;
-    // A version saved through another login can't be replaced from this one.
-    const replaces = !previousLogin || previousLogin === login;
+    // A version saved through another login, or one not known, can't be replaced from this one.
+    const replaces = previousLogin === login;
     return {
       localAccountId: login,
       to: toAddresses,
@@ -438,6 +439,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       options: {
         ...draftOptions(),
         previousDraftAccountId: replaces ? draftAccountIdRef.current : undefined,
+        ...(replaces && draftBlobIdRef.current ? { previousDraftBlobId: draftBlobIdRef.current } : {}),
       },
       state: snapshotStateRef.current(),
     };
@@ -477,27 +479,26 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
 
   async function replaceDraft(
     composerClient: IJMAPClient,
-    savedDraft: AlmostSavedDraft,
+    savedDraft: PreparedDraft,
     hookAttachmentSources: Map<string, ComposerAttachment> | undefined,
     attachmentSources: Source[],
     previousDraftLogin: string | undefined,
     previousDraftAccountId: string | undefined,
+    previousDraftBlobId: string | undefined,
     savingLogin: string | undefined,
   ) {
     // The previous version was saved through another login - From has been
     // switched to another account's identity since. The saving login would
     // destroy whatever has its id on its own server, so that version goes
-    // through its own login, once the new one exists.
-    const replacedElsewhere = !!savedDraft.draftId && !!previousDraftLogin && previousDraftLogin !== savingLogin;
+    // through its own login, once the new one exists. Where that isn't known, it stays.
+    const replacedElsewhere = !!savedDraft.draftId && previousDraftLogin !== savingLogin;
 
     // Use the JMAP client and raw identity id for the *owning* account
     // - falls back to active client for single-account / same-account
     // identities. Within that login
     // the draft goes to the account owning the From identity (a group's own
     // Drafts), and the replaced version is destroyed where it lives (#1090).
-    const draftAccountId = composerClient.resolveSendAccountId
-      ? await composerClient.resolveSendAccountId(savedDraft.fromEmail)
-      : undefined;
+    const draftAccountId = savedDraft.accountId ?? await composerClient.resolveSendAccountId?.(savedDraft.fromEmail);
     const copiedBlobIds = hookAttachmentSources ? new Map<string, string>() : undefined;
     try {
       await rehomeForeignBlobs(draftAccountId ?? composerClient.getAccountId?.(), undefined, copiedBlobIds);
@@ -528,15 +529,19 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
         ...draftOptions(),
         accountId: draftAccountId,
         previousDraftAccountId: replacedElsewhere ? undefined : previousDraftAccountId,
+        ...(previousDraftBlobId && !replacedElsewhere ? { previousDraftBlobId } : {}),
         ...(ownDraftsId ? { draftsMailboxId: ownDraftsId } : {}),
       },
     );
     if (replacedElsewhere) {
       if (isStandInId(savedDraftId) && savingLogin) {
         // The new version is only on this device: the old one stays until it's up.
-        await noteDraftReplacedElsewhere(savingLogin, savedDraftId, { login: previousDraftLogin!, jmap: previousDraftAccountId, id: savedDraft.draftId! });
+        const previousClient = previousDraftLogin ? useAuthStore.getState().getClientForAccount(previousDraftLogin) : undefined;
+        if (await previousClient?.isDraftVersion(savedDraft.draftId!, previousDraftAccountId, previousDraftBlobId)) {
+          await noteDraftReplacedElsewhere(savingLogin, savedDraftId, { login: previousDraftLogin!, jmap: previousDraftAccountId, id: savedDraft.draftId!, blobId: previousDraftBlobId });
+        }
       } else {
-        await removeDraftVersion(savedDraft.draftId!, previousDraftLogin, previousDraftAccountId);
+        await removeDraftVersion(savedDraft.draftId!, previousDraftLogin, previousDraftAccountId, previousDraftBlobId);
       }
     }
 
@@ -597,7 +602,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     previousDraftId: string | null,
   ) {
     const { fromEmail, fromName } = sender;
-    const hookAttachmentSources = emailHooks.onBeforeDraftAutoSave.size > 0
+    const hookAttachmentSources = hasDraftHooks()
       ? new Map<string, ComposerAttachment>()
       : undefined;
     const savedDraft: AlmostSavedDraft = {
@@ -640,6 +645,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     if (!composerClient) {
       // Its login has no connection: whoever is about to close this has to know.
       saveFailedRef.current = true;
+      pluginSaveFailedRef.current = false;
       return null;
     }
 
@@ -669,6 +675,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
         // A save that failed in between was undone: the server has this text.
         if (saveFailedRef.current) {
           saveFailedRef.current = false;
+          pluginSaveFailedRef.current = false;
           setSaveStatus('idle');
         }
       }
@@ -681,39 +688,28 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       const previousDraftId = draftIdRef.current;
       const previousDraftAccountId = draftAccountIdRef.current;
       const previousDraftLogin = draftLocalAccountIdRef.current;
+      const previousDraftBlobId = draftBlobIdRef.current;
       const savingLogin = fields.login;
-      const prepared = buildDraft(recipients, content, attachmentSources, previousDraftId);
-      const { hookAttachmentSources } = prepared;
-      let { savedDraft } = prepared;
-      if (hookAttachmentSources) {
-        // Plugins learn which composer's draft it is (each handler, whatever
-        // the one before returned); the id is theirs to read, not to save.
-        const withId = (draft: typeof savedDraft) => (fields.composerId ? { ...draft, composerId: fields.composerId } : draft);
-        const outcome = await emailHooks.onBeforeDraftAutoSave.interceptWithValue(
-          withId(savedDraft),
-          (result) => (result && typeof result === 'object' ? withId(result as typeof savedDraft) : undefined),
-          { timeoutMs: DRAFT_HOOK_TIMEOUT_MS },
-        );
-        if (outcome.allowed && fields.composerId) {
-          const { composerId: _composerId, ...draft } = outcome.value as typeof savedDraft & { composerId?: string };
-          outcome.value = draft;
-        }
-        if (!outcome.allowed && auto) {
-          // Skipped: leave lastSavedDataRef alone so the next save retries.
-          setSaveStatus('idle');
-          return draftIdRef.current;
-        }
-        if (outcome.allowed) savedDraft = outcome.value;
+      const { savedDraft: original, hookAttachmentSources } = buildDraft(recipients, content, attachmentSources, previousDraftId);
+      const prepared = hookAttachmentSources ? await prepareDraftSave(composerClient, original, fields.composerId, auto) : original;
+      if (!prepared) {
+        // Skipped: leave lastSavedDataRef alone so the next save retries.
+        setSaveStatus('idle');
+        return draftIdRef.current;
       }
+      // Which version this one replaces is the composer's to say, not a plugin's.
+      const savedDraft = { ...prepared, draftId: previousDraftId || undefined };
       const { savedDraftId, draftAccountId, savedAttachments } = await replaceDraft(
         composerClient, savedDraft, hookAttachmentSources, attachmentSources,
-        previousDraftLogin, previousDraftAccountId, savingLogin,
+        previousDraftLogin, previousDraftAccountId, previousDraftBlobId, savingLogin,
       );
+      const savedBlobId = await composerClient.draftBlobIdOf?.(savedDraftId, draftAccountId);
       // Update the ref synchronously so a queued save sees the new id and
       // doesn't try to destroy the just-replaced draft. The new version is in
       // the account owning the From identity, through the saving login.
       draftIdRef.current = savedDraftId;
       draftAccountIdRef.current = draftAccountId;
+      draftBlobIdRef.current = savedBlobId;
       draftLocalAccountIdRef.current = savingLogin;
       // Before a save's promise settles: quitting waits for it, then keeps this list.
       noteDraftRef.current({ draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });
@@ -727,6 +723,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       setSavedOnDevice(isStandInId(savedDraftId));
       setSaveStatus('saved');
       saveFailedRef.current = false;
+      pluginSaveFailedRef.current = false;
       lastDraftIdRef.current = savedDraftId;
       draftSaved(savedDraftId, savedDraft.subject);
 
@@ -735,7 +732,13 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
 
       return savedDraftId;
     } catch (error) {
-      console.error('Failed to save draft:', error);
+      const pluginFailed = error instanceof DraftPreparationError;
+      if (pluginFailed) {
+        if (!auto || !pluginSaveFailedRef.current) toast.error(t('plugin_save_failed'));
+      } else {
+        console.error('Failed to save draft:', error);
+      }
+      pluginSaveFailedRef.current = pluginFailed;
       // A null return means both "nothing worth saving" and "the save broke",
       // so the outcome is recorded here for callers that have to tell them
       // apart - closing the composer on a failed save is worth a warning.
@@ -816,7 +819,10 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       return;
     }
 
-    // Set new timeout for auto-save (2 seconds after last change)
+    // A restored tab reads the server draft. Save after each short pause
+    // in typing so a quick reload has the whole edit, including changes
+    // made while the previous save was on its way.
+    const delay = session.onOpenDraft && !saveFailedRef.current ? 200 : 2000;
     saveTimeoutRef.current = setTimeout(() => {
       // Clear the ref so handleSend can distinguish "save scheduled" from
       // "save in flight" - the former still needs flushing, the latter is
@@ -825,7 +831,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       // Plugin observers (AI assist, grammar, …) get a debounced snapshot here.
       onDraftChange();
       void saveDraftRef.current({ auto: true });
-    }, 2000);
+    }, delay);
 
     // Cleanup on unmount
     return () => {
@@ -837,6 +843,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     toStr, ccStr, bccStr, subject, body, attachments, priority, selectedTagIds, classification, firstEditSeen,
     selectedIdentityId, subAddressTag, sender.fromEmail, sender.fromName,
     onDraftChange, isDirtyRef, saveCloseAttemptRef, saveTimeoutRef, saveDraftRef,
+    session.onOpenDraft, saveFailedRef,
   ]);
   const later = useTimeoutWhileMounted();
 

@@ -6,7 +6,7 @@ import { restoreCalendarViewSetAside } from '@/stores/calendar/persisted-cleanup
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
-import { generateAccountId } from '@/lib/account-utils';
+import { getMaxAccounts } from '@/lib/account-utils';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { getRegisteredAccountStore, snapshotAccount, clearAllStores } from '@/lib/account-state-manager';
 import type { Identity } from '@/lib/jmap/types';
@@ -16,12 +16,14 @@ import { toAsciiEmail } from '@/lib/idn';
 import { generateUUID } from '@/lib/uuid';
 import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
+import { freshLoginDone } from '@/lib/app-lock/sign-out';
 import { clearSlotCredentials, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
 import { clients, holdClient } from './connected-clients';
+import { requireAccountSignIn } from './account-eviction';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
-import { buildServerIdentifiers, mailboxOwner, lastSignInSlot, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, buildServerIdentifiers, renamedTo, sessionMarks, targetUsername, lastSignInSlot, noteSlotSignIn, providerUsername, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -184,8 +186,9 @@ export async function adoptProviderSession(
   // For SSO/OIDC, the JMAP session account name may be the
   // preferred_username claim rather than the real email address.
   // Prefer the email from the primary identity when available.
-  const username = target?.username || typed || identities.primaryIdentity?.email || jmapUsername;
-  const accountId = generateAccountId(username, serverUrl);
+  const name = typed || providerUsername(client, identities.primaryIdentity?.email, serverUrl);
+  const username = target ? await targetUsername(client, target, name) : name;
+  const accountId = target?.id ?? await accountIdForSignIn(client, username, serverUrl, slot);
   boundAccountId = accountId;
 
   await activateSession(set, get, {
@@ -252,6 +255,13 @@ interface SessionActivation {
   sessionWrite?: Promise<boolean> | null;
 }
 
+/** A sign-in through a page names its account only now. Turned away at the end, it would have changed what is kept here. */
+function refuseAccountPastLimit(accountId: string): void {
+  const { accounts, getAccountById } = useAccountStore.getState();
+  const max = getMaxAccounts();
+  if (accounts.length >= max && !getAccountById(accountId)) throw new Error(`Maximum of ${max} accounts reached`);
+}
+
 /**
  * The rest of every sign-in once its client is connected: set the previous
  * account aside, register the new one, make it active and start its loads.
@@ -265,6 +275,23 @@ export async function activateSession(
 ): Promise<void> {
   const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token, sessionWrite } = session;
   const accountStore = useAccountStore.getState();
+
+  // Before anything changes here: refused, the account on screen stays as it is.
+  try {
+    refuseAccountPastLimit(accountId);
+    await checkStoreOwner(accountId, client, serverUrl);
+  } catch (error) {
+    client.disconnect();
+    // What the sign-in wrote to its slot goes too, unless an account runs on it.
+    const holder = accountStore.accounts.find((account) => account.cookieSlot === cookieSlot);
+    if (!holder || holder.awaitingSignIn) await clearSlotCredentials(cookieSlot);
+    // The account itself does, on what was there before: a start would take what is there now for that.
+    else if (holder.id === accountId) {
+      await requireAccountSignIn(accountId, get().client);
+      if (get().activeAccountId === accountId) set({ client: null, isAuthenticated: false });
+    }
+    throw error;
+  }
 
   // The account may have run on renewed tokens until now. The server drops
   // its refresh token with this sign-in, so a renewal would only be refused.
@@ -280,9 +307,9 @@ export async function activateSession(
 
   // The server-side helpers the mail view calls next need the context, so it
   // is waited for. It never throws.
-  const [identities] = await Promise.all([
+  const [identities, contextStored] = await Promise.all([
     session.identities instanceof Promise
-      ? session.identities.then((raw) => orderIdentities(raw, username))
+      ? session.identities.then((raw) => orderIdentities(raw, username, accountId))
       : session.identities,
     // The routes that issue tokens cleared the slot themselves, but for the
     // remembered session of an earlier sign-in.
@@ -291,8 +318,7 @@ export async function activateSession(
       : { newSignIn: true, sessionKept: !!sessionWrite }),
   ]);
 
-  await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
-  await verifySignInTarget(get, client, target);
+  await verifySignInTarget(get, client, target, { ownSlot: cookieSlot !== target?.cookieSlot });
   // Only once the sign-in may go ahead: the identity store never holds this
   // account's identities while another account is named active.
   const { primaryIdentity } = storeIdentities(identities);
@@ -319,10 +345,16 @@ export async function activateSession(
   const earlierSlot = lastSignInSlot(accountId) ?? accountStore.getAccountById(accountId)?.cookieSlot;
   const earlierSlotTaken = earlierSlot !== undefined && storedSlotOwner(earlierSlot, accountId) === 'other';
 
+  // Renamed on the server: everything kept here goes by the entry's id, which stays.
+  const entry = accountStore.getAccountById(accountId);
+  if (entry && entry.username !== username) {
+    accountStore.updateAccount(accountId, { ...renamedTo(entry, username), ...(primaryIdentity?.email ? { email: primaryIdentity.email } : {}) });
+  }
   // addAccount updates an existing entry's sign-in fields and keeps its slot.
   // It refuses a new one past the account limit: the client held for it goes.
   try {
     accountStore.addAccount({
+      id: accountId,
       label: primaryIdentity?.name || username,
       serverUrl,
       username,
@@ -352,7 +384,7 @@ export async function activateSession(
     providerSession,
     signInId: generateUUID(),
     ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
-    mailboxOwner: mailboxOwner(client),
+    ...sessionMarks(client),
   });
   // What the account left in its earlier slot is no one's now: signing out
   // wouldn't clear it, and the next person here could open it.
@@ -371,16 +403,17 @@ export async function activateSession(
 
   // The context above left the slot's remembered session to that write. It
   // failed: what is there is an earlier account's, for a reload to open.
-  void sessionWrite?.then((kept) => {
-    if (kept || clients.get(accountId) !== client) return;
+  const earlierGone = sessionWrite?.then((kept) => {
+    if (kept || clients.get(accountId) !== client) return kept;
     return syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true });
-  });
+  }) ?? contextStored;
   if (replacedClient !== client) replacedClient?.disconnect();
 
   if (token) {
     scheduleRefresh(token.expiresIn, () => get().refreshAccessToken({ accountId }), accountId);
   }
   void resumeSettingsSync(set, { id: accountId, username, serverUrl });
+  if (providerSession) freshLoginDone();
   notifySignedIn(get());
-  noteSlotSignIn(accountId, sessionWrite);
+  noteSlotSignIn(accountId, { kept: sessionWrite, earlierGone });
 }

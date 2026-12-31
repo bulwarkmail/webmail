@@ -490,9 +490,46 @@ describe('ContactForm', () => {
     const savedData = onSave.mock.calls[0][0];
     expect(savedData.kind).toBe('org');
     expect(savedData.organizations.o0.name).toBe('Acme Corp');
-    // No personal name components; the org name carries the display name instead.
-    expect(savedData.name.components).toBeUndefined();
-    expect(savedData.name.full).toBe('Acme Corp');
+    // The organization stands in for the name, for the vCard's FN and N (#2578).
+    expect(savedData.name).toEqual({ components: [{ kind: 'given', value: 'Acme Corp' }], isOrdered: true, full: 'Acme Corp' });
+  });
+
+  it('does not show an organization standing in for the name as a first name', () => {
+    const name = { components: [{ kind: 'given' as const, value: 'Acme Corp' }], isOrdered: true, full: 'Acme Corp' };
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, name, organizations: { o0: { name: 'Acme Corp' } } }} onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getAllByDisplayValue('Acme Corp')).toHaveLength(1);
+  });
+
+  it.each([
+    ['standing in for the name', { components: [{ kind: 'given' as const, value: 'info@example.com' }], isOrdered: true, full: 'info@example.com' }],
+    ['and no name at all', undefined],
+  ])('saves a contact with only an address %s, and names it after the address (#2578)', async (_case, name) => {
+    const onSave = vi.fn();
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, name, emails: { e0: { address: 'info@example.com' } } }} onSave={onSave} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText('given_name')).toHaveValue('');
+
+    fireEvent.change(screen.getByDisplayValue('info@example.com'), { target: { value: 'office@example.com' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].name).toEqual({ components: [{ kind: 'given', value: 'office@example.com' }], isOrdered: true, full: 'office@example.com' });
+  });
+
+  it('names an unnamed contact with its first change, whatever that is', async () => {
+    const onSave = vi.fn();
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, emails: { e0: { address: 'info@example.com' } } }} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('phone_placeholder'), { target: { value: '+49301' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].name.full).toBe('info@example.com');
+  });
+
+  it('shows a name the card has only as a whole', () => {
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, name: { full: 'Nora Neu' } }} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText('given_name')).toHaveValue('Nora');
+    expect(screen.getByLabelText('surname')).toHaveValue('Neu');
   });
 
   it('hides the personal name fields in organization mode', () => {
@@ -811,6 +848,37 @@ describe('ContactForm keeps what was not edited', () => {
       render(<ContactForm contact={{ ...card, emails: { e0: { address: 'alice@example.com', contexts: { school: true } } } }} onSave={vi.fn()} onCancel={vi.fn()} />);
       const select = screen.getByDisplayValue('alice@example.com').parentElement!.querySelector('select')!;
       expect(select.value).toBe('school');
+    });
+  });
+
+  describe('a card with several notes', () => {
+    const withNotes = (notes: ContactCard['notes']): ContactCard => ({ ...existingContact, notes });
+    const saveNote = async (contact: ContactCard, shown: string, typed: string) => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(<ContactForm contact={contact} onSave={onSave} onCancel={vi.fn()} />);
+      const field = screen.getByPlaceholderText<HTMLTextAreaElement>('note_placeholder');
+      expect(field.value).toBe(shown);
+      fireEvent.change(field, { target: { value: typed } });
+      fireEvent.submit(screen.getByText('save').closest('form')!);
+      await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+      return (onSave.mock.calls[0][0] as Partial<ContactCard>).notes;
+    };
+    const outlook = { k1: { note: '\r\n' }, k2: { note: 'Birthday present\r\n' } };
+
+    it('shows and saves the first one with text', async () => {
+      expect(await saveNote(withNotes(outlook), 'Birthday present\n', 'Bought it'))
+        .toEqual({ k1: { note: '\r\n' }, k2: { note: 'Bought it' } });
+    });
+
+    it('shows an empty field when no note has text', () => {
+      render(<ContactForm contact={withNotes({ k1: { note: ' \r\n' } })} onSave={vi.fn()} onCancel={vi.fn()} />);
+      fireEvent.click(screen.getByText('note'));
+      expect(screen.getByPlaceholderText<HTMLTextAreaElement>('note_placeholder').value).toBe('');
+    });
+
+    it('keeps the others when the shown one is emptied', async () => {
+      expect(await saveNote(withNotes({ ...outlook, k3: { note: 'Likes tea' } }), 'Birthday present\n', ''))
+        .toEqual({ k1: { note: '\r\n' }, k3: { note: 'Likes tea' } });
     });
   });
 

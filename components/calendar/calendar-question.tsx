@@ -7,8 +7,11 @@ import { isContextMenuOpen } from "@/components/ui/context-menu";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { getParticipantList, userOrganizes } from "@/lib/calendar-participants";
+import { getEventEndDate } from "@/lib/calendar-utils";
+import { isRecurringEvent } from "@/components/calendar/series-scope";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { cn } from "@/lib/cn";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 /** Something else that answers its own keys: a dialog, a menu, a toast. */
 const OTHER_LAYER = '[role="dialog"], [role="alertdialog"], [role="menu"], .toast-item';
@@ -145,8 +148,10 @@ function ChoiceQuestion({ title, children, choices, destructive = false, onAnswe
 /** How many people other than the user are told when `event` is deleted: none unless the user organizes it. */
 export function cancellationsSent(event: CalendarEvent, userEmails: string[], sendScheduling: boolean | undefined): number {
   if (!sendScheduling || !userOrganizes(event, userEmails)) return 0;
-  const mine = new Set(userEmails.map((email) => email.trim().toLowerCase()));
-  return getParticipantList(event).filter((p) => !p.isOrganizer && !mine.has(p.email.trim().toLowerCase())).length;
+  // Nobody is written to about a meeting that is over.
+  if (!isRecurringEvent(event) && getEventEndDate(event).getTime() < Date.now()) return 0;
+  const mine = new Set(userEmails.map(calendarAddressKey));
+  return getParticipantList(event).filter((p) => !p.isOrganizer && !mine.has(calendarAddressKey(p.email))).length;
 }
 
 /**
@@ -157,7 +162,7 @@ export function cancellationsSent(event: CalendarEvent, userEmails: string[], se
 export function DeleteQuestion({ item, repeats, othersTold = 0, title, onAnswer, className }: {
   item: "event" | "task";
   repeats: boolean;
-  /** The other participants who get a cancellation (cancellationsSent). */
+  /** The other participants, when they are written to (cancellationsSent). */
   othersTold?: number;
   /** Names it where the question takes the place of its title. */
   title?: string;
@@ -166,7 +171,7 @@ export function DeleteQuestion({ item, repeats, othersTold = 0, title, onAnswer,
 }) {
   const t = useTranslations("calendar");
   const isTask = item === "task";
-  const told = othersTold > 0 ? t("delete_dialog.others_cancellation", { count: othersTold }) : null;
+  const told = othersTold > 0 ? t("delete_dialog.others_cancellation") : null;
   if (!repeats) return <SingleDelete item={item} told={told} title={title} onAnswer={onAnswer} className={className} />;
   return (
     <ChoiceQuestion

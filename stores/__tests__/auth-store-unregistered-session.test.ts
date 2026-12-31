@@ -4,9 +4,10 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // Builds before the account registry (1.3.9) kept the signed-in login only in
 // auth-storage. Upgrades start at 1.10.0, so such a session is not converted:
 // the app starts, signed out, and asks to sign in again.
-vi.mock('@/lib/app-lock/sign-out', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/app-lock/sign-out')>(),
-  clearPendingCookies: async () => false,
+vi.mock('@/lib/auth/unfinished-sign-out', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/auth/unfinished-sign-out')>(),
+  unfinishedSlots: () => [0],
+  finishSignOut: async () => false,
 }));
 
 import * as nav from '@/lib/browser-navigation';

@@ -7,6 +7,8 @@ const offline = vi.hoisted(() => ({
   order: [] as string[],
   session: { apiUrl: 'x' } as unknown,
   gone: false,
+  /** Runs while the start asks whether the server can be reached. */
+  whileAsking: () => {},
   ready: true,
   // A local copy with no identities kept answers an empty list.
   localIdentities: Promise.resolve([]) as Promise<unknown[]>,
@@ -16,7 +18,9 @@ const offline = vi.hoisted(() => ({
 vi.mock('@/lib/offline/offline-mode', () => ({
   registerOfflineHooks: () => { offline.order.push('hooks'); },
   offlineSessionFor: async (_account: string, options?: { withFolders?: boolean }) => (options?.withFolders && !offline.ready ? null : offline.session),
-  serverUnreachable: async () => offline.gone,
+  moveOutOfTheWay: async (...[, , note]: [string, unknown, () => void]) => note(),
+  whenSettled: async () => {},
+  serverUnreachable: async () => { offline.whileAsking(); return offline.gone; },
   markStartedOffline: () => { offline.order.push('startedOffline'); },
   wipeAccount: async (account: string) => {
     offline.order.push('wipe');
@@ -80,6 +84,7 @@ beforeEach(async () => {
   offline.order.length = 0;
   offline.session = { apiUrl: 'x' };
   offline.gone = false;
+  offline.whileAsking = () => {};
   offline.ready = true;
   offline.localIdentities = Promise.resolve([]);
   connectGate = Promise.resolve();
@@ -188,8 +193,36 @@ it('doesn\'t let a late local answer overwrite the server\'s From list', async (
   expect(useAuthStore.getState().identities.map((identity) => identity.email)).toEqual([ACCOUNT.username]);
 });
 
+it.each(['while its request hung', 'while the server was looked for'])('does not open the kept copy of an account that was signed out %s', async (when) => {
+  offline.ready = false;
+  offline.gone = true;
+  let breakOff: (reason: unknown) => void = () => {};
+  connectGate = new Promise((_resolve, reject) => { breakOff = reject; });
+  const signOut = vi.fn(() => useAccountStore.getState().requireSignIn(ACCOUNT.id));
+  const start = useAuthStore.getState().checkAuth();
+  await vi.waitFor(() => expect(offline.order).toContain('connect'));
+  offline.whileAsking = signOut;
+  if (when === 'while its request hung') signOut();
+  breakOff(new DOMException('The operation was aborted.', 'AbortError'));
+  await start;
+  // Signed out already, the server isn't even looked for.
+  expect(signOut).toHaveBeenCalledOnce();
+  expect(useAccountStore.getState().getAccountById(ACCOUNT.id)).toMatchObject({ awaitingSignIn: true, isConnected: false });
+  expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, client: null });
+  expect(useAuthStore.getState().getClientForAccount(ACCOUNT.id)).toBeUndefined();
+});
+
+it('stays on the local copy while a proxy answers for the server', async () => {
+  sessionAnswer = () => new Response('404 page not found', { status: 404 });
+  await useAuthStore.getState().checkAuth();
+  await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ACCOUNT.id)).toMatchObject({ errorMessage: 'Server unreachable' }));
+  await vi.waitFor(() => expect(current()?.isOfflineOnly()).toBe(true));
+  expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  expect(useAccountStore.getState().getAccountById(ACCOUNT.id)?.awaitingSignIn).toBeFalsy();
+});
+
 it('leaves the login path to a refused account, and keeps its data', async () => {
-  sessionAnswer = () => new Response('{}', { status: 401 });
+  sessionAnswer = () => new Response('{"error":"No session"}', { status: 401 });
   await useAuthStore.getState().checkAuth();
   await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ACCOUNT.id)).toMatchObject({ awaitingSignIn: true, isConnected: false }));
   await vi.waitFor(() => expect(useAuthStore.getState().isAuthenticated).toBe(false));

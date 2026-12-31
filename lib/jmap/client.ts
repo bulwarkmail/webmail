@@ -40,7 +40,7 @@ import type { TeamNoteSteps } from "./team-notes";
 import type * as sieve from "./core/sieve";
 import * as quota from "./core/quota";
 import type * as pushSubscriptions from "./core/push-subscriptions";
-import { CALENDARS_CAPABILITY, type JmapSession } from "./core/protocol";
+import { CALENDARS_CAPABILITY, INVITATION_UPDATES_CAPABILITY, type JmapSession } from "./core/protocol";
 import { answerAt, resultOf } from "./core/calls";
 
 import type { AccountInfo } from "./types";
@@ -153,16 +153,16 @@ type LazyDomainInstances = {
 };
 
 const SUBMISSION_METHODS: readonly (keyof AsyncMethods<SubmissionSteps> & string)[] = [
-  'createDraft', 'sendEmail', 'sendReadReceipt', 'resolveSendAccountId',
+  'createDraft', 'draftBlobIdOf', 'isDraftVersion', 'removeDraftVersion', 'sendEmail', 'sendReadReceipt', 'resolveSendAccountId',
   'copyEmailAcrossAccounts', 'importRawEmail', 'importUploadedEmails',
   'submitEmail', 'sendRawEmail', 'submitRawEmail', 'getScheduledEmails',
   'cancelEmailSubmission', 'rescheduleEmailSubmission', 'restoreEmailToDraft',
-  'destroyEmailSubmissions', 'pruneEmailSubmissions',
+  'destroyEmailSubmissions', 'pruneEmailSubmissions', 'findMaxDelayedSend',
 ];
 const ADDRESS_BOOK_METHODS: readonly (keyof AsyncMethods<AddressBookSteps> & string)[] = [
   'getAddressBooks', 'getAllAddressBooks', 'createAddressBook', 'updateAddressBook',
   'setDefaultAddressBook', 'deleteAddressBook', 'getContacts', 'getAllContacts',
-  'getContact', 'createContact', 'updateContact', 'deleteContact', 'searchContacts',
+  'getContact', 'getContactWithState', 'createContact', 'updateContact', 'patchContact', 'deleteContact', 'searchContacts',
 ];
 const CALENDAR_METHODS: readonly (keyof AsyncMethods<CalendarSteps> & string)[] = [
   'getCalendarEventNotifications', 'destroyCalendarEventNotifications',
@@ -172,7 +172,7 @@ const CALENDAR_METHODS: readonly (keyof AsyncMethods<CalendarSteps> & string)[] 
   'getCalendarEvents', 'getCalendarEventKeywords', 'supportsSyntheticCalendarIds',
   'queryAllCalendarEvents', 'queryCalendarEvents', 'getCalendarEvent',
   'createCalendarEvent', 'batchCreateCalendarEvents', 'updateCalendarEvent',
-  'parseCalendarEvents', 'deleteCalendarEvent', 'batchDeleteCalendarEvents',
+  'parseCalendarEvents', 'takeOverInvitation', 'takeOverGuestAnswer', 'deleteCalendarEvent', 'batchDeleteCalendarEvents',
   'getCalendarTasks', 'getCalendarTask', 'createCalendarTask', 'updateCalendarTask',
   'deleteCalendarTask',
 ];
@@ -248,7 +248,7 @@ export class JMAPClient extends JmapCore {
     super(serverUrl, username, password, bulwarkHooks());
   }
 
-  private _learnedMaxDelayedSend: number | null = null;
+  private readonly _learnedMaxDelayedSend = new Map<string, number>();
   private readonly _contactBlobMediaRejected = new Set<string>();
   private readonly _lazyDomains = new Map<keyof LazyDomainInstances, Promise<LazyDomainInstances[keyof LazyDomainInstances]>>();
 
@@ -281,15 +281,17 @@ export class JMAPClient extends JmapCore {
       get accounts() { return client.accounts; },
       get offlineOnly() { return client.offlineOnly; },
       get capabilities() { return client.capabilities; },
-      get learnedMaxDelayedSend() { return client._learnedMaxDelayedSend; },
-      set learnedMaxDelayedSend(limit: number | null) { client._learnedMaxDelayedSend = limit; },
+      learnedMaxDelayedSend: this._learnedMaxDelayedSend,
       contactBlobMediaRejected: this._contactBlobMediaRejected,
       api: this,
       refetchTruncatedBodyValues: (emails, accountId) => this.domains.lists.refetchTruncatedBodyValues(emails, accountId),
       capableAccountIds: (capability, primaryId) => this.capableAccountIds(capability, primaryId),
       usingWithOwner: (capability) => this.usingWithOwner(capability),
       setDefaultIn: (method, accountId, id, using, failure) => this.setDefaultIn(method, accountId, id, using, failure),
-      calendarUsing: () => this.usingWithOwner(CALENDARS_CAPABILITY),
+      calendarUsing: () => [
+        ...this.usingWithOwner(CALENDARS_CAPABILITY),
+        ...(this.hasCapability(INVITATION_UPDATES_CAPABILITY) ? [INVITATION_UPDATES_CAPABILITY] : []),
+      ],
       fileUsing: () => fileUsingForClient((cap) => this.hasCapability(cap), (cap) => this.usingWithOwner(cap)),
       setShareWith: (method, accountId, id, principalId, rights, using, failure) =>
         this.lazyDomain('shares').then((shares) => shares.setShareWith(method, accountId, id, principalId, rights, using, failure)),
@@ -335,8 +337,8 @@ export class JMAPClient extends JmapCore {
    * runs as a document (toInertBlob); image/svg+xml and text/html come back
    * as application/octet-stream.
    */
-  async fetchBlobAsObjectUrl(blobId: string, name?: string, type?: string, accountId?: string): Promise<string> {
-    const blob = await this.fetchBlob(blobId, name, type, accountId);
+  async fetchBlobAsObjectUrl(blobId: string, name?: string, type?: string, accountId?: string, options?: BlobFetchOptions): Promise<string> {
+    const blob = await this.fetchBlob(blobId, name, type, accountId, options);
     return URL.createObjectURL(toInertBlob(blob));
   }
 

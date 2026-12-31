@@ -394,9 +394,8 @@ export class KeywordSteps {
     // Batch update: remove old keyword, add new keyword using per-property patches
     let migrated = 0;
     let refusals = 0;
-    // A whole batch the server refused to take: it will not take the next one
-    // either. A single message it refused: the rest of the mail is unaffected,
-    // and only the reason is worth keeping.
+    // Stop after a failed or unanswered batch. A refusal for one message
+    // leaves the rest of the mail unaffected.
     let stopped: Error | null = null;
     let refusal: Error | null = null;
     for (const batch of batched(allIds, this.c.api.getMaxObjectsInSet())) {
@@ -413,14 +412,15 @@ export class KeywordSteps {
         };
       }
 
-      const response = await mail.sendEmailSet(this.c.transport, {
-        accountId: this.c.accountId,
-        update,
-      });
-
-      const [setMethod, setResult] = answerAt(response) ?? [];
-      if (setMethod === "error") {
-        stopped = new Error(setResult?.description || "Failed to migrate keyword");
+      let setResult;
+      try {
+        const response = await mail.sendEmailSet(this.c.transport, {
+          accountId: this.c.accountId,
+          update,
+        });
+        setResult = requireResult(response, "Email/set", "Failed to migrate keyword");
+      } catch (error) {
+        stopped = error instanceof Error ? error : new Error("Failed to migrate keyword");
         refusals += batch.length;
         continue;
       }

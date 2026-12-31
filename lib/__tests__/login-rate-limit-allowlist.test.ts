@@ -155,20 +155,29 @@ describe('reserveLoginAttempt with LOGIN_RATE_LIMIT_ALLOWLIST', () => {
   it('spends no budget for an allowlisted client and still caps everyone else', async () => {
     allow('203.0.113.0/24');
     for (let i = 0; i < 50; i++) {
-      expect(await budget.reserveLoginAttempt('203.0.113.10')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('203.0.113.10');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     for (let i = 0; i < 5; i++) {
-      expect(await budget.reserveLoginAttempt('198.51.100.7')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('198.51.100.7');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     expect(await budget.reserveLoginAttempt('198.51.100.7')).toBeNull();
   });
 
   it('caps a client again as soon as its network leaves the list', async () => {
     allow('203.0.113.0/24');
-    for (let i = 0; i < 10; i++) await budget.reserveLoginAttempt('203.0.113.10');
+    for (let i = 0; i < 10; i++) {
+      const attempt = await budget.reserveLoginAttempt('203.0.113.10');
+      await attempt!.fail();
+    }
     allow('');
     for (let i = 0; i < 5; i++) {
-      expect(await budget.reserveLoginAttempt('203.0.113.10')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('203.0.113.10');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     expect(await budget.reserveLoginAttempt('203.0.113.10')).toBeNull();
   });
@@ -189,10 +198,14 @@ describe('reserveLoginAttempt with LOGIN_RATE_LIMIT_ALLOWLIST and a shared store
   it('spends no shared budget for an allowlisted client and still caps everyone else', async () => {
     allow('203.0.113.0/24');
     for (let i = 0; i < 50; i++) {
-      expect(await budget.reserveLoginAttempt('203.0.113.10')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('203.0.113.10');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     for (let i = 0; i < 5; i++) {
-      expect(await budget.reserveLoginAttempt('198.51.100.7')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('198.51.100.7');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     expect(await budget.reserveLoginAttempt('198.51.100.7')).toBeNull();
   });
@@ -200,18 +213,117 @@ describe('reserveLoginAttempt with LOGIN_RATE_LIMIT_ALLOWLIST and a shared store
   it('needs the store only for clients outside the list', async () => {
     allow('203.0.113.0/24');
     store.down = true;
-    expect(await budget.reserveLoginAttempt('203.0.113.10')).not.toBeNull();
+    const allowed = await budget.reserveLoginAttempt('203.0.113.10');
+    expect(allowed).not.toBeNull();
+    await allowed!.fail();
     await expect(budget.reserveLoginAttempt('198.51.100.7')).rejects.toBeInstanceOf(StoreUnavailableError);
   });
 });
 
 describe('the address a sign-in is counted by', () => {
   it('counts an IPv6 /64 as one client and exempts by the full address', async () => {
-    for (let i = 1; i <= 5; i++) expect(await budget.reserveLoginAttempt(`2001:db8:1:2::${i}`)).not.toBeNull();
+    for (let i = 1; i <= 5; i++) {
+      const attempt = await budget.reserveLoginAttempt(`2001:db8:1:2::${i}`);
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
+    }
     expect(await budget.reserveLoginAttempt('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBeNull();
     expect(await budget.reserveLoginAttempt('[2001:db8:1:2::7]')).toBeNull();
-    expect(await budget.reserveLoginAttempt('2001:db8:1:3::1')).not.toBeNull();
+    const elsewhere = await budget.reserveLoginAttempt('2001:db8:1:3::1');
+    expect(elsewhere).not.toBeNull();
+    await elsewhere!.refund();
     allow('2001:db8:1:2::9');
-    expect(await budget.reserveLoginAttempt('2001:db8:1:2::9')).not.toBeNull();
+    const allowed = await budget.reserveLoginAttempt('2001:db8:1:2::9');
+    expect(allowed).not.toBeNull();
+    await allowed!.refund();
+  });
+
+  it('caps mail sign-in failures at 20 per /56 and 40 per /48 while leaving neighbours and IPv4 untouched', async () => {
+    // 20 across distinct /64s of 2001:db8:10:0::/56.
+    for (let i = 0; i < 20; i++) {
+      expect(await budget.reserveLoginAttempt(`2001:db8:10:${i.toString(16)}::1`)).not.toBeNull();
+    }
+    expect(await budget.reserveLoginAttempt('2001:db8:10:ff::1')).toBeNull();
+    // Next /56 inside the same /48 still gets in.
+    expect(await budget.reserveLoginAttempt('2001:db8:10:100::1')).not.toBeNull();
+
+    // 40 across distinct /56s of 2001:db8:11::/48.
+    for (let i = 0; i < 40; i++) {
+      expect(await budget.reserveLoginAttempt(`2001:db8:11:${(i * 0x100).toString(16)}::1`)).not.toBeNull();
+    }
+    expect(await budget.reserveLoginAttempt('2001:db8:11:fe00::1')).toBeNull();
+    // Neighbour outside the /48 still gets in.
+    expect(await budget.reserveLoginAttempt('2001:db8:12:0::1')).not.toBeNull();
+
+    // A right password refunds only itself and never resets prior failures of the wider network.
+    for (let i = 0; i < 19; i++) {
+      expect(await budget.reserveLoginAttempt(`2001:db8:13:${i.toString(16)}::1`)).not.toBeNull();
+    }
+    const ok = await budget.reserveLoginAttempt('2001:db8:13:20::1');
+    expect(ok).not.toBeNull();
+    await ok!.refund();
+    expect(await budget.reserveLoginAttempt('2001:db8:13:21::1')).not.toBeNull();
+    expect(await budget.reserveLoginAttempt('2001:db8:13:22::1')).toBeNull();
+
+    // An allowlisted network passes even when its /56 and /48 are already full.
+    allow('2001:db8:11:fe00::/56');
+    expect(await budget.reserveLoginAttempt('2001:db8:11:fe00::1')).not.toBeNull();
+    expect(await budget.reserveLoginAttempt('2001:db8:11:fd00::1')).toBeNull();
+
+    // IPv4 stays per address (5 per address, neighbours in the same /24 unaffected).
+    for (let i = 0; i < 5; i++) await (await budget.reserveLoginAttempt('198.51.100.1'))!.fail();
+    expect(await budget.reserveLoginAttempt('198.51.100.1')).toBeNull();
+    expect(await budget.reserveLoginAttempt('198.51.100.2')).not.toBeNull();
+  });
+
+  it('uses twice and four times the /64 limit only for budgets that opt into wider steps', async () => {
+    // verifyBudget opts into widerMax: 5 / 10 / 20 (global 30).
+    for (let i = 0; i < 10; i++) {
+      expect(await budget.reserveVerifyProbe(`2001:db8:20:${i.toString(16)}::1`)).not.toBeNull();
+    }
+    expect(await budget.reserveVerifyProbe('2001:db8:20:ff::1')).toBeNull();
+    // Next /56 in the same /48 gets 10 more, taking the /48 to 20.
+    for (let i = 0; i < 10; i++) {
+      expect(await budget.reserveVerifyProbe(`2001:db8:20:${(0x100 + i).toString(16)}::1`)).not.toBeNull();
+    }
+    expect(await budget.reserveVerifyProbe('2001:db8:20:200::1')).toBeNull();
+    // Neighbour outside the /48 still gets in (global is 20 < 30).
+    expect(await budget.reserveVerifyProbe('2001:db8:21:0::1')).not.toBeNull();
+
+    // A budget without widerMax (ordinary use, no refund on success) stays on /64 only.
+    const ordinary = budget.createFailureBudget({ name: 'ordinary-use', clientMax: 5, globalMax: Infinity });
+    for (let i = 0; i < 50; i++) {
+      expect(await ordinary.reserve(`2001:db8:22:${i.toString(16)}::1`)).not.toBeNull();
+    }
+    const handoff = await import('@/lib/auth/handoff-store');
+    for (let i = 0; i < 50; i++) {
+      expect(await handoff.reserveHandoffCreate(`2001:db8:23:${i.toString(16)}::1`)).toBe(true);
+    }
+    // Hand-off redeem gives right ones back: 10 / 40 / 80, so one /64 can't use up its /56.
+    const burst = await Promise.all(Array.from({ length: 30 }, () => handoff.reserveHandoffRedeem('2001:db8:25::1')));
+    for (const attempt of burst) await attempt?.fail();
+    expect(await handoff.reserveHandoffRedeem('2001:db8:25::1')).toBeNull();
+    expect(await handoff.reserveHandoffRedeem('2001:db8:25:1::1')).not.toBeNull();
+    for (let i = 0; i < 40; i++) {
+      expect(await handoff.reserveHandoffRedeem(`2001:db8:24:${i.toString(16)}::1`)).not.toBeNull();
+    }
+    expect(await handoff.reserveHandoffRedeem('2001:db8:24:ff::1')).toBeNull();
+    expect(await handoff.reserveHandoffRedeem('2001:db8:24:100::1')).not.toBeNull();
+  });
+
+  it('counts wrong passwords and running checks of an IPv6 network together, whatever the order', async () => {
+    const at = (i: number) => `2001:db8:40:${i.toString(16)}::1`;
+    // One wrong password from each of 15 subnets leaves the /56 room for five checks at once.
+    for (let i = 0; i < 15; i++) await (await budget.reserveLoginAttempt(at(i)))!.fail();
+    const running = await Promise.all(Array.from({ length: 12 }, (_, i) => budget.reserveLoginAttempt(at(0x20 + i))));
+    expect(running.filter(Boolean)).toHaveLength(5);
+    // Right ones make room again, wrong ones don't.
+    await running[0]!.refund();
+    await running[1]!.fail();
+    expect(await budget.reserveLoginAttempt(at(0x40))).not.toBeNull();
+    expect(await budget.reserveLoginAttempt(at(0x41))).toBeNull();
+    // Several people behind one address of a quiet network still sign in at the same moment.
+    const office = await Promise.all(Array.from({ length: 11 }, () => budget.reserveLoginAttempt('2001:db8:41::1')));
+    expect(office.filter(Boolean)).toHaveLength(10);
   });
 });

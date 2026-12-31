@@ -11,7 +11,7 @@ import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
-import { markAnsweredByInReplyTo, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { markAnsweredByDraft, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { announceSent } from "@/lib/plugin-after-send";
@@ -189,7 +189,7 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
       // used to send without priority, read receipt, DSN, REQUIRETLS, plugin
       // headers and the classification label.
       const mode = data.initialData?.mode ?? data.mode;
-      const answers = replyAnswer(data.sourceEmailId ?? undefined, mode, data.sourceEmailSource ?? undefined);
+      const answers = replyAnswer(data.sourceEmailId ?? undefined, mode, data.sourceEmailSource ?? undefined) ?? sendData.answers;
       const result = await sendComposerMessage(sendEmail, sendClient, { ...sendData, answers });
       submitted = true;
       if (result.filingError) {
@@ -225,12 +225,14 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
             if (!row || (row.keywords as Record<string, boolean> | undefined)?.$draft) return null;
             return { ...archive, threadId: typeof row.threadId === 'string' ? row.threadId : undefined };
           }), undefined, answers);
-      } else if (!original && sendData.inReplyTo?.length) {
+      } else if (sendData.answers || sendData.inReplyTo?.length) {
         await settleReply(
           sendClient,
           result,
-          () => markAnsweredByInReplyTo(sendClient, result, sendData.inReplyTo, sendData.localAccountId),
+          () => markAnsweredByDraft(client, sendClient, result, sendData),
           null,
+          undefined,
+          answers,
         );
       }
 
@@ -277,10 +279,10 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
     });
   }, [closeTab, docked, requestCloseRef]);
 
-  const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
+  const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string; blobId?: string }) => {
     if (!client) return;
     // As the mail page's discard: through the login the draft was saved with.
-    await discardSavedDraft(draftId, draft, client, () => toast.error(t('email_composer.discard_signed_out')));
+    await discardSavedDraft(draftId, draft, () => toast.error(t('email_composer.discard_signed_out')), () => toast.info(t('email_viewer.quick_reply_copy_in_drafts')));
   }, [client, t]);
 
   const noteComposeDraft = useProTabStore((s) => s.noteComposeDraft);
@@ -334,7 +336,7 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
     );
   });
 
-  const popOut = useCallback((login: string | null) => {
+  const popOut = useCallback((login: string | null, startedFromEmail?: string) => {
     const target = openComposerWindow(login ?? useAuthStore.getState().activeAccountId);
     if (!target) return null;
     return {
@@ -345,10 +347,10 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
         initialData: state,
         sourceEmailId: data.sourceEmailId,
         sourceEmailSource: data.sourceEmailSource,
-        composeFromAccountEmail,
+        composeFromAccountEmail: startedFromEmail,
       }),
     };
-  }, [composeFromAccountEmail, data.sourceEmailId, data.sourceEmailSource]);
+  }, [data.sourceEmailId, data.sourceEmailSource]);
 
   // "Open in tab" of a docked reply: it goes on in a tab of its own, with its text.
   const openInTab = useCallback(() => ({

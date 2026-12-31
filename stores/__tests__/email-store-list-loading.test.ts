@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore, useEmailStore as store } from '@/stores/email-store';
-import { pendingInitialData, withDraftChanges } from '@/stores/email/folder-list';
+import { loadDraftThreads, pendingInitialData, withDraftChanges } from '@/stores/email/folder-list';
 import { useSettingsStore } from '@/stores/settings-store';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { useAuthStore, useAuthStore as auth } from '@/stores/auth-store';
@@ -8,15 +8,16 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { clearAllStores, evictAll, restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
-import { JMAPClient } from '@/lib/jmap/client';
+import { clientHostOf, JMAPClient } from '@/lib/jmap/client';
 import { createStore } from 'zustand/vanilla';
 import { bootEmailSnapshot, settleStartMailLink } from '@/stores/email/snapshot';
-import { forgetMailSnapshot, useOfflineStore } from '@/lib/offline/state';
+import { forgetMailSnapshot, writeEnabled } from '@/lib/offline/state';
 import type { Mailbox, Email, CollectionChanges } from '@/lib/jmap/types';
-import type { StateChange } from '@/lib/jmap/core/protocol';
+import type { JmapResponse, StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import type { SortLevel } from '@/lib/message-list-order';
+import { firstPageIn } from '@/stores/email/list-requests';
 import type { EmailStore } from '@/stores/email/types';
 import { freshStores } from './helpers/fresh-stores';
 
@@ -584,11 +585,12 @@ describe('draft threads', () => {
 
   describe('draft conversations and thread sizes with the folder page', () => {
     beforeEach(() => {
+      forgetFolderLists();
       useSettingsStore.setState({ emailsPerPage: 50 } as never);
       useEmailStore.setState({
         isUnifiedView: false, unifiedRole: null, crossView: null, viewingAccountId: null, selectedKeyword: null,
         selectedMailbox: 'inbox', searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-        emails: [], threadEmailCounts: new Map(), draftThreads: new Map(),
+        emails: [], emailListSync: null, threadEmailCounts: new Map(), draftThreads: new Map(),
         mailboxes: [
           { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 2, unreadEmails: 0 } as Mailbox,
           { id: 'sent', name: 'Sent', role: 'sent', totalEmails: 0, unreadEmails: 0 } as Mailbox,
@@ -603,6 +605,220 @@ describe('draft threads', () => {
         getClientForAccount: (id: string) => (id === 'account-a' ? client : undefined) as never,
       } as never);
     }
+
+    it.each(['finish', 'switch', 'fail'])('shows rows before a legacy proxy draft lookup: %s', async mode => {
+      const client = makeClient({});
+      const pending = Promise.withResolvers<Record<string, string>>();
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      const read = vi.spyOn(client, 'getDraftThreads').mockReturnValue(pending.promise);
+      connect(client);
+      await useEmailStore.getState().fetchEmails(client, 'inbox');
+      expect(useEmailStore.getState().isLoading).toBe(false);
+      expect(useEmailStore.getState().emails[0].id).toBe('e1');
+      expect(read).toHaveBeenCalledOnce();
+      if (mode === 'switch') useEmailStore.getState().selectMailbox('sent');
+      if (mode === 'fail') pending.reject(new Error('draft lookup failed'));
+      else pending.resolve({ d1: 't1' });
+      await pending.promise.catch(() => {});
+      expect(Object.fromEntries(useEmailStore.getState().draftThreads)).toEqual(mode === 'finish' ? { d1: 't1' } : {});
+      expect(read).toHaveBeenCalledOnce();
+    });
+
+    it.each(['finish', 'leave', 'failure'])('recovers drafts missing from a cold-load delta: %s', async mode => {
+      const client = makeClient({});
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      client.getEmailChanges = vi.fn(async (oldState: string) => ({
+        oldState, newState: 's2', hasMoreChanges: false, updatedProperties: null,
+        created: oldState === 's1' ? ['saved'] : [], updated: [], destroyed: [],
+      }));
+      vi.spyOn(client, 'getSomeEmails').mockResolvedValue([
+        { ...row('saved', 't2', { $draft: true }), mailboxIds: { drafts: true } },
+      ]);
+      const first = Promise.withResolvers<Record<string, string>>();
+      const retry = Promise.withResolvers<Record<string, string>>();
+      const complete = { existing: 't1', saved: 't2' };
+      const read = vi.spyOn(client, 'getDraftThreads')
+        .mockReturnValueOnce(first.promise).mockReturnValueOnce(retry.promise).mockResolvedValue(complete);
+      connect(client);
+      const get = useEmailStore.getState;
+      const reopen = async () => {
+        if (get().selectedMailbox !== 'sent') get().selectMailbox('sent');
+        get().selectMailbox('inbox');
+        await get().fetchEmails(client, 'inbox');
+        expect(client.getEmails).toHaveBeenCalledOnce();
+      };
+      await get().fetchEmails(client, 'inbox');
+      await get().handleStateChange({ '@type': 'StateChange', changed: { me: { Email: 's2' } } }, client);
+      const partial = get().draftThreads;
+      expect(Object.fromEntries(partial)).toEqual({ saved: 't2' });
+      if (mode === 'leave') get().selectMailbox('sent');
+      first.resolve({ existing: 't1', obsolete: 't3' });
+      await first.promise;
+      if (mode === 'leave') {
+        expect(read).toHaveBeenCalledOnce();
+        expect(get().draftThreads.size).toBe(0);
+        await reopen();
+      }
+      expect(get().draftThreads).toBe(partial);
+      expect(get().isLoading).toBe(false);
+      expect(read).toHaveBeenCalledTimes(2);
+      if (mode === 'failure') {
+        retry.reject(new Error('offline'));
+        await retry.promise.catch(() => {});
+        expect(get().draftThreads).toBe(partial);
+        expect(read).toHaveBeenCalledTimes(2);
+        await reopen();
+      } else {
+        retry.resolve(complete);
+        await retry.promise;
+      }
+      expect(Object.fromEntries(get().draftThreads)).toEqual(complete);
+      await reopen();
+      expect(Object.fromEntries(get().draftThreads)).toEqual(complete);
+      expect(read).toHaveBeenCalledTimes(mode === 'failure' ? 3 : 2);
+    });
+
+    it.each(['destroyed', 'trashed', 'sent'] as const)('does not bring back a reply draft removed before the first scan finishes: %s', async mode => {
+      const client = makeClient({});
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      useEmailStore.setState({
+        mailboxes: [
+          ...useEmailStore.getState().mailboxes,
+          { id: 'trash', name: 'Trash', role: 'trash', totalEmails: 0, unreadEmails: 0 } as Mailbox,
+        ],
+      });
+      client.getEmailChanges = vi.fn(async (oldState: string) => ({
+        oldState, newState: 's2', hasMoreChanges: false, updatedProperties: null,
+        created: [],
+        updated: mode === 'destroyed' ? [] : ['d1'],
+        destroyed: mode === 'destroyed' ? ['d1'] : [],
+      }));
+      vi.spyOn(client, 'getSomeEmails').mockResolvedValue(
+        mode === 'trashed'
+          ? [{ ...row('d1', 't1', { $draft: true }), mailboxIds: { trash: true } }]
+          : mode === 'sent'
+            ? [{ ...row('d1', 't1', { $seen: true }), mailboxIds: { sent: true } }]
+            : [],
+      );
+      const first = Promise.withResolvers<Record<string, string>>();
+      const read = vi.spyOn(client, 'getDraftThreads').mockReturnValueOnce(first.promise);
+      connect(client);
+      const get = useEmailStore.getState;
+
+      await get().fetchEmails(client, 'inbox');
+      expect(get().draftThreads.size).toBe(0);
+
+      await get().handleStateChange({ '@type': 'StateChange', changed: { me: { Email: 's2' } } }, client);
+      expect(get().emailListSync?.state).toBe('s2');
+
+      // The first scan read the account before the draft was discarded.
+      first.resolve({ d1: 't1', d2: 't2' });
+      await first.promise;
+
+      expect(Object.fromEntries(get().draftThreads)).toEqual({ d2: 't2' });
+
+      // Reopening the folder from the cache must keep the discarded draft gone.
+      get().selectMailbox('sent');
+      get().selectMailbox('inbox');
+      await get().fetchEmails(client, 'inbox');
+      expect(Object.fromEntries(get().draftThreads)).toEqual({ d2: 't2' });
+      expect(read).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a completed scan as the baseline when a later delta removes the last draft', async () => {
+      const client = makeClient({});
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      const read = vi.spyOn(client, 'getDraftThreads').mockResolvedValue({ old: 't1' });
+      client.getEmailChanges = vi.fn(async () => ({
+        oldState: 's1', newState: 's2', hasMoreChanges: false, updatedProperties: null,
+        created: [], updated: [], destroyed: ['old'],
+      }));
+      connect(client);
+      const get = useEmailStore.getState;
+      await get().fetchEmails(client, 'inbox');
+      expect(get().draftThreads.get('old')).toBe('t1');
+      await get().handleStateChange({ '@type': 'StateChange', changed: { me: { Email: 's2' } } }, client);
+      expect(get().draftThreads.size).toBe(0);
+      get().selectMailbox('sent');
+      get().selectMailbox('inbox');
+      await get().fetchEmails(client, 'inbox');
+      expect(read).toHaveBeenCalledOnce();
+      expect(get().draftThreads.size).toBe(0);
+    });
+
+    it.each(['saved', 'removed', 'state advanced'])('does not reuse a pending draft scan after a reply changed: %s', async change => {
+      // Exercise the real client: stubbing getDraftThreads would hide a shared request.
+      const client = new JMAPClient('https://mail.example.com', 'user@example.com', 'pass');
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      vi.spyOn(client, 'getAccountId').mockReturnValue('me');
+      vi.spyOn(client, 'getEmails').mockImplementation(makeClient({}).getEmails);
+      const state = vi.spyOn(client, 'getKnownState').mockReturnValue('s1');
+      const reads = vi.spyOn(client, 'getDraftThreads');
+      const first = Promise.withResolvers<JmapResponse>();
+      const second = Promise.withResolvers<JmapResponse>();
+      const scan = vi.spyOn(clientHostOf(client).backgroundTransport, 'request')
+        .mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      const answer = (id: string, threadId: string): JmapResponse => ({
+        methodResponses: [['Email/get', { list: [{ id, threadId }] }, 'draftThreads']],
+      });
+      connect(client);
+      if (change === 'removed') useEmailStore.setState({ draftThreads: new Map([['old', 't1']]) });
+      await useEmailStore.getState().fetchEmails(client, 'inbox');
+      expect(scan).toHaveBeenCalledOnce();
+
+      if (change === 'state advanced') state.mockReturnValue('s2');
+      else useEmailStore.setState({ draftThreads: change === 'saved' ? new Map([['new', 't2']]) : new Map() });
+      const current = useEmailStore.getState().draftThreads;
+      await useEmailStore.getState().refreshCurrentMailbox(client);
+      expect(scan).toHaveBeenCalledTimes(2);
+      expect(useEmailStore.getState().isLoading).toBe(false);
+
+      // The old answer must neither replace the delta nor clear the new pending read.
+      first.resolve(answer('old', 't1'));
+      await reads.mock.results[0].value;
+      expect(useEmailStore.getState().draftThreads).toBe(current);
+      await useEmailStore.getState().refreshCurrentMailbox(client);
+      expect(scan).toHaveBeenCalledTimes(2);
+      second.resolve(answer('fresh', 't2'));
+      await reads.mock.results[1].value;
+      expect(Object.fromEntries(useEmailStore.getState().draftThreads)).toEqual({ fresh: 't2' });
+    });
+
+    it.each(['success', 'failure'])('ignores a late scan after the newer scan settled: %s', async outcome => {
+      const client = makeClient({});
+      const old = Promise.withResolvers<Record<string, string>>();
+      const fresh = Promise.withResolvers<Record<string, string>>();
+      const read = vi.spyOn(client, 'getDraftThreads')
+        .mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise).mockResolvedValue(undefined);
+      const load = () => loadDraftThreads(client, 'me', () => true, useEmailStore.setState, useEmailStore.getState);
+      load();
+      useEmailStore.setState({ draftThreads: new Map([['saved', 't2']]) });
+      load();
+      expect(read).toHaveBeenCalledTimes(2);
+      if (outcome === 'success') fresh.resolve({ saved: 't2', other: 't1' });
+      else fresh.reject(new Error('offline'));
+      await fresh.promise.catch(() => {});
+      old.resolve({});
+      await old.promise;
+      expect(Object.fromEntries(useEmailStore.getState().draftThreads)).toEqual(
+        outcome === 'success' ? { saved: 't2', other: 't1' } : { saved: 't2' });
+      load();
+      expect(read).toHaveBeenCalledTimes(3);
+    });
+
+    it('only shares a pending scan within the same client and account', () => {
+      const a = makeClient({});
+      const b = makeClient({});
+      const load = (client: IJMAPClient, account?: string) =>
+        loadDraftThreads(client, account, () => true, useEmailStore.setState, useEmailStore.getState);
+      load(a);
+      load(a, 'me');
+      expect(a.getDraftThreads).toHaveBeenCalledOnce();
+      load(a, 'other');
+      load(b, 'other');
+      expect(a.getDraftThreads).toHaveBeenCalledTimes(2);
+      expect(b.getDraftThreads).toHaveBeenCalledOnce();
+    });
 
     it('stores the drafts the page brought', async () => {
       const client = makeClient({ draftThreads: { d1: 't1' } });
@@ -1175,22 +1391,31 @@ describe('list ownership', () => {
       await done;
       visible(operation === 'pagination' ? ['head', 'page-two'] : ['fresh-head']);
     });
-    for (const operation of ['pagination', 'refresh'] as const) {
-      for (const outcome of ['success', 'error'] as const) {
-        it.each([false, true])(`${operation} before the query write preserves search ${outcome}, deferred=%s`, async delayed => {
-          seed();
-          const search = load('quick'); // searchQuery has not been written yet.
-          const passive = operation === 'pagination'
-            ? store.getState().loadMoreEmails(a) : store.getState().refreshCurrentMailbox(a);
-          expect(reads[1].method).toBe('getEmails');
-          if (delayed) await tick();
-          settle(reads[0], outcome, 'search-hit'); await search;
-          reads[1].reply.resolve(page('unfiltered-folder-row')); await passive;
-          visible(outcome === 'success' ? ['search-hit'] : [], {
-            query: 'invoice', error: outcome === 'error' ? 'stale failure' : null,
-          });
+    for (const outcome of ['success', 'error'] as const) {
+      it.each([false, true])(`pagination before the query write preserves search ${outcome}, deferred=%s`, async delayed => {
+        seed();
+        const search = load('quick'); // searchQuery has not been written yet.
+        const passive = store.getState().loadMoreEmails(a);
+        expect(reads[1].method).toBe('getEmails');
+        if (delayed) await tick();
+        settle(reads[0], outcome, 'search-hit'); await search;
+        reads[1].reply.resolve(page('unfiltered-folder-row')); await passive;
+        visible(outcome === 'success' ? ['search-hit'] : [], {
+          query: 'invoice', error: outcome === 'error' ? 'stale failure' : null,
         });
-      }
+      });
+      it.each([false, true])(`refresh before the query write waits for search ${outcome} and asks for the search, deferred=%s`, async delayed => {
+        seed();
+        const search = load('quick'); // searchQuery has not been written yet.
+        const refresh = store.getState().refreshCurrentMailbox(a);
+        if (delayed) await tick();
+        expect(reads).toHaveLength(1);
+        settle(reads[0], outcome, 'search-hit'); await search;
+        await vi.waitFor(() => expect(reads).toHaveLength(2));
+        expect(reads[1].method).toBe('advancedSearchEmails');
+        reads[1].reply.resolve(page('newer-hit')); await refresh;
+        visible(['newer-hit'], { query: 'invoice', error: outcome === 'error' ? 'stale failure' : null });
+      });
     }
     // The search box hands over its text on blur and the filter panel writes
     // filters before any search runs: the page in flight is dropped, and the
@@ -1257,6 +1482,8 @@ describe('list ownership', () => {
         await vi.waitFor(() => expect(reads).toHaveLength(1));
         reads[0].reply.resolve(page('unified-head')); await done;
         visible(['unified-head']);
+        // Its reading is over: a refresh or a push doesn't wait for it any more.
+        await firstPageIn(store.getState);
         expect(store.getState().emails[0]).toMatchObject({ sourceAccountId: 'owner-a', sourceClientAccountId: 'login-a' });
         // fetchEmails' virtual-id routing is covered by the existing dedicated tests;
         // leave this view through the real navigation action, not a manual flag edit.
@@ -1517,7 +1744,7 @@ describe('snapshot account', () => {
     // The store restores the snapshot when its module loads.
     it('is restored for the account it was taken from', { timeout: 30_000 }, async () => {
       persistSession('alice@mail.example');
-      localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+      localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
       vi.resetModules();
       const fresh = await import('@/stores/email-store');
       expect(fresh.useEmailStore.getState().mailboxes).toHaveLength(1);
@@ -1525,6 +1752,12 @@ describe('snapshot account', () => {
 
     it('is ignored for another account', () => {
       persistSession('bob@mail.example');
+      localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+      expect(bootStore().getState().mailboxes).toHaveLength(0);
+    });
+
+    it('is ignored when it may hold the hits of a search with filters as the folder\'s rows', () => {
+      persistSession('alice@mail.example');
       localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
       expect(bootStore().getState().mailboxes).toHaveLength(0);
     });
@@ -1549,12 +1782,12 @@ describe('snapshot account', () => {
     afterEach(() => {
       vi.useRealTimers();
       useAuthStore.setState({ activeAccountId: null });
-      useOfflineStore.setState({ enabled: [] });
+      writeEnabled([]);
     });
 
     it('isn\'t written', async () => {
       const store = bootStore();
-      useOfflineStore.setState({ enabled: ['alice@mail.example'] });
+      writeEnabled(['alice@mail.example']);
       store.setState(STATE as never);
       await vi.advanceTimersByTimeAsync(1500);
       expect(localStorage.getItem('email-snapshot')).toBeNull();
@@ -1562,14 +1795,14 @@ describe('snapshot account', () => {
 
     it('is written for an account outside it', async () => {
       const store = bootStore();
-      useOfflineStore.setState({ enabled: ['bob@mail.example'] });
+      writeEnabled(['bob@mail.example']);
       store.setState(STATE as never);
       await vi.advanceTimersByTimeAsync(1500);
       expect(JSON.parse(localStorage.getItem('email-snapshot') ?? '{}').account).toBe('alice@mail.example');
     });
 
     it('goes only when that account\'s store can take over', () => {
-      localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+      localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
       forgetMailSnapshot('bob@mail.example');
       expect(localStorage.getItem('email-snapshot')).not.toBeNull();
       forgetMailSnapshot('alice@mail.example');
@@ -1617,7 +1850,7 @@ describe('snapshot account', () => {
     function boot(path: string, snapshot: Record<string, unknown>) {
       window.history.replaceState(null, '', path);
       persistSession('alice@mail.example');
-      localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', ...snapshot }));
+      localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', ...snapshot }));
       return bootStore().getState();
     }
 

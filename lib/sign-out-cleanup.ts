@@ -79,6 +79,9 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // Which accounts' data waits for a new sign-in, and until when.
   'bulwark-offline-evicted',
   'bulwark-offline-evicted-owners',
+  // Stores set aside for the unsent mail in them, gone with the files.
+  'bulwark-offline-set-aside', 'bulwark-offline-set-aside-beside',
+  'bulwark-offline-changed-owners',
   // Whose each store is: as long as one waits, the next sign-in under its address is compared with it.
   'bulwark-offline-owners',
   // Which of those records are from before mount paths were noted: accounts as well.
@@ -89,7 +92,7 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark-offline-health',
 ];
 
-const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-offline-owners-origin-only', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
+const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-set-aside', 'bulwark-offline-set-aside-beside', 'bulwark-offline-changed-owners', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-offline-owners-origin-only', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
 
 /**
  * What's the accounts' but isn't the local store's: a wipe of one account that leaves others
@@ -222,7 +225,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   forgetMailViewShape();
   clearSessionHandoffs();
   // Text a closing pop-out couldn't save: the next sign-in in this tab would be offered it.
-  clearRescuedDrafts();
+  clearRescuedDrafts({ keepSetAside: options.keepLocalStore });
   void closeShownNotifications().catch(() => {});
   // Attachment bytes a plugin staged for an upload that never started.
   void fileStorage.clearFiles().catch(() => {});

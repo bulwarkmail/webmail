@@ -18,6 +18,7 @@ import { ReceivedLabelChip } from "./received-label-chip";
 import { RecipientPopover } from "./recipient-popover";
 import { parseSubAddress } from "@/lib/sub-addressing";
 import { useSettingsStore } from "@/stores/settings-store";
+import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import type { DetailCategory } from "@/lib/plugin-sandbox/detail-rows";
 import { AUTH_DETAIL_GRID_CLASS, DETAIL_GRID_CLASS, PluginDetailAuthRows, PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
 
@@ -370,6 +371,7 @@ export function MessageDetailsPanel({
 }) {
   const t = useTranslations('email_viewer');
   const isOwn = useIsMe(currentUserEmail);
+  const formatAddress = useOwnDomainAddress();
   const sender = shownSender(email.from?.[0]);
   const { verification: senderVerification, label: senderVerificationLabel, message: senderVerificationMessage } = senderCheckText(email, t);
   const translateAuthResult = (result?: string) => {
@@ -481,8 +483,8 @@ export function MessageDetailsPanel({
                   name={sender.name}
                   email={sender.email}
                   label={(
-                    <bdi className="block text-muted-foreground" title={sender.email}>
-                      <BreakableAddress text={sender.email} />
+                    <bdi className="block text-muted-foreground" title={formatAddress(sender.email)}>
+                      <BreakableAddress text={formatAddress(sender.email)} />
                     </bdi>
                   )}
                   onViewContact={onViewContact}
@@ -502,7 +504,7 @@ export function MessageDetailsPanel({
                         name={name}
                         email={address}
                         label={name && name !== address
-                          ? <><bdi>{name}</bdi> <bdi className="text-muted-foreground">&lt;<BreakableAddress text={address} />&gt;</bdi></>
+                          ? <><bdi>{name}</bdi> <bdi className="text-muted-foreground">&lt;<BreakableAddress text={formatAddress(address)} />&gt;</bdi></>
                           : undefined}
                         onViewContact={onViewContact}
                         className="text-sm"

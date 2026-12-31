@@ -3,7 +3,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
-import { resolveEmailActionContext } from '@/stores/email/routing';
+import { resolveEmailActionContext, sourceElsewhere } from '@/stores/email/routing';
 import { useIdentityStore } from '@/stores/identity-store';
 import { cachedIdentitiesForAccount, cachedRemoteIdentities } from '@/hooks/use-pro-multi-account-identities';
 import { extractListId, headerValue, isSpamBypassedStatus, unfoldHeader } from './quick-rules';
@@ -68,6 +68,7 @@ export function resolveQuickRuleTarget(get: StoreGet, email: Email): QuickRuleTa
     ? context.accountId
     : sharedFolder?.accountId ?? ownAccountId;
   const clientAccountId = email.sourceClientAccountId
+    ?? sourceElsewhere(get(), email)?.login
     ?? get().viewingAccountId
     ?? auth.activeAccountId
     ?? null;
@@ -112,7 +113,7 @@ function serverMailboxes(mailboxes: Mailbox[]): Mailbox[] {
 }
 
 /** Whether `client` may read and write the Sieve script of `accountId`. */
-function accountSupportsSieve(client: IJMAPClient, accountId: string): boolean {
+export function accountSupportsSieve(client: IJMAPClient, accountId: string): boolean {
   if (typeof client.supportsSieve !== 'function' || !client.supportsSieve()) return false;
   if (accountId === client.getSieveAccountId()) return true;
   const accounts = typeof client.getSieveAccounts === 'function' ? client.getSieveAccounts() : null;

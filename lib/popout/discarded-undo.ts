@@ -30,6 +30,8 @@ export interface TrashedDraft {
   draftId: string;
   /** The JMAP account it lives in, when not the login's own. */
   accountId?: string;
+  /** Its blob id, to know the version by. */
+  blobId?: string;
 }
 
 interface Kept {
@@ -71,7 +73,7 @@ async function destroy({ login, trashed }: Kept, check = true): Promise<void> {
   if (!client) return;
   try {
     if (check && !(await onlyInTrash(client, trashed))) return;
-    await client.deleteEmail(trashed.draftId, trashed.accountId);
+    await client.removeDraftVersion(trashed.draftId, trashed.accountId, trashed.blobId);
   } catch (error) {
     console.error('Failed to discard draft:', error);
   }
@@ -87,12 +89,13 @@ function forget(token: string, destroyDraft: boolean): Kept | null {
 }
 
 /**
- * A saved draft to Trash, for Undo to bring back. False when that didn't work: the draft
- * is then deleted as before, and Undo brings the text back as a new draft.
+ * A saved draft to Trash, for Undo to bring back. False when that didn't work, or when it
+ * isn't that draft: it stays where it is, and Undo brings the text back as a new draft.
  */
 export async function trashDiscardedDraft(login: string | null, draft: TrashedDraft): Promise<boolean> {
   const client = clientFor(login);
   if (!client) return false;
+  if (!(await client.isDraftVersion(draft.draftId, draft.accountId, draft.blobId))) return false;
   try {
     const trash = await mailboxWithRole(client, 'trash', draft.accountId);
     if (!trash) throw new Error('No Trash');
@@ -100,7 +103,6 @@ export async function trashDiscardedDraft(login: string | null, draft: TrashedDr
     return true;
   } catch (error) {
     console.warn('Could not move a discarded draft to Trash:', error);
-    await client.deleteEmail(draft.draftId, draft.accountId).catch((failed: unknown) => console.error('Failed to discard draft:', failed));
     return false;
   }
 }
@@ -118,8 +120,8 @@ export function restoredPayload(payload: ComposePopoutPayload, trashed?: Trashed
     initialFiles: undefined,
     initialData: data
       ? trashed
-        ? { ...data, draftId: trashed.draftId, draftAccountId: trashed.accountId, unedited: undefined, unsaved: true }
-        : { ...data, draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, unedited: undefined, unsaved: true }
+        ? { ...data, draftId: trashed.draftId, draftAccountId: trashed.accountId, draftBlobId: trashed.blobId, unedited: undefined, unsaved: true }
+        : { ...data, draftId: null, draftAccountId: undefined, draftBlobId: undefined, draftLocalAccountId: undefined, unedited: undefined, unsaved: true }
       : data,
   };
 }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
+import { useThemeStore } from '../theme-store';
 import { DEFAULT_SETTINGS, DEVICE_LOCAL_SETTING_KEYS, effectiveMailLayout, type SettingsState } from '../settings-state';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from '../settings-keywords';
 import { DEFAULT_DENSITY, densityVarsFor, type Density } from '@/lib/density';
@@ -58,6 +59,56 @@ describe('settings export', () => {
     expect(imports({ emailDownloadTemplate: 5, filenameLowercase: 'yes', postExportAction: 'burn' })).toBe(true);
     const { emailDownloadTemplate, filenameLowercase, postExportAction } = DEFAULT_SETTINGS;
     expect(settings()).toMatchObject({ emailDownloadTemplate, filenameLowercase, postExportAction });
+  });
+
+  it('restores custom colours for both modes from a settings file without adding them to a sync push', () => {
+    const theme = useThemeStore.getState();
+    theme.activateTheme(null);
+    theme.setCustomToken(null, 'light', 'primary', '#147852');
+    theme.setCustomToken(null, 'dark', 'primary', '#abcdef');
+    const file = settings().exportSettings();
+    expect(JSON.parse(settings().exportSettings({ forSync: true }))).not.toHaveProperty('customTokens');
+    theme.resetCustomTokens(null);
+    expect(settings().importSettings(file)).toBe(true);
+    expect(useThemeStore.getState().customTokens.default).toEqual({ light: { primary: '#147852' }, dark: { primary: '#abcdef' } });
+    expect(document.getElementById('active-theme')?.textContent).toContain('#147852');
+    theme.resetCustomTokens(null);
+  });
+
+  it('keeps the theme when the file names a mode this build does not know', () => {
+    useThemeStore.getState().setTheme('dark', { chosen: true });
+    expect(imports({ theme: 'future-mode' })).toBe(true);
+    expect(useThemeStore.getState().theme).toBe('dark');
+  });
+
+  it.each([
+    ['plainLanguage', true],
+    ['autoSaveDraftInterval', 60000],
+    ['attachmentPosition', 'below-message'],
+  ] as const)('recognises an old file containing only %s without restoring the retired setting', (key, value) => {
+    expect(imports({ [key]: value })).toBe(true);
+    expect(settings()).not.toHaveProperty(key);
+  });
+
+  it('resets the theme pick from a file containing only the choice flag', () => {
+    useThemeStore.setState({ themeChoiceMade: true });
+    expect(imports({ themeChoiceMade: false })).toBe(true);
+    expect(useThemeStore.getState().themeChoiceMade).toBe(false);
+  });
+
+  it.each([
+    ['themeChosen', false],
+    ['deletedTemplateIds', {}],
+    ['deletedSubscriptionIds', {}],
+  ] as const)('recognises a file containing only %s from another store', (key, value) => {
+    expect(imports({ [key]: value })).toBe(true);
+  });
+
+  it('refuses a file without any settings, but not an account\'s empty copy', () => {
+    expect(imports({})).toBe(false);
+    expect(imports({ hello: 'world' })).toBe(false);
+    expect(imports([])).toBe(false);
+    expect(imports({ hello: 'world' }, { serverAccountId: 'a' })).toBe(true);
   });
 
   it('ignores a value for deleting junk for good that is not a boolean', () => {

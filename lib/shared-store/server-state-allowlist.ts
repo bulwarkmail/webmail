@@ -24,6 +24,7 @@ export interface AllowedState {
 }
 
 export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
+  { site: 'lib/auth/stored-name.ts#saidNameless', class: 'per-process', why: 'whether this process has logged a token sign-in with no username from the mail server' },
   { site: 'lib/auth/slot-account.ts#accountInSlot', class: 'per-process', why: 'set by the browser\'s account list only, the server never looks an account up through it' },
   { site: 'lib/env-flag.ts#warned', class: 'per-process', why: 'which unknown on/off words this process has logged' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#scheduledSubmissions', class: 'per-process', why: 'dev mock JMAP server, removed from the Docker build' },
@@ -48,6 +49,8 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'app/api/favicon/route.ts#negativeCache', class: 'cache', why: 'sender icons that failed, 1 day' },
   { site: 'app/api/remote-content/[token]/route.ts#inFlight', class: 'per-process', why: 'caps this process\'s concurrent remote picture fetches' },
   { site: 'app/api/remote-content/[token]/route.ts#pictureBudget', class: 'per-process', why: 'remote pictures held in this process\'s memory' },
+  { site: 'app/api/inline-image/route.ts#inFlight', class: 'per-process', why: 'limits concurrent signature picture fetches in this process' },
+  { site: 'app/api/inline-image/route.ts#imageBudget', class: 'per-process', why: 'signature images held in this process\'s memory' },
   { site: 'lib/remote-content-delegate.ts#lastWarning', class: 'per-process', why: 'the last configuration warning of the operator\'s remote content proxy, logged once per process' },
   { site: 'app/api/fetch-ical/route.ts#feedBudget', class: 'per-process', why: 'calendar feeds held in this process\'s memory' },
   { site: 'app/api/account/stalwart/jmap/route.ts#answerBudget', class: 'per-process', why: 'JMAP answers held in this process\'s memory' },
@@ -107,6 +110,7 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'lib/theme-color-meta.ts#enabled', class: 'per-process', why: 'browser-side module reached through a shared import' },
   { site: 'lib/theme-color-meta.ts#scheduled', class: 'per-process', why: 'browser-side module reached through a shared import' },
   { site: 'lib/third-party-mode.ts#state', class: 'per-process', why: 'browser-side state; the server only uses its parse helpers' },
+  { site: 'lib/third-party-mode.ts#customFaviconUpstream', class: 'per-process', why: 'browser-side copy of /api/config; the server reads FAVICON_UPSTREAM_URL itself' },
   { site: 'lib/third-party-mode.ts#lastMode', class: 'per-process', why: 'browser-side state, read from localStorage; the server only uses its parse helpers' },
   { site: 'lib/trusted-authserv.ts#trusted', class: 'per-process', why: 'browser-side copy of /api/config; the server only uses its parse helpers' },
   { site: 'lib/trusted-authserv.ts#spamBlockTrusted', class: 'per-process', why: 'browser-side copy of /api/config; the server never sets or reads it' },

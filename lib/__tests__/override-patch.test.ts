@@ -70,6 +70,15 @@ describe('applyOverridePatch', () => {
     });
   });
 
+  it('finds the series participant whichever way an international domain is written', () => {
+    const answered = { org: { '@type': 'Participant', calendarAddress: 'mailto:a@bücher.example', name: 'Anna', participationStatus: 'accepted' } };
+    const occurrence = applyOverridePatch({ ...series, participants: answered } as unknown as CalendarEvent, {
+      participants: { n1: { '@type': 'Participant', calendarAddress: 'mailto:a@xn--bcher-kva.example' } },
+    });
+    expect(Object.keys(occurrence.participants ?? {})).toEqual(['org']);
+    expect(occurrence.participants?.org).toMatchObject({ name: 'Anna', participationStatus: 'accepted' });
+  });
+
   it('applies shorter paths first, so a pointer refines a value set whole in the same patch', () => {
     const occurrence = applyOverridePatch(series, {
       'locations/l1/name': 'Room B',

@@ -6,7 +6,7 @@ import { loggableError } from '@/lib/oauth/answer-summary';
 import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
-import { updateUserSettings, loadUserSettings, deleteUserSettings, storedSettingsBytes } from '@/lib/settings-sync';
+import { updateUserSettings, loadUserSettings, deleteUserSettings, storedSettingsBytes, takeOverSettings } from '@/lib/settings-sync';
 import { SETTINGS_MAX_BYTES, SettingsTooLargeError, boundStoredSettings } from '@/lib/settings-sync-limits';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { readBodyCapped } from '@/lib/security/capped-body';
@@ -20,6 +20,7 @@ import { mergeStoredSubscriptions } from '@/lib/calendar-subscription-sync';
 import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
 import { mergeStoredPluginSync } from '@/lib/plugin-sync';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
+import { storedName } from '@/lib/auth/stored-name';
 import { policyAddress, type StoredLogin } from '@/lib/auth/policy-address';
 import { slotLoginLiveness } from '@/lib/stalwart/credentials';
 import { withoutTrailingSlashes } from '@/lib/http-url';
@@ -94,7 +95,8 @@ function storageServerUrl(url: string): string {
 }
 
 interface VerifiedIdentity {
-  accountName: string;
+  /** What the settings are filed under (storedName); null keeps none for this sign-in. */
+  name: string | null;
   login: StoredLogin;
 }
 
@@ -103,10 +105,10 @@ interface VerifiedIdentity {
  * With multi-account, the requesting account may be on any slot.
  * Checks both basic-auth session cookies and stalwart auth context cookies
  * (used by OAuth/SSO and TOTP-upgraded sessions).
- * Returns the sign-in with the account name to key the settings on, or null
- * when no cookie matches. That is the cookie's `accountName` when it has one: a Bearer
- * login claimed with a bare local part must not share `john`'s settings
- * with every other `john` on a multi-domain server.
+ * Returns the sign-in with the name to key the settings on, or null when no
+ * cookie matches. That name is the mail server's own (lib/auth/stored-name.ts):
+ * a Bearer login may claim a bare local part or any address of its account,
+ * and must not share the settings of somebody else who has it.
  *
  * A cookie counts only while the mail server still takes the password or
  * token in it (GHSA-pgpj-r2xr-985r): a revoked app password ends the
@@ -117,6 +119,15 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
   const cookieStore = await cookies();
   const normalizedServerUrl = withoutTrailingSlashes(serverUrl);
   let unreachable = false;
+  const identified = async (login: StoredLogin, slot: number): Promise<VerifiedIdentity | null> => {
+    const stored = await storedName({ ...login, slot }, request);
+    if (stored === 'unavailable') {
+      unreachable = true;
+      return null;
+    }
+    if (stored) await takeOverSettings(stored.name, stored.earlier, storageServerUrl(serverUrl));
+    return { name: stored?.name ?? null, login };
+  };
 
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     // The context cookie first: it is the one that knows the account name,
@@ -125,7 +136,10 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
     const ctx = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     if (ctx && ctx.username === username && withoutTrailingSlashes(ctx.serverUrl) === normalizedServerUrl) {
       const liveness = await slotLoginLiveness(request, cookieStore, slot, ctx);
-      if (liveness === 'valid') return { accountName: ctx.accountName ?? username, login: ctx };
+      if (liveness === 'valid') {
+        const identity = await identified(ctx, slot);
+        if (identity) return identity;
+      }
       if (liveness === 'unreachable') unreachable = true;
       continue;
     }
@@ -142,7 +156,10 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
         if (await rememberedSessionPastMaxAge(session, request)) continue;
         const login = { ...session, authHeader: sessionAuthHeader(session) };
         const liveness = await slotLoginLiveness(request, cookieStore, slot, login);
-        if (liveness === 'valid') return { accountName: username, login };
+        if (liveness === 'valid') {
+          const identity = await identified(login, slot);
+          if (identity) return identity;
+        }
         if (liveness === 'unreachable') unreachable = true;
       }
     }
@@ -165,11 +182,14 @@ async function saveLimit(request: NextRequest): Promise<number> {
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     const token = cookieStore.get(sessionCookieName(slot))?.value;
-    const logins = [context, token ? decryptSession(token) : null].filter((login) => login !== null);
+    const session = token ? decryptSession(token) : null;
+    const logins = [context, session && { ...session, authHeader: sessionAuthHeader(session) }].filter((login) => login !== null);
     for (const login of logins) {
+      const stored = await storedName({ ...login, slot }, request);
+      if (!stored || stored === 'unavailable') continue;
       const server = withoutTrailingSlashes(login.serverUrl);
       for (const key of [server, `${server}/`]) {
-        largest = Math.max(largest, await storedSettingsBytes(login.accountName ?? login.username, key));
+        for (const name of [stored.name, ...stored.earlier]) largest = Math.max(largest, await storedSettingsBytes(name, key));
       }
     }
   }
@@ -182,10 +202,10 @@ function identityFailure(result: 'unreachable' | null): NextResponse {
     : NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
 }
 
+const syncDisabled = () => NextResponse.json({ error: 'Settings sync is disabled' }, { status: 404 });
+
 export const GET = noStore(async function GET(request: NextRequest) {
-  if (!isEnabled()) {
-    return NextResponse.json({ error: 'Settings sync is disabled' }, { status: 404 });
-  }
+  if (!isEnabled()) return syncDisabled();
 
   const username = request.headers.get('x-settings-username');
   const serverUrl = request.headers.get('x-settings-server');
@@ -193,12 +213,12 @@ export const GET = noStore(async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Missing identity headers' }, { status: 400 });
   }
 
-  const identity = await verifyIdentity(request, username, serverUrl);
-  if (!identity || identity === 'unreachable') return identityFailure(identity);
-  const { accountName } = identity;
-
   try {
-    const settings = await loadUserSettings(accountName, storageServerUrl(serverUrl));
+    const identity = await verifyIdentity(request, username, serverUrl);
+    if (!identity || identity === 'unreachable') return identityFailure(identity);
+    const { name } = identity;
+    if (name === null) return syncDisabled();
+    const settings = await loadUserSettings(name, storageServerUrl(serverUrl));
     return NextResponse.json({ settings: settings || null });
   } catch (error) {
     const message = loggableError(error);
@@ -244,7 +264,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     const identity = await verifyIdentity(request, username, serverUrl);
     if (!identity || identity === 'unreachable') return identityFailure(identity);
-    const { accountName } = identity;
+    const { name } = identity;
+    if (name === null) return syncDisabled();
 
     // Enforce admin policy - strip locked settings so users can't override them
     await configManager.ensureLoaded();
@@ -288,7 +309,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     // stamps). In one step against what is stored now: two saves at once (two
     // tabs, two replicas) each keep the other's additions.
     await updateUserSettings(
-      accountName,
+      name,
       storageServerUrl(serverUrl),
       (stored) => boundStoredSettings(stored, mergeStoredPluginSync(stored, mergeStoredSubscriptions(
         stored,
@@ -330,9 +351,9 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
 
     const identity = await verifyIdentity(request, username, serverUrl);
     if (!identity || identity === 'unreachable') return identityFailure(identity);
-    const { accountName } = identity;
+    if (identity.name === null) return syncDisabled();
 
-    await deleteUserSettings(accountName, storageServerUrl(serverUrl));
+    await deleteUserSettings(identity.name, storageServerUrl(serverUrl));
     return NextResponse.json({ ok: true });
   } catch (error) {
     const message = loggableError(error);

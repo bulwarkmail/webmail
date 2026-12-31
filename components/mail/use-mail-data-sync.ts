@@ -19,6 +19,7 @@ import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { preloadEmailViewer } from "@/components/mail/mail-reader";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 import { mailboxesInView } from "@/stores/email/routing";
+import { settleSavedRows } from "@/stores/email/snapshot";
 
 /** The unified views list every login's mail, so a background login's push reaches the list (#1350). */
 const UNIFIED_LIST_PUSH = {
@@ -134,6 +135,8 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           }
         }
 
+        // Also when nothing changed since and the list isn't read again.
+        settleSavedRows();
         const state = emailStore.getState();
         const selectedMailboxId = state.selectedMailbox;
 
@@ -158,6 +161,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
         const selectedMb = state.mailboxes.find((mb) => mb.id === selectedMailboxId);
         const emailUnchanged = streamLive
           && state.emails.length > 0
+          && !state.oldRows
           && !!accountId
           && !selectedMb?.isShared
           && !!state.emailListSync
@@ -170,8 +174,9 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           // populated (an account switch
           // restored a cached snapshot, or login prefetched it), refresh in the
           // background so the visible mail doesn't flash a loading overlay; only
-          // a genuine empty first load shows the skeleton.
-          const background = state.emails.length > 0;
+          // a genuine empty first load shows the skeleton, or one over rows left
+          // of another folder.
+          const background = state.emails.length > 0 && !state.oldRows;
           if (!emailUnchanged) {
             await fetchEmails(client, selectedMailboxId, { background });
           }

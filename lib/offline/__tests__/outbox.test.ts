@@ -1,3 +1,4 @@
+import { JMAP_ACCOUNT } from '@/lib/store/__tests__/helpers/fake-jmap';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequestNotSentError } from '@/lib/jmap/core/errors';
@@ -8,6 +9,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 import { setStoreBackend } from '@/lib/store/client/api';
+import { DraftServer, clientsOn } from '@/lib/__tests__/helpers/draft-server';
 import { FakeJmapMail } from '@/lib/store/__tests__/helpers/fake-jmap-mail';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import { startOfflineMode, wipeEverything } from '../offline-mode';
@@ -19,6 +21,9 @@ import { useOfflineStore, writeEnabled, OFFLINE_ACCOUNTS_KEY } from '../state';
 import { setOnline } from './helpers/browser-online';
 import { signedInClient } from './helpers/signed-in-client';
 import type { JMAPClient } from '@/lib/jmap/client';
+
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
 
 let server: FakeJmapMail;
 let store: InProcessStore;
@@ -52,9 +57,9 @@ afterEach(async () => {
   setStoreBackend(null);
 });
 
-const sendArgs = (client: unknown, options: Record<string, unknown>) => useEmailStore.getState().sendEmail(
+const sendArgs = (client: unknown, options: Record<string, unknown>, draftId = 'draft-1', delayedUntil?: string) => useEmailStore.getState().sendEmail(
   client as never, ['bob@example.org'], 'Quarterly numbers', 'Hi Bob', undefined, undefined, 'id-1', 'alice@example.org',
-  'draft-1', 'Alice', '<p>Hi Bob</p>', [{ blobId: 'blob-1', name: 'a.txt', type: 'text/plain', size: 3 }], undefined, undefined, undefined, undefined, options as never,
+  draftId, 'Alice', '<p>Hi Bob</p>', [{ blobId: 'blob-1', name: 'a.txt', type: 'text/plain', size: 3 }], undefined, undefined, delayedUntil, undefined, options as never,
 );
 
 const patchOffline = (update: Record<string, unknown>) => store.answer('acc', [['Email/set', { update }, '0']]);
@@ -319,12 +324,14 @@ describe('the app locking during a flush', () => {
 });
 
 describe('a send whose response got lost', () => {
-  async function uncertainSend(client: ReturnType<typeof fakeClient>) {
+  /** The draft the send replaces, as it was when it was opened. */
+  const OLD = { draftAccountId: JMAP_ACCOUNT, draftBlobId: 'as-opened' };
+  async function uncertainSend(client: ReturnType<typeof fakeClient>, replaces: { draftAccountId?: string; draftBlobId?: string } = {}, draftId?: string, delayedUntil?: string) {
     useAuthStore.setState({ client: client as never, activeAccountId: 'acc' });
     writeEnabled(['acc']);
     stop = startOfflineMode();
     setOnline(false);
-    await sendArgs(client, { outbox: true });
+    await sendArgs(client, { outbox: true, ...replaces }, draftId, delayedUntil);
     setOnline(true);
     const entry = (await readQueue('acc')).outbox[0];
     await store.area('acc', 'outbox.claim', { id: entry.id });
@@ -363,17 +370,139 @@ describe('a send whose response got lost', () => {
     expect(client.uploadBlob).not.toHaveBeenCalled();
   });
 
+  it('held for the Undo delay, and there is no submission: submits that copy', async () => {
+    const client = fakeClient();
+    const entry = await uncertainSend(client, {}, undefined, new Date(Date.now() + 5_000).toISOString());
+    copy(entry.messageId, { mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await flush(client);
+    expect(client.sendEmail).toHaveBeenCalledTimes(1);
+    expect((await readQueue('acc')).outbox).toEqual([]);
+  });
+
+  it.each([[5_000, 'waiting'], [86_400_000, 'uncertain']])('a finished message held for %d ms is %s after the lookup', async (hold, status) => {
+    const client = fakeClient({ sendRawEmail: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
+    await uncertainSend(client, {}, undefined, undefined);
+    const item = { kind: 'raw', blobId: 'bulwark-local-x', identityId: 'id-1', delayedUntil: new Date(Date.now() + hold).toISOString() };
+    store.dbs.get('acc')!.run("UPDATE outbox SET kind = 'raw', payload = json_set(payload, '$.item', json(?))", [JSON.stringify(item)]);
+    copy((await readQueue('acc')).outbox[0].messageId, { mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    const seen: string[] = [];
+    const area = store.area.bind(store);
+    vi.spyOn(store, 'area').mockImplementation(((id: string, name: string, params?: { status?: string }) => {
+      if (name === 'outbox.update' && params?.status) seen.push(params.status);
+      return area(id, name, params);
+    }) as never);
+    await flush(client);
+    expect(seen[0] ?? 'uncertain').toBe(status);
+  });
+
+  it('scheduled, and its submission is gone: doesn\'t go by itself, someone may have canceled it', async () => {
+    const client = fakeClient();
+    const entry = await uncertainSend(client, {}, undefined, new Date(Date.now() + 86_400_000).toISOString());
+    copy(entry.messageId, { mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await flush(client);
+    expect(client.sendEmail).not.toHaveBeenCalled();
+    expect((await readQueue('acc')).outbox[0].status).toBe('uncertain');
+  });
+
   it('both arrived: done, nothing sent, and the old draft goes', async () => {
     const client = fakeClient();
-    const entry = await uncertainSend(client);
+    const entry = await uncertainSend(client, OLD);
     copy(entry.messageId, { mailboxIds: { sent: true }, keywords: {} });
-    server.addEmail({ id: 'draft-1', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    server.addEmail({ id: 'draft-1', blobId: OLD.draftBlobId, mailboxIds: { drafts: true }, keywords: { $draft: true } });
     const notify = vi.fn();
     await flush(client, notify);
     expect(client.sendEmail).not.toHaveBeenCalled();
     expect((await readQueue('acc')).outbox).toEqual([]);
     expect(server.emails.has('draft-1')).toBe(false);
     expect(notify).toHaveBeenCalledWith({ kind: 'sent', subject: 'Quarterly numbers' });
+  });
+
+  it.each([
+    ['is another draft', OLD, { blobId: 'another', keywords: { $draft: true } }],
+    ['is no draft', OLD, { blobId: OLD.draftBlobId, keywords: {} }],
+    ['was queued before its version was kept', {}, { blobId: OLD.draftBlobId, keywords: { $draft: true } }],
+    ['names no account', { draftBlobId: OLD.draftBlobId }, { blobId: OLD.draftBlobId, keywords: { $draft: true } }],
+  ])('both arrived: nothing goes when the old draft %s', async (_what, replaces, message) => {
+    const client = fakeClient();
+    const entry = await uncertainSend(client, replaces);
+    copy(entry.messageId, { mailboxIds: { sent: true }, keywords: {} });
+    server.addEmail({ id: 'draft-1', mailboxIds: { drafts: true }, ...message });
+    await flush(client);
+    expect((await readQueue('acc')).outbox).toEqual([]);
+    expect(server.emails.has('draft-1')).toBe(true);
+  });
+
+  /** A draft of this account that is only on this device, under the id the queued send has. */
+  async function madeHere() {
+    setOnline(false);
+    await store.answer('acc', [['Email/set', { create: { d: { subject: 'Made here', mailboxIds: { drafts: true }, keywords: { $draft: true }, from: [{ email: 'alice@example.org' }], bodyValues: { 1: { value: 'x' } }, textBody: [{ partId: '1' }] } } }, '0']]);
+    setOnline(true);
+    expect(store.dbs.get('acc')!.run("UPDATE draft_pending SET local_id = 'local-1'").changes).toBe(1);
+  }
+
+  it.each([
+    ['goes with its account', { draftAccountId: JMAP_ACCOUNT }, 1],
+    ['stays without one', {}, 0],
+  ])('both arrived: a draft made on this device %s', async (_what, replaces, discards) => {
+    const client = fakeClient();
+    const entry = await uncertainSend(client, replaces, 'local-1');
+    copy(entry.messageId, { mailboxIds: { sent: true }, keywords: {} });
+    await madeHere();
+    const area = vi.spyOn(store, 'area');
+    await flush(client);
+    expect((await readQueue('acc')).outbox).toEqual([]);
+    expect(area.mock.calls.filter(([, call]) => call === 'drafts.discard')).toHaveLength(discards);
+  });
+
+  describe('both arrived: a draft made here that reached the server', () => {
+    // Read and removed by a real client, which puts in the id it has there.
+    it.each([
+      ['goes', JMAP_ACCOUNT, { draft: true }, false],
+      ['stays once it is no draft any more', JMAP_ACCOUNT, { mailboxIds: { sent: true } }, true],
+      ['goes only while it is a draft', 'group', {}, true],
+    ])('%s', async (_what, madeIn, message, stays) => {
+      const mail = new DraftServer('mail');
+      const { real } = clientsOn({ real: { server: mail, account: JMAP_ACCOUNT } });
+      const connected = useAuthStore.getState().getAllConnectedClients;
+      try {
+        useAuthStore.setState({ getAllConnectedClients: () => new Map([['acc', real]]) as never });
+        const removeDraftVersion = vi.fn((...version: [string, string | undefined, string | undefined]) => real.removeDraftVersion(...version));
+        const client = fakeClient({ removeDraftVersion });
+        const entry = await uncertainSend(client, { draftAccountId: JMAP_ACCOUNT, draftBlobId: 'local-1' }, 'local-1');
+        copy(entry.messageId, { mailboxIds: { sent: true }, keywords: {} });
+        mail.put(JMAP_ACCOUNT, 'srv1', 'on the server', message);
+        server.addEmail({ id: 'srv1', mailboxIds: { inbox: true }, keywords: {} });
+        store.dbs.get('acc')!.run('INSERT INTO draft_id_map (local_id, jmap, server_id, at) VALUES (?, ?, ?, ?)', ['local-1', madeIn, 'srv1', Date.now()]);
+        await flush(client);
+        await flush(client);
+        expect((await readQueue('acc')).outbox).toEqual([]);
+        expect(removeDraftVersion).toHaveBeenCalledOnce();
+        expect(mail.mail(JMAP_ACCOUNT).has('srv1')).toBe(stays);
+        // Nothing went the other way, through the changes waiting on this device.
+        expect(server.emails.has('srv1')).toBe(true);
+      } finally {
+        useAuthStore.setState({ getAllConnectedClients: connected });
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('stays when it cannot be read', async () => {
+      const mail = new DraftServer('mail');
+      const { real } = clientsOn({ real: { server: mail, account: JMAP_ACCOUNT } });
+      mail.readsFail = true;
+      mail.put(JMAP_ACCOUNT, 'srv1', 'on the server', { draft: true });
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const client = fakeClient({ removeDraftVersion: () => real.removeDraftVersion('srv1', JMAP_ACCOUNT, 'mail-blob-1') });
+        const entry = await uncertainSend(client, OLD, 'local-1');
+        copy(entry.messageId, { mailboxIds: { sent: true }, keywords: {} });
+        await flush(client);
+        expect((await readQueue('acc')).outbox).toEqual([]);
+        expect(mail.mail(JMAP_ACCOUNT).has('srv1')).toBe(true);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 
   it('scheduled: done, the submission stays', async () => {
@@ -396,6 +525,39 @@ describe('a send whose response got lost', () => {
     expect(client.sendEmail).not.toHaveBeenCalled();
     expect((await readQueue('acc')).outbox).toEqual([]);
     expect(notify).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'sent' }));
+  });
+
+  it('canceled: the draft it was to replace stays on the server', async () => {
+    const client = fakeClient();
+    const entry = await uncertainSend(client, OLD);
+    copy(entry.messageId, { mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    server.addSubmission('copy', 'canceled');
+    server.addEmail({ id: 'draft-1', blobId: OLD.draftBlobId, mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await flush(client);
+    expect((await readQueue('acc')).outbox).toEqual([]);
+    expect(server.emails.has('draft-1')).toBe(true);
+  });
+
+  it.each([
+    ['still on this device goes', false],
+    ['that reached the server stays there', true],
+  ])('canceled: a draft made here %s', async (_what, arrived) => {
+    const client = fakeClient();
+    const entry = await uncertainSend(client, OLD, 'local-1');
+    copy(entry.messageId, { mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    server.addSubmission('copy', 'canceled');
+    const db = store.dbs.get('acc')!;
+    if (arrived) {
+      server.addEmail({ id: 'draft-1', blobId: OLD.draftBlobId, mailboxIds: { drafts: true }, keywords: { $draft: true } });
+      db.run('INSERT INTO draft_id_map (local_id, jmap, server_id, at) VALUES (?, ?, ?, ?)', ['local-1', JMAP_ACCOUNT, 'draft-1', Date.now()]);
+    } else {
+      await madeHere();
+    }
+    await flush(client);
+    await flush(client);
+    expect((await readQueue('acc')).outbox).toEqual([]);
+    expect(db.all('SELECT local_id FROM draft_pending')).toEqual([]);
+    expect([...server.emails.values()].map((email) => email.id).sort()).toEqual(arrived ? ['copy', 'draft-1', 'm1'] : ['copy', 'm1']);
   });
 
   it('a lookup that can\'t decide leaves it uncertain for the user, who can still send it', async () => {
@@ -459,6 +621,22 @@ describe('what the other areas queued', () => {
       [{ acc1: { Calendar: 'flushed', CalendarEvent: 'flushed' } }, 'active'],
       [{ acc1: { AddressBook: 'flushed', ContactCard: 'flushed' } }, 'active'],
     ]);
+  });
+
+  it('tries again after some minutes what the server couldn\u2019t do yet, and only that', async () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    const waits = () => timers.mock.calls.filter(([, ms]) => ms === 5 * 60_000);
+    try {
+      await flushWith({ sent: 1, conflicts: 0, pending: 0 });
+      expect(waits()).toHaveLength(0);
+      const { calls } = await flushWith({ sent: 0, conflicts: 0, pending: 1 });
+      const [again] = waits().at(-1)!;
+      calls.length = 0;
+      (again as () => void)();
+      await vi.waitFor(() => expect(calls).toEqual(['calendar.flush', 'contacts.flush']));
+    } finally {
+      timers.mockRestore();
+    }
   });
 
   it('doesn\u2019t have the page read again when nothing went out', async () => {

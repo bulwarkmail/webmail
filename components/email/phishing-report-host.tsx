@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, type KeyboardEvent } from 'react';
+import { useEffect, useId, type KeyboardEvent } from 'react';
+import { useStore } from 'zustand';
 import { unconfirmedWithoutCopy } from '@/lib/outgoing/unconfirmed';
 import { displayText } from '@/lib/bidi';
 import { useTranslations } from 'next-intl';
@@ -9,7 +10,9 @@ import { ModalShell } from '@/components/ui/modal-shell';
 import { Button } from '@/components/ui/button';
 import { reportEmailsAsPhishing, undoPhishingReports, type PhishingReportOutcome } from '@/lib/phishing-report-flow';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
+import type { StoreGet } from '@/stores/email/types';
 import { toast } from '@/stores/toast-store';
+import { emailStoreOf } from '@/stores/email/store-handle';
 import { useEmailStoreApi } from '@/hooks/use-email-store-api';
 
 /**
@@ -24,13 +27,16 @@ export function PhishingReportHost() {
   const pending = usePhishingReportStore((s) => s.pending);
   const busy = usePhishingReportStore((s) => s.busy);
   const id = useId();
+  // A folder tab's list is in a store of its own.
+  const isOver = useStore((pending?.get && emailStoreOf(pending.get)) ?? emailStore, () => !busy && !!pending?.isOver?.());
+  useEffect(() => { if (isOver) usePhishingReportStore.getState().close(); }, [isOver]);
 
 
   const cancel = () => {
     if (!busy) usePhishingReportStore.getState().close();
   };
 
-  const showOutcome = (outcome: PhishingReportOutcome) => {
+  const showOutcome = (outcome: PhishingReportOutcome, get: StoreGet) => {
     const { reported, failed, notMoved, moved } = outcome;
     const address = outcome.addresses.join(', ');
     if (reported.length > 0) {
@@ -38,7 +44,7 @@ export function PhishingReportHost() {
         ? {
             label: t('undo'),
             onClick: () => {
-              void undoPhishingReports(emailStore.getState, outcome).then((back) => {
+              void undoPhishingReports(get, outcome).then((back) => {
                 if (back > 0) toast.info(t('undone', { count: back }));
                 else toast.error(t('undo_failed'));
               });
@@ -66,16 +72,18 @@ export function PhishingReportHost() {
   const confirm = async () => {
     const state = usePhishingReportStore.getState();
     if (!state.pending || state.busy) return;
+    if (state.pending.isOver?.()) return state.close();
     state.setBusy(true);
+    const get = state.pending.get ?? emailStore.getState;
     let outcome: PhishingReportOutcome | null = null;
     try {
-      outcome = await reportEmailsAsPhishing(emailStore.getState, state.pending.emails);
+      outcome = await reportEmailsAsPhishing(get, state.pending.emails, state.pending.isOver);
     } catch {
       outcome = null;
     }
     const emails = state.pending.emails;
     usePhishingReportStore.getState().close();
-    if (outcome) showOutcome(outcome);
+    if (outcome) showOutcome(outcome, get);
     else toast.error(t('failed', { count: emails.length }));
   };
 

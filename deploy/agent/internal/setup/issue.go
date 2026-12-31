@@ -13,11 +13,14 @@ import (
 
 // IssueText is the console banner above the login prompt: the address,
 // and the setup link while the setup wizard is open. \4 is agetty's
-// escape for the machine's IPv4 address.
-func IssueText(in *layout.Install, version, link string) string {
+// escape for the machine's IPv4 address. trusted are the proxies on other
+// machines that may reach the webmail.
+func IssueText(in *layout.Install, trusted []string, version, link string) string {
 	var b strings.Builder
 	b.WriteString("\n")
-	if in.Proxy == layout.ProxyLocal {
+	if in.Proxy == layout.ProxyLocal && len(trusted) > 0 {
+		fmt.Fprintf(&b, "Bulwark Webmail %s answers your proxy (%s) on http://\\4:%d\n", version, strings.Join(trusted, ", "), layout.ProxyCheckPort)
+	} else if in.Proxy == layout.ProxyLocal {
 		fmt.Fprintf(&b, "Bulwark Webmail %s answers on http://127.0.0.1:%d on this machine (\\4);\n", version, layout.ProxyCheckPort)
 		b.WriteString("point your proxy at it.\n")
 	} else {
@@ -43,6 +46,10 @@ func WriteIssue(ctx context.Context, p layout.Paths, wait time.Duration) error {
 		return err
 	}
 	r := &run{p: p, in: in, st: st}
+	rec, err := LoadSetupRecord(r.setupRecordPath())
+	if err != nil {
+		return err
+	}
 	version, link := "", ""
 	if cur := st.Get().Current; cur != nil {
 		version = cur.Version
@@ -62,7 +69,7 @@ func WriteIssue(ctx context.Context, p layout.Paths, wait time.Duration) error {
 			}
 		}
 	}
-	if err := writeIssueFile(p, IssueText(in, version, link)); err != nil {
+	if err := writeIssueFile(p, IssueText(in, rec.TrustedProxies, version, link)); err != nil {
 		return err
 	}
 	// Login prompts already on screen print the banner again.

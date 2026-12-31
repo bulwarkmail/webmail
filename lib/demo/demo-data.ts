@@ -67,6 +67,9 @@ export function demoSharedAccounts(profile: DemoProfile): SharedAccount[] {
   ];
 }
 
+/** The login's own folders, which name their account as a server's do. */
+const ownFolders = (accountId: string, mailboxes: Mailbox[]): Mailbox[] => mailboxes.map((mb) => ({ ...mb, accountId }));
+
 /** The folders with the grants Nora gave on them (fixtures/directory.ts). */
 function withShares(mailboxes: Mailbox[], shares: Record<string, Mailbox['shareWith']>): Mailbox[] {
   return mailboxes.map((mb) => (shares[mb.id] ? { ...mb, shareWith: shares[mb.id] } : mb));
@@ -79,7 +82,7 @@ export function getDemoData(profile: DemoProfile = 'work'): DemoData {
       accountId: DEMO_PERSONAL_ACCOUNT_ID,
       username: NORA_PERSONAL.email,
       self: { name: NORA_PERSONAL.name, email: NORA_PERSONAL.email },
-      mailboxes: createDemoPersonalMailboxes(),
+      mailboxes: ownFolders(DEMO_PERSONAL_ACCOUNT_ID, createDemoPersonalMailboxes()),
       sharedMailboxes: {},
       emails: createDemoPersonalEmails(),
       contacts: createDemoPersonalContacts(),
@@ -104,7 +107,7 @@ export function getDemoData(profile: DemoProfile = 'work'): DemoData {
     accountId: DEMO_WORK_ACCOUNT_ID,
     username: NORA.email,
     self: { name: NORA.name, email: NORA.email },
-    mailboxes: withShares(createDemoMailboxes(), createDemoMailboxShares()),
+    mailboxes: ownFolders(DEMO_WORK_ACCOUNT_ID, withShares(createDemoMailboxes(), createDemoMailboxShares())),
     sharedMailboxes: { [SUPPORT_ACCOUNT_ID]: { name: SUPPORT_ACCOUNT_NAME, mailboxes: createDemoSupportMailboxes() } },
     emails: [...createDemoEmails(), ...createDemoSignedEmails(), ...createDemoSupplierEmails(), ...createDemoTravelEmails(), ...createDemoSupportEmails()],
     contacts: createDemoContacts(),

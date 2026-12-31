@@ -1,4 +1,6 @@
+import { completeCardName } from "@/lib/contacts/card-name";
 import type { ContactCard } from "@/lib/jmap/types";
+import { addressToParts } from "@/lib/address-format";
 import { parseBase64DataUri } from "@/lib/data-uri";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { encodeValue, foldLine, hasUriScheme, paramValue } from "./syntax";
@@ -45,6 +47,21 @@ function typeAndPref(contexts: Record<string, boolean> | undefined, pref: number
   return params;
 }
 
+/**
+ * Lines that carry a label of the user's own ("Boot"), which no TYPE can name:
+ * the property and an X-ABLABEL share a group, as in Apple's exports.
+ */
+class LabelGroups {
+  private count = 0;
+
+  labelled(line: string, label: string | undefined): string[] {
+    if (!label?.trim()) return [line];
+    this.count += 1;
+    const group = `item${this.count}`;
+    return [`${group}.${line}`, `${group}.X-ABLABEL:${encodeValue(label.trim())}`];
+  }
+}
+
 function identityLines(contact: ContactCard): string[] {
   const lines: string[] = [];
   if (contact.uid) {
@@ -72,10 +89,10 @@ function nameLines(contact: ContactCard): string[] {
   const suffix = findKind("generation", "suffix");
   const additional = findKind("given2", "additional", "middle");
 
-  // FN is mandatory in vCard, so fall back to the organization name for org cards.
+  // FN is mandatory in vCard, so fall back to the organization, address or number.
   const fn = [prefix, given, additional, surname, suffix].filter(Boolean).join(" ")
     || contact.name?.full
-    || Object.values(contact.organizations || {})[0]?.name
+    || completeCardName(contact)?.full
     || "";
   if (fn) {
     // vCard does not order properties, but some importers drop the first
@@ -97,10 +114,10 @@ function nameLines(contact: ContactCard): string[] {
   return lines;
 }
 
-function emailAndPhoneLines(contact: ContactCard): string[] {
+function emailAndPhoneLines(contact: ContactCard, groups: LabelGroups): string[] {
   const lines: string[] = [];
   for (const email of Object.values(contact.emails ?? {})) {
-    lines.push(property("EMAIL", typeAndPref(email.contexts, email.pref), email.address));
+    lines.push(...groups.labelled(property("EMAIL", typeAndPref(email.contexts, email.pref), email.address), email.label));
   }
   for (const phone of Object.values(contact.phones ?? {})) {
     const typeParts: string[] = [];
@@ -110,7 +127,7 @@ function emailAndPhoneLines(contact: ContactCard): string[] {
     const params: string[] = [];
     if (typeParts.length > 0) params.push(`TYPE=${typeParts.join(",")}`);
     if (phone.pref) params.push(`PREF=${phone.pref}`);
-    lines.push(property("TEL", params, phone.number));
+    lines.push(...groups.labelled(property("TEL", params, phone.number), phone.label));
   }
   return lines;
 }
@@ -132,40 +149,37 @@ function workLines(contact: ContactCard): string[] {
   return lines;
 }
 
-function addressLines(contact: ContactCard): string[] {
+/** The parts of an address the second address line of a vCard takes. */
+const EXTENDED_ADDRESS_KINDS = new Set(["apartment", "room", "floor", "building", "block", "direction", "landmark", "subDistrict", "district"]);
+
+function addressLines(contact: ContactCard, groups: LabelGroups): string[] {
   const lines: string[] = [];
-  for (const addr of Object.values(contact.addresses ?? {})) {
+  const addresses = Object.values(contact.addresses ?? {});
+  const multi = addresses.length > 1;
+  for (const addr of addresses) {
     const type = contextToType(addr.contexts);
     const adrParams: string[] = [];
     if (type) adrParams.push(`TYPE=${type}`);
     if (addr.countryCode) adrParams.push(`CC=${paramValue(addr.countryCode)}`);
+    if (multi && addr.coordinates) adrParams.push(`GEO=${paramValue(toGeoUri(addr.coordinates))}`);
+    if (multi && addr.timeZone) adrParams.push(`TZ=${paramValue(addr.timeZone)}`);
+    const full = addr.full || addr.fullAddress;
+    if (full) adrParams.push(`LABEL=${paramValue(full.replace(/\r\n?/g, "\n"))}`);
     if (addr.pref) adrParams.push(`PREF=${addr.pref}`);
-    let street = addr.street || "";
-    let locality = addr.locality || "";
-    let region = addr.region || "";
-    let postcode = addr.postcode || "";
-    let country = addr.country || "";
-    // RFC 9553 components-based address: extract flat fields for vCard ADR
-    if (addr.components && addr.components.length > 0) {
-      const findComp = (kind: string) => addr.components!.filter(c => c.kind === kind).map(c => c.value).join(' ');
-      const number = findComp('number');
-      const name = findComp('name');
-      street = street || [number, name].filter(Boolean).join(' ');
-      locality = locality || findComp('locality');
-      region = region || findComp('region');
-      postcode = postcode || findComp('postcode');
-      country = country || findComp('country');
-    }
+    const valuesOf = (fits: (kind: string) => boolean) =>
+      (addr.components ?? []).filter(c => fits(c.kind) && c.value?.trim()).map(c => c.value.trim()).join(", ");
+    // Street name and number in the order of the address's country.
+    const { street, locality, region, postcode, country } = addressToParts(addr);
     const parts = [
-      "",
-      "",
+      valuesOf(kind => kind === "postOfficeBox"),
+      valuesOf(kind => EXTENDED_ADDRESS_KINDS.has(kind)),
       street,
       locality,
       region,
       postcode,
       country,
     ];
-    lines.push(property("ADR", adrParams, parts.map(encodeValue).join(";")));
+    lines.push(...groups.labelled(property("ADR", adrParams, parts.map(encodeValue).join(";")), addr.label));
   }
   return lines;
 }
@@ -195,17 +209,18 @@ function anniversaryLines(contact: ContactCard): string[] {
   return lines;
 }
 
-function onlineLines(contact: ContactCard): string[] {
+function onlineLines(contact: ContactCard, groups: LabelGroups): string[] {
   const lines: string[] = [];
   for (const svc of Object.values(contact.onlineServices ?? {})) {
     if (svc.service || svc.user) {
       // Output as IMPP for instant messaging / social profiles
       const params: string[] = [];
       if (svc.service) params.push(`X-SERVICE-TYPE=${paramValue(svc.service)}`);
-      lines.push(property("IMPP", [...params, ...typeAndPref(svc.contexts, svc.pref)], svc.uri));
+      if (svc.user) params.push(`X-USER=${paramValue(svc.user)}`);
+      lines.push(...groups.labelled(property("IMPP", [...params, ...typeAndPref(svc.contexts, svc.pref)], svc.uri || svc.user || ""), svc.label));
     } else {
       // Output as URL for plain web links
-      lines.push(property("URL", typeAndPref(svc.contexts, svc.pref), svc.uri));
+      lines.push(...groups.labelled(property("URL", typeAndPref(svc.contexts, svc.pref), svc.uri), svc.label));
     }
   }
 
@@ -319,13 +334,13 @@ function mediaLines(contact: ContactCard): string[] {
 
 function geoAndTimeZoneLines(contact: ContactCard): string[] {
   const lines: string[] = [];
-  for (const addr of Object.values(contact.addresses ?? {})) {
-    if (addr.coordinates) {
-      lines.push(`GEO:${toGeoUri(addr.coordinates)}`);
-    }
-    if (addr.timeZone) {
-      lines.push(`TZ:${addr.timeZone}`);
-    }
+  const first = Object.values(contact.addresses ?? {})[0];
+  if (!first) return lines;
+  if (first.coordinates) {
+    lines.push(`GEO:${toGeoUri(first.coordinates)}`);
+  }
+  if (first.timeZone) {
+    lines.push(`TZ:${first.timeZone}`);
   }
   return lines;
 }
@@ -362,7 +377,7 @@ function uriAndDateLines(contact: ContactCard): string[] {
 }
 
 // The order the properties are written in.
-const SECTIONS: Array<(contact: ContactCard) => string[]> = [
+const SECTIONS: Array<(contact: ContactCard, groups: LabelGroups) => string[]> = [
   identityLines,
   nameLines,
   emailAndPhoneLines,
@@ -380,11 +395,12 @@ const SECTIONS: Array<(contact: ContactCard) => string[]> = [
 ];
 
 function generateSingleVCard(contact: ContactCard): string {
+  const groups = new LabelGroups();
   const lines: string[] = [
     "BEGIN:VCARD",
     "VERSION:4.0",
     `PRODID:${VCARD_PRODID}`,
-    ...SECTIONS.flatMap(section => section(contact)),
+    ...SECTIONS.flatMap(section => section(contact, groups)),
     "END:VCARD",
   ];
   return lines.map(line => `${foldLine(line)}\r\n`).join("");

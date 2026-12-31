@@ -13,6 +13,8 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import { registerAccountStore } from "@/lib/account-state-manager";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
+import { useEmailStore } from "@/stores/email-store";
+import { useCloseOnFolderChange } from "@/hooks/use-close-on-folder-change";
 import { toast } from "@/stores/toast-store";
 import { MoveFolderList, useMoveMenu } from "./move-target-list";
 
@@ -191,6 +193,8 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
     useMoveDialogStore.setState((s) => ({ hosts: s.hosts + 1 }));
     return () => useMoveDialogStore.setState((s) => ({ hosts: s.hosts - 1, request: s.hosts <= 1 ? null : s.request }));
   }, []);
+  // A folder tab's own stays: it shows that folder still.
+  useCloseOnFolderChange(useEmailStore, !!request && !request.mailboxes, close);
   const reason = offered.unavailable;
   useEffect(() => {
     if (!refused) return;

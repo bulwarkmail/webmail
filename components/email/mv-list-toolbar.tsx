@@ -25,14 +25,14 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useShallow } from "zustand/react/shallow";
 import { useEmailStore } from "@/stores/email-store";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
-import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { askedSelection, resolveSelectedEmails } from "@/stores/email/source-batches";
 import { deleteMessages } from "@/lib/delete-messages";
 import { useSettingsStore } from "@/stores/settings-store";
-import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
+import { batchToastTitle, nothingArchivedTitle, selectionRowCount } from "@/lib/selection-toast";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
-import { ruleSelection } from "@/stores/email/row-where";
+import { ruleKeys, ruleSelection } from "@/stores/email/row-where";
 import { type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
@@ -48,7 +48,7 @@ import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "@/components/email/move-target-list";
 import { useChooseMoveFolder } from "@/components/email/move-to-dialog";
 import { pointAnchorRect } from "@/components/ui/anchored-popover";
-import { getEmailTagIds } from "@/lib/thread-utils";
+import { emailKeyFor, getEmailTagIds } from "@/lib/thread-utils";
 import { cn } from "@/lib/cn";
 import { PluginActions, PluginMenuSection } from "@/components/plugins/plugin-actions";
 import { useUnreadFirstSection } from "@/hooks/use-unread-first-section";
@@ -294,14 +294,26 @@ export function MvListToolbar({
   };
 
   const handleArchive = async () => {
-    if (!client || isProcessing || !(await confirmMailRemoval("archive", selectionCount, confirmAt(ask.confirm, selectionAt), tRemove))) return;
-    await run(() => batchArchive(client), {
-      success: batchToastTitle(tRoot, "archive", selectionRows, disableThreading),
+    if (!client || isProcessing) return;
+    const keys = ruleKeys(emailStore.getState, client, "archive") ?? emailStore.getState().selectedEmailKeys;
+    if (keys.size === 0) {
+      toast.info(nothingArchivedTitle(tRoot, selectedEmails, selectionCount));
+      return;
+    }
+    const asked = askedSelection(emailStore.getState, keys);
+    if (!(await confirmMailRemoval("archive", keys.size, confirmAt(ask.confirm, selectionAt), tRemove))) return;
+    const now = asked();
+    if (!now) {
+      toast.error(tRoot("deep_link.message_not_found"));
+      return;
+    }
+    await run(() => batchArchive(client, undefined, now.keys), {
+      success: batchToastTitle(tRoot, "archive", selectionRowCount(now.messages, now.keys.size, disableThreading), disableThreading),
       error: tNotifications("error_archiving"),
       describeError: (error) => error instanceof ArchiveMailboxNotFoundError
         ? tViewer("archive_mailbox_not_found")
         : undefined,
-      undo: undoMoveAction(emailStore.getState, client, restoreBatchesForSelection(emailStore.getState, client), undo),
+      undo: undoMoveAction(emailStore.getState, client, restoreBatchesFor(emailStore.getState, now.messages, client), undo),
     });
   };
 
@@ -380,12 +392,13 @@ export function MvListToolbar({
         return;
       }
       const ids = messages.map((email) => email.id);
+      const keys = new Set(messages.map(emailKeyFor));
       const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
       try {
         if (isInJunk) {
-          if (await batchUndoSpam(client, ids)) toastWithUndo(tSpam("toast_not_spam_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+          if (await batchUndoSpam(client, ids, keys)) toastWithUndo(tSpam("toast_not_spam_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
         } else {
-          if (await batchMarkAsSpam(client, ids)) toastWithUndo(tSpam("toast_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+          if (await batchMarkAsSpam(client, ids, keys)) toastWithUndo(tSpam("toast_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
         }
       } catch {
         toast.error(isInJunk ? tSpam("error_not_spam") : tSpam("error"));

@@ -26,6 +26,7 @@ import { DemoAddressBooks } from './demo-address-books';
 import { DemoCalendars } from './demo-calendars';
 import { DemoSieve } from './demo-sieve';
 import { DemoFiles } from './demo-files';
+import { askerOf, markReadFrom } from '@/lib/jmap/core/origin';
 
 /** localStorage key that switches the simulated incoming mail off (screenshot runs). */
 export const DEMO_SIMULATE_KEY = 'bulwark-demo-simulate';
@@ -47,6 +48,27 @@ const domains = {
   files: DemoFiles,
 };
 
+/** Which argument of each way to read messages names the account; null: always the login's own. */
+const READS = {
+  getEmails: 1, getSomeEmails: 1, getEmail: 1, getThreadEmails: 1, searchEmails: 2, advancedSearchEmails: 1,
+  getEmailsInMailbox: null, getScheduledEmails: null,
+} as const;
+
+/** Every message says where it was read from, as the JMAP client's do (lib/jmap/core/origin.ts). */
+function markWhatIsRead(proto: object): void {
+  const methods = proto as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  for (const [name, at] of Object.entries(READS)) {
+    const read = methods[name];
+    methods[name] = async function (this: IJMAPClient, ...args: unknown[]) {
+      const asker = askerOf(this);
+      const answer = await read.apply(this, args);
+      const emails = Array.isArray(answer) ? answer : (answer as { emails?: unknown[] } | null)?.emails ?? [answer];
+      markReadFrom(asker, at === null ? undefined : args[at] as string | undefined, emails);
+      return answer;
+    };
+  }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- the static block installs the same registry at runtime
 export interface DemoJMAPClient extends DomainMethods<typeof domains> {}
 
@@ -63,6 +85,7 @@ export interface DemoJMAPClient extends DomainMethods<typeof domains> {}
 export class DemoJMAPClient implements IJMAPClient {
   static {
     installDomains(this.prototype, domains, client => client.domains);
+    markWhatIsRead(this.prototype);
   }
 
   private readonly domains;
@@ -142,6 +165,7 @@ export class DemoJMAPClient implements IJMAPClient {
   updateBasicAuth(): void { /* no-op */ }
   getAccountId(): string { return this.data.accountId; }
   getUsername(): string { return this.data.username; }
+  getTypedUsername(): string { return ''; }
 
   // ── Capabilities ──────────────────────────────────────────────
 
@@ -190,7 +214,10 @@ export class DemoJMAPClient implements IJMAPClient {
   getMaxObjectsInGet(): number { return 500; }
   getMaxObjectsInSet(): number { return 500; }
   getMaxDelayedSend(): number { return 30 * 24 * 60 * 60; }
+  hidesMaxDelayedSend(): boolean { return false; }
+  async findMaxDelayedSend(): Promise<number> { return this.getMaxDelayedSend(); }
   hasDelayedSend(): boolean { return true; }
+  hasScheduledMailbox(): boolean { return true; }
   getEventSourceUrl(): string | null { return null; }
   supportsEmailSubmission(): boolean { return true; }
   supportsQuota(): boolean { return true; }

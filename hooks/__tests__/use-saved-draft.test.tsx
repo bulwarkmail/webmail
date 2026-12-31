@@ -13,6 +13,7 @@ vi.mock('@/hooks/use-pro-multi-account-identities', async (original) => ({
 
 const { useSavedDraft } = await import('@/hooks/use-saved-draft');
 const { useAuthStore } = await import('@/stores/auth-store');
+const { clearAllHooks, emailHooks } = await import('@/lib/plugin-hooks');
 
 const identity = (login: string, id: string, email = 'same@example.org') => ({ id: `${login}::${id}`, email, name: '' }) as Identity;
 const draft = { id: 'd1', subject: 'Half', from: [{ email: 'same@example.org' }], keywords: { $draft: true }, mailboxIds: { drafts: true }, textBody: [], htmlBody: [], bodyValues: {} };
@@ -30,7 +31,7 @@ beforeEach(() => {
   useAuthStore.setState({ getClientForAccount: (() => client) as never });
   multi.value = { ...multi.value, allIdentities: [identity('a', '1')] };
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); clearAllHooks(); vi.useRealTimers(); });
 
 describe('a draft that comes back', () => {
   it('waits for the identities of its own account, not one of another with the same address', async () => {
@@ -48,5 +49,14 @@ describe('a draft that comes back', () => {
     await settle();
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(onReady.mock.calls[0][0]).toMatchObject({ selectedIdentityId: null, composerLogin: 'b', fromOverrideEmail: 'same@example.org' });
+  });
+
+  it('keeps the ids it was read with, whatever a plugin makes of them', async () => {
+    client.getEmail.mockResolvedValueOnce({ ...draft, blobId: 'as-read' } as never);
+    emailHooks.onBeforeEditDraft.register('test', ((read: object) => ({ ...read, id: 'd2', blobId: 'another', subject: 'Filled in' })) as never);
+    const { onReady } = open();
+    await settle();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(onReady.mock.calls[0][0]).toMatchObject({ subject: 'Filled in', draftId: 'd1', draftBlobId: 'as-read' });
   });
 });

@@ -5,6 +5,7 @@ import { DEFAULT_RELAY_BASE_URL } from '@/lib/push-relays';
 import { allFeeds } from './company-feeds';
 import { tracingEndpoint } from '@/lib/tracing/config';
 import { parseHttpUrl } from '@/lib/http-url';
+import { configuredFaviconUpstream } from '@/lib/favicon-upstream';
 
 /**
  * What stays reachable with "no third-party traffic" on: the hosts the
@@ -116,6 +117,9 @@ export function listReachableHosts({ get, policy, env, buildRelayUrl = DEFAULT_R
   }
   add('Document editor (WOPI)', get('wopiClientUrl'), 'WOPI_CLIENT_URL', 'both');
   add('Translation (LibreTranslate)', env.LIBRETRANSLATE_URL, 'LIBRETRANSLATE_URL', 'server');
+  // The favicon service the admin configured, unlike the built-in DuckDuckGo default.
+  const favicons = configuredFaviconUpstream(env.FAVICON_UPSTREAM_URL);
+  if (favicons) add('Sender icons', favicons.origin, 'FAVICON_UPSTREAM_URL', 'server');
   // Only when an admin set it; browsers and this server send error reports there.
   add('Error reporting', get('errorReportingDsn'), 'ERROR_REPORTING_DSN', 'both');
   // OpenTelemetry's OTLP endpoint, only when set in the standard OTEL_* variables.

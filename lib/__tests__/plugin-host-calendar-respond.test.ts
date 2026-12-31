@@ -65,6 +65,28 @@ describe('api.calendar.respond', () => {
     expect(store.rsvpEvent).toHaveBeenCalledWith(client, 'e-new', 'p2', 'accepted', { imip: 'mailto:alice@example.org' });
   });
 
+  it('ignores the copy and default calendar of another login before and after import', async () => {
+    Object.assign(client, { takeOverInvitation: async () => null });
+    const other = { ...parsed, id: 'other::e1', localAccountId: 'other' };
+    const mine = { ...parsed, id: 'mine::e1', localAccountId: 'mine' };
+    useAuthStore.setState({ activeAccountId: 'mine' });
+    const importEvents = vi.fn(async () => {
+      useCalendarStore.setState({ events: [other, mine] } as never);
+      return 1;
+    });
+    useCalendarStore.setState({
+      calendars: [{ id: 'other::cal', localAccountId: 'other', isDefault: true }, { id: 'mine::cal', localAccountId: 'mine' }],
+      events: [other], importEvents,
+    } as never);
+    try {
+      await call(makePlugin('calendar-accounts', ['calendar:respond']), 'calendar.respond', 'inv', 'accepted');
+      expect(importEvents).toHaveBeenCalledWith(client, [parsed], 'mine::cal', { throwIfNoneImported: true });
+      expect(store.rsvpEvent).toHaveBeenCalledWith(client, 'mine::e1', 'p2', 'accepted', { imip: 'mailto:alice@example.org' });
+    } finally {
+      useAuthStore.setState({ activeAccountId: null });
+    }
+  });
+
   it('refuses an event the user organises, a message that asks no answer, and while invitations are off', async () => {
     // The user's own invitation, sent from their own address.
     vi.mocked(client.getEmail).mockResolvedValueOnce({ ...invitation, from: [{ email: 'bob@example.org', name: 'Bob' }] } as never);
@@ -87,6 +109,51 @@ describe('api.calendar.respond', () => {
     useSettingsStore.setState({ calendarInvitationParsingEnabled: false } as never);
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/switched off/);
     expect(store.rsvpEvent).not.toHaveBeenCalled();
+  });
+
+  describe('an invitation that is newer than the event in the calendar', () => {
+    const PASSES = { authenticationResults: { dmarc: { result: 'pass', domain: 'example.org' } }, authenticationResultsOnReceipt: true };
+    const stored = (sequence: number) => ({ id: 'e1', uid: 'u1', sequence, participants: { p1: alice, p2: bob } });
+    const order: string[] = [];
+    // Calls are counted per plugin.
+    const other = makePlugin('other-assistant', ['calendar:respond']);
+    beforeEach(() => {
+      order.length = 0;
+      let taken = false;
+      Object.assign(client, {
+        hasCapability: () => true,
+        queryCalendarEvents: vi.fn(async () => [stored(taken ? 1 : 0)]),
+        takeOverInvitation: vi.fn(async (_blobId: string, options?: { onlyCheck?: boolean }) => {
+          if (options?.onlyCheck) return 'newer';
+          order.push('update');
+          taken = true;
+          return 'updated';
+        }),
+      });
+      store.rsvpEvent.mockImplementation(async () => { order.push('answer'); return true; });
+    });
+
+    it('is put into the calendar before it is answered', async () => {
+      vi.mocked(client.getEmail).mockResolvedValue({ ...invitation, ...PASSES } as never);
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).resolves.toMatchObject({ status: 'accepted' });
+      expect(order).toEqual(['update', 'answer']);
+    });
+
+    it('is left to the reader when nothing confirms the sender, and when the server gave no answer', async () => {
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/another version/);
+      vi.mocked(client.getEmail).mockResolvedValue({ ...invitation, ...PASSES } as never);
+      vi.mocked(client.takeOverInvitation).mockRejectedValue(new Error('Failed to fetch'));
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/did not say whether/);
+      expect(order).toEqual([]);
+    });
+  });
+
+  it('leaves a guest\'s answer to the user, and writes nothing', async () => {
+    const takeOver = vi.fn(async () => null);
+    Object.assign(client, { hasCapability: () => true, takeOverGuestAnswer: takeOver, takeOverInvitation: takeOver });
+    vi.mocked(client.fetchBlob).mockResolvedValue(new Blob(['BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nEND:VCALENDAR']));
+    await expect(call(makePlugin('third-assistant', ['calendar:respond']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/not an invitation that asks for an answer/);
+    for (const write of [takeOver, store.rsvpEvent, store.importEvents]) expect(write).not.toHaveBeenCalled();
   });
 
   it('answers a message the list names with the account of the user', async () => {

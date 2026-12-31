@@ -1,5 +1,6 @@
 import type { StoreApi } from "zustand";
 import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
+import { deferDraftThreads } from "@/lib/reply-drafts";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -20,6 +21,7 @@ import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { usesPagedList } from "@/lib/accessibility-settings";
 import { READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection, clampUnreadSectionPosition } from "@/lib/unread-first";
 import { mailboxesInView, resolveActionClient, viewedClient } from "@/stores/email/routing";
+import { refreshListOnScreen } from "@/stores/email/reload-list";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -170,14 +172,14 @@ export function applyUnreadSection(get: StoreGet, set: StoreSet, mailboxId: stri
  * first page while more waited on the server. The same for a keyword a
  * plugin's list filter tests: a message marked done leaves an "Open" list.
  */
-export function refillAfterKeywordChange(get: StoreGet, client: IJMAPClient, changed: Iterable<string>): void {
+export function refillAfterKeywordChange(get: StoreGet, changed: Iterable<string>): void {
   const s = get();
   if (s.isUnifiedView || s.isScheduledView || s.selectedKeyword || s.searchQuery || !isFilterEmpty(s.searchFilters)) return;
   const sortKeywords = orderKeywords(s.listOrder);
   const mailbox = listFilters().length > 0 ? mailboxesInView(get()).find((mb) => mb.id === s.selectedMailbox) : undefined;
   const filtered = mailbox ? activeListFilterKeywords(pluginFilterFolder(get, mailbox)) : null;
   if (![...changed].some((keyword) => sortKeywords.includes(keyword) || !!filtered?.has(keyword.toLowerCase()))) return;
-  void s.refreshCurrentMailbox(client);
+  void refreshListOnScreen(get);
 }
 
 /**
@@ -194,6 +196,9 @@ export function pendingInitialData(client: IJMAPClient): Promise<void> | 'done' 
   if (!loadedInitialData.delete(client)) return undefined;
   return 'done';
 }
+
+/** The initial data load of this client while it runs, without taking it from the mail view's bootstrap. */
+export const initialDataUnderWay = (client: IJMAPClient): Promise<void> | undefined => runningInitialLoads.get(client);
 
 /** The initial data load running for each client (prefetchInitialData). */
 const runningInitialLoads = new WeakMap<IJMAPClient, Promise<void>>();
@@ -255,11 +260,92 @@ export function threadCountsPatch(
   return { threadEmailCounts: merged };
 }
 
+// A delta can populate a cold list before the account-wide scan finishes.
+// Remember which maps include that baseline, even across a folder switch.
+const scannedDrafts = new WeakSet<ReadonlyMap<string, string>>();
+
+export function hasDraftBaseline(markers: ReadonlyMap<string, string>): boolean {
+  return scannedDrafts.has(markers);
+}
+
+// Only the list knows if a delta has replaced its draft markers. A save can
+// also advance the account's Email state before the delta reaches the list.
+const pendingDraftReads = new WeakMap<StoreGet, {
+  client: IJMAPClient;
+  owner: string;
+  state: string | undefined;
+  markers: ReadonlyMap<string, string>;
+  changes: Map<string, string | null>;
+  promise: ReturnType<IJMAPClient['getDraftThreads']>;
+}>();
+
+/**
+ * Records draft changes from an Email/changes delta on any in-flight scan for
+ * the same account, including removals of ids the list doesn't know yet.
+ */
+export function noteDraftChanges(
+  get: StoreGet,
+  client: IJMAPClient,
+  owner: string,
+  seen: readonly Pick<Email, 'id' | 'threadId' | 'keywords' | 'mailboxIds'>[],
+  destroyed: readonly string[],
+  trashIds: ReadonlySet<string> = new Set(),
+): void {
+  const pending = pendingDraftReads.get(get);
+  if (!pending || pending.client !== client || pending.owner !== owner) return;
+  for (const id of destroyed) pending.changes.set(id, null);
+  for (const email of seen) {
+    if (email.keywords?.[KEYWORD_DRAFT] && email.threadId && !isOnlyInMailboxes(email.mailboxIds, trashIds)) {
+      pending.changes.set(email.id, email.threadId);
+    } else {
+      pending.changes.set(email.id, null);
+    }
+  }
+}
+
+/** Share a pending scan only while it describes the same list and draft state. */
+export function loadDraftThreads(client: IJMAPClient, accountId: string | undefined, isCurrentView: () => boolean, set: StoreSet, get: StoreGet): void {
+  const owner = accountId || client.getAccountId();
+  const state = client.getKnownState?.('Email', owner);
+  const markers = get().draftThreads;
+  const pending = pendingDraftReads.get(get);
+  const promise = pending?.client === client && pending.owner === owner
+    && pending.state === state && pending.markers === markers && pending.changes.size === 0
+    ? pending.promise
+    : client.getDraftThreads(accountId);
+  // Even when sharing a scan, only the latest caller owns the result and cleanup.
+  const read = { client, owner, state, markers, changes: new Map<string, string | null>(), promise };
+  pendingDraftReads.set(get, read);
+  function finish(drafts?: Record<string, string>) {
+    if (pendingDraftReads.get(get) !== read) return;
+    pendingDraftReads.delete(get);
+    if (!isCurrentView()) return;
+    if (get().draftThreads !== markers) {
+      // Keep the delta visible. One fresh scan covers all changes since this one started.
+      if (deferDraftThreads(client)) loadDraftThreads(client, accountId, isCurrentView, set, get);
+      return;
+    }
+    if (drafts) {
+      const merged = new Map(Object.entries(drafts));
+      for (const [id, threadId] of read.changes) {
+        if (threadId === null) merged.delete(id);
+        else merged.set(id, threadId);
+      }
+      scannedDrafts.add(merged);
+      set({ draftThreads: merged });
+    }
+  }
+  void promise.then(finish, () => finish());
+}
+
 /** The drafts' conversations a page brought along (#1798); nothing when it brought none. */
 export function draftThreadsPatch(
   draftThreads: Record<string, string> | undefined,
 ): { draftThreads: Map<string, string> } | Record<string, never> {
-  return draftThreads ? { draftThreads: new Map(Object.entries(draftThreads)) } : {};
+  if (!draftThreads) return {};
+  const markers = new Map(Object.entries(draftThreads));
+  scannedDrafts.add(markers);
+  return { draftThreads: markers };
 }
 
 /**
@@ -284,6 +370,7 @@ export function withDraftChanges(
       edit().delete(email.id);
     }
   }
+  if (next && scannedDrafts.has(current)) scannedDrafts.add(next);
   return next;
 }
 

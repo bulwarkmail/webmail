@@ -51,6 +51,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
   const preferredId = () => preferredTarget(calendars, activeLocalAccountId, lastEventCalendarIds)?.id ?? "";
   const t = useTranslations("calendar.import");
   const tLaunch = useTranslations("pwaLaunch");
+  const tCommon = useTranslations("common");
   const tCal = useTranslations("calendar");
   const locale = useLocale();
   const tForm = useTranslations("calendar.form");
@@ -256,9 +257,10 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       // its organizer for the RSVP.
       const count = await importEvents(client, eventsToImport, calendarId, {
         userEmails: userEmailsFor(target),
-        onRefused: (refused, reason) => {
+        onRefused: (refused, reason, interrupted) => {
           anyRefused = true;
-          toast.error(t("refused", { count: refused, reason }));
+          if (interrupted) toast.error(t("not_imported", { count: refused }), tCommon("import_again"));
+          else toast.error(t("refused", { count: refused, reason }));
         },
       });
       if (count === null) {
@@ -277,7 +279,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       toast.error(t("error"));
       setStep("preview");
     }
-  }, [parsedEvents, selectedIndices, importEvents, client, calendarId, calendars, rememberEventCalendar, t, onClose, userEmailsFor]);
+  }, [parsedEvents, selectedIndices, importEvents, client, calendarId, calendars, rememberEventCalendar, t, tCommon, onClose, userEmailsFor]);
 
   const formatEventDate = (event: Partial<CalendarEvent>): string => {
     if (!event.start) return "";

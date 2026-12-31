@@ -33,18 +33,21 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if ('refusal' in server) return jsonError(server.refusal.error, server.refusal.status);
 
     const clientIp = loginClientAddress(request, server.upstream);
-    const refund = await reserveLoginAttempt(clientIp);
-    if (!refund) {
+    const attempt = await reserveLoginAttempt(clientIp);
+    if (!attempt) {
       return tooManyAttempts();
     }
     try {
       await verifyJmapAuth(server.upstream, `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`, { trusted: server.trusted, clientIp });
-      await refund();
+      await attempt.refund();
       return NextResponse.json({ ok: true });
     } catch (error) {
       const status = error instanceof JmapAuthVerificationError ? error.upstreamStatus : undefined;
-      if (status === 401) return jsonError('invalid_credentials', 401);
-      await refund();
+      if (status === 401) {
+        await attempt.fail();
+        return jsonError('invalid_credentials', 401);
+      }
+      await attempt.refund();
       // Stalwart: the right password on an account with a second factor.
       if (status === 402) return jsonError('totp_required', 401);
       if (status === 429) return tooManyAttempts((error as JmapAuthVerificationError).retryAfter ?? null);

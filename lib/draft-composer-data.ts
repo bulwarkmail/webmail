@@ -16,8 +16,8 @@ import { getEmailTagIds } from '@/lib/thread-utils';
  * it (To to To, Cc to Cc), as Gmail does when a reply turns into a reply to
  * all. Before, Reply all opened the draft as it was (compose-p3-3).
  */
-export function withReplyAllRecipients(data: ComposerDraftData, source: ReplySource, ownEmails: string[]): ComposerDraftData {
-  const all = buildReplyRecipients(source, 'replyAll', ownEmails);
+export function withReplyAllRecipients(data: ComposerDraftData, source: ReplySource, ownEmails: string[], groupEmails: string[] = []): ComposerDraftData {
+  const all = buildReplyRecipients(source, 'replyAll', ownEmails, ownEmails, groupEmails);
   const have = new Set([data.to, data.cc, data.bcc]
     .flatMap((list) => parseRecipientList(list))
     .map((r) => r.email.trim().toLowerCase()));
@@ -85,6 +85,7 @@ export function composerDataFromDraft(
     mode: 'compose',
     draftId: draft.id,
     draftAccountId: accountId,
+    draftBlobId: draft.blobId,
     draftLocalAccountId: localAccountId,
     composerLogin: localAccountId,
     // A reply draft re-opens in compose mode; its threading headers must
@@ -98,7 +99,8 @@ export function composerDataFromDraft(
     classification: reopenedLabelChoice(draft.headers, localAccountId),
     // Existing server-side attachments must ride along, or the composer
     // starts empty and the next save/send silently rebuilds the draft
-    // without them (#849).
+    // without them (#849). They are the draft's parts, and the composer copies
+    // them when it saves to another login or account (rehomeForeignBlobs).
     attachments: (draft.attachments ?? [])
       .filter((a) => !!a.blobId)
       .map((a) => ({
@@ -108,6 +110,8 @@ export function composerDataFromDraft(
         size: a.size,
         cid: a.cid,
         disposition: a.disposition,
+        ...(localAccountId ? { sourceAccountId: localAccountId } : {}),
+        ...(accountId ? { sourceJmapAccountId: accountId } : {}),
       })),
   };
 }
@@ -138,16 +142,12 @@ export function composerDataForEditAsNew(
     ...(ownSender ? {} : { to: '', cc: '', bcc: '', showCc: false, showBcc: false, classification: undefined }),
     draftId: null,
     draftAccountId: undefined,
+    draftBlobId: undefined,
     draftLocalAccountId: undefined,
     inReplyTo: undefined,
     references: undefined,
     kind: undefined,
     // Tags are the original's, not part of what was sent.
     tags: undefined,
-    attachments: data.attachments?.map((attachment) => ({
-      ...attachment,
-      ...(source.localAccountId ? { sourceAccountId: source.localAccountId } : {}),
-      ...(source.accountId ? { sourceJmapAccountId: source.accountId } : {}),
-    })),
   };
 }

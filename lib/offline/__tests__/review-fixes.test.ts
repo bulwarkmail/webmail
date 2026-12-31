@@ -22,6 +22,7 @@ import {
   enforcePolicy,
   offlineSessionFor,
   pluginsNotRunning,
+  onStoreEvent,
   refreshQueueState,
   setOfflineNotifier,
   startOfflineMode,
@@ -39,8 +40,12 @@ import { LOCAL_BLOB_PREFIX } from '@/lib/store/outbox/items';
 import { forgetLegacyMove, strandedLegacyMessages } from '../migrate-legacy';
 import { consumeLost } from '../lost';
 import { getOutboxHooks } from '../outbox-hooks';
+import { installFakeLocks } from '@/lib/app-lock/__tests__/fake-locks';
 import { shellFiles } from '../shell';
-import { isOfflineNow, OFFLINE_ACCOUNTS_KEY, OFFLINE_EVICTED_KEY, setServerDown, useOfflineStore, writeEnabled } from '../state';
+import { isOfflineNow, OFFLINE_ACCOUNTS_KEY, OFFLINE_EVICTED_KEY, OFFLINE_HEALTH_KEY, setServerDown, useOfflineStore, writeEnabled } from '../state';
+
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
 
 function fakeClient(server = 'https://mail.example.org', overrides: Record<string, unknown> = {}) {
   return {
@@ -77,7 +82,8 @@ beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
   setOnline(true);
-  useOfflineStore.setState({ enabled: [], outbox: [], pendingChanges: 0, conflicts: [], browserOffline: false, downServers: [], startedOffline: false });
+  writeEnabled([]);
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], browserOffline: false, downServers: [], startedOffline: false });
   setPolicyOrg({});
   useAccountStore.setState({ accounts: [{ id: 'acc', label: 'alice', serverUrl: 'https://mail.example.org', username: 'alice@example.org' } as never] });
   useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'acc', client: null });
@@ -214,6 +220,94 @@ describe('4: no queueing while a plugin isn’t running', () => {
   });
 });
 
+describe('a message another tab put in the outbox', () => {
+  it('counts it here too', async () => {
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    await vi.waitFor(() => expect(store.engines.has('acc')).toBe(true));
+    // This tab queued nothing. The event is what another tab's store sends.
+    expect(useOfflineStore.getState().outbox).toEqual([]);
+    store.onEvent = onStoreEvent;
+    await queueSend('acc', { subject: 'From the other tab', to: ['b@example.org'] }, { kind: 'email', args: [] });
+    await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toHaveLength(1));
+    expect(useOfflineStore.getState().outbox[0].subject).toBe('From the other tab');
+  });
+
+  it('drops it here when the other tab deletes it', async () => {
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    await vi.waitFor(() => expect(store.engines.has('acc')).toBe(true));
+    store.onEvent = onStoreEvent;
+    const id = await queueSend('acc', { subject: 'Deleted', to: [] }, { kind: 'email', args: [] });
+    await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toHaveLength(1));
+    await store.area('acc', 'outbox.remove', { id });
+    await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toEqual([]));
+  });
+
+  it('reads the list once more for a change that comes in while it reads', async () => {
+    writeEnabled(['acc']);
+    store.onEvent = onStoreEvent;
+    const area = store.area.bind(store);
+    let answer = () => {};
+    const answered = new Promise<void>((done) => { answer = done; });
+    let reads = 0;
+    vi.spyOn(store, 'area').mockImplementation(async (account, call, params) => {
+      const result = await area(account, call, params);
+      if (call === 'outbox.read' && (reads += 1) === 1) await answered;
+      return result as never;
+    });
+    await queueSend('acc', { subject: 'First', to: [] }, { kind: 'email', args: [] });
+    await vi.waitFor(() => expect(reads).toBe(1));
+    await queueSend('acc', { subject: 'Second', to: [] }, { kind: 'email', args: [] });
+    await queueSend('acc', { subject: 'Third', to: [] }, { kind: 'email', args: [] });
+    answer();
+    await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toHaveLength(3));
+    expect(reads).toBe(2);
+  });
+
+  it('doesn’t bring back a deleted one with a read that began before', async () => {
+    writeEnabled(['acc']);
+    const id = await queueSend('acc', { subject: 'Deleted', to: [] }, { kind: 'email', args: [] });
+    const area = store.area.bind(store);
+    let answer = () => {};
+    const answered = new Promise<void>((done) => { answer = done; });
+    let reads = 0;
+    vi.spyOn(store, 'area').mockImplementation(async (account, call, params) => {
+      const result = await area(account, call, params);
+      if (call === 'outbox.read' && (reads += 1) === 1) await answered;
+      return result as never;
+    });
+    const before = refreshQueueState();
+    await vi.waitFor(() => expect(reads).toBe(1));
+    await store.area('acc', 'outbox.remove', { id });
+    await refreshQueueState();
+    answer();
+    await before;
+    expect(useOfflineStore.getState().outbox).toEqual([]);
+  });
+
+  it('shows nothing of a read that was under way when everything was deleted', async () => {
+    writeEnabled(['acc']);
+    await queueSend('acc', { subject: 'Private', to: [] }, { kind: 'email', args: [] });
+    const area = store.area.bind(store);
+    let answer = () => {};
+    const answered = new Promise<void>((done) => { answer = done; });
+    let reads = 0;
+    vi.spyOn(store, 'area').mockImplementation(async (account, call, params) => {
+      const result = await area(account, call, params);
+      if (call === 'outbox.read' && (reads += 1) === 1) await answered;
+      return result as never;
+    });
+    const before = refreshQueueState();
+    await vi.waitFor(() => expect(reads).toBe(1));
+    await wipeEverything();
+    answer();
+    await before;
+    expect(useOfflineStore.getState().outbox).toEqual([]);
+    expect(localStorage.getItem(OFFLINE_HEALTH_KEY) ?? '').not.toContain('acc');
+  });
+});
+
 describe('5: another tab switching it off sticks', () => {
   it('follows the switch from another tab and doesn’t open the store for it again', async () => {
     writeEnabled(['acc']);
@@ -221,6 +315,7 @@ describe('5: another tab switching it off sticks', () => {
     await vi.waitFor(() => expect(store.has('acc')).toBe(true));
     await new Promise((r) => setTimeout(r, 10));
     store.stop();
+    localStorage.removeItem(OFFLINE_ACCOUNTS_KEY);
     window.dispatchEvent(new StorageEvent('storage', { key: OFFLINE_ACCOUNTS_KEY, newValue: null }));
     expect(useOfflineStore.getState().enabled).toEqual([]);
     await new Promise((r) => setTimeout(r, 20));
@@ -509,6 +604,43 @@ describe('waiting mail after a normal start', () => {
     expect((await readQueue('acc')).outbox[0].status).toBe('sending');
     await vi.advanceTimersByTimeAsync(SENDING_STALE_MS);
     expect((await readQueue('acc')).outbox[0].status).toBe('uncertain');
+  });
+
+  it('leaves a long upload alone while a tab is at it', async () => {
+    const locks = installFakeLocks();
+    try {
+      const id = await queueSend('acc', { subject: 'Hello', to: [] }, { kind: 'email', args: [] });
+      await claimForSending('acc', id);
+      let sent = () => {};
+      void navigator.locks.request('bulwark-offline-flush:acc', () => new Promise<void>((done) => { sent = done; }));
+      stop = startOfflineMode();
+      await vi.advanceTimersByTimeAsync(5_000);
+      const { fetchPolicy } = usePolicyStore.getState();
+      vi.mocked(fetchPolicy).mockClear();
+      await vi.advanceTimersByTimeAsync(3 * SENDING_STALE_MS);
+      expect((await readQueue('acc')).outbox[0].status).toBe('sending');
+      expect(fetchPolicy).not.toHaveBeenCalled();
+      sent();
+      await vi.advanceTimersByTimeAsync(SENDING_STALE_MS + 1_000);
+      expect((await readQueue('acc')).outbox[0].status).toBe('uncertain');
+    } finally {
+      locks.uninstall();
+    }
+  });
+
+  it('asks nothing more once a send another tab took is through', async () => {
+    stop = startOfflineMode();
+    store.onEvent = onStoreEvent;
+    await vi.advanceTimersByTimeAsync(10_000);
+    const id = await queueSend('acc', { subject: 'Hello', to: [] }, { kind: 'email', args: [] });
+    await claimForSending('acc', id);
+    await vi.advanceTimersByTimeAsync(300);
+    await store.area('acc', 'outbox.remove', { id });
+    await vi.advanceTimersByTimeAsync(300);
+    const { fetchPolicy } = usePolicyStore.getState();
+    vi.mocked(fetchPolicy).mockClear();
+    await vi.advanceTimersByTimeAsync(SENDING_STALE_MS + 2_000);
+    expect(fetchPolicy).not.toHaveBeenCalled();
   });
 
   it('asks a server that was down, on an interval, and flushes when it answers', async () => {

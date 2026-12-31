@@ -5,6 +5,7 @@ import { setClientLookup } from '../client-registry';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { jmapError, jmapErrorType, jmapSetError } from '@/lib/jmap/core/errors';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 
 // Occurrences produced by server-side recurrence expansion carry synthetic
 // ids (lib/recurrence-instances.ts). The store writes "this occurrence only"
@@ -48,6 +49,7 @@ function fakeClient(overrides: Partial<Record<keyof IJMAPClient, unknown>> = {})
   queryAllCalendarEvents: ReturnType<typeof vi.fn>;
 } {
   return {
+    hasCapability: () => false,
     getCalendarsAccountId: vi.fn(() => 'own'),
     updateCalendarEvent: vi.fn().mockResolvedValue(undefined),
     deleteCalendarEvent: vi.fn().mockResolvedValue(undefined),
@@ -438,6 +440,63 @@ describe('rsvpEvent on an expanded occurrence', () => {
       sequence: 2,
       participants: { p1: { ...occ.participants!.p1, participationStatus: 'declined' } },
     }, true, undefined, { keepSequence: true });
+    expect(useCalendarStore.getState().events[0].participants?.p1.participationStatus).toBe('declined');
+  });
+
+  // mayRSVP takes the people and nothing else, on 1.0.3, 1.3.2 and 1.4.0.
+  it('answers one occurrence with the people only where the user may do no more than answer', async () => {
+    const client = fakeClient();
+    client.updateCalendarEvent.mockRejectedValueOnce(new SchedulingDeniedError('You are not allowed to modify this event.'));
+    const occ = occurrence({ sequence: 2 });
+    useCalendarStore.setState({ events: [occ] });
+
+    await useCalendarStore.getState().rsvpEvent(client, 'maaaaab', 'p1', 'declined', undefined, 'occurrence');
+
+    expect(client.updateCalendarEvent).toHaveBeenCalledTimes(2);
+    expect(client.updateCalendarEvent).toHaveBeenLastCalledWith('maaaaab', {
+      participants: { p1: { ...occ.participants!.p1, participationStatus: 'declined' } },
+    }, true, undefined, undefined);
+    expect(useCalendarStore.getState().events[0].participants?.p1.participationStatus).toBe('declined');
+  });
+
+  it('does not resend an RSVP when the server gave a scheduling reason such as notSaved', async () => {
+    const client = fakeClient();
+    const error = new SchedulingDeniedError('Could not save after sending', false, { code: 'notSaved', description: 'Could not save after sending' });
+    client.updateCalendarEvent.mockRejectedValueOnce(error);
+    const occ = occurrence({ sequence: 2 });
+    useCalendarStore.setState({ events: [occ] });
+
+    await expect(useCalendarStore.getState().rsvpEvent(client, 'maaaaab', 'p1', 'declined', undefined, 'occurrence')).rejects.toBe(error);
+    expect(client.updateCalendarEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a read-only refusal when the first write already sent only participants', async () => {
+    const client = fakeClient();
+    const error = new SchedulingDeniedError('You are not allowed to modify this event.');
+    client.updateCalendarEvent.mockRejectedValueOnce(error);
+    const occ = occurrence({ recurrenceOverrides: { '2026-09-08T10:00:00': { title: 'Daily standup' } } });
+    useCalendarStore.setState({ events: [occ] });
+
+    await expect(useCalendarStore.getState().rsvpEvent(client, 'maaaaab', 'p1', 'declined', undefined, 'occurrence')).rejects.toBe(error);
+    expect(client.updateCalendarEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers a browser-expanded occurrence with the people only where the user may do no more than answer', async () => {
+    const client = fakeClient();
+    client.updateCalendarEvent.mockRejectedValueOnce(new SchedulingDeniedError('You are not allowed to modify this event.'));
+    const occ = occurrence({ id: 'b:2026-09-08T10:00:00', originalId: 'b', baseEventId: undefined, recurrenceOverrides: null });
+    useCalendarStore.setState({ events: [occ] });
+
+    await useCalendarStore.getState().rsvpEvent(client, occ.id, 'p1', 'declined', undefined, 'occurrence');
+
+    expect(client.updateCalendarEvent).toHaveBeenCalledTimes(2);
+    expect(client.updateCalendarEvent).toHaveBeenLastCalledWith('b', {
+      recurrenceOverrides: {
+        '2026-09-08T10:00:00': {
+          participants: { p1: { ...occ.participants!.p1, participationStatus: 'declined' } },
+        },
+      },
+    }, true, undefined);
     expect(useCalendarStore.getState().events[0].participants?.p1.participationStatus).toBe('declined');
   });
 
@@ -906,8 +965,33 @@ describe('importEvents and the server refusing an event', () => {
       .importEvents(refusing(), [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
 
     expect(count).toBe(0);
-    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, LIMIT.description);
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, LIMIT.description, false);
     expect(useCalendarStore.getState().error).toBe(`1 event(s) could not be imported: ${LIMIT.description}`);
+  });
+
+  it('adds an event without a UID once, however often its file is imported', async () => {
+    const event = { title: 'All hands', start: '2026-10-12T10:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin' };
+    // As the server keeps it: a UID of its own, the time written another way.
+    const stored = [
+      { ...event, id: 'e1', uid: 'made-by-the-server', calendarIds: { cal: true }, duration: 'PT60M' },
+      { ...event, id: 'e2', uid: 'x', calendarIds: { other: true }, title: 'Review' },
+    ];
+    const client = fakeClient({ getCalendarEvents: vi.fn().mockResolvedValue(stored), batchCreateCalendarEvents: vi.fn(async (list: unknown[]) => ({ created: list, failed: [], notCreated: {} })) });
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Personal' } as never], dateRange: null });
+    const later = { ...event, start: '2026-10-13T10:00:00' };
+    const longer = { ...event, duration: 'PT2H' };
+    const review = { ...event, title: 'Review' };
+    expect(await useCalendarStore.getState().importEvents(client, [event, later, longer, review], 'cal')).toBe(3);
+    expect(vi.mocked(client.batchCreateCalendarEvents).mock.calls[0][0].map((e: { title?: string; start?: string; duration?: string }) => [e.title, e.start, e.duration]))
+      .toEqual([['All hands', later.start, 'PT1H'], ['All hands', event.start, 'PT2H'], ['Review', event.start, 'PT1H']]);
+  });
+
+  it('tells apart events that got no answer', async () => {
+    const onRefused = vi.fn();
+    const client = refusing();
+    vi.mocked(client.batchCreateCalendarEvents).mockRejectedValue(new TypeError('Failed to fetch'));
+    await useCalendarStore.getState().importEvents(client, [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, 'Failed to fetch', true);
   });
 });
 

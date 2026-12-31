@@ -20,6 +20,9 @@ import type { ComposePopoutPayload } from './compose-payload';
 import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer, type SessionRequestKey } from './sealed';
 import { generateUUID } from '@/lib/uuid';
 
+/** Keep an unclaimed warning visible before closing the composer. */
+export const WARNING_READ_MS = 8000;
+
 export const POPOUT_CHANNEL = 'bulwark:popout-windows';
 
 /** One connected login, as the window that holds it sees it. */
@@ -43,10 +46,13 @@ export interface PopoutSentNotice {
   accountId: string | null;
   scheduled?: boolean;
   queued?: boolean;
+  linkedSignatureImages?: string[];
+  offlineSignedImages?: boolean;
   filingError?: boolean;
   rejectedRecipients?: string;
   /** stores/email/types.ts PendingUndoSend. */
   pendingUndoSend?: {
+    scheduledByUser?: boolean;
     submissionId: string;
     emailId?: string;
     identityId?: string;
@@ -79,6 +85,7 @@ export interface PopoutMovedNotice {
  * does it. The arguments of JMAPClient.createDraft, as plain data.
  */
 export interface RescuedDraft {
+  quickReply?: boolean;
   /** The login to save through; absent, the window's active one. */
   localAccountId?: string;
   to: string[];
@@ -95,11 +102,20 @@ export interface RescuedDraft {
   htmlBody?: string;
   inReplyTo?: string[];
   references?: string[];
-  options?: { priority?: MessagePriority; previousDraftAccountId?: string; classification?: string | null; keywords?: string[] };
+  options?: { priority?: MessagePriority; previousDraftAccountId?: string; previousDraftBlobId?: string; classification?: string | null; keywords?: string[] };
   /** The composer's state: where the text goes when the save fails. */
   state: ComposerDraftData;
   /** For a reload of that window to ask which draft id came of it. */
   rescueKey?: string;
+}
+
+/** A rescued draft once the main window saved it: its id, account and blob id. */
+export interface SavedRescue {
+  draftId: string;
+  /** The login it was saved through. */
+  localAccountId?: string;
+  accountId?: string;
+  blobId?: string;
 }
 
 export type PopoutMessage =
@@ -118,7 +134,7 @@ export type PopoutMessage =
   | { type: 'state-change' }
   | { type: 'draft-rescue'; draft: RescuedDraft }
   | { type: 'rescue-query'; rescueKey: string }
-  | { type: 'rescue-answer'; rescueKey: string; draftId: string | null }
+  | { type: 'rescue-answer'; rescueKey: string; draftId: string | null; localAccountId?: string; accountId?: string; blobId?: string }
   | { type: 'composer-return'; returnId: string; accountId?: string; payload: ComposePopoutPayload }
   | { type: 'composer-return-ready'; returnId: string }
   | { type: 'composer-return-commit'; returnId: string }
@@ -146,6 +162,8 @@ export interface DraftKeptNotice {
   draftId?: string;
   /** The account it lives in, when not the login's own. */
   accountId?: string;
+  /** Its blob id, by which the main window knows it (JMAPClient.isDraftVersion). */
+  blobId?: string;
   /** The login it was saved through. */
   localAccountId?: string;
   /** Thrown away with the bin: "Draft discarded" with Undo, deleted after. */
@@ -340,16 +358,16 @@ export function announceDraftKept(notice: DraftKeptNotice): void {
  * after a reload, whose own copy still names the version that replaced. Null
  * when no window saved anything for it.
  */
-export function askRescuedDraftId(rescueKey: string, timeoutMs = 1500): Promise<string | null> {
+export function askRescuedDraft(rescueKey: string, timeoutMs = 1500): Promise<SavedRescue | null> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const channel = openPopoutChannel((message) => {
-      if (message.type === 'rescue-answer' && message.rescueKey === rescueKey) finish(message.draftId);
+      if (message.type === 'rescue-answer' && message.rescueKey === rescueKey) finish(message.draftId === null ? null : { draftId: message.draftId, localAccountId: message.localAccountId, accountId: message.accountId, blobId: message.blobId });
     });
-    const finish = (draftId: string | null) => {
+    const finish = (saved: SavedRescue | null) => {
       if (timer) clearTimeout(timer);
       channel?.close();
-      resolve(draftId);
+      resolve(saved);
     };
     if (!channel) {
       resolve(null);

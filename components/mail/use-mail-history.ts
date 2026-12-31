@@ -8,6 +8,7 @@ import { registerProMailRestore, useProMailPlaceStore } from "@/stores/pro-mail-
 import { soleLogin, severalLogins } from "@/lib/sole-login";
 import { SCHEDULED_MAILBOX_ID, appPath, buildMailPath } from "@/lib/deep-links";
 import { debug } from "@/lib/debug";
+import { captureOpenFolder, noList } from "@/stores/email/list-requests";
 import { resolveEmailBlobContext, emailLinkSource } from "@/stores/email/routing";
 import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
 import { crossViewForId, UNIFIED_ROLE_BY_ID, type Email, type ThreadGroup, type Mailbox } from "@/lib/jmap/types";
@@ -24,6 +25,7 @@ export interface MailHistoryInput {
   composerRequestCloseRef: { current: ((afterClose?: () => void) => void) | null };
   conversationThread: ThreadGroup | null;
   cursorOnly: boolean;
+  delayedSendSupported: boolean;
   emails: Email[];
   fetchEmails: (client: IJMAPClient, mailboxId?: string | undefined, opts?: { background?: boolean | undefined; } | undefined) => Promise<void>;
   fetchScheduledEmails: (client: IJMAPClient) => Promise<void>;
@@ -55,7 +57,7 @@ export interface MailHistoryInput {
  * address of the view, and fullscreen reading.
  */
 export function useMailHistory({
-  activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
+  activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, delayedSendSupported, emails,
   fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow, setCursorOnly, settling, mailboxes, selectEmail,
   selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
   composerRequestCloseRef, setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
@@ -69,6 +71,7 @@ export function useMailHistory({
   // every render (and so the popstate listener is never stale).
   const navRestoreStateRef = useRef({
     client,
+    delayedSendSupported,
     emails,
     selectedMailbox,
     keepsRow,
@@ -78,6 +81,7 @@ export function useMailHistory({
     conversationThreadId: null as string | null,
   });
   navRestoreStateRef.current.client = client;
+  navRestoreStateRef.current.delayedSendSupported = delayedSendSupported;
   navRestoreStateRef.current.emails = activeEmails;
   navRestoreStateRef.current.selectedMailbox = selectedMailbox;
   navRestoreStateRef.current.keepsRow = keepsRow;
@@ -93,14 +97,13 @@ export function useMailHistory({
     // or a folder or message picked meanwhile, is what the user wants now:
     // the restore stops there instead of overriding it when its answer comes.
     const restoreSeq = ++navRestoreSeqRef.current;
-    const shownNow = () => {
-      const { selectedMailbox: mailboxNow, selectedEmail: emailNow } = emailStore.getState();
-      return { mailbox: mailboxNow, email: emailNow ? emailKeyFor(emailNow) : null };
+    const openNow = () => {
+      const { selectedEmail: email } = emailStore.getState();
+      return email ? emailKeyFor(email) : null;
     };
-    const stillWanted = (before: ReturnType<typeof shownNow>) => {
-      const after = shownNow();
-      return restoreSeq === navRestoreSeqRef.current && after.mailbox === before.mailbox && after.email === before.email;
-    };
+    const shownNow = () => ({ folder: captureOpenFolder(emailStore.getState), email: openNow() });
+    const stillWanted = (before: ReturnType<typeof shownNow>) =>
+      restoreSeq === navRestoreSeqRef.current && before.folder.stillOpen() && openNow() === before.email;
 
     // Restore sidebar overlay state.
     setSidebarOpen(state.sidebarOpen);
@@ -132,6 +135,7 @@ export function useMailHistory({
       ? (state.login ?? null) === shownLogin
       : !shownLogin || soleLogin() === shownLogin;
     if (!entryIsShownLogins) return;
+    if (state.fullscreen) setFullscreenReading(true);
 
     // Derive the mobile view from the saved snapshot. The view is a
     // function of which content the user is looking at: an email, a
@@ -144,7 +148,7 @@ export function useMailHistory({
     // Restore mailbox selection. selectMailbox clears the current email,
     // which is fine because we re-apply the saved email below.
     if (state.mailboxId === SCHEDULED_MAILBOX_ID) {
-      if (!ctx.client?.hasDelayedSend()) {
+      if (!ctx.client || !ctx.delayedSendSupported) {
         setScheduledView(false);
         selectEmail(null);
         return;
@@ -173,7 +177,7 @@ export function useMailHistory({
       if (crossView || unifiedRole) {
         emailStore.setState({
           isUnifiedView: true, crossView, unifiedRole,
-          emails: [], totalEmails: 0, hasMoreEmails: false,
+          ...noList(),
         });
         restoredEmails = [];
       }
@@ -185,7 +189,8 @@ export function useMailHistory({
           debug.error('Failed to fetch emails on history restore:', error);
         }
         if (!stillWanted(before)) return;
-        if (crossView || unifiedRole) restoredEmails = emailStore.getState().emails;
+        // A plain folder's message is asked for below, in its account: the rows held are the folder's before.
+        restoredEmails = crossView || unifiedRole ? emailStore.getState().emails : [];
       }
     }
 

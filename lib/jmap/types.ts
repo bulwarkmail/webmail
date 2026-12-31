@@ -77,6 +77,8 @@ export interface Email extends JmapEmail {
    * give no verdict either way.
    */
   authenticationResultsIgnored?: boolean;
+  /** Handed in on this server (isHandedInHere in lib/email-headers.ts): true from a list fetch, false for a message read from a file, else read from `headers`. */
+  handedInHere?: boolean;
   spamScore?: number;
   spamStatus?: string;
   spamLLM?: {
@@ -132,6 +134,8 @@ export interface Email extends JmapEmail {
 
 export interface SendEmailResult {
   scheduled: boolean;
+  /** A time chosen in Schedule send, including within the Undo delay. */
+  scheduledByUser?: boolean;
   /**
    * Kept in the offline outbox (#523), not sent yet: it goes out once the
    * server can be reached again. Nothing else is set then.
@@ -162,6 +166,7 @@ export interface SendEmailResult {
    * old draft). The mail left the server - callers should warn, not fail.
    */
   filingError?: string;
+  linkedSignatureImages?: string[];
   /**
    * Recipients the server refused while accepting the submission (its
    * deliveryStatus says delivered "no"). The message went out to the others
@@ -253,6 +258,9 @@ export interface Attachment {
    */
   placed?: true;
 }
+
+/** The folders a message is in, by their ids, each with its role (null: none). */
+export type EmailPlace = Record<string, string | null>;
 
 export interface Mailbox extends JmapMailbox {
   originalId?: string; // Original JMAP ID (for shared mailboxes)
@@ -503,6 +511,7 @@ export type CalendarRecurrenceRule = JmapCalendarRecurrenceRule;
 
 export type CalendarNDay = JmapCalendarNDay;
 
+export type { GuestAnswer, GuestAnswerOutcome, GuestAnswerReport, InvitationTakeOver } from './core/calendars';
 export type CalendarEventAlert = JmapCalendarEventAlert;
 
 export type CalendarOffsetTrigger = JmapCalendarOffsetTrigger;
@@ -534,6 +543,10 @@ export type CalendarParticipantIdentity = JmapCalendarParticipantIdentity;
 
 export interface CalendarEventNotification extends JmapCalendarEventNotification {
   event?: CalendarEvent;
+  /** Set for a notification from a shared account, whose `id` is scoped to it; `calendarEventId` is not. */
+  accountId?: string;
+  accountName?: string;
+  isShared?: boolean;
 }
 
 export type CalendarEventFilter = JmapCalendarEventFilter;
@@ -629,6 +642,13 @@ export function crossViewId(view: CrossView): string {
 
 export function crossViewForId(id: string): CrossView | undefined {
   return isCustomView(id) ? id : Object.hasOwn(CROSS_VIEW_BY_ID, id) ? CROSS_VIEW_BY_ID[id] : undefined;
+}
+
+/** The merged view a virtual folder id stands for, as the store has it; nothing for a folder's id. */
+export function mergedViewOf(id: string): { isUnifiedView: true; crossView: CrossView | null; unifiedRole: UnifiedMailboxRole | null } | undefined {
+  const crossView = crossViewForId(id) ?? null;
+  const unifiedRole = Object.hasOwn(UNIFIED_ROLE_BY_ID, id) ? UNIFIED_ROLE_BY_ID[id] : null;
+  return crossView || unifiedRole ? { isUnifiedView: true, crossView, unifiedRole } : undefined;
 }
 
 export const CROSS_VIEW_IDS: Record<StandardCrossView, string> = {

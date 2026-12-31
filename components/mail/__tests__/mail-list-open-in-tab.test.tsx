@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 
 // Tabs: a double click opens the message in a tab in front, a middle click behind this one,
 // and "side" in the other pane. A draft is written on in the composer, never read in a tab.
@@ -17,9 +18,9 @@ const { useEmailStore } = await import('@/stores/email-store');
 const mail = (id: string, keywords = {}): Email => ({ id, subject: `Subject ${id}`, keywords, mailboxIds: { in: true }, sourceClientAccountId: 'login', sourceAccountId: 'acc' }) as unknown as Email;
 const handleEditDraft = vi.fn(async () => {});
 const openInTabRef = { current: null as null | ((email: Email, where: 'front') => void) };
-const show = (proPaneId: 'main' | 'split' = 'main', isEmbedded = true) => render(renderMailList(useEmailStore.getState, {
+const show = (proPaneId: 'main' | 'split' = 'main', isEmbedded = true, viewMailboxes: object[] = []) => render(renderMailList(useEmailStore.getState, {
   openInTabRef, onOpenedElsewhere: vi.fn(),
-  activeEmails: [], isEmbedded, proPaneId, handleEditDraft, reportDraftOpenFailure: vi.fn(), viewMailboxes: [], selectedMailbox: 'in', searchQuery: '',
+  activeEmails: [], isEmbedded, proPaneId, handleEditDraft, reportDraftOpenFailure: vi.fn(), viewMailboxes, selectedMailbox: 'in', searchQuery: '',
   searchFilters: {}, t: (key: string) => key, activeAccountId: 'login', viewingAccountId: null, isScheduledView: false, windowDoubleClick: false,
 } as never));
 const tabs = () => useProTabStore.getState().tabs.filter((tab) => tab.kind !== 'mail');
@@ -47,6 +48,15 @@ describe('opening a message from the list', () => {
     expect(tabs()).toHaveLength(2);
     expect(shown()).toBe(tabs()[0].id);
     expect(tabs()[0].emailData).toMatchObject({ clientAccountId: 'login', accountId: 'acc' });
+  });
+
+  it('from where its row was read, with another folder open by then', () => {
+    const client = { getAccountId: () => 'acc', getServerUrl: () => 'https://mail.example' };
+    useAuthStore.setState({ client, getClientForAccount: () => client } as never);
+    const row = markOrigin({ ...mail('m1'), sourceClientAccountId: undefined, sourceAccountId: undefined }, mailOrigin('https://mail.example', 'acc', 'acc'));
+    show('main', true, [{ id: 'in', isShared: true, accountId: 'team' }]);
+    act(() => list.props.onOpenInTab(row, 'front'));
+    expect(tabs()[0].emailData).toMatchObject({ clientAccountId: 'login', accountId: '' });
   });
 
   it('in front with Enter, which outside Pro has nothing to open', () => {

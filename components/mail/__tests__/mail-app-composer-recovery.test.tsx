@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,13 +105,15 @@ const original = {
 const submit = vi.fn(() => { throw new Error('Mail submission is forbidden'); });
 let client: ReturnType<typeof makeClient>;
 function makeClient() {
+  const deleteEmail = vi.fn().mockResolvedValue(undefined);
   return {
+    ...draftMethods(deleteEmail),
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMaxDelayedSend: () => 0,
-    deleteEmail: vi.fn().mockResolvedValue(undefined),
+    deleteEmail,
     createDraft: vi.fn(async (...args: Parameters<IJMAPClient['createDraft']>) => `saved-${args[1]}`),
-    getEmail: vi.fn().mockResolvedValue(null),
+    getEmail: vi.fn(async (id: string) => (id === synthetic.draft?.id ? synthetic.draft : null)),
     uploadBlob: vi.fn().mockResolvedValue({ blobId: 'completed-B-blob', size: 12, type: 'text/plain', accountId: 'acc' }),
     sendEmail: submit, sendRawEmail: submit,
   };
@@ -187,7 +190,7 @@ beforeEach(() => {
   useIdentityStore.setState({ identities: [{ id: 'me', email: 'a@example.org', name: 'A', mayDelete: false }] });
   useUIStore.getState().setDeviceType(false, false, true);
   useProTabStore.setState({ tabs: [], activeTabId: '' });
-  synthetic.draft = { id: 'draft-B', sourceAccountId: 'acc', sourceClientAccountId: 'login-a', subject: 'B subject',
+  synthetic.draft = { id: 'draft-B', blobId: 'blob-B', sourceAccountId: 'acc', sourceClientAccountId: 'login-a', subject: 'B subject',
     from: [{ email: 'a@example.org' }], to: [{ email: 'b@example.test' }], cc: [], bcc: [],
     keywords: { $draft: true }, mailboxIds: { drafts: true }, textBody: [{ partId: 'body', type: 'text/plain' }],
     bodyValues: { body: { value: 'B body' } }, attachments: [] } as unknown as Email;
@@ -667,6 +670,37 @@ it('takes a message nobody wrote on back to Pro as well, once', async () => {
   const data = useProTabStore.getState().tabs.find(tab => tab.kind === 'compose')?.composeData;
   expect(data).toMatchObject({ title: 'From Pro', sourceEmailId: 'source-A', initialData: { subject: 'From Pro', draftId: 'saved-draft' } });
 });
+it.each(['tab', 'mail'] as const)('hands the current sender to a new window from %s', async (host) => {
+  const before = useAccountStore.getState().accounts;
+  const entry = (id: string, email: string) => ({ id, email, username: email, label: email, serverUrl: 'https://mail.example' }) as never;
+  useAccountStore.setState({ accounts: [entry('login-a', 'a@example.org'), entry('login-b', 'b@example.org')] });
+  try {
+    if (host === 'tab') {
+      const data = { sessionId: 1, title: 'New message', mode: 'compose' as const };
+      const id = useProTabStore.getState().openComposeTab(data);
+      render(<ProComposeTabBody tabId={id} data={data} />);
+    } else {
+      await openFresh(false);
+      edit('Started on A', 'Keep my sender');
+    }
+    act(() => {
+      useAuthStore.setState({ activeAccountId: 'login-b', client: makeClient() as unknown as JMAPClient });
+      useIdentityStore.setState({ identities: [{ id: 'me', email: 'b@example.org', name: 'B', mayDelete: false }] });
+    });
+    fireEvent.click(screen.getByTestId('composer-open-in-window'));
+    await waitFor(() => expect(popout.handOver).toHaveBeenCalledOnce());
+    const payload = popout.handOver.mock.calls[0][0];
+    const login = host === 'tab' ? 'login-b' : 'login-a';
+    expect(payload.initialData?.composerLogin).toBe(login);
+    // Without a mailbox hint the window defaults to the login it opened for.
+    expect(payload.composeFromAccountEmail ?? useAccountStore.getState().getAccountById(login)?.email)
+      .toBe(host === 'tab' ? 'b@example.org' : 'a@example.org');
+  } finally {
+    cleanup();
+    useAccountStore.setState({ accounts: before });
+  }
+});
+
 it('moves the authoritative snapshot to a pop-out without resurrecting inline recovery', async () => {
   await replaceWithB(false, true);
   resize(500);

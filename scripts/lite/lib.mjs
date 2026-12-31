@@ -187,6 +187,8 @@ export const LITE_API_STRING_ALLOWLIST = [
   // Sender favicons and BIMI logos - disabled in Lite (initials fallback).
   "/api/favicon",
   "/api/bimi",
+  // Signature pictures - canEmbedSignatureImages (lib/signature-image-fetch.ts) is false in Lite, they stay links.
+  "/api/inline-image",
   // Web push relay paths (relative to the *relay* origin, not this host).
   "/api/push/vapid-public-key",
   "/api/push/register",
@@ -1515,6 +1517,42 @@ export function stalwartShellScriptFile(body, buildId) {
 }
 
 /**
+ * Next cuts the RSC payload into pushes wherever the stream was cut, so one of
+ * SHELL_URL_NEEDLES can begin in one push and go on in the next, where neither
+ * would be pointed at the mount. The beginning moves to the push that goes on.
+ */
+function joinSplitShellUrls(html) {
+  const pushes = [...html.matchAll(/(<script\b[^>]*>self\.__next_f\.push\(\[1,)("(?:[^"\\]|\\[\s\S])*")(?=\]\)<\/script\s*>)/g)].flatMap((match) => {
+    try {
+      return [{ start: match.index + match[1].length, end: match.index + match[0].length, value: JSON.parse(match[2]), moved: false }];
+    } catch {
+      return [];
+    }
+  });
+  for (let i = 1; i < pushes.length; i++) {
+    const before = pushes[i - 1];
+    const after = pushes[i];
+    for (const needle of SHELL_URL_NEEDLES) {
+      for (let cut = 1; cut < needle.length; cut++) {
+        const begun = needle.slice(0, cut);
+        if (!before.value.endsWith(begun) || !after.value.startsWith(needle.slice(cut))) continue;
+        before.value = before.value.slice(0, -cut);
+        after.value = begun + after.value;
+        before.moved = after.moved = true;
+      }
+    }
+  }
+  let out = "";
+  let at = 0;
+  for (const { start, end, value, moved } of pushes) {
+    if (!moved) continue;
+    out += html.slice(at, start) + asciiStringLiteral(value);
+    at = end;
+  }
+  return out + html.slice(at);
+}
+
+/**
  * A prerendered shell of the Stalwart target with every inline script moved
  * into a file under STALWART_SCRIPT_DIR, in the same place and order (a
  * parser-blocking script runs where the inline one did), and the target's
@@ -1524,7 +1562,7 @@ export function stalwartShellScriptFile(body, buildId) {
  */
 export function moveShellScriptsToFiles(html, { buildId, policy = {} }) {
   const files = {};
-  const moved = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi, (tag, attrs, body) => {
+  const moved = joinSplitShellUrls(html).replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi, (tag, attrs, body) => {
     if (!runsInlineText(attrs)) return tag;
     const content = stalwartShellScriptFile(body.replace(/\r\n?/g, "\n"), buildId);
     const name = `${STALWART_SCRIPT_DIR}/${createHash("sha256").update(content, "utf8").digest("hex").slice(0, 20)}.js`;

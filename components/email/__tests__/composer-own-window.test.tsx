@@ -156,6 +156,22 @@ describe('"Open in new window" on a composer', () => {
     await waitFor(() => expect(popOut.mock.results[0].value.handed).toHaveLength(1));
   });
 
+  it('keeps the session being handed over until the new window answers', async () => {
+    let finish!: (shown: boolean) => void;
+    const handOver = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+    const onClose = vi.fn();
+    const onLogin = vi.fn();
+    mount({ popOut: () => ({ handOver, cancel: vi.fn() }), onClose, onLogin });
+    fireEvent.click(screen.getByTestId('composer-open-in-window'));
+    await waitFor(() => expect(handOver).toHaveBeenCalledOnce());
+    act(() => useAuthStore.setState({ activeAccountId: 'other' }));
+    expect(onLogin).toHaveBeenLastCalledWith('login');
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => finish(true));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onLogin).toHaveBeenCalledTimes(1);
+  });
+
   it('saves the text, hands over the same draft id, and closes here', async () => {
     const window = target();
     const onClose = vi.fn();
@@ -263,15 +279,17 @@ describe('a composer that is all its window shows', () => {
     expect(creations).toEqual([]);
   });
 
-  it('replaces the version it holds when another window saves it', () => {
+  it.each([
+    ['replaces the version it holds', 'login', 'saved-before'], ['leaves a version whose login is not known', undefined, undefined],
+  ])('%s when another window saves it', (_what, draftLocalAccountId, draftId) => {
     const rescueDraft = vi.fn(() => true);
     mount({
       ownWindow: { rescueDraft },
-      initialData: { to: '', cc: '', bcc: '', subject: 'Old', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', mode: 'compose', draftId: 'saved-before' },
+      initialData: { to: '', cc: '', bcc: '', subject: 'Old', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', mode: 'compose', draftId: 'saved-before', draftBlobId: 'blob-before', draftLocalAccountId },
     });
     fireEvent.change(subjectField(), { target: { value: 'New' } });
     unload();
-    expect(rescueDraft.mock.calls[0]).toEqual([expect.objectContaining({ subject: 'New', draftId: 'saved-before' })]);
+    expect(rescueDraft.mock.calls[0]).toEqual([expect.objectContaining({ subject: 'New', draftId })]);
   });
 
   it('asks and saves itself when no other window can take it', async () => {
@@ -347,9 +365,9 @@ describe('a composer that is all its window shows', () => {
     expect(creations.map((draft) => draft.subject)).toEqual(['Autosaved after the move']);
   });
 
-  it('keeps the draft to itself when a plugin has a say in what is saved', async () => {
+  it.each(['onBeforeDraftAutoSave', 'onPrepareDraftSave'] as const)('keeps the draft in its window for %s', async name => {
     const rescueDraft = vi.fn(() => true);
-    const hook = emailHooks.onBeforeDraftAutoSave.register('test', (draft: unknown) => draft as never);
+    const hook = emailHooks[name].register('test', (draft: unknown) => draft as never);
     try {
       mount({ ownWindow: { rescueDraft } });
       fireEvent.change(subjectField(), { target: { value: 'Encrypted, say' } });

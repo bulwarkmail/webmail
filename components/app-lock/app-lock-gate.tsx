@@ -31,16 +31,56 @@ let loadedController: AppLockController | null = null;
 let loadingController: Promise<AppLockController> | null = null;
 /** Loading failed: the app stays hidden and LockLayer offers a reload, the only retry. */
 let controllerFailed = false;
-/** What the first render waits for. A failed load must not throw into it, so then it never settles. */
+/**
+ * The app can't go on without the lock's code any more, whatever the head script found: a lock was
+ * turned on since it looked, or the code broke off as it started, and nobody knows how far it got.
+ */
+let codeRequired = false;
+/** What the first render waits for. A failed load must not throw into it: see noLockAfterAll. */
 let heldUntilLoaded: Promise<unknown> | null = null;
 const pendingSubscriptions = new Map<() => void, (() => void) | undefined>();
 
+function tellWaiting(): void {
+  for (const listener of [...pendingSubscriptions.keys()]) listener();
+}
+
+/**
+ * After a failed load. The head script's look for a vault may still be on its way, and nothing
+ * tells when it is in: with no lock to load, the app goes on without its code, as on any start
+ * without one. So a lock turned on later loads it anew, and if that fails too, the mail stays
+ * hidden until a reload (codeRequired).
+ */
+function noLockAfterAll(): Promise<void> {
+  return new Promise((resolve) => {
+    const look = () => {
+      if (!canSkipController()) {
+        setTimeout(look, 250);
+        return;
+      }
+      loadingController = null;
+      heldUntilLoaded = null;
+      controllerFailed = false;
+      resolve();
+      tellWaiting();
+      tellServiceWorkerNoLock();
+    };
+    look();
+  });
+}
+
 function loadController(): Promise<AppLockController> {
   if (loadedController) return Promise.resolve(loadedController);
+  // Also one turned on between the head script's look and this page's start.
+  if (readAppLockFile().on || appLockRequired()) codeRequired = true;
   if (!loadingController) {
     loadingController = import("@/lib/app-lock/controller").then(
       (mod) => {
-        mod.bootAppLock();
+        try {
+          mod.bootAppLock();
+        } catch (err) {
+          codeRequired = true;
+          throw err;
+        }
         loadedController = mod;
         for (const [listener, existing] of [...pendingSubscriptions]) {
           if (!existing && pendingSubscriptions.has(listener)) {
@@ -50,13 +90,13 @@ function loadController(): Promise<AppLockController> {
         }
         return mod;
       },
-      (err) => {
-        controllerFailed = true;
-        for (const listener of [...pendingSubscriptions.keys()]) listener();
-        throw err;
-      },
-    );
-    heldUntilLoaded = loadingController.catch(() => new Promise<never>(() => {}));
+    ).catch((err: unknown) => {
+      // Also when its start threw.
+      controllerFailed = true;
+      tellWaiting();
+      throw err;
+    });
+    heldUntilLoaded = loadingController.catch(noLockAfterAll);
   }
   return loadingController;
 }
@@ -64,6 +104,7 @@ function loadController(): Promise<AppLockController> {
 function canSkipController(): boolean {
   return (
     typeof window !== "undefined" &&
+    !codeRequired &&
     !readAppLockFile().on &&
     headScriptFoundNoVault() &&
     !appLockRequired() &&
@@ -224,6 +265,11 @@ function LockLayer() {
       }, () => {});
     };
 
+    const turnedOn = () => {
+      codeRequired = true;
+      activate();
+    };
+
     // Also while it still loads for the first render: the head script may have answered since.
     if (loadingController || !canSkipController()) {
       activate();
@@ -234,11 +280,11 @@ function LockLayer() {
     workers?.addEventListener?.("controllerchange", tellServiceWorkerNoLock);
 
     const onStorage = (e: StorageEvent) => {
-      if ((e.key === null || e.key === APP_LOCK_KEY) && readAppLockFile().on) activate();
+      if ((e.key === null || e.key === APP_LOCK_KEY) && readAppLockFile().on) turnedOn();
     };
     const onSignal = (e: Event) => {
       const msg = (e as CustomEvent<AppLockMessage>).detail;
-      if (msg?.type === "enabled" || msg?.type === "lock" || readAppLockFile().on) activate();
+      if (msg?.type === "enabled" || msg?.type === "lock" || readAppLockFile().on) turnedOn();
     };
     window.addEventListener("storage", onStorage);
     window.addEventListener(APP_LOCK_SIGNAL_EVENT, onSignal);
@@ -248,7 +294,7 @@ function LockLayer() {
       try {
         channel = new BroadcastChannel(APP_LOCK_CHANNEL);
         channel.onmessage = (e: MessageEvent<AppLockMessage>) => {
-          if (e.data?.type === "enabled" || e.data?.type === "lock" || readAppLockFile().on) activate();
+          if (e.data?.type === "enabled" || e.data?.type === "lock" || readAppLockFile().on) turnedOn();
         };
       } catch {
         // Storage event still covers cross-tab lock changes.
@@ -256,7 +302,7 @@ function LockLayer() {
     }
 
     const stopWatchAccounts = useAccountStore.subscribe(() => {
-      if (appLockRequired() || readAppLockFile().on) activate();
+      if (appLockRequired() || readAppLockFile().on) turnedOn();
     });
 
     return () => {

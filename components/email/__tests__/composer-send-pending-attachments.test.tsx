@@ -206,6 +206,15 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);
   });
 
+  it('uploads and sends a file the browser has no type for as what its extension says', async () => {
+    const c = await openComposer(strict);
+    await c.add(new File(['AC1032'], 'Plan.DWG'));
+    expect(UploadXHR.instances[0].headers['Content-Type']).toBe('image/vnd.dwg');
+    await complete(0);
+    await c.sendNow();
+    expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'Plan.DWG', type: 'image/vnd.dwg' })]);
+  });
+
   it('saves an upload completed between autosave and close', async () => {
     const c = await openComposer(strict);
     await c.add(file('A.txt'));
@@ -477,6 +486,42 @@ describe('one message per Send', () => {
     expect(state).toMatchObject({ subject: 'Late subject', body: 'Late text' });
   });
 
+  it('checks again and sends to a group that appeared in Cc while Reply all waited', async () => {
+    const lookup = deferred();
+    const held = deferred();
+    const team = 'team@example.test';
+    Object.assign(client, {
+      getSharedAccounts: () => [{ id: 'group', name: team }],
+      getPrincipalTypes: async () => { await lookup.promise; return { group: 'group' }; },
+    });
+    useIdentityStore.setState({ identities: [...useIdentityStore.getState().identities, { id: 'team', name: 'Team', email: team, mayDelete: false }] });
+    const contexts: OutgoingContext[] = [];
+    registerPreSendCheck('held', 10, async context => {
+      contexts.push(context);
+      await held.promise;
+      return true;
+    });
+    const send = vi.fn<NonNullable<Props['onSend']>>(async () => false as const);
+    render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+      <EmailComposer mode="replyAll" onSend={send} replyTo={{
+        from: [{ email: 'bob@example.test' }], to: [{ email: 'me@example.test' }, { email: 'carol@example.test' }],
+        cc: [{ email: team }], subject: 'Team',
+      }} />
+    </NextIntlClientProvider>);
+    await advance();
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Count me in' } });
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await advance();
+    expect(contexts).toHaveLength(1);
+    await act(async () => lookup.resolve());
+    await advance();
+    await act(async () => held.resolve());
+    await advance(3000);
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][0].cc).toEqual([team]);
+    expect(contexts[1].cc).toEqual([team]);
+  });
+
   it('checks again and sends the signature that loaded while a pre-send check waited (#2130)', async () => {
     const held = deferred();
     const contexts: OutgoingContext[] = [];
@@ -595,7 +640,7 @@ describe('one message per Send', () => {
     const held = deferred();
     const takeOver = vi.spyOn(emailHooks.onComposeSend, 'takeOver')
       .mockImplementation(async () => { await held.promise; return 'handled'; });
-    const removed = vi.spyOn(client, 'deleteEmail').mockResolvedValue(undefined as never);
+    const removed = vi.spyOn(client, 'removeDraftVersion').mockResolvedValue(true);
     const c = await openComposer(false);
     await c.sendNow();
     await advance(1000);

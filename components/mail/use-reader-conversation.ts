@@ -7,11 +7,13 @@ import { annotateScheduledEmails } from "@/stores/email/scheduled";
 import { useEffect, useRef } from "react";
 import { settleSent, mergeEchoes, raiseThreadCount, sentEcho, addEcho } from "@/lib/held-send";
 import { threadKeyFor, emailKeyFor, withoutTrashed } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
+import { singleEmailMatcher } from "@/stores/email/row-patches";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { sourceStamps } from "@/lib/source-stamps";
-import type { DraftsChanged } from "@/components/mail/use-reply-drafts";
+import { nextInOrder, type DraftsChanged } from "@/components/mail/use-reply-drafts";
 
 /**
  * How long opening a Mountain View message waits for its conversation once the
@@ -21,11 +23,11 @@ export const MV_CONVERSATION_WAIT_MS = 800;
 
 export interface ReaderConversationInput {
   client: IJMAPClient | null;
-  conversationDraftsRef: React.RefObject<{ threadId: string; emailId: string; startedAt: number; drafts: Email[]; } | null>;
+  conversationDraftsRef: React.RefObject<{ threadId: string; emailKey: string; order: number; drafts: Email[]; } | null>;
   draftsChangedRef: React.RefObject<DraftsChanged>;
   cursorOnly: boolean;
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string | undefined, source?: EmailActionSource | undefined) => Promise<boolean>;
-  mvConversationLoadRef: React.RefObject<{ client: IJMAPClient; accountId?: string | undefined; threadId: string; emailId: string; startedAt: number; promise: Promise<Email[] | null>; } | null>;
+  mvConversationLoadRef: React.RefObject<{ client: IJMAPClient; accountId?: string | undefined; threadId: string; emailId: string; startedAt: number; order: number; promise: Promise<Email[] | null>; } | null>;
   mvConversationResult: { emails: Email[]; source: EmailBlobContext; threadId: string; } | null;
   mvConversationSettledRef: React.RefObject<{ emailId: string; threadId: string; client: IJMAPClient | null; accountId?: string | undefined; } | null>;
   readerConversationView: boolean;
@@ -77,12 +79,16 @@ export function useReaderConversation({
       && pending.threadId === ref.threadId && pending.emailId === ref.id
       && Date.now() - pending.startedAt < 10_000
       // Read before a composer closed or sent: its drafts, and what is sent, are old.
-      && pending.startedAt > draftsChangedRef.current.at) return pending.promise;
+      && pending.order > draftsChangedRef.current.order) return pending.promise;
     const startedAt = Date.now();
+    const order = nextInOrder();
     const promise = (async () => {
       const thread = await threadClient.getThread(ref.threadId, accountId);
       const ids = thread?.emailIds ?? [];
-      if (ids.length < 2) return null;
+      if (ids.length < 2) {
+        if (thread) conversationDraftsRef.current = { threadId: ref.threadId, emailKey: emailKeyFor(ref), order, drafts: [] };
+        return null;
+      }
       const emails = await threadClient.getSomeEmails(ids, accountId);
       // Carry the open message's source stamps, so opening one of these
       // in a merged view reaches the right account.
@@ -90,14 +96,14 @@ export function useReaderConversation({
       const scheduledSubmissionByEmailId = emailStore.getState().scheduledSubmissionByEmailId;
       const annotated = annotateScheduledEmails(emailStore.getState, emails, scheduledSubmissionByEmailId);
       conversationDraftsRef.current = {
-        threadId: ref.threadId, emailId: ref.id, startedAt,
+        threadId: ref.threadId, emailKey: emailKeyFor(ref), order,
         drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
       };
       return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()))
         .filter((e) => e.id === ref.id || (!e.keywords?.$draft && !hiddenKeysRef.current.has(emailKeyFor(e))))
         .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
     })().catch(() => null);
-    mvConversationLoadRef.current = { client: threadClient, accountId, threadId: ref.threadId, emailId: ref.id, startedAt, promise };
+    mvConversationLoadRef.current = { client: threadClient, accountId, threadId: ref.threadId, emailId: ref.id, startedAt, order, promise };
     return promise;
   };
 
@@ -161,7 +167,7 @@ export function useReaderConversation({
     return !sentEmailId || fresh.some((e) => e.id === sentEmailId);
   };
   const echoSentReply = (replied: Email | null | undefined, sent: {
-    emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string;
+    emailId?: string; scheduledSendAt?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string;
   }) => {
     if (!replied || !client || !readerConversationView) return;
     const open = emailStore.getState().selectedEmail;
@@ -223,8 +229,8 @@ export function useReaderConversation({
   // the open was on its way: those cards ask only once. (#2010)
   const withLoadedBodies = (emails: Email[], threadId: string) => (prev: typeof mvConversationResult) => {
     if (!prev || prev.threadId !== threadId) return emails;
-    const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [e.id, e]));
-    return emails.map((e) => (e.bodyValues ? e : loaded.get(e.id) ?? e));
+    const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [emailKeyFor(e), e]));
+    return emails.map((e) => (e.bodyValues ? e : loaded.get(emailKeyFor(e)) ?? e));
   };
 
   // An unfolded conversation message needs its body: the thread fetch above
@@ -247,10 +253,10 @@ export function useReaderConversation({
   const handleMarkConversationEmailRead = async (target: Email) => {
     if (!client || target.keywords?.$seen) return;
     try {
-      if (emailStore.getState().emails.some((e) => e.id === target.id)) {
-        await markAsRead(client, target.id, true, emailKeyFor(target));
+      if (emailStore.getState().emails.some(singleEmailMatcher(target.id, actionKeyFor(target)))) {
+        await markAsRead(client, target.id, true, actionKeyFor(target));
         // Still unread: a plugin stopped it, so the copy here stays unread too.
-        if (!emailStore.getState().emails.find((e) => emailKeyFor(e) === emailKeyFor(target))?.keywords?.$seen) return;
+        if (!emailStore.getState().emails.find(singleEmailMatcher(target.id, actionKeyFor(target)))?.keywords?.$seen) return;
       } else {
         // Not in the store's list, so the store action can't ask plugins.
         if (emailHooks.onBeforeEmailReadStateChange.size > 0
@@ -269,6 +275,6 @@ export function useReaderConversation({
   };
   return {
     mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
-    withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead,
+    withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead, patchMvConversation,
   };
 }

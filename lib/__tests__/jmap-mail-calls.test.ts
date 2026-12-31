@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { isHandedInHere } from '../email-headers';
 import { JMAPClient } from '../jmap/client';
 
 // Single mail calls of the JMAP client, each against a stubbed request or fetch.
@@ -111,6 +112,8 @@ describe('parseEmailBlob', () => {
     const email = await client.parseEmailBlob('b1');
     expect(email).toMatchObject({ id: 'b1', blobId: 'b1', subject: 'Hi', mailboxIds: {}, receivedAt: '2026-11-03T09:00:00Z' });
     expect(email?.keywords.$seen).toBe(true);
+    // A file was not handed in on this server, whatever lines it carries or lacks.
+    expect(isHandedInHere(email!)).toBe(false);
   });
 
   it('null when the blob is no message', async () => {
@@ -277,12 +280,14 @@ describe('Blob/copy', () => {
   // Blob/copy (RFC 8620 §6.3): Save to Files puts an attachment of a shared
   // mailbox into the user's own Files account without a download.
 
-  function createClient(): JMAPClient {
+  function createClient(capabilities: Record<string, unknown> = {}): JMAPClient {
     const client = new JMAPClient('https://jmap.example.com', 'user', 'pass');
     Object.assign(client, {
       apiUrl: 'https://jmap.example.com/jmap/',
       accountId: 'a',
+      capabilities,
       session: {
+        capabilities,
         primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a' },
         accounts: { a: { name: 'me', isPersonal: true, accountCapabilities: {} }, b: { name: 'team', isPersonal: false, accountCapabilities: {} } },
       },
@@ -290,10 +295,13 @@ describe('Blob/copy', () => {
     return client;
   }
 
+  let using: string[][] = [];
   function answer(result: object) {
     const calls: unknown[] = [];
+    using = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       calls.push(JSON.parse(String(init?.body)).methodCalls[0]);
+      using.push(JSON.parse(String(init?.body)).using);
       return {
         ok: true,
         status: 200,
@@ -312,6 +320,16 @@ describe('Blob/copy', () => {
       const calls = answer({});
       expect(await createClient().copyBlobs('a', ['G1'], 'a')).toEqual({ G1: 'G1' });
       expect(calls).toEqual([]);
+    });
+
+    // Stalwart answers unknownMethod without it, although RFC 8620 has
+    // Blob/copy in the core. Other servers refuse a capability they don't list.
+    it('names the blob capability where the server lists it', async () => {
+      const blob = 'urn:ietf:params:jmap:blob';
+      answer({ copied: { G1: 'G2' } });
+      expect(await createClient({ [blob]: {} }).copyBlobs('b', ['G1'], 'a')).toEqual({ G1: 'G2' });
+      await createClient().copyBlobs('b', ['G1'], 'a');
+      expect(using.map((list) => list.includes(blob))).toEqual([true, false]);
     });
   });
 });

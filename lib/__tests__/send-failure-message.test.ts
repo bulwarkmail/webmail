@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
+import { RescheduleDroppedError, RescheduleReadError, RescheduleRestoredError } from '../jmap/reschedule-error';
 import { NoLongerScheduledError, RecipientsRejectedError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from '../jmap/email-submission';
 import { ScheduleTooLateError } from '../jmap/submission-limits';
 import { RequestNotSentError, RequestTimeoutError } from '../jmap/core/errors';
@@ -110,6 +110,11 @@ describe('rescheduleFailureToast', () => {
       title: 'email_viewer.still_scheduled_at {"date":"Sep 26, 10:00"}',
       message: 'email_composer.schedule_send_too_late',
     });
+  });
+
+  it('reports a failed read before cancel without claiming the old schedule is restored', () => {
+    expect(rescheduleFailureToast(new RescheduleReadError(), tViewer, t, 'Sep 26, 10:00'))
+      .toEqual({ title: 'email_viewer.cancel_scheduled_failed' });
   });
 
   it('falls back to the send failure message otherwise', () => {

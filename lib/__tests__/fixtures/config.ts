@@ -28,6 +28,8 @@ export function createConfig(overrides: Partial<ConfigData> = {}): ConfigData {
     loginWebsiteUrl: '',
     loginUsernamePlaceholder: '',
     loginForgotPasswordUrl: '',
+    loginWelcomeTitle: '',
+    loginWelcomeText: '',
     loginLogoMaxHeight: '',
     loginLogoMaxWidth: '',
     loginShowHeading: true,
@@ -53,6 +55,7 @@ export function createConfig(overrides: Partial<ConfigData> = {}): ConfigData {
     accountManagementLabel: '',
     signLanguageUrl: '',
     noThirdPartyTraffic: false,
+    customFaviconUpstream: false,
     ...overrides,
   };
 }

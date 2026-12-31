@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { filtersReady, useFilterStore, watchFilterReads } from '../filter-store';
+import { filtersReady, syncVacationWithFilters, useFilterStore, watchFilterReads } from '../filter-store';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { InstalledPlugin } from '@/lib/plugin-types';
@@ -719,6 +719,31 @@ describe('plugin sections of the script', () => {
       expect(uploaded(client)).toContain(`\n${SECTION}\n`);
       expect(uploaded(client)).toMatch(/^require \[[^\]]*"imap4flags"/m);
     });
+  });
+});
+
+describe('comments of the script that belong to no rule', () => {
+  const NOTED = `# on top\n${generateScript([receiptsRule()])}\n# at the end\n`;
+  const uploaded = (client: ReturnType<typeof sieveClient>) => client.updateSieveScript.mock.calls.at(-1)![1];
+
+  beforeEach(() => useFilterStore.getState().clearState());
+
+  it.each<[string, (client: IJMAPClient) => Promise<unknown>]>([
+    ['the Filters page', async (client) => {
+      await useFilterStore.getState().fetchFilters(client);
+      useFilterStore.getState().addRule(receiptsRule({ id: 'r2', name: 'News' }));
+      await useFilterStore.getState().saveFilters(client);
+    }],
+    ['a rule made from a message', (client) =>
+      updateAccountFilters(client, 'primary', (rules) => [...rules, receiptsRule({ id: 'r2', name: 'News' })])],
+    ['the Out of office page', (client) =>
+      syncVacationWithFilters(client, false, 'primary', { enabled: false, to: 'a@example.org', keepCopy: true })],
+  ])('stay on a save from %s', async (_from, save) => {
+    const client = sieveClient(NOTED);
+    client.getSieveCapabilities = () => ({ sieveExtensions: ['fileinto', 'mailbox', 'include'] });
+    await save(client as unknown as IJMAPClient);
+    expect(uploaded(client).startsWith('# on top\n')).toBe(true);
+    expect(uploaded(client).trimEnd().endsWith('\n# at the end')).toBe(true);
   });
 });
 

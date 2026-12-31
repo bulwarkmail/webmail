@@ -64,9 +64,11 @@ describe('form fields have labels', () => {
   });
 
   it('advanced search form', () => {
-    render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={vi.fn()} onSearch={vi.fn()} onClear={vi.fn()} />);
+    render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={vi.fn()} query="invoice" onQueryChange={vi.fn()} onSearch={vi.fn()} onClear={vi.fn()} />);
     expect(document.querySelectorAll('input').length).toBeGreaterThan(5);
     expect(unnamedFields()).toEqual([]);
+    expect((screen.getByLabelText('has_words') as HTMLInputElement).value).toBe('invoice');
+    expect(screen.getByLabelText('message_body')).toBeInstanceOf(HTMLInputElement);
   });
 
   it('admin server list, with two servers', () => {

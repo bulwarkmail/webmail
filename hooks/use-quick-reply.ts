@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import type { Email, Identity } from "@/lib/jmap/types";
 import type { ComposerMetadata } from "@/lib/plugin-sandbox/composer-registry";
 import { quickReplyEnvelope, quickReplyRecipients, removeQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
+import { DraftPreparationError, hasDraftHooks } from "@/lib/plugin-draft-save";
+import { toast } from "@/stores/toast-store";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { loginClientOf } from "@/lib/login-client";
 import { deliveryAddresses } from "@/lib/reply-identity";
@@ -20,10 +22,11 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { sameAddress, shownSenderName } from "@/lib/sender-name";
 import { messageIdentity, messageKeyOf, type MessageIdentity } from "@/lib/message-identity";
-import { registerQuickReplyBox } from "@/lib/quick-reply-boxes";
+import { registerQuickReplyBox, takeQuickReply } from "@/lib/quick-reply-boxes";
 import { keepUnsentQuickReply, saveUnsentQuickReply, type UnsentQuickReplyLabels, type UnsentReason } from "@/lib/outgoing/unsent-quick-reply";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 /** The draft of a box's text: what it holds, its id, and the save under way. */
 interface KeptDraft {
@@ -54,8 +57,26 @@ function saveKept(kept: KeptDraft, text: string, save: (draftId?: string) => Pro
   return kept.saving;
 }
 
+export interface QuickReplyExtras {
+  composerId?: string;
+  identityId?: string;
+  quickReplyKey?: string;
+  /** Stops outstanding picture downloads when the reader moves on. */
+  signal?: AbortSignal;
+}
+
+export interface QuickReplyDraftExtras {
+  composerId?: string;
+  identityId?: string;
+  email?: Email;
+  login?: string;
+  draftId?: string;
+}
+
 interface QuickReplyInput {
   email: Email | null | undefined;
+  /** A separate reply in the full editor arrived while the box was open. */
+  hasReplyDraft?: boolean;
   /** Where the message is, when the view hands that in (a Pro tab, a link): see messageIdentity. */
   source?: EmailBlobContext | null;
   /** The active login's identities. */
@@ -64,21 +85,56 @@ interface QuickReplyInput {
   /** Owner email of the shared/group mailbox holding `email`, when applicable (#2194). */
   sharedMailboxEmail?: string;
   /** Sends the reply. True once it went out, false when the user stepped back from a pre-send question, nothing when it goes on in the composer. */
-  onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
+  onQuickReply?: (body: string, extra?: QuickReplyExtras) => Promise<boolean | void>;
   /**
    * Saves text as a reply draft and resolves to the draft's id: the box's
    * text on an automatic sign-out or as its message is left, or a reply whose
    * send failed after the reader moved on (`email` and `login`: the message it answers, when it is
    * not the one shown). `draftId`: the draft it takes the place of.
    */
-  onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }) => Promise<string | void>;
+  onSaveQuickReplyDraft?: (body: string, extra?: QuickReplyDraftExtras) => Promise<string | void>;
   /**
    * This window is closing with text in the box: hands it to another window
    * that saves it as a reply draft. False when none can, and the browser asks.
    */
   onHandOverQuickReply?: (body: string, extra?: { identityId?: string; draftId?: string }) => boolean;
   /** Opens a saved reply draft in the composer. */
-  onOpenQuickReplyDraft?: (draftId: string, login: string) => void;
+  onOpenQuickReplyDraft?: (draftId: string, login: string, answers: ReplyAnswer) => void;
+}
+
+// While a full draft exists, keep the box separate on navigation. It still
+// needs the same protection on sign-out or window close as an open box.
+interface InterruptedReply {
+  text: string;
+  kept: KeptDraft;
+  stop: () => void;
+}
+const interrupted = new WeakMap<object, Map<string, InterruptedReply[]>>();
+
+function holdInterruptedReply(client: object, login: string, kept: KeptDraft, text: string, save: () => Promise<string | null>) {
+  const replies = interrupted.get(client) ?? new Map<string, InterruptedReply[]>();
+  const { key } = kept;
+  const onBeforeUnload = (event: BeforeUnloadEvent) => {
+    if (kept.text !== text && !isAppLockedNow() && !getDesktopBridge()?.lifecycle) event.preventDefault();
+  };
+  const stop = () => {
+    const remaining = replies.get(key)?.filter(item => item.stop !== stop);
+    if (remaining?.length) replies.set(key, remaining);
+    else replies.delete(key);
+    window.removeEventListener('beforeunload', onBeforeUnload);
+    stopFlush();
+    stopWatching();
+  };
+  const stopFlush = registerComposeFlush(async () => {
+    if (!await save()) throw new Error('The quick reply was not saved');
+    stop();
+  });
+  const stopWatching = useAuthStore.subscribe(() => {
+    if (loginClientOf(login) !== client || !useAuthStore.getState().isAuthenticated) stop();
+  });
+  replies.set(key, [...(replies.get(key) ?? []), { text, kept, stop }]);
+  interrupted.set(client, replies);
+  window.addEventListener('beforeunload', onBeforeUnload);
 }
 
 /**
@@ -87,7 +143,7 @@ interface QuickReplyInput {
  * plugins know it by, sending it, and its draft when the user is signed out
  * while typing or leaves the message.
  */
-export function useQuickReply({ email, source, identities, activeAccountId, sharedMailboxEmail, onQuickReply, onSaveQuickReplyDraft, onHandOverQuickReply, onOpenQuickReplyDraft }: QuickReplyInput) {
+export function useQuickReply({ email, source, identities, activeAccountId, sharedMailboxEmail, hasReplyDraft, onQuickReply, onSaveQuickReplyDraft, onHandOverQuickReply, onOpenQuickReplyDraft }: QuickReplyInput) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
@@ -199,6 +255,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
   // none of them is in the first screen's catalog, and the reader draws
   // before the rest of the catalog has arrived.
   const unsentLabels: UnsentQuickReplyLabels = {
+    get pluginSaveFailed() { return tComposer('plugin_save_failed'); },
     get savedToDrafts() { return t('quick_reply_saved_to_drafts'); },
     get copyInDrafts() { return t('quick_reply_copy_in_drafts'); },
     get open() { return tDock('open_draft'); },
@@ -206,26 +263,31 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     get copied() { return tNotifications('copied_to_clipboard'); },
     get copyFailed() { return tNotifications('copy_failed'); },
   };
-  const shownRef = useRef({ email, identity, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels });
-  shownRef.current = { email, identity, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels };
+  const shownRef = useRef({ email, identity, composerId: quickReplyComposerId, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels });
+  shownRef.current = { email, identity, composerId: quickReplyComposerId, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels };
   const draftOf = (now: typeof shownRef.current) => {
     const { email: sentFor, save, openDraft, pluginIdentityId } = now;
     const login = now.identity?.login;
+    const client = login ? loginClientOf(login) : undefined;
     return {
+      client,
       save: async (text: string, replaces?: string) => {
         if (!save || !sentFor || !login) return null;
-        const draftId = await save(text, { email: sentFor, login, ...(pluginIdentityId ? { identityId: pluginIdentityId } : {}), ...(replaces ? { draftId: replaces } : {}) });
+        const draftId = await save(text, { email: sentFor, login, ...(hasDraftHooks() ? { composerId: now.composerId } : {}), ...(pluginIdentityId ? { identityId: pluginIdentityId } : {}), ...(replaces ? { draftId: replaces } : {}) });
         return draftId || null;
       },
-      ...(openDraft && login ? { openDraft: (draftId: string) => openDraft(draftId, login) } : {}),
+      ...(openDraft && login ? { openDraft: (draftId: string) => openDraft(draftId, login, {
+        emailId: now.identity!.id, keyword: '$answered', login,
+        ...(now.identity!.account !== client?.getAccountId?.() ? { accountId: now.identity!.account } : {}),
+      }) } : {}),
     };
   };
   // The message on screen as last drawn, for the moment it is left: by then the
   // next one has been drawn already.
-  const hereRef = useRef<{ key: string; login: string | undefined; sending: boolean; draft: ReturnType<typeof draftOf>; labels: UnsentQuickReplyLabels; left: { saved: string; failed: string } } | null>(null);
+  const hereRef = useRef<{ key: string; login: string | undefined; sending: boolean; hasReplyDraft?: boolean; draft: ReturnType<typeof draftOf>; labels: UnsentQuickReplyLabels; left: { saved: string; failed: string } } | null>(null);
   useEffect(() => {
     hereRef.current = {
-      key: quickReplyKey, login: identity?.login, sending: isSendingQuickReply, draft: draftOf(shownRef.current), labels: unsentLabels,
+      key: quickReplyKey, login: identity?.login, sending: isSendingQuickReply, hasReplyDraft, draft: draftOf(shownRef.current), labels: unsentLabels,
       left: {
         get saved() { return tComposer('draft_saved'); },
         get failed() { return tComposer('save_failed'); },
@@ -250,12 +312,15 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       const here = hereRef.current?.key === kept.key ? hereRef.current : null;
       const id = await saveKept(kept, text, (draftId) => {
         if (here?.login) return here.draft.save(text, draftId);
-        const extra = { ...(identityId ? { identityId } : {}), ...(draftId ? { draftId } : {}) };
+        const extra = { ...(hasDraftHooks() ? { composerId: quickReplyComposerId } : {}), ...(identityId ? { identityId } : {}), ...(draftId ? { draftId } : {}) };
         return Object.keys(extra).length > 0 ? save(text, extra) : save(text);
+      }).catch(error => {
+        if (error instanceof DraftPreparationError) toast.error(tComposer('plugin_save_failed'));
+        throw error;
       });
       if (here?.login && !id) throw new Error('The quick reply was not saved');
     });
-  }, [hasQuickReplyDraft]);
+  }, [hasQuickReplyDraft, quickReplyComposerId, tComposer]);
   // A window closing or loading again with text in the box. A save started now
   // is dropped with the page, so another window makes it, or the browser asks.
   // The desktop app waits for the save above by itself.
@@ -269,7 +334,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       if (!text.trim() || sending || kept.text === text) return;
       if (!useAuthStore.getState().isAuthenticated || isAppLockedNow() || getDesktopBridge()?.lifecycle) return;
       const extra = identityId || kept.id ? { ...(identityId ? { identityId } : {}), ...(kept.id ? { draftId: kept.id } : {}) } : undefined;
-      if (handOverRef.current?.(text, extra)) kept.text = text;
+      if (!hasDraftHooks() && handOverRef.current?.(text, extra)) kept.text = text;
       else event.preventDefault();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
@@ -300,22 +365,46 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       const from = unsent ?? here;
       if (!from || !text.trim() || (!unsent && here?.sending) || isAppLockedNow() || kept.text === text) return;
       const { draft } = from;
+      const save = () => saveKept(kept, text, (draftId) => draft.save(text, draftId));
+      if (here?.hasReplyDraft && here.login && draft.client && useAuthStore.getState().isAuthenticated) {
+        holdInterruptedReply(draft.client, here.login, kept, text, save);
+        return;
+      }
       const saving = saveUnsentQuickReply({
-        text, reason: unsent?.reason ?? null, labels: from.labels,
+        key, client: draft.client, text, reason: unsent?.reason ?? null, labels: from.labels,
         ...(!unsent && here ? { left: here.left } : {}),
-        save: () => saveKept(kept, text, (draftId) => draft.save(text, draftId)),
+        save,
         // With the reader gone its page may be too, and nothing left to open the draft in.
         ...(draft.openDraft && (unsent || !goneRef.current) ? { openDraft: draft.openDraft } : {}),
       });
       // A sign-out right after waits for it.
-      const stop = registerComposeFlush(async () => { await saving; });
+      const stop = registerComposeFlush(async () => {
+        if (await saving === 'copy') throw new Error('The quick reply was not saved');
+      });
       void saving.finally(stop);
     };
   }, [quickReplyKey]);
+  // A refused save belongs to the login, mailbox owner and message that
+  // were on screen when the reply was written.
+  const restoredKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (restoredKeyRef.current === quickReplyKey) return;
+    restoredKeyRef.current = quickReplyKey;
+    const client = hereRef.current?.draft.client;
+    const held = client && interrupted.get(client)?.get(quickReplyKey)?.at(-1);
+    if (held) {
+      held.stop();
+      keptRef.current = held.kept;
+    }
+    setQuickReplyText(held?.text ?? takeQuickReply(client, quickReplyKey));
+    setIsQuickReplyFocused(false);
+  }, [quickReplyKey, setQuickReplyText, setIsQuickReplyFocused]);
+
   // The box, for a send or an Undo that ends after the user moved on: it
   // finds the box of the message it answers here, if that is still open.
   useEffect(() => registerQuickReplyBox({
     key: () => shownKeyRef.current,
+    client: () => hereRef.current?.draft.client,
     text: () => quickReplyDraftRef.current.text,
     keep: (text, reason) => {
       unsentRef.current = { key: shownKeyRef.current, reason, draft: draftOf(shownRef.current), labels: shownRef.current.labels };
@@ -329,6 +418,8 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       });
     },
   }), [setIsQuickReplyFocused, setQuickReplyText]);
+  const pendingPictures = useRef<AbortController | null>(null);
+  useEffect(() => () => { pendingPictures.current?.abort(); }, [quickReplyKey]);
   const handleSendQuickReply = async () => {
     if (!quickReplyText.trim() || !onQuickReply || isSendingQuickReply) return;
     const key = quickReplyKey;
@@ -342,9 +433,12 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     const text = quickReplyText;
     // Sent again: no longer a reply that did not go out.
     if (unsentRef.current?.key === key) unsentRef.current = null;
+    const controller = new AbortController();
+    pendingPictures.current = controller;
     setSendingFor(key);
     try {
       const sent = await onQuickReply(quickReplyText, {
+        signal: controller.signal,
         composerId: quickReplyComposerId,
         quickReplyKey: key,
         ...(quickReplyPluginIdentityId ? { identityId: quickReplyPluginIdentityId } : {}),
@@ -363,7 +457,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
         }
       } else if (goneRef.current || shownKeyRef.current !== key) {
         await keepUnsentQuickReply({
-          key, text, labels, reason: null, save,
+          key, client: draft.client, text, labels, reason: null, save,
           ...(draft.openDraft ? { openDraft: draft.openDraft } : {}),
         });
       }
@@ -372,12 +466,13 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       // In its box when that is still open, else a draft reply: never only
       // in memory (keepUnsentQuickReply).
       await keepUnsentQuickReply({
-        key, text, labels,
+        key, client: draft.client, text, labels,
         reason: { text: sendFailureMessage(error, tComposer, tNotes), mayHaveGone: sendMayHaveGone(error) },
         save,
         ...(draft.openDraft ? { openDraft: draft.openDraft } : {}),
       });
     } finally {
+      if (pendingPictures.current === controller) pendingPictures.current = null;
       setSendingFor((now) => (now === key ? null : now));
     }
   };

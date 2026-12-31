@@ -5,7 +5,7 @@ import { isPastMaxAge, limitsEnforcedSince, readSignInStamp } from '@/lib/auth/s
 import { sessionCookieName, stalwartAuthContextCookieName } from '@/lib/auth/session-cookie';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { revokeWopiTokens, type WopiSignIn } from '@/lib/wopi/revocation';
-import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 
 export { stalwartAuthContextCookieName };
 
@@ -24,6 +24,8 @@ export interface StalwartAuthContext {
    * organisation's domain rules (StoredLogin in lib/auth/policy-address.ts).
    */
   address?: string;
+  /** The user the mail server named at sign-in, empty when it named none (StoredLogin in lib/auth/policy-address.ts). */
+  sessionName?: string;
   /**
    * When the session this credential belongs to signed in (ms), for the
    * organisation's maximum session length (lib/auth/session-age.ts). The
@@ -56,6 +58,7 @@ function isValidContext(payload: unknown): payload is StalwartAuthContext {
     && typeof candidate.authHeader === 'string'
     && (candidate.accountName === undefined || typeof candidate.accountName === 'string')
     && (candidate.address === undefined || typeof candidate.address === 'string')
+    && (candidate.sessionName === undefined || typeof candidate.sessionName === 'string')
     && (candidate.signedInAt === undefined || (typeof candidate.signedInAt === 'number' && Number.isFinite(candidate.signedInAt)));
 }
 
@@ -71,13 +74,14 @@ export function readStalwartAuthContextFromStore(
 
   // Hand back exactly the declared shape: the envelope's own bookkeeping
   // stays in the envelope rather than riding along into the credentials.
-  const { serverUrl, username, authHeader, accountName, address, signedInAt } = payload;
+  const { serverUrl, username, authHeader, accountName, address, sessionName, signedInAt } = payload;
   return {
     serverUrl,
     username,
     authHeader,
     ...(accountName ? { accountName } : {}),
     ...(address !== undefined ? { address } : {}),
+    ...(sessionName !== undefined ? { sessionName } : {}),
     ...(signedInAt !== undefined ? { signedInAt } : {}),
   };
 }
@@ -174,5 +178,6 @@ export async function setStalwartAuthContext(slot: number, context: StalwartAuth
 }
 
 export function clearStalwartAuthContextInStore(cookieStore: CookieStore, slot: number): void {
-  cookieStore.delete(stalwartAuthContextCookieName(slot));
+  const name = stalwartAuthContextCookieName(slot);
+  if (cookieStore.get(name)) deleteCookie(cookieStore, name);
 }

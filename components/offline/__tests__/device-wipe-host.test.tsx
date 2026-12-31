@@ -10,7 +10,7 @@ vi.mock('@/lib/offline/device-wipe', () => ({ startDeviceWipe: () => () => {} })
 const { DeviceWipeHost } = await import('../device-wipe-host');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { markLoginRefused, setRefusedCount } = await import('@/lib/devices/wipe-state');
-const { useOfflineStore, markEvicted } = await import('@/lib/offline/state');
+const { markEvicted, writeEnabled } = await import('@/lib/offline/state');
 
 const A = 'a@example.com';
 const B = 'b@example.com';
@@ -18,7 +18,7 @@ const B = 'b@example.com';
 beforeEach(() => {
   warning.mockClear();
   localStorage.clear();
-  useOfflineStore.setState({ enabled: [A, B] });
+  writeEnabled([A, B]);
   useAuthStore.setState({ activeAccountId: A, isAuthenticated: true } as never);
 });
 

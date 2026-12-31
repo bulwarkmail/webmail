@@ -5,11 +5,12 @@ import { isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-descri
 import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
+import { withTypeFromName } from "@/lib/media-type";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
-import { participantFieldsToSave } from "@/lib/calendar-participants";
-import { changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
+import { hasGuestsWithoutOrganizer, participantFieldsToSave } from "@/lib/calendar-participants";
+import { attendeeChanges, changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
 import { eventLengthMs } from "@/lib/calendar-event-length";
 import { generateUUID } from "@/lib/uuid";
 import { confirmInvitationRecipients } from "@/lib/outgoing/external-recipients";
@@ -21,6 +22,7 @@ import { formEnd, formStart, savedStatusFields, timedFormDuration } from "@/lib/
 import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 import { blankContactKeywords } from "@/lib/contacts/keywords";
 import { shiftWallClock } from "@/lib/calendar-event-time";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
   return {
@@ -31,7 +33,8 @@ function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
 function eventTiming(form: EventDraft) {
   const { event } = form.props;
   const { defaultEventLength } = form.display;
-  const { timeZone, startDate, startTime, endDate, endTime, allDay } = form.when;
+  // The end on the start's clock: one in a zone of its own is the same moment there.
+  const { timeZone, endZone, startDate, startTime, zoneEnd: { endDate, endTime }, allDay } = form.when;
   const { initialForm } = form.discard;
 
   const startStr = formStart(startDate, startTime, allDay);
@@ -61,8 +64,12 @@ function eventTiming(form: EventDraft) {
     if (order < 0 || (order === 0 && !lastedNoTime)) {
       endWall = shiftWallClock(startWall, 0, eventLengthMs(defaultEventLength) / 1000);
     }
-    // Exact time in the event's zone, not the browser's.
-    duration = timedFormDuration(startWall, endWall, timeZone, event?.duration);
+    // Exact time in the event's zone, not the browser's; for a series the time on its clock.
+    const { series } = form.discard;
+    const forSeries = !!selectedRecurrenceRule(form.repeat.recurrence, form.repeat.customRule)
+      && !(series.repeats && series.scope === "this");
+    const original = forSeries && !series.repeats ? undefined : event?.duration;
+    duration = timedFormDuration(startWall, endWall, timeZone, original, forSeries);
     // The fields are the wall clock in the form's zone: the event's own, so
     // an edit keeps it, or the one the user picked.
     end = zoneFieldsToDisplay(endWall, timeZone);
@@ -76,20 +83,22 @@ function eventTiming(form: EventDraft) {
     end: allDay ? end : timedWhen!.end,
   };
   const timeZoneChanged = !!event && !allDay && timeZone !== initialForm.timeZone;
-  return { startStr, duration, when, timeZoneChanged };
+  // Another end zone puts the end on another clock: a change of the time too.
+  const endTimeZoneChanged = !!event && endZone !== initialForm.endTimeZone;
+  return { startStr, duration, when, timeZoneChanged, endTimeZoneChanged };
 }
 
-function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeof eventTiming>) {
+function eventDetails(form: EventDraft, { startStr, duration, endTimeZoneChanged }: ReturnType<typeof eventTiming>) {
   const { event } = form.props;
   const { seed } = form.display;
   const { userIsOrganizer } = form.permissions;
   const {
-    title, eventDescription, description, location, virtualLocation, timeZone, allDay, freeBusyStatus,
+    title, eventDescription, description, location, virtualLocation, timeZone, endZone, allDay, freeBusyStatus,
     privacy, status, color, keywordsStr, categoryDraft,
   } = form.when;
   const { calendarId, privacyEditable } = form.calendar;
   const { knownCategories } = form.categories;
-  const { initialForm } = form.discard;
+  const { initialForm, series } = form.discard;
 
   const trimmedTitle = title.trim();
   const trimmedDescription = description.trim();
@@ -99,7 +108,9 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
     start: startStr,
     duration,
     timeZone: allDay ? null : timeZone,
-    showWithoutTime: allDay,
+    // Stalwart 1.4 takes a `false` where there was none for a change, on a meeting
+    // made with 1.3, and mails every guest. A series is compared on its way out.
+    ...(allDay || !event || event.showWithoutTime || series.repeats ? { showWithoutTime: allDay } : {}),
     calendarIds: { [calendarId]: true },
     ...savedStatusFields(event, {
       freeBusyStatus,
@@ -107,6 +118,10 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
       status: userIsOrganizer ? status : undefined,
     }),
   };
+  // The end's own zone: for a new event only when it has one, for an edit
+  // only when it changed (null goes back to the start's), as Stalwart mails
+  // the guests about a change. All-day has none.
+  if (event ? endTimeZoneChanged : !!endZone) data.endTimeZone = endZone;
   // Sent only when it changed; null goes back to the calendar's colour.
   if (event ? color !== (event.color || null) : !!color) data.color = color;
   // The categories too, so a save leaves alone what other clients set (#1820).
@@ -122,13 +137,14 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
     data.keywords = hasKeywords ? keywords : null;
   }
 
-  // On an existing event the empty string is how a description gets cleared, but
-  // sending it on creation writes a `DESCRIPTION:` with nothing after it — which
-  // invitation e-mails then render as a "Description" heading over blank space.
+  // The empty string is how a description gets cleared. Where there was none it
+  // is a change to the meeting, which Stalwart mails to every guest, and a new
+  // event gets a `DESCRIPTION:` with nothing after it, which invitation e-mails
+  // render as a "Description" heading over blank space.
   // An HTML description the user did not touch stays as it was; one they
   // edited is saved as the plain text it now is.
   const keepsHtml = !!seed && isHtmlDescription(seed) && trimmedDescription === eventDescription.trim();
-  if ((trimmedDescription || event) && !keepsHtml) {
+  if ((trimmedDescription || event?.description) && !keepsHtml) {
     Object.assign(data, plainDescriptionFields(event, trimmedDescription));
   } else if (keepsHtml && !event) {
     // A copy keeps the formatted description it was made from.
@@ -193,7 +209,8 @@ async function applyFormPlugins(
   form: EventDraft, data: Partial<CalendarEvent>, startStr: string, effectiveAttendees: EditorAttendee[],
 ) {
   const { event } = form.props;
-  const { title, description, location, virtualLocation, endDate, endTime, allDay } = form.when;
+  // The end on the start's clock, as `start` is: plugins know one zone.
+  const { title, description, location, virtualLocation, zoneEnd: { endDate, endTime }, allDay } = form.when;
   const { calendarId } = form.calendar;
 
   const pluginPatch = await calendarFormHooks.onCalendarEventFormSave.transform<
@@ -237,7 +254,7 @@ async function applyAttachments(form: EventDraft, data: Partial<CalendarEvent>) 
       try {
         if (!attachTarget) throw new Error("Not connected");
         added = await Promise.all(pendingAttachments.map(async ({ file }) => attachmentLink(
-          await attachTarget.client.uploadBlob(file, { accountId: attachTarget.accountId, noHold: true }),
+          await attachTarget.client.uploadBlob(withTypeFromName(file), { accountId: attachTarget.accountId, noHold: true }),
           file.name,
         )));
       } catch {
@@ -277,26 +294,21 @@ export async function saveEvent(form: EventDraft) {
   const effectiveAttendees = pendingAttendee ? [...attendees, pendingAttendee] : attendees;
 
   const timing = eventTiming(form);
-  const { startStr, when, timeZoneChanged } = timing;
+  const { startStr, when, timeZoneChanged, endTimeZoneChanged } = timing;
   const data = eventDetails(form, timing);
   const ruleChanged = applyRecurrenceAndAlerts(form, data);
 
-  // Keeps the event's own organizer - an invitation's sender, the exact
-  // address a series is organized under - and the answers of attendees who
-  // stay; the user organizes an event that has no organizer yet. Moved by
-  // the user as its organizer, or given another recurrence, the others are
-  // asked again. The dates are those of the event the editor was opened on
-  // - one occurrence of a series - so a move applies to whichever
-  // occurrences the save covers; a rule changes only with the series, so
-  // on one occurrence it is no move. Someone else's event keeps its
-  // participants as its organizer sent them.
-  if (userIsOrganizer) {
+  // An invitation can arrive without an organizer. Saving its existing
+  // guests would make the user the organizer, even on a colour change.
+  const saveGuests = userIsOrganizer && (!event || !hasGuestsWithoutOrganizer(event)
+    || attendeeChanges(initialAttendees, effectiveAttendees).changed);
+  if (saveGuests) {
     Object.assign(data, participantFieldsToSave(event, effectiveAttendees, {
       userEmail: currentUserEmails[0],
       userEmails: currentUserEmails,
       organizer: organizerOnBehalf,
       resolveName: resolveContactName,
-      rescheduled: !!event && (changesWhen(event, when) || timeZoneChanged || (ruleChanged && !event.recurrenceId)),
+      rescheduled: !!event && (changesWhen(event, when) || timeZoneChanged || endTimeZoneChanged || (ruleChanged && !event.recurrenceId)),
     }));
   }
 
@@ -325,13 +337,13 @@ export async function saveEvent(form: EventDraft) {
       }
     }
 
-    const shouldSendScheduling = userIsOrganizer && effectiveAttendees.length > 0 && sendInvitations;
+    const shouldSendScheduling = saveGuests && effectiveAttendees.length > 0 && sendInvitations;
     // Invitations are mail too: newly invited people outside the
     // organisation get the same confirm as a message (Back keeps the
     // editor open, nothing saved).
     if (shouldSendScheduling) {
-      const known = new Set(initialAttendees.map((a) => a.email.trim().toLowerCase()));
-      const invited = effectiveAttendees.map((a) => a.email).filter((email) => email && !known.has(email.trim().toLowerCase()));
+      const known = new Set(initialAttendees.map((a) => calendarAddressKey(a.email)));
+      const invited = effectiveAttendees.map((a) => a.email).filter((email) => email && !known.has(calendarAddressKey(email)));
       if (!(await confirmInvitationRecipients(invited))) return;
     }
     if (!await applyAttachments(form, data)) return;
@@ -341,6 +353,7 @@ export async function saveEvent(form: EventDraft) {
       when,
       ruleChanged,
       ...(timeZoneChanged ? { timeZoneChanged } : {}),
+      ...(endTimeZoneChanged ? { endTimeZoneChanged } : {}),
       ...(organizerOnBehalf ? { organizer: organizerOnBehalf } : {}),
     }, series.repeats ? series.scope : undefined);
   } finally {

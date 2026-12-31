@@ -4,11 +4,12 @@
  * occurrence, it and the ones after it, or all of them.
  */
 
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { parseISO } from 'date-fns';
 import type { RecurrenceEditScope } from '@/components/calendar/recurrence-scope-dialog';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
-import { hasAnsweredAttendees, userOrganizes } from '@/lib/calendar-participants';
+import { hasAnsweredAttendees, hasGuestsWithoutOrganizer, userOrganizes } from '@/lib/calendar-participants';
 import {
   buildFallbackExcludePatch,
   buildFallbackOverridePatch,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/recurrence-instances';
 import { stableJson } from '@/lib/stable-json';
 import { debug } from '@/lib/debug';
+import { reportNotTold } from '@/lib/jmap/not-told';
 import {
   type EventEditorState,
   WHEN_KEYS,
@@ -28,6 +30,7 @@ import {
   type OverrideEntry,
   seriesUpdatesFromOccurrence,
   followingSeriesData,
+  isOwnChange,
   truncateSeriesData,
   seriesKeywordsPatch,
 } from '@/lib/recurrence-series-changes';
@@ -160,6 +163,11 @@ interface OccurrenceEdit {
   resolveName?: (email: string) => string | undefined;
 }
 
+/** One day of a series the calendar holds without the series (an invitation to that day alone): all there is of it. */
+function withoutSeries(event: CalendarEvent): boolean {
+  return !!event.recurrenceId && !event.recurrenceRules?.length && !isServerRecurrenceInstance(event);
+}
+
 /** A series itself, not one of its occurrences: it has rules and no recurrence id. */
 function isSeries(event: CalendarEvent): boolean {
   return (event.recurrenceRules?.length ?? 0) > 0 && !event.recurrenceId;
@@ -257,7 +265,8 @@ async function giveSeriesKeywords(
 
 async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEditActions): Promise<OccurrenceOutcome> {
   const { client, updateEvent, findMasterEvent } = actions;
-  const { event, updates, sendScheduling } = edit;
+  const { event, updates } = edit;
+  const sendScheduling = edit.sendScheduling && !isOwnChange(event, updates);
   // Privacy is the whole series': Stalwart 1.0 refuses one occurrence
   // whose privacy differs from its series'. The series takes it first,
   // so the occurrence's write then carries its series' value.
@@ -271,13 +280,12 @@ async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEdi
     const master = await findMasterEvent(event);
     if (master && stopped(await giveSeriesKeywords(master, updates.keywords, actions))) return 'stopped';
   }
+  const asOrganizer = updates.participants === undefined
+    ? !hasGuestsWithoutOrganizer(event) && userOrganizes(event, edit.userEmails)
+    : userOrganizes({ ...event, participants: updates.participants }, edit.userEmails);
   if (isServerRecurrenceInstance(event) || isBrowserExpandedOccurrence(event)) {
     // The store writes one occurrence through its own (synthetic) id, or
     // as a recurrence override on the base event it was expanded from.
-    const asOrganizer = userOrganizes({
-      ...event,
-      participants: updates.participants === undefined ? event.participants : updates.participants,
-    }, edit.userEmails);
     if (stopped(await updateEvent(client, event.id, updates, sendScheduling, { asOrganizer }))) return 'stopped';
     return true;
   }
@@ -288,11 +296,11 @@ async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEdi
   if (master) {
     const occurrence = asOccurrenceOf(event, master);
     const participants = updates.participants === undefined ? occurrence.participants : updates.participants;
-    if (sendScheduling && createsOverride(occurrence) && userOrganizes({ ...event, participants }, edit.userEmails)
+    if (sendScheduling && createsOverride(occurrence) && asOrganizer
       && hasAnsweredAttendees({ ...occurrence, participants })) {
       return overrideForEveryone(occurrence, master, updates, actions);
     }
-    const overridePatch = buildFallbackOverridePatch(occurrence, withNewOverrideDetails(occurrence, updates, { seriesKeys: true }));
+    const overridePatch = buildFallbackOverridePatch(occurrence, withNewOverrideDetails(occurrence, updates, { seriesKeys: true, asOrganizer }));
     if (!overridePatch) return false;
     if (stopped(await updateEvent(client, master.id, overridePatch, sendScheduling))) return 'stopped';
     return true;
@@ -306,9 +314,15 @@ async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEdi
 
 async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: OccurrenceEditActions): Promise<OccurrenceOutcome> {
   const { client, updateEvent, createEvent, findMasterEvent } = actions;
-  const { event, updates, sendScheduling } = edit;
+  const { event, sendScheduling } = edit;
+  // A drag names the guests only when they are asked again, and the new series
+  // is a new event, which has those it is made with.
+  const updates = edit.updates.participants === undefined && event.participants
+    && !hasGuestsWithoutOrganizer(event) && userOrganizes(event, edit.userEmails)
+    ? { ...edit.updates, participants: event.participants }
+    : edit.updates;
   const master = await findMasterEvent(event);
-  if (!master) return false;
+  if (!master) return withoutSeries(event) && saveSingleOccurrence(edit, actions);
   // From the first occurrence on is the whole series; ended before its
   // first occurrence, the series would be left with none.
   if (isFirstOccurrence(event, master)) return saveOccurrenceEdit('all', edit, actions);
@@ -334,7 +348,15 @@ async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: Occurrenc
   } catch (createError) {
     debug.error('Failed to create new series, rolling back master truncation:', createError);
     try {
-      await updateEvent(client, master.id, restore, announced);
+      // The guests may have heard that the series ends: they hear that it goes on.
+      try {
+        await updateEvent(client, master.id, restore, announced);
+      } catch (refused) {
+        if (!announced) throw refused;
+        // The series matters more than telling: put back all the same, and said.
+        await updateEvent(client, master.id, restore, false);
+        if (refused instanceof SchedulingDeniedError) reportNotTold([refused.details ?? { code: '', description: refused.reason }]);
+      }
     } catch (rollbackError) {
       debug.error('Rollback of master event also failed:', rollbackError);
     }
@@ -347,7 +369,7 @@ async function saveWholeSeries(edit: OccurrenceEdit, actions: OccurrenceEditActi
   const { client, updateEvent, findMasterEvent } = actions;
   const { event, updates, sendScheduling } = edit;
   const master = await findMasterEvent(event);
-  if (!master) return false;
+  if (!master) return withoutSeries(event) && saveSingleOccurrence(edit, actions);
   let seriesUpdates: Partial<CalendarEvent>;
   if (edit.editor) {
     seriesUpdates = seriesUpdatesFromOccurrence(event, master, updates, edit.editor, {
@@ -433,7 +455,7 @@ export async function deleteOccurrence(
     }
     case 'this_and_future': {
       const master = await findMasterEvent(event);
-      if (!master) return false;
+      if (!master) return withoutSeries(event) && deleteOccurrence('this', deletion, actions);
       if (isFirstOccurrence(event, master)) {
         if (stopped(await deleteEvent(client, master.id, sendScheduling))) return 'stopped';
         return true;
@@ -443,7 +465,7 @@ export async function deleteOccurrence(
     }
     case 'all': {
       const master = await findMasterEvent(event);
-      if (!master) return false;
+      if (!master) return withoutSeries(event) && deleteOccurrence('this', deletion, actions);
       if (stopped(await deleteEvent(client, master.id, sendScheduling))) return 'stopped';
       return true;
     }

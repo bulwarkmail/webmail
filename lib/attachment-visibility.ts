@@ -13,6 +13,8 @@
  * composer's forward path already handles it.
  */
 
+import type { Email, EmailBodyPart } from '@/lib/jmap/types';
+
 /**
  * The exact pattern the viewers rewrite to blob URLs (rewriteCidReferences),
  * so "referenced" here means "rendered" and a chip is only ever hidden for a
@@ -49,7 +51,7 @@ export function normalizeCid(cid: string): string {
  * nothing must be hidden.
  */
 export function collectReferencedCids(html: string | null | undefined): ReadonlySet<string> {
-  if (!html || html.indexOf('cid:') === -1) return EMPTY;
+  if (!html || !/cid:/i.test(html)) return EMPTY;
   const cids = new Set<string>();
   for (const match of html.matchAll(CID_REFERENCE)) {
     cids.add(match[1]);
@@ -88,8 +90,8 @@ export interface AttachmentPartLike {
  * the attachment list while "hide inline images" is on.
  *
  * - A picture the app itself placed in the body (Attachment.placed) stays listed.
- * - Declared inline images hide as before, referenced or not, unless the
- *   body is shown as plain text.
+ * - A declared inline image hides like any other part, when the body uses it.
+ *   One the body never uses is shown nowhere else, so it is listed.
  * - An explicit `attachment` disposition keeps its chip - the sender asked
  *   for a download, even if the body also references the part - unless the
  *   part only repeats an image the body embeds (isCopyOfEmbeddedImage).
@@ -97,6 +99,9 @@ export interface AttachmentPartLike {
  *   is an image or generically typed (`application/octet-stream`, no type):
  *   a referenced part with a real non-image type keeps its chip, because that
  *   chip is its only download.
+ *
+ * `referencedCids` is null while the body isn't known in full (bodyCids):
+ * declared inline images hide then, as nearly all of them are in the text.
  *
  * `parts` are all of the message's attachment parts, `att` among them;
  * without them no part counts as such a copy.
@@ -108,7 +113,7 @@ export interface AttachmentPartLike {
  */
 export function isEmbeddedInBody(
   att: AttachmentPartLike,
-  referencedCids: ReadonlySet<string>,
+  referencedCids: ReadonlySet<string> | null,
   parts: readonly AttachmentPartLike[] = [],
   options: { plainText?: boolean } = {},
 ): boolean {
@@ -142,14 +147,15 @@ function isImageOrGeneric(type: string | null | undefined): boolean {
 }
 
 /** Whether the body embeds the part by its own declaration or reference. */
-function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<string>): boolean {
-  if (!att.cid) return false;
-  const type = (att.type || '').toLowerCase();
-  const isImage = type.startsWith('image/');
-  if (att.disposition === 'inline' && isImage) return true;
-  if (att.disposition === 'attachment') return false;
-  if (!isImageOrGeneric(type)) return false;
+function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<string> | null): boolean {
+  if (!att.cid || att.disposition === 'attachment' || !isImageOrGeneric(att.type)) return false;
+  if (!referencedCids) return isInlineImage(att);
   return referencedCids.has(normalizeCid(att.cid));
+}
+
+/** An image the sender declared a part of the text. */
+export function isInlineImage(att: AttachmentPartLike): boolean {
+  return att.disposition === 'inline' && (att.type || '').toLowerCase().startsWith('image/');
 }
 
 /**
@@ -162,10 +168,10 @@ function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<strin
  */
 function isCopyOfEmbeddedImage(
   att: AttachmentPartLike,
-  referencedCids: ReadonlySet<string>,
+  referencedCids: ReadonlySet<string> | null,
   parts: readonly AttachmentPartLike[],
 ): boolean {
-  if (!att.cid || !referencedCids.has(normalizeCid(att.cid))) return false;
+  if (!att.cid || !referencedCids?.has(normalizeCid(att.cid))) return false;
   return parts.some((part) => isSameImage(att, part) && embedsItself(part, referencedCids));
 }
 
@@ -177,4 +183,47 @@ function isSameImage(a: AttachmentPartLike, b: AttachmentPartLike): boolean {
     && normalizeCid(a.cid) === normalizeCid(b.cid)
     && (b.type || '').toLowerCase() === type
     && b.size === a.size;
+}
+
+const mediaType = (type: string | null | undefined): string => (type ?? '').split(';')[0].trim().toLowerCase();
+
+const isPkcs7Mime = (type: string | null | undefined): boolean => /^application\/(?:x-)?pkcs7-mime$/.test(mediaType(type));
+
+/**
+ * Whether every part the server lists is the packaging of a message encrypted
+ * (or opaquely signed) as a whole: S/MIME's smime.p7m, or PGP/MIME's version
+ * marker and ciphertext (RFC 3156), also where a server put these two into
+ * another multipart with an empty text. Any other file, or a text of its own,
+ * and it is not; nor while the structure is unknown.
+ */
+export function isEncryptedWrapper(email: Pick<Email, 'bodyStructure' | 'attachments' | 'textBody' | 'htmlBody' | 'bodyValues'>): boolean {
+  const root = email.bodyStructure;
+  if (!root) return false;
+  const parts = email.attachments ?? [];
+  if (isPkcs7Mime(root.type)) {
+    return !root.subParts?.length && parts.length <= 1 && parts.every((part) => isPkcs7Mime(part.type));
+  }
+  // A part the server doesn't list as an attachment is in one of the body lists.
+  const ownBody = [...(email.textBody ?? []), ...(email.htmlBody ?? [])];
+  if (ownBody.some((part) => email.bodyValues?.[part.partId]?.value.trim() !== '')) return false;
+  const types = parts.map((part) => mediaType(part.type)).sort();
+  return types.length === 2 && types[0] === 'application/octet-stream' && types[1] === 'application/pgp-encrypted';
+}
+
+/** Whether the message itself is encrypted (or opaquely signed), by its structure or its Content-Type header. */
+export function isEncryptedMessage(email: Pick<Email, 'bodyStructure' | 'headers'>): boolean {
+  const header = email.headers?.['content-type'] ?? email.headers?.['Content-Type'];
+  return [email.bodyStructure?.type, Array.isArray(header) ? header[0] : header]
+    .some((type) => mediaType(type) === 'multipart/encrypted' || isPkcs7Mime(type));
+}
+
+/** Whether a PGP/MIME encrypted part is anywhere in the message, as below a mailing list's multipart. */
+export function holdsPgpEncryptedPart(email: Pick<Email, 'bodyStructure' | 'attachments'>): boolean {
+  const open: { type?: string; subParts?: EmailBodyPart[] }[] = [...(email.attachments ?? [])];
+  if (email.bodyStructure) open.push(email.bodyStructure);
+  for (let part = open.pop(); part; part = open.pop()) {
+    if (['multipart/encrypted', 'application/pgp-encrypted'].includes(mediaType(part.type))) return true;
+    for (const sub of part.subParts ?? []) open.push(sub);
+  }
+  return false;
 }

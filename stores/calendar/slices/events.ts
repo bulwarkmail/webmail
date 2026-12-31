@@ -6,7 +6,7 @@ import { eventStartInstant } from '@/lib/calendar-event-time';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { participantLimitOf } from '@/lib/calendar-participants';
-import { withNewOverrideDetails } from '@/lib/recurrence-instances';
+import { baseEventStoreId, withNewOverrideDetails } from '@/lib/recurrence-instances';
 import type { EventUpdateOptions } from '@/lib/recurrence-scope-edit';
 import { calendarHooks } from '@/lib/plugin-hooks';
 import { eventToView } from '@/lib/plugin-projection';
@@ -14,7 +14,7 @@ import { isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
-import { mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
+import { OtherAccountCalendarError, isInOtherAccount, mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
 import {
   type MutationTarget,
   resolveMutationTarget,
@@ -162,7 +162,7 @@ async function writeEventUpdate(
     } else {
       await updateOccurrence(
         client, storeEvent, realId,
-        (overrideOptions) => withNewOverrideDetails(storeEvent, serverUpdates, overrideOptions),
+        (overrideOptions) => withNewOverrideDetails(storeEvent, serverUpdates, { ...overrideOptions, asOrganizer: options?.asOrganizer }),
         sendSchedulingMessages, targetAccountId,
       );
     }
@@ -171,7 +171,7 @@ async function writeEventUpdate(
     if (inTwoSteps) {
       await updateNewOverrideForEveryone(client, target, serverUpdates, sendSchedulingMessages);
     } else {
-      await updateBrowserOccurrence(client, target, serverUpdates, sendSchedulingMessages);
+      await updateBrowserOccurrence(client, target, serverUpdates, sendSchedulingMessages, options?.asOrganizer);
     }
   } else {
     await updateBaseEvent(
@@ -256,6 +256,17 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         // Resolve shared event IDs and client-side expanded occurrence IDs
         const target = resolveMutationTarget(get().events, id, 'occurrence');
         const { storeEvent, realId, targetAccountId } = target;
+        const isShared = storeEvent
+          ? !!storeEvent.isShared
+          : (get().events.find(e => baseEventStoreId(e) === id)?.isShared ?? !!splitStoreId(id).accountId);
+        if (isInOtherAccount(
+          { accountId: targetAccountId, localAccountId: target.localAccountId, isShared },
+          updates.calendarIds,
+          get().calendars,
+          get().accountClientsActiveId,
+        )) {
+          throw new OtherAccountCalendarError();
+        }
         client = resolveAccountClient(client, target.localAccountId);
         debug.log('calendar', 'Calendar updateEvent', {
           storeId: id,
@@ -380,7 +391,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         }
       } catch (error) {
         debug.error('Failed to RSVP:', error);
-        set({ error: 'Failed to update RSVP' });
+        // Whoever asked for it says why the organizer can't be told.
+        if (!(error instanceof SchedulingDeniedError)) set({ error: 'Failed to update RSVP' });
         throw error;
       }
       return true;
@@ -424,7 +436,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         }
       } catch (error) {
         debug.error('Failed to delete event:', error);
-        set({ error: 'Failed to delete event' });
+        // The caller can offer to delete it without telling the others.
+        if (!(error instanceof SchedulingDeniedError)) set({ error: 'Failed to delete event' });
         throw error;
       }
       return true;

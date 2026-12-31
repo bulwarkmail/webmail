@@ -68,7 +68,7 @@ export function useDecodedEmailBody(
   const outerText = (joined ? joined.ownText : textPartId ? email?.bodyValues?.[textPartId]?.value ?? '' : '').trim();
   const outerPicture = joined?.hasPicture ?? false;
 
-  // Another message starts empty.
+  // Another message starts empty. Its account is part of which message it is.
   useEffect(() => {
     setTnefHtml(null);
     setTnefText(null);
@@ -76,7 +76,7 @@ export function useDecodedEmailBody(
     setEmbeddedEmailHtml(null);
     setEmbeddedEmailText(null);
     setEmbeddedEmailAttachments(NO_POSTAL_ATTACHMENTS);
-  }, [email?.id, setTnefHtml, setTnefText, setTnefAttachments, setEmbeddedEmailHtml, setEmbeddedEmailText, setEmbeddedEmailAttachments]);
+  }, [email?.id, blobAccountId, setTnefHtml, setTnefText, setTnefAttachments, setEmbeddedEmailHtml, setEmbeddedEmailText, setEmbeddedEmailAttachments]);
 
   // TNEF (winmail.dat) detection and processing
   useEffect(() => {

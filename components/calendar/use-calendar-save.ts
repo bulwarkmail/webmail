@@ -9,11 +9,15 @@ import { baseEventStoreId, isServerRecurrenceInstance, storeIdBeside } from "@/l
 import { movedEvent, whenAfterMove, type EventEditorState } from "@/lib/recurrence-series-changes";
 import { deleteOccurrence, saveOccurrenceEdit } from "@/lib/recurrence-scope-edit";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
+import { OtherAccountCalendarError, isInOtherAccount } from "@/stores/calendar/routing";
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
-import { userOrganizes, getParticipantList } from "@/lib/calendar-participants";
+import { canGoOnWithoutTelling } from "@/lib/jmap/not-told";
+import { onNotTold } from "@/lib/jmap/not-told";
+import { useTellingReason } from "@/hooks/use-telling-reason";
+import { eventOrganizer, userOrganizes, getParticipantList } from "@/lib/calendar-participants";
 import type { MoveEventHandler } from "@/hooks/use-time-grid-interactions";
 import type { RevealTime } from "@/hooks/use-display-hours";
 import { debug } from "@/lib/debug";
@@ -41,6 +45,7 @@ export function useCalendarSave(
   { jumpTo }: ReturnType<typeof useCalendarWindow>,
   { refetchCurrentRange }: ReturnType<typeof useCalendarRefresh>,
 ) {
+  const say = useTellingReason();
   const findMasterEvent = useCallback(async (occurrence: CalendarEvent): Promise<CalendarEvent | null> => {
     if ((occurrence.recurrenceRules?.length ?? 0) > 0 && !occurrence.recurrenceId) {
       return occurrence;
@@ -126,20 +131,43 @@ export function useCalendarSave(
     }
   }, [jumpTo]);
 
+  /**
+   * Makes a change that tells the others of it. When the server can't tell
+   * them (its mail server is down, say), asks whether to make it all the
+   * same; undefined when the user doesn't want to.
+   */
+  const orWithoutTelling = useCallback(async <T,>(
+    kind: "save" | "delete", sendScheduling: boolean | undefined, change: (send: boolean | undefined) => Promise<T>,
+  ): Promise<T | undefined> => {
+    try {
+      return await change(sendScheduling);
+    } catch (error) {
+      if (!(error instanceof SchedulingDeniedError) || !error.offerWithout || !sendScheduling) throw error;
+      const goOn = await confirmAction({
+        title: t("notifications.telling_denied_title"),
+        message: t("notifications.telling_denied", { reason: say(error.details ?? { code: "", description: error.reason }) }),
+        confirmText: t(kind === "delete" ? "notifications.delete_without_telling" : "notifications.save_without_telling"),
+        variant: kind === "delete" ? "destructive" : "default",
+      });
+      return goOn ? change(false) : undefined;
+    }
+  }, [confirmAction, t, say]);
+
   /** Changes or deletes the part of a series `scope` names, from one of its occurrences, and says how it went. */
   const changeSeries = useCallback(async (scope: RecurrenceEditScope, action: SeriesChange) => {
     if (!client) { toast.error(t("notifications.event_error")); return; }
-    const { event, sendScheduling } = action;
+    const { event } = action;
     try {
       const userEmails = userEmailsFor(event);
-      const result = action.type === "edit"
+      const result = await orWithoutTelling(action.type === "edit" ? "save" : "delete", action.sendScheduling, async (sendScheduling) => action.type === "edit"
         ? await saveOccurrenceEdit(scope, {
             event, updates: action.updates, editor: action.editor, sendScheduling,
             userEmails, resolveName: resolveContactName,
           }, { client, updateEvent, createEvent, findMasterEvent })
         : await deleteOccurrence(scope, {
             event, sendScheduling, userEmails,
-          }, { client, updateEvent, deleteEvent, findMasterEvent });
+          }, { client, updateEvent, deleteEvent, findMasterEvent }));
+      if (result === undefined) return;
       if (!result) {
         toast.error(t("notifications.event_error"));
         return;
@@ -167,7 +195,7 @@ export function useCalendarSave(
     }
   }, [
     client, updateEvent, deleteEvent, createEvent, findMasterEvent, userEmailsFor, resolveContactName,
-    refetchCurrentRange, describeError, t, tOffline, setShowEventModal, setEditEvent,
+    refetchCurrentRange, describeError, t, tOffline, setShowEventModal, setEditEvent, orWithoutTelling,
   ]);
 
   const handleSaveEvent = useCallback(async (data: Partial<CalendarEvent>, requestedScheduling?: boolean, editor?: EventEditorState, scope: RecurrenceEditScope = "this") => {
@@ -175,7 +203,14 @@ export function useCalendarSave(
     const save = async (sendSchedulingMessages: boolean | undefined): Promise<void> => {
       try {
         if (editEvent) {
-          if (isRecurringEvent(editEvent)) {
+          const recurring = isRecurringEvent(editEvent);
+          // Before the first of the writes a series can take. From one
+          // occurrence on, the rest becomes a series of its own there.
+          const { calendars: allCalendars, accountClientsActiveId } = useCalendarStore.getState();
+          if (!(recurring && scope === "this_and_future") && isInOtherAccount(editEvent, data.calendarIds, allCalendars, accountClientsActiveId)) {
+            throw new OtherAccountCalendarError();
+          }
+          if (recurring) {
             await changeSeries(scope, {
               type: "edit",
               event: editEvent,
@@ -194,7 +229,9 @@ export function useCalendarSave(
           }
           toast.success(t("notifications.event_updated"));
         } else {
-          const created = await createEvent(client, data, sendSchedulingMessages);
+          let everybodyTold = true;
+          const stop = onNotTold(() => { everybodyTold = false; });
+          const created = await createEvent(client, data, sendSchedulingMessages).finally(stop);
           if (!created) {
             toast.error(t("notifications.event_error"));
             return;
@@ -205,7 +242,7 @@ export function useCalendarSave(
           if (picked) rememberEventCalendar(picked);
           focusCalendarOnEvent(created);
           setJustSaved({ id: created.id, marked: true });
-          if (sendSchedulingMessages) {
+          if (sendSchedulingMessages && everybodyTold) {
             toast.success(t("notifications.invitation_sent"));
           } else {
             toast.success(t("notifications.event_created"));
@@ -215,11 +252,14 @@ export function useCalendarSave(
         setEditEvent(null);
       } catch (error) {
         // The server refuses to send the invitations (Stalwart fails the
-        // whole save then). Offer to keep the event without them.
-        if (error instanceof SchedulingDeniedError && sendSchedulingMessages) {
+        // whole save then). Offer to keep the event without them, unless that
+        // wouldn't help.
+        if (error instanceof SchedulingDeniedError && sendSchedulingMessages && canGoOnWithoutTelling(error.details)) {
           const ok = await confirmAction({
             title: t("notifications.invitations_denied_title"),
-            message: t("notifications.invitations_denied", { reason: error.reason }),
+            message: error.details
+              ? t("notifications.telling_denied", { reason: say(error.details) })
+              : t("notifications.invitations_denied", { reason: error.reason }),
             confirmText: t("notifications.save_without_invitations"),
           });
           if (ok) await save(false);
@@ -231,10 +271,10 @@ export function useCalendarSave(
     await save(requestedScheduling);
   }, [
     client, editEvent, createEvent, updateEvent, focusCalendarOnEvent, confirmAction, describeError,
-    t, rememberEventCalendar, setShowEventModal, setEditEvent, changeSeries, setJustSaved,
+    t, rememberEventCalendar, setShowEventModal, setEditEvent, changeSeries, setJustSaved, say,
   ]);
 
-  return { changeSeries, revealAt, handleSaveEvent };
+  return { changeSeries, orWithoutTelling, revealAt, handleSaveEvent };
 }
 
 /**
@@ -244,7 +284,7 @@ export function useCalendarSave(
  */
 function moveAudience(event: CalendarEvent, userEmails: string[]): { organizes: boolean; attendees: number } | null {
   const attendees = getParticipantList(event).filter((p) => !p.isOrganizer).length;
-  return attendees > 0 ? { organizes: userOrganizes(event, userEmails), attendees } : null;
+  return attendees > 0 ? { organizes: !!eventOrganizer(event) && userOrganizes(event, userEmails), attendees } : null;
 }
 
 /**
@@ -273,7 +313,7 @@ export function useCalendarMutations(
     deleteAsk, setDeleteAsk, moveQuestion }: ReturnType<typeof useCalendarEditors>,
   { closeDetail }: ReturnType<typeof useCalendarDetails>,
   { deleteTask, changeTaskSeries }: ReturnType<typeof useCalendarTaskActions>,
-  { changeSeries }: ReturnType<typeof useCalendarSave>,
+  { changeSeries, orWithoutTelling }: ReturnType<typeof useCalendarSave>,
 ) {
   /** Delete in the event's editor or view: its button row asks (R3). */
   const askDeleteInEditor = useCallback((_id: string, sendSchedulingMessages?: boolean) => {
@@ -298,7 +338,7 @@ export function useCalendarMutations(
       return;
     }
     try {
-      if (!(await deleteEvent(client, event.id, sendScheduling))) return;
+      if (!(await orWithoutTelling("delete", sendScheduling, (send) => deleteEvent(client, event.id, send)))) return;
       toast.success(t("notifications.event_deleted"));
       if (editEvent?.id === event.id) {
         setShowEventModal(false);
@@ -309,7 +349,7 @@ export function useCalendarMutations(
     }
   }, [
     deleteAsk, setDeleteAsk, deleteTask, client, closeDetail, changeSeries, deleteEvent, editEvent,
-    describeError, t, setShowEventModal, setEditEvent,
+    describeError, t, setShowEventModal, setEditEvent, orWithoutTelling,
   ]);
 
   const submitRsvp = useCallback(async (
@@ -410,9 +450,14 @@ export function useCalendarMutations(
           }) });
       if (!confirmed) return;
     }
+    // Taking it back tells the others only when they heard of the move.
+    let told = sendScheduling;
     try {
       // false: a plugin stopped it and said why.
-      if (!(await updateEvent(client, event.id, updates, sendScheduling))) return;
+      if (!(await orWithoutTelling("save", sendScheduling, (send) => {
+        told = send;
+        return updateEvent(client, event.id, updates, send);
+      }))) return;
     } catch (error) {
       toast.error(describeError(error, t(kind === "resize" ? "notifications.event_resize_error" : "notifications.event_move_error")));
       return;
@@ -425,7 +470,7 @@ export function useCalendarMutations(
       action: {
         label: t("notifications.undo"),
         onClick: () => {
-          void updateEvent(client, event.id, before, sendScheduling).catch((error: unknown) => {
+          void updateEvent(client, event.id, before, told).catch((error: unknown) => {
             toast.error(describeError(error, t("notifications.event_move_error")));
           });
         },
@@ -434,7 +479,7 @@ export function useCalendarMutations(
     keepEventClearOfToast(event.id, shown);
   }, [
     client, updateEvent, resolveContactName, describeError, t, userEmailsFor, askMove,
-    movedWhen, setPendingScopeAction,
+    movedWhen, setPendingScopeAction, orWithoutTelling,
   ]);
 
   const handleRsvp = useCallback(async (eventId: string, participantId: string, status: CalendarParticipant['participationStatus'], sentBy?: string) => {

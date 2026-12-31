@@ -8,7 +8,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { decryptArchive, encryptArchive, ARCHIVE_MIN_PASSWORD, type ArchiveOwner } from '@/lib/account-archive';
-import { collectAccounts, fetchArchive, putArchive, removeArchive, restoreArchive } from '@/lib/account-archive-client';
+import { archiveStatus, collectAccounts, fetchArchive, putArchive, removeArchive, restoreArchive } from '@/lib/account-archive-client';
 import { toUnicodeEmail } from '@/lib/idn';
 import { SettingsSection } from './settings-section';
 import { useAskForAccount } from '@/components/ui/use-ask-for-account';
@@ -47,6 +47,7 @@ export function AccountArchiveSettings() {
   const passwordsAllowed = usePolicyStore(s => s.isFeatureEnabled('accountArchivePasswordsEnabled'));
   const { rememberMeEnabled } = useConfig();
   const [saved, setSaved] = useState<boolean | null>(null);
+  const [renamed, setRenamed] = useState(false);
   // Not loaded: whether a list is saved isn't known, so none can be replaced unseen.
   const [loadError, setLoadError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -64,8 +65,8 @@ export function AccountArchiveSettings() {
     setLoadError(null);
     if (!username || !serverUrl) return;
     let cancelled = false;
-    fetchArchive({ username, serverUrl })
-      .then(envelope => { if (!cancelled) setSaved(envelope !== null); })
+    archiveStatus({ username, serverUrl })
+      .then(status => { if (!cancelled) { setSaved(status.saved); setRenamed(status.renamed); } })
       .catch((error: unknown) => { if (!cancelled) setLoadError(error ?? true); });
     return () => { cancelled = true; };
   }, [username, serverUrl, attempt]);
@@ -117,6 +118,7 @@ export function AccountArchiveSettings() {
       ) : (
         <p className="text-sm text-muted-foreground">
           {saved === null ? '…' : t(saved ? 'status_saved' : 'status_none', { account: toUnicodeEmail(owner.username) })}
+          {saved === false && renamed && ` ${t('save_again')}`}
         </p>
       )}
       {mode === null ? (

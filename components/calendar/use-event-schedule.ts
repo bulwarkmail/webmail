@@ -18,16 +18,19 @@ import type { editorProps, useEventDisplay } from "@/components/calendar/event-m
 import { usesMoreOptions, formatDateInput, formatTimeInput } from "@/lib/calendar-event-form-values";
 import type { useEventPermissions, useEventGuests, useEventFiles } from "@/components/calendar/use-event-guests";
 import type { useEventFields, useEventCalendar } from "@/components/calendar/use-event-fields";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 export function useEventAvailability(
   { event, calendars, currentUserEmails, overlapEvents }: ReturnType<typeof editorProps>,
   { t, shownName, locale, timeDisplayFmt, mode }: ReturnType<typeof useEventDisplay>,
   { title, description, location, virtualLocation, startDate, setStartDate, startTime,
-    setStartTime, endDate, setEndDate, endTime, setEndTime, allDay, freeBusyStatus,
-    fieldZone }: ReturnType<typeof useEventFields>,
+    setStartTime, zoneEnd: { endDate, endTime }, setEndDate, setEndTime, allDay, freeBusyStatus,
+    fieldZone, endFieldZone }: ReturnType<typeof useEventFields>,
   { calendarId }: ReturnType<typeof useEventCalendar>,
   { attendees }: ReturnType<typeof useEventGuests>,
 ) {
+  // The end is read on the start's clock (zoneEnd) here: one that ends in
+  // another zone is the same moment on it.
   // The event window the attendees' free/busy is checked against. The
   // fields are a wall clock in the form's zone, as the save path labels
   // them, not in the browser's; an all-day event spans its whole days.
@@ -58,12 +61,12 @@ export function useEventAvailability(
   const handlePickSlot = useCallback((slot: { start: Date; end: Date }) => {
     const zone = fieldZone ?? getEffectiveTimeZone();
     const from = toZonedDisplayDate(slot.start, zone);
-    const to = toZonedDisplayDate(slot.end, zone);
+    const to = toZonedDisplayDate(slot.end, endFieldZone ?? zone);
     setStartDate(formatDateInput(from));
     setStartTime(formatTimeInput(from));
     setEndDate(formatDateInput(to));
     setEndTime(formatTimeInput(to));
-  }, [fieldZone, setEndDate, setEndTime, setStartDate, setStartTime]);
+  }, [fieldZone, endFieldZone, setEndDate, setEndTime, setStartDate, setStartTime]);
 
   // Plugin transform: collect conflict warnings for the current event form.
   // Re-runs (debounced) whenever fields that affect scheduling change.
@@ -165,7 +168,7 @@ export function useEventSchedule(
   }), [locale, timeFormat]);
   const participantStatus = useCallback((p: EditorAttendee): ParticipantStatus | null => {
     if (availability.kind !== "ok") return null;
-    const entry = availability.statuses[p.email.trim().toLowerCase()];
+    const entry = availability.statuses[calendarAddressKey(p.email)];
     if (!entry) return null;
     const period = entry.period ? `${availabilityTime.format(entry.period.start)} – ${availabilityTime.format(entry.period.end)}` : null;
     switch (entry.status) {

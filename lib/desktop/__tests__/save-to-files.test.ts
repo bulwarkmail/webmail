@@ -66,6 +66,13 @@ describe('Save to Files twice (pim-p3-1)', () => {
     expect(saved.source).toEqual({ kind: 'node', nodeId: 'n2', blobId: 'srv-copy', parentId: 'p1', size: 7, modified: '2026-11-04T10:30:00Z' });
   });
 
+  it('gives a file without a type the one its name stands for', async () => {
+    const server = fakeServer({ blobId: 'b-open', size: 5, modified: '2026-11-04T09:00:00Z' });
+    server.client.uploadBlob.mockImplementationOnce(async (upload: File) => ({ blobId: 'u', size: upload.size, type: upload.type }));
+    await saveBesideNode(server.client, { kind: 'node', nodeId: 'n1', blobId: 'b-open', parentId: 'p1' }, new File(['x'], 'plan.dxf'));
+    expect(server.client.createFileNode).toHaveBeenCalledWith('plan.dxf', 'u', 'image/vnd.dxf', 1, 'p1');
+  });
+
   it('counts the same size and change time as unchanged when only the blob id differs', () => {
     const source: NodeEditSource = { kind: 'node', nodeId: 'n1', blobId: 'a', parentId: null, size: 3, modified: 'm' };
     expect(nodeUnchanged(source, { blobId: 'b', size: 3, modified: 'm' })).toBe(true);

@@ -13,6 +13,8 @@ export interface JmapErrorInfo {
   type?: string;
   description?: string;
   properties?: string[];
+  /** Legacy Proxy: why the others can't be told of a change (lib/jmap/not-told.ts). */
+  reason?: unknown;
 }
 
 export type JmapError = Error & {
@@ -99,6 +101,9 @@ export class RateLimitError extends Error {
     return this.retryAfterHeader === undefined ? this.retryAfterMs : parseRetryAfter(this.retryAfterHeader);
   }
 }
+
+/** A connect the mail server itself turned away as a whole (AccountUnavailableError), not a proxy in front of it. */
+export class LoginTurnedAwayError extends Error {}
 
 /**
  * The mail server refused this login as a whole, with a 403 for the session or

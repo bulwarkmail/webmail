@@ -20,10 +20,10 @@ import { DEFAULT_KEYWORD_SCAN_LIMIT } from '../jmap/email-list';
 import { isServerSetKeyword } from '../jmap/server-keywords';
 import { suggestKeywordColor } from '../keyword-discovery';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '../keyword-nesting';
-import { emailKeyFor } from '../thread-utils';
 import { requireClient } from './host-api-input';
 import { PLUGIN_KEYWORD_RE } from './actions';
 import { isRecord } from '@/lib/is-record';
+import { actionKeyFor } from '@/lib/mail-origin';
 
 // ─── Email keyword mutations ──────────────────────────────────
 
@@ -147,7 +147,7 @@ export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unk
   const row = [...state.emails, ...(state.selectedEmail ? [state.selectedEmail] : [])].find(isTarget);
   let done = true;
   if (row) {
-    done = await state.patchEmailKeywords(client, emailId, changes, emailKeyFor(row));
+    done = await state.patchEmailKeywords(client, emailId, changes, actionKeyFor(row));
   } else {
     const patch = Object.fromEntries(Object.entries(changes).map(([keyword, value]) => [keywordPointer(keyword), value ? true : null]));
     await client.batchUpdateKeywords([emailId], patch, wanted);

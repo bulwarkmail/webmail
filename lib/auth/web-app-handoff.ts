@@ -2,7 +2,7 @@ import { createHash, randomInt } from 'crypto';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { generateStateServer } from '@/lib/oauth/pkce-server';
 import { getStore } from '@/lib/shared-store';
-import { createFailureBudget, type BudgetRefund } from '@/lib/auth/verify-budget';
+import { createFailureBudget, type BudgetAttempt } from '@/lib/auth/verify-budget';
 import { WEB_APP_STATE_PREFIX, isWebAppCode, isWebAppState } from '@/lib/auth/web-app-state';
 import { sameText } from '@/lib/security/same-text';
 
@@ -15,14 +15,14 @@ export const WEB_APP_STARTS_PER_CLIENT = 10;
 export const WEB_APP_STARTS_IN_ALL = 1000;
 
 const startBudget = createFailureBudget({ name: 'web-app-start', clientMax: WEB_APP_STARTS_PER_CLIENT, globalMax: WEB_APP_STARTS_IN_ALL });
-const redeemBudget = createFailureBudget({ name: 'web-app-redeem', clientMax: 10, globalMax: Infinity });
+const redeemBudget = createFailureBudget({ name: 'web-app-redeem', clientMax: 10, widerMax: [40, 80], globalMax: Infinity });
 
 export async function reserveWebAppStart(client: string, now = Date.now()): Promise<boolean> {
   return (await startBudget.reserve(client, now)) !== null;
 }
 
-export function reserveWebAppRedeem(client: string, now = Date.now()): Promise<BudgetRefund | null> {
-  return redeemBudget.reserve(client, now);
+export function reserveWebAppRedeem(client: string, now = Date.now()): Promise<BudgetAttempt | null> {
+  return redeemBudget.attempt(client, now);
 }
 
 export interface WebAppSignIn {

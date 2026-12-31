@@ -51,7 +51,7 @@ describe('the public policy', () => {
       restrictions: { fontSize: { locked: true, note: 'x' }, 'proofreading.vendor-check': { locked: true } },
       defaults: { externalContentPolicy: 'block', somethingElse: 'internal' },
       themePolicy: { disabledThemes: ['corp-old'], lockColorMode: true },
-      forceEnabledThemes: ['builtin-nord', 'corp-theme'],
+      forceEnabledThemes: ['builtin-onyx', 'corp-theme'],
     };
     const body = await publicPolicy();
     expect(body.note).toBeUndefined();
@@ -60,7 +60,7 @@ describe('the public policy', () => {
     expect(body.restrictions).toEqual({ fontSize: { locked: true } });
     expect(body.defaults).toEqual({ externalContentPolicy: 'block' });
     expect(body.themePolicy).toMatchObject({ disabledThemes: [], lockColorMode: true });
-    expect(body.forceEnabledThemes).toEqual(['builtin-nord']);
+    expect(body.forceEnabledThemes).toEqual(['builtin-onyx']);
   });
 
   it('carries No install prompt when it is on for everyone', async () => {

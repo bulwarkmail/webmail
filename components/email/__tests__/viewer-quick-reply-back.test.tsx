@@ -1,7 +1,8 @@
-import { render, act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { QuickReplyDraftExtras } from '@/hooks/use-quick-reply';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import { clearAllHooks } from '@/lib/plugin-hooks';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { composerHandle } from '@/lib/plugin-sandbox/composer-registry';
 import './helpers/noop-resize-observer';
 
@@ -41,7 +42,7 @@ async function typeAndSend(onQuickReply: (body: string, extra?: { composerId?: s
   fireEvent.focus(box);
   fireEvent.change(box, { target: { value: 'My answer' } });
   fireEvent.click(screen.getByRole('button', { name: 'send' }));
-  await waitFor(() => expect(onQuickReply).toHaveBeenCalledWith('My answer', { composerId: expect.any(String), quickReplyKey: expect.any(String) }));
+  await waitFor(() => expect(onQuickReply).toHaveBeenCalledWith('My answer', { composerId: expect.any(String), quickReplyKey: expect.any(String), signal: expect.any(AbortSignal) }));
   await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
   return box;
 }
@@ -55,6 +56,32 @@ describe('quick reply', () => {
     }));
     // The quick reply's own composer, open while it is focused.
     expect(registered).not.toBeNull();
+  });
+
+  it('saves with the same composer id as the quick reply actions', async () => {
+    const { flushComposers } = await import('@/lib/compose-flush-registry');
+    emailHooks.onPrepareDraftSave.register('prepare', draft => draft);
+    const save = vi.fn(async (_body: string, extra?: QuickReplyDraftExtras) => {
+      expect(composerHandle(extra?.composerId)).not.toBeNull();
+      return 'draft-id';
+    });
+    render(<EmailViewer email={message} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox"
+      onQuickReply={vi.fn()} onSaveQuickReplyDraft={save} />);
+    const box = await screen.findByPlaceholderText('quick_reply_to');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: 'My answer' } });
+    await act(async () => { expect(await flushComposers(2000)).toMatchObject({ failed: 0 }); });
+    expect(save).toHaveBeenCalledWith('My answer', { composerId: expect.any(String) });
+  });
+
+  it('stops a pending picture request when the reply box closes', async () => {
+    let signal: AbortSignal | undefined;
+    await typeAndSend(vi.fn(async (_body: string, extra?: { composerId?: string; signal?: AbortSignal }) => {
+      signal = extra?.signal;
+      return new Promise<boolean>(() => {});
+    }));
+    cleanup();
+    expect(signal?.aborted).toBe(true);
   });
 
   it('keeps the text when nothing was sent', async () => {

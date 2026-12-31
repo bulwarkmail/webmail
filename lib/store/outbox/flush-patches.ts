@@ -13,7 +13,7 @@
 import { JmapMethodError, responseFor, type JmapResponse, type MethodCall } from '../engine/transport';
 import { EMAIL_LIST_PROPERTIES, MAIL_USING, type EmailObject } from '../mail/records';
 import type { ConflictReason } from './items';
-import { destroyConflicts, patchConflicts, type Patch, type RecordState } from './patches';
+import { destroyConflicts, patchConflicts, type Patch, type RemovalBase } from './patches';
 import { errorMessage } from '@/lib/error-message';
 
 export interface PendingPatch {
@@ -22,7 +22,7 @@ export interface PendingPatch {
   recordId: string;
   op: 'update' | 'destroy';
   patch: Patch;
-  base: RecordState | null;
+  base: RemovalBase | null;
   subject: string | null;
   seq: number;
 }

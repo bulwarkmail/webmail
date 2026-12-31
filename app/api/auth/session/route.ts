@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { encryptSession, decryptSession, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
-import { asideSessionCookieName, sessionCookieName } from '@/lib/auth/session-cookie';
-import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { asideSessionCookieName, sessionCookieName, stalwartAuthContextCookieName } from '@/lib/auth/session-cookie';
+import { deleteCookie, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deletionsThatFit } from '@/lib/oauth/set-cookie-budget';
 import { clearEarlierTokens, dropAsideSession, takeBackSession } from '@/lib/oauth/provider-sign-in-cookies';
 import { JmapAuthVerificationError, resolveJmapIdentity } from '@/lib/auth/verify-jmap-auth';
 import {
@@ -11,6 +12,7 @@ import {
   readStalwartAuthContextFromStore,
   setStalwartAuthContextInStore,
   wopiSignInOf,
+  type StalwartAuthContext,
 } from '@/lib/stalwart/auth-context';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { noteCredentialWorked } from '@/lib/stalwart/credential-liveness';
@@ -26,10 +28,10 @@ import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { insecureCookieHint, verificationFailureBody } from '@/lib/auth/verification-failure';
 import { readImpersonationConfig } from '@/lib/impersonation/master-config';
 import { revokeImpersonationGrant } from '@/lib/impersonation/revoke-grant';
-import { discardRestore } from '@/lib/impersonation/restore';
+import { discardRestore, IMPERSONATION_RESTORE_COOKIE } from '@/lib/impersonation/restore';
 import { IMPERSONATION_GRANT_COOKIE, openImpersonationGrant } from '@/lib/impersonation/grant-cookie';
-import { revokeWopiTokens, type WopiSignIn } from '@/lib/wopi/revocation';
-import { clearPairReauthInStore } from '@/lib/auth/pair-reauth';
+import { revokeWopiTokens, WOPI_BROWSER_COOKIE, type WopiSignIn } from '@/lib/wopi/revocation';
+import { clearPairReauthInStore, PAIR_REAUTH_COOKIE } from '@/lib/auth/pair-reauth';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
@@ -37,6 +39,7 @@ import { isPastMaxAge, limitsEnforcedSince, SESSION_TOO_OLD } from '@/lib/auth/s
 import { maxSessionHoursOf } from '@/lib/auth/policy-address';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
+import { ADMIN_SESSION_COOKIE } from '@/lib/admin/types';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { noStore } from '@/lib/api/no-store';
@@ -94,7 +97,7 @@ async function checkSessionAge(
   const maxHours = await maxSessionHoursOf({ ...credentials, authHeader: sessionAuthHeader(credentials) }, request);
   if (isPastMaxAge(signedInAt, maxHours)) {
     await revokeWopiTokens(cookieStore, slot, [{ username: credentials.username, signedInAt }]);
-    cookieStore.delete(sessionCookieName(slot));
+    deleteCookie(cookieStore, sessionCookieName(slot));
     clearStalwartAuthContextInStore(cookieStore, slot);
     return { maxHours };
   }
@@ -125,14 +128,14 @@ function restoredAccount(
   return 'unknown';
 }
 
-/** The account's address as the slot's context of the same sign-in holds it. */
-function knownAddress(
+/** The slot's context when it is of the same sign-in: what the mail server said of it is there. */
+function sameSignIn(
   cookieStore: Awaited<ReturnType<typeof cookies>>,
   slot: number,
   credentials: SessionCredentials,
-): string | undefined {
+): StalwartAuthContext | undefined {
   const context = readStalwartAuthContextFromStore(cookieStore, slot);
-  return context?.authHeader === sessionAuthHeader(credentials) && context.serverUrl === credentials.serverUrl ? context.address : undefined;
+  return context?.authHeader === sessionAuthHeader(credentials) && context.serverUrl === credentials.serverUrl ? context : undefined;
 }
 
 /**
@@ -157,13 +160,15 @@ function restoreContext(
   }
   const { accountName } = account;
   // Without one, the policy lookup asks the mail server (lib/auth/policy-address.ts).
-  const address = credentials.address ?? knownAddress(cookieStore, slot, credentials);
+  const known = sameSignIn(cookieStore, slot, credentials);
+  const address = credentials.address ?? known?.address;
   setStalwartAuthContextInStore(cookieStore, slot, {
     serverUrl: credentials.serverUrl,
     username: credentials.username,
     authHeader: sessionAuthHeader(credentials),
     ...(accountName && accountName !== credentials.username ? { accountName } : {}),
     ...(address !== undefined ? { address } : {}),
+    ...(known?.sessionName !== undefined ? { sessionName: known.sessionName } : {}),
   });
 }
 
@@ -247,8 +252,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
     // Wrong credentials tried from here count against this server's address
     // upstream, so each client gets a failure budget (lib/auth/verify-budget.ts).
     const clientIp = loginClientAddress(request, upstreamUrl);
-    const refund = await reserveLoginAttempt(clientIp);
-    if (!refund) {
+    const attempt = await reserveLoginAttempt(clientIp);
+    if (!attempt) {
       return NextResponse.json(
         { error: 'too_many_attempts', hint: 'Too many failed sign-in attempts. Try again later.' },
         { status: 429, headers: { 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) } },
@@ -261,18 +266,20 @@ export const POST = noStore(async function POST(request: NextRequest) {
     let normalizedServerUrl: string;
     let accountName: string;
     let address: string;
+    let sessionName: string;
     try {
-      ({ serverUrl: normalizedServerUrl, accountName, address } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
+      ({ serverUrl: normalizedServerUrl, accountName, address, sessionName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
       }));
     } catch (error) {
       // Only a credential the server rejected spends the budget; an outage
       // or a mismatched claim says nothing about the password.
-      if (!(error instanceof JmapAuthVerificationError && error.status === 401)) await refund();
+      if (error instanceof JmapAuthVerificationError && error.status === 401) await attempt.fail();
+      else await attempt.refund();
       throw error;
     }
-    await refund();
+    await attempt.refund();
     // Just signed in: an older refusal of this credential no longer applies.
     await recordStoredCredentialStatus(authHeader, 200);
     noteCredentialWorked(normalizedServerUrl, authHeader);
@@ -293,6 +300,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       authHeader,
       ...(accountName !== username ? { accountName } : {}),
       address,
+      sessionName,
     });
 
     void recordLogin(username, normalizedServerUrl);
@@ -338,7 +346,7 @@ async function readRememberedSession(
 
   const credentials = decryptSession(token);
   if (!credentials || holdsMasterPassword(credentials)) {
-    cookieStore.delete(cookieName);
+    deleteCookie(cookieStore, cookieName);
     clearStalwartAuthContextInStore(cookieStore, slot);
     return { error: NextResponse.json({ error: 'Invalid session' }, { status: 401 }) };
   }
@@ -406,6 +414,16 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
   }
 });
 
+/** What signing out of every slot deletes beside the slots' own cookies. */
+const BESIDE_THE_SLOTS = [ADMIN_SESSION_COOKIE, WOPI_BROWSER_COOKIE, PAIR_REAUTH_COOKIE, IMPERSONATION_GRANT_COOKIE, IMPERSONATION_RESTORE_COOKIE];
+
+/**
+ * DELETE - sign out of one slot, or with `all=true` of every slot the browser
+ * sent cookies for. One answer holds only so many deletions
+ * (lib/oauth/set-cookie-budget.ts): `more` asks the page for another request,
+ * and what signs somebody in goes first. The rest of "all" is done in the first
+ * request and finds nothing left to do in the next.
+ */
 export const DELETE = noStore(async function DELETE(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
@@ -421,20 +439,17 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
     await endAdminSessionOfLogins(request, slots, 'webmail_sign_out');
 
     if (all) {
-      // Delete all session cookies across every slot.
-      for (let i = 0; i < MAX_ACCOUNT_SLOTS; i++) {
-        cookieStore.delete(sessionCookieName(i));
-        dropAsideSession(cookieStore, i);
-        clearStalwartAuthContextInStore(cookieStore, i);
-      }
+      const { names, more } = deletionsThatFit(cookieStore, [sessionCookieName, asideSessionCookieName, stalwartAuthContextCookieName], { alongside: BESIDE_THE_SLOTS });
+      for (const name of names) deleteCookie(cookieStore, name);
       await revokeImpersonationGrant(cookieStore);
       await discardRestore(cookieStore);
       // A phone that already paired keeps its own sign-in; a QR still on
       // screen stops working.
       await clearPairReauthInStore(cookieStore);
+      if (more) return NextResponse.json({ ok: true, more });
     } else {
       const slot = getSlot(request);
-      cookieStore.delete(sessionCookieName(slot));
+      deleteCookie(cookieStore, sessionCookieName(slot));
       dropAsideSession(cookieStore, slot);
       clearStalwartAuthContextInStore(cookieStore, slot);
       if (slot === 0) {

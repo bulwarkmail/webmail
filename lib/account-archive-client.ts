@@ -1,12 +1,12 @@
 import { apiFetch } from '@/lib/browser-navigation';
 import { IS_LITE } from '@/lib/lite';
-import { generateAccountId, getMaxAccounts } from '@/lib/account-utils';
+import { accountNamed, generateAccountId, getMaxAccounts } from '@/lib/account-utils';
 import { mailServerKey } from '@/lib/offline/state';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ArchiveEnvelope, ArchiveOwner, ArchivedAccount } from './account-archive';
 
-async function request(owner: ArchiveOwner, init: RequestInit = {}): Promise<{ envelope?: ArchiveEnvelope | null }> {
+async function request(owner: ArchiveOwner, init: RequestInit = {}): Promise<{ envelope?: ArchiveEnvelope | null; renamed?: boolean }> {
   // The archive lives on this app's server; the static Lite build has none.
   if (IS_LITE) throw new Error('disabled');
   const res = await apiFetch('/api/account-archive', {
@@ -23,6 +23,11 @@ async function request(owner: ArchiveOwner, init: RequestInit = {}): Promise<{ e
 
 export async function fetchArchive(owner: ArchiveOwner): Promise<ArchiveEnvelope | null> {
   return (await request(owner)).envelope ?? null;
+}
+/** As fetchArchive, and whether a list saved before this account got its present name on the server can't be reached. */
+export async function archiveStatus(owner: ArchiveOwner): Promise<{ saved: boolean; renamed: boolean }> {
+  const { envelope, renamed } = await request(owner);
+  return { saved: !!envelope, renamed: renamed === true };
 }
 export async function putArchive(owner: ArchiveOwner, envelope: ArchiveEnvelope): Promise<void> {
   await request(owner, { method: 'PUT', body: JSON.stringify({ envelope }) });
@@ -51,9 +56,15 @@ function sameServer(account: AccountEntry, entry: ArchivedAccount): boolean {
   return mailServerKey(account.serverUrl) === mailServerKey(entry.serverUrl);
 }
 
+/** This browser's account under the archived name, or the one that had it before it was renamed on the server. */
+function accountUnderName({ username, serverUrl }: ArchivedAccount): AccountEntry | undefined {
+  const { accounts, getAccountById } = useAccountStore.getState();
+  return accountNamed(accounts, username, serverUrl) ?? getAccountById(generateAccountId(username, serverUrl));
+}
+
 /** This browser's account for an archived one, on the same server. */
 function accountFor(entry: ArchivedAccount): AccountEntry | undefined {
-  const account = useAccountStore.getState().getAccountById(generateAccountId(entry.username, entry.serverUrl));
+  const account = accountUnderName(entry);
   return account && sameServer(account, entry) ? account : undefined;
 }
 
@@ -66,16 +77,15 @@ export function restoreAccounts(archived: ArchivedAccount[]): { added: number; u
   const store = useAccountStore.getState();
   let added = 0, updated = 0, skipped = 0, otherServer = 0;
   for (const entry of archived) {
-    const id = generateAccountId(entry.username, entry.serverUrl);
-    const existing = store.getAccountById(id);
+    const existing = accountUnderName(entry);
     if (existing && !sameServer(existing, entry)) { otherServer++; continue; }
     if (existing) {
-      store.updateAccount(id, { label: entry.label, avatarColor: entry.avatarColor });
+      store.updateAccount(existing.id, { ...(existing.username === entry.username ? { label: entry.label } : {}), avatarColor: entry.avatarColor });
       updated++;
       continue;
     }
     if (useAccountStore.getState().accounts.length >= getMaxAccounts()) { skipped++; continue; }
-    store.addAccount({
+    const id = store.addAccount({
       username: entry.username, serverUrl: entry.serverUrl, authMode: 'basic', rememberMe: false,
       label: entry.label, displayName: entry.label, email: entry.username, lastLoginAt: 0,
       isConnected: false, hasError: true, isDefault: false, awaitingSignIn: true,

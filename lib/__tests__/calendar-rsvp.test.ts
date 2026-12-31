@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { CalendarEvent } from '../jmap/types';
 import { answerInvitation, attendeeOf, joinAddress, type RsvpRequest } from '../calendar-rsvp';
+import { useCalendarStore } from '@/stores/calendar-store';
 
 // The banner's three ways of answering an invitation, now in one place that
 // calendar.respond uses too.
@@ -67,6 +68,41 @@ describe('answerInvitation', () => {
     expect(req.store.rsvpEvent).toHaveBeenCalledWith(req.client, 'srv', 'p2', 'accepted', { imip: 'mailto:alice@example.org' });
   });
 
+  describe('an invitation to one day of a series that is in the calendar', () => {
+    const accepted = { ...me, participationStatus: 'accepted' };
+    const series = {
+      id: 'e1', uid: 'u1', title: 'Team offsite', start: '2027-01-04T10:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin', calendarIds: { cal1: true },
+      organizerCalendarAddress: 'mailto:alice@example.org', participants: { a: organiser, b: accepted },
+      recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly' }],
+    } as unknown as CalendarEvent;
+    const client = { getAccountId: () => 'acc', getCalendarEvent: vi.fn(async () => series), updateCalendarEvent: vi.fn(async () => undefined) };
+    const answered = (recurrenceId: string) => {
+      client.updateCalendarEvent.mockClear();
+      useCalendarStore.setState({ events: [], calendars: [], dateRange: null });
+      return answerInvitation(request({
+        client: client as unknown as IJMAPClient,
+        store: { ...request().store, rsvpEvent: useCalendarStore.getState().rsvpEvent } as never,
+        parsedEvent: { ...parsed, recurrenceId, start: '2027-01-11T14:00:00', timeZone: 'Europe/Berlin' },
+        existingEvent: series, resolveExisting: async () => series,
+      }), 'declined');
+    };
+
+    it('answers that day and leaves the series\' answer alone', async () => {
+      expect(await answered('2027-01-11T10:00:00')).toBe('answered');
+      expect(client.updateCalendarEvent).toHaveBeenCalledTimes(1);
+      const [id, patch, send] = client.updateCalendarEvent.mock.calls[0] as unknown as [string, Record<string, unknown>, boolean];
+      expect([id, send]).toEqual(['e1', true]);
+      expect(Object.keys(patch).every((key) => key.startsWith('recurrenceOverrides'))).toBe(true);
+      expect(JSON.stringify(patch)).toContain('2027-01-11T10:00:00');
+      expect(JSON.stringify(patch)).toContain('declined');
+    });
+
+    it('answers nothing when the series has no such day', async () => {
+      expect(await answered('2027-01-12T10:00:00')).toBe('failed');
+      expect(client.updateCalendarEvent).not.toHaveBeenCalled();
+    });
+  });
+
   it('says when a plugin stopped it, when it only added the event, and when it can\'t', async () => {
     expect(await answerInvitation(request({ store: { ...request().store, importEvents: vi.fn(async () => null) } } as never), 'accepted')).toBe('stopped');
     expect(await answerInvitation(request({ myParticipant: null, store: { ...request().store, events: () => [{ id: 'new', uid: 'u1', participants: {} } as never] } } as never), 'accepted')).toBe('added');
@@ -118,7 +154,7 @@ describe('answerInvitation', () => {
   });
 
   it('treats an owner who isn\'t an attendee as the organiser', () => {
-    expect(attendeeOf({ id: 'p1', participant: organiser as never })).toEqual({ participant: null, isOrganizer: true });
-    expect(attendeeOf({ id: 'p2', participant: me as never }).isOrganizer).toBe(false);
+    expect(attendeeOf({ id: 'p1', participant: organiser as never }, parsed as never)).toEqual({ participant: null, isOrganizer: true });
+    expect(attendeeOf({ id: 'p2', participant: me as never }, parsed as never).isOrganizer).toBe(false);
   });
 });

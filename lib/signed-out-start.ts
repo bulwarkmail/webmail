@@ -26,7 +26,7 @@ import { locales } from '@/i18n/routing';
 export const LOCAL_COOKIE = 'bulwark_local';
 /** Set by the redirect for the sign-in page's script to check (see above). */
 export const START_COOKIE = 'bulwark_start';
-/** lib/app-lock/sign-out.ts COOKIES_TO_CLEAR_KEY: a sign-out whose cookies may still be there. */
+/** lib/auth/unfinished-sign-out.ts COOKIES_TO_CLEAR_KEY, which its keys start with: a sign-out whose cookies may still be there. */
 const COOKIES_TO_CLEAR_KEY = 'bulwark-cookies-to-clear';
 
 export interface StartRequest {
@@ -106,7 +106,9 @@ export function applySignedOutStart(w: Window, d: Document, cfg: StartScriptConf
         if (accounts[i] && !accounts[i].awaitingSignIn) local = true;
       }
     }
-    if (w.localStorage.getItem(cfg.clear) !== null) local = true;
+    for (var k = 0; k < w.localStorage.length; k++) {
+      if ((w.localStorage.key(k) || '').indexOf(cfg.clear) === 0) local = true;
+    }
     var auth = JSON.parse(w.localStorage.getItem('auth-storage') || 'null');
     if (auth && auth.state && auth.state.isAuthenticated === true) local = true;
   } catch {

@@ -4,6 +4,7 @@ import { act, render, screen, fireEvent, waitFor, within } from '@testing-librar
 import { clearAllStores } from '@/lib/account-state-manager';
 import { JMAPClient } from '@/lib/jmap/client';
 import { useEmailStore } from '@/stores/email-store';
+import { answerPlaces } from '@/lib/__tests__/helpers/places';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
@@ -26,7 +27,10 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     expect(url).toBe('https://delete.example.invalid/jmap');
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer synthetic');
-    const [[method, args]] = JSON.parse(String(init.body)).methodCalls;
+    const { methodCalls } = JSON.parse(String(init.body));
+    const places = answerPlaces(methodCalls);
+    if (places) return new Response(JSON.stringify(places));
+    const [[method, args]] = methodCalls;
     if (method === 'Mailbox/get') return new Response(JSON.stringify({ methodResponses: [[method, { list: [] }, '0']] }));
     expect(method).toBe('Email/set'); expect(args.accountId).toBe('c'); calls.push(args.destroy);
     return new Response(JSON.stringify({ methodResponses: [['Email/set', await result, '0']] }));
@@ -76,7 +80,7 @@ for (const surface of ['mountain', 'default', 'context']) describe(surface + ' p
     expect(calls).toEqual([['ok', 'no']]);
     expect(toast[kind === 'success' ? 'error' : 'success']).not.toHaveBeenCalled();
     expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(kind === 'success' ? [] : kind === 'partial' ? ['no'] : ['ok', 'no']);
-    if (kind === 'partial') expect(toast.error).toHaveBeenCalledWith('notifications.error_deleting', expect.stringContaining('Synthetic refusal'));
+    if (kind === 'partial') expect(toast.error).toHaveBeenCalledWith('notifications.some_not_deleted', expect.stringMatching(/^notifications.emails_deleted\. .*Synthetic refusal/));
   });
 
   it('keeps a plugin veto silent without sending a delete', async () => {

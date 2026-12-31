@@ -755,6 +755,8 @@ interface ContextMenuItemProps {
   current?: boolean;
   /** In a ContextMenuIconRow, by what the item does: only its icon shows, the label is its name and tooltip. */
   iconOnly?: string;
+  /** Screen-reader label when the visible label omits parent context. */
+  ariaLabel?: string;
 }
 
 /** A row of icons on top of a menu, one stop for ↑ and ↓; ← and → move along it. */
@@ -775,6 +777,7 @@ export function ContextMenuItem({
   hint,
   current = false,
   iconOnly,
+  ariaLabel,
 }: ContextMenuItemProps) {
   const closesSubmenu = useClosesSubmenu(useContext(MenuLevelContext));
   return (
@@ -784,6 +787,7 @@ export function ContextMenuItem({
       data-testid={testId}
       disabled={disabled}
       title={iconOnly ? (shortcut ? `${label} (${formatShortcutCombo(shortcut)})` : label) : title}
+      aria-label={ariaLabel}
       data-menu-icon={iconOnly}
       aria-current={current ? "page" : undefined}
       className={cn(
@@ -1000,8 +1004,9 @@ export function ContextMenuSubMenu({
       className="relative"
       onMouseEnter={(e) => {
         // Settings > Accessibility can make submenus open on click or
-        // Enter only. Not under the pointer that just opened the menu.
-        if (e.currentTarget.closest("[data-pointer-unarmed]")) return;
+        // Enter only. Not under the pointer that just opened the menu, or
+        // from the emulated mouse events a touch tap sends before its click.
+        if (e.currentTarget.closest("[data-pointer-unarmed]") || parent?.recentTouch()) return;
         if (!disabled && hoverOpens()) hoverOpen(e);
       }}
       onMouseLeave={parent?.leave}
@@ -1009,7 +1014,7 @@ export function ContextMenuSubMenu({
         // The browser sends mouseenter before the pointermove that arms the
         // menu: a pointer that jumped onto the entry opens it once it moves.
         if (isOpen || disabled || !triggerRef.current?.contains(e.target as Node)) return;
-        if (e.currentTarget.closest("[data-pointer-unarmed]")) return;
+        if (e.currentTarget.closest("[data-pointer-unarmed]") || parent?.recentTouch()) return;
         if (hoverOpens()) hoverOpen(e);
       }}
     >

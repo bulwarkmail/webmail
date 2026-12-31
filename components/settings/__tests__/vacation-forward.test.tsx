@@ -141,6 +141,20 @@ describe('forwarding in the vacation card', () => {
     expect(written.indexOf('# Vacation forwarding')).toBeLessThan(written.indexOf('# Rule: Rule a'));
   });
 
+  it('forwards to an international domain in ASCII form and shows it as typed', async () => {
+    const server = stalwart([rule('a')]);
+    await openCard(server);
+    fireEvent.change(addressInput(), { target: { value: 'kollege@bücher.de' } });
+    fireEvent.click(forwardSwitch());
+    await save(server);
+    expect(server.content('filters')).toContain('redirect "kollege@xn--bcher-kva.de";');
+    expect(addressInput().value).toBe('kollege@bücher.de');
+
+    cleanup();
+    await openCard(server);
+    expect(addressInput().value).toBe('kollege@bücher.de');
+  });
+
   it('forwards without sending any auto-reply', async () => {
     const server = stalwart([rule('a')]);
     await openCard(server);
@@ -696,4 +710,15 @@ describe('changes made while a save is under way', () => {
     expect(written.vacationForward).toMatchObject({ enabled: true, to: 'kollege@example.com' });
     expect(written.vacationAudience).toEqual({ only: 'internal', domains: ['example.com', 'example.org'] });
   });
+});
+
+it('points to Filters when an automatic reply left several unidentified scripts off', async () => {
+  const server = mockStalwartAccount('b', ['Old', 'Work'].map(name => ({
+    name, content: generateScript([rule(name)]), isActive: false,
+  })), EXTENSIONS);
+  await server.client.setVacationResponse({ isEnabled: true });
+  await openCard(server);
+  expect(screen.getByText('scripts_off')).toBeInTheDocument();
+  expect(screen.queryByRole('switch', { name: 'forward.enabled_label' })).toBeNull();
+  expect(server.active()).toBe('vacation');
 });

@@ -77,6 +77,15 @@ describe('the folder pane\'s sections', () => {
     expect(listed('unread')).toEqual(['inbox']);
   });
 
+  it('hides an open folder from Unread and Recent while in Trash', () => {
+    useSettingsStore.setState({ folderModes: ['unread', 'recent'] } as never);
+    const { rerender } = render(<Sidebar mailboxes={mailboxes()} selectedMailbox="news" />);
+    const moved = mailboxes().map(m => m.id === 'news' ? { ...m, parentId: 'trash' } : m);
+    rerender(<Sidebar mailboxes={moved} selectedMailbox="inbox" />);
+    expect(listed('unread')).toEqual(['inbox']);
+    expect(listed('recent')).toEqual(['inbox']);
+  });
+
   it('Recent lists the folders that were opened', () => {
     useSettingsStore.setState({ folderModes: ['recent'] } as never);
     const { rerender } = render(<Sidebar mailboxes={mailboxes()} selectedMailbox="receipts" />);

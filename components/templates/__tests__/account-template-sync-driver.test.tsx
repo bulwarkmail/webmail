@@ -24,8 +24,10 @@ const ACCOUNT = 'carol@example.org@mail.example.com';
 const original = useAuthStore.getState();
 
 beforeEach(() => {
+  // A page that shows nobody's settings yet.
+  localStorage.setItem('settings-sync-owner', ACCOUNT);
+  useSettingsStore.getState().forgetSyncedSettings();
   sync.schedule.mockClear();
-  localStorage.removeItem('settings-sync-owner');
   useAuthStore.setState({ isAuthenticated: true, activeAccountId: ACCOUNT, client: {} as never });
 });
 afterEach(() => {

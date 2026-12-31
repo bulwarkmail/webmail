@@ -11,11 +11,14 @@ import { readDesktopClientId } from '@/lib/auth/parked-sign-in';
 import { isEmbedded } from '@/lib/iframe-bridge';
 import { clearSessionEnd, rememberSessionEnd } from '@/lib/session-policy/sign-out-reason';
 import { OTHER_SIGN_IN, SESSION_TOO_OLD, SIGNED_IN_AT_HEADER } from '@/lib/session-policy/constants';
+import { isRecord } from '@/lib/is-record';
 import { IS_LITE } from '@/lib/lite';
 import { withTokenLock } from '@/lib/auth/token-lock';
 import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
-import { adoptSignInOf, signedInAtOtherServer, signInElsewhere, storedSlotOwner } from './session-ownership';
+import { freshLoginDone, freshLoginRequired, requireFreshLogin } from '@/lib/app-lock/sign-out';
+import { clearOnServer, noteSignOut, readyForSignIn, type Cleared } from '@/lib/auth/unfinished-sign-out';
+import { adoptSignInOf, movedBySignIn, signInElsewhere, storedSlotOwner } from './session-ownership';
 
 /** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
 
@@ -84,13 +87,15 @@ function renewalSignal(outer: AbortSignal): { signal: AbortSignal; done: () => v
 
 const TIMED_OUT = Symbol('timed out');
 
-// A sign-out may stop waiting, but a new sign-in must wait for its actual DELETEs.
-const credentialCleanups = new Map<number, Promise<string | null>>();
+// A sign-out may stop waiting, but a new sign-in must wait for its actual DELETEs,
+// also for those of a sign-out that isn't finished (lib/auth/unfinished-sign-out.ts).
+const credentialCleanups = new Map<number, Promise<unknown>>();
 
 export async function waitForCredentialCleanup(slot: number): Promise<void> {
   while (credentialCleanups.has(slot)) {
     await credentialCleanups.get(slot);
   }
+  if (!IS_LITE) await readyForSignIn(slot);
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
@@ -118,7 +123,8 @@ async function settleSessionWrites(slots: ReadonlySet<number>): Promise<void> {
  * earlier account's, and goes. `sessionKept`: persistSession keeps that
  * sign-in, and its cookie must stay whichever answer comes first.
  * `tokenSignIn`: a sign-in whose tokens a route wrote to the slot is up now,
- * and the remembered session of an earlier one goes.
+ * and the remembered session of an earlier one goes. Resolves to whether the
+ * server took it.
  */
 export async function syncStalwartAuthContext(
   serverUrl: string,
@@ -126,10 +132,10 @@ export async function syncStalwartAuthContext(
   authHeader: string,
   slot: number,
   { newSignIn = false, sessionKept = false, tokenSignIn = false }: { newSignIn?: boolean; sessionKept?: boolean; tokenSignIn?: boolean } = {},
-): Promise<void> {
+): Promise<boolean> {
   // The passthrough context lives on the server; Lite has none. A slot being
   // signed out must not get its context back.
-  if (IS_LITE || closingSlots.has(slot)) return;
+  if (IS_LITE || closingSlots.has(slot)) return false;
   try {
     const response = await trackSessionWrite(slot, (signal) => apiFetch('/api/auth/stalwart-context', {
       method: 'POST',
@@ -138,7 +144,8 @@ export async function syncStalwartAuthContext(
       signal,
     }));
 
-    const data = await response.json().catch(() => ({})) as { error?: string; hint?: string; warning?: string };
+    const body: unknown = await response.json().catch(() => null);
+    const data = (isRecord(body) ? body : {}) as { error?: string; hint?: string; warning?: string };
     if (!response.ok) {
       // Not debug-gated: without the context every server-side helper
       // answers 401, and this is the only place the browser learns why (#1073).
@@ -149,8 +156,11 @@ export async function syncStalwartAuthContext(
       setServerAuthIssue(data.warning ?? null);
       if (data.warning) console.warn(`[auth] ${data.warning}`);
     }
+    // A page with a 200 came from something in front of the server.
+    return response.ok && isRecord(body);
   } catch (error) {
     debug.warn('auth', 'Failed to sync Stalwart auth context:', error);
+    return false;
   }
 }
 
@@ -364,8 +374,9 @@ export async function persistSession(slot: number, session: RememberedSession, r
       body: JSON.stringify({ ...session, slot, ...(remember ? {} : { remember: false }) }),
       signal,
     })).then((answer) => noteSessionAnswer(answer, slot));
-    if (!res.ok) debug.error('Failed to store session: server returned', res.status);
-    return res.ok;
+    const kept = res.ok && isRecord(await res.json().catch(() => null));
+    if (!kept) debug.error('Failed to store session: server returned', res.status);
+    return kept;
   } catch (err) {
     debug.error('Failed to store session:', err);
     return false;
@@ -467,7 +478,7 @@ async function signInOf(res: Response): Promise<SlotSignIn & { error?: unknown }
 function ownerOf(account: AccountEntry, signIn: SlotSignIn, { lite = false } = {}): 'own' | 'other' | 'unknown' {
   if (signIn.at !== undefined && signIn.at === account.signedInAt) return 'own';
   const otherServer = signIn.serverUrl !== undefined && hostOf(signIn.serverUrl) !== hostOf(account.serverUrl);
-  const names = [account.id, ...[account.username, account.email].map((name) => generateAccountId(name, account.serverUrl)), ...(account.serverIdentifiers ?? [])];
+  const names = [...[account.username, account.email].map((name) => generateAccountId(name, account.serverUrl)), ...(account.serverIdentifiers ?? [])];
   const id = typeof signIn.name === 'string' ? generateAccountId(signIn.name, account.serverUrl).toLowerCase() : null;
   const named = signIn.name === undefined ? null : names.some((name) => name.toLowerCase() === id);
   const listed = storedSlotOwner(account.cookieSlot, account.id);
@@ -610,49 +621,18 @@ export async function restoreSlotSignIn(account: AccountEntry, client: JMAPClien
 }
 
 /**
- * DELETE one of the credential endpoints. Resolves to the JSON body, or null
- * when the server could not clear it - reported, since those credentials may
- * then still resume the session. keepalive lets a request that outlives the
- * cleanup timeout finish after the page has navigated away.
- */
-async function deleteCredentials(path: string): Promise<Record<string, unknown> | null> {
-  try {
-    const res = await apiFetch(path, { method: 'DELETE', keepalive: true });
-    if (!res.ok) {
-      console.warn(`[auth] Sign-out could not clear ${path}: HTTP ${res.status}`);
-      return null;
-    }
-    return await res.json().catch(() => ({}));
-  } catch (err) {
-    console.warn(`[auth] Sign-out could not reach ${path}:`, err);
-    return null;
-  }
-}
-
-/** The provider logout URL from a token DELETE answer, when it is one a browser may be sent to. */
-function readEndSessionUrl(body: Record<string, unknown> | null): string | null {
-  const url = body?.end_session_url;
-  if (typeof url !== 'string') return null;
-  try {
-    return new URL(url).protocol === 'https:' ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Clear credentials for the closing `slots` once their in-flight session
- * writes have settled, then reopen the slots. `requests` issues the DELETEs
- * and picks the provider logout URL out of the answers.
+ * writes have settled, then reopen the slots. `requests` issues the DELETEs;
+ * null in Lite, and when they take too long to wait for.
  */
 async function clearClosingSlots(
   slots: ReadonlySet<number>,
-  requests: () => Promise<string | null>,
-): Promise<string | null> {
+  requests: () => Promise<Cleared | null>,
+): Promise<Cleared | null> {
   const previous = [...new Set([...slots].map((slot) => credentialCleanups.get(slot)).filter((work) => work !== undefined))];
   const settled = settleSessionWrites(slots);
   const currentCleanup = settled.then(requests);
-  const cleanup = Promise.all([...previous, currentCleanup]).then((answers) => answers[answers.length - 1]);
+  const cleanup = Promise.all([...previous, currentCleanup]);
   for (const slot of slots) credentialCleanups.set(slot, cleanup);
   void cleanup.finally(() => {
     for (const slot of slots) if (credentialCleanups.get(slot) === cleanup) credentialCleanups.delete(slot);
@@ -673,24 +653,21 @@ async function clearClosingSlots(
 /**
  * Revoke and clear a slot's credentials: the remembered session and the
  * tokens. An account on its password can have tokens there too, from a sign-in
- * with a code that broke off. With `endSession`, resolves to the URL that ends
- * the identity provider's session, when there is one. `accountMoved`: the
- * account signed in again to another slot. A provider may tie the tokens it
- * left here to the new ones and end both, so they are dropped and not revoked
- * (Lite revokes the ones Stalwart itself issued, retireLiteSlot).
+ * with a code that broke off. `accountMoved`: the account signed in again to
+ * another slot. A provider may tie the tokens it left here to the new ones and
+ * end both, so they are dropped and not revoked (Lite revokes the ones Stalwart
+ * itself issued, retireLiteSlot).
  */
-export function clearSlotCredentials(slot: number, { endSession = false, accountMoved = false }: { endSession?: boolean; accountMoved?: boolean } = {}): Promise<string | null> {
+export async function clearSlotCredentials(slot: number, { accountMoved = false }: { accountMoved?: boolean } = {}): Promise<void> {
   closingSlots.add(slot);
-  return clearClosingSlots(new Set([slot]), async () => {
+  // Nobody signed out there: finished later, it would revoke what the account runs on.
+  if (!IS_LITE && !accountMoved) noteSignOut(slot);
+  await clearClosingSlots(new Set([slot]), async () => {
     if (IS_LITE) {
       await (accountMoved ? retireLiteSlot : revokeLiteSlot)(slot, liteRevokesTokens());
       return null;
     }
-    const [, token] = await Promise.all([
-      deleteCredentials(`/api/auth/session?slot=${slot}`),
-      deleteCredentials(`/api/auth/token?slot=${slot}${endSession ? '&end_session=true' : ''}${accountMoved ? '&revoke=false' : ''}`),
-    ]);
-    return readEndSessionUrl(token);
+    return clearOnServer(slot, { revoke: !accountMoved });
   });
 }
 
@@ -706,22 +683,25 @@ export async function clearReleasedSlots(account: AccountEntry, released: number
 /**
  * Revoke and clear every slot's credentials. With `endSessionSlot`, resolves
  * to the URL that ends that slot's identity provider session, when there is one.
+ * Until the answer is here that session stays open, and the next person gets in
+ * with a click: the next login asks the provider for a real one.
  */
-export function clearAllCredentials(endSessionSlot: number | null): Promise<string | null> {
+export async function clearAllCredentials(endSessionSlot: number | null): Promise<string | null> {
   const slots = new Set(Array.from({ length: MAX_ACCOUNT_SLOTS }, (_, i) => i));
   for (const slot of slots) closingSlots.add(slot);
-  return clearClosingSlots(slots, async () => {
+  if (!IS_LITE) noteSignOut('all');
+  const ending = endSessionSlot !== null && !IS_LITE;
+  const requiredBefore = freshLoginRequired();
+  if (ending) requireFreshLogin();
+  const cleared = await clearClosingSlots(slots, async () => {
     if (IS_LITE) {
       await revokeAllLiteSessions(liteRevokesTokens());
       return null;
     }
-    const endSession = endSessionSlot === null ? '' : `&end_session_slot=${endSessionSlot}`;
-    const [, token] = await Promise.all([
-      deleteCredentials('/api/auth/session?all=true'),
-      deleteCredentials(`/api/auth/token?all=true${endSession}`),
-    ]);
-    return readEndSessionUrl(token);
+    return clearOnServer('all', { endSessionSlot });
   });
+  if (ending && !requiredBefore && cleared?.tokensAnswered) freshLoginDone();
+  return cleared?.endSessionUrl ?? null;
 }
 
 /**
@@ -762,18 +742,18 @@ export type SlotCredential =
  * another tab signed the account in again elsewhere, its entry and the
  * credential are that sign-in's.
  */
-export async function readSlotCredential(entry: AccountEntry): Promise<SlotRead> {
-  const serverUrl = signedInAtOtherServer(entry.id, entry.serverUrl);
-  if (serverUrl) useAccountStore.getState().updateAccount(entry.id, { serverUrl });
-  const account = serverUrl ? { ...entry, serverUrl } : entry;
-  const adoptSignIn = adoptSignInOf(account);
+export async function readSlotCredential(entry: AccountEntry, { adopt = true }: { adopt?: boolean } = {}): Promise<SlotRead> {
+  const moved = movedBySignIn(entry);
+  if (adopt) useAccountStore.getState().updateAccount(entry.id, moved);
+  const account = { ...entry, ...moved };
+  const adoptSignIn = adopt ? adoptSignInOf(account) : null;
   const read = await readCredentialOf(account);
-  if (read.credential) adoptSignIn();
+  if (read.credential) adoptSignIn?.();
   if (read.credential || (read.answer.status !== 401 && read.answer.status !== 409)) return read;
   const elsewhere = signInElsewhere(account);
   if (!elsewhere) return read;
-  useAccountStore.getState().updateAccount(account.id, elsewhere);
-  return readSlotCredential({ ...account, ...elsewhere });
+  if (adopt) useAccountStore.getState().updateAccount(account.id, elsewhere);
+  return readSlotCredential({ ...account, ...elsewhere }, { adopt });
 }
 
 type SlotRead = { credential: SlotCredential } | { credential: null; answer: Response };

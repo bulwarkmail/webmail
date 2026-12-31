@@ -11,7 +11,8 @@ import type { HostFeaturesView, InstalledPlugin, SlotName, PluginTier } from '..
 import { dispatchApiCall } from './host-api';
 import { closeEventStreamsOf } from './event-streams';
 import { apiErrorFields } from './api-errors';
-import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type RegionalSnapshot } from './protocol';
+import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type RegionalSnapshot, type SignedCode } from './protocol';
+import { pinnedSigningKeys } from './pinned-signing-keys';
 import { privilegedFramePlace } from './frame-origin';
 import { FRAME_ESCAPE_EVENT } from './frame-escape';
 import { generateUUID } from '../uuid';
@@ -1106,6 +1107,12 @@ const FRAME_START_GRACE_MS = 20_000;
 
 // ─── Factory helpers ─────────────────────────────────────────
 
+/** What a frame on the plugin origin checks its bundle with, beside the key in its own document. */
+function signedCode(codeSignatures: BundleSignature[] | undefined): SignedCode {
+  if (!codeSignatures) return {};
+  return { codeSignatures, ...(pinnedSigningKeys() ? { signingKeysPinned: true } : {}) };
+}
+
 export function createBackgroundInstance(opts: BackgroundOptions): SandboxInstance {
   const payload: InitPayload = {
     mode: 'background',
@@ -1121,7 +1128,7 @@ export function createBackgroundInstance(opts: BackgroundOptions): SandboxInstan
       frameOrigins: opts.plugin.frameOrigins,
     },
     code: opts.code,
-    ...(opts.codeSignatures ? { codeSignatures: opts.codeSignatures } : {}),
+    ...signedCode(opts.codeSignatures),
     locale: opts.locale,
     regional: snapshotRegionalSettings(opts.locale),
     hostFeatures: snapshotHostFeatures(opts.plugin),
@@ -1141,7 +1148,7 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
     tier: opts.tier,
     slot: opts.slot,
     code: opts.code,
-    ...(opts.codeSignatures ? { codeSignatures: opts.codeSignatures } : {}),
+    ...signedCode(opts.codeSignatures),
     manifest: {
       id: opts.plugin.id,
       version: opts.plugin.version,

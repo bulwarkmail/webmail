@@ -38,7 +38,7 @@ Provisioned mailboxes (domain `example.org`, shared password `test-pass-123`):
 
 The Stalwart release under test is the `STALWART_IMAGE` build argument
 (default `stalwartlabs/stalwart:v1.0`, the 1.0.3 release Bulwark needs at
-least), e.g. `STALWART_IMAGE=stalwartlabs/stalwart:v1.2 integration/run-tests.sh`.
+least), e.g. `STALWART_IMAGE=stalwartlabs/stalwart:v1.4 integration/run-tests.sh`.
 Pin a release line, never `latest`. Remove the volumes (`docker compose down -v`)
 before switching releases.
 

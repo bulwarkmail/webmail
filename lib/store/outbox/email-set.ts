@@ -6,12 +6,12 @@
 
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { MethodError, type MethodContext, type MethodHandler, type RecordOverlay } from '../area';
-import { createLocalDraft, destroyForDraft, updateLocalDraft } from '../drafts/pending';
+import { createLocalDraft, destroyForDraft, replacedVersion, updateLocalDraft } from '../drafts/pending';
 import type { DraftCreate } from '../drafts/local-email';
 import { metaGet, metaSet } from '../engine/core-schema';
 import { deleteEmail, upsertEmail, type EmailObject } from '../mail/records';
 import type { StorageAdapter } from '../storage';
-import { applyPatch, mergePatches, normalizePatch, patchProblem, stateOf, type Patch, type RecordState } from './patches';
+import { applyPatch, blobOf, mergePatches, normalizePatch, patchProblem, removalBaseOf, stateOf, type Patch, type RecordState } from './patches';
 
 export interface PatchRow {
   jmap: string;
@@ -71,26 +71,37 @@ export function queueUpdate(db: StorageAdapter, jmap: string, id: string, rawPat
   if ((local || 'mailboxIds' in patch) && Object.keys(after.mailboxIds ?? {}).length === 0) {
     return { type: 'invalidProperties', description: 'A message has to stay in a folder' };
   }
-  const state = local ? JSON.stringify(stateOf(local.email)) : null;
   savePatch(db, {
     jmap,
     record_id: id,
     op: 'update',
     patch: JSON.stringify(existing ? mergePatches(JSON.parse(existing.patch) as Patch, patch) : patch),
-    base: state,
-    server: state,
+    base: local ? JSON.stringify(removalBaseOf(local.email)) : null,
+    server: local ? JSON.stringify(stateOf(local.email)) : null,
     subject: subjectOf(local?.email),
   }, now);
   if (local) upsertEmail(db, jmap, after as EmailObject, local.gen);
   return null;
 }
 
-/** Queues a delete and shows it. */
+/** Queues a delete and shows it. One of a message this device doesn't keep is held back later: nothing says which it was. */
 export function queueDestroy(db: StorageAdapter, jmap: string, id: string, now: number): void {
   const local = localEmail(db, jmap, id);
-  const state = local ? JSON.stringify(stateOf(local.email)) : null;
-  savePatch(db, { jmap, record_id: id, op: 'destroy', patch: '{}', base: state, server: state, subject: subjectOf(local?.email) }, now);
+  const existing = pendingRow(db, jmap, id);
+  savePatch(db, {
+    jmap,
+    record_id: id,
+    op: 'destroy',
+    patch: '{}',
+    base: local ? JSON.stringify(removalBaseOf(local.email)) : null,
+    server: local ? JSON.stringify(stateOf(local.email)) : null,
+    subject: subjectOf(local?.email),
+  }, now);
   // savePatch keeps base and server of a row already there; only the op changes.
+  // A row without a base can still learn which message it's about.
+  if (existing && !existing.base && local) {
+    db.run('UPDATE outbox_patch SET base = ? WHERE jmap = ? AND type = ? AND record_id = ?', [JSON.stringify(blobOf(local.email)), jmap, EMAIL, id]);
+  }
   if (local) deleteEmail(db, jmap, id);
 }
 
@@ -122,7 +133,7 @@ export const emailSet: MethodHandler = (ctx, args) => {
       const updated: Record<string, null> = {};
       const notUpdated: Record<string, unknown> = {};
       for (const [id, patch] of Object.entries(args.update as Record<string, Patch>)) {
-        const problem = isStandInId(id) ? updateLocalDraft(ctx, jmap, id, patch) : queueUpdate(ctx.db, jmap, id, patch, ctx.now());
+        const problem = isStandInId(id) ? updateLocalDraft(ctx, id, patch) : queueUpdate(ctx.db, jmap, id, patch, ctx.now());
         if (problem) notUpdated[id] = problem;
         else updated[id] = null;
       }
@@ -132,7 +143,7 @@ export const emailSet: MethodHandler = (ctx, args) => {
     if (Array.isArray(args.destroy)) {
       const replacedBy = typeof args.replacedBy === 'string' ? args.replacedBy : undefined;
       for (const id of args.destroy as string[]) {
-        if (!destroyForDraft(ctx, jmap, id, replacedBy)) queueDestroy(ctx.db, jmap, id, ctx.now());
+        if (!destroyForDraft(ctx, jmap, id, replacedBy, replacedVersion(ctx.db, jmap, id, args.replacedBlobId))) queueDestroy(ctx.db, jmap, id, ctx.now());
       }
       result.destroyed = args.destroy;
     }

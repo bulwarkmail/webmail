@@ -13,6 +13,8 @@ import {
   type InvitationMethod,
 } from '@/lib/calendar-invitation';
 import { isOrganizer } from '@/lib/calendar-participants';
+import { dayToAnswer, inInvitationAccount } from '@/lib/invitation-update';
+import { calendarAddressKey } from '@/lib/calendar-address';
 
 export type RsvpStatus = 'accepted' | 'tentative' | 'declined';
 export type ParticipantMatch = { id: string; participant: CalendarParticipant };
@@ -28,6 +30,8 @@ export interface RsvpStore {
 
 export interface RsvpRequest {
   client: IJMAPClient;
+  /** The active login that received this invitation. */
+  login: string | null;
   store: RsvpStore;
   /** The invitation as parsed from the message. */
   parsedEvent: Partial<CalendarEvent>;
@@ -74,8 +78,8 @@ export function joinAddress(
   identities: ReadonlyArray<{ email?: string | null; name?: string | null }>,
 ): { email: string; name?: string } | undefined {
   const own = identities.filter((i): i is { email: string; name?: string | null } => Boolean(i.email));
-  const recipients = [...(email.to ?? []), ...(email.cc ?? [])].map((a) => a.email?.toLowerCase());
-  const match = own.find((i) => recipients.includes(i.email.toLowerCase())) ?? own[0];
+  const recipients = [...(email.to ?? []), ...(email.cc ?? [])].map((a) => calendarAddressKey(a.email));
+  const match = own.find((i) => recipients.includes(calendarAddressKey(i.email))) ?? own[0];
   if (!match) return undefined;
   return { email: match.email, ...(match.name ? { name: match.name } : {}) };
 }
@@ -120,8 +124,8 @@ function buildParticipantsForRsvp(
 }
 
 /**
- * Answer the invitation: on the stored copy when the user is among its
- * participants; by repairing a stored copy that lost its participants; or by
+ * Answer the invitation: on the stored copy (for an invitation to one day of
+ * a series, on that day) when the user is among its participants; by repairing a stored copy that lost its participants; or by
  * adding the invitation to the calendar first and answering on the new copy.
  * Throws what the server refused (said to the user as it is).
  */
@@ -129,13 +133,16 @@ export async function answerInvitation(req: RsvpRequest, status: RsvpStatus): Pr
   const { client, store, parsedEvent, existingEvent, myParticipant, actingEmails, calendarId, sharedMailAccount, answerOptions } = req;
   const replyTo = parsedEvent.replyTo
     || (parsedEvent.organizerCalendarAddress ? { imip: parsedEvent.organizerCalendarAddress } : null);
-  const rsvp = (eventId: string, participantId: string) => (answerOptions
-    ? store.rsvpEvent(client, eventId, participantId, status, replyTo, undefined, answerOptions)
+  const rsvp = (eventId: string, participantId: string, scope?: 'occurrence') => (answerOptions || scope
+    ? store.rsvpEvent(client, eventId, participantId, status, replyTo, scope, answerOptions)
     : store.rsvpEvent(client, eventId, participantId, status, replyTo));
 
   // A copy in a shared or group account may not be loaded yet: look it up
   // there before adding the invitation again.
-  const eventForRsvp = existingEvent || sharedMailAccount ? await req.resolveExisting() : null;
+  const storedEvent = existingEvent || sharedMailAccount ? await req.resolveExisting() : null;
+  // One day of a series is answered for that day, never for the series.
+  const eventForRsvp = storedEvent && parsedEvent.recurrenceId ? await dayToAnswer(client, storedEvent, parsedEvent) : storedEvent;
+  if (storedEvent && !eventForRsvp) return 'failed';
   const existingParticipant = eventForRsvp ? findParticipantByEmails(eventForRsvp, actingEmails) : null;
   const canFallbackToParsedParticipant = Boolean(
     existingEvent && myParticipant
@@ -144,7 +151,7 @@ export async function answerInvitation(req: RsvpRequest, status: RsvpStatus): Pr
 
   if (eventForRsvp && existingParticipant) {
     // false: a plugin stopped it and said why; keep the old answer.
-    return (await rsvp(eventForRsvp.id, existingParticipant.id)) ? 'answered' : 'stopped';
+    return (await rsvp(eventForRsvp.id, existingParticipant.id, parsedEvent.recurrenceId ? 'occurrence' : undefined)) ? 'answered' : 'stopped';
   }
   if (eventForRsvp && canFallbackToParsedParticipant && myParticipant) {
     const repaired = buildParticipantsForRsvp(parsedEvent, myParticipant.id, status);
@@ -178,17 +185,25 @@ export async function answerInvitation(req: RsvpRequest, status: RsvpStatus): Pr
   if (imported === null) return 'stopped';
   if (imported <= 0) return 'failed';
   const newEvent = store.events().find(
-    (e) => e.uid === parsedEvent.uid && (sharedMailAccount ? e.accountId === sharedMailAccount : !e.isShared),
+    (e) => inInvitationAccount(e, req.login, sharedMailAccount) && e.uid === parsedEvent.uid,
   ) ?? (parsedEvent.uid && req.findImported ? await req.findImported(parsedEvent.uid) : null);
   const participant = myParticipant || (newEvent ? findParticipantByEmails(newEvent, actingEmails) : null);
   if (!newEvent || !participant) return 'added';
   return (await rsvp(newEvent.id, participant.id)) ? 'answered' : 'stopped';
 }
 
-/** The user's participant, unless the user only organises the event (then no answer is due). */
-export function attendeeOf(match: ParticipantMatch | null): { participant: ParticipantMatch | null; isOrganizer: boolean } {
+/**
+ * The user's participant in `event`, unless the user only organises it (then
+ * no answer is due). Next to a named organizer, a chair is one of the guests.
+ */
+export function attendeeOf(
+  match: ParticipantMatch | null,
+  event: Pick<Partial<CalendarEvent>, 'organizerCalendarAddress'> | null | undefined,
+): { participant: ParticipantMatch | null; isOrganizer: boolean } {
   const roles = match?.participant.roles;
-  const isOrganizer = roles ? Boolean((roles.owner || roles.chair) && !roles.attendee) : false;
+  const isOrganizer = roles
+    ? Boolean((roles.owner || (roles.chair && !event?.organizerCalendarAddress)) && !roles.attendee)
+    : false;
   return { participant: match && !isOrganizer ? match : null, isOrganizer };
 }
 

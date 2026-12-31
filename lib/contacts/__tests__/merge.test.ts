@@ -34,12 +34,54 @@ describe('findDuplicateGroups', () => {
     expect(groups.map((g) => g.map((c) => c.id))).toEqual([['a1', 'a2', 'a3'], ['b1', 'b2']]);
   });
 
+  describe('a phone number', () => {
+    const person = (id: string, full: string, email?: string, number = '030 5550000', features?: Record<string, boolean>) => card(id, {
+      ...(full ? { name: { full } } : {}),
+      ...(email ? { emails: { e: { address: email } } } : {}),
+      phones: { p: { number, ...(features ? { features } : {}) } },
+    });
+    const ids = (cards: ContactCard[]) => findDuplicateGroups(cards).map((g) => g.map((c) => c.id));
+
+    it('that is a fax does not match anybody', () => {
+      expect(ids([person('1', 'Anna Weber', undefined, undefined, { fax: true }), person('2', 'Ben Koch', undefined, undefined, { fax: true })])).toEqual([]);
+    });
+
+    it('shared by colleagues does not make them duplicates, nor a card without an address that has it too', () => {
+      const anna = person('1', 'Anna Weber', 'anna@example.net');
+      const ben = person('2', 'Ben Koch', 'ben@example.net');
+      expect(ids([anna, ben])).toEqual([]);
+      expect(ids([anna, ben, person('3', 'Front desk')])).toEqual([]);
+      expect(ids([anna, person('4', 'Example Ltd', 'info@example.net')])).toEqual([]);
+    });
+
+    it.each([
+      ['Anna Weber', 'Anna Maria Weber'], ['Anna Weber', 'A. Weber'], ['Ben Koch', 'Koch, Benjamin'],
+      ['Eva Müller', 'Eva Mueller'], ['Eva Meier', 'Eva Meyer'], ['Eva Weiß', 'Eva Weiss'], ['Anna', 'Anna Weber'],
+    ])('shared by "%s" and "%s" matches, whatever their addresses', (one, two) => {
+      const colleague = person('3', 'Carla Lang', 'carla@example.net');
+      expect(ids([person('1', one, 'one@example.net'), person('2', two, 'two@example.org'), colleague])).toEqual([['1', '2']]);
+    });
+
+    it('matches a card that has no address or no name of its own', () => {
+      expect(ids([person('1', 'Anna Weber', 'anna@example.net'), person('2', 'Mum')])).toEqual([['1', '2']]);
+      expect(ids([person('1', 'Anna Weber', 'anna@example.net'), person('2', 'aw@example.org', 'aw@example.org')])).toEqual([['1', '2']]);
+    });
+  });
+
   it('does not match on empty or very short names', () => {
     expect(findDuplicateGroups([card('1', { name: { full: 'A' } }), card('2', { name: { full: 'a' } })])).toEqual([]);
   });
 });
 
 describe('planMerge', () => {
+  it('adds new group members on import without dropping or repeating existing ones', () => {
+    const team = card('team', { kind: 'group', uid: 'team', members: { anna: true, bob: true } });
+    const incoming = card('file', { kind: 'group', uid: 'team', members: { 'urn:uuid:anna': true, cam: true } });
+    const { patch } = planMerge([team, incoming]);
+    expect(patch.members).toEqual({ anna: true, bob: true, cam: true });
+    expect(planMerge([{ ...team, ...patch }, incoming]).patch).toEqual({});
+  });
+
   const older = card('old', {
     uid: 'urn:uuid:old',
     updated: '2026-01-01T00:00:00Z',

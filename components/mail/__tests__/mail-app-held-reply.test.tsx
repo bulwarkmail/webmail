@@ -1,8 +1,11 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
+import { useIdentityStore } from '@/stores/identity-store';
+import { undoDelaySeconds } from '@/lib/outgoing/undo-delay';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
@@ -11,6 +14,7 @@ import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { threadKeyFor } from '@/lib/thread-utils';
 import { stubAppStart } from './helpers/app-start';
+import * as signatureImages from '@/lib/signature-image-fetch';
 
 // mail-p2-1: a quick reply that went out shows in the open conversation at
 // once. mail-p2-8: during its Undo window it isn't counted in Sent or
@@ -19,9 +23,9 @@ import { stubAppStart } from './helpers/app-start';
 // draft behind.
 
 vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
-type ViewerProps = { mvConversation?: { id: string; isScheduled?: boolean }[]; onQuickReply?: (body: string, extra?: { quickReplyKey?: string }) => Promise<boolean | void>; onReply?: () => void; onSaveQuickReplyDraft?: (body: string, extra?: { email?: unknown; login?: string }) => Promise<string | void> };
+type ViewerProps = { mvConversation?: { id: string; isScheduled?: boolean }[]; onQuickReply?: (body: string, extra?: { quickReplyKey?: string; signal?: AbortSignal }) => Promise<boolean | void>; onReply?: () => void; onSaveQuickReplyDraft?: (body: string, extra?: { email?: unknown; login?: string }) => Promise<string | void> };
 // The reader's quick reply box, as lib/quick-reply-boxes.ts sees it.
-const quickBox = vi.hoisted(() => ({ key: 'm1-box', text: '', open: true }));
+const quickBox = vi.hoisted(() => ({ key: 'm1-box', text: '', open: true, pictures: new AbortController() }));
 // A quick reply that did not go out, saved by the reader after it moved on (useQuickReply).
 const savedReply = vi.hoisted(() => ({ text: 'Count me in', login: 'login-b', id: null as string | null | undefined }));
 vi.mock('@/components/email/thread-conversation-view', () => ({}));
@@ -35,7 +39,7 @@ vi.mock('@/components/email/email-viewer', async () => {
         <div>
           <div data-testid="reader">{mvConversation ? mvConversation.map((e) => e.id).join(',') : 'no conversation'}</div>
           <div data-testid="reader-scheduled">{(mvConversation ?? []).filter((e) => e.isScheduled).map((e) => e.id).join(',')}</div>
-          <button type="button" onClick={() => void onQuickReply?.('Thanks, see you there', { quickReplyKey: quickBox.key })}>quick send</button>
+          <button type="button" onClick={() => void onQuickReply?.('Thanks, see you there', { quickReplyKey: quickBox.key, signal: quickBox.pictures.signal })}>quick send</button>
           <button type="button" onClick={() => onReply?.()}>reply</button>
           <button type="button" onClick={() => void onSaveQuickReplyDraft?.(savedReply.text, { email: { id: 'm1', subject: 'Plans', from: [{ email: 'ben@example.org' }], to: [{ email: 'a@example.org' }], messageId: ['m1@example.org'] }, login: savedReply.login }).then((id) => { savedReply.id = id ?? null; })}>save unsent reply</button>
         </div>
@@ -45,16 +49,21 @@ vi.mock('@/components/email/email-viewer', async () => {
 });
 type ComposerProps = {
   mode: string;
-  initialData?: { draftId?: string | null; body?: string } | null;
+  initialData?: { draftId?: string | null; body?: string; draftAccountId?: string; draftLocalAccountId?: string; answers?: unknown } | null;
   onSend?: (data: Record<string, unknown>, state?: Record<string, unknown>) => Promise<unknown>;
+  popOut?: (login: string | null) => { handOver: (state: unknown) => unknown } | null;
 };
+const handOver = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/use-popouts-available', async (importOriginal) => ({ ...(await importOriginal<object>()), usePopoutsAvailable: () => true }));
+vi.mock('@/lib/popout/open', async (importOriginal) => ({ ...(await importOriginal<object>()), openComposerWindow: () => ({ cancel: () => {}, handOver }) }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: ({ mode, initialData, onSend }: ComposerProps) => (
-    <div data-testid="composer" data-mode={mode} data-draft={initialData?.draftId ?? ''} data-body={initialData?.body ?? ''}>
+  EmailComposer: ({ mode, initialData, onSend, popOut }: ComposerProps) => (
+    <div data-testid="composer" data-mode={mode} data-draft={initialData?.draftId ?? ''} data-place={`${initialData?.draftLocalAccountId}/${initialData?.draftAccountId}`} data-body={initialData?.body ?? ''}>
       <button type="button" onClick={() => void onSend?.(
-        { to: ['sam@example.org'], cc: [], bcc: [], subject: 'Re: Lunch tomorrow?', body: 'Works for me' },
-        { mode: 'reply', body: '<p>Works for me</p>', to: 'sam@example.org', cc: '', bcc: '', subject: 'Re: Lunch tomorrow?', draftId: 'd-1', attachments: [] },
+        { to: ['sam@example.org'], cc: [], bcc: [], subject: 'Re: Lunch tomorrow?', body: 'Works for me', ...(initialData?.answers ? { answers: initialData.answers, inReplyTo: ['m1@example.org'] } : {}) },
+        { mode: initialData?.answers ? 'compose' : 'reply', body: '<p>Works for me</p>', to: 'sam@example.org', cc: '', bcc: '', subject: 'Re: Lunch tomorrow?', draftId: 'd-1', attachments: [] },
       )}>composer send</button>
+      <button type="button" onClick={() => popOut?.('login-a')?.handOver({ ...initialData, mode })}>pop out</button>
     </div>
   ),
 }));
@@ -97,29 +106,36 @@ const row = (id: string, minute: number, extra: Partial<Email> = {}) => ({
   to: [{ name: 'Me', email: 'a@example.org' }], ...extra,
 }) as unknown as Email;
 
-let client: Record<string, ReturnType<typeof vi.fn> | (() => unknown)>;
+let client: Record<string, ReturnType<typeof vi.fn> | ((...args: never[]) => unknown)>;
 let sendEmail: ReturnType<typeof vi.fn>;
 let markEmailKeyword: ReturnType<typeof vi.fn>;
 let cancelUndoSend: ReturnType<typeof vi.fn>;
 let folders: Mailbox[];
+/** The account a send is submitted in, when not the login's own. */
+let sentIn: string | undefined;
+/** Another folder is opened, with messages of the same ids. */
+const openOtherLogin = () => act(() => { useEmailStore.setState({ viewingAccountId: 'login-b', accountMailboxes: { 'login-b': folders }, emails: [] } as never); });
 
 beforeEach(() => {
+  sentIn = undefined;
   stubAppStart();
   useToastStore.setState({ toasts: [] });
-  Object.assign(quickBox, { key: 'm1-box', text: '', open: true });
+  Object.assign(quickBox, { key: 'm1-box', text: '', open: true, pictures: new AbortController() });
   Object.assign(savedReply, { text: 'Count me in', login: 'login-b', id: undefined });
   clearAllHooks();
   forgetEmailPrefetches();
   folders = [mailbox('inbox', 'inbox'), mailbox('sent', 'sent', 51), mailbox('drafts', 'drafts')];
   const thread = [row('m0', 0, { mailboxIds: { inbox: true } }), row('m1', 30)];
+  const deleteEmail = vi.fn().mockResolvedValue(undefined);
   client = {
+    ...draftMethods(deleteEmail),
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => true, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(folders),
     getThread: vi.fn(async (threadId: string) => ({ id: threadId, emailIds: ['m0', 'm1'] })),
     getSomeEmails: vi.fn(async (ids: string[]) => thread.filter((e) => ids.includes(e.id))),
     getEmail: vi.fn(async (id: string) => ({ ...thread.find((e) => e.id === id)!, bodyValues: {} })),
-    deleteEmail: vi.fn().mockResolvedValue(undefined),
+    deleteEmail,
     markAsRead: vi.fn().mockResolvedValue(undefined),
   };
   useAuthStore.setState({
@@ -131,17 +147,19 @@ beforeEach(() => {
     enableUnifiedMailbox: false, interfaceLayout: 'default', mailLayout: 'split', disableThreading: false,
     sendDelaySeconds: 5, sendConfirmation: false, placeholderWarningEnabled: false, attachmentReminderEnabled: false,
   } as never);
-  sendEmail = vi.fn(async () => {
+  sendEmail = vi.fn(async (...args: unknown[]) => {
+    const options = args[16] as { localAccountId?: string } | undefined;
     const sendAt = new Date(Date.now() + 5000).toISOString();
     useEmailStore.setState({
       pendingUndoSend: {
         submissionId: 'sub-1', emailId: 'sent-1', identityId: 'i', sendAt, isSmime: false,
         countsBefore: { sent: 51, scheduled: 0 },
+        localAccountId: options?.localAccountId, submissionAccountId: sentIn,
       },
     } as never);
     // The server files it in Sent and lists its submission at once.
     useEmailStore.setState({ scheduledTotal: 1, mailboxes: folders.map((m) => m.role === 'sent' ? { ...m, totalEmails: 52 } : m) } as never);
-    return { scheduled: true, emailId: 'sent-1', emailSubmissionId: 'sub-1', sendAt };
+    return { scheduled: true, emailId: 'sent-1', emailSubmissionId: 'sub-1', submissionAccountId: sentIn, sendAt };
   });
   markEmailKeyword = vi.fn().mockResolvedValue(undefined);
   cancelUndoSend = vi.fn(async () => {
@@ -169,7 +187,83 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('a web picture on a quick reply', () => {
+  const logo = 'https://brand.example/logo.png';
+  let original: ReturnType<typeof useIdentityStore.getState>['identities'];
+  beforeEach(() => {
+    original = useIdentityStore.getState().identities;
+    useIdentityStore.setState({ identities: [{
+      id: 'me', email: 'a@example.org', name: 'Me', mayDelete: false, htmlSignature: `<img class="bulwark-embed" src="${logo}">`,
+    }] });
+    useSettingsStore.setState({ signatureReplyForwardEnabled: true });
+  });
+  afterEach(() => { act(() => useIdentityStore.setState({ identities: original })); });
+
+  it('sends the reply with a link when leaving the message stops the picture request', async () => {
+    const fetchImage = vi.spyOn(signatureImages, 'fetchSignatureImage').mockImplementation((_url, signal) =>
+      new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('Closed')))));
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('quick send'));
+    await waitFor(() => expect(fetchImage).toHaveBeenCalledOnce());
+    await act(async () => {
+      useEmailStore.setState({ selectedEmail: row('m0', 0) });
+      quickBox.pictures.abort();
+    });
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledOnce());
+    expect(sendEmail.mock.calls[0][10]).toContain(logo);
+    expect(sendEmail.mock.calls[0][10]).not.toContain('bulwark-embed');
+  });
+
+  it('undoes through the sending login when the user switched accounts while the picture waited', async () => {
+    const clientB = { ...client, getAccountId: () => 'acc-b', getUsername: () => 'b@example.org' };
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? clientB : undefined) as never,
+      getAllConnectedClients: () => new Map([['login-a', client], ['login-b', clientB]]) as never,
+    });
+    const fetchImage = vi.spyOn(signatureImages, 'fetchSignatureImage').mockImplementation((_url, signal) =>
+      new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('Closed')))));
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('quick send'));
+    await waitFor(() => expect(fetchImage).toHaveBeenCalledOnce());
+    await act(async () => {
+      useAuthStore.setState({ activeAccountId: 'login-b', client: clientB as never });
+      quickBox.pictures.abort();
+    });
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledOnce());
+    const undo = await waitFor(() => {
+      const toast = useToastStore.getState().toasts.find((t) => t.action);
+      expect(toast).toBeTruthy();
+      return toast!;
+    });
+    await act(async () => { undo.action!.onClick(); });
+    await waitFor(() => expect(cancelUndoSend).toHaveBeenCalledOnce());
+    expect(cancelUndoSend.mock.calls[0][0]).toBe(client);
+  });
+});
+
 describe('a quick reply in its Undo window', () => {
+  it.each([true, false])('uses the sending account for Undo when only one account supports it (shared=%s)', async (shared) => {
+    const { identities } = useIdentityStore.getState();
+    useIdentityStore.setState({ identities: [
+      { id: 'me', email: 'personal@example.org', name: 'Me', mayDelete: false },
+      { id: 'team', email: 'a@example.org', name: 'Team', mayDelete: false },
+    ] });
+    client.resolveSendAccountId = vi.fn(async (from: string) => from === 'a@example.org' ? 'team' : 'acc');
+    client.hasDelayedSend = vi.fn((id?: string) => id === 'team' ? shared : !shared);
+    if (!shared) sendEmail.mockResolvedValueOnce({ scheduled: false, emailId: 'sent-1' });
+    try {
+      render(<MailApp />);
+      fireEvent.click(await screen.findByRole('button', { name: 'quick send' }, { timeout: 5000 }));
+      await waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+      const args = sendEmail.mock.calls[0];
+      expect(args[7]).toBe('a@example.org');
+      if (shared) expect(undoDelaySeconds(args[14])).toBe(5);
+      else expect(args[14]).toBeUndefined();
+    } finally {
+      act(() => useIdentityStore.setState({ identities }));
+    }
+  });
+
   it('shows in the conversation at once, counts nowhere and answers nothing yet; Undo puts it back in the box', async () => {
     render(<MailApp />);
     const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
@@ -192,11 +286,12 @@ describe('a quick reply in its Undo window', () => {
     await waitFor(() => expect(reader).toHaveTextContent(/^m0,m1$/));
     // Back in the box of the message it answered, and the draft the undone send left goes.
     await waitFor(() => expect(quickBox.text).toBe('Thanks, see you there'));
-    expect(client.deleteEmail).toHaveBeenCalledWith('sent-1', undefined);
+    expect(client.deleteEmail).toHaveBeenCalledWith('sent-1', 'acc');
     expect(markEmailKeyword).not.toHaveBeenCalled();
   });
 
   it('Undo after the reader moved on: the reply stays a draft, the notice says so and opens it', async () => {
+    sentIn = 'group';
     render(<MailApp />);
     const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
     await waitFor(() => expect(reader).toHaveTextContent('m0,m1'));
@@ -220,6 +315,52 @@ describe('a quick reply in its Undo window', () => {
     expect(notice.action?.label).toBe('compose_dock.open_draft');
     expect(quickBox.text).toBe('');
     expect(client.deleteEmail).not.toHaveBeenCalled();
+
+    openOtherLogin();
+    const readDraft = vi.fn(async (id: string, _account?: string) => ({ ...row(id, 40, { keywords: { $draft: true } }), bodyValues: {} }));
+    client.getEmail = readDraft;
+    act(() => notice.action!.onClick());
+    const composer = await screen.findByTestId('composer');
+    expect(readDraft.mock.calls.map(([id, account]) => [id, account])).toEqual([['sent-1', 'group']]);
+    expect([composer.dataset.draft, composer.dataset.place]).toEqual(['sent-1', 'login-a/group']);
+  });
+
+  it.each([['another message', () => row('m7', 5)], ['no message', () => null]])('marks the message it answers when it is opened as a draft and sent beside %s', async (_what, beside) => {
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'quick send' }));
+    const undo = await waitFor(() => useToastStore.getState().toasts.find((t) => t.action)!.action!);
+    quickBox.key = 'm7-box';
+    await act(async () => { undo.onClick(); });
+    const open = await waitFor(() => useToastStore.getState().toasts.find((t) => t.title === 'email_viewer.quick_reply_saved_to_drafts')!.action!);
+    act(() => { useEmailStore.setState({ emails: [], selectedEmail: beside() } as never); });
+    client.getEmail = vi.fn(async (id: string) => ({ ...row(id, 40, { keywords: { $draft: true } }), bodyValues: {} }));
+    act(() => open.onClick());
+    await screen.findByTestId('composer');
+
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'composer send' })); });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000); });
+    expect(markEmailKeyword).toHaveBeenCalledExactlyOnceWith(client, 'm1', '$answered', expect.objectContaining({ clientAccountId: 'login-a' }));
+  });
+
+  it('an undone reply goes on where it was sent from', async () => {
+    sentIn = 'group';
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'reply' }));
+    await screen.findByTestId('composer');
+    fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+    const undo = await waitFor(() => {
+      const toast = useToastStore.getState().toasts.find((t) => t.action);
+      expect(toast).toBeTruthy();
+      return toast!;
+    });
+    openOtherLogin();
+    await act(async () => { undo.action!.onClick(); });
+    const back = await screen.findByTestId('composer');
+    expect([back.dataset.draft, back.dataset.place]).toEqual(['sent-1', 'login-a/group']);
   });
 
   it('brings an undone reply back into the dock, as it was', async () => {
@@ -244,6 +385,49 @@ describe('a quick reply in its Undo window', () => {
     expect(back).toHaveAttribute('data-draft', 'sent-1');
     expect(back).toHaveAttribute('data-body', '<p>Works for me</p>');
     expect(back.closest('[data-reply-dock]')).not.toBeNull();
+  });
+
+  it('marks the message as answered after Undo and sending again, with another folder opened meanwhile', async () => {
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'reply' }));
+    await screen.findByTestId('composer');
+    // Another folder: the message answered is neither open nor listed.
+    act(() => { useEmailStore.setState({ selectedMailbox: 'drafts', emails: [], selectedEmail: null } as never); });
+    fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+    const undo = await waitFor(() => {
+      const toast = useToastStore.getState().toasts.find((t) => t.action);
+      expect(toast).toBeTruthy();
+      return toast!;
+    });
+    await act(async () => { undo.action!.onClick(); });
+    expect(await screen.findByTestId('composer')).toHaveAttribute('data-draft', 'sent-1');
+
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'composer send' })); });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(markEmailKeyword).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000); });
+    expect(markEmailKeyword).toHaveBeenCalledExactlyOnceWith(client, 'm1', '$answered', expect.objectContaining({ clientAccountId: 'login-a' }));
+  });
+});
+
+describe('an undone reply taken into a window', () => {
+  it('goes on with the message it answers, and where that is', async () => {
+    useEmailStore.setState({ emails: [row('m1', 30, { sourceClientAccountId: 'login-a', sourceAccountId: 'team' })], selectedEmail: row('m1', 30, { sourceClientAccountId: 'login-a', sourceAccountId: 'team' }) } as never);
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'reply' }));
+    await screen.findByTestId('composer');
+    act(() => { useEmailStore.setState({ selectedMailbox: 'drafts', emails: [], selectedEmail: null } as never); });
+    fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+    const undo = await waitFor(() => useToastStore.getState().toasts.find((t) => t.action)!.action!);
+    await act(async () => { undo.onClick(); });
+    await waitFor(() => expect(screen.getByTestId('composer')).toHaveAttribute('data-draft', 'sent-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'pop out' }));
+    expect(handOver).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      sourceEmailId: 'm1', sourceEmailSource: expect.objectContaining({ clientAccountId: 'login-a', accountId: 'team' }),
+    }));
   });
 });
 

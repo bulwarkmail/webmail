@@ -23,6 +23,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { AccountArchiveSettings } from './account-archive-settings';
 import { SignOutRow } from './sign-out-row';
 import { YourNameRow } from './your-name-row';
+import { YourPictureRow } from './your-picture-row';
 import { EmailAddressesSection } from './identity-settings';
 import { MultipleAccountsSection } from './layout-settings';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -31,6 +32,18 @@ import { useConfig } from '@/hooks/use-config';
 import { passSignOutGates } from '@/lib/sign-out-cleanup';
 import { goToSettings } from './settings-link-row';
 import { moveItem } from '@/lib/move-item';
+
+/** The server's address with its host name as it is read. */
+function readableUrl(serverUrl: string): string {
+  try {
+    const { hostname } = new URL(serverUrl);
+    const at = serverUrl.toLowerCase().indexOf(hostname);
+    const shown = toUnicodeDomain(hostname);
+    return at < 0 || shown === hostname ? serverUrl : serverUrl.slice(0, at) + shown + serverUrl.slice(at + hostname.length);
+  } catch {
+    return serverUrl;
+  }
+}
 
 function hostnameOf(serverUrl: string): string {
   try { return toUnicodeDomain(new URL(serverUrl).hostname); } catch { return serverUrl; }
@@ -124,6 +137,9 @@ export function AccountSettings() {
             Stalwart's principal description is an admin's field and isn't shown. */}
         <YourNameRow fallbackName={displayName} />
 
+        {/* Own picture: stored as the photo on the user's own contact card. */}
+        <YourPictureRow fallbackName={displayName} />
+
         {/* Email Address */}
         <SettingItem label={t('email.label')}>
           <span dir={email ? 'ltr' : undefined} className="text-sm text-foreground">{email ? toUnicodeEmail(email) : tCommon('unknown')}</span>
@@ -162,7 +178,7 @@ export function AccountSettings() {
         {/* Server */}
         <SettingItem label={t('server.label')} advanced term="jmap">
           <span className="text-sm text-foreground truncate max-w-xs">
-            {serverUrl || tCommon('unknown')}
+            {serverUrl ? readableUrl(serverUrl) : tCommon('unknown')}
           </span>
         </SettingItem>
 

@@ -401,7 +401,7 @@ export function ProTabBar({
                 {account && showAccountDot && (
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: cvd(account.avatarColor) }} data-account-dot="" aria-hidden="true" />
                 )}
-                <span className={pinned ? "sr-only" : "truncate flex-1 min-w-0"}>{label}</span>
+                <span dir="auto" className={pinned ? "sr-only" : "truncate flex-1 min-w-0"}>{label}</span>
                 {account && <span className="sr-only">{`, ${accountName(account)}`}</span>}
               </div>
 

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { decodeFileNodeName } from '@/lib/jmap/filenode-name';
-import { getWopiFileNode, mayEditContent } from '@/lib/wopi/files';
+import { getWopiFileNode } from '@/lib/wopi/files';
+import { mayEditContent } from '@/lib/jmap/filenode-rights';
 import { wopiContext } from '@/lib/wopi/request';
 import { ALL_DEVICE_LIMITS } from '@/lib/admin/organisation-policy';
 import { serverDevicePolicy, wopiDeviceInfo } from '@/lib/admin/server-device-policy';

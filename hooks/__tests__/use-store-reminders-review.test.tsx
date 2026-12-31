@@ -8,7 +8,7 @@ import { useMissedReminders, useReminderSource } from '@/lib/calendar-reminders/
 import { setAppLockCheck } from '@/lib/desktop/app-lock-state';
 import type { BulwarkDesktopBridge, DesktopOsNotification, DesktopOsNotifyResult } from '@/lib/desktop/types';
 import { clearAllHooks, uiHooks } from '@/lib/plugin-hooks';
-import { useOfflineStore } from '@/lib/offline/state';
+import { writeEnabled } from '@/lib/offline/state';
 import { CALENDAR_SESSION, FakeCalendarJmap } from '@/lib/store/__tests__/helpers/fake-calendar';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import { setStoreBackend } from '@/lib/store/client/api';
@@ -90,7 +90,7 @@ beforeEach(() => {
   useReminderSource.setState({ driven: {} });
   useMissedReminders.getState().close();
   useCalendarNotificationStore.getState().clearAll();
-  useOfflineStore.setState({ enabled: [ACCOUNT] });
+  writeEnabled([ACCOUNT]);
   useAuthStore.setState({ isAuthenticated: true, client: null, activeAccountId: ACCOUNT });
   useCalendarStore.setState({ events: [], calendars: [] });
   usePolicyStore.setState({ loaded: true, policy: { ...usePolicyStore.getState().policy, features: { ...usePolicyStore.getState().policy.features, calendarEnabled: true } } });
@@ -204,7 +204,7 @@ describe('with pushWithoutContent', () => {
 
   it('keeps it off on the path without a store', async () => {
     policy.pushWithoutContent = true;
-    useOfflineStore.setState({ enabled: [] });
+    writeEnabled([]);
     const shown = grantNotifications();
     setVisibility('hidden');
     plain();
@@ -331,7 +331,7 @@ describe('the organisation has the calendar off', () => {
   });
 
   it('the path without a store stays quiet', async () => {
-    useOfflineStore.setState({ enabled: [] });
+    writeEnabled([]);
     plain();
     renderHook(() => useCalendarAlerts());
     await advance(FIRE - Date.now() + MIN);
@@ -342,7 +342,7 @@ describe('the organisation has the calendar off', () => {
 describe('the path without a store on the desktop', () => {
   beforeEach(() => {
     desktop();
-    useOfflineStore.setState({ enabled: [] });
+    writeEnabled([]);
     plain();
   });
 

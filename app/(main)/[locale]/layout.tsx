@@ -7,6 +7,7 @@ import { surfaceFromPath } from "@/lib/boot-skeleton/surfaces";
 import { headers } from "next/headers";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { CalendarAlertProvider } from "@/components/providers/calendar-alert-provider";
+import { InboxCountsHost } from "@/components/providers/inbox-counts-host";
 import { PushBindingsHost } from "@/components/providers/push-bindings-host";
 import { EmbeddedBridgeProvider } from "@/components/providers/embedded-bridge-provider";
 import { RateLimitToastProvider } from "@/components/providers/rate-limit-toast-provider";
@@ -29,6 +30,7 @@ import { PluginAppEvents } from "@/components/providers/plugin-app-events";
 import { PluginOAuthCallbackListener } from "@/components/providers/plugin-oauth-callback-listener";
 import { DevicePolicyHost } from "@/components/device/device-policy-host";
 import { SessionTimeoutGuard } from "@/components/session/session-timeout-guard";
+import { PushPromptProvider } from "@/components/push-prompt-slot";
 import { MainWindowOnly } from "@/components/popout/main-window-only";
 import { UnsavedDraftsGate } from "@/components/session/unsaved-drafts-gate";
 import { WindowSyncHost } from "@/components/popout/window-sync-host";
@@ -123,6 +125,7 @@ export default async function LocaleLayout({
                   <MainWindowOnly>
                     <ImpersonationReconciler />
                     <PushBindingsHost />
+                    <InboxCountsHost />
                     <DeferredDesktopOsHost />
                     <UnsavedDraftsGate />
                     {!IS_LITE && <DeferredEditedFilesHost />}
@@ -139,7 +142,7 @@ export default async function LocaleLayout({
                   <NavigationProgress />
                   <DeferredAccountTemplateSync />
                   <DeferredCalendarAlertsRunner />
-                  {children}
+                  <PushPromptProvider>{children}</PushPromptProvider>
                   {/* After the page, so the open app's frame lies over its pane. */}
                   <MainWindowOnly>
                     <SidebarAppFramesHost />

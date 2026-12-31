@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { stubAppStart } from './helpers/app-start';
 
@@ -17,21 +19,24 @@ import { stubAppStart } from './helpers/app-start';
 
 vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onArchive, onDelete, onReply }: { onArchive?: () => void; onDelete?: () => void; onReply?: () => void }) => (
+  EmailViewer: ({ email, onArchive, onDelete, onReply, onSetTag }: { email?: { id: string }; onArchive?: () => void; onDelete?: () => void; onReply?: () => void; onSetTag?: (id: string, tag: string) => void }) => (
     <div>
       <button onClick={() => onArchive?.()}>stub archive</button>
       <button onClick={() => onDelete?.()}>stub delete</button>
+      <button onClick={() => email && onSetTag?.(email.id, 'blue')}>stub tag</button>
       <button onClick={() => onReply?.()}>stub reply</button>
     </div>
   ),
 }));
 const sendOutcome = vi.hoisted(() => ({ current: null as Promise<unknown> | null }));
+const composer = vi.hoisted(() => ({ receivedLogin: undefined as string | undefined }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: ({ onSend, onDiscardDraft }: {
+  EmailComposer: ({ onSend, onDiscardDraft, replyTo }: {
+    replyTo?: { accountId?: string };
     onSend?: (data: unknown) => Promise<unknown>;
     onDiscardDraft?: (id: string, draft?: { accountId?: string; localAccountId?: string }) => void;
   }) => (
-    <div>
+    <div ref={() => { composer.receivedLogin = replyTo?.accountId; }}>
       <button onClick={() => { void onSend?.({ to: ['c@example.org'], cc: [], bcc: [], subject: 'Re: GRP one', body: 'Hi' }); }}>
         stub send
       </button>
@@ -149,6 +154,20 @@ describe('a reply to a message of the group\'s Inbox', () => {
   });
 });
 
+describe('a reply while the inbox of another login is opened', () => {
+  // The question before sending names this login (composer-sending-account.test.tsx).
+  it('still says that the message came to the login it was opened in', async () => {
+    const own = { ...groupMessage, sourceClientAccountId: undefined, sourceAccountId: undefined, mailboxIds: { a: true } } as Email;
+    useEmailStore.setState({ selectedMailbox: 'a', selectedKeyword: null, emails: [own], selectedEmail: own } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub reply', {}, { timeout: 5000 }));
+    await screen.findByText('stub send', {}, { timeout: 5000 });
+    act(() => { useEmailStore.setState({ viewingAccountId: 'login-b', accountMailboxes: { 'login-b': [mailbox('a', 'inbox', 'cg')] }, emails: [], selectedEmail: null } as never); });
+    expect(screen.getByText('stub send')).toBeInTheDocument();
+    expect(composer.receivedLogin).toBe('login-a');
+  });
+});
+
 describe('a send from the identity of a login that has no client', () => {
   it('sends nothing through the active login, keeps the composer and says why', async () => {
     const sendEmail = vi.fn().mockResolvedValue({ scheduled: false });
@@ -169,7 +188,8 @@ describe('a send from the identity of a login that has no client', () => {
 
 describe('discarding a draft another login saved', () => {
   it('deletes it through that login', async () => {
-    const other = { deleteEmail: vi.fn().mockResolvedValue(undefined) };
+    const deleteEmail = vi.fn().mockResolvedValue(undefined);
+    const other = { deleteEmail, ...draftMethods(deleteEmail) };
     client.deleteEmail = vi.fn();
     useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? other : undefined) as never });
 
@@ -207,6 +227,65 @@ describe('the open message of a group account in a tag view', () => {
     fireEvent.click(await screen.findByText('stub delete', {}, { timeout: 5000 }));
     await waitFor(() => expect(client.moveToTrash).toHaveBeenCalled());
     expect(client.moveToTrash).toHaveBeenCalledWith('eaaaaab', 'b', 'ce', false);
+  });
+
+  it('is tagged in its account', async () => {
+    client.batchUpdateKeywords = vi.fn().mockResolvedValue(undefined);
+    const ownMessage = { ...groupMessage, subject: 'A own one', mailboxIds: { a: true }, sourceClientAccountId: undefined, sourceAccountId: undefined } as Email;
+    useEmailStore.setState({ selectedMailbox: 'a', selectedKeyword: null, emails: [ownMessage] } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub tag', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchUpdateKeywords).toHaveBeenCalled());
+    expect(vi.mocked(client.batchUpdateKeywords as () => void).mock.calls.map((call: unknown[]) => [call[0], call[2]])).toEqual([[['eaaaaab'], 'ce']]);
+  });
+
+  it('is deleted from its own folder, whatever folder is open, and says so', async () => {
+    const theirs = { getAccountId: () => 'cf', getServerUrl: () => 'https://other.example', moveToTrash: vi.fn().mockResolvedValue(undefined) };
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => ({ 'login-a': client, 'login-b': theirs }[id]) as never,
+      getAllConnectedClients: () => new Map([['login-a', client], ['login-b', theirs]]) as never,
+    });
+    client.getServerUrl = () => 'https://mail.example';
+    // In its Inbox and its Trash; the Trash open here is not that one.
+    const other = markOrigin({ ...groupMessage, mailboxIds: { a: true, b: true }, bodyValues: {}, sourceClientAccountId: undefined, sourceAccountId: undefined }, mailOrigin('https://other.example', 'cf', 'cf'));
+    useEmailStore.setState({ selectedMailbox: 'b', selectedKeyword: null, emails: [], selectedEmail: other, accountMailboxes: { 'login-b': [mailbox('a', 'inbox', 'cf'), mailbox('b', 'trash', 'cf')] } } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub delete', {}, { timeout: 5000 }));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['mail_list_extra.moved_to_trash']));
+    expect(theirs.moveToTrash).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays where it is, and says so, once its login is signed out', async () => {
+    const other = markOrigin({ ...groupMessage, bodyValues: {}, sourceClientAccountId: undefined, sourceAccountId: undefined }, mailOrigin('https://other.example', 'x', 'x'));
+    useEmailStore.setState({ selectedMailbox: 'a', selectedKeyword: null, emails: [other], selectedEmail: other } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => [t.title, t.message])).toEqual([['notifications.error_archiving', 'notifications.not_connected']]));
+    expect(moveThreadToMailbox).not.toHaveBeenCalled();
+  });
+
+  describe('before the group\'s folders are loaded', () => {
+    beforeEach(() => {
+      client.createMailbox = vi.fn();
+      useEmailStore.setState({ mailboxes: folders.filter((folder) => !folder.isShared) } as never);
+    });
+
+    it('is archived into the group\'s Archive', async () => {
+      render(<MailApp />);
+      fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+      await waitFor(() => expect(moveThreadToMailbox).toHaveBeenCalled());
+      expect(vi.mocked(moveThreadToMailbox).mock.calls[0].slice(1, 3)).toEqual(['eaaaaab', 'ce:k']);
+      expect(client.createMailbox).not.toHaveBeenCalled();
+    });
+
+    it('stays where it is, and says so, when they can\'t be read', async () => {
+      client.getMailboxes = vi.fn().mockRejectedValue(new Error('offline'));
+      render(<MailApp />);
+      fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+      await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('notifications.error_archiving'));
+      expect(client.createMailbox).not.toHaveBeenCalled();
+      expect(moveThreadToMailbox).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -256,6 +335,22 @@ describe('archiving a group message by month', () => {
     fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
     await waitFor(() => expect(moveThreadToMailbox).toHaveBeenCalled());
     expect(moveThreadToMailbox).toHaveBeenCalledWith(client, 'eaaaaab', 'ce:m1', 'eaaaaab', expect.any(Function));
+  });
+
+  it('archives into the year and month folders it had to create', async () => {
+    const made: Mailbox[] = [];
+    // The server names folders without their account.
+    const asOnServer = (folder: Mailbox): Mailbox => ({ ...folder, id: folder.originalId ?? folder.id, originalId: undefined });
+    client.getMailboxes = vi.fn(async () => [...folders.filter((folder) => folder.isShared).map(asOnServer), ...made]);
+    client.createMailbox = vi.fn(async (name: string, parentId: string) => {
+      made.push(asOnServer({ ...mailbox(`n${made.length + 1}`, undefined, 'ce', true), name, parentId }));
+      return made[made.length - 1];
+    });
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+    await waitFor(() => expect(moveThreadToMailbox).toHaveBeenCalled());
+    expect(made.map(({ id, name, parentId }) => [id, name, parentId])).toEqual([['n1', '2026', 'k'], ['n2', '10', 'n1']]);
+    expect(vi.mocked(moveThreadToMailbox).mock.calls[0].slice(1, 3)).toEqual(['eaaaaab', 'ce:n2']);
   });
 
   it('creates a missing year folder in the group account with the group\'s Inbox open', async () => {

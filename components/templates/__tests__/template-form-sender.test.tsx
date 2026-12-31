@@ -64,6 +64,18 @@ describe('a shared template sender', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ sender: undefined, identityId: undefined }));
   });
 
+  it('stores international domains in ASCII form, in the sender and the recipients, and shows them as typed', () => {
+    const { onSave, sender } = openForm(vi.fn(), { ...base, defaultRecipients: { to: ['Ann <ann@xn--bcher-kva.de>', 'b@example.org'] } });
+    expect(screen.getByDisplayValue('Ann <ann@bücher.de>, b@example.org')).toBeInTheDocument();
+    fireEvent.change(sender, { target: { value: 'static' } });
+    fireEvent.change(screen.getByLabelText('sender_address'), { target: { value: 'team@bücher.de' } });
+    fireEvent.click(screen.getByRole('button', { name: 'update' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      sender: { mode: 'static', email: 'team@xn--bcher-kva.de' },
+      defaultRecipients: { to: ['Ann <ann@xn--bcher-kva.de>', 'b@example.org'], cc: undefined, bcc: undefined },
+    }));
+  });
+
   it('refuses a fixed address that is not an email', () => {
     const { onSave, sender } = openForm();
     fireEvent.change(sender, { target: { value: 'static' } });

@@ -167,8 +167,19 @@
       "server_too_old": "Bulwark trenger Stalwart 1.0.3 eller nyere. Oppdater Stalwart, eller bruk Bulwark 1.22 inntil da.",
       "too_many_attempts": "For mange innloggingsforsøk. Prøv igjen senere.",
       "too_many_attempts_minutes": "For mange innloggingsforsøk. Prøv igjen om {minutes, plural, one {# minutt} other {# minutter}}.",
-      "too_many_attempts_until": "For mange innloggingsforsøk. Prøv igjen etter {time}."
+      "too_many_attempts_until": "For mange innloggingsforsøk. Prøv igjen etter {time}.",
+      "other_account": "Påloggingen ble godtatt, men e-postserveren bekrefter ikke at det er den samme kontoen.",
+      "name_in_use": "Denne adressen tilhørte en annen konto som fortsatt er i denne nettleseren. Fjern først den kontoen her, og logg deretter på igjen.",
+      "not_waiting": "Denne kontoen ble logget på eller fjernet i en annen fane. Åpne påloggingssiden på nytt.",
+      "account_limit": "Kontolisten er full. Fjern først en konto her, og logg deretter på igjen.",
+      "store_not_cleared": "Data som er lagret på denne enheten under dette navnet, kunne ikke legges til side. Lukk de andre fanene til Bulwark og prøv igjen.",
+      "browser_storage_full": "Nettleserens lagring for Bulwark er full, så data som er lagret her under dette navnet, kunne ikke legges til side. Logg ut av en konto du ikke lenger trenger her, og prøv igjen, eller slett dataene til dette nettstedet i nettleserinnstillingene. Det sletter også usendte meldinger som er lagret her."
     },
+    "remove_unsent": "Slettes sammen med denne kontoen: {items}.",
+    "remove_unsent_unknown": "Denne kontoen kan ha usendte meldinger eller ulagrede endringer her. De blir slettet.",
+    "sign_in_as_new": "Logg på som ny konto",
+    "sign_out_unfinished": "Utloggingen ble ikke fullført, så denne nettleseren kan fortsatt være pålogget. Det avsluttes også hvis du sletter dataene til dette nettstedet i nettleseren.",
+    "sign_out_again": "Logg ut på nytt",
     "show_password": "Vis passord",
     "hide_password": "Skjul passord",
     "totp_toggle": "Jeg har en kode fra autentiseringsappen min",
@@ -924,7 +935,7 @@
       "refresh_info_organizer": "En deltaker ba om de siste hendelsesdetaljene.",
       "declined_counter_info": "Arrangøren avslo et motforslag.",
       "authentication_failed_info": "Kontrollen av e-postautentisering for denne invitasjonen mislyktes. Vær forsiktig med handlingene i kalenderinvitasjonen.",
-      "authentication_missing_info": "Denne invitasjonen har ingen bekreftet e-postautentisering. Avklar detaljene med arrangøren hvis noe ser uvanlig ut.",
+      "authentication_missing_info": "Det er ikke sikkert hvem som sendte denne meldingen. Spør avsenderen hvis noe ser uvanlig ut.",
       "sender_mismatch_info": "Denne invitasjonen ble sendt fra {sender}, mens arrangøren som er oppført i kalenderdataene er {organizer}.",
       "sender_mismatch_unverified_info": "Denne invitasjonen ble sendt fra {sender}, mens arrangøren som er oppført i kalenderdataene er {organizer}, og meldingen kunne ikke bekreftes.",
       "attendee_mismatch_info": "Dette svaret ble sendt fra {sender}, mens deltakeren som svarer i kalenderdataene er {attendee}.",
@@ -949,7 +960,6 @@
       "change_location": "Sted",
       "change_description": "Beskrivelse",
       "change_empty": "Ingen",
-      "change_from_to": "{before} → {after}",
       "apply_proposal": "Bruk foreslåtte endringer",
       "proposal_applied": "De foreslåtte endringene er tatt i bruk.",
       "review_proposal": "Gjennomgå forslaget",
@@ -1115,6 +1125,29 @@
     "partly_signed": "En del av denne meldingen er ikke dekket av signaturen.",
     "partly_signed_show_all": "Vis alt"
   },
+  "invitation_update": {
+    "checking": "Sjekker kalenderen din…",
+    "update_event": "Oppdater hendelsen",
+    "newer_info": "Denne meldingen har en nyere versjon av hendelsen. Kalenderen din har fortsatt den gamle.",
+    "newer_changes": "Dette endres",
+    "newer_confirm_title": "Oppdatere uten bekreftet avsender?",
+    "newer_confirm": "Det er ikke sikkert hvem som sendte denne meldingen. Kalenderen din ville overta tid, sted og tekst fra den.",
+    "day_gone": "Denne dagen er ikke lenger i kalenderen din.",
+    "other_days_info": "Kalenderen din har bare andre dager i denne serien.",
+    "other_day_info": "Kalenderen din har bare andre dager i denne serien. Slett dem der for å legge til det meldingen inneholder.",
+    "answer_open": "Kalenderen din har ikke dette svaret ennå.",
+    "answer_current": "Kalenderen din har dette svaret.",
+    "answer_older": "Kalenderen din har et nyere svar fra {name}.",
+    "answer_old_time": "Dette svaret gjelder et tidligere tidspunkt for hendelsen.",
+    "answer_delegated": "{name} sender noen andre. Kalenderen din forblir som den er.",
+    "answer_not_invited": "{name} er ikke på gjestelisten.",
+    "answer_not_from_guest": "Dette svaret ble sendt fra en annen adresse enn gjestens.",
+    "answer_not_found": "Denne hendelsen er ikke i kalenderen din.",
+    "answer_failed": "Det kunne ikke kontrolleres om kalenderen din har dette svaret.",
+    "check_again": "Kontroller igjen",
+    "answer_confirm": "Det er ikke sikkert hvem som sendte denne meldingen. Kalenderen din ville overta dette svaret.",
+    "mail_gone": "Denne meldingen er ikke lenger på serveren."
+  },
   "reader_actions": {
     "restore": "Gjenopprett",
     "delete_forever": "Slett for godt"
@@ -1242,6 +1275,7 @@
     "received_claim": "Avsenderens klassifisering: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret siterer bare den signerte teksten.",
     "minimize": "Minimer",
     "maximize": "Fullskjerm",
     "restore": "Gjenopprett",
@@ -1277,6 +1311,7 @@
     "add_link": "Legg til lenke",
     "draft_saved": "Utkastet er lagret",
     "save_failed": "Kunne ikke lagre utkastet",
+    "plugin_save_failed": "Kladden ble ikke lagret fordi et programtillegg ikke kunne klargjøre den.",
     "discard_signed_out": "Utkastet ble ikke slettet: kontoen det ble lagret i, er ikke lenger logget på. Det blir liggende i utkastene til den kontoen.",
     "to_placeholder": "E-postadresser til mottakere",
     "cc_placeholder": "Kopimottakere",
@@ -1344,6 +1379,8 @@
     },
     "upload_cancel": "Avbryt opplasting",
     "upload_failed": "Kunne ikke laste opp {filename}",
+    "signature_images_offline_signed": "Signaturbilder forblir lenker i meldinger som signeres eller krypteres uten nett.",
+    "signature_images_not_embedded": "{count, plural, one {Et signaturbilde kunne ikke bygges inn og ble sendt som en lenke} other {# signaturbilder kunne ikke bygges inn og ble sendt som lenker}}",
     "attachment_too_large": "«{name}» er større enn serveren tillater ({max} per fil)",
     "attachments_total_too_large": "Vedleggene ville overskride serverens grense på {max} per melding",
     "drop_files": "Slipp filer for å legge ved",
@@ -1525,7 +1562,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "For mange opplastinger. Prøv igjen om {minutes, plural, one {# minutt} other {# minutter}}.",
-    "retry_later": "For mange opplastinger. Prøv igjen senere."
+    "retry_later": "For mange opplastinger. Prøv igjen senere.",
+    "server_busy": "E-postserveren er opptatt. Prøv igjen om et øyeblikk."
   },
   "attachment_rename": {
     "rename": "Gi nytt navn",
@@ -1590,6 +1628,7 @@
     "pull_to_refresh": "Dra ned for å oppdatere",
     "release_to_refresh": "Slipp for å oppdatere",
     "refreshing": "Oppdaterer...",
+    "import_again": "Gjenta importen for å legge til det som mangler.",
     "move_item_up": "Flytt {name} opp",
     "move_item_down": "Flytt {name} ned"
   },
@@ -1838,6 +1877,12 @@
       "admin_enforced": "Påtvunget av administrator",
       "show_all": "Vis alle {count} temaer",
       "show_fewer": "Vis færre",
+      "more": "Flere temaer",
+      "more_browse": "Bla gjennom temaer",
+      "more_open": "Åpne markedsplassen",
+      "more_ask": "Be administratoren din om å legge til flere",
+      "moved": "{name} ligger nå i tilleggskatalogen. Det kommer tilbake når administratoren din legger det til.",
+      "moved_admin": "{name} ligger nå i tilleggskatalogen. Det kommer tilbake når du installerer det.",
       "changes": "Endrer også {parts}. Dine egne innstillinger kommer tilbake når du velger et annet tema.",
       "part": {
         "tabs": "faner",
@@ -1848,7 +1893,36 @@
         "writing": "skrivingen",
         "keys": "tastatursnarveiene"
       },
-      "changes_much": "Endrer også oppsettet av vinduet, meldingslisten og tastatursnarveiene. Dine egne innstillinger kommer tilbake når du velger et annet tema."
+      "changes_much": "Endrer også oppsettet av vinduet, meldingslisten og tastatursnarveiene. Dine egne innstillinger kommer tilbake når du velger et annet tema.",
+      "custom_tokens": {
+        "title": "Tilpass farger",
+        "description": "Endre enkeltfarger i det aktive temaet.",
+        "reset_all": "Tilbakestill alle",
+        "reset_one": "Tilbakestill farge",
+        "reset_variant": "Tilbakestill farger ({mode})",
+        "groups": {
+          "accent": "Fremheving",
+          "surfaces": "Flater",
+          "text": "Tekst",
+          "status": "Kanter og status"
+        },
+        "tokens": {
+          "primary": "Hovedfarge for fremheving",
+          "selection": "Markering",
+          "unread": "Merke for uleste meldinger",
+          "background": "Bakgrunn",
+          "sidebar": "Sidepanel",
+          "card": "Kort og menyer",
+          "foreground": "Primærtekst",
+          "muted_foreground": "Sekundærtekst",
+          "border": "Kanter",
+          "input": "Feltkanter",
+          "destructive": "Feil",
+          "success": "Vellykket",
+          "warning": "Advarsel",
+          "info": "Informasjon"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apper",
@@ -2305,6 +2379,16 @@
         "delay_5s": "Etter 5 sekunder",
         "never": "Aldri"
       },
+      "return_to_list_after_action": {
+        "label": "Gå tilbake til listen etter sletting, arkivering, flytting eller merking som ulest"
+      },
+      "after_action": {
+        "label": "Etter sletting, arkivering, flytting eller merking som ulest",
+        "automatic": "Automatisk",
+        "automatic_description": "Neste melding når listen forblir synlig, ellers tilbake til listen.",
+        "list": "Gå tilbake til listen",
+        "next": "Åpne neste melding"
+      },
       "delete_action": {
         "label": "Handling ved sletting",
         "description": "Velg hva som skal skje når du sletter en e-post",
@@ -2595,10 +2679,6 @@
         "reading_pane": "Åpne i leseruten",
         "new_window": "Åpne i et nytt vindu"
       },
-      "return_to_list_after_action": {
-        "label": "Gå tilbake til listen etter sletting, arkivering, flytting eller merking som ulest",
-        "description": "Gå tilbake til meldingslisten i stedet for å åpne neste melding etter at du har slettet, arkivert, flyttet eller rapportert den åpne meldingen som søppelpost eller merket den som ulest."
-      },
       "swipe_right_action": {
         "label": "Handling ved sveip mot høyre (mobil)",
         "description": "Handlingen som utføres når du sveiper en melding mot høyre i listen på en berøringsenhet."
@@ -2700,6 +2780,7 @@
         "signed_in": "Logget på {count, plural, one {# konto} other {# kontoer}} med det lagrede passordet.",
         "sign_in_failed": "{count, plural, one {# lagret passord ble} other {# lagrede passord ble}} avvist: Logg på disse kontoene fra kontolisten.",
         "deleted": "Den lagrede listen er slettet.",
+        "save_again": "Hvis du har lagret en liste før, må du lagre den på nytt.",
         "prompt_title": "Vil du gjenopprette de andre kontoene dine?",
         "prompt_description": "En liste over kontoer er lagret for {account}. Skriv inn passordet for sikkerhetskopien for å legge dem til i denne nettleseren, eller gjør det senere fra Innstillinger.",
         "prompt_not_now": "Ikke nå",
@@ -3073,7 +3154,6 @@
       "error_create": "Kunne ikke opprette mappe",
       "error_rename": "Kunne ikke gi nytt navn til mappen",
       "error_delete": "Kunne ikke slette mappen",
-      "error_delete_has_children": "Kan ikke slette mappen: den inneholder fortsatt undermapper. Slett eller flytt dem først.",
       "error_delete_has_email": "Kan ikke slette mappen: den inneholder fortsatt e-poster. Flytt eller slett dem først.",
       "error_role": "Kunne ikke oppdatere mapperollen",
       "hide_unsubscribed": {
@@ -3233,7 +3313,7 @@
       },
       "attachment_template": {
         "label": "Filnavn for vedlegg",
-        "description": "Malen som brukes når du laster ned eller drar ut et vedlegg. Hvis du utelater «{filename}» og «{ext}», beholdes den opprinnelige filtypen."
+        "description": "Malen som brukes når du laster ned eller drar ut et vedlegg. Hvis du utelater '{filename}' og '{ext}', beholdes den opprinnelige filtypen."
       },
       "bundle_template": {
         "label": "ZIP-filnavn for flere e-poster",
@@ -3270,6 +3350,7 @@
       "title": "E-postfiltre",
       "description": "Lag regler for automatisk å sortere, merke og administrere innkommende e-poster",
       "add_rule": "Legg til regel",
+      "account_hint": "Regler gjelder bare for e-post som kommer til den valgte kontoen.",
       "no_rules": "Ingen filterregler",
       "vacation_active": "Feriesvar er aktivt",
       "vacation_active_description": "Autosvar er aktivert for innkommende meldinger",
@@ -3385,6 +3466,7 @@
         "validate": "Valider",
         "cancel": "Avbryt",
         "save": "Lagre",
+        "reply_off": "Det automatiske svaret sendes ikke mens dette skriptet er aktivt.",
         "overwrite_title": "Erstatte de visuelle reglene?",
         "overwrite_message": "Dette skriptet inneholder ikke lenger reglene du laget i den visuelle redigereren. Hvis du lagrer det, erstattes de, og det kan ikke angres.",
         "show_current": "Vis gjeldende skript",
@@ -3395,6 +3477,11 @@
       "script_rule": "Skrevet som skript",
       "made_elsewhere": "Laget i en annen app",
       "show_script": "Vis skript",
+      "scripts_off": "Ingen filterskript er aktive",
+      "scripts_off_where": "Velg et under Innstillinger > Filtre.",
+      "scripts_off_pick": "Velg et filterskript",
+      "switch_on": "Slå på",
+      "reset_reply_off": "Det automatiske svaret slås også av.",
       "script_mode_title": "Filtrene dine er et skript",
       "managed_by_tooltip": "Denne regelen administreres av {source}. Rediger den der, eller bruk redigereren for rå Sieve-kode.",
       "server_rules": "Serverregler",
@@ -4409,7 +4496,6 @@
     "toast_error_empty_all_partial": "Papirkurv tømt, men noen kontoer mislyktes",
     "toast_error_empty_all": "Kunne ikke tømme papirkurven",
     "delete_confirm_title": "Slett mappe",
-    "delete_confirm_message": "Vil du slette mappen «{name}» permanent? Denne handlingen kan ikke angres.",
     "prompt_new_folder": "Skriv inn et navn for den nye mappen.",
     "placeholder_folder_name": "Mappenavn",
     "create": "Opprett",
@@ -4425,9 +4511,20 @@
     "toast_error_create": "Kunne ikke opprette mappe",
     "toast_error_rename": "Kunne ikke gi nytt navn til mappen",
     "toast_error_delete": "Kunne ikke slette mappen",
-    "toast_error_delete_has_children": "Mappen har undermapper. Fjern dem først.",
-    "delete_with_contents_message": "Mappen «{name}» inneholder fortsatt {count, plural, one {1 melding} other {# meldinger}}. Slette mappen og alle meldingene i den? Dette kan ikke angres.",
-    "delete_with_contents_confirm": "Slett mappe og meldinger",
+    "trash_tree": "Flytte «{name}» ({contents}) til papirkurven?",
+    "delete_tree_forever": "Slette «{name}» ({contents}) permanent?",
+    "trash_tree_rules": "Flytte «{name}» ({contents}) til papirkurven og slå av {ruleCount, plural, =1 {filterregelen} other {filterreglene}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Filterregelen} other {Filterreglene}} {rules} slås av.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filterregelen} other {Filterreglene}} {rules} {ruleCount, plural, =1 {forblir aktiv} other {forblir aktive}}.",
+    "filters_unavailable": "Ikke alle filtre kan kontrolleres her.",
+    "empty_tree": "Slette {folders} og {messages} permanent fra papirkurven?",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# mappe} other {# mapper}}",
+    "tree_changed": "Innholdet i mappen er endret. Sjekk det og prøv igjen.",
+    "move_unknown": "Kunne ikke bekrefte flyttingen. Sjekk papirkurven.",
+    "delete_incomplete": "Noen mapper kan allerede være slettet. Sjekk hvilke som er igjen.",
+    "filters_off": "Noen filtre kan fortsatt være slått av. Sjekk filtrene.",
+    "folder_restored": "Mappen er gjenopprettet. Sjekk hvilke filterregler som fortsatt er slått av.",
     "hide_folder": "Skjul fra sidepanelet",
     "change_shared_account_icon": "Endre ikon eller bilde…",
     "mark_all_confirm": "Vil du merke alle uleste meldinger på den personlige kontoen din som lest? Dette kan ikke angres.",
@@ -4540,8 +4637,7 @@
     "collapse_named": "Fold sammen samtalen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldinger}}",
-    "return_to_list_follows_layout": "Inntil du endrer det, følger det oppsettet: av når listen og meldingen står side om side, ellers på."
+    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldinger}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Vis kontobytteren over mappene. Slå av for å bytte konto med avataren din i navigasjonsfeltet."
@@ -5018,6 +5114,8 @@
       "save_failed": "Kunne ikke lagre gruppen",
       "created": "Gruppen er opprettet",
       "updated": "Gruppen er oppdatert",
+      "deleted": "Gruppen er slettet",
+      "exported": "Gruppen er eksportert",
       "members_label": "Medlemmer",
       "search_members": "Søk etter kontakter som skal legges til...",
       "no_members": "Ingen medlemmer i denne gruppen",
@@ -5042,6 +5140,9 @@
       "import_button": "Importer",
       "importing": "Importerer...",
       "success": "{count, plural, one {1 kontakt importert} other {# kontakter importert}}",
+      "not_imported": "{count, plural, one {1 kontakt kunne ikke importeres} other {# kontakter kunne ikke importeres}}",
+      "not_loaded": "Kontaktene dine kunne ikke lastes inn, så det er uklart hvilke som allerede finnes. Prøv igjen.",
+      "not_all_read": "Ikke alle adressebøker kunne leses, så det kan hende at ikke alle duplikater er merket her.",
       "failed": "Importen mislyktes",
       "close": "Lukk",
       "file_too_large": "Filen er for stor (maks. 5 MB)"
@@ -5391,11 +5492,11 @@
     "delete_dialog": {
       "event_title": "Vil du slette hendelsen?",
       "event_message": "«{title}» blir slettet. Dette kan ikke angres.",
-      "event_message_attendees": "«{title}» blir slettet, og deltakerne får en avlysning.",
+      "event_message_attendees": "«{title}» slettes, og alle som er invitert herfra, får en avlysning.",
       "task_message": "«{title}» blir slettet. Dette kan ikke angres.",
       "subscription_title": "Vil du fjerne abonnementet på kalenderen?",
       "confirm": "Slett",
-      "others_cancellation": "{count, plural, one {Den andre deltakeren får en avlysning.} other {De {count} andre deltakerne får en avlysning.}}"
+      "others_cancellation": "Alle som er invitert herfra, får en avlysning."
     },
     "attachments": {
       "title": "Vedlegg",
@@ -5533,6 +5634,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "E-postserveren for sending kan ikke nås.",
+      "refused": "E-postserveren avviste {names}.",
+      "unknownSender": "Kalenderserveren sa ikke om den sender invitasjoner selv, så ingen ble sendt.",
+      "uncertain": "Det er ikke sikkert at meldingen kom fram til {names}.",
+      "not_yet": "De andre vet ikke om denne endringen ennå. De får beskjed så snart den kan sendes.",
+      "not_yet_organizer": "Arrangøren vet ikke om denne endringen ennå. Vedkommende får beskjed så snart den kan sendes.",
+      "uncertain_wait": "Vent 15 minutter før du sender den på nytt.",
+      "notInvited": "{names} fikk ingen invitasjon herfra og derfor heller ingen avlysning.",
+      "noAddress": "Det finnes ingen gyldig e-postadresse for {names}.",
+      "over": "Møtet er over, så ingen fikk beskjed.",
+      "tooMany": "Invitasjoner går til høyst {limit, plural, =1 {# person} other {# personer}} i timen. Prøv igjen senere.",
+      "tooManyGuests": "Invitasjoner går til høyst {limit, plural, =1 {# person} other {# personer}} i timen, og dette møtet har flere.",
+      "notYours": "Ikke blant avsenderadressene dine: {names}.",
+      "organizerChanged": "Arrangøren av en hendelse kan ikke endres.",
+      "told": "{names} har allerede fått meldingen.",
+      "messageRefused": "E-postserveren avviste meldingen til {names}.",
+      "notTried": "E-postserveren brukte for lang tid, så ingenting ble sendt til {names}.",
+      "notSaved": "Meldingen ble sendt, men hendelsen ble ikke lagret.",
+      "notSetUp": "Det er ikke satt opp noen e-postserver for sending.",
+      "missed": "Ikke varslet: {names}."
+    },
     "notifications": {
       "event_created": "Hendelsen er opprettet",
       "event_updated": "Hendelsen er oppdatert",
@@ -5549,6 +5672,7 @@
       "calendar_created": "Kalenderen er opprettet",
       "calendar_deleted": "Kalenderen er slettet",
       "event_move_error": "Kunne ikke flytte hendelsen",
+      "event_move_other_account": "Kalenderen tilhører en annen konto, så hendelsen kan ikke flyttes dit. Ingenting ble lagret.",
       "event_resize_error": "Kunne ikke endre størrelsen på hendelsen",
       "alert_title": "Kommende hendelse",
       "alert_now": "Starter nå",
@@ -5557,6 +5681,11 @@
       "invitations_denied_title": "Invitasjonene kan ikke sendes",
       "invitations_denied": "Serveren nektet å sende invitasjonene: {reason}. Lagre hendelsen uten å sende dem?",
       "save_without_invitations": "Lagre uten invitasjoner",
+      "not_told": "Ikke alle fikk beskjed",
+      "telling_denied_title": "De andre kan ikke få beskjed",
+      "telling_denied": "{reason} Fortsette uten å gi beskjed?",
+      "delete_without_telling": "Slett uten å gi beskjed",
+      "save_without_telling": "Lagre uten å gi beskjed",
       "rsvp_updated": "Svaret er oppdatert",
       "rsvp_error": "Kunne ikke oppdatere svaret",
       "participant_limit": "Serveren tillater høyst {max, plural, one {# deltaker} other {# deltakere}} per hendelse, arrangøren medregnet, så endringen ble avvist. En administrator kan øke grensen.",
@@ -5613,6 +5742,7 @@
       "importing": "Importerer hendelser...",
       "success": "{count, plural, one {# hendelse importert} other {# hendelser importert}}",
       "refused": "{count, plural, one {# hendelse kunne ikke importeres} other {# hendelser kunne ikke importeres}}: {reason}",
+      "not_imported": "{count, plural, one {# hendelse kunne ikke importeres} other {# hendelser kunne ikke importeres}}",
       "error": "Kunne ikke importere kalenderen",
       "file_too_large": "Filen er større enn grensen på 10 MB",
       "invalid_format": "Ugyldig kalenderfilformat"
@@ -5849,6 +5979,10 @@
   "ux_pim_event": {
     "time_zone": "Tidssone",
     "time_zone_line": "Tidssone: {zone}",
+    "different_end_time_zone": "Annen tidssone for slutt",
+    "end_time_zone": "Tidssone for slutt",
+    "end_time_zone_line": "Tidssone for slutt: {zone}",
+    "use_start_time_zone": "Bruk tidssonen for start",
     "your_time": "{times} din tid",
     "zone_times": "{times} {zone} ({local} din tid)",
     "zone_only": "{times} {zone}",
@@ -5882,7 +6016,10 @@
     "updated": "{name} har oppdatert «{title}»",
     "cancelled": "{name} har avlyst «{title}»",
     "untitled": "Hendelse uten tittel",
-    "summary": "Endringer i hendelser du deltar i: {count}"
+    "summary": "Endringer i hendelser du deltar i: {count}",
+    "added": "{name} har lagt til «{title}»",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Endringer i kalendere som er delt med deg: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} er valgt.",
@@ -5933,6 +6070,11 @@
     "read_failed": "Kunne ikke lese meldingen. Prøv igjen.",
     "images_dropped": "{count, plural, one {Ett bilde kunne ikke lastes inn og ble utelatt.} other {# bilder kunne ikke lastes inn og ble utelatt.}}",
     "too_large_to_sync": "Malen er større enn de 8 KB serveren lagrer per mal, så den blir bare liggende i denne nettleseren."
+  },
+  "color_picker": {
+    "hue": "Fargetone",
+    "saturation": "Metning",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarge",
@@ -6281,6 +6423,7 @@
     "suggestions_to": "Søk etter e-post til {address}",
     "suggestions_remove_recent": "Fjern fra nylige søk",
     "has_words": "Inneholder ordene",
+    "message_body": "Meldingstekst",
     "size": "Størrelse",
     "date_within": "Dato",
     "search_in": "Søk i",
@@ -6854,6 +6997,19 @@
     "reload": "Last inn på nytt"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# usendt melding} other {# usendte meldinger}}",
+      "changes": "{count, plural, one {# endring som ikke ble lagret på serveren} other {# endringer som ikke ble lagret på serveren}}"
+    },
+    "set_aside": {
+      "text": "Ligger lukket på denne enheten fra en tidligere konto med dette navnet: {items}.",
+      "text_unknown": "Det kan ligge usendte meldinger eller ulagrede endringer fra en tidligere konto med dette navnet lukket på denne enheten.",
+      "delete": "Slett",
+      "delete_note": "De verken vises eller sendes. Slettingen kan ikke angres.",
+      "checking": "Bulwark kontrollerer fortsatt noe som er lagret på denne enheten for denne kontoen. Det hjelper å lukke de andre fanene.",
+      "own": "De tidligere usendte meldingene og endringene dine er lagret på denne enheten. De kommer tilbake når ikke noe annet venter på å bli sendt.",
+      "since": "Siden {date}"
+    },
     "settings": {
       "title": "Frakoblet",
       "description": "Les og skriv e-post på denne enheten uten tilkobling.",
@@ -6928,6 +7084,9 @@
     "dismiss": "Lukk",
     "dismiss_label": "Lukk merknaden om {subject}",
     "banner": "Endringer som ikke ble utført: {count}",
+    "waiting_title": "Endringer som fortsatt venter",
+    "waiting_description": "Du gjorde disse endringene uten nett. De er ikke på serveren ennå og prøves automatisk på nytt.",
+    "waiting_banner": "Endringer som fortsatt venter: {count}",
     "toast": "Endringer gjort uten nett som ikke ble utført: {count}. Utboksen viser hvilke.",
     "storage_failed": "Denne enheten har ikke mer plass til e-post uten nett. Frigjør plass, eller behold mindre i innstillingene.",
     "signout_changes_title": "Logge ut med endringer som ikke er lagret?",
@@ -6955,11 +7114,11 @@
     "confirm_accounts": "Alle kontoer logges av",
     "confirm_button": "Fjern alt",
     "note_unknown": "Organisasjonen din har fjernet dataene til denne kontoen fra denne enheten. Usendte meldinger kan også være slettet.",
-    "refused_waiting": "Usendte meldinger som venter på det nye passordet: {count}. De blir til {date}.",
+    "refused_waiting": "{count, plural, one {# usendt melding venter} other {# usendte meldinger venter}} på det nye passordet til {date}.",
     "refused_waiting_unknown": "Usendte meldinger venter kanskje på det nye passordet. De blir til {date}.",
     "confirm_unsent_unknown": "Det venter kanskje usendte meldinger her. De går tapt.",
     "confirm_templates": "E-postmaler lagret på denne enheten",
-    "session_waiting": "Usendte meldinger som venter på neste pålogging: {count}. De blir til {date}.",
+    "session_waiting": "{count, plural, one {# usendt melding venter} other {# usendte meldinger venter}} på neste pålogging til {date}.",
     "session_waiting_unknown": "Usendte meldinger venter kanskje på neste pålogging. De blir til {date}.",
     "needs_sign_in": "Krever pålogging",
     "switcher_waiting": "Usendte meldinger: {count}. Slettes fra denne enheten {date}.",
@@ -7175,6 +7334,7 @@
       "error_signature_unchecked": "Signaturen til dette tillegget kunne ikke kontrolleres. Det kjører igjen neste gang appen åpnes, så snart kontrollen virker.",
       "error_signing_key_gone": "Serveren viser ikke lenger nøkkelen dette tillegget ble signert med, så det kjører ikke. Administratoren din kan fjerne det og installere det på nytt.",
       "error_signing_key_changed": "Signeringsnøkkelen til serveren er endret. Dette tillegget starter igjen når administratoren din har signert det.",
+      "error_signing_key_not_pinned": "Serveren signerer programtillegg med en nøkkel som denne webposten ikke stoler på, så tillegget forblir av. Kontakt administratoren din.",
       "accounts_heading": "Tilkoblede kontoer",
       "account_waiting": "{label} på {host} (pålogging ikke fullført)",
       "forward_heading": "Videresender e-post til",
@@ -7183,6 +7343,7 @@
       "forward_remove_label": "Slutt å videresende til {address}",
       "disconnect": "Koble fra",
       "disconnect_failed": "Kunne ikke koble fra {label}",
+      "connect_again": "Hvis du har koblet til kontoer her før, må du koble dem til på nytt.",
       "install_needs_version": "Dette tillegget krever Bulwark {required} eller nyere. Dette er Bulwark {current}: be administratoren om å oppdatere, eller installer en eldre versjon av tillegget.",
       "install_storage": "Denne nettleseren kunne ikke lagre tillegget ({details}). Frigjør diskplass eller la dette nettstedet lagre data, og prøv igjen.",
       "toast_updated": "{name} oppdatert til {version}",
@@ -8266,6 +8427,22 @@
       "saved": "Navnet ditt er lagret.",
       "error": "Navnet ditt kunne ikke lagres. Prøv igjen."
     },
+    "your_picture": {
+      "label": "Bildet ditt",
+      "description": "Lagres på kontaktkortet ditt.",
+      "change": "Endre",
+      "remove": "Fjern",
+      "saved": "Bildet ditt er lagret.",
+      "removed": "Bildet ditt ble fjernet.",
+      "save_error": "Kunne ikke lagre bildet ditt. Prøv igjen.",
+      "remove_error": "Kunne ikke fjerne bildet ditt. Prøv igjen.",
+      "not_writable": "Ingen skrivbar personlig adressebok.",
+      "offline": "Utilgjengelig uten nett.",
+      "load_failed": "Kunne ikke laste inn kontakter.",
+      "loading": "Laster inn kontakter…",
+      "change_aria": "Endre bilde",
+      "remove_aria": "Fjern bilde"
+    },
     "addresses": {
       "description": "Adressene du kan sende fra, hver med sitt eget navn og sin egen signatur.",
       "title": "Adresser og signaturer",
@@ -8300,12 +8477,15 @@
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruker signaturen til {address}. Rediger den der."
+      "shared_note": "Bruker signaturen til {address}. Rediger den der.",
+      "embed_images_label": "Bygg inn bilder i sendte meldinger",
+      "embed_images_hint": "Signaturens https-bilder lastes ned og legges ved hver melding som sendes fra webposten, slik at de vises selv når mottakeren blokkerer eksternt innhold."
     },
     "search": {
       "addresses": "identitet identiteter alias avsender avsenderadresse fra-adresse identity sender",
       "signatures": "signatur e-postsignatur bunntekst identitet avsender fra-adresse signature",
-      "your_name": "visningsnavn fullt navn avsendernavn display name"
+      "your_name": "visningsnavn fullt navn avsendernavn display name",
+      "your_picture": "avatar foto bilde profilbilde portrett"
     }
   },
   "desktop_sign_in": {
@@ -9886,6 +10066,7 @@
       "attention_session_secret": "SESSION_SECRET er ikke satt eller bruker en standardverdi. Øktene er ikke sikre.",
       "attention_admin_password": "ADMIN_PASSWORD er fortsatt satt i miljøvariablene. Fjern den nå som hashen er trygt lagret.",
       "attention_node": "Denne serveren kjører Node.js {version}, som har et alvorlig sikkerhetshull: En forespørsel utenfra kan få den til å krasje eller kjøre kode på den. Oppdater Node.js til 26.15.1 eller nyere, eller bruk Node.js 24, og start Bulwark på nytt.",
+      "attention_mixed_build": "Denne serveren kjører fortsatt {running}, selv om mappen har filer fra {installed}: Den skjulte mappen .next ble ikke byttet ut. Pakk ut {installed} i en tom mappe og start Bulwark på nytt.",
       "licence_attention": "Lisens: {parts}. Ingenting blir slått av.",
       "licence_expired": "utløpt",
       "licence_ends_in": "{count, plural, one {utløper om # dag} other {utløper om # dager}}",
@@ -10001,6 +10182,8 @@
       "availability_description": "Om brukerne får {kind, select, theme {dette temaet} other {dette programtillegget}}, og om de kan slå det av.",
       "for_users": "For brukere",
       "plugin_off": "Programtillegget er slått av for alle. Slå det først på øverst på denne siden.",
+      "held_back": "Holdt tilbake",
+      "held_back_description": "Ingen har det nå: dette programtillegget kobler til eksterne tjenester, og «Ingen tredjepartstrafikk» er slått på (Brukere > Sikkerhet).",
       "theme_always_on": "Alltid på for alle",
       "theme_always_on_description": "Brukerne kan ikke deaktivere det. Når du slår på dette, aktiveres også temaet.",
       "source": "Kilde",
@@ -10339,6 +10522,9 @@
       "website_url": "URL til firmaets nettsted",
       "username_placeholder": "Plassholder for e-postadressen ved pålogging",
       "forgot_password_url": "URL for glemt passord",
+      "welcome_title": "Velkomsttittel",
+      "welcome_text": "Velkomsttekst",
+      "welcome_text_description": "Vises sammen med tittelen i påloggingskortet, eller ved siden av det med delt oppsett på en bred skjerm. En tom linje starter et nytt avsnitt. **Fet**, *kursiv* og [lenker](https://example.com) virker.",
       "accessibility_statement_url": "URL til tilgjengelighetserklæringen",
       "accessibility_feedback_url": "Meld fra om en barriere (URL eller e-postadresse)",
       "feedback_placeholder": "{url} eller {email}",
@@ -11294,7 +11480,7 @@
         "builtin_connector_in_mode": "Funksjonsendepunktet som koblingstjenesten spør, svarer 404.",
         "builtin_favicons_used_by": "Avsenderikoner ved siden av meldinger, hentet av {path}.",
         "builtin_sender_icons_off": "Brukere kan slå av avsenderikoner i Innstillinger > Meldingsliste.",
-        "builtin_favicons_in_mode": "Avatarer viser initialer; {path} svarer 403 før enhver forespørsel.",
+        "builtin_favicons_in_mode": "Av, med mindre {variable} peker til en annen vert.",
         "builtin_bimi_host": "'<'avsenderdomene'>' (BIMI)",
         "builtin_bimi_used_by": "Merkelogoer (BIMI) for meldinger som består DMARC, slått opp av {path}: TXT-oppføringer hos avsenderens domene, deretter logoen, merkesertifikatet og CRL-en de oppgir.",
         "builtin_bimi_in_mode": "Avatarer viser ingen merkelogoer; {path} svarer 403 før ethvert oppslag.",
@@ -11322,6 +11508,7 @@
         "kind_sidebar_app": "App i sidepanelet",
         "kind_wopi": "Redigeringsprogram for dokumenter (WOPI)",
         "kind_libretranslate": "Oversettelse (LibreTranslate)",
+        "kind_sender_icons": "Avsenderikoner",
         "kind_error_reporting": "Feilrapportering",
         "kind_tracing": "Sporing (OTLP)",
         "kind_branding": "Merkevarebilde",
@@ -11910,6 +12097,10 @@
     "security": "Kryptering",
     "security_none": "Ingen",
     "path": "Sti",
+    "invitations": "Hvem som sender invitasjoner",
+    "invitations_auto": "Automatisk",
+    "invitations_proxy": "Denne proxyen",
+    "invitations_server": "Kalenderserveren",
     "summary": "{host}, port {port}, {security}",
     "off": "Av",
     "change": "Endre",
