@@ -32,6 +32,7 @@ import { desktopOfflinePolicy } from '@/lib/desktop/policy';
 import { policyForAccount, subjectForAccount } from '@/lib/org/account-subjects';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { sourceElsewhere, type SourceStamps } from '@/stores/email/routing';
 import type { StoreGet } from '@/stores/email/types';
 import { usePolicyStore } from '@/stores/policy-store';
 
@@ -59,7 +60,7 @@ export type DeviceSubject = string | null | undefined | { sourceClientAccountId?
  * it is shown in, when that is a folder's own tab.
  */
 export function deviceSubjectOf(email: { sourceClientAccountId?: string | null } | null | undefined, view: StoreGet = useEmailStore.getState): string | null {
-  return email?.sourceClientAccountId ?? view().viewingAccountId ?? null;
+  return email?.sourceClientAccountId ?? sourceElsewhere(view(), email as SourceStamps | null)?.login ?? view().viewingAccountId ?? null;
 }
 
 function accountIdOf(subject: DeviceSubject): string | null {

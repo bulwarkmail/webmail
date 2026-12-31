@@ -10,11 +10,12 @@ import type {
   VacationSieveConfig,
 } from '@/lib/jmap/sieve-types';
 import { debug } from '@/lib/debug';
-import { isPeriodBoundary } from '@/lib/sieve/period';
+import { PERIOD_REQUIRES, isPeriodBoundary, periodTests, supportsPeriods } from '@/lib/sieve/period';
 import { isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { findOwnBlocks, isComment, isWritten, sieveTokens, statementOf } from '@/lib/sieve/own-blocks';
-import { vacationCommandLine } from '@/lib/sieve/generator';
+import { isServerVacationScript, metadataComment, vacationCommandLine, vacationIncludeLines } from '@/lib/sieve/generator';
+import { includedNames, scriptActions } from '@/lib/sieve/script-actions';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
 import { lineAt, pastLine, skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
@@ -921,6 +922,12 @@ function readMetadata(content: string, beginIdx: number): {
   for (const rule of metadata.rules) {
     if (!isValidRule(rule)) return null;
   }
+  if (metadata.vacation !== undefined) {
+    const reply = metadata.vacation;
+    if (!reply || typeof reply.isEnabled !== 'boolean' || typeof reply.textBody !== 'string') return null;
+    if (reply.subject === undefined) reply.subject = '';
+    if (typeof reply.subject !== 'string') return null;
+  }
   // Forwarding that cannot be read could be written back without its
   // period; as with a rule, the script then counts as edited by hand.
   if (metadata.vacationForward !== undefined && !isValidVacationForward(metadata.vacationForward)) {
@@ -941,6 +948,108 @@ function readMetadata(content: string, beginIdx: number): {
     afterMetadata: body.replace(EXTERNAL_RULES_HEADER_RE, ''),
     belowExternalHeader: header ? body.slice(header.index + header[0].length) : '',
   };
+}
+
+/** Whether activating `content` may add or update Bulwark's own vacation include. */
+export function canAddVacationInclude(content: string, parsed: Pick<ParseResult, 'isOpaque' | 'vacationScriptName'>): boolean {
+  if (parsed.isOpaque) return false;
+  if (scriptActions(content).some((action) => action.type === 'reply')) return false;
+  if (!parsed.vacationScriptName && includedNames(content).some(isServerVacationScript)) return false;
+  return true;
+}
+
+/** Add the active reply to an idle script without moving any of its rules. */
+export function withVacationInclude(
+  content: string,
+  name: string,
+  options?: { vacationAudienceIdle?: boolean; extensions?: readonly string[] },
+): string {
+  const start = content.indexOf(METADATA_BEGIN);
+  const end = start < 0 ? 0 : content.indexOf(METADATA_END, start) + METADATA_END.length;
+  const metadata = start < 0
+    ? { version: 1 as const, rules: [], vacation: detectVacationOnlyScript(content)?.vacation }
+    : readMetadata(content, start)?.metadata;
+  if (!metadata) return content;
+
+  const audience = !options?.vacationAudienceIdle ? metadata.vacationAudience : undefined;
+  const audiencePeriod = audience && supportsPeriods(options?.extensions) ? periodTests(audience) : null;
+
+  const previous = parseScript(content).vacationScriptName;
+  if (previous) {
+    if (previous === name) return content;
+    const shapes = [
+      vacationIncludeLines(previous, undefined, null),
+      ...(metadata.vacationAudience ? [
+        vacationIncludeLines(previous, metadata.vacationAudience, null),
+        vacationIncludeLines(previous, metadata.vacationAudience, periodTests(metadata.vacationAudience)),
+      ] : []),
+    ];
+    let offset = 0;
+    for (const block of scanTopLevel(content)) {
+      offset += block.raw.length;
+      if (offset <= end || !shapes.some((lines) => isWritten(block.statement, lines))) continue;
+      // The included script name is the last string token in the block,
+      // after any envelope or date tests wrapping it.
+      const blockStart = offset - block.statement.length;
+      let stringAt: [number, number] | null = null;
+      for (let i = blockStart; i < offset;) {
+        const next = skipToken(content, i);
+        if (content.charCodeAt(i) === 34) stringAt = [i, next];
+        i = next > i ? next : i + 1;
+      }
+      if (stringAt) return content.slice(0, stringAt[0]) + JSON.stringify(name) + content.slice(stringAt[1]);
+    }
+  }
+
+  let reqEnd = 0;
+  const requires: string[] = [];
+  for (const block of scanTopLevel(content)) {
+    if (block.kind !== 'require') break;
+    reqEnd += block.raw.length;
+    requires.push(...stringValues(block.statement));
+  }
+  const needed = [
+    'include',
+    ...(audience ? ['envelope'] : []),
+    ...(audiencePeriod?.length ? PERIOD_REQUIRES : []),
+  ].filter((ext) => !requires.includes(ext));
+  const requireLines = needed.length === 0 ? []
+    : needed.length === 1 ? [`require "${needed[0]}";`]
+      : [`require [${needed.map((ext) => `"${ext}"`).join(', ')}];`];
+  const includeLines = vacationIncludeLines(name, audience, audiencePeriod);
+  const header = metadataComment({ ...metadata, includeVacation: true });
+
+  // Server rules or a plugin section may stand above the metadata block.
+  // Any added `require` must precede them (RFC 5228 §3.2), while the include
+  // stays below the metadata block so Bulwark reads it back as its own.
+  if (start > 0 && reqEnd <= start && scanTopLevel(content.slice(reqEnd, start)).length > 0) {
+    const beforeMeta = requireLines.length === 0
+      ? content.slice(0, start)
+      : reqEnd === 0
+        ? [...requireLines, content.slice(0, start)].join('\n')
+        : [content.slice(0, reqEnd), ...requireLines, content.slice(reqEnd, start)].join('\n');
+    return [beforeMeta + header, ...includeLines, content.slice(end)].join('\n');
+  }
+
+  // Nextcloud wraps its `require` line in a marker pair: step past the
+  // closing marker so the include is not swallowed into that region.
+  let at = Math.max(reqEnd, end);
+  if (start < 0 && reqEnd > 0) {
+    const openMarkers = topLevelCommentLines(content.slice(0, reqEnd))
+      .filter((pos) => content.startsWith(NEXTCLOUD_BLOCK_MARKER, pos)).length;
+    if (openMarkers % 2 === 1) {
+      const nextLine = pastLine(content, at);
+      if (lineAt(content, nextLine).trim() === NEXTCLOUD_BLOCK_MARKER) at = pastLine(content, nextLine);
+    }
+  }
+
+  const prefix = start < 0 ? header + '\n' : content.slice(0, start) + header;
+  return [
+    prefix + content.slice(end, at),
+    ...requireLines,
+    ...includeLines,
+    content.slice(at),
+  ].join('\n');
 }
 
 /** A script with Bulwark's metadata block. */
@@ -970,6 +1079,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   });
 
   const own = findOwnBlocks(external.rules, metadata, belowExternalHeader);
+  if (!own || (metadata.includeVacation === true && !own.include)) return OPAQUE;
   const byRule = new Map<string, string>();
   const loose: string[] = [];
   for (const block of own.own) {

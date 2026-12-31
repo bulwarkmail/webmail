@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
+import { actionKeyFor, mailOrigin, markOrigin } from '@/lib/mail-origin';
 
 // "View source" takes the place of the message's body in the reader, and ends with the message.
 
@@ -21,8 +22,8 @@ const mail = (id: string) => ({
 }) as unknown as Email;
 const onMarkAsRead = vi.fn();
 const client = { fetchBlob: async (blobId: string) => new Blob([`Source of ${blobId}`]), getAccountId: () => 'acc' };
-const reader = (id: string) => (
-  <EmailViewer email={mail(id)} isLoading={false} mailboxes={[]} selectedMailbox="inbox" currentMailboxRole="inbox" onMarkAsRead={onMarkAsRead}
+const reader = (id: string, email = mail(id)) => (
+  <EmailViewer email={email} isLoading={false} mailboxes={[]} selectedMailbox="inbox" currentMailboxRole="inbox" onMarkAsRead={onMarkAsRead}
     blobSource={{ client, accountId: 'acc', clientAccountId: 'login' } as never} />
 );
 const ask = (id: string, unread: string | null = null) => act(async () => { useSourceRequestStore.setState({ key: id, unread }); });
@@ -51,6 +52,17 @@ describe('the source of the open message', () => {
     rerender(reader('m2'));
     expect(screen.queryByTestId('email-source')).not.toBeInTheDocument();
     rerender(reader('m1'));
+    expect(screen.queryByTestId('email-source')).not.toBeInTheDocument();
+  });
+
+  it('is that of the message asked for, and waits until it is open', async () => {
+    const from = (account: string) => markOrigin(mail('m1'), mailOrigin('https://mail.example', 'own', account));
+    const { rerender } = render(reader('m1', from('team')));
+    await ask(actionKeyFor(from('own')));
+    expect(screen.queryByTestId('email-source')).not.toBeInTheDocument();
+    rerender(reader('m1', from('own')));
+    await screen.findByTestId('email-source');
+    rerender(reader('m1', from('team')));
     expect(screen.queryByTestId('email-source')).not.toBeInTheDocument();
   });
 

@@ -617,6 +617,16 @@ describe('team APIs: accounts, directory, keywords, list filters, account data',
       expect(actionApplies(done, { accountKind: 'group', keywords: null })).toBe(false);
     });
 
+    it('shows on an attachment without a blob ID only what asks for it', () => {
+      const [save, open] = checkActions([
+        { id: 'save', label: 'Save' },
+        { id: 'open', label: 'Open', acceptNoBlobId: true },
+      ]);
+      expect([save, open].map((action) => actionApplies(action, { hasBlobId: false }))).toEqual([false, true]);
+      expect([save, open].map((action) => actionApplies(action, { hasBlobId: true }))).toEqual([true, true]);
+      expect(() => checkActions([{ id: 'a', label: 'A', acceptNoBlobId: 'yes' }])).toThrow(/acceptNoBlobId/);
+    });
+
     it('refuses conditions that aren\'t keywords or account kinds', () => {
       expect(() => checkActions([{ id: 'a', label: 'A', hasKeyword: 'a b' }])).toThrow(/hasKeyword/);
       expect(() => checkActions([{ id: 'a', label: 'A', accounts: [] }])).toThrow(/accounts/);

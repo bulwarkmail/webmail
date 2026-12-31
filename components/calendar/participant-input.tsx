@@ -5,12 +5,14 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { X, UsersGroup, Loader2 } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
-import { looksLikeEmailAddress } from "@/lib/validation";
+import { guestAddress } from "@/lib/validation";
 import { isComposingKey } from "@/lib/composing-key";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { useContactStore } from "@/stores/contact-store";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
+import { calendarAddressKey } from "@/lib/calendar-address";
+import { toUnicodeEmail } from "@/lib/idn";
 
 interface Participant {
   name: string;
@@ -94,8 +96,8 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
       return;
     }
     const results = useContactStore.getState().getAutocomplete(q);
-    const existing = new Set(participants.map(p => p.email.toLowerCase()));
-    const filtered = results.filter(r => r.group || !existing.has(r.email.toLowerCase()));
+    const existing = new Set(participants.map(p => calendarAddressKey(p.email)));
+    const filtered = results.filter(r => r.group || !existing.has(calendarAddressKey(r.email)));
     setSuggestions(filtered.slice(0, 8));
     setShowSuggestions(filtered.length > 0);
     setActiveIndex(-1);
@@ -114,15 +116,16 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   }, []);
 
   const addParticipant = useCallback((p: ParticipantSuggestion) => {
-    if (!p.group && (!looksLikeEmailAddress(p.email) || participants.some(e => e.email.toLowerCase() === p.email.toLowerCase()))) return;
+    if (!p.group && (!guestAddress(p.email) || participants.some(e => calendarAddressKey(e.email) === calendarAddressKey(p.email)))) return;
     const candidates = p.group
       ? useContactStore.getState().getGroupRecipients(p.group.id)
       : [p];
-    const existing = new Set(participants.map(participant => participant.email.toLowerCase()));
+    const existing = new Set(participants.map(participant => calendarAddressKey(participant.email)));
     for (const candidate of candidates) {
-      if (!looksLikeEmailAddress(candidate.email) || existing.has(candidate.email.toLowerCase())) continue;
-      existing.add(candidate.email.toLowerCase());
-      onAdd({ name: candidate.name ?? "", email: candidate.email });
+      const address = guestAddress(candidate.email);
+      if (!address || existing.has(calendarAddressKey(address))) continue;
+      existing.add(calendarAddressKey(address));
+      onAdd({ name: candidate.name ?? "", email: address });
     }
     setQuery("");
     setSuggestions([]);
@@ -143,7 +146,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
       e.preventDefault();
       if (activeIndex >= 0 && activeIndex < suggestions.length) {
         addParticipant(suggestions[activeIndex]);
-      } else if (query.trim() && looksLikeEmailAddress(query.trim())) {
+      } else if (guestAddress(query)) {
         addParticipant({ name: "", email: query.trim() });
       }
     } else if (e.key === "Escape") {
@@ -154,7 +157,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   const later = useTimeoutWhileMounted();
   const handleBlur = useCallback(() => {
     const trimmed = query.trim();
-    if (trimmed && looksLikeEmailAddress(trimmed)) {
+    if (guestAddress(trimmed)) {
       addParticipant({ name: "", email: trimmed });
     }
     later(() => setShowSuggestions(false), 200);
@@ -162,10 +165,10 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
 
   useImperativeHandle(ref, () => ({
     flush: () => {
-      const trimmed = query.trim();
-      if (!trimmed || !looksLikeEmailAddress(trimmed)) return null;
-      if (participants.some(e => e.email.toLowerCase() === trimmed.toLowerCase())) return null;
-      const p = { name: "", email: trimmed };
+      const address = guestAddress(query);
+      if (!address) return null;
+      if (participants.some(e => calendarAddressKey(e.email) === calendarAddressKey(address))) return null;
+      const p = { name: "", email: address };
       onAdd(p);
       setQuery("");
       setSuggestions([]);
@@ -247,6 +250,8 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
         <ul className="space-y-0.5" data-testid="participant-list">
           {participants.map((p, i) => {
             const status = statusOf?.(p) ?? null;
+            // The user's own list reads as typed; someone else's keeps an xn-- domain, which gives a look-alike away.
+            const shown = disabled ? p.email : toUnicodeEmail(p.email);
             return (
               <li key={`${p.email}-${i}`} className="flex min-h-10 items-center gap-2.5">
                 <Avatar name={p.name} email={p.email} size="sm" className="h-7 w-7 shrink-0 text-3xs" />
@@ -256,17 +261,17 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
                       type="button"
                       onClick={() => {
                         onRemove(p.email);
-                        setQuery(p.email);
+                        setQuery(shown);
                         setTimeout(() => inputRef.current?.focus(), 0);
                       }}
                       className="block max-w-full cursor-text truncate text-start text-sm text-foreground hover:underline focus:underline focus:outline-none"
-                      aria-label={`${t("edit")} ${p.name || p.email}`}
-                      title={p.email}
+                      aria-label={`${t("edit")} ${p.name || shown}`}
+                      title={shown}
                     >
-                      {p.name || p.email}
+                      {p.name || shown}
                     </button>
                   ) : (
-                    <span className="block truncate text-sm text-foreground" title={p.email}>{p.name || p.email}</span>
+                    <span className="block truncate text-sm text-foreground" title={shown}>{p.name || shown}</span>
                   )}
                   {status && (
                     <span
@@ -290,7 +295,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
                     type="button"
                     onClick={() => onToggleOptional(p.email)}
                     aria-pressed={!!p.optional}
-                    aria-label={`${t("optional")} ${p.name || p.email}`}
+                    aria-label={`${t("optional")} ${p.name || shown}`}
                     data-testid="participant-optional-toggle"
                     className={`flex-shrink-0 rounded-md px-1.5 py-1 text-xs transition-colors ${
                       p.optional
@@ -305,7 +310,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
                 )}
                 {!disabled && (
                   <IconButton
-                    label={`${t("remove")} ${p.name || p.email}`}
+                    label={`${t("remove")} ${p.name || shown}`}
                     onClick={() => onRemove(p.email)}
                     className="flex-shrink-0 text-muted-foreground"
                   >

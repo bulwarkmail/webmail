@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +16,7 @@ import { CONTROLS_ATTRIBUTE, ROW_RIGHT_ATTRIBUTE, markWindowRows } from '@/lib/w
 // bar's X is its own button and deletes the saved draft, with Undo; another
 // message closes the composer the way its X does (it keeps the draft).
 
-const PARKED = { subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' };
+const PARKED = { subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', draftLocalAccountId: 'login-a', mode: 'compose' };
 const stub = vi.hoisted(() => ({
   requestClose: null as null | ((afterClose?: () => void) => void),
   offered: false,
@@ -119,7 +120,7 @@ beforeEach(() => {
   client = {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
-    deleteEmail, moveToTrash,
+    deleteEmail, ...draftMethods(deleteEmail), moveToTrash,
     getEmail: vi.fn().mockResolvedValue(null),
   };
   useAuthStore.setState({

@@ -1,3 +1,4 @@
+import { getParticipantEmail } from '@/lib/calendar-participants';
 import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser';
 import { indexAccounts } from '@/lib/global-search/accounts';
 import type { CalendarHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
@@ -11,10 +12,10 @@ import { getEffectiveTimeZone } from '@/lib/timezone';
 export function eventFields(event: CalendarEvent): string[] {
   const fields: string[] = [event.title, event.description];
   for (const location of Object.values(event.locations ?? {})) if (location?.name) fields.push(location.name);
-  for (const participant of Object.values(event.participants ?? {})) {
-    const p = participant as { name?: string | null; email?: string | null };
+  for (const p of Object.values(event.participants ?? {})) {
+    const email = getParticipantEmail(p);
     if (p.name) fields.push(p.name);
-    if (p.email) fields.push(p.email);
+    if (email) fields.push(email);
   }
   return fields;
 }

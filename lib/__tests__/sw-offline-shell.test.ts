@@ -202,6 +202,40 @@ describe('the offline app shell', () => {
       expect(await worker.request({ url: `${ORIGIN}/mail`, method: 'POST', mode: 'navigate' })).toBeNull();
     });
 
+    // Asked for exactly the address a request waits for, Chromium reads the file
+    // ahead and now and then drops it halfway: the page never started.
+    it.each([
+      ['a script', '/_next/static/chunks/app.js', undefined, 'bulwark-shell-a'],
+      ['a style sheet', '/_next/static/css/app.css', undefined, 'bulwark-shell-a'],
+      ['the store\'s worker', '/store-worker.js', undefined, 'bulwark-shell-a'],
+      ['a page without a network', '/mail', 'navigate', 'bulwark-shell-a'],
+      ['the config without a network', '/api/config', undefined, 'bulwark-shell-a'],
+      ['code a page asked to keep', '/_next/static/chunks/seal.js', undefined, 'bulwark-kept-code-a'],
+    ])('never asks a cache for %s by the address of the request', async (_what, path, mode, cache) => {
+      const caches = new FakeCaches();
+      await shellOn(caches, !cache.includes('kept-code'));
+      await (await caches.open(cache)).put(`${ORIGIN}${path}`, sameOrigin('kept', 'text/plain'));
+      // The page's own cache is looked into first, another build's after it.
+      await (await caches.open('bulwark-shell-b')).put(`${ORIGIN}${path}`, sameOrigin('of another build', 'text/plain'));
+      const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
+      await settle();
+      const answer = await worker.request({ url: `${ORIGIN}${path}`, ...(mode ? { mode } : {}) });
+      expect(await answer!.text()).toBe('kept');
+      expect(caches.asked.some((url) => url.startsWith(`${ORIGIN}${path}#`))).toBe(true);
+      expect(caches.asked).not.toContain(`${ORIGIN}${path}`);
+    });
+
+    it('nor another build\'s cache, for a page only that one has', async () => {
+      const caches = new FakeCaches();
+      await shellOn(caches, true);
+      await (await caches.open('bulwark-shell-b')).put(`${ORIGIN}/mail`, sameOrigin('of another build'));
+      const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
+      await settle();
+      const answer = await worker.request({ url: `${ORIGIN}/mail`, mode: 'navigate' });
+      expect(await answer!.text()).toBe('of another build');
+      expect(caches.asked).not.toContain(`${ORIGIN}/mail`);
+    });
+
     it('waits for the old build\'s tabs before taking over', async () => {
       const caches = new FakeCaches();
       await shellOn(caches, true);
@@ -419,6 +453,27 @@ describe('the caches of each build', () => {
       clients.length = 0;
       await next.dispatch('activate');
       expect(await caches.has('bulwark-shell-a')).toBe(false);
+    });
+
+    it.each(['/de/mail', '/mail/folder/v1.2', '/tasks', '/en/login', '/admin/users'])("keeps every build's files while a page of the app still loads and hasn't said which one it runs: %s", async (path) => {
+      const caches = new FakeCaches();
+      await caches.open('bulwark-shell-a');
+      const clients = [{ id: 'loading', url: `https://mail.example.com${path}` }, ...['/api/files/1', '/manual.pdf'].map((other) => ({ id: other, url: `https://mail.example.com${other}` }))];
+      const next = loadWorker({ buildId: 'b', caches, clients });
+      await next.dispatch('activate');
+      expect(await caches.has('bulwark-shell-a')).toBe(true);
+      // It runs the new build: nobody needs the old one's files. A window that is no page of the app never says.
+      await next.dispatch('message', { data: { type: 'client-build', buildId: 'b' }, source: { id: 'loading' } });
+      expect(await caches.has('bulwark-shell-a')).toBe(false);
+    });
+
+    it('hears two tabs that say their build at the same moment', async () => {
+      const caches = new FakeCaches();
+      for (const name of ['bulwark-shell-a', 'bulwark-shell-b', 'bulwark-shell-old']) await caches.open(name);
+      const clients = ['tab-1', 'tab-2'].map((id) => ({ id, url: 'https://mail.example.com/mail' }));
+      const worker = loadWorker({ buildId: 'c', caches, clients });
+      await Promise.all([['tab-1', 'a'], ['tab-2', 'b']].map(([id, buildId]) => worker.dispatch('message', { data: { type: 'client-build', buildId }, source: { id } })));
+      expect((await caches.keys()).filter((name) => name.startsWith('bulwark-shell-')).sort()).toEqual(['bulwark-shell-a', 'bulwark-shell-b']);
     });
 
     it('takes over when the tab asks for it', async () => {

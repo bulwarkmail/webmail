@@ -2,6 +2,7 @@ import type { Email, Mailbox, ScheduledEmail } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { keepOrigins } from "@/lib/mail-origin";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
@@ -93,9 +94,11 @@ export async function prepareFetchedRows(emails: Email[], get: () => EmailStore)
   // to rows that look the same; their next fetch asks the plugins again.
   const stillThisList = captureEmailListRequest(get);
   const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
+  keepOrigins(emails, value);
   const rows = annotateScheduledEmails(get, value, get().scheduledSubmissionByEmailId);
   if (late) {
     void late.then((final) => {
+      keepOrigins(emails, final);
       if (stillThisList()) replaceLateRows(get, rows, annotateScheduledEmails(get, final, get().scheduledSubmissionByEmailId));
     });
   }
@@ -134,7 +137,8 @@ function replaceLateRows(get: StoreGet, shown: Email[], final: Email[]): void {
  */
 export async function prepareScheduledRows(emails: ScheduledEmail[]): Promise<ScheduledEmail[]> {
   const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
-  if (late) void late.then((final) => replaceLateScheduledRows(value as ScheduledEmail[], final as ScheduledEmail[]));
+  keepOrigins(emails, value);
+  if (late) void late.then((final) => { keepOrigins(emails, final); replaceLateScheduledRows(value as ScheduledEmail[], final as ScheduledEmail[]); });
   return value as ScheduledEmail[];
 }
 

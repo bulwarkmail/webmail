@@ -37,6 +37,7 @@ function deltaTarget(get: StoreGet, s: EmailStore, client: IJMAPClient): { sync:
   if (
     s.isUnifiedView ||
     s.isScheduledView ||
+    s.oldRows ||
     s.selectedKeyword ||
     s.searchQuery ||
     !isFilterEmpty(s.searchFilters) ||

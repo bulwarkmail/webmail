@@ -33,8 +33,8 @@ export function useComposerClose(
     cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent, keptDraftToastRef,
   } = options;
   const {
-    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
-    saveTimeoutRef, saveFailedRef, saveDraftRef,
+    draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
+    saveTimeoutRef, saveFailedRef, pluginSaveFailedRef, saveDraftRef,
   } = version;
   const {
     closedRef, explicitCloseRef, ownWindowRef, isDirtyRef, snapshotStateRef, sentRef,
@@ -106,7 +106,7 @@ export function useComposerClose(
   const announceKeptDraft = () => {
     const draftId = draftIdRef.current;
     if (!draftId) return;
-    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
+    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current, ...(draftBlobIdRef.current ? { blobId: draftBlobIdRef.current } : {}) };
     const ownWindowKept = ownWindowRef.current?.onDraftKept;
     if (ownWindowKept) {
       ownWindowKept(draftId, where);
@@ -160,7 +160,7 @@ export function useComposerClose(
           cleanClose();
           return;
         }
-        showSaveFailure();
+        showSaveFailure(pluginSaveFailedRef.current);
         return;
       }
       announceKeptDraft();
@@ -201,8 +201,8 @@ export function useComposerClose(
   const saveFailureQuestion = () => tUx(draftIdRef.current ? 'save_failed_close_kept' : 'save_failed_close');
 
   // A desktop window, the older shell's OS dialog, or the in-page prompt.
-  const showSaveFailure = () => {
-    toast.error(t('save_failed'));
+  const showSaveFailure = (alreadyReported = false) => {
+    if (!alreadyReported) toast.error(t('save_failed'));
     const question = saveFailureQuestion();
     const inPage = () => setShowCloseDialog(true);
     const asked = askInWindow({
@@ -258,7 +258,7 @@ export function useComposerClose(
     const draftId = draftIdRef.current;
     // The login the draft was saved with, not the one the current From belongs
     // to: the same id names another message on another server.
-    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
+    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current, ...(draftBlobIdRef.current ? { blobId: draftBlobIdRef.current } : {}) };
     const snapshot = snapshotStateRef.current();
     const discard = onDiscardDraft;
     const restore = onRestoreDiscarded;

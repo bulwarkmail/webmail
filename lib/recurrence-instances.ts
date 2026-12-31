@@ -22,7 +22,9 @@
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseDurationParts } from '@/lib/calendar-duration';
+import { readParticipantRoles } from '@/lib/calendar-participant-roles';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
+import { calendarAddressKey } from '@/lib/calendar-address';
 import { mergePatchObjects, patchedAt, pointerPath } from '@/lib/jmap/patch-object';
 import { valueAtPointer } from '@/lib/jmap/patch-pointer';
 import { stableJson } from '@/lib/stable-json';
@@ -263,7 +265,7 @@ function mergeOverrideParticipants(
   override: CalendarEvent['participants'],
 ): CalendarEvent['participants'] {
   if (!override) return override;
-  const address = (p: CalendarParticipant) => (p.calendarAddress ?? '').toLowerCase();
+  const address = (p: CalendarParticipant) => calendarAddressKey(p.calendarAddress);
   const from = series ?? {};
   const merged: Record<string, CalendarParticipant> = {};
   for (const [id, participant] of Object.entries(override)) {
@@ -296,10 +298,12 @@ export function applyOverridePatch<T extends Partial<CalendarEvent>>(event: T, p
         value as CalendarEvent['participants'],
       );
     } else {
-      result = patchedAt(result, pointerPath(key), value);
+      // Stalwart 1.4 says "required again" as a removed `role`.
+      const again = value === null && /^participants\/[^/]+\/role$/.test(key) && !!valueAtPointer(result, key.slice(0, -'/role'.length));
+      result = patchedAt(result, pointerPath(key), again ? 'required' : value);
     }
   }
-  return result as T;
+  return (keys.some((key) => key.startsWith('participants')) ? readParticipantRoles(result) : result) as T;
 }
 
 /**
@@ -533,6 +537,26 @@ export function buildFallbackExcludePatch(
   const key = resolveOverrideKey(instance);
   if (!key) return null;
   return overrideEntryPatch(instance, key, { excluded: true });
+}
+
+/**
+ * `patch` alone as the occurrence's override, without start or duration (for
+ * mayRSVP-only calendars). An override the occurrence has already (a moved or
+ * retitled meeting) is patched field by field, so it keeps what it holds.
+ */
+export function buildMinimalOverridePatch(
+  instance: OccurrenceOverrideContext,
+  patch: Partial<CalendarEvent>,
+): Partial<CalendarEvent> | null {
+  const key = resolveOverrideKey(instance);
+  if (!key) return null;
+  const fields = overrideEntryFields(patch);
+  if (instance.recurrenceOverrides && key in instance.recurrenceOverrides) {
+    return Object.fromEntries(
+      Object.entries(fields).map(([field, value]) => [`recurrenceOverrides/${key}/${field}`, value]),
+    ) as Partial<CalendarEvent>;
+  }
+  return overrideEntryPatch(instance, key, fields);
 }
 
 /**

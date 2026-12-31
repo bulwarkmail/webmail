@@ -504,6 +504,23 @@ describe('auth-store in the static Lite build', () => {
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-1');
   });
 
+  it('keeps the account and its tokens while a proxy answers 404 for the mail server', async () => {
+    const id = registerAccount('oauth');
+    saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT-1', clientId: 'webmail' }, true);
+    const notFound = () => new Response('404 page not found', { status: 404 });
+    // First the renewal, then the session behind it.
+    stalwartFetch({ refreshAnswer: notFound });
+    await useAuthStore.getState().checkAuth();
+    expect(useAccountStore.getState().getAccountById(id)).toMatchObject({ hasError: true, errorMessage: 'Server unreachable' });
+    stalwartFetch();
+    connectSpy.mockRejectedValueOnce(new Error('Failed to get session: 404'));
+    await useAuthStore.getState().checkAuth();
+    expect(useAccountStore.getState().getAccountById(id)).toMatchObject({ hasError: true, errorMessage: 'Server unreachable' });
+    expect(localStorage.getItem('bulwark-lite:refresh:0')).not.toBeNull();
+    await useAuthStore.getState().checkAuth();
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
   it('logout wipes the slot from web storage without touching our origin', async () => {
     const { calls } = stalwartFetch();
     await useAuthStore.getState().login(SERVER, 'alice', 'pw', undefined, true);
@@ -606,7 +623,7 @@ describe('auth-store in the static Lite build', () => {
   it('keeps an account that signs in again under a new name only when its mailbox is the same, and drops the tokens otherwise', async () => {
     const { revoked } = stalwartFetch({ revocation: true });
     const id = registerAccount('oauth');
-    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, mailboxOwner: 'm1' });
+    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, mailboxOwner: 'm1', sessionName: 'alice@example.com' });
     const before = useAccountStore.getState().getAccountById(id);
     vi.spyOn(JMAPClient.prototype, 'getSessionUsername').mockReturnValue('alice.new@example.com');
     const mailbox = (owner: string) => vi.spyOn(JMAPClient.prototype, 'getSessionSnapshot').mockReturnValue({
@@ -623,6 +640,7 @@ describe('auth-store in the static Lite build', () => {
     expect([0, 1].map((slot) => readLiteRefreshToken(slot))).toEqual([null, null]);
 
     mailbox('m1');
+    vi.spyOn(JMAPClient.prototype, 'getIdentities').mockResolvedValue([{ id: 'i', name: 'Alice', email: 'alice.new@example.com' }, { id: 'j', name: 'Alice', email: 'alice@example.com' }] as never);
     expect(await signIn()).toBe(true);
     const account = useAccountStore.getState().getAccountById(id)!;
     expect(account).toMatchObject({ username: 'alice.new@example.com', authMode: 'oauth' });

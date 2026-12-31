@@ -16,6 +16,7 @@ import { IncompleteDeleteError } from '@/lib/jmap/delete-error';
 import { restoreTarget } from '@/lib/trash-origin';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { answerPlaces } from '@/lib/__tests__/helpers/places';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
@@ -72,6 +73,8 @@ describe('delete by message folder', () => {
     Object.assign(client, { accountId: 'c', apiUrl: `${SERVER}/jmap` });
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as { methodCalls: [string, Args, string][] };
+      const places = answerPlaces(body.methodCalls as never);
+      if (places) return new Response(JSON.stringify(places));
       const methodResponses = body.methodCalls.map(([method, args, tag]) => {
         if (method === 'Mailbox/get') return [method, { accountId: args.accountId, list: args.accountId === 'd' ? GROUP_RAW : useEmailStore.getState().mailboxes }, tag];
         if (method === 'Email/set') {
@@ -729,6 +732,7 @@ describe('delete from viewer', () => {
     it('destroys the open message when deleting permanently', async () => {
       // A listed message is destroyed by where it is or by this setting, not by a caller's flag.
       useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ inbox: 'inbox' }) });
       await expect(useEmailStore.getState().deleteEmail(client, 'e1', true)).resolves.toBe(true);
 
       expect(client.deleteEmail).toHaveBeenCalledWith('e1', undefined);
@@ -788,7 +792,10 @@ describe('permanent delete', () => {
       const login = ['a', 'b'].find(id => url === `https://${id}.example.invalid/jmap`);
       if (!login) throw new Error(`Blocked unexpected URL: ${url}`);
       expect(new Headers(init.headers).get('Authorization')).toBe(`Bearer synthetic-${login}`);
-      const [[method, args]] = JSON.parse(String(init.body)).methodCalls;
+      const { methodCalls } = JSON.parse(String(init.body));
+      const places = answerPlaces(methodCalls);
+      if (places) return new Response(JSON.stringify(places));
+      const [[method, args]] = methodCalls;
       if (method === 'Mailbox/get') return new Response(JSON.stringify({ methodResponses: [[method, { list: [] }, '0']] }));
       expect(method).toBe('Email/set');
       const r = { login, ...args }; const index = requests.length; requests.push(r);
@@ -1109,6 +1116,8 @@ describe('bulk delete routing', () => {
         const login = (['a', 'b'] as const).find(id => url === `${server(id)}/jmap`);
         if (!login) throw new Error(`Unexpected synthetic request: ${url}`);
         const body = JSON.parse(String(init.body)) as { methodCalls: [string, Args, string][] };
+        const places = answerPlaces(body.methodCalls as never);
+        if (places) return new Response(JSON.stringify(places));
         const methodResponses = body.methodCalls.map(([method, args, tag]) => {
           requests.push({ login, authorization: new Headers(init.headers).get('Authorization'), method, args });
           if (method === 'Mailbox/get') return [method, { accountId: args.accountId, list: folders[login][args.accountId] ?? [] }, tag];
@@ -1909,7 +1918,7 @@ describe('spam from viewer', () => {
       await useEmailStore.getState().markAsSpam(client, 'e1');
 
       expect(client.markAsSpam).toHaveBeenCalledWith('e1', undefined, false);
-      expect(useEmailStore.getState().spamUndoCache.get('e1')).toMatchObject({
+      expect(useEmailStore.getState().spamUndoCache.get('account-a:e1')).toMatchObject({
         emailId: 'e1',
         originalMailboxId: 'inbox',
       });
@@ -2007,6 +2016,16 @@ describe('batch spam', () => {
       const keys = useEmailStore.getState().emails.map(e => emailKeyFor(e));
       expect(keys).toEqual([emailKeyFor(emailB), emailKeyFor(emailB2)]);
     });
+
+    it('acts only on named keys when another account shares an email id in the selection', async () => {
+      await useEmailStore.getState().batchUndoSpam(clientA, ['same-id'], new Set([emailKeyFor(emailB)]));
+
+      expect(clientA.undoSpam).not.toHaveBeenCalled();
+      expect(clientB.undoSpam).toHaveBeenCalledTimes(1);
+      expect(clientB.undoSpam).toHaveBeenCalledWith('same-id', 'b-inbox', 'account-b');
+      expect(useEmailStore.getState().emails.map(emailKeyFor)).toEqual([emailKeyFor(emailA), emailKeyFor(emailB2)]);
+      expect(useEmailStore.getState().selectedEmailKeys).toEqual(new Set([emailKeyFor(emailA)]));
+    });
   });
 
   describe('markAsSpam without a known source folder', () => {
@@ -2033,7 +2052,7 @@ describe('batch spam', () => {
       await useEmailStore.getState().markAsSpam(client, 'e1');
 
       expect(client.markAsSpam).toHaveBeenCalledWith('e1', undefined, false);
-      expect(useEmailStore.getState().spamUndoCache.has('e1')).toBe(false);
+      expect(useEmailStore.getState().spamUndoCache.size).toBe(0);
     });
   });
 });

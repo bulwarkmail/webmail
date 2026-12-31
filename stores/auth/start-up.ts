@@ -6,15 +6,15 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { clearAllStores, evictAccount } from '@/lib/account-state-manager';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
-import { clearPendingCookies } from '@/lib/app-lock/sign-out';
+import { finishSignOut, unfinishedSlots } from '@/lib/auth/unfinished-sign-out';
 import { isAppLockOn } from '@/lib/app-lock/state';
 import { IS_LITE } from '@/lib/lite';
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { wipeWorkWaiting } from '@/lib/devices/wipe-state';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
-import { keepsUntickedSignIn, slotCookieGone, clearReleasedSlots, readSlotCredential } from './slot-credentials';
+import { TransientAuthError, endsSession, isTransientAuthError, forcedSignOutOf } from './login-errors';
+import { closingSlots, keepsUntickedSignIn, slotCookieGone, clearReleasedSlots, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, holdClient, clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
 import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
@@ -161,7 +161,7 @@ async function restoreLogin(set: AuthSet, get: AuthGet, account: AccountEntry, t
       // 500/502 answers; one that reaches the cap evicts the
       // account like a rejection (#972).
       const givesUp = account.authMode === 'oauth' && status >= 500 && recordPermanentRefreshFailure(status, account.id);
-      if (status === 429 || (status >= 500 && !givesUp)) throw new TransientAuthError(slotRestoreFailure(account), status);
+      if (!givesUp && !(await endsSession(read.answer))) throw new TransientAuthError(slotRestoreFailure(account), status);
       if (givesUp) notifySignInAgain();
       const reason = account.authMode === 'oauth' ? 'Token refresh failed' : 'Session cookie missing';
       throw Object.assign(new Error(`${reason}: ${status}`), { forced: await forcedSignOutOf(read.answer) });
@@ -181,10 +181,21 @@ async function restoreLogin(set: AuthSet, get: AuthGet, account: AccountEntry, t
     // treatment as the rate-limit case above; only a definitive
     // rejection below evicts.
     if (isTransientAuthError(err)) {
+      // Signed out while the request hung, which breaks it off: the kept
+      // copy must not bring the login back.
+      const signedOut = () => {
+        const current = accountStore.getAccountById(account.id);
+        return !current || !!current.awaitingSignIn || closingSlots.has(current.cookieSlot);
+      };
+      if (signedOut()) return;
       // Offline mode (#523): with this account's mail kept on the
       // device, start from it. The client answers from the device
       // only; a reload once the server is back signs in as usual.
       const offlineClient = await startOfflineClient(account.id, account.serverUrl, account.username);
+      if (signedOut()) {
+        offlineClient?.disconnect();
+        return;
+      }
       if (offlineClient) {
         holdClient(account.id, offlineClient);
         accountStore.updateAccount(account.id, { isConnected: true, hasError: false });
@@ -427,10 +438,21 @@ async function runCheckAuth(set: AuthSet, get: AuthGet): Promise<void> {
     return;
   }
 
-  // (Not in Lite: nothing hands sessions over server-side.) Not while a
-  // forgotten PIN's cookies wait to be cleared: this would sign that
-  // login back in with no PIN. The DELETE goes first, and adoption waits for it.
-  if (accounts.length === 0 && !IS_LITE && await clearPendingCookies()) {
+  // A sign-out that isn't finished comes before any restore. An account still
+  // listed in one of its slots was signed out: a tab closed at that moment
+  // leaves it, and a sign-in since would have taken its slot out of the note.
+  const signedOut = IS_LITE ? [] : unfinishedSlots();
+  if (signedOut.length > 0) {
+    await finishSignOut();
+    for (const account of everyAccount) {
+      if (!account.awaitingSignIn && signedOut.includes(account.cookieSlot)) useAccountStore.getState().requireSignIn(account.id);
+    }
+    accounts = useAccountStore.getState().accounts.filter((account) => !accountRefusedByDesktopPolicy(account));
+  }
+
+  // (Not in Lite: nothing hands sessions over server-side.) Not while the slot
+  // belongs to an unfinished sign-out: this would sign that login back in.
+  if (accounts.length === 0 && !IS_LITE && !unfinishedSlots().includes(0)) {
     await adoptHandedOverSession();
     accounts = useAccountStore.getState().accounts;
   }

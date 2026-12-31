@@ -13,7 +13,7 @@ import {
   type StartRequest,
   type StartScriptConfig,
 } from '@/lib/signed-out-start';
-import { COOKIES_TO_CLEAR_KEY } from '@/lib/app-lock/sign-out';
+import { COOKIES_TO_CLEAR_KEY } from '@/lib/auth/unfinished-sign-out';
 
 const LOCALES = ['de', 'en', 'zh-TW'];
 
@@ -104,7 +104,7 @@ function fakePage(path: string, storage: Record<string, string>, cookies: Record
     },
   } as unknown as Document;
   const w = {
-    localStorage: { getItem: (key: string) => storage[key] ?? null },
+    localStorage: { getItem: (key: string) => storage[key] ?? null, key: (index: number) => Object.keys(storage)[index] ?? null, length: Object.keys(storage).length },
     location: { pathname: path, protocol: 'https:', replace: (to: string) => replaced.push(to) },
     ...extra,
   } as unknown as Window;
@@ -124,6 +124,7 @@ describe('applySignedOutStart', () => {
   it('counts a pending cookie clear, a stored sign-in and the desktop app as something to restore', () => {
     for (const page of [
       fakePage('/', { [COOKIES_TO_CLEAR_KEY]: '1' }),
+      fakePage('/', { 'other': 'x', [`${COOKIES_TO_CLEAR_KEY}:3`]: '1' }),
       fakePage('/', { 'auth-storage': JSON.stringify({ state: { isAuthenticated: true } }) }),
       fakePage('/', {}, {}, { bulwarkDesktop: {} }),
     ]) {

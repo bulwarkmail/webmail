@@ -69,6 +69,16 @@ it('does not take over a load from before an account switch', async () => {
   expect(ids()).toEqual(['a']);
 });
 
+it('cancels a queued follow-up load if the account switches before the running load settles', async () => {
+  const { client, getAllContacts, answers } = login();
+  const first = store.getState().fetchContacts(client);
+  const queued = store.getState().fetchContacts(client, { changed: true });
+  bumpStoreEpoch();
+  answers[0]([card('old')]);
+  await Promise.all([first, queued]);
+  expect(getAllContacts).toHaveBeenCalledTimes(1);
+});
+
 it('loads the contacts of an account that is back on screen again', async () => {
   const { client, getAllContacts, answers } = login();
   const first = store.getState().fetchContacts(client);

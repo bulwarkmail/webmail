@@ -13,6 +13,7 @@ import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { readJsonBody } from '@/lib/api/json-body';
 import { unsafeNodeVersion } from '@/lib/node-version';
+import { mixedBuild } from '@/lib/installed-build';
 
 /**
  * GET /api/admin/version
@@ -37,6 +38,7 @@ export async function GET(request: NextRequest) {
         nextScheduledAt: state.nextScheduledAt,
         status: freshStatus(state),
         unsafeNode: unsafeNodeVersion(),
+        mixedBuild: mixedBuild(),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );

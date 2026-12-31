@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isSendableDomain,
   toAsciiDomain,
   toAsciiEmail,
   toUnicodeDomain,
@@ -57,6 +58,37 @@ describe('toAsciiEmail', () => {
   it('splits at the last @ and keeps unconvertible input unchanged', () => {
     expect(toAsciiEmail('"a@b"@bücher.de')).toBe('"a@b"@xn--bcher-kva.de');
     expect(toAsciiEmail('alice@bü cher.de')).toBe('alice@bü cher.de');
+  });
+});
+
+describe('an address goes only to the domain that is to be read in it', () => {
+  it('takes case, composed accents and the dots of Chinese and Japanese keyboards as no difference', () => {
+    for (const domain of ['Bücher.DE', 'bu\u0308cher.de', 'bücher。de', 'bücher．de', 'bücher｡de']) expect(toAsciiEmail(`a@${domain}`), domain).toBe('a@xn--bcher-kva.de');
+    expect(toAsciiEmail('a@example。com')).toBe('a@example.com');
+    expect(toAsciiEmail('a@STRAẞE.DE')).toBe('a@xn--strae-oqa.de');
+    expect(toAsciiEmail('a@mail.xn--bcher-kva.straße.de')).toBe('a@mail.xn--bcher-kva.xn--strae-oqa.de');
+  });
+
+  it.each([
+    ['a soft hyphen', 'exa\u00admple.com'], ['a zero-width space', 'exa\u200bmple.com'], ['a byte order mark', 'foo\ufeffbar.de'],
+    ['a superscript', 'example².com'], ['full-width letters', 'ｂücher.de'], ['a ligature', 'ﬁsh.com'],
+    ['full-width digits', '１２７.１'], ['an IP address', '127。0。0。1'], ['a short IP address', '127。1'], ['a full-width hex number', '０x7f000001'],
+    ['a space after the @', ' bücher.de'], ['a fraction slash', 'example.com⁄example.org'], ['a pictogram', '☃.example'], ['a line break after the @', '\nbücher.de'],
+  ])('leaves %s unconverted, and unsendable', (_what, domain) => {
+    expect(toAsciiEmail(`a@${domain}`)).toBe(`a@${domain}`);
+    expect(isSendableDomain(`a@${domain}`)).toBe(false);
+  });
+
+  it.each([['col·legi.cat', 'xn--collegi-xma.cat'], ['ビュー・ティ.jp', 'xn--dck9csb4d8ef.jp']])('takes the signs that words need, as in %s', (domain, ascii) => {
+    const sent = toAsciiEmail(`a@${domain}`);
+    expect(isSendableDomain(sent)).toBe(true);
+    expect(sent).toBe(`a@${ascii}`);
+  });
+
+  it('refuses an xn-- label that stands for nothing', () => {
+    expect(isSendableDomain('a@xn--invalid-999999.de')).toBe(false);
+    expect(isSendableDomain('a@xn--bcher-kva.de')).toBe(true);
+    expect(isSendableDomain('a@example.com')).toBe(true);
   });
 });
 

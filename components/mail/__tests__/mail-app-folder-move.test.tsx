@@ -40,6 +40,7 @@ describe('useFolderActions handleMoveFolder (#2480)', () => {
     getAllMailboxesWithState = vi.fn(async () => ({ mailboxes: current, states: {} }));
     client = makeClientDouble({
       getAccountId: () => 'jmap-a',
+      getMailboxes: async () => current,
       updateMailbox,
       getAllMailboxesWithState,
     });
@@ -83,6 +84,18 @@ describe('useFolderActions handleMoveFolder (#2480)', () => {
     await act(async () => { moveToast!.action!.onClick(); });
     await waitFor(() => expect(updateMailbox).toHaveBeenLastCalledWith('archive-custom', { parentId: null }, undefined));
     await waitFor(() => expect(useEmailStore.getState().mailboxes.find((m) => m.id === 'archive-custom')?.parentId).toBeUndefined());
+  });
+
+  it.each(['parent', 'source'])('refuses Undo when the %s was moved to Trash elsewhere', async changed => {
+    const { result } = renderActions();
+    await act(async () => { await result.current.handleMoveFolder('personal-dup', 'inbox'); });
+    const moved = changed === 'parent' ? 'personal' : 'personal-dup';
+    const latest = useEmailStore.getState().mailboxes.map(m => m.id === moved ? { ...m, parentId: 'trash' } : m);
+    client.getMailboxes.mockResolvedValueOnce(latest);
+    const move = useToastStore.getState().toasts.find(t => t.action);
+    await act(async () => { move!.action!.onClick(); });
+    expect(updateMailbox).toHaveBeenCalledOnce();
+    expect(useToastStore.getState().toasts.at(-1)?.type).toBe('error');
   });
 
   it('refuses a duplicate sibling name at the destination with a reason', async () => {
@@ -163,6 +176,9 @@ describe('useFolderActions handleMoveFolder (#2480)', () => {
       sharedFolders = sharedFolders.map((mb) => (mb.id === storeId ? { ...mb, parentId: storeParent } : mb));
     });
     getAllMailboxesWithState.mockImplementation(async () => ({ mailboxes: sharedFolders, states: {} }));
+    client.getMailboxes.mockImplementation(async () => [
+      box('notes', 'Notes'), box('other', 'Other'), box('item', 'Item', { parentId: 'other' }),
+    ]);
     useEmailStore.setState({ mailboxes: sharedFolders } as never);
 
     const { result } = renderActions();
@@ -177,6 +193,7 @@ describe('useFolderActions handleMoveFolder (#2480)', () => {
     expect(moveToast).toBeTruthy();
 
     await act(async () => { moveToast!.action!.onClick(); });
+    expect(client.getMailboxes).toHaveBeenCalledWith('team');
     await waitFor(() => expect(updateMailbox).toHaveBeenLastCalledWith('item', { parentId: 'notes' }, 'team'));
     await waitFor(() => expect(useEmailStore.getState().mailboxes.find((m) => m.id === 'team:item')?.parentId).toBe('team:notes'));
   });
@@ -193,6 +210,7 @@ describe('useFolderActions handleMoveFolder (#2480)', () => {
       folders = folders.map((mb) => (mb.id === id ? { ...mb, parentId: patch.parentId ?? undefined } : mb));
     });
     getAllMailboxesWithState.mockImplementation(async () => ({ mailboxes: folders, states: {} }));
+    client.getMailboxes.mockImplementation(async () => folders);
     useEmailStore.setState({ mailboxes: folders } as never);
 
     const { result } = renderActions();
@@ -205,7 +223,7 @@ describe('useFolderActions handleMoveFolder (#2480)', () => {
     expect(moveToast).toBeTruthy();
 
     await act(async () => { moveToast!.action!.onClick(); });
-    await waitFor(() => expect(updateMailbox).toHaveBeenLastCalledWith('item', { parentId: 'gone-parent' }, undefined));
+    expect(updateMailbox).toHaveBeenCalledOnce();
     await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.type === 'error')).toBe(true));
     expect(useEmailStore.getState().mailboxes.find((m) => m.id === 'item')?.parentId).toBe('other');
   });

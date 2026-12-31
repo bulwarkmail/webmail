@@ -7,7 +7,7 @@ import { type ComposerMode } from "@/components/mail/use-composer-session";
 import { type useTranslations } from "next-intl";
 
 export interface ContinueDraftBannerProps {
-  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
+  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; blobId?: string } | undefined) => Promise<void>;
   pendingDraft: ComposerDraftData | null;
   revealComposer: (mode?: ComposerMode | undefined) => void;
   setPendingDraft: React.Dispatch<React.SetStateAction<ComposerDraftData | null>>;
@@ -67,7 +67,7 @@ export function renderContinueDraftBanner({
               const olderStays = !!draft.unsaved && !!draft.draftId;
               setPendingDraft(null);
               discardWithUndo(() => {
-                if (draft.draftId && !olderStays) void handleDiscardDraft(draft.draftId, { accountId: draft.draftAccountId, localAccountId: draft.draftLocalAccountId });
+                if (draft.draftId && !olderStays) void handleDiscardDraft(draft.draftId, { accountId: draft.draftAccountId, localAccountId: draft.draftLocalAccountId, blobId: draft.draftBlobId });
               }, { discarded: tComposeUx(olderStays ? 'changes_discarded' : 'draft_discarded'), undo: tComposeUx('undo') }, () => offerDraft(draft));
             }}
             data-button="ghost"

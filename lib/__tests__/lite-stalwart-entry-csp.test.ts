@@ -150,6 +150,17 @@ describe('the shells of the Stalwart bundle', () => {
     expect(pushed[3]).toEqual([1, '3:"/webmail/manifest.json?v=b%201']);
   });
 
+  it('point a URL at the mount that Next cut in two, wherever the cut is', () => {
+    const payload = '1:{"src":"/_next/static/chunks/f.js","i":"/branding/i.svg","t":"<b>"}\n';
+    const push = (text: string) => `<script>self.__next_f.push([1,${JSON.stringify(text).replace(/</g, '\\u003c')}])</script>`;
+    for (let cut = 1; cut < payload.length; cut++) {
+      const { html, files } = moveShellScriptsToFiles(`<head></head><script>(self.__next_f=self.__next_f||[]).push([0])</script>${push(payload.slice(0, cut))}${push(payload.slice(cut))}`, { buildId: 'b' }) as { html: string; files: Record<string, string> };
+      const pushed = runScripts(rewriteShellForMount(html, '/webmail', 'b', ''), files, '/webmail').pushed as unknown[][];
+      expect(pushed.map(([, text]) => text).join(''), `cut at ${cut}`)
+        .toBe('1:{"src":"/webmail/_next/static/chunks/f.js","i":"/webmail/branding/i.svg","t":"<b>"}\n');
+    }
+  });
+
   it('refuse a script with a root-absolute URL they cannot point at the mount', () => {
     expect(() => moveShellScriptsToFiles('<head></head><script>fetch("/_next/static/x.js")</script>', { buildId: 'b' })).toThrow(/cannot point at the mount/);
     expect(() => moveShellScriptsToFiles('<script>self.__next_f.push([1,"a\\x41\\"/_next/x"])</script>', { buildId: 'b' })).toThrow(/cannot point at the mount/);

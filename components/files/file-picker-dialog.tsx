@@ -10,6 +10,7 @@ import { debug } from "@/lib/debug";
 import { findTrashFolder, trashSubtreeIds } from "@/lib/files-trash";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
+import { foldCase } from "@/lib/lower-case-same-length";
 import { getFileIconByName } from "@/components/files/file-icons";
 import { getFilesSettings } from "@/components/files/files-settings";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -97,13 +98,13 @@ export function FilePickerDialog({ client, onClose, onPick }: FilePickerDialogPr
   );
 
   const here = trail.length > 0 ? trail[trail.length - 1].id : null;
-  const needle = query.trim().toLowerCase();
+  const needle = foldCase(query.trim());
 
   const entries = useMemo(() => {
     if (!nodes) return [];
     if (needle) {
       return nodes
-        .filter((n) => !isFolder(n) && n.name.toLowerCase().includes(needle))
+        .filter((n) => !isFolder(n) && foldCase(n.name).includes(needle))
         .filter((n) => showHidden || !n.name.startsWith("."))
         .sort(byFolderThenName)
         .slice(0, MAX_SEARCH_RESULTS);

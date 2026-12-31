@@ -1,4 +1,5 @@
 import type { ContactCard } from "@/lib/jmap/types";
+import { foldCase } from "@/lib/lower-case-same-length";
 
 /**
  * Every organization name the loaded cards use: the organization of a person,
@@ -28,12 +29,12 @@ export function collectOrganizationNames(contacts: readonly ContactCard[], local
  * out, longer ones that start with it stay.
  */
 export function matchOrganizationNames(names: readonly string[], typed: string, limit = 8): string[] {
-  const query = typed.trim().toLocaleLowerCase();
+  const query = foldCase(typed.trim());
   if (!query) return [];
   const starts: string[] = [];
   const contains: string[] = [];
   for (const name of names) {
-    const lower = name.toLocaleLowerCase();
+    const lower = foldCase(name);
     if (lower === query) continue;
     if (lower.startsWith(query)) starts.push(name);
     else if (lower.includes(query)) contains.push(name);

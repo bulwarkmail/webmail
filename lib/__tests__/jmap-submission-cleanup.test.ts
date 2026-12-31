@@ -200,6 +200,8 @@ function fakeStalwart(options: FakeOptions = {}) {
           return {
             id, threadId: stored?.threadId ?? 'thread-1', mailboxIds: stored?.mailboxIds ?? { 'mb-drafts': true }, keywords: stored?.keywords ?? {},
             to: [{ email: 'bob@example.net' }], subject: 'Subject',
+            // The user's own draft, as it was when it was opened.
+            ...(id.includes('draft') ? { blobId: `blob-of-${id}`, keywords: { $draft: true } } : {}),
             ...(stored ? { blobId: stored.blobId, size: stored.size, messageId: stored.messageId } : {}),
           };
         }), notFound: ((args.ids as string[] | undefined) ?? []).filter((id) => goneEmails.has(id)) }, callId]];
@@ -408,7 +410,7 @@ function fakeStalwart(options: FakeOptions = {}) {
           list.push({
             id: s.id, emailId: s.emailId, identityId: 'identity-1', ...(s.sendAt ? { sendAt: s.sendAt } : {}), undoStatus: computedStatus(s),
             ...(s.deliveryStatus ? { deliveryStatus: s.deliveryStatus } : {}),
-            ...(s.envelope ? { envelope: s.envelope } : {}),
+            envelope: s.envelope ?? { mailFrom: { email: 'user@example.com' }, rcptTo: [{ email: 'bob@example.net' }] },
           });
         }
         return [[name, { accountId, state: 's1', list, notFound }, callId]];
@@ -500,6 +502,8 @@ function send(client: JMAPClient, opts: { to?: string[]; draftId?: string; delay
     opts.draftId,
     undefined, undefined, undefined, undefined, undefined,
     opts.delayedUntil,
+    undefined,
+    opts.draftId ? { draftAccountId: 'account-1', draftBlobId: `blob-of-${opts.draftId}` } : undefined,
   );
 }
 
@@ -785,6 +789,8 @@ describe('overQuota on EmailSubmission/set create', () => {
       'x:AccountSettings/get',
       'EmailSubmission/set destroy',
       'EmailSubmission/set create + EmailSubmission/get',
+      // The old draft is read before it goes.
+      'Email/get',
       'Email/set + EmailSubmission/set destroy',
     ]);
     expect(server.calls('EmailSubmission/changes')[0]).toEqual({ accountId: 'account-1', sinceState: 'n' });
@@ -1049,6 +1055,56 @@ describe('overQuota on EmailSubmission/set create', () => {
       // The replacement and the restore of the original, each tried again after the prune.
       expect(server.calls('EmailSubmission/set').filter((args) => args.create)).toHaveLength(4);
       expect([...server.submissions.keys()].sort()).toEqual(['held-1', 'held-2']);
+    });
+
+    it.each(['error', 'missing time', 'missing envelope'])('leaves the original queued and never sends at once when reading it returns %s', async (failure) => {
+      const sendAt = utcDate(Date.now() + HOUR);
+      const server = fakeStalwart({
+        createAnswer: (_key, create) => {
+          const hold = (create.envelope as { mailFrom?: { parameters?: { HOLDFOR?: string } } } | undefined)?.mailFrom?.parameters?.HOLDFOR;
+          return hold ? { type: 'forbidden', description: 'Refused scheduled time' } : undefined;
+        },
+        intercept: ([name, args, callId]) => {
+          if (name !== 'EmailSubmission/get' || !(args.properties as string[]).includes('envelope')) return;
+          if (failure === 'error') return [['error', { type: 'serverFail' }, callId]];
+          const envelope = { mailFrom: { email: 'user@example.com' }, rcptTo: [{ email: 'bob@example.net' }] };
+          const record = { id: 'original', ...(failure === 'missing time' ? { envelope } : { sendAt }) };
+          return [[name, { list: [record] }, callId]];
+        },
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt, queued: true });
+
+      await expect(reschedule(createClient(), new Date(Date.now() + 2 * HOUR).toISOString())).rejects.toThrow();
+      expect(server.calls('EmailSubmission/set')).toEqual([]);
+      expect(server.submissions.has('original')).toBe(true);
+    });
+
+    it('restores to Drafts instead of sending at once when the original time passed before recovery', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const start = Date.now();
+      const server = fakeStalwart({
+        version: '1.0',
+        createAnswer: (_key, create) => {
+          const hold = (create.envelope as { mailFrom?: { parameters?: { HOLDFOR?: string } } } | undefined)?.mailFrom?.parameters?.HOLDFOR;
+          if (!hold) return undefined;
+          // Replacement takes long enough that the original send time passes.
+          vi.setSystemTime(start + 2 * HOUR);
+          return { type: 'forbidden', description: 'Refused new time' };
+        },
+      });
+      server.add({
+        accountId: 'account-1', id: 'original', emailId: 'email-x',
+        sendAt: utcDate(start + HOUR), queued: true,
+        envelope: { mailFrom: { email: 'user@example.com' }, rcptTo: [{ email: 'bob@example.net' }] },
+      });
+
+      const error = await reschedule(createClient(), new Date(start + 3 * HOUR).toISOString()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(RescheduleDroppedError);
+      expect((error as RescheduleDroppedError).inDrafts).toBe(true);
+      // Only the refused replacement was attempted; recovery must not send without a hold.
+      expect(server.calls('EmailSubmission/set').filter((args) => args.create)).toHaveLength(1);
+      expect([...server.submissions.keys()]).toEqual([]);
     });
 
     it('stops without a replacement when the original went out already on Stalwart 1.0', async () => {
@@ -1862,7 +1918,7 @@ describe('the Sent copy under encryption at rest', () => {
         return closed ? 'before' : undefined;
       },
     });
-    server.emails.set('draft-old-1', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
+    server.emails.set('draft-old-1', { accountId: 'account-1', blobId: 'blob-of-draft-old-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
 
     await send(createClient(), { draftId: 'draft-old-1' });
 
@@ -1878,7 +1934,7 @@ describe('the Sent copy under encryption at rest', () => {
       // The page closed once the submission returned: its filing never reaches the server.
       dropConnection: (calls) => (!pageOpen && calls.some(([name]) => name === 'Mailbox/get') && calls.some(([name]) => name === 'Email/get') ? 'before' : undefined),
     });
-    server.emails.set('draft-old-1', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
+    server.emails.set('draft-old-1', { accountId: 'account-1', blobId: 'blob-of-draft-old-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
 
     const result = await send(createClient(), { draftId: 'draft-old-1' });
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useAuthStore } from '../auth-store';
 import { mergeRetainedRows } from '@/stores/email/retained-rows';
@@ -26,6 +27,7 @@ const twin = (account: string, overrides: Partial<Email> = {}): Email => ({
 
 const makeClient = (mailboxes: Mailbox[]) => ({
   batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
+  getEmailPlaces: placesAsShown,
   batchMoveEmails: vi.fn().mockResolvedValue(undefined),
   batchMarkAsRead: vi.fn().mockResolvedValue(undefined),
   getMailboxes: vi.fn().mockResolvedValue(mailboxes),

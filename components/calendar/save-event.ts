@@ -5,6 +5,7 @@ import { isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-descri
 import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
+import { withTypeFromName } from "@/lib/media-type";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
@@ -21,6 +22,7 @@ import { formEnd, formStart, savedStatusFields, timedFormDuration } from "@/lib/
 import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 import { blankContactKeywords } from "@/lib/contacts/keywords";
 import { shiftWallClock } from "@/lib/calendar-event-time";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
   return {
@@ -65,7 +67,8 @@ function eventTiming(form: EventDraft) {
     const { series } = form.discard;
     const forSeries = !!selectedRecurrenceRule(form.repeat.recurrence, form.repeat.customRule)
       && !(series.repeats && series.scope === "this");
-    duration = timedFormDuration(startWall, endWall, timeZone, event?.duration, forSeries);
+    const original = forSeries && !series.repeats ? undefined : event?.duration;
+    duration = timedFormDuration(startWall, endWall, timeZone, original, forSeries);
     // The fields are the wall clock in the form's zone: the event's own, so
     // an edit keeps it, or the one the user picked.
     end = zoneFieldsToDisplay(endWall, timeZone);
@@ -92,7 +95,7 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
   } = form.when;
   const { calendarId, privacyEditable } = form.calendar;
   const { knownCategories } = form.categories;
-  const { initialForm } = form.discard;
+  const { initialForm, series } = form.discard;
 
   const trimmedTitle = title.trim();
   const trimmedDescription = description.trim();
@@ -102,7 +105,9 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
     start: startStr,
     duration,
     timeZone: allDay ? null : timeZone,
-    showWithoutTime: allDay,
+    // Stalwart 1.4 takes a `false` where there was none for a change, on a meeting
+    // made with 1.3, and mails every guest. A series is compared on its way out.
+    ...(allDay || !event || event.showWithoutTime || series.repeats ? { showWithoutTime: allDay } : {}),
     calendarIds: { [calendarId]: true },
     ...savedStatusFields(event, {
       freeBusyStatus,
@@ -125,13 +130,14 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
     data.keywords = hasKeywords ? keywords : null;
   }
 
-  // On an existing event the empty string is how a description gets cleared, but
-  // sending it on creation writes a `DESCRIPTION:` with nothing after it — which
-  // invitation e-mails then render as a "Description" heading over blank space.
+  // The empty string is how a description gets cleared. Where there was none it
+  // is a change to the meeting, which Stalwart mails to every guest, and a new
+  // event gets a `DESCRIPTION:` with nothing after it, which invitation e-mails
+  // render as a "Description" heading over blank space.
   // An HTML description the user did not touch stays as it was; one they
   // edited is saved as the plain text it now is.
   const keepsHtml = !!seed && isHtmlDescription(seed) && trimmedDescription === eventDescription.trim();
-  if ((trimmedDescription || event) && !keepsHtml) {
+  if ((trimmedDescription || event?.description) && !keepsHtml) {
     Object.assign(data, plainDescriptionFields(event, trimmedDescription));
   } else if (keepsHtml && !event) {
     // A copy keeps the formatted description it was made from.
@@ -240,7 +246,7 @@ async function applyAttachments(form: EventDraft, data: Partial<CalendarEvent>) 
       try {
         if (!attachTarget) throw new Error("Not connected");
         added = await Promise.all(pendingAttachments.map(async ({ file }) => attachmentLink(
-          await attachTarget.client.uploadBlob(file, { accountId: attachTarget.accountId, noHold: true }),
+          await attachTarget.client.uploadBlob(withTypeFromName(file), { accountId: attachTarget.accountId, noHold: true }),
           file.name,
         )));
       } catch {
@@ -328,8 +334,8 @@ export async function saveEvent(form: EventDraft) {
     // organisation get the same confirm as a message (Back keeps the
     // editor open, nothing saved).
     if (shouldSendScheduling) {
-      const known = new Set(initialAttendees.map((a) => a.email.trim().toLowerCase()));
-      const invited = effectiveAttendees.map((a) => a.email).filter((email) => email && !known.has(email.trim().toLowerCase()));
+      const known = new Set(initialAttendees.map((a) => calendarAddressKey(a.email)));
+      const invited = effectiveAttendees.map((a) => a.email).filter((email) => email && !known.has(calendarAddressKey(email)));
       if (!(await confirmInvitationRecipients(invited))) return;
     }
     if (!await applyAttachments(form, data)) return;

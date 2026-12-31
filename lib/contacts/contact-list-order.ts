@@ -1,4 +1,5 @@
 import type { AnniversaryDate, ContactAddress, ContactCard } from "@/lib/jmap/types";
+import { foldCase } from "@/lib/lower-case-same-length";
 import { getContactDisplayName, getContactSortName, hasContactPhoto } from "@/stores/contact-store";
 
 export type TriState = boolean | null;
@@ -32,7 +33,7 @@ function matchTri(actual: boolean, filter: TriState): boolean {
 
 function addressMatches(a: ContactAddress, lower: string): boolean {
   const parts = [a.full, a.fullAddress, a.locality, a.region, a.country, a.postcode, a.street, ...(a.components ?? []).map((c) => c.value)];
-  return parts.some((p) => p?.toLowerCase().includes(lower));
+  return parts.some((p) => p && foldCase(p).includes(lower));
 }
 
 function getAnniversaryMonth(date: AnniversaryDate): number | null {
@@ -53,11 +54,11 @@ function getAnniversaryMonth(date: AnniversaryDate): number | null {
 
 /** The contacts that match the search and the filters of the contact list. */
 export function filterContacts(contacts: ContactCard[], searchQuery: string, filters: ListFilters = EMPTY_FILTERS): ContactCard[] {
-  const lower = searchQuery.trim().toLowerCase();
-  const orgLower = filters.organization.trim().toLowerCase();
-  const jobLower = filters.jobTitle.trim().toLowerCase();
-  const locLower = filters.location.trim().toLowerCase();
-  const domainLower = filters.emailDomain.trim().toLowerCase().replace(/^@/, "");
+  const lower = foldCase(searchQuery.trim());
+  const orgLower = foldCase(filters.organization.trim());
+  const jobLower = foldCase(filters.jobTitle.trim());
+  const locLower = foldCase(filters.location.trim());
+  const domainLower = foldCase(filters.emailDomain.trim()).replace(/^@/, "");
 
   return contacts.filter((c) => {
     const emails = c.emails ? Object.values(c.emails) : [];
@@ -73,15 +74,15 @@ export function filterContacts(contacts: ContactCard[], searchQuery: string, fil
 
     if (orgLower) {
       const match = orgs.some((o) => {
-        if (o.name?.toLowerCase().includes(orgLower)) return true;
-        if (o.units?.some((u) => u.name?.toLowerCase().includes(orgLower))) return true;
+        if (foldCase(o.name ?? "").includes(orgLower)) return true;
+        if (o.units?.some((u) => foldCase(u.name ?? "").includes(orgLower))) return true;
         return false;
       });
       if (!match) return false;
     }
 
     if (jobLower) {
-      if (!titles.some((ti) => ti.name?.toLowerCase().includes(jobLower))) return false;
+      if (!titles.some((ti) => foldCase(ti.name ?? "").includes(jobLower))) return false;
     }
 
     if (locLower) {
@@ -90,8 +91,8 @@ export function filterContacts(contacts: ContactCard[], searchQuery: string, fil
 
     if (domainLower) {
       const match = emails.some((e) => {
-        const at = e.address?.toLowerCase().split("@");
-        return at && at.length > 1 && at[1].includes(domainLower);
+        const at = foldCase(e.address ?? "").split("@");
+        return at.length > 1 && at[1].includes(domainLower);
       });
       if (!match) return false;
     }
@@ -103,13 +104,13 @@ export function filterContacts(contacts: ContactCard[], searchQuery: string, fil
     }
 
     if (!lower) return true;
-    const name = getContactDisplayName(c).toLowerCase();
+    const name = foldCase(getContactDisplayName(c));
     if (name.includes(lower)) return true;
-    if (emails.some((e) => e.address?.toLowerCase().includes(lower))) return true;
-    if (phones.some((p) => p.number?.toLowerCase().includes(lower))) return true;
-    if (orgs.some((o) => o.name?.toLowerCase().includes(lower))) return true;
-    if (orgs.some((o) => o.units?.some((u) => u.name?.toLowerCase().includes(lower)))) return true;
-    if (titles.some((ti) => ti.name?.toLowerCase().includes(lower))) return true;
+    if (emails.some((e) => foldCase(e.address ?? "").includes(lower))) return true;
+    if (phones.some((p) => foldCase(p.number ?? "").includes(lower))) return true;
+    if (orgs.some((o) => foldCase(o.name ?? "").includes(lower))) return true;
+    if (orgs.some((o) => o.units?.some((u) => foldCase(u.name ?? "").includes(lower)))) return true;
+    if (titles.some((ti) => foldCase(ti.name ?? "").includes(lower))) return true;
     if (addresses.some((a) => addressMatches(a, lower))) return true;
     return false;
   });

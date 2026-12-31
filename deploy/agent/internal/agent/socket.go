@@ -115,6 +115,9 @@ func (a *Agent) runJob(ctx context.Context, j *job, started func(string)) (any, 
 		if r.Run.Reason != nil {
 			reason = *r.Run.Reason
 		}
+		if r.Run.Note != "" {
+			return r.Run, codes.Wrap(reason, fmt.Errorf("%s %s: %s", r.Run.Action, r.Run.Result, r.Run.Note))
+		}
 		return r.Run, codes.Wrap(reason, fmt.Errorf("%s %s", r.Run.Action, r.Run.Result))
 	}
 	return r.Run, nil
@@ -176,6 +179,14 @@ func (a *Agent) handle(ctx context.Context, req api.Request, started func(string
 		var protect []string
 		if st.Current != nil && st.Current.BackupBefore != "" {
 			protect = append(protect, st.Current.BackupBefore)
+		}
+		if st.Journal != nil {
+			if st.Journal.BackupID != "" {
+				protect = append(protect, st.Journal.BackupID)
+			}
+			if st.Journal.Restore != "" {
+				protect = append(protect, st.Journal.Restore)
+			}
 		}
 		removed := a.Engine.Backups.Prune(protect...)
 		a.writeStatus()

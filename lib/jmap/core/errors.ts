@@ -102,6 +102,9 @@ export class RateLimitError extends Error {
   }
 }
 
+/** A connect the mail server itself turned away as a whole (AccountUnavailableError), not a proxy in front of it. */
+export class LoginTurnedAwayError extends Error {}
+
 /**
  * The mail server refused this login as a whole, with a 403 for the session or
  * the API itself (Stalwart does that for an account deleted while signed in, a

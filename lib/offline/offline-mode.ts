@@ -28,6 +28,15 @@ import { IS_LITE } from '@/lib/lite';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
 import { debug } from '@/lib/debug';
+import { errorMessage } from '@/lib/error-message';
+import { NO_SESSION_YET } from '@/lib/store/worker/protocol';
+import { JMAPClient } from '@/lib/jmap/client';
+import { listAccountRecords } from '@/lib/store/client/keys';
+import { rescuedDraftsOf } from '@/lib/popout/rescued-drafts';
+import { generateUUID } from '@/lib/uuid';
+import { forgetBeside, hasUnsentBeside, moveBeside } from './beside-store';
+import { isPopoutWindow } from '@/lib/popout/window-role';
+import { webLocks } from '@/lib/web-locks';
 import { desktopJmapBase } from '@/lib/desktop/jmap-route';
 import { devicesForAccount, devicesForNoOne, signedInAccountIds } from '@/lib/device-policy';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
@@ -54,6 +63,7 @@ import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { SendNotStartedError, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/offline-hooks';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import type { TellingReason } from '@/lib/jmap/not-told';
+import type { RealRecord } from '@/lib/jmap/stand-in-ids';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {
@@ -70,7 +80,6 @@ import { clearHandoffs } from '@/lib/launch-handoff';
 import {
   clearEvicted,
   EVICTED_KEEP_MS,
-  onStoreOwnerChanged,
   forgetAccountState,
   forgetAllAccountState,
   forgetStoreOwners,
@@ -80,6 +89,7 @@ import {
   OFFLINE_ACCOUNTS_KEY,
   OFFLINE_HEALTH_KEY,
   OFFLINE_SCOPE_KEY,
+  readEnabled,
   readEnabledFrom,
   readEvicted,
   readStoredChoices,
@@ -88,12 +98,27 @@ import {
   setServerDown,
   useOfflineStore,
   visibleAccounts,
+  changeEnabled,
   writeChoice,
   writeEnabled,
   writeHealth,
   type AreaConflict,
   type OutboxRow,
   type UserChoice,
+  storeIsOf,
+  isSameServer,
+  ownerOfSession,
+  storeOwner,
+  type StoreOwner,
+  STORAGE_FULL,
+  STORE_NOT_CLEARED,
+  noteChangedOwner,
+  OFFLINE_SET_ASIDE_KEY,
+  SET_ASIDE_PREFIX,
+  readSetAside,
+  holdsWhatIsBeside,
+  writeSetAside,
+  type SetAside,
 } from './state';
 import { effectiveScope, offlineDefaultOn, olderThanCap, platformDefault, userChoiceFor, type EffectiveScope } from './scope';
 import { keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
@@ -125,6 +150,7 @@ export type OfflineNotice =
   | { kind: 'rekey-failed' }
   | { kind: 'store-reset'; lost?: number }
   | { kind: 'legacy-stranded' }
+  | { kind: 'set-aside'; state: 'checking' | 'own' | 'kept'; waiting: Waiting | null }
   | { kind: 'default-on' }
   | { kind: 'refused-delete' }
   | { kind: 'refused-other' }
@@ -164,6 +190,13 @@ export function scopeForAccount(account: string): EffectiveScope {
 
 /** The local account a JMAP client belongs to. */
 export function accountForClient(client: OfflineClientRef): string | null {
+  const account = listedAccountOf(client);
+  if (!account || !useOfflineStore.getState().enabled.includes(account)) return account;
+  // One that answers from the store itself has its session from there.
+  return client.isOfflineOnly?.() || storeIsOf(account, client) ? account : null;
+}
+
+function listedAccountOf(client: OfflineClientRef): string | null {
   const auth = useAuthStore.getState();
   if (client === (auth.client as unknown) && auth.activeAccountId) return auth.activeAccountId;
   for (const [id, c] of auth.getAllConnectedClients()) if ((c as unknown) === client) return id;
@@ -173,9 +206,10 @@ export function accountForClient(client: OfflineClientRef): string | null {
   return entry?.id ?? null;
 }
 
+/** The client everything kept for an account is sent with. None until the store is known to be its. */
 function onlineClientFor(account: string) {
   const client = useAuthStore.getState().getClientForAccount(account);
-  if (!client || withoutSession(client) || client.isOfflineOnly()) return null;
+  if (!client || withoutSession(client) || client.isOfflineOnly() || !storeIsOf(account, client)) return null;
   return client;
 }
 
@@ -240,6 +274,7 @@ const storeHooks: StorePageHooks = {
     return client.getAuthHeader() || null;
   },
   async ownerTaken() {
+    void settleSetAside().catch(() => {});
     // This tab may have sat in the background: its policy can be old. Not at a
     // start, where the store usually changes hands while the page's first
     // fetch is on its way or has just answered: that one is current.
@@ -385,7 +420,7 @@ const hooks: OfflineHooks = {
   async resolveStandIns(client, ids) {
     const account = accountForClient(client);
     if (!keptCopyUsable(account) || !account) return {};
-    const ask = (call: string) => getStore().area<Record<string, string | null>>(account, call, { ids }).catch(() => ({} as Record<string, string | null>));
+    const ask = (call: string) => getStore().area<Record<string, RealRecord | null>>(account, call, { ids }).catch(() => ({} as Record<string, RealRecord | null>));
     const [drafts, events] = await Promise.all([ask('drafts.resolveStandIns'), ask('calendar.resolveStandIns')]);
     return Object.fromEntries(ids.map((id) => [id, events[id] ?? drafts[id] ?? null]));
   },
@@ -681,7 +716,7 @@ export async function refreshQueueState(): Promise<void> {
   }
 }
 
-interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null }
+interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null; hasLaterWrite?: boolean }
 interface StoredWaitingWrite { id: number; recordId: string; createdAt: number; title: string | null; kind: string; telling: TellingReason | null }
 interface StoredContactConflict { id: number; createdAt: number; summary: string; kind: 'refused' | 'changed' | 'gone'; local: { op?: string }; error: string | null }
 
@@ -706,6 +741,7 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       destroy: row.kind === 'destroy',
       detail: row.description ?? row.errorType,
       telling: row.telling,
+      hasLaterWrite: row.hasLaterWrite,
     })),
     ...contacts.map((row): AreaConflict => ({
       area: 'contacts',
@@ -751,7 +787,8 @@ function canAsk(account: string): boolean {
 
 /** The refused or waiting change is made after all, without telling the others. */
 export async function goOnWithoutTelling(conflict: AreaConflict): Promise<void> {
-  await getStore().area(conflict.account, conflict.waiting ? 'calendar.sendWithoutTelling' : 'calendar.goOnWithoutTelling', { id: conflict.id });
+  const params = conflict.waiting && conflict.destroy ? { id: conflict.id, destroy: true } : { id: conflict.id };
+  await getStore().area(conflict.account, conflict.waiting ? 'calendar.sendWithoutTelling' : 'calendar.goOnWithoutTelling', params);
   await refreshQueueState();
   if (canAsk(conflict.account)) scheduleFlushAll(0);
 }
@@ -931,9 +968,13 @@ export async function flushAll(): Promise<void> {
       onDraftSent: () => emitTypesChanged(client, ['Email', 'Mailbox', 'Thread']),
       onAnswered: (answer) => void markAnswered(client, answer),
     }).catch(() => {});
+    // One of the account's own may have waited for that. The areas take as long as a sync does, and a first one is long.
+    void settleSetAside().catch(() => {});
     await flushAreas(account, client);
   }
   await refreshQueueState();
+  // One of the account's own may wait for this.
+  void settleSetAside().catch(() => {});
   for (const account of useOfflineStore.getState().enabled) scheduleSync(account, 3_000);
 }
 
@@ -941,10 +982,50 @@ export async function flushAll(): Promise<void> {
 
 export async function enableOffline(account: string): Promise<void> {
   if (!offlineAllowed(account)) return;
-  const enabled = useOfflineStore.getState().enabled;
+  if (!readEnabled().includes(account)) {
+    let moved = false;
+    try {
+      await inTurn(async () => {
+        moved = await clearTheWay(account);
+        // Before anybody else's turn: a second call would find the new store here on no list, and set it aside.
+        if (!moved) putOnList(account);
+      }, 'goes on');
+    } catch (error) {
+      // Turned on now, a store still there would be handed to whoever is signed in.
+      debug.error(`Could not set aside the store of ${account}:`, error);
+      notify({ kind: 'store-unavailable' });
+      return;
+    }
+    if (moved) {
+      await whenSettled(account);
+      if (readEnabled().includes(account)) return;
+    }
+  }
+  await turnOn(account);
+}
+
+/** Before an account is turned on: a store can be there all the same (a wipe that didn't finish, a browser that lost the list). It comes back if it is this account's. True when one was moved. */
+async function clearTheWay(account: string): Promise<boolean> {
+  if (readEnabled().includes(account)) return false;
+  const entries = readSetAside();
+  if (onTheirWay(account).some((id) => !entries[id].alone)) throw new Error('A sign-in is on its way');
+  const moves = await hasStoreKey(account);
+  if (moves) await setStoreAside(account, undefined, { move: true });
+  // One that went aside, now or before, can still be open under this id.
+  if (Object.values(readSetAside()).some((entry) => entry.account === account)) await getStore().close(account);
+  for (const id of onTheirWay(account)) changeSetAside(id, { open: undefined });
+  return moves;
+}
+
+/** False when the browser wouldn't store the list. */
+function putOnList(account: string): boolean {
   // Before the list: an account on the list without a choice is one from before the local store.
   writeChoice(account, { on: true });
-  if (!enabled.includes(account)) writeEnabled([...enabled, account]);
+  return changeEnabled((enabled) => (enabled.includes(account) ? enabled : [...enabled, account]));
+}
+
+async function turnOn(account: string): Promise<void> {
+  putOnList(account);
   // Ask the browser not to clear it when space runs low. It may say no, which
   // the settings page shows, with a way to ask again.
   void requestPersistence();
@@ -961,7 +1042,7 @@ export async function disableOffline(account: string): Promise<void> {
   clearHandoffs();
   disabling.add(account);
   try {
-    writeEnabled(useOfflineStore.getState().enabled.filter((id) => id !== account));
+    changeEnabled((enabled) => enabled.filter((id) => id !== account));
     await wipeAccount(account);
     // Remembered where the app would turn it on by itself.
     if (offlineDefaultOn()) writeChoice(account, { on: false });
@@ -1002,7 +1083,7 @@ export async function clearAccount(account: string): Promise<void> {
     return { usage, storageFull, progress, lastSyncedAt };
   });
   await refreshQueueState();
-  if (useOfflineStore.getState().enabled.includes(account)) {
+  if (readEnabled().includes(account)) {
     await getStore().ensureOpen(account).catch(() => {});
     scheduleSync(account, 0);
   }
@@ -1080,7 +1161,7 @@ async function unsentSubjects(scope: string): Promise<string[]> {
   const known = useOfflineStore.getState();
   let rows: Array<{ account: string; subject: string }> = [...known.outbox, ...known.localDrafts];
   // Reading an account's store would create it if it never had one.
-  if (scope !== 'all' && !known.enabled.includes(scope)) return rows.filter((row) => row.account === scope).map((row) => row.subject);
+  if (scope !== 'all' && !readEnabled().includes(scope)) return rows.filter((row) => row.account === scope).map((row) => row.subject);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const wanted = scope === 'all' ? undefined : scope;
@@ -1111,7 +1192,7 @@ const UNSENT_READ_MS = 2_000;
 export async function unsentCount(scope: string, waitMs = UNSENT_READ_MS): Promise<{ messages: number; changes: number }> {
   const shown = useOfflineStore.getState();
   const known = { messages: [...shown.outbox, ...shown.localDrafts].filter((row) => scope === 'all' || row.account === scope).length, changes: scope === 'all' ? Object.values(shown.changesBy).reduce((sum, count) => sum + count, 0) : shown.changesBy[scope] ?? 0 };
-  const accounts = (scope === 'all' ? visibleAccounts() : [scope]).filter((account) => shown.enabled.includes(account));
+  const accounts = scope === 'all' ? visibleAccounts() : readEnabled().filter((account) => account === scope);
   if (accounts.length === 0) return known;
   const pendingIn = (account: string, area: string) => getStore().area<number>(account, `${area}.pending`).catch(() => 0);
   const read = (async () => {
@@ -1130,10 +1211,21 @@ export async function unsentCount(scope: string, waitMs = UNSENT_READ_MS): Promi
 /** How long a wipe waits for the count. A wipe's report is the only record of what it deleted. */
 export const UNSENT_FOR_WIPE_MS = 10_000;
 
+/** How long a sign-in waits for what it moved out of the way to be looked at. */
+const SETTLE_WAIT_MS = 5_000;
+const SETTLE_POLL_MS = 50;
+/** How long a store set aside has to open and say whose it is. Nobody waits for that long. */
+const ASK_MS = 60_000;
+const MAX_ASKS = 5;
+/** After this long somebody should know that something of theirs may be missing. */
+export const CHECKING_AFTER_MS = 60_000;
+/** How long a window waits for its turn to move something. */
+const TURN_MS = 10_000;
+
 async function unsentOfAccount(account: string, waitMs: number): Promise<number | null> {
   const shown = useOfflineStore.getState();
   // Reading an account's store would create it if it never had one.
-  if (!shown.enabled.includes(account)) return [...shown.outbox, ...shown.localDrafts].filter((row) => row.account === account).length;
+  if (!readEnabled().includes(account)) return [...shown.outbox, ...shown.localDrafts].filter((row) => row.account === account).length;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const read = Promise.all([readQueue(account), readLocalDrafts(account)])
     .then(([{ failed, outbox: entries }, drafts]) => (failed.length > 0 ? null : entries.length + drafts.length), () => null);
@@ -1147,7 +1239,7 @@ async function unsentOfAccount(account: string, waitMs: number): Promise<number 
  * accounts included. Null when the store can't say: that isn't the same as none.
  */
 export async function unsentForWipe(scope: string, waitMs = UNSENT_FOR_WIPE_MS): Promise<number | null> {
-  const accounts = scope === 'all' ? useOfflineStore.getState().enabled : [scope];
+  const accounts = scope === 'all' ? readEnabled() : [scope];
   const counts = await Promise.all(accounts.map((account) => unsentOfAccount(account, waitMs)));
   return counts.includes(null) ? null : (counts as number[]).reduce((sum, count) => sum + count, 0);
 }
@@ -1169,7 +1261,444 @@ async function nameLost(scope: string, stillSignedIn: boolean): Promise<void> {
   if (stillSignedIn) notify({ kind: 'lost', subjects });
 }
 
-export async function wipeAccount(account: string, options: { justSignedOut?: boolean } = {}): Promise<void> {
+// ---- Out of the way, and back ----
+
+/** Undefined when it fails or takes too long, `never` for a store nothing was ever put in (lib/store/worker/host.ts). */
+async function inTime<T>(work: Promise<T>, ms: number, never: T): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), ms); });
+  try {
+    return await Promise.race([work.catch((error: unknown) => (errorMessage(error).includes(NO_SESSION_YET) ? never : undefined)), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What an account wrote here that the server hasn't got. */
+export interface Waiting {
+  /** Messages and drafts. */
+  messages: number;
+  /** Calendar and contact edits, and templates where they are set aside with the store. */
+  changes: number;
+}
+
+const isNothing = (waiting: Waiting | null) => waiting?.messages === 0 && waiting.changes === 0;
+
+/** What waits in the store under `id`. Null: it can't say. */
+export async function waitingIn(id: string): Promise<Waiting | null> {
+  registerOfflineHooks();
+  const pending = (area: string) => getStore().area<number>(id, `${area}.pending`);
+  const read = Promise.all([readQueue(id), readLocalDrafts(id), pending('calendar'), pending('contacts')])
+    .then(([{ outbox: entries }, drafts, events, cards]): Waiting => ({ messages: entries.length + drafts.length, changes: events + cards }));
+  return await inTime(read, UNSENT_FOR_WIPE_MS, { messages: 0, changes: 0 }) ?? null;
+}
+
+/** Drops the copies of what the server has, and leaves everything that hasn't reached it. The next sync fetches them. */
+export async function renewCopies(account: string): Promise<void> {
+  registerOfflineHooks();
+  await getStore().area(account, 'store.renewCopies');
+  scheduleSync(account);
+}
+
+/**
+ * One window at a time moves something out of the way or back. A sign-in goes on without its turn
+ * when another window hangs with it. What can wait does (`late`: it is tried again), and looks once
+ * more whether the owner is still the same (sameQuestion).
+ */
+async function inTurn(work: () => Promise<void>, late: 'goes on' | 'waits'): Promise<void> {
+  const locks = webLocks();
+  if (!locks) return work();
+  let started = false;
+  try {
+    await locks.request('bulwark-set-aside', { signal: AbortSignal.timeout(TURN_MS) }, () => { started = true; return work(); });
+  } catch (error) {
+    if (started || late === 'waits') throw error;
+    await work();
+  }
+}
+
+/** Whether there is a store under this id. A key can outlast the list of accounts: a wipe that didn't finish, a browser that lost the list. */
+async function hasStoreKey(id: string): Promise<boolean> {
+  if (getStore().hasStore) return getStore().hasStore!(id);
+  return listAccountRecords(true).then((records) => records.some((record) => record.account === id), () => false);
+}
+
+const changeSetAside = (id: string, change: Partial<SetAside>) => {
+  const entry = readSetAside()[id];
+  return !!entry && writeSetAside(id, { ...entry, ...change });
+};
+
+/** What is on its way, out or back, for this account (SetAside.open). */
+const onTheirWay = (account: string) => Object.entries(readSetAside()).filter(([, entry]) => entry.account === account && entry.open).map(([id]) => id);
+
+/**
+ * Everything kept under an account's id goes on under one no account can have. Nothing is opened for
+ * it: the key moves in one write, so a slow store holds nobody up. Whose it is gets asked later
+ * (settleSetAside), under that id: opened under the account's own, a store is handed the session of
+ * whoever is signed in. `was`: the owner on record. `beside`: at a sign-in, with what is kept
+ * outside the store. A store found when offline mode is turned on goes alone (SetAside.alone).
+ * What was cut short before is gone on with, and that is all with `move` false.
+ */
+async function setStoreAside(account: string, was: StoreOwner | undefined, { move, others = false, beside = false }: { move: boolean; others?: boolean; beside?: boolean }): Promise<void> {
+  const begun = onTheirWay(account);
+  if (!move && begun.length === 0) return;
+  const hasStore = await hasStoreKey(account);
+  // Nothing to ask, and nothing on record against it.
+  if (!hasStore && !others && begun.length === 0) return;
+  // Whoever an earlier one was found to be of, it's another question now.
+  for (const [id, entry] of Object.entries(readSetAside())) if (entry.account === account && (entry.own || entry.open)) changeSetAside(id, { own: undefined, unsure: true });
+  const withBeside = begun.filter((one) => !readSetAside()[one].alone);
+  const all = beside && (move || withBeside.length > 0);
+  // Only a store alone was on its way, and it is there.
+  if (!hasStore && !all) return;
+  // An entry without a store is from before its store moved: this is that store.
+  let id = hasStore ? undefined : withBeside[0];
+  if (hasStore) for (const one of begun) if (!id && !(await hasStoreKey(one))) id = one;
+  if (id && !changeSetAside(id, { at: Date.now(), ...(hasStore ? { was } : {}), ...(all ? { alone: undefined } : {}) })) throw new Error(STORAGE_FULL);
+  if (!id) {
+    id = `${SET_ASIDE_PREFIX}${generateUUID()}`;
+    // On the list first: a store no list knows would never be found again. With nothing to find later, a full browser storage is no reason to stop.
+    const listed = writeSetAside(id, { account, at: Date.now(), count: null, unsure: true, open: true, ...(was ? { was } : {}), ...(all ? {} : { alone: true }) });
+    if (!listed && (hasStore || await hasUnsentBeside(account))) throw new Error(STORAGE_FULL);
+  }
+  clearDesktopSurfaces();
+  const timer = syncTimers.get(account);
+  if (timer) clearTimeout(timer);
+  syncTimers.delete(account);
+  clearEvicted(account);
+  changeEnabled((enabled) => enabled.filter((other) => other !== account));
+  if (hasStore) await getStore().moveKey(account, id);
+  if (all) {
+    await moveBeside(account, id).catch(async (error: unknown) => {
+      if (id in readSetAside()) throw error;
+      // Nothing of it is unsent: what doesn't fit under another id goes.
+      await clearLeftovers(account, account);
+      await forgetBeside(account);
+    });
+  }
+  if (!(id in readSetAside())) await clearAsOthers(id, account);
+}
+
+/**
+ * At a sign-in whose owner the record doesn't prove, and at any start with something still on its
+ * way (lib/offline/state.ts checkStoreOwner). Where the store may still be open under the account's
+ * id, in this window or another, it is closed before anybody gets in: they would be handed it.
+ * `note`: the owner goes on record after that, and before anybody can ask whose the store is.
+ * `theirs`: what an earlier sign-in set aside of whoever signs in now.
+ */
+export async function moveOutOfTheWay(account: string, look: () => { was: StoreOwner | undefined; others: boolean; elsewhere: boolean; move: boolean }, note: () => boolean, theirs: (entry: SetAside) => boolean): Promise<void> {
+  registerOfflineHooks();
+  try {
+    await inTurn(async () => {
+      const { was, others, elsewhere, move } = look();
+      // On another server, what was there under this login is nothing to anybody any more.
+      if (move && elsewhere) noteChangedOwner(account);
+      await setStoreAside(account, was, { move, others, beside: true });
+      const moved = onTheirWay(account);
+      if (moved.length > 0) await getStore().close(account);
+      // With the old owner on record, another window would take it for theirs again.
+      if (!note() && moved.length > 0) throw new Error(STORAGE_FULL);
+      for (const id of moved) changeSetAside(id, { open: undefined });
+      // Asked anew, it comes back to the account they sign in to now, which can have another id than before.
+      for (const [id, entry] of Object.entries(readSetAside())) if (theirs(entry)) changeSetAside(id, { account, unsure: true });
+    }, 'goes on');
+    // Asks the other accounts' stores, which nobody here waits for.
+    void refreshQueueState();
+  } catch (error) {
+    debug.error(`Could not set aside what is kept for ${account}:`, error);
+    throw new Error(error instanceof Error && error.message === STORAGE_FULL ? STORAGE_FULL : STORE_NOT_CLEARED, { cause: error });
+  }
+}
+
+/** Waits a moment for what was moved to be settled. A store that takes longer, or that a window of an older version has, comes back later. */
+export async function whenSettled(account: string, ms = SETTLE_WAIT_MS): Promise<void> {
+  void settleSetAside().catch(() => {});
+  const until = Date.now() + ms;
+  // One that isn't allowed here waits for the end of the sign-in itself.
+  const comes = ({ alone }: SetAside) => !alone || offlineAllowed(account);
+  while (Date.now() < until && Object.values(readSetAside()).some((entry) => entry.account === account && entry.unsure && !entry.own && comes(entry))) {
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
+  }
+  // Another window brought it back: the rest of the sign-in finds it on.
+  const listed = readEnabled();
+  if (listed.includes(account) && !useOfflineStore.getState().enabled.includes(account)) adoptEnabled(listed);
+  // Not a word before it had its time.
+  setTimeout(() => void settleSetAside().catch(() => {}), CHECKING_AFTER_MS);
+}
+
+/** The ones being looked at, each by itself: one that hangs holds up no other. `again`: asked for since it began, when it may have seen what was before. */
+const settling = new Map<string, { done: Promise<void>; again: boolean }>();
+
+function settleOnce(id: string): Promise<void> {
+  const running = settling.get(id);
+  if (running) {
+    running.again = true;
+    return running.done;
+  }
+  const look = { done: Promise.resolve(), again: true };
+  settling.set(id, look);
+  look.done = (async () => {
+    while (look.again) {
+      look.again = false;
+      await settle(id).catch((error: unknown) => debug.warn('Something set aside waits on:', error));
+    }
+  })().finally(() => settling.delete(id));
+  return look.done;
+}
+
+/**
+ * Finds out whose the stores set aside are, and what waits in them. Only the window that owns the
+ * stores can open one, so it does this for all of them: at a sign-in, at a start, when another
+ * window sets one aside, when it takes the stores over, and with every regular sync.
+ */
+export async function settleSetAside(): Promise<void> {
+  if (isPopoutWindow()) return;
+  const unsettled = Object.entries(readSetAside()).filter(([, entry]) => !entry.open && (entry.unsure || entry.count === null)).map(([id]) => id);
+  // What has no store any window can settle. At a plain http address there are none.
+  const stored = await Promise.all(unsettled.map(hasStoreKey));
+  const mine = unsettled.some((_id, at) => stored[at]) && await getStore().ownsStore();
+  await Promise.all(unsettled.filter((_id, at) => !stored[at] || mine).map(settleOnce));
+  await tellSetAside();
+}
+
+async function settle(id: string): Promise<void> {
+  const account = readSetAside()[id]?.account;
+  try {
+    // Somebody can sign in while it is asked: the answer is for the owner before, and it is asked again.
+    for (let again = true, tries = 0; again && tries < MAX_ASKS; tries += 1) {
+      again = false;
+      const entry = readSetAside()[id];
+      if (!entry || entry.open) return;
+      if (entry.unsure) {
+        const same = sameQuestion(entry.account, id);
+        const hadStore = await hasStoreKey(id);
+        const whose = await whoseIs(id, entry);
+        if (whose === null) return;
+        await inTurn(async () => {
+          if (!(id in readSetAside())) return;
+          if (!same() || await hasStoreKey(id) !== hadStore) again = true;
+          else await (whose === 'own' ? bringBack(id, account, same) : clearAsOthers(id, account));
+        }, 'waits');
+      }
+      // Nobody waits for the numbers, and it isn't anybody's question any more.
+      if (!again && readSetAside()[id]?.unsure === undefined) await countUnsent(id);
+    }
+  } finally {
+    if (id in readSetAside() && await hasStoreKey(id)) await getStore().close(id).catch(() => {});
+  }
+}
+
+/** Whether nobody has signed in to the account, or is about to, since the answer was looked for. `id`: the one that comes back is on its way itself. */
+function sameQuestion(account: string, id: string): () => boolean {
+  const owner = JSON.stringify(storeOwner(account));
+  return () => JSON.stringify(storeOwner(account)) === owner && onTheirWay(account).every((other) => other === id);
+}
+
+/** The session a store set aside keeps. Undefined: it doesn't open. It is open after this. */
+const sessionIn = (id: string) => inTime(getStore().area<StoreSession | null>(id, 'mail.session'), ASK_MS, null);
+
+/** Whether a store set aside is the one of the owner the account has now, by the session kept in it. Null: it can't say. */
+async function whoseIs(id: string, { account, was }: SetAside): Promise<'own' | 'others' | null> {
+  const owner = storeOwner(account);
+  if (!owner) return null;
+  const otherServer = !!was && !isSameServer(was, owner);
+  // With nothing in it to tell by, the owner that was on record is all there is.
+  const byRecord = otherServer || (!!was && was.jmap !== owner.jmap) ? 'others' : 'own';
+  // Another server is known without asking: a damaged store never answers, and what is beside it waits for that.
+  if (otherServer || !(await hasStoreKey(id))) return byRecord;
+  const session = await sessionIn(id);
+  if (session === undefined) return null;
+  if (session === null) return isNothing(await waitingIn(id)) ? byRecord : null;
+  const its = ownerOfSession(JMAPClient.fromOfflineSession('', '', session).getAccountId(), owner.server, session);
+  const sameServer = its.key && owner.key ? its.key === owner.key : !its.api || !owner.api || its.api === owner.api;
+  return sameServer && its.jmap === owner.jmap ? 'own' : 'others';
+}
+
+/**
+ * Removes the store under the account's id, unless something unsent is in it. It is looked at out
+ * of the way: a message written in the meantime would go with it.
+ */
+async function removeIfNothingUnsent(account: string): Promise<boolean> {
+  const id = `${SET_ASIDE_PREFIX}${generateUUID()}`;
+  if (!writeSetAside(id, { account, at: Date.now(), count: null, unsure: true, open: true })) return false;
+  try {
+    await getStore().moveKey(account, id);
+    await getStore().close(account);
+    if (isNothing(await waitingIn(id))) await getStore().remove(id);
+    else {
+      await getStore().close(id);
+      await getStore().moveKey(id, account);
+    }
+  } finally {
+    // Where it stays for whatever reason, it is one more that is asked for.
+    if (await hasStoreKey(id)) changeSetAside(id, { open: undefined });
+    else writeSetAside(id, null);
+  }
+  return !(await hasStoreKey(account));
+}
+
+/** False when it stays where it is for now. */
+async function moveBack(id: string, account: string, same: () => boolean): Promise<boolean> {
+  if (await hasStoreKey(account) && !(await removeIfNothingUnsent(account))) {
+    changeSetAside(id, { own: true });
+    return false;
+  }
+  if (!same()) return false;
+  await getStore().moveKey(id, account);
+  try {
+    // A sign-in that didn't wait for its turn found nothing there.
+    if (same()) {
+      await getStore().close(id);
+      return true;
+    }
+  } catch (error) {
+    await getStore().moveKey(account, id);
+    throw error;
+  }
+  await getStore().moveKey(account, id);
+  return false;
+}
+
+/**
+ * Whether what the policy says is said of this account. Before its sign-in is through, only what
+ * applies to everyone is known, and nobody is there yet to hear what was deleted.
+ */
+function hasItsPolicy(account: string): boolean {
+  const auth = useAuthStore.getState();
+  return auth.isAuthenticated && !!auth.getClientForAccount?.(account) && scopeDecided(account);
+}
+
+/** Back under the account's id with everything. Where the store there now has something unsent by itself, neither goes: this one waits. */
+async function bringBack(id: string, account: string, same: () => boolean): Promise<void> {
+  const hasStore = await hasStoreKey(id);
+  // Only the store waits for the organisation's word: it is asked for again with every change of the sign-ins, the policy and the groups.
+  if (hasStore && !offlineAllowed(account) && !hasItsPolicy(account)) {
+    await moveBeside(id, account);
+    changeSetAside(id, { alone: true });
+    return;
+  }
+  // Seen without holding anybody up: usually this one has to wait.
+  if (hasStore && await hasStoreKey(account) && !isNothing(await waitingIn(account))) {
+    changeSetAside(id, { own: true });
+    return;
+  }
+  // Not on the list as on its way, a start after this was cut short wouldn't ask again.
+  if (!changeSetAside(id, { open: true })) return;
+  if (hasStore) {
+    // The app reads from the account's store all the time, and that would make a new one as soon as there is none.
+    const letGo = await getStore().hold(account);
+    let there = false;
+    try {
+      there = await moveBack(id, account, same);
+    } finally {
+      letGo();
+      if (!there && await hasStoreKey(id)) changeSetAside(id, { open: undefined });
+    }
+    if (!there) return;
+  }
+  await moveBeside(id, account);
+  // Moved out again by a sign-in that didn't wait: that one goes on with it.
+  if (await hasStoreKey(id)) return;
+  // On the list of accounts and off this one at once. What turning it on waits for comes after.
+  // Not on that one, the browser's storage is full: only from here does the next start find it.
+  if (!hasStore || putOnList(account)) writeSetAside(id, null);
+  if (hasStore && offlineAllowed(account)) void turnOn(account).catch(() => {});
+  // Forbidden, it goes the way of any other that was on, and somebody hears of it.
+  else if (hasStore) enforcePolicy();
+  useAuthStore.setState((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
+  void refreshQueueState();
+  scheduleFlushAll(1_000);
+}
+
+/** Loaded when it is needed, as everywhere. */
+const clearLeftovers = async (...what: Parameters<typeof import('./device-wipe').clearLeftovers>) => (await import('./device-wipe')).clearLeftovers(...what);
+
+/** It isn't the account's: what was beside the store goes, but for what is unsent. Beside a store that went alone, there is only what is the account's. Once, before the account's own things pile up there. */
+async function clearAsOthers(id: string, account: string): Promise<void> {
+  if (!readSetAside()[id]?.alone) {
+    // The other stores can have an old draft to remove through this login: each forgets it before it sends again.
+    noteChangedOwner(account);
+    await clearLeftovers(id, account, readSetAside()[id]?.at);
+    await forgetBeside(id, { unsent: true });
+    if (!readEnabled().includes(account)) forgetAccountState(account);
+    if (readEnabled().length === 0) {
+      clearHandoffs();
+      void tellServiceWorker(false);
+      void deleteShellCaches();
+    }
+  }
+  changeSetAside(id, { unsure: undefined, own: undefined });
+}
+
+/** Of the store of somebody else, what the server has goes. With nothing unsent, all of it. Until it could say, it is asked again. */
+async function countUnsent(id: string): Promise<void> {
+  if (readSetAside()[id]?.count !== null) return;
+  const hasStore = await hasStoreKey(id);
+  if (hasStore && await sessionIn(id) === undefined) return;
+  const waiting = hasStore ? await waitingIn(id) : { messages: 0, changes: 0 };
+  if (!waiting) return;
+  const templates = (await import('@/stores/account-templates-store')).useAccountTemplatesStore.getState().unsentOf(id);
+  if (isNothing(waiting) && templates === 0 && rescuedDraftsOf(id) === 0) {
+    await forgetSetAside(id);
+    return;
+  }
+  if (hasStore) await getStore().area(id, 'store.keepUnsent').catch(() => {});
+  changeSetAside(id, { count: waiting.messages, changes: waiting.changes, templates });
+}
+
+/** One notice for each thing worth knowing: it is still being looked at, it is theirs and waits, or it is somebody's from before. */
+async function tellSetAside(): Promise<void> {
+  if (isPopoutWindow()) return;
+  for (const [id, entry] of Object.entries(readSetAside())) {
+    const state = setAsideState(entry);
+    // The notice leads to that account's settings.
+    if (!state || entry.told === state || (state === 'checking' && !entry.unsure && entry.told) || !useAuthStore.getState().getClientForAccount(entry.account)) continue;
+    changeSetAside(id, { told: state });
+    notify({ kind: 'set-aside', state, waiting: state === 'kept' ? waitingSetAside([[id, entry]]) : null });
+  }
+}
+
+/** What there is to say about something set aside. Null: nothing yet. */
+export function setAsideState(entry: SetAside): 'checking' | 'own' | 'kept' | null {
+  if (entry.own) return 'own';
+  if (entry.unsure || entry.count === null) return Date.now() - entry.at >= CHECKING_AFTER_MS ? 'checking' : null;
+  return 'kept';
+}
+
+/** What waits in these, together. Null when one of them couldn't be counted yet. */
+export function waitingSetAside(entries: Array<[string, SetAside]>): Waiting | null {
+  let total: Waiting = { messages: 0, changes: 0 };
+  for (const [id, { count, changes = 0, templates = 0 }] of entries) {
+    if (count === null) return null;
+    total = { messages: total.messages + count + rescuedDraftsOf(id), changes: total.changes + changes + templates };
+  }
+  return total;
+}
+
+/** One of them, on request. While it isn't known whose it is, what lies beside it goes as with somebody else's, the drive first of all: nothing may take that for the account's afterwards. */
+export async function dropSetAside(id: string): Promise<void> {
+  registerOfflineHooks();
+  await inTurn(async () => {
+    const entry = readSetAside()[id];
+    if (entry && holdsWhatIsBeside(entry)) await clearAsOthers(id, entry.account);
+    await forgetSetAside(id);
+  }, 'goes on');
+}
+
+async function forgetSetAside(id: string): Promise<void> {
+  await getStore().remove(id);
+  await forgetBeside(id);
+  writeSetAside(id, null);
+}
+
+/** With a wipe: what was set aside under this account id, or all of it. */
+export async function deleteSetAside(account: string | null): Promise<void> {
+  registerOfflineHooks();
+  for (const [id, entry] of Object.entries(readSetAside())) if (account === null || entry.account === account) await forgetSetAside(id);
+}
+
+/** `stays`: the account itself doesn't go, it may just be signing in. */
+export async function wipeAccount(account: string, options: { justSignedOut?: boolean; stays?: boolean } = {}): Promise<void> {
   clearDesktopSurfaces();
   const timer = syncTimers.get(account);
   if (timer) clearTimeout(timer);
@@ -1182,20 +1711,20 @@ export async function wipeAccount(account: string, options: { justSignedOut?: bo
     void forgetEvictedSecrets(account).catch(() => {});
   }
   const before = useOfflineStore.getState();
-  if (before.enabled.includes(account) || before.outbox.some((row) => row.account === account) || before.localDrafts.some((row) => row.account === account)) {
+  if (readEnabled().includes(account) || before.outbox.some((row) => row.account === account) || before.localDrafts.some((row) => row.account === account)) {
     await nameLost(account, useAuthStore.getState().isAuthenticated);
   }
   named.delete(account);
   clearEvicted(account);
-  if (useOfflineStore.getState().enabled.includes(account)) {
-    writeEnabled(useOfflineStore.getState().enabled.filter((id) => id !== account));
+  if (readEnabled().includes(account)) {
+    changeEnabled((enabled) => enabled.filter((id) => id !== account));
   }
   forgetAccountState(account);
   // Still signed in (switched off in settings), the record goes on saying whose a store kept later is.
-  if (!useAccountStore.getState().accounts.some((entry) => entry.id === account && !entry.awaitingSignIn)) forgetStoreOwners((id) => id === account);
+  if (!options.stays && !useAccountStore.getState().accounts.some((entry) => entry.id === account && !entry.awaitingSignIn)) forgetStoreOwners((id) => id === account);
   // Nobody keeps mail here any more: everything goes (and isn't opened
   // again, which would create it anew).
-  if (useOfflineStore.getState().enabled.length === 0) {
+  if (readEnabled().length === 0 && Object.keys(readSetAside()).length === 0) {
     await wipeEverything();
     return;
   }
@@ -1217,6 +1746,10 @@ export async function wipeEverything(): Promise<void> {
   // Turned off by hand and still signed in: that stays their word.
   forgetAllAccountState(signedInAccountIds());
   getStore().stop();
+  for (const id of Object.keys(readSetAside())) {
+    await forgetBeside(id);
+    writeSetAside(id, null);
+  }
   await purgeStoreFiles();
   void deleteDatabase(LEGACY_DB_NAME);
   await tellServiceWorker(false);
@@ -1232,7 +1765,7 @@ export function enforcePolicy(): void {
   const { loaded, missing } = usePolicyStore.getState();
   // With no policy at all nobody has forbidden anything: what's here stays.
   if (!loaded || missing) return;
-  for (const account of useOfflineStore.getState().enabled) {
+  for (const account of readEnabled()) {
     if (!policyDecided(account)) continue;
     // What the organisation says, not whether this window can open the store:
     // a blocked store says nothing against the data in it.
@@ -1240,7 +1773,7 @@ export function enforcePolicy(): void {
       // Whoever is here now wasn't signed in to a dropped account.
       const someoneElses = isEvicted(account);
       clearHandoffs();
-      void wipeAccount(account);
+      void wipeAccount(account, { stays: !someoneElses });
       if (!someoneElses) notify({ kind: 'forbidden' });
       continue;
     }
@@ -1298,10 +1831,31 @@ const cleanups: Array<() => void> = [];
 export function registerOfflineHooks(): void {
   if (!offlineSupported()) return;
   configureStore(storeHooks);
-  onStoreOwnerChanged((account) => wipeAccount(account));
   setOfflineHooks(hooks);
   setOutboxHooks(outbox);
   void moveLegacyOutbox();
+  followSetAside();
+}
+
+let followingSetAside = false;
+
+/** On every page that has to do with a store, the sign-in page too: it can be the one that owns them, and then nobody else can look at what another window set aside. */
+function followSetAside(): void {
+  if (followingSetAside) return;
+  followingSetAside = true;
+  window.addEventListener('storage', (event) => {
+    if (event.key !== OFFLINE_SET_ASIDE_KEY && event.key !== null) return;
+    useOfflineStore.setState({ setAside: readSetAside() });
+    void settleSetAside().catch(() => {});
+  });
+}
+
+/** What other windows wrote since this page read it: it sat on the sign-in page, where nothing follows them. */
+function catchUpWithOtherTabs(): void {
+  const known = useOfflineStore.getState();
+  const now = { enabled: readEnabled(), setAside: readSetAside(), choices: readStoredChoices(), health: readStoredHealth() };
+  const changed = Object.entries(now).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(known[key as keyof typeof now]));
+  if (changed.length > 0) useOfflineStore.setState(Object.fromEntries(changed));
 }
 
 /** The browser and the desktop app going offline and online, and the tab coming back to front. */
@@ -1357,7 +1911,10 @@ function followOtherTabs(event: StorageEvent): void {
     }
   }
   if (event.key !== OFFLINE_ACCOUNTS_KEY && event.key !== null) return;
-  const next = readEnabledFrom(event.key === null ? null : event.newValue);
+  adoptEnabled(readEnabledFrom(event.key === null ? null : event.newValue));
+}
+
+function adoptEnabled(next: string[]): void {
   const before = useOfflineStore.getState().enabled;
   const removed = before.filter((id) => !next.includes(id));
   for (const id of removed) {
@@ -1366,8 +1923,11 @@ function followOtherTabs(event: StorageEvent): void {
     syncTimers.delete(id);
   }
   useOfflineStore.setState({ enabled: next });
-  for (const id of next) if (!before.includes(id)) void getStore().ensureOpen(id).catch(() => {});
+  const added = next.filter((id) => !before.includes(id));
+  for (const id of added) void getStore().ensureOpen(id).catch(() => {});
   void refreshQueueState();
+  // A store that came back can have something to send, and it is this window that is signed in.
+  if (added.length > 0) scheduleFlushAll(1_000);
 }
 
 /**
@@ -1377,13 +1937,17 @@ function followOtherTabs(event: StorageEvent): void {
 function followPolicy(): void {
   cleanups.push(usePolicyStore.subscribe((state, prev) => {
     if (state.rawPolicy !== prev.rawPolicy || state.loaded !== prev.loaded || state.subject !== prev.subject || state.subjectPending !== prev.subjectPending) enforcePolicy();
+    if (state.policy !== prev.policy || state.loaded !== prev.loaded || state.subjectPending !== prev.subjectPending) void settleSetAside().catch(() => {});
     // Copying stood still without a policy, and the outbox waits for the server's word.
     if (prev.missing && !state.missing && state.source !== 'fallback') {
       for (const account of useOfflineStore.getState().enabled) scheduleSync(account, 3_000);
       scheduleFlushAll(1_000);
     }
   }));
-  cleanups.push(useAccountSubjects.subscribe(() => enforcePolicy()));
+  cleanups.push(useAccountSubjects.subscribe(() => {
+    enforcePolicy();
+    void settleSetAside().catch(() => {});
+  }));
   enforcePolicy();
 }
 
@@ -1414,6 +1978,7 @@ function followSignIns(): void {
   const flushedFor = new WeakSet<object>();
   const syncSignedIn = () => {
     applyDefaultOn();
+    void settleSetAside().catch(() => {});
     let connected = false;
     for (const account of useOfflineStore.getState().enabled) {
       const client = onlineClientFor(account);
@@ -1437,6 +2002,7 @@ function followSignIns(): void {
 function startTimers(): void {
   const interval = setInterval(() => {
     for (const account of useOfflineStore.getState().enabled) scheduleSync(account, 0);
+    void settleSetAside().catch(() => {});
   }, SYNC_INTERVAL_MS);
   const reconnect = setInterval(() => {
     void leaveOfflineStart();
@@ -1473,6 +2039,7 @@ export function startOfflineMode(): () => void {
   started = true;
   registerOfflineHooks();
 
+  catchUpWithOtherTabs();
   listenForConnectivity();
   window.addEventListener('storage', followOtherTabs);
   cleanups.push(() => window.removeEventListener('storage', followOtherTabs));
@@ -1508,7 +2075,7 @@ export const EVICTED_SWEEP_MS = 60 * 60 * 1000;
 export async function sweepAccountsGone(now = Date.now()): Promise<void> {
   const evicted = readEvicted();
   const accounts = useAccountStore.getState().accounts;
-  for (const account of useOfflineStore.getState().enabled) {
+  for (const account of readEnabled()) {
     const at = evicted[account];
     const gone = at !== undefined ? now - at > EVICTED_KEEP_MS : !accounts.some((entry) => entry.id === account);
     if (gone) await wipeAccount(account).catch(() => {});
@@ -1553,7 +2120,10 @@ export const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 onFullSignOut(({ keepLocalStore }) => {
   for (const timer of syncTimers.values()) clearTimeout(timer);
   syncTimers.clear();
-  if (!keepLocalStore) getStore().stop();
+  if (!keepLocalStore) {
+    getStore().stop();
+    writeEnabled([]);
+  }
   confirmed.clear();
   named.clear();
   useOfflineStore.setState((s) => ({

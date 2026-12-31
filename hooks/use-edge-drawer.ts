@@ -1,6 +1,15 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useCornerInUse } from '@/hooks/use-corner-in-use';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
+import { createListeners } from '@/lib/listeners';
+
+let openDrawers = 0;
+const listeners = createListeners();
+
+/** True while a drawer is open over the page. */
+export function useEdgeDrawerOpen(): boolean {
+  return useSyncExternalStore(listeners.subscribe, () => openDrawers > 0, () => false);
+}
 
 interface UseEdgeDrawerOptions {
   /** Whether the drawer is open over the page. */
@@ -27,6 +36,15 @@ interface UseEdgeDrawerOptions {
  */
 export function useEdgeDrawer({ open, onClose, returnFocus }: UseEdgeDrawerOptions) {
   useCornerInUse(open);
+  useEffect(() => {
+    if (!open) return;
+    openDrawers += 1;
+    listeners.notify();
+    return () => {
+      openDrawers -= 1;
+      listeners.notify();
+    };
+  }, [open]);
   const ref = useFocusTrap({
     isActive: open,
     onEscape: onClose,

@@ -9,6 +9,8 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
+import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 
 // Drafts reopen where people look for them (compose-p2-6, compose-p2-8):
 // a click on a draft opens it in the composer, and Reply on a message with a
@@ -23,16 +25,18 @@ const DRAFT_ROW = vi.hoisted(() => ({
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: ({ mode, initialData }: { mode: string; initialData?: { draftId?: string; to?: string } | null }) => (
-    <div data-testid="stub-composer" data-mode={mode} data-to={initialData?.to} data-draft={initialData?.draftId ?? ''}>stub composer</div>
+  EmailComposer: ({ mode, initialData }: { mode: string; initialData?: { draftId?: string; to?: string; draftLocalAccountId?: string; draftAccountId?: string; answers?: { emailId: string } } | null }) => (
+    <div data-testid="stub-composer" data-mode={mode} data-login={initialData?.draftLocalAccountId} data-account={initialData?.draftAccountId} data-to={initialData?.to} data-draft={initialData?.draftId ?? ''} data-answers={initialData?.answers?.emailId}>stub composer</div>
   ),
 }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onReply, replyDraft }: { onReply: () => void; replyDraft?: { preview?: string; onEdit: () => void } | null }) => (
+  EmailViewer: ({ onReply, onEditDraft, onOpenQuickReplyDraft, replyDraft }: { onReply: () => void; onEditDraft?: () => void; onOpenQuickReplyDraft?: (id: string, login: string, answers: unknown) => void; replyDraft?: { preview?: string; onEdit: () => void } | null }) => (
     <div data-testid="viewer">
       message viewer
       <button onClick={() => onReply()}>stub reply</button>
+      <button onClick={() => onEditDraft?.()}>stub edit draft</button>
+      <button onClick={() => onOpenQuickReplyDraft?.('qr1', 'login-a', { emailId: 'm1', keyword: '$answered', login: 'login-a' })}>stub open quick reply</button>
       {replyDraft && <button onClick={replyDraft.onEdit}>stub reply draft: {replyDraft.preview}</button>}
     </div>
   ),
@@ -63,6 +67,7 @@ vi.mock('@/components/email/email-list', () => ({
   EmailList: ({ emails, onEmailSelect, onReply, onReplyAll }: { onReplyAll: (email: unknown) => void; emails: unknown[]; onEmailSelect: (email: unknown) => void; onReply: (email: unknown) => void }) => (
     <>
       <button onClick={() => onEmailSelect(DRAFT_ROW)}>stub draft row</button>
+      <button onClick={() => onEmailSelect(emails[0])}>stub first row</button>
       <button onClick={() => onReply(emails[0])}>stub row reply</button>
       <button onClick={() => onReplyAll(emails[0])}>stub row reply all</button>
     </>
@@ -130,6 +135,52 @@ describe('a draft in the list (compose-p2-8)', () => {
     const composer = await screen.findByTestId('stub-composer');
     expect(composer).toHaveAttribute('data-draft', 'd1');
     expect(composer).toHaveAttribute('data-mode', 'compose');
+  });
+
+  it('is read where its row was, when another folder was opened before the click', async () => {
+    client.getServerUrl = () => 'https://mail.example';
+    const row = markOrigin({ ...DRAFT_ROW }, mailOrigin('https://mail.example', 'acc', 'acc'));
+    const other = { ...drafts, id: 'team:drafts', originalId: 'drafts', isShared: true, accountId: 'team' };
+    useEmailStore.setState({ mailboxes: [inbox, drafts, other], selectedMailbox: 'team:drafts', emails: [row], selectedEmail: null } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub first row'));
+    await screen.findByTestId('stub-composer');
+    expect(client.getEmail.mock.calls.map(([id, account]) => [id, account])).toEqual([['d1', undefined]]);
+  });
+
+  // A link opens it beside a list it is not in. The composer goes on in the login it is given.
+  it('is edited where it was read, whatever folder is open', async () => {
+    client.getServerUrl = () => 'https://mail.example';
+    const theirs = { ...client, getServerUrl: () => 'https://other.example' };
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => ({ 'login-a': client, 'login-b': theirs }[id]) as never,
+      getAllConnectedClients: () => new Map([['login-a', client], ['login-b', theirs]]) as never,
+    });
+    const opened = markOrigin({ ...FULL_DRAFT }, mailOrigin('https://mail.example', 'acc', 'acc'));
+    useEmailStore.setState({ viewingAccountId: 'login-b', accountMailboxes: { 'login-b': [inbox, drafts] }, emails: [], selectedEmail: opened } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub edit draft'));
+    const composer = await screen.findByTestId('stub-composer');
+    expect([composer.getAttribute('data-draft'), composer.getAttribute('data-login')]).toEqual(['d1', 'login-a']);
+  });
+
+  it('saved of a quick reply is opened where it was saved, and not at all when that is not known', async () => {
+    client.resolveSendAccountId = vi.fn(async () => 'team');
+    client.createDraft = vi.fn(async () => 'qr1');
+    client.draftBlobIdOf = vi.fn(async () => 'qr1-blob');
+    client.getEmail = vi.fn(async (id: string) => (id === 'qr1' ? { ...FULL_DRAFT, id, blobId: 'qr1-blob' } : null));
+    const askedOf = () => client.getEmail.mock.calls.filter(([id]) => id === 'qr1').map(([, account]) => account);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub open quick reply'));
+    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+    expect(askedOf()).toEqual([]);
+
+    await saveQuickReplyDraft({ client: client as never, email: MESSAGE, identities: [], body: 'Yes', replyPrefix: 'Re:' });
+    fireEvent.click(screen.getByText('stub open quick reply'));
+    const composer = await screen.findByTestId('stub-composer');
+    expect(composer.getAttribute('data-account')).toBe('team');
+    expect(composer.getAttribute('data-answers')).toBe('m1');
+    expect(askedOf()).toEqual(['team']);
   });
 
   it('says so when the draft cannot be loaded', async () => {

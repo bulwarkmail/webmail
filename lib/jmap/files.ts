@@ -15,7 +15,7 @@ import type { ClientHost } from "./client-host";
 import { scopedId, splitScopedId } from "./scoped-ids";
 import { BLOB_CAPABILITY } from "./core/blobs";
 import { FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities } from "./core/protocol";
-import { acceptedFileName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
+import { acceptedFileName, composedName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
 import { folderDepthError, partialCopyError } from "@/lib/file-errors";
 import { mediaTypeEssence } from "@/lib/media-type";
 import { FILE_NODE_MAX_IDS, FILE_NODE_QUERY_PAGE, fromWireFileNode, isDiscoverableOnly, withDecodedName } from "./filenode-wire";
@@ -377,6 +377,7 @@ export class FileSteps {
   async updateFileNode(id: string, updates: Partial<Pick<FileNode, 'name' | 'parentId'>>): Promise<void> {
     const node = this.#resolveFileNodeId(id);
     const patch: Record<string, unknown> = { ...updates };
+    if (updates.name !== undefined) patch.name = composedName(updates.name);
     if ('parentId' in updates) {
       patch.parentId = this.#parentInAccount(updates.parentId ?? null, node.accountId);
     }
@@ -439,6 +440,7 @@ export class FileSteps {
         const update: Record<string, Record<string, unknown>> = {};
         for (const n of batch) {
           const patch: Record<string, unknown> = { ...n.value };
+          if (n.value.name !== undefined) patch.name = composedName(n.value.name);
           if ('parentId' in n.value) {
             try {
               patch.parentId = this.#parentInAccount(n.value.parentId ?? null, accountId);
@@ -471,8 +473,10 @@ export class FileSteps {
 
     return { updated, notUpdated };
   }
+  /** Deletes all of `ids` it can, then throws the first refusal if there was one. */
   async destroyFileNodes(ids: string[]): Promise<{ destroyed: string[]; notDestroyed: string[] }> {
     const destroyed: string[] = [];
+    let refusal: Error | null = null;
 
     for (const [accountId, nodes] of this.#groupFileNodeIds(ids.map(id => [id, null] as [string, null]))) {
       for (const batch of batched(nodes, this.c.api.getMaxObjectsInSet())) {
@@ -491,13 +495,14 @@ export class FileSteps {
 
         if (notDestroyedIds.length > 0) {
           const firstError = notDestroyedMap[notDestroyedIds[0]];
-          throw jmapError(firstError?.description || `Failed to delete ${notDestroyedIds.length} file(s)`, firstError);
+          refusal ??= jmapError(firstError?.description || `Failed to delete ${notDestroyedIds.length} file(s)`, firstError);
         }
 
         destroyed.push(...((result.destroyed || []) as string[]).map(rawId => byRawId.get(rawId) ?? rawId));
       }
     }
 
+    if (refusal) throw refusal;
     return { destroyed, notDestroyed: [] };
   }
   /**

@@ -39,6 +39,7 @@ const MANAGED_ENV = [
   'ACCESSIBILITY_STATEMENT_URL', 'ACCESSIBILITY_FEEDBACK_URL', 'HELP_URL', 'EASY_READ_URL', 'SIGN_LANGUAGE_URL',
   'LOGIN_USERNAME_PLACEHOLDER', 'TRUSTED_AUTHSERV_IDS', 'OAUTH_RESOURCE', 'LOGIN_FORGOT_PASSWORD_URL',
   'STALWART_VERSION', 'STALWART_FREE_BUSY_SHARING', 'ALLOW_CUSTOM_JMAP_ENDPOINT', 'FAVICON_UPSTREAM_URL',
+  'LOGIN_WELCOME_TITLE', 'LOGIN_WELCOME_TEXT',
 ] as const;
 
 describe('config API route', () => {
@@ -130,6 +131,11 @@ describe('config API route', () => {
     expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
     vi.stubEnv('STALWART_FREE_BUSY_SHARING', 'true');
     expect((await getConfig()).refusesHiddenFreeBusy).toBe(true);
+    for (const value of ['"true"', 'on', 'true # stalwart 1.4']) {
+      vi.stubEnv('STALWART_FREE_BUSY_SHARING', value);
+      expect((await getConfig()).refusesHiddenFreeBusy).toBe(true);
+    }
+    vi.stubEnv('STALWART_FREE_BUSY_SHARING', 'true');
 
     vi.stubEnv('STALWART_VERSION', '1.3.1');
     expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
@@ -235,6 +241,21 @@ describe('config API route', () => {
     const config = await getConfig();
 
     expect(config.appName).toBe('Runtime');
+  });
+
+  it('serves a welcome text that is not a string as empty, not as a broken config', async () => {
+    vi.stubEnv('DOMAIN_BRANDING', undefined);
+    const { configManager } = await import('@/lib/admin/config-manager');
+    const get = configManager.get.bind(configManager);
+    const spy = vi.spyOn(configManager, 'get').mockImplementation(((key: string, fallback?: unknown) =>
+      key.startsWith('loginWelcome') ? 42 : get(key, fallback)) as typeof configManager.get);
+    try {
+      const config = await getConfig();
+      expect(config.loginWelcomeTitle).toBe('');
+      expect(config.loginWelcomeText).toBe('');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('should return login page customization values', async () => {
@@ -398,6 +419,17 @@ describe('config API route', () => {
 
       expect((await getConfig({ host: 'mail1.example.com' })).loginUsernamePlaceholder).toBe('name@one.example');
       expect((await getConfig({ host: 'other.example.com' })).loginUsernamePlaceholder).toBe('name@default.example');
+    });
+
+    it('serves the welcome title and text, per domain where one is set (#2068)', async () => {
+      expect(await getConfig()).toMatchObject({ loginWelcomeTitle: '', loginWelcomeText: '' });
+
+      vi.stubEnv('LOGIN_WELCOME_TITLE', 'Welcome');
+      vi.stubEnv('LOGIN_WELCOME_TEXT', 'For everyone');
+      vi.stubEnv('DOMAIN_BRANDING', JSON.stringify([{ host: 'mail1.example.com', loginWelcomeText: 'For one' }]));
+
+      expect(await getConfig({ host: 'mail1.example.com' })).toMatchObject({ loginWelcomeTitle: 'Welcome', loginWelcomeText: 'For one' });
+      expect(await getConfig({ host: 'other.example.com' })).toMatchObject({ loginWelcomeTitle: 'Welcome', loginWelcomeText: 'For everyone' });
     });
 
     it('overrides the forgot password link per domain, as an http(s) URL only', async () => {

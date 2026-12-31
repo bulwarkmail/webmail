@@ -67,7 +67,7 @@ it('shows a change that still waits with its reason, and sends it without tellin
     [messages.calendar.notifications.delete_without_telling],
   ]);
   await act(async () => { fireEvent.click(rows[1].querySelector('button')!); });
-  await waitFor(() => expect(area).toHaveBeenCalledWith('acc', 'calendar.sendWithoutTelling', { id: 5 }), LOADING);
+  await waitFor(() => expect(area).toHaveBeenCalledWith('acc', 'calendar.sendWithoutTelling', { id: 5, destroy: true }), LOADING);
 }, 30_000);
 
 it('says that a meeting with more people than ever get a message has too many, not to try again later', () => {

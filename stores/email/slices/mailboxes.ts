@@ -1,4 +1,4 @@
-import { destroyTrashChildren, FolderTreeChanged, trashChildren } from '@/lib/folder-trash';
+import { destroyTrashChildren, FolderTreeChanged, trashChildren, trashIds } from '@/lib/folder-trash';
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import type { Email, Mailbox} from "@/lib/jmap/types";
@@ -17,10 +17,10 @@ import { refreshMailboxesForViewingAccount } from "@/stores/email/archive";
 import { markReadAskingPlugins } from "@/stores/email/batch-writes";
 import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
-import { captureEmailListView, readFoldersInTurn, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
+import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
-import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -210,7 +210,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           accountId ? state.accountMailboxes[accountId] ?? [] : state.mailboxes,
           mailboxId,
         ),
-      ...withoutListLeft(state),
+      ...withoutListLeft(state, { viewingAccountId: accountId, selectedMailbox: mailboxId, selectedKeyword: null }),
       selectedKeyword: null,
       selectedKeywordAccountId: null,
       // Leave the Scheduled view: its list would stay over the folder (#1944).
@@ -230,9 +230,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         //    under the owner key.
         // Distinguish by whether a directly-logged-in client exists for the id.
         const hasOwnLogin = !!useAuthStore.getState().getClientForAccount(accountId);
-        const mailboxes = hasOwnLogin
+        // Another account's folders under the ids the login lists them by.
+        const mailboxes = (hasOwnLogin
           ? await client.getMailboxes()
-          : await client.getMailboxes(accountId);
+          : await client.getMailboxes(accountId)).map(m => m.isShared ? namespacedFolder(m) : m);
         // Signed out meanwhile: the list is that session's, not the next one's.
         // The login reading it is the account's own, or the one named for it.
         const login = hasOwnLogin ? accountId : clientAccountId;
@@ -264,7 +265,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         ...(scopeFollows
           ? { searchMailboxId: mailboxId }
           : scopeIsDefault ? { searchMailboxId: currentSearchScopeDefault(mailboxes, mailboxId) } : {}),
-        ...withoutListLeft(state),
+        ...withoutListLeft(state, { selectedMailbox: mailboxId, selectedKeyword: null }),
         selectedKeyword: null,
         selectedKeywordAccountId: null,
       };
@@ -308,6 +309,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           // doesn't exist in the fetched list (e.g. after an account switch)
           const currentSelectedMailbox = get().selectedMailbox;
           const selectionValid = currentSelectedMailbox === VIRTUAL_SCHEDULED_MAILBOX_ID
+            // Another login's folder is open: these are not the folders it is one of.
+            || !!get().viewingAccountId
             // Unified per-role views (All Inbox/Drafts/Junk/…) and cross-account views
             // (All unread/starred/all) use a virtual id not present in the fetched
             // list. A background refresh after a delete must not clobber it and jump
@@ -348,8 +351,15 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
             ? { quota: fetched.quota }
             : {};
           seedUnifiedMailboxes(client, mailboxes);
-          set({ mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch });
+          // The open folder is gone: its message and rows go with it. A tag's list isn't
+          // the folder's behind it.
+          const folderGone = !isInitialLoad && !!currentSelectedMailbox && nextSelected !== currentSelectedMailbox && !get().selectedKeyword;
+          set((state) => ({
+            mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch,
+            ...(folderGone ? withoutGoneFolder(state) : {}),
+          }));
           turn.wrote();
+          if (folderGone && nextSelected) void get().fetchEmails(client, nextSelected);
           return mailboxes;
         } catch (error) {
           if (stale()) return;
@@ -557,6 +567,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     deleteMailbox: async (client, mailboxId, options): Promise<boolean> => {
+      const epoch = currentStoreEpoch();
+      // Whose folder it is, as the sidebar can be elsewhere by the time the server answers.
+      const viewingId = get().viewingAccountId;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       try {
@@ -574,25 +587,33 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           await target.client.deleteMailbox(target.mailboxId, target.accountId);
         }
         void emailHooks.onMailboxDelete.emit({ mailboxId, name: deletedName });
-        const { selectedMailbox, viewingAccountId: viewingId } = get();
+        const wasOpen = get().selectedMailbox === mailboxId && get().viewingAccountId === viewingId;
+        // The open folder's message and rows go with it. A tag's list isn't the folder's behind it.
+        const folderGone = wasOpen && !get().selectedKeyword;
+        const left = folderGone ? withoutGoneFolder(get()) : {};
         if (viewingId) {
           const updatedList = (get().accountMailboxes[viewingId] ?? []).filter(mb => mb.id !== mailboxId);
           const patch: Partial<EmailStore> = {
             accountMailboxes: { ...get().accountMailboxes, [viewingId]: updatedList },
+            ...left,
           };
-          if (selectedMailbox === mailboxId) {
+          if (wasOpen) {
             const inbox = updatedList.find(mb => mb.role === 'inbox' && !mb.isShared);
             if (inbox) patch.selectedMailbox = inbox.id;
           }
           setHere(patch);
         } else {
           const newMailboxes = get().mailboxes.filter(mb => mb.id !== mailboxId);
-          const updates: Partial<EmailStore> = { mailboxes: newMailboxes };
-          if (selectedMailbox === mailboxId) {
+          const updates: Partial<EmailStore> = { mailboxes: newMailboxes, ...left };
+          if (wasOpen) {
             const inbox = newMailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
             if (inbox) updates.selectedMailbox = inbox.id;
           }
           setHere(updates);
+        }
+        // The inbox that took its place, unless the user went elsewhere meanwhile.
+        if (folderGone && currentStoreEpoch() === epoch && get().selectedMailbox !== mailboxId) {
+          void get().fetchEmails(client, get().selectedMailbox);
         }
       } catch (error) {
         setHere({ error: error instanceof Error ? error.message : 'Failed to delete folder' });
@@ -730,10 +751,20 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           : (!auth.activeAccountId ? client : undefined);
         if (!scopedClient) throw new Error('Not connected');
         const target = resolveOwnerAccountTarget(scopedClient, scope.ownerAccountId);
+        if (scope.undo) {
+          // A hidden parent can still exist, or have been deleted to Trash since the move.
+          const all = await target.client.getMailboxes(target.accountId);
+          const source = all.find(m => m.id === scope.jmapMailboxId);
+          const trash = trashIds(all);
+          const parent = scope.jmapParentId;
+          if (!source || (source.parentId ?? null) !== scope.undo.from || trash.has(source.id)
+            || (parent && (!all.some(m => m.id === parent) || trash.has(parent) !== scope.undo.wasInTrash))
+            || (scope.loginId && loginClient(scope.loginId) !== scopedClient)) throw new FolderTreeChanged();
+        }
 
         // Patch only the folder list that belongs to `scope.loginId`, never
         // whichever account happens to be open on screen.
-        const isActiveLogin = scope.loginId === auth.activeAccountId;
+        const isActiveLogin = scope.loginId === useAuthStore.getState().activeAccountId;
         const preMoveList = isActiveLogin ? get().mailboxes : (scope.loginId ? get().accountMailboxes[scope.loginId] ?? [] : []);
         const prevParentId = preMoveList.find((mb) => mb.id === mailboxId)?.parentId;
         const restoreLocal = (list: Mailbox[]) =>
@@ -896,12 +927,14 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     emptyMailbox: async (client, mailboxId, confirmedChildren, confirmedCount): Promise<boolean> => {
       const epoch = currentStoreEpoch();
+      const asked = get().viewingAccountId;
       const emptied = mailboxesInView(get()).find(mb => mb.id === mailboxId);
       if (emailHooks.onBeforeMailboxEmpty.size > 0
         && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId, role: emptied?.role ?? null }))) {
         return false;
       }
-      if (currentStoreEpoch() !== epoch) return false;
+      // The sidebar is elsewhere by now.
+      if (currentStoreEpoch() !== epoch || get().viewingAccountId !== asked) return false;
       try {
         set({ isLoading: true, error: null });
         const mailboxes = mailboxesInView(get());
@@ -953,7 +986,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // Clear emails from local state if we're viewing this mailbox, in the
         // list the empty started in: another login's folder can have its id.
         if (isCurrentView() && get().selectedMailbox === mailboxId) {
-          set({ emails: [], selectedEmail: null });
+          set({ ...newList([]), selectedEmail: null });
         }
 
         patchBrowsedFolders(browsed, emptiedCounters(mailboxId, mailbox, trashMailbox, markAsRead), set, get);
@@ -972,7 +1005,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     markAllMailboxesAsRead: async (client) => {
-      return markReadInView(client, () => markReadAskingPlugins(client, {}, undefined, actionClient => actionClient.markAllAsRead()));
+      return markReadInView(client, () => markReadAskingPlugins(resolveActionClient(get, client), {}, undefined, actionClient => actionClient.markAllAsRead()));
     },
 
     markMailboxAsRead: async (client, mailboxId) => markReadInView(client, async () => {

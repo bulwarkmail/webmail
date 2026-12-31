@@ -288,7 +288,7 @@ describe('the selection bar', () => {
       await waitFor(() => expect(batchArchive).toHaveBeenCalled());
       await new Promise(r => setTimeout(r, 600));
       fireEvent.click(screen.getByTestId('batch-spam'));
-      await waitFor(() => expect(batchMarkAsSpam).toHaveBeenCalledWith(expect.anything(), ['one', 'two']));
+      await waitFor(() => expect(batchMarkAsSpam).toHaveBeenCalledWith(expect.anything(), ['one', 'two'], new Set(['one', 'two'])));
     });
 
     // What a delete does is decided by where each message is: messages in
@@ -305,7 +305,7 @@ describe('the selection bar', () => {
       fireEvent.click(screen.getByTestId('batch-delete'));
       fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
       // The ticked messages, by key (listSelectionFor), each destroyed as the question said.
-      await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), new Set(inTrash.map(emailKeyFor)), new Set(inTrash.map(emailKeyFor))));
+      await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), new Set(inTrash.map(emailKeyFor)), expect.objectContaining({ asked: new Map(inTrash.map((e) => [emailKeyFor(e), e])) })));
     });
 
     it('counts conversations in its toasts, as its title does (mail-18)', async () => {
@@ -601,6 +601,15 @@ describe('the Draft marker', () => {
       show('drafts', { d2: 't2' });
       const { container } = render(<EmailList emails={EMAILS} />);
       expect(container.querySelector('[data-testid="row-reply-draft"]')).toBeNull();
+    });
+
+    it("marks only the rows of the open folder's account", () => {
+      show('inbox', { d2: 't2' });
+      useEmailStore.setState((state) => ({ searchQuery: 'lunch', mailboxes: state.mailboxes.map((folder) => ({ ...folder, accountId: 'c' })) }));
+      const found = (account: string, subject: string): Email => ({ ...lunch, subject, sourceClientAccountId: 'test', sourceAccountId: account });
+      const { container } = render(<EmailList emails={[found('c', 'Own lunch'), found('team', 'Team lunch')]} />);
+      expect(marker(rowOf(container, 'Own lunch'))?.textContent).toBe('draft');
+      expect(marker(rowOf(container, 'Team lunch'))).toBeNull();
     });
 
     it('opens the message as before on a click', () => {

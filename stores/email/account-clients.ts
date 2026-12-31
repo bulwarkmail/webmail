@@ -1,5 +1,5 @@
 import { errorMessage } from "@/lib/error-message";
-import type { Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { hiddenSharedMailIds } from "@/lib/shared-mail-visibility";
@@ -7,7 +7,7 @@ import { dedupeUnifiedAccounts, unifiedServerKey, type UnifiedAccountClient } fr
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
-import { loginClient, mailboxesInView, resolveActionClient, sourceMailboxesKey } from "@/stores/email/routing";
+import { loginClient, mailboxesInView, resolveActionClient, resolveViewAccountId, sourceMailboxesKey } from "@/stores/email/routing";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 import type { StoreGet } from "@/stores/email/types";
 import { mapFor } from '@/lib/map-for';
@@ -354,6 +354,28 @@ export function buildTagViewAccountClients(get: StoreGet, passedClient: IJMAPCli
     });
   }
   return built;
+}
+
+/**
+ * The hits of a search in one account, as the list holds them. A row without
+ * source stamps is taken for a message of the open folder's account
+ * (resolveViewAccountId), and message ids repeat between accounts. So the hits
+ * of a search limited to a folder of another account say where they are from,
+ * as those of a search over all folders do: the account that was asked, never
+ * the open folder's. `accountId`: the shared account asked, undefined for the
+ * login's own.
+ */
+export function withHitSource(get: StoreGet, passedClient: IJMAPClient, accountId: string | undefined, emails: Email[]): Email[] {
+  if (emails.length === 0 || accountId === resolveViewAccountId(get)) return emails;
+  const [own, ...shared] = buildTagViewAccountClients(get, passedClient);
+  const source = accountId ? shared.find((a) => a.accountId === accountId) : own;
+  return emails.map((email) => ({
+    ...email,
+    accountId: source?.accountId ?? accountId,
+    accountLabel: source?.accountLabel ?? accountId,
+    sourceClientAccountId: own.clientAccountId,
+    sourceAccountId: accountId ?? own.jmapAccountId,
+  }));
 }
 
 /**

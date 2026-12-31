@@ -9,11 +9,11 @@ import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { fetchTagEmails, advancedSearchAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { unreadSectionSize, openSectionRows, withoutReached, unreadSectionStep, type UnreadSection } from "@/lib/unread-first";
-import { buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
+import { buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions, withHitSource } from "@/stores/email/account-clients";
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, loadDraftThreads, folderListFilter, loadUnreadSection, notifyNewInboxMail, unreadFirstFor } from "@/stores/email/folder-list";
-import { captureEmailListQuery, readListInTurn } from "@/stores/email/list-requests";
+import { captureEmailListQuery, newList, readListInTurn } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { mergeRetainedRows, retainingCrossView } from "@/stores/email/retained-rows";
 import { isClientOnScreen, mailboxesInView, resolveActionClient } from "@/stores/email/routing";
@@ -123,7 +123,8 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
     const scopeMailbox = mailboxes.find(mb => mb.id === searchMailboxId);
     const filter = buildJMAPFilter(searchQuery, searchFilters, scopeMailbox?.originalId || searchMailboxId, knownTagIds(), getEffectiveTimeZone());
     const scopeAccountId = scopeMailbox?.isShared ? scopeMailbox.accountId : undefined;
-    return { ...query, page: await effectiveClient.advancedSearchEmails(filter, scopeAccountId, emailsPerPage, 0) };
+    const page = await effectiveClient.advancedSearchEmails(filter, scopeAccountId, emailsPerPage, 0);
+    return { ...query, page: { ...page, emails: withHitSource(get, client, scopeAccountId, page.emails) } };
   }
   const order = getMessageListOrderFor(mailbox?.role);
   // A keyword order (#718) moves rows whose read/star/tag state
@@ -397,7 +398,7 @@ function applyRefreshedList(
       newCache.delete(tid);
     }
     return {
-      emails: merged,
+      ...newList(merged),
       hasMoreEmails: hasMore,
       totalEmails: effectiveTotal,
       threadEmailsCache: newCache,
@@ -445,7 +446,10 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
   }
 
   // The rows shown before the query goes out; see withoutRowsRemovedMeanwhile.
-  const listedBeforeQuery = get().emails.map(emailKeyFor);
+  // Not the folder's before, still there: this page replaces them.
+  const replacesOld = !!get().oldRows;
+  const shownRows = () => (replacesOld ? [] : get().emails);
+  const listedBeforeQuery = shownRows().map(emailKeyFor);
 
   try {
     // Respect active search filters / query so that a push-triggered refresh
@@ -464,8 +468,8 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
       loadDraftThreads(query.draftLookup.client, query.draftLookup.accountId, isCurrentView, set, get);
     }
 
-    page = withoutRowsRemovedMeanwhile(page, listedBeforeQuery, get().emails);
-    const listed = get().emails;
+    const listed = shownRows();
+    page = withoutRowsRemovedMeanwhile(page, listedBeforeQuery, listed);
     const insertedCount = Math.max((page.total || 0) - get().totalEmails, 0);
 
     // The open conversation's rows of the Unread section stay there, read
@@ -475,11 +479,11 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
     const openInPage = openInSection.size > 0 ? page.emails.filter(e => openInSection.has(e.id)).length : 0;
     if (openInPage > 0) page = { ...page, emails: page.emails.filter(e => !openInSection.has(e.id)) };
 
-    const arrived = selectedKeyword ? undefined : newInboxMail(page, listed, query, insertedCount);
+    const arrived = selectedKeyword || replacesOld ? undefined : newInboxMail(page, listed, query, insertedCount);
     if (arrived && query.mailbox) notifyNewInboxMail(client, query.mailbox, arrived, get);
 
     const merge = mergeRefreshedPage(page, listed, query, insertedCount, view, get);
-    if (listChanged(listed, merge.merged)) {
+    if (replacesOld || listChanged(listed, merge.merged)) {
       applyRefreshedList(listed, page, query, merge, openInPage, set);
       refetchExpandedThreads(client, isCurrentView, set, get);
       // Fetch full thread counts in the background (non-blocking)

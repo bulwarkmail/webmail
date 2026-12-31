@@ -9,6 +9,7 @@ import { findCalendarAttachment, getInvitationMethod, isSeriesInvitation } from 
 import { planCancellationRemoval, type CancellationRemoval } from "@/lib/calendar-cancellation";
 import { cancellationTargets } from "./invitation-proposal";
 import { errorMessage } from "@/lib/error-message";
+import { inInvitationAccount } from "@/lib/invitation-update";
 
 type BannerState = 'loading' | 'parsed' | 'rsvp-sent' | 'imported' | 'error';
 
@@ -121,7 +122,7 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
         void loadSharedCopyRef.current(parsed.uid).catch(() => { /* ignore lookup failure */ })
           .finally(() => setIsLookingUp(false));
       } else if (parsed.uid && supportsCalendar && client) {
-        const storeHasIt = useCalendarStore.getState().events.some((e) => e.uid === parsed.uid);
+        const storeHasIt = useCalendarStore.getState().events.some((e) => inInvitationAccount(e, activeLocalAccountId) && e.uid === parsed.uid);
         if (!storeHasIt) {
           setIsLookingUp(true);
           client.queryCalendarEvents({ uid: parsed.uid })
@@ -141,7 +142,7 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
       setParseError(errorMessage(err));
       setState('error');
     }
-  }, [calendarInvitationParsingEnabled, client, parseClient, blobAccountId, attachment, supportsCalendar, sharedMailAccount, loadSharedCopyRef]);
+  }, [calendarInvitationParsingEnabled, client, parseClient, blobAccountId, attachment, supportsCalendar, sharedMailAccount, loadSharedCopyRef, activeLocalAccountId]);
 
   useEffect(() => {
     if (attachment && calendarInvitationParsingEnabled) {

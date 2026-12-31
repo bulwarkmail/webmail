@@ -1,9 +1,12 @@
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { originOf } from "@/lib/mail-origin";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
-import { mailboxesInView, sourceMailboxes, viewedClient } from "@/stores/email/routing";
-import type { StoreGet } from "@/stores/email/types";
+import { listRowSource, mailboxesInView, sourceElsewhere, sourceMailboxes, viewedClient } from "@/stores/email/routing";
+import { messagesMatcher } from "@/stores/email/row-patches";
+import { emailStoreOf } from "@/stores/email/store-handle";
+import type { EmailStore, StoreGet } from "@/stores/email/types";
 
 /**
  * The emails behind a key-based selection, each once. Looks in the list and in
@@ -25,6 +28,47 @@ export function resolveSelectedEmails(state: {
   state.emails.forEach(visit);
   for (const members of state.threadEmailsCache.values()) members.forEach(visit);
   return [...found.values()];
+}
+
+/**
+ * For a question about `messages`: call the result once the user said yes. It gives them as they
+ * are by then, with the folders and flags Undo puts back. One that has left the list meanwhile
+ * is not among them; null when none is left.
+ */
+export function askedMessages(get: StoreGet, messages: Email[]): () => Email[] | null {
+  const keys = new Set(messages.map(emailKeyFor));
+  const isAsked = messagesMatcher(messages);
+  const held = () => {
+    const state = get();
+    const open = state.selectedEmail ? [state.selectedEmail] : [];
+    const found = [...open, ...resolveSelectedEmails({ ...state, selectedEmailKeys: keys })].filter(isAsked);
+    return new Map(found.map((email) => [emailKeyFor(email), email]));
+  };
+  const before = held();
+  return () => {
+    const now = held();
+    if (before.size > 0 && now.size === 0) return null;
+    return messages.flatMap((message) => now.get(emailKeyFor(message)) ?? (before.has(emailKeyFor(message)) ? [] : [message]));
+  };
+}
+
+/**
+ * askedMessages for the ticks `keys` names: the messages asked about that are still there and
+ * their keys, whatever is ticked by the time of the yes. Null when none is left. One that has
+ * left the list takes its tick along.
+ */
+export function askedSelection(get: StoreGet, keys: Set<string>): () => { messages: Email[]; keys: Set<string> } | null {
+  const before = resolveSelectedEmails({ ...get(), selectedEmailKeys: keys });
+  const asked = askedMessages(get, before);
+  return () => {
+    const messages = asked();
+    const here = new Set(messages?.map(emailKeyFor));
+    const gone = new Set(before.map(emailKeyFor).filter((key) => !here.has(key)));
+    const ticks = get().selectedEmailKeys;
+    const ticked = [...ticks].filter((key) => !gone.has(key));
+    if (ticked.length < ticks.size) emailStoreOf(get)?.setState({ selectedEmailKeys: new Set(ticked) });
+    return messages && { messages, keys: new Set([...keys].filter((key) => !gone.has(key))) };
+  };
 }
 
 /** A batch write's share for one source of an aggregate list (see groupBySource). */
@@ -54,12 +98,13 @@ export function sourceRowKey(message: SourceStamped): string {
 
 /**
  * Whether the open message is one of the rows `rowKeys` names (sourceRowKey).
- * A copy without the list's source stamps goes by its id.
+ * A copy without the list's source stamps goes by its id and the account it was read from.
  */
 export function isOneOfRows(email: SourceStamped | null | undefined, rowKeys: Set<string>): boolean {
   if (!email) return false;
   if (email.sourceAccountId) return rowKeys.has(sourceRowKey(email));
-  return [...rowKeys].some(key => key.endsWith(`#${email.id}`));
+  const readFrom = originOf(email)?.account;
+  return rowKeys.has(sourceRowKey(email)) || [...rowKeys].some(key => key.endsWith(`${readFrom ? `|${readFrom}` : ''}#${email.id}`));
 }
 
 /**
@@ -69,20 +114,33 @@ export function isOneOfRows(email: SourceStamped | null | undefined, rowKeys: Se
  * c, d, ... on every install), and a group keyed on the account alone sent one
  * login's messages through the other's client - to a server where the same
  * message ids name other messages. Messages without source stamps (a plain
- * folder view) form one group without an account, for the caller's client.
+ * folder view) form one group without an account, for the caller's client -
+ * unless `state` is given, the list they are in: they are the open folder's
+ * then, in one group with those stamped with its login and account.
  */
-export function groupBySource<T extends SourceStamped>(messages: T[]): SourceBatch<T>[] {
+export function groupBySource<T extends SourceStamped>(messages: T[], state?: EmailStore): SourceBatch<T>[] {
   const groups = new Map<string, SourceBatch<T>>();
+  let sourceOf: ReturnType<typeof listRowSource> | undefined;
   for (const message of messages) {
-    const accountId = message.sourceAccountId || undefined;
-    const clientAccountId = accountId ? message.sourceClientAccountId : undefined;
-    const key = sourceKey(message);
+    // Only for rows without stamps: the others say where they are from.
+    const source = state && !message.sourceAccountId ? (sourceOf ??= listRowSource(state))(message) : undefined;
+    const accountId = message.sourceAccountId || source?.account;
+    const clientAccountId = message.sourceAccountId ? message.sourceClientAccountId : source?.login;
+    const key = sourceKey({ sourceClientAccountId: clientAccountId, sourceAccountId: accountId });
     const group = groups.get(key) ?? { clientAccountId, accountId, ids: [], messages: [] };
     group.ids.push(message.id);
     group.messages.push(message);
     groups.set(key, group);
   }
   return [...groups.values()];
+}
+
+/**
+ * groupBySource for a write: rows without stamps stay in one group for the folder on
+ * screen, unless one of them was read elsewhere and the group has to say where it is.
+ */
+export function groupForWrite<T extends SourceStamped>(get: StoreGet, messages: T[]): SourceBatch<T>[] {
+  return groupBySource(messages, messages.some((message) => sourceElsewhere(get(), message)) ? get() : undefined);
 }
 
 /** Messages of a batch write that were left as they were, and why. */

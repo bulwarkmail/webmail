@@ -3,9 +3,10 @@
 import { ErrorBoundary, EmailListErrorFallback } from "@/components/error";
 import { EmailList } from "@/components/email/email-list";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { isOtherRow, messageMatcher } from "@/stores/email/row-patches";
 import { useProTabStore, type ProEmailTabData, type ProPaneId } from "@/stores/pro-tab-store";
 import { listRowSource, type DraftSource } from "@/lib/draft-source";
-import { resolveUnstampedEmailAccountId } from "@/stores/email/routing";
+import { readSource, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
 import { type Email, type ThreadGroup, type Attachment, type Mailbox } from "@/lib/jmap/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
@@ -17,6 +18,7 @@ import { type useTranslations } from "next-intl";
 import type { StoreGet } from "@/stores/email/types";
 import { emailStoreOf } from "@/stores/email/store-handle";
 import { noteListOfTab } from "@/stores/email/tab-lists";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 export interface MailListProps {
   activeAccountId: string | null;
@@ -41,7 +43,7 @@ export interface MailListProps {
   handleCompose: (onOpen?: (() => void) | undefined) => Promise<void>;
   handleDelete: (email: Email, conversation?: Email[]) => Promise<void>;
   handleEditAsNew: (email: Email) => Promise<void>;
-  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
+  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; answers?: ReplyAnswer; }) => Promise<void>;
   handleEmailPrefetch: (email: Email) => void;
   handleEmailSelect: (email: { id: string; } & Partial<Pick<Email, "sourceClientAccountId" | "sourceAccountId">>, opts?: { cursor?: boolean | undefined; } | undefined) => Promise<OpenEmailOutcome>;
   handleForward: (email?: Email | null) => Promise<void>;
@@ -124,7 +126,8 @@ export function renderMailList(get: StoreGet, {
       searchMailboxId,
     });
     const toTab = (row: Email): ProEmailTabData => {
-      const source = listRowSource(row, { isScheduledView, viewingAccountId, activeAccountId, accountId });
+      const source = (isScheduledView ? undefined : readSource(row, viewingAccountId))
+        ?? listRowSource(row, { isScheduledView, viewingAccountId, activeAccountId, accountId });
       return {
         accountId: source.accountId ?? "",
         clientAccountId: source.localAccountId,
@@ -152,11 +155,11 @@ export function renderMailList(get: StoreGet, {
         // is open: ticking a row beside it doesn't close it.
         onRowTick={mvShell ? (email) => {
           const open = get().selectedEmail;
-          if (open && (!cursorOnly || emailKeyFor(open) === emailKeyFor(email))) return;
+          if (open && (!cursorOnly || messageMatcher(email)(open))) return;
           void handleEmailSelect(email, { cursor: true });
           setCursorOnly(true);
         } : undefined}
-        selectedEmailKey={selectedEmail ? emailKeyFor(selectedEmail) : undefined}
+        selectedEmailKey={selectedEmail && !isOtherRow(activeEmails, selectedEmail) ? emailKeyFor(selectedEmail) : undefined}
         // Until the first page of the folder has arrived an empty list
         // is not an empty folder: it draws its skeleton rows, not "no
         // emails".

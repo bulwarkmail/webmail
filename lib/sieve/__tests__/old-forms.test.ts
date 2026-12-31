@@ -110,11 +110,18 @@ describe('a block changed by hand', () => {
   const NOT_WORD = body('not_contains');
   const OLD = block('body :contains "word"', SEEN);
 
-  it('stays when the rest of the script is in the present form', () => {
+  it('leaves a hand-edited or removed discard rule in the raw editor', () => {
+    const current = generateScript([{ ...NOT_WORD, actions: [{ type: 'discard' }] }]);
+    expect(parseScript(current.replace('not body :contains', 'body :contains')).isOpaque).toBe(true);
+    expect(parseScript(current.replace('not body :contains "word"', 'body :contains "spam"')).isOpaque).toBe(true);
+    expect(parseScript(current.slice(0, current.indexOf('# Rule:'))).isOpaque).toBe(true);
+  });
+
+  it('stays when the rest of an unmarked script is in the present form', () => {
     // Escaped since 1.26.0, long after the body test took its present form.
     const wildcard = { ...testing({ field: 'subject', comparator: 'starts_with', value: 'a?' }), id: 'r2' };
     const other = { ...testing({ field: 'subject', comparator: 'ends_with', value: 'b*' }), id: 'r3' };
-    const present = generateScript([NOT_WORD, wildcard, other]);
+    const present = generateScript([NOT_WORD, wildcard, other]).replace('"externalRulesChecked":true,', '');
     const changed = present.replace('not body :contains', 'body :contains');
     expect(foreign(changed)).toEqual([OLD]);
     expect(saved(changed)).toContain('if body :contains "word"');

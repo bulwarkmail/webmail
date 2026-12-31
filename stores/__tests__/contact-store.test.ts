@@ -359,6 +359,15 @@ describe('contact-store', () => {
       ]);
     });
 
+    it('finds an address that starts with a Turkish İ', () => {
+      useContactStore.setState({
+        contacts: [],
+        directoryPrincipals: [{ name: '', email: 'İpek@example.com' }],
+        recentRecipients: [{ name: '', email: 'İpek.Yilmaz@example.com' }],
+      });
+      expect(useContactStore.getState().getAutocomplete('ipek').map((r) => r.email)).toEqual(['İpek@example.com', 'İpek.Yilmaz@example.com']);
+    });
+
     it('should not lose a name that starts with the query behind ten that only contain it', () => {
       const contacts = Array.from({ length: 12 }, (_, i) =>
         makeContact({ id: `d${i}`, name: { components: [{ kind: 'given', value: `Dan${i}` }], isOrdered: true }, emails: { e0: { address: `dan${i}@example.com` } } }),

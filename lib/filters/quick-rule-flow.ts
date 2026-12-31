@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type BatchActionTarget } from '@/stores/email/types';
-import { emailKeyFor } from '@/lib/thread-utils';
+import { actionKeyFor } from '@/lib/mail-origin';
 import { useFilterStore } from '@/stores/filter-store';
 import { useManagedAccountStore } from '@/stores/managed-account-store';
 import { emailHooks } from '@/lib/plugin-hooks';
@@ -178,7 +178,7 @@ export async function executePlan(target: QuickRuleTarget, plan: RetroPlan): Pro
           if (!ids.has(row.id)) continue;
           const where = resolveEmailBlobContext(mainMailView(), row, viewClient);
           if (where.client !== target.client || (where.accountId ?? target.client.getAccountId()) !== target.accountId) continue;
-          store().setEmailKeywordsLocal(row.id, { ...row.keywords, [step.keyword]: true }, emailKeyFor(row));
+          store().setEmailKeywordsLocal(row.id, { ...row.keywords, [step.keyword]: true }, actionKeyFor(row));
         }
         void emailHooks.onEmailKeywordChange.emit(change);
         break;

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { eventFields } from '../global-search/providers/calendar';
 import { contactToView, emailSummary, emailToReadView, eventToView, fileToView, taskToView } from '../plugin-projection';
 import type { CalendarEvent, CalendarTask, ContactCard, Email, FileNode } from '../jmap/types';
 import { resourceToView, type FileResource } from '@/stores/file-store';
@@ -46,6 +47,13 @@ describe('plugin projections', () => {
     expect(emailSummary(row).accountId).toBe('grp');
     expect(emailToReadView(row).accountId).toBe('grp');
     expect(emailSummary({ ...row, sourceAccountId: undefined })).not.toHaveProperty('accountId');
+  });
+
+  it('gives the address of a guest another program wrote, which has no email of its own', () => {
+    const guest = { name: 'Ben', calendarAddress: 'mailto:ben@example.org', roles: { attendee: true }, participationStatus: 'accepted' };
+    const event = { id: 'e', uid: 'u', calendarIds: { c: true }, participants: { b: guest } } as unknown as CalendarEvent;
+    expect(eventToView(event).participants).toEqual([{ name: 'Ben', email: 'ben@example.org', role: 'attendee', status: 'accepted' }]);
+    expect(eventFields(event)).toContain('ben@example.org');
   });
 
   it("gives an event's meeting link as the app shows it, for event buttons that depend on it", () => {

@@ -15,12 +15,16 @@ import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 /**
  * When a composer last closed, sent or discarded something, and for which
  * messages. A conversation read before that may name a draft that has been
- * replaced since, or none.
+ * replaced since, or none. Both are numbered (nextInOrder).
  */
 export interface DraftsChanged {
-  at: number;
+  order: number;
   messages: Map<string, number>;
 }
+
+let lastInOrder = 0;
+/** What came before what. The clock can't tell when both fall in one millisecond. */
+export const nextInOrder = () => ++lastInOrder;
 
 export interface ReplyDraftsInput {
   activeAccountId: string | null;
@@ -28,10 +32,10 @@ export interface ReplyDraftsInput {
   answeredEmailKey: string | undefined;
   composerSessionId: number;
   client: IJMAPClient | null;
-  conversationDraftsRef: React.RefObject<{ threadId: string; emailKey: string; startedAt: number; drafts: Email[]; } | null>;
+  conversationDraftsRef: React.RefObject<{ threadId: string; emailKey: string; order: number; drafts: Email[]; } | null>;
   draftsChangedRef: React.RefObject<DraftsChanged>;
   forgetDiscardingDraft: (draftId: string) => void;
-  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
+  handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; blobId?: string } | undefined) => Promise<void>;
   /** The list's cursor is on the message, which isn't open. */
   cursorOnly: boolean;
   isScheduledView: boolean;
@@ -73,7 +77,7 @@ export function useReplyDrafts({
   // The open message's reply draft (compose-p2-6), also in Mountain View,
   // whose conversation leaves drafts out (#1937). Not in a phone's
   // conversation, which lists them.
-  const ownReadsRef = useRef(new Map<string, { at: number; drafts: Email[] }>());
+  const ownReadsRef = useRef(new Map<string, { at: number; order: number; drafts: Email[] }>());
   const selectedKey = selectedEmail && emailKeyFor(selectedEmail);
   const replyDraftMessageIds = String(selectedEmail?.messageId ?? '');
   useEffect(() => {
@@ -85,15 +89,15 @@ export function useReplyDrafts({
     const key = emailKeyFor(open);
     const looked = () => { replyDraftLookedRef.current = key; };
     const noted = conversationDraftsRef.current;
-    const changedAt = draftsChangedRef.current.messages.get(key);
+    const changed = draftsChangedRef.current.messages.get(key);
     // A one-message count skips the desktop conversation fetch. A reply
     // may have been saved since the list loaded, so check once on open.
     const readSeparately = !readerConversationView || emailStore.getState().threadEmailCounts.get(threadKeyFor(open)) === 1;
     const ownRead = readSeparately ? ownReadsRef.current.get(key) : undefined;
     const known = noted && noted.threadId === open.threadId && noted.emailKey === key
-      && (changedAt === undefined || noted.startedAt > changedAt) ? noted.drafts
-      : ownRead && Date.now() - ownRead.at < DRAFTS_FRESH_MS && ownRead.at > draftsChangedRef.current.at ? ownRead.drafts : null;
-    const fresh = replyDraftScan?.emailKey === key || (changedAt !== undefined && !known)
+      && (changed === undefined || noted.order > changed) ? noted.drafts
+      : ownRead && Date.now() - ownRead.at < DRAFTS_FRESH_MS && ownRead.order > draftsChangedRef.current.order ? ownRead.drafts : null;
+    const fresh = replyDraftScan?.emailKey === key || (changed !== undefined && !known)
       || (!known && readSeparately && !cursorOnly);
     if (!fresh && !known) {
       // The conversation isn't here yet: keep what this message had.
@@ -109,22 +113,23 @@ export function useReplyDrafts({
     if (!threadClient) return;
     let cancelled = false;
     void (async () => {
-      const startedAt = Date.now();
+      const at = Date.now();
+      const order = nextInOrder();
       const read = fresh ? await threadDrafts(threadClient, open.threadId, accountId).catch(() => null) : known;
       const found = await findReplyDraft(read ?? [], open, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
       if (cancelled) return;
       if (read) looked();
       if (read && fresh && readSeparately) {
         if (ownReadsRef.current.size > 50) ownReadsRef.current.clear();
-        ownReadsRef.current.set(key, { at: startedAt, drafts: read });
+        ownReadsRef.current.set(key, { at, order, drafts: read });
       }
       // Nothing left to look for. With a draft the look repeats, unless the
       // conversation was read since: the list may still count the message alone.
-      if (fresh && read && !found && draftsChangedRef.current.messages.get(key) === changedAt) draftsChangedRef.current.messages.delete(key);
+      if (fresh && read && !found && draftsChangedRef.current.messages.get(key) === changed) draftsChangedRef.current.messages.delete(key);
       setReplyDraft(found ? {
         emailKey: key,
         draft: { ...found, sourceClientAccountId: open.sourceClientAccountId, sourceAccountId: open.sourceAccountId },
-        source: { accountId, localAccountId: clientAccountId ?? activeAccountId ?? undefined },
+        source: { accountId: accountId ?? threadClient.getAccountId(), localAccountId: clientAccountId ?? activeAccountId ?? undefined },
       } : null);
     })();
     return () => { cancelled = true; };
@@ -134,9 +139,9 @@ export function useReplyDrafts({
   // message it answers may not be the open one any more: it is looked at when
   // it opens again.
   const scanReplyDrafts = (answered: string | undefined) => {
-    const at = Date.now();
-    draftsChangedRef.current.at = at;
-    if (answered) draftsChangedRef.current.messages.set(answered, at);
+    const order = nextInOrder();
+    draftsChangedRef.current.order = order;
+    if (answered) draftsChangedRef.current.messages.set(answered, order);
     const open = emailStore.getState().selectedEmail;
     if (open) setReplyDraftScan((prev) => ({ emailKey: emailKeyFor(open), n: (prev?.n ?? 0) + 1 }));
   };
@@ -150,7 +155,7 @@ export function useReplyDrafts({
     setReplyDraft(null);
     noteDiscardingDraft(kept.draft.id);
     discardWithUndo(() => {
-      void handleDiscardDraft(kept.draft.id, kept.source).then(() => {
+      void handleDiscardDraft(kept.draft.id, { ...kept.source, blobId: kept.draft.blobId }).then(() => {
         forgetDiscardingDraft(kept.draft.id);
         scanReplyDrafts(kept.emailKey);
       });

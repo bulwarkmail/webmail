@@ -1,4 +1,4 @@
-import { namespacedFolder } from "@/stores/email/routing";
+import { namespacedFolder, withOwnSource } from "@/stores/email/routing";
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -12,7 +12,7 @@ import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { ArchiveMailboxNotFoundError, archiveAggregateSelection, archiveTarget, ensureArchiveMailbox, findArchiveMailbox } from "@/stores/email/archive";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { moveSourceMailboxId } from "@/stores/email/moves";
-import { isAggregateListView, resolveEmailActionContext } from "@/stores/email/routing";
+import { isMergedList, resolveEmailActionContext } from "@/stores/email/routing";
 import { ruleKeys } from "@/stores/email/row-where";
 import { resolveSelectedEmails, resolveSelectionRows } from "@/stores/email/source-batches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -60,7 +60,7 @@ function groupForArchive(selected: Email[], client: IJMAPClient, clientForSource
       group.stamped ||= stamped;
     } else groups.push({
       ...context, emails: [email], stamped, updatedIds: new Set(), createdArchive: false,
-      loginId: email.sourceClientAccountId ?? get().viewingAccountId ?? useAuthStore.getState().activeAccountId,
+      loginId: withOwnSource(get(), email).sourceClientAccountId ?? get().viewingAccountId ?? useAuthStore.getState().activeAccountId,
     });
   }
   return groups;
@@ -246,7 +246,7 @@ function withFailedRowsKept(state: EmailStore, failedEmails: Email[], failedRows
   };
 }
 
-/** Archives the selection of a list of one account (or the messages `keys` names), each owner into its own Archive. */
+/** Archives the selection of a folder or of a search in one (or the messages `keys` names), each owner into its own Archive. */
 async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGet, keys?: Set<string>): Promise<boolean> {
   const { selectedMailbox } = get();
   const selected = resolveSelectedEmails({ ...get(), selectedEmailKeys: keys ?? get().selectedEmailKeys });
@@ -271,7 +271,8 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
     ?? unstampedContext.mailboxes.find(m => !m.isShared)?.accountId;
   // Match the actual authenticated client and owner, including an unstamped
   // list row whose open viewer carries source stamps for that same account.
-  const groupForEmail = (email: Email) => {
+  const groupForEmail = (listed: Email) => {
+    const email = withOwnSource(get(), listed);
     const stamped = !!(email.sourceClientAccountId && email.sourceAccountId);
     const actionClient = stamped
       ? clientForSource(email.sourceClientAccountId!)
@@ -326,7 +327,7 @@ export function createArchiveSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       // The ticks as the conversation rule lets Archive take them.
       const keys = named ?? ruleKeys(get, client, 'archive');
       if ((keys ?? get().selectedEmailKeys).size === 0) return true;
-      if (isAggregateListView(get)) {
+      if (isMergedList(get())) {
         // The listed rows and the members of expanded threads the selection
         // names; a selected row found in neither is reported (resolveSelectionRows).
         const { rows, unknown } = resolveSelectionRows(get, keys);

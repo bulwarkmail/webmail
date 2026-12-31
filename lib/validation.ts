@@ -1,5 +1,6 @@
 import { decodeSegment } from '@/lib/decode-segment';
 import { parseHttpUrl } from '@/lib/http-url';
+import { isSendableDomain, toAsciiEmail } from '@/lib/idn';
 
 /**
  * Whether typed text has the shape of an address (something@domain.tld),
@@ -35,6 +36,21 @@ export function isValidEmail(email: string): boolean {
 }
 
 /**
+ * Whether mail can go to `address`, whose domain may be written in its own
+ * script (`info@bücher.de`): it is sent in ASCII form, exactly as it reads.
+ */
+export function isValidRecipient(address: string): boolean {
+  const ascii = toAsciiEmail(address);
+  return isValidEmail(ascii) && isSendableDomain(ascii);
+}
+
+/** Typed text as the address of a guest, its domain in ASCII form; null when it has no address's shape (looksLikeEmailAddress) or no such domain. */
+export function guestAddress(text: string): string | null {
+  const ascii = toAsciiEmail(text.trim());
+  return looksLikeEmailAddress(ascii) && isSendableDomain(ascii) ? ascii : null;
+}
+
+/**
  * Validate comma-separated email list
  * @returns Object with validation result and invalid emails
  */
@@ -47,7 +63,7 @@ export function validateEmailList(csv: string): {
   }
 
   const emails = csv.split(',').map(e => e.trim()).filter(Boolean);
-  const invalid = emails.filter(e => !isValidEmail(e));
+  const invalid = emails.filter(e => !isValidRecipient(e));
 
   return {
     valid: invalid.length === 0,
@@ -67,7 +83,7 @@ export function isValidUnsubscribeUrl(url: string): boolean {
   if (url.startsWith('mailto:')) {
     const email = url.substring(7);
     const emailPart = email.split('?')[0];
-    return isValidEmail(emailPart);
+    return isValidRecipient(decodeSegment(emailPart));
   }
 
   return parseHttpUrl(url) !== null;
@@ -124,7 +140,8 @@ export function parseMailtoUrl(url: string): { to: string[]; subject?: string; b
   const to = addressPart
     .split(',')
     .map(a => decodeSegment(a).trim())
-    .filter(a => isValidEmail(a));
+    .filter(isValidRecipient)
+    .map(toAsciiEmail);
 
   let subject: string | undefined;
   let body: string | undefined;
@@ -135,7 +152,7 @@ export function parseMailtoUrl(url: string): { to: string[]; subject?: string; b
     const value = decodeSegment(pair.slice(eq + 1));
     if (key === 'subject') subject = value;
     else if (key === 'body') body = value;
-    else if (key === 'to' && isValidEmail(value.trim())) to.push(value.trim());
+    else if (key === 'to' && isValidRecipient(value.trim())) to.push(toAsciiEmail(value.trim()));
   }
 
   return to.length > 0 ? { to, subject, body } : null;
@@ -167,9 +184,9 @@ export function parseUnsubscribeMailto(url: string): { to: [string]; subject?: s
   } catch {
     to = addresses[0].trim();
   }
-  if (!isValidEmail(to)) return null;
+  if (!isValidRecipient(to)) return null;
 
   const subject = parsed.subject?.replace(/[\r\n]+/g, ' ').trim().slice(0, UNSUBSCRIBE_SUBJECT_MAX) || undefined;
   const body = parsed.body?.slice(0, UNSUBSCRIBE_BODY_MAX) || undefined;
-  return { to: [to], subject, body };
+  return { to: [toAsciiEmail(to)], subject, body };
 }

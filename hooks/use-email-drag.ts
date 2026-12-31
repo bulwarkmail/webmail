@@ -27,6 +27,7 @@ import { toast } from "@/stores/toast-store";
 import { type RowAction } from "@/lib/conversation-row";
 import { listSelectionFor, ticksConversation } from "@/stores/email/row-where";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
+import { useDragRest } from "./use-drag-rest";
 
 interface UseEmailDragOptions {
   email: Email;
@@ -43,6 +44,10 @@ interface UseEmailDragReturn {
   dragHandlers: {
     draggable: boolean;
     onPointerEnter?: () => void;
+    onPointerLeave?: () => void;
+    onPointerUp?: () => void;
+    /** A row with a press handler of its own calls this from it. */
+    onPointerDown?: () => void;
     onDragStart: (e: DragEvent<HTMLDivElement>) => void;
     onDragEnd: (e: DragEvent<HTMLDivElement>) => void;
   };
@@ -51,7 +56,13 @@ interface UseEmailDragReturn {
 
 // Rows in the same selection share a bundle. Scope cached bytes to the actual
 // authenticated client, owner and message, since raw email/blob IDs can collide.
-type EmailBundleEntry = FileEntry & { onError?: () => void };
+type EmailBundleEntry = FileEntry & {
+  onError?: () => void;
+  /** Every message is here; only the zip is missing. */
+  loaded?: boolean;
+  /** Lets the zip be made: a press or a drag, never the pointer resting. */
+  zip: () => void;
+};
 
 let currentBundle: EmailBundleEntry | null = null;
 
@@ -61,14 +72,12 @@ function selectionKey(emails: RoutedEmail[], bundleOptions: EmailFilenameOptions
   return JSON.stringify([emails.map((entry) => entry.key).sort(), bundleOptions]);
 }
 
-async function buildEmailZip(emails: RoutedEmail[]): Promise<string> {
+async function buildEmailZip(emails: RoutedEmail[], signal: AbortSignal, pressed: Promise<void>, onLoaded: () => void): Promise<string> {
   if (emails.length === 0 || emails.some(({ email, client }) => !email.blobId || !client)) {
     throw new Error("Every selected message must have a blob and source client to export a ZIP");
   }
-  const { default: JSZip } = await import("jszip");
-  const zip = new JSZip();
   const used = new Set<string>();
-  await Promise.all(
+  const files = await Promise.all(
     emails.map(async ({ email: em, client, accountId, name: filename }) => {
       const base = filename.replace(/\.eml$/, "");
       // Full id, not a prefix: messages in one thread share their leading
@@ -76,10 +85,14 @@ async function buildEmailZip(emails: RoutedEmail[]): Promise<string> {
       // prefix collision here used to spin the main thread forever (#1039).
       const name = uniqueFilename(used, base, ".eml", em.id);
       used.add(name.toLowerCase());
-      const blob = await client!.fetchBlob(em.blobId!, name, "message/rfc822", accountId);
-      zip.file(name, blob);
+      return { name, blob: await client!.fetchBlob(em.blobId!, name, "message/rfc822", accountId, { signal }) };
     }),
   );
+  onLoaded();
+  await pressed;
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  for (const { name, blob } of files) zip.file(name, blob);
   const zipBlob = await zip.generateAsync({ type: "blob", mimeType: "application/zip" });
   return keepDragBlob(URL.createObjectURL(zipBlob), zipBlob);
 }
@@ -87,27 +100,37 @@ async function buildEmailZip(emails: RoutedEmail[]): Promise<string> {
 function prefetchEmailBundle(
   emails: RoutedEmail[],
   bundleOptions: EmailFilenameOptions,
-  onError?: () => void,
+  drag?: { onError: () => void },
 ): void {
   const key = selectionKey(emails, bundleOptions);
   if (currentBundle?.key === key && (currentBundle.url || currentBundle.promise)) {
-    // Hover is silent. The first drag joining this build owns its one error
-    // notification, even when several selected rows join the same promise.
-    currentBundle.onError ??= onError;
+    if (drag) {
+      // Hover is silent. The first drag joining this build owns its one error
+      // notification, even when several selected rows join the same promise.
+      currentBundle.onError ??= drag.onError;
+      currentBundle.abort = undefined;
+      currentBundle.zip();
+    }
     return;
   }
   if (currentBundle?.url) {
     const old = currentBundle.url;
     revokeLater(old);
   }
+  const abort = new AbortController();
+  let zip!: () => void;
+  const pressed = new Promise<void>((resolve) => { zip = resolve; });
+  if (drag) zip();
   const entry: EmailBundleEntry = {
     key,
     name: bundleExportFilename(emails.length, bundleOptions),
     url: null,
     promise: null,
-    onError,
+    onError: drag?.onError,
+    abort: drag ? undefined : abort,
+    zip,
   };
-  entry.promise = buildEmailZip(emails)
+  entry.promise = buildEmailZip(emails, abort.signal, pressed, () => { entry.loaded = true; })
     .then((url) => {
       if (currentBundle === entry) entry.url = url;
       else revokeLater(url);
@@ -124,6 +147,14 @@ function prefetchEmailBundle(
     })
     .finally(() => { entry.promise = null; });
   currentBundle = entry;
+}
+
+/** Stops a download no drag asked for. Messages that are all here stay. */
+function cancelEmailBundle(): void {
+  const entry = currentBundle;
+  if (!entry?.promise || !entry.abort || entry.loaded) return;
+  currentBundle = null;
+  entry.abort.abort();
 }
 
 function getReadyBundle(emails: RoutedEmail[], bundleOptions: EmailFilenameOptions): { url: string; name: string } | null {
@@ -155,17 +186,20 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
   );
 
   const dragOutEnabled = !isMobile && isDragOutSupported() && !!client;
-  const { prefetchSingle, dragSingle, releaseSingle } = useSingleEmailFile(email, client, filenameOptions, dragOutEnabled);
+  const { prefetchSingle, cancelSingle, dragSingle, releaseSingle } = useSingleEmailFile(email, client, filenameOptions, dragOutEnabled);
 
-  const handlePointerEnter = useCallback(() => {
+  // What a drag of this row carries to the desktop.
+  const filesOfRow = useCallback(() => {
     const state = emailStore.getState();
+    return state.selectedEmailKeys.has(emailKeyFor(email)) ? resolveSelectedEmails(state) : threadEmails || [email];
+  }, [emailStore, email, threadEmails]);
+
+  const handleRest = useCallback(() => {
     if (!dragOutEnabled) return;
-    const selected = state.selectedEmailKeys.has(emailKeyFor(email))
-      ? resolveSelectedEmails(state)
-      : threadEmails || [email];
+    const selected = filesOfRow();
     if (!selected.every((em) => canExport(deviceSubjectOf(em, emailStore.getState)))) return;
-    // The rows the pointer passes over are no sign of a drag: a large message,
-    // or a selection large together, waits for the drag itself.
+    // A resting pointer is a weak sign of a drag: a large message, or a
+    // selection large together, waits for the drag itself.
     if (selected.reduce((total, em) => total + (em.size || 0), 0) > HOVER_PREFETCH_MAX_BYTES) return;
     if (selected.length > 1) {
       if (selected.some((em) => em.blobId)) {
@@ -174,7 +208,21 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
     } else if (selected[0]) {
       prefetchSingle(selected[0]);
     }
-  }, [emailStore, dragOutEnabled, email, threadEmails, prefetchSingle, filenameOptions, bundleOptions]);
+  }, [emailStore, dragOutEnabled, filesOfRow, prefetchSingle, filenameOptions, bundleOptions]);
+
+  const handleStop = useCallback(() => {
+    cancelSingle();
+    cancelEmailBundle();
+  }, [cancelSingle]);
+  const rest = useDragRest(handleRest, handleStop);
+
+  const handlePointerDown = useCallback(() => {
+    if (!currentBundle?.promise) return;
+    const selected = filesOfRow();
+    if (selected.length < 2) return;
+    const routed = selected.map((em) => routeEmail(emailStore.getState, em, filenameOptions));
+    if (currentBundle.key === selectionKey(routed, bundleOptions)) currentBundle.zip();
+  }, [emailStore, filesOfRow, filenameOptions, bundleOptions]);
 
   const handleDragStart = useCallback((e: DragEvent<HTMLDivElement>) => {
     const state = emailStore.getState();
@@ -247,7 +295,7 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
           );
         } else {
           // Kick off the bundle build for the next attempt.
-          prefetchEmailBundle(routed, bundleOptions, () => toast.error(tNotifications("export_email_error")));
+          prefetchEmailBundle(routed, bundleOptions, { onError: () => toast.error(tNotifications("export_email_error")) });
         }
       }
     }
@@ -272,7 +320,7 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
       ? { draggable: false, onDragStart: () => {}, onDragEnd: () => {} }
       : {
           draggable: true,
-          onPointerEnter: dragOutEnabled ? handlePointerEnter : undefined,
+          ...(dragOutEnabled ? { ...rest, onPointerDown: handlePointerDown } : {}),
           onDragStart: handleDragStart,
           onDragEnd: handleDragEnd,
         },

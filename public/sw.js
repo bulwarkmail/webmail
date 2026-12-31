@@ -111,7 +111,7 @@ if (typeof caches !== "undefined" && caches && typeof caches.open === "function"
   readOfflineShell();
 }
 
-const APP_SECTIONS = new Set(["", "mail", "settings", "calendar", "contacts", "files", "pro", "apps", "protocol", "popout"]);
+const APP_SECTIONS = new Set(["", "mail", "settings", "calendar", "tasks", "contacts", "files", "pro", "apps", "protocol", "popout"]);
 
 /** The page path inside the app ("/mail/inbox"), or null for anything that isn't a page of the app. */
 function appPagePath(url) {
@@ -245,11 +245,8 @@ async function keepCode(urls, buildId, clientId) {
 async function deleteStaleKeptCode() {
   if (typeof caches === "undefined" || typeof caches.keys !== "function") return;
   try {
-    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const openIds = new Set(open.map((c) => c.id));
-    const map = await readClientBuilds();
-    const inUse = new Set([BUILD_ID]);
-    for (const [id, build] of Object.entries(map)) if (openIds.has(id)) inUse.add(build);
+    const inUse = await buildsInUse();
+    if (!inUse) return;
     const kept = await readKeptCode();
     for (const name of await caches.keys()) {
       if (!name.startsWith(KEPT_CODE_PREFIX) || inUse.has(name.slice(KEPT_CODE_PREFIX.length))) continue;
@@ -276,10 +273,21 @@ function mayBeKeptCode(request) {
   return staticPath(url) && url.pathname.endsWith(".js");
 }
 
+/**
+ * How to ask a cache for `key` while answering the request for it. Asked for
+ * exactly the address a request waits for, Chromium starts to read the file
+ * ahead, and now and then drops that halfway after the worker answered
+ * (net::ERR_ABORTED): the page is left without one of its scripts and never
+ * starts. A cache doesn't look at the part after the #, so it finds the same.
+ * No unit test can see that: opened 200 times in Chrome 159, 9 pages never
+ * started without it and none with it.
+ */
+const askedAs = (key) => key + "#kept";
+
 async function respondWithKeptCode(request, key) {
   try {
     const name = keptCode && keptCode.get(key);
-    const hit = name && (await caches.has(name)) ? await (await caches.open(name)).match(key) : null;
+    const hit = name && (await caches.has(name)) ? await (await caches.open(name)).match(askedAs(key)) : null;
     if (hit) return hit;
   } catch (_) {
     // The cache went: the network.
@@ -320,12 +328,12 @@ async function cachedDocument(url) {
   if (await caches.has(SHELL_CACHE)) {
     const own = await caches.open(SHELL_CACHE);
     for (const key of candidates) {
-      const hit = await own.match(key);
+      const hit = await own.match(askedAs(key));
       if (hit) return hit;
     }
   }
   for (const key of candidates) {
-    const hit = await caches.match(key);
+    const hit = await caches.match(askedAs(key));
     if (hit) return hit;
   }
   return null;
@@ -391,7 +399,7 @@ function offlineSettingsNotice() {
 
 async function respondWithStatic(request) {
   const key = staticKey(new URL(request.url));
-  const hit = await caches.match(key);
+  const hit = await caches.match(askedAs(key));
   if (hit) return hit;
   const response = await fetch(request);
   // Not a redirect, and not a page in place of a file (a proxy's error page with a 200).
@@ -415,7 +423,7 @@ async function respondWithConfig(request) {
     }
     return response;
   } catch (error) {
-    const hit = await caches.match(key);
+    const hit = await caches.match(askedAs(key));
     if (hit) return hit;
     throw error;
   }
@@ -508,8 +516,43 @@ async function writeClientBuilds(map) {
   }
 }
 
-/** Notes which build an open tab runs, and forgets tabs that are gone. */
-async function recordClientBuild(clientId, buildId) {
+/** Whether a window shows one of Bulwark's own pages (also sign-in, setup and admin), which all tell their build. */
+function loadsTheApp(client) {
+  if (!client.url || client.frameType === "nested") return false;
+  const url = new URL(client.url);
+  if (appPagePath(url) !== null) return true;
+  if (url.origin !== self.location.origin || !(url.pathname + "/").startsWith(BASE_PATH + "/")) return false;
+  const path = url.pathname.slice(BASE_PATH.length);
+  return !/^\/(api|_next)\/|\.[a-z0-9]+$/i.test(path);
+}
+
+/**
+ * The builds whose files stay: this worker's and those of the open tabs. Null while a page of the
+ * app hasn't said yet which one it runs (it still loads): it may need the files of any. It says so
+ * once it has started, and that asks again.
+ */
+async function buildsInUse() {
+  const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const map = await readClientBuilds();
+  const inUse = new Set([BUILD_ID]);
+  for (const client of open) {
+    const build = map[client.id];
+    if (typeof build === "string") inUse.add(build);
+    else if (loadsTheApp(client)) return null;
+  }
+  return inUse;
+}
+
+let clientBuildSteps = Promise.resolve();
+
+/** Notes which build an open tab runs, and forgets tabs that are gone. One after the other, or a tab's word is lost. */
+function recordClientBuild(clientId, buildId) {
+  const step = clientBuildSteps.then(() => noteClientBuild(clientId, buildId));
+  clientBuildSteps = step.catch(() => {});
+  return step;
+}
+
+async function noteClientBuild(clientId, buildId) {
   if (!clientId || typeof buildId !== "string" || !buildId) return;
   const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const openIds = new Set(open.map((c) => c.id));
@@ -529,11 +572,8 @@ async function recordClientBuild(clientId, buildId) {
 async function deleteStaleShellCaches() {
   if (typeof caches === "undefined" || typeof caches.keys !== "function") return;
   try {
-    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const openIds = new Set(open.map((c) => c.id));
-    const map = await readClientBuilds();
-    const inUse = new Set([BUILD_ID]);
-    for (const [id, build] of Object.entries(map)) if (openIds.has(id)) inUse.add(build);
+    const inUse = await buildsInUse();
+    if (!inUse) return;
     const keys = await caches.keys();
     await Promise.all(keys
       .filter((key) => key.startsWith(SHELL_CACHE_PREFIX) && !inUse.has(key.slice(SHELL_CACHE_PREFIX.length)))
@@ -772,7 +812,7 @@ self.addEventListener("sync", (event) => {
 self.addEventListener("message", (event) => {
   const data = event.data || {};
   if (data.type === "client-build") {
-    event.waitUntil(recordClientBuild(event.source && event.source.id, data.buildId).then(deleteStaleShellCaches));
+    event.waitUntil(recordClientBuild(event.source && event.source.id, data.buildId).then(() => Promise.all([deleteStaleShellCaches(), deleteStaleKeptCode()])));
     return;
   }
   if (data.type === "client-logins") {

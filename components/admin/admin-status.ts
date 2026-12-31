@@ -3,6 +3,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, type LicenseAdminStatus } from '@/lib/license/types';
 import type { UpdateStatus } from '@/lib/version-check/types';
 import { hostOrText } from '@/lib/http-url';
+import type { MixedBuild } from '@/lib/installed-build';
 
 /**
  * What the admin sidebar shows next to its entries, and what needs the
@@ -26,6 +27,8 @@ export interface AdminStatusData {
   telemetryOn: boolean | null;
   /** The Node.js version the server runs on, when it is one with a known security hole. */
   unsafeNode?: string | null;
+  /** Both versions, when the program folder holds files of two releases. */
+  mixedBuild?: MixedBuild | null;
 }
 
 async function readJson<T>(path: string): Promise<T | null> {
@@ -47,7 +50,7 @@ export async function fetchAdminStatus(): Promise<AdminStatusData> {
     readJson<unknown[]>('/api/admin/themes'),
     readJson<LicenseAdminStatus>('/api/admin/license'),
     readJson<{ consent?: string }>('/api/admin/telemetry'),
-    readJson<{ unsafeNode?: string | null }>('/api/admin/version'),
+    readJson<{ unsafeNode?: string | null; mixedBuild?: MixedBuild | null }>('/api/admin/version'),
   ]);
   return {
     config,
@@ -59,6 +62,7 @@ export async function fetchAdminStatus(): Promise<AdminStatusData> {
     licence: licence && typeof licence === 'object' && 'users' in licence ? licence : null,
     telemetryOn: telemetry ? telemetry.consent === 'on' : null,
     unsafeNode: version?.unsafeNode ?? null,
+    mixedBuild: version?.mixedBuild ?? null,
   };
 }
 
@@ -135,6 +139,7 @@ export function adminAttention(data: AdminStatusData | null, t: Translate): Admi
     const adminPassword = data.config.adminPassword;
     if (adminPassword?.value && adminPassword.source === 'env') list.push({ page: 'auth', body: t('attention_admin_password') });
   }
+  if (data.mixedBuild) list.push({ page: 'version', body: t('attention_mixed_build', { ...data.mixedBuild }) });
   if (data.unsafeNode) list.push({ page: 'version', body: t('attention_node', { version: data.unsafeNode }) });
   const licence = licenceAttention(data.licence, t);
   if (licence) list.push({ page: 'license', body: licence });

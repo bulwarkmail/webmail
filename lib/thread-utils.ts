@@ -1,3 +1,4 @@
+import { mayShareOrigin } from "@/lib/jmap/core/origin";
 import type { Email, ThreadGroup } from "./jmap/types";
 import { shownSenderName } from "./sender-name";
 import { compareEmails, hasTextLevels, type HeldKeywords, type SortLevel } from "./message-list-order";
@@ -119,13 +120,13 @@ export function groupEmailsByThread(
 /**
  * The messages a conversation row stands for, given one of them: every
  * message of its conversation the list holds. A message the list doesn't
- * hold stands alone.
+ * hold stands alone. Only rows read where the message was are of it.
  */
 export function conversationInList(email: Email, listEmails: Email[]): Email[] {
   if (!email.threadId) return [email];
   const key = emailKeyFor(email);
   const threadKey = threadKeyFor(email);
-  const members = listEmails.filter((e) => e.threadId && threadKeyFor(e) === threadKey);
+  const members = listEmails.filter((e) => e.threadId && threadKeyFor(e) === threadKey && mayShareOrigin(email, e));
   return members.some((e) => emailKeyFor(e) === key) ? members : [email];
 }
 

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
+import { foldCase } from "@/lib/lower-case-same-length";
 import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import type { ContactCard } from "@/lib/jmap/types";
@@ -69,10 +70,10 @@ export function ContactGroupForm({
 
   const filteredIndividuals = useMemo(() => {
     if (!memberSearch) return individuals;
-    const lower = memberSearch.toLowerCase();
+    const lower = foldCase(memberSearch);
     return individuals.filter((c) => {
-      const n = getContactDisplayName(c).toLowerCase();
-      const e = getContactPrimaryEmail(c).toLowerCase();
+      const n = foldCase(getContactDisplayName(c));
+      const e = foldCase(getContactPrimaryEmail(c));
       return n.includes(lower) || e.includes(lower);
     });
   }, [individuals, memberSearch]);

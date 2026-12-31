@@ -9,6 +9,7 @@ import { baseEventStoreId, isServerRecurrenceInstance, storeIdBeside } from "@/l
 import { movedEvent, whenAfterMove, type EventEditorState } from "@/lib/recurrence-series-changes";
 import { deleteOccurrence, saveOccurrenceEdit } from "@/lib/recurrence-scope-edit";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
+import { OtherAccountCalendarError, isInOtherAccount } from "@/stores/calendar/routing";
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
@@ -202,7 +203,14 @@ export function useCalendarSave(
     const save = async (sendSchedulingMessages: boolean | undefined): Promise<void> => {
       try {
         if (editEvent) {
-          if (isRecurringEvent(editEvent)) {
+          const recurring = isRecurringEvent(editEvent);
+          // Before the first of the writes a series can take. From one
+          // occurrence on, the rest becomes a series of its own there.
+          const { calendars: allCalendars, accountClientsActiveId } = useCalendarStore.getState();
+          if (!(recurring && scope === "this_and_future") && isInOtherAccount(editEvent, data.calendarIds, allCalendars, accountClientsActiveId)) {
+            throw new OtherAccountCalendarError();
+          }
+          if (recurring) {
             await changeSeries(scope, {
               type: "edit",
               event: editEvent,
