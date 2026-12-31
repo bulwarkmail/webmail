@@ -27,6 +27,13 @@ describe('composerDataFromDraft', () => {
     expect(open({ ...DRAFT, headers: { 'X-Bulwark-Signature': 'none' } } as unknown as Email).signatureAtEnd).toBe(false);
     expect(open(DRAFT).signatureAtEnd).toBeUndefined();
   });
+
+  // A group's draft can be saved to the user's own account, which doesn't have the parts.
+  it('says which login and account the attachments are in', () => {
+    const draft = { ...DRAFT, attachments: [{ partId: '2', blobId: 'part-2', name: 'plan.pdf', type: 'application/pdf', size: 1234 }] } as unknown as Email;
+    const data = composerDataFromDraft(draft, { identities: [], noSubject: '(no subject)', accountId: 'team', localAccountId: 'login-1' });
+    expect(data.attachments?.[0]).toMatchObject({ blobId: 'part-2', sourceAccountId: 'login-1', sourceJmapAccountId: 'team' });
+  });
 });
 
 // compose-p3-3: Reply all on a message with a reply draft resumes the draft
