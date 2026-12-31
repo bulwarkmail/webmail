@@ -22,6 +22,7 @@ import { useStructuredMail } from "./structured-mail/use-structured-mail";
 
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
+import { ConversationMessageChips } from "./conversation-message-chips";
 import { ImportanceChip } from "./importance-chip";
 import { isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
 import { mailLanguage } from "@/lib/mail-language";
@@ -571,6 +572,7 @@ function EmailCard({
             <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} interactive={false} />
             <ReceivedLabelChip email={email} />
             <ImportanceChip email={email} />
+            <ConversationMessageChips email={email} />
             {isDraft && (
               <span data-testid="conversation-draft-label" className="text-xs font-medium text-destructive shrink-0">
                 {t('email_list.draft')}

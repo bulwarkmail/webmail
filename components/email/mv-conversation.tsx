@@ -34,6 +34,7 @@ import { readability } from "@/lib/plugin-sandbox/assistant/b.projection";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { NotesAfter, useHasNotesAfter } from "@/components/team-mailboxes/team-conversation";
 import { ReceivedLabelChip } from "./received-label-chip";
+import { ConversationMessageChips } from "./conversation-message-chips";
 import { ImportanceChip } from "./importance-chip";
 import { SenderCheckNotice } from "./sender-check-notice";
 import { SenderNameLine } from "./sender-name-line";
@@ -175,6 +176,7 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
           )}
           <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
         </span>
+        <ConversationMessageChips email={email} className="mt-0.5" />
         <span dir="auto" className="block text-sm text-muted-foreground truncate text-start">{cleanMailListPreview(email.preview)}</span>
       </span>
     </button>
@@ -317,6 +319,7 @@ export function MvExpandedConversationCard({
             <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} className="self-center" />
             <ReceivedLabelChip email={email} className="self-center" />
             <ImportanceChip email={email} className="self-center" />
+            <ConversationMessageChips email={email} className="self-center" />
             <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
           </span>
           <MessageRecipientsLine
