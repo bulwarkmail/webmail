@@ -13,6 +13,7 @@ import { coverWindowRow } from "@/lib/desktop/window-row";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { cn } from "@/lib/cn";
+import { isAppShortcutBlocked } from "@/lib/keyboard";
 
 export interface PreviewNeighbours {
   /** The previous and next previewable file of the folder, if any. */
@@ -194,7 +195,8 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
     const elsewhere = (e: KeyboardEvent) => inArea && e.target instanceof Element && e.target !== document.body && !shellRef.current?.contains(e.target);
     const onEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (elsewhere(e)) return;
+        // From a tab or a folder too, but not from the search or an open menu beside the file.
+        if (elsewhere(e) && isAppShortcutBlocked(e)) return;
         // The dialog or menu closes first; the preview stays.
         if (inDialogAbove(e) || keyInMenu(e)) return;
         e.stopPropagation();

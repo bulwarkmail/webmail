@@ -71,6 +71,19 @@ describe('an attachment shown in the mail area', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('closes with Escape from a tab beside it, but not from an open menu there', () => {
+    const onClose = vi.fn();
+    render(<><button>Tab of the message</button><button aria-haspopup="menu" aria-expanded="false">Account</button><Mail onClose={onClose} /></>);
+    openIt();
+    const account = screen.getByRole('button', { name: 'Account' });
+    account.setAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(account, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    account.setAttribute('aria-expanded', 'false');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Tab of the message' }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves the focus in the search when it closes because of a search', () => {
     const { rerender } = render(<><input aria-label="Search mail" /><PreviewArea><p>file</p></PreviewArea></>);
     const search = screen.getByLabelText('Search mail');
