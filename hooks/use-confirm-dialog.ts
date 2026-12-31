@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { usePromiseDialog } from "@/hooks/use-promise-dialog";
+import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { toast } from "@/stores/toast-store";
 
@@ -29,11 +30,15 @@ function hasMissingText(options: ConfirmOptions): boolean {
  */
 export function useCanAsk(): (options: ConfirmOptions, readEarly?: boolean) => boolean {
   const t = useTranslations("confirm_dialog");
-  return useCallback((options, readEarly = false) => {
-    if (options.variant !== "destructive" || (isFullCatalogReady() && !readEarly) || !hasMissingText(options)) return true;
-    toast.error(t("not_loaded"));
-    return false;
-  }, [t]);
+  // The same function on every render: the rows of the mail list get it through `confirm`.
+  const { canAsk } = useStableHandlers({
+    canAsk: (options: ConfirmOptions, readEarly = false): boolean => {
+      if (options.variant !== "destructive" || (isFullCatalogReady() && !readEarly) || !hasMissingText(options)) return true;
+      toast.error(t("not_loaded"));
+      return false;
+    },
+  });
+  return canAsk;
 }
 
 export function useConfirmDialog() {
