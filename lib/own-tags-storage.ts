@@ -6,11 +6,12 @@
  * Every tab of the browser writes here, and a lock can bring back an older
  * copy. So a record is never replaced by another one but joined with it
  * (mergeOwnTags): each waiting change has a key, and `done` names the ones that
- * are over, so neither gets lost and none that was sent comes back.
+ * are over, so neither gets lost and none that was sent comes back. It also
+ * names the requests that are known not to have arrived.
  */
 
 import { isRecord } from '@/lib/is-record';
-import { rebaseChanges, settleChanges, type SharedTagChange, type StoredSharedTags } from '@/lib/shared-tags';
+import { rebaseChanges, settleChanges, unmarkTried, type SharedTagChange, type StoredSharedTags } from '@/lib/shared-tags';
 import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
 export const OWN_TAGS_KEY = 'account-tags';
@@ -32,7 +33,7 @@ export interface OwnTagsRecord extends OwnTagsOwner {
   /** Started with one tag, while the login's own list wasn't here: that list still has to join it. */
   begun?: boolean;
   pending: SharedTagChange[];
-  /** Keys of changes that are over. */
+  /** Keys of changes that are over, and of requests that were refused. */
   done: string[];
   /** What the server had no room for: tried again when this differs. */
   held?: { print: string; bytes: number };
@@ -63,7 +64,11 @@ function readRecord(value: unknown): OwnTagsRecord[] {
   }];
 }
 
-const readRecords = (value: unknown): OwnTagsRecord[] => (Array.isArray(value) ? value.flatMap(readRecord) : []);
+/** Undefined, and so left out, when nothing in it can be read. */
+function readRecords(value: unknown): OwnTagsRecord[] | undefined {
+  const records = Array.isArray(value) ? value.flatMap(readRecord) : [];
+  return records.length > 0 ? records : undefined;
+}
 
 /** The records by login, one for each account it has been. */
 export const readOwnTags = (): Record<string, OwnTagsRecord[]> => readStoredRecord(OWN_TAGS_KEY, readRecords);
@@ -85,6 +90,9 @@ function writeRecords(loginId: string, records: OwnTagsRecord[]): void {
   writeStoredRecord(OWN_TAGS_KEY, all);
 }
 
+/** What of a record isn't on the server: all that stays of a login that has signed out. */
+export const onlyUnsent = (record: OwnTagsRecord): OwnTagsRecord => (record.unsaved ? record : { ...record, stored: null, knownAt: 0 });
+
 /** Puts a record in the place of the ones it was joined with. */
 export function writeOwnTags(loginId: string, record: OwnTagsRecord): void {
   const others = (readOwnTags()[loginId] ?? []).filter((kept) => !belongsTo(kept, record));
@@ -97,7 +105,7 @@ export function writeOwnTags(loginId: string, record: OwnTagsRecord): void {
  */
 export function forgetOwnTags(loginId: string, { keepUnsent = false } = {}): void {
   const records = keepUnsent ? readOwnTags()[loginId] ?? [] : [];
-  writeRecords(loginId, records.map((record) => (record.unsaved ? record : { ...record, stored: null, knownAt: 0 })));
+  writeRecords(loginId, records.map(onlyUnsent));
 }
 
 /** The keys of all lists once, the oldest left out when they are many. */
@@ -108,7 +116,11 @@ export function mergeOwnTags(a: OwnTagsRecord, b: OwnTagsRecord): OwnTagsRecord 
   const isLater = b.knownAt === a.knownAt ? !!b.stored || !a.stored : b.knownAt > a.knownAt;
   const [older, newer] = isLater ? [a, b] : [b, a];
   const done = new Set([...a.done, ...b.done]);
-  const byKey = new Map([...older.pending, ...newer.pending].map((change) => [change.key!, change]));
+  // A request one of them knows of may have arrived, unless the other knows better.
+  const byKey = new Map<string, SharedTagChange>();
+  for (const change of unmarkTried([...older.pending, ...newer.pending], done)) {
+    if (change.tried || !byKey.get(change.key!)?.tried) byKey.set(change.key!, change);
+  }
   let pending = [...byKey.values()].filter((change) => !done.has(change.key!)).sort((x, y) => (x.key! < y.key! ? -1 : 1));
   const { stored } = newer;
   let gone: SharedTagChange[] = [];
@@ -124,7 +136,7 @@ export function mergeOwnTags(a: OwnTagsRecord, b: OwnTagsRecord): OwnTagsRecord 
 export function joinOwnTags(older: string, newer: string): string {
   const [before, after] = [older, newer].map((value) => {
     const parsed: unknown = JSON.parse(value);
-    return isRecord(parsed) ? Object.fromEntries(Object.entries(parsed).map(([login, records]) => [login, readRecords(records)])) : {};
+    return isRecord(parsed) ? Object.fromEntries(Object.entries(parsed).map(([login, records]) => [login, readRecords(records) ?? []])) : {};
   });
   const all: Record<string, OwnTagsRecord[]> = { ...before };
   for (const [login, records] of Object.entries(after)) {

@@ -120,7 +120,7 @@ function keepsTags(login: string): boolean {
   return !accountId || client.advertisesBulwarkMetadata?.(accountId) === true;
 }
 
-export const nowInSeconds = () => Math.floor(Date.now() / 1000);
+const nowInSeconds = () => Math.floor(Date.now() / 1000);
 
 /**
  * Changes this browser's list for `login`, whose account keeps no tags. A tag

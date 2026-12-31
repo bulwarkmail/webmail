@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { hasOldRows, openListKey } from '@/stores/email/list-requests';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { makeEmail, makeMailbox } from './helpers/mail-rows';
 
@@ -461,6 +462,7 @@ describe('a list that is right is not locked while it loads again', () => {
   });
 
   it('by renaming its tag', async () => {
+    usePolicyStore.setState({ loaded: true, missing: false });
     useSettingsStore.setState({ emailKeywords: [{ id: 'work', label: 'Work', color: 'red' }] } as never);
     store().selectKeyword('work');
     const loading = store().fetchEmails(client);

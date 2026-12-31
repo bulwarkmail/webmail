@@ -3,12 +3,17 @@ import {
   EMPTY_SHARED_TAGS,
   applySharedTagChanges,
   groupAccountTags,
+  markTried,
   ownDefinitions,
   ownTagChanges,
   planSharedTagsSave,
   positionsFor,
   readSharedTags,
+  settleChanges,
   sharedDefinitions,
+  unmarkTried,
+  type SharedTagChange,
+  type StoredSharedTags,
 } from '../shared-tags';
 import { MetadataTooLargeError } from '../jmap/bulwark-metadata';
 
@@ -177,6 +182,87 @@ describe('notes about deleted tags', () => {
     expect(Object.keys(result.entries)).toHaveLength(50);
     expect(result.extra.deleted).toHaveProperty('gone-299');
     expect(result.extra.deleted).not.toHaveProperty('gone-0');
+  });
+});
+
+describe('whether a waiting change still holds', () => {
+  const add = { id: 'x', value: { label: 'X' }, at: 100 };
+  const readd = { ...add, at: 61 };
+  const tag = (made?: number) => ({ tags: { x: { label: 'X', ...(made ? { made } : {}) } }, deleted: {} });
+  const note = (at: number) => ({ tags: {}, deleted: { x: at } });
+  const nothing = { tags: {}, deleted: {} };
+  const tried = 'r1';
+
+  it.each([
+    // A tag the person made. What is there wins; nothing sent, nothing arrived.
+    ['make, never sent: no tag', nothing, add, true],
+    ['make, never sent: somebody made one', tag(90), add, false],
+    ['make, never sent: one was deleted that nobody here had seen, by a clock that is behind', note(50), add, true],
+    ['make, never sent: the same, by a clock that is ahead', note(500), add, true],
+    // The answer to it was lost.
+    ['make, tried: it didn\'t arrive', nothing, { ...add, tried }, true],
+    ['make, tried: it did', tag(100), { ...add, tried }, false],
+    ['make, tried: it did, and was deleted since, by any clock', note(101), { ...add, tried }, false],
+    ['make again, tried: it didn\'t arrive, the note the person saw is still there', note(60), { ...readd, tried }, true],
+    ['make, tried: it didn\'t arrive, and went over a higher note', note(500), { ...add, tried, over: 500 }, true],
+    ['make, tried: it went over that one, and was deleted since', note(501), { ...add, tried, over: 500 }, false],
+    ['make, tried: another one was deleted before this one was made', note(70), { ...add, tried }, true],
+    // A tag out of a list: nobody made it just now.
+    ['from a list: no tag', nothing, { id: 'x', value: {} }, true],
+    ['from a list: deleted, however long ago', note(1), { id: 'x', value: {} }, false],
+    // Deleting is about the tag the person saw.
+    ['delete: that tag', tag(), { id: 'x', value: null, at: 100 }, true],
+    ['delete: that tag, made again before', tag(61), { id: 'x', value: null, at: 100, of: 61 }, true],
+    ['delete: made again since, by a clock that is behind', tag(30), { id: 'x', value: null, at: 100 }, false],
+    ['delete: made again since, by a clock that is ahead', tag(500), { id: 'x', value: null, at: 100, of: 61 }, false],
+    ['delete: gone, with a note', note(30), { id: 'x', value: null, at: 100 }, false],
+    ['delete: gone without a note', nothing, { id: 'x', value: null, at: 100 }, true],
+    // An edit changes what is there, and makes nothing.
+    ['edit', tag(500), { id: 'x', value: { label: 'Y' }, edit: true as const, at: 100 }, true],
+  ])('%s', (_name, account, change, holds) => {
+    const { left, gone } = settleChanges(readSharedTags(account), [change]);
+    expect([left.length, gone.length]).toEqual(holds ? [1, 0] : [0, 1]);
+  });
+
+  it('make, over a higher note nobody here had seen: it holds until it arrives, and not once it was deleted', () => {
+    const account = readSharedTags(note(500));
+    const sent = markTried(account, [add], tried);
+    expect(settleChanges(account, sent).left).toEqual(sent);
+    expect(settleChanges(readSharedTags(note(501)), sent).left).toEqual([]);
+    // Refused for sure: as if it had never gone out.
+    expect(unmarkTried(sent, new Set([tried]))).toEqual([add]);
+  });
+
+  /** One browser's changes to the tag, one after the other, each made on what it saw then. */
+  function changesTo(stored: StoredSharedTags, steps: Array<'delete' | 'make'>, now: number): SharedTagChange[] {
+    let seen = stored;
+    return steps.flatMap((step) => {
+      const list = ownDefinitions(seen).filter((known) => known.id !== 'x');
+      const changes = ownTagChanges(seen, step === 'make' ? [...list, { id: 'x', label: 'X', color: 'red' }] : list, now);
+      seen = applySharedTagChanges(seen, changes);
+      return changes;
+    });
+  }
+
+  it.each([[0], [300], [-300]])('one browser\'s steps never undo what another did after them, its clock %i seconds off', (off) => {
+    const starts = [readSharedTags(tag()), readSharedTags(nothing), readSharedTags(note(1000))];
+    for (const start of starts) {
+      const hasTag = 'x' in start.entries;
+      for (let mine = 1; mine <= 3; mine++) {
+        const steps = Array.from({ length: mine }, (_, i) => ((i % 2 === 0) === hasTag ? 'delete' as const : 'make' as const));
+        const sent = markTried(start, changesTo(start, steps, 1000 + off), tried);
+        const arrived = applySharedTagChanges(start, sent);
+        for (let theirs = 0; theirs <= 3; theirs++) {
+          const has = 'x' in arrived.entries;
+          const later = Array.from({ length: theirs }, (_, i) => ((i % 2 === 0) === has ? 'delete' as const : 'make' as const));
+          const now = applySharedTagChanges(arrived, changesTo(arrived, later, 1000));
+          // The answer was lost, and the steps are tried again.
+          expect(applySharedTagChanges(now, settleChanges(now, sent).left)).toEqual(now);
+        }
+        // Had they not arrived, all of them would still be made.
+        expect(applySharedTagChanges(start, settleChanges(start, sent).left)).toEqual(arrived);
+      }
+    }
   });
 });
 

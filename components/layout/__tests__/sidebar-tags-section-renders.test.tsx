@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useFilterStore } from '@/stores/filter-store';
+import { usePolicyStore } from '@/stores/policy-store';
 
 // Without tags to show, the folder list leaves the Tags section out instead
 // of drawing its component on every folder switch to render nothing.
@@ -44,6 +45,7 @@ const mailboxes = [box('inbox', 'Inbox', 'inbox'), box('sent', 'Sent', 'sent'), 
 
 describe('the folder list\'s Tags section', () => {
   beforeEach(() => {
+    usePolicyStore.setState({ loaded: true });
     section.renders = 0;
     useAuthStore.setState({ activeAccountId: 'login-a', client: { getAccountId: () => 'me', getCapabilities: () => ({}) } } as never);
     useSettingsStore.setState({ hideAccountSwitcher: true, interfaceLayout: 'default', folderCountModes: {} } as never);

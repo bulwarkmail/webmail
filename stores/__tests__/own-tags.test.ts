@@ -16,6 +16,8 @@ import { DEFAULT_KEYWORDS, type KeywordDefinition } from '@/stores/settings-keyw
 import { noteSettingsSyncOffered, setShownSettingsOwner, settleSettingsLoad } from '@/stores/settings-owner';
 import { DEFAULT_SETTINGS } from '@/stores/settings-state';
 import { useSettingsStore } from '@/stores/settings-store';
+import { clients } from '../auth/connected-clients';
+import { leaveSignedOutElsewhere } from '../auth/signed-out-elsewhere';
 import { flushOwnTags, forgetTagsOf, onOwnTagsRefused, resetSharedTags, takeOwnTagsFromBrowser } from '@/stores/shared-tags-store';
 import { addOwnTag, changeOwnTags, loadOwnTags, ownTags, removeOwnTag, updateOwnTag } from '../own-tags';
 import { moveBrowserList, startOwnTags } from '../own-tags-sync';
@@ -39,6 +41,8 @@ class FakeAccount {
   namespace: Namespace = null;
   state = 1;
   offline = false;
+  /** Reads work, and no write gets through. */
+  noWrites = false;
   advertised = true;
   /** Runs once between a read and the write that follows it. */
   beforeWrite: (() => void) | null = null;
@@ -76,7 +80,7 @@ class FakeAccount {
       return read;
     }),
     patchBulwarkMetadata: vi.fn(async (_id: string, _key: string, patches: Array<{ path: string[]; value: unknown }>, options?: { since?: object }) => {
-      if (this.offline) throw new TypeError('Failed to fetch');
+      if (this.offline || this.noWrites) throw new TypeError('Failed to fetch');
       this.beforeWrite?.();
       this.beforeWrite = null;
       if (options?.since && this.reads.get(options.since) !== this.state) throw new MetadataChangedError();
@@ -457,6 +461,59 @@ describe('signing out', () => {
     expect(serverNames(anna)).toEqual(['Clients', 'Invoices']);
   });
 
+  describe('in another tab', () => {
+    beforeEach(async () => {
+      anna.namespace = { tags: { clients: { label: 'Clients', color: 'teal' } }, deleted: {} };
+      await start();
+      anna.offline = true;
+      addOwnTag(INVOICES);
+      await settled();
+      expect(localStorage.getItem(OWN_TAGS_KEY)).toContain('Clients');
+    });
+    /** This tab writes once more: an answer that was on its way. */
+    const writeAgain = async () => {
+      heard();
+      window.dispatchEvent(new Event('online'));
+      await settled();
+    };
+
+    it('of this login puts nothing back, and what waits stays', async () => {
+      // As the other tab leaves it: the account list first, then the tags.
+      const registry = JSON.parse(localStorage.getItem('account-registry')!);
+      registry.state.accounts = registry.state.accounts.filter((account: { id: string }) => account.id !== ANNA);
+      localStorage.setItem('account-registry', JSON.stringify(registry));
+      forgetSignedOutCopies(ANNA);
+      await writeAgain();
+      expect(localStorage.getItem(OWN_TAGS_KEY)).not.toContain('Clients');
+      expect(localStorage.getItem(OWN_TAGS_KEY)).toContain('Invoices');
+    });
+
+    it('of this login clears it here too, when its entry stays in the list', async () => {
+      // An entry from before sign-ins had an id: nothing tells that it is gone.
+      signIn(BEN);
+      useAuthStore.setState({ isAuthenticated: true });
+      clients.set(ANNA, { disconnect: vi.fn() } as never);
+      expect(localStorage.getItem(OWN_TAGS_KEY)).toContain('Clients');
+      vi.useFakeTimers();
+      const left = leaveSignedOutElsewhere(useAuthStore.setState, useAuthStore.getState, ANNA);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await left;
+      useAuthStore.setState({ isAuthenticated: false });
+      expect(localStorage.getItem(OWN_TAGS_KEY)).not.toContain('Clients');
+      expect(localStorage.getItem(OWN_TAGS_KEY)).toContain('Invoices');
+    });
+
+    it('of everyone clears the same here, also what this one wrote meanwhile', async () => {
+      forgetSignedOutCopies(ANNA);
+      await writeAgain();
+      window.dispatchEvent(new StorageEvent('storage', { key: 'bulwark:signed-out', newValue: '1' }));
+      expect(names()).toEqual(DEFAULT_KEYWORDS.map((tag) => tag.label));
+      await writeAgain();
+      expect(localStorage.getItem(OWN_TAGS_KEY)).not.toContain('Clients');
+      expect(localStorage.getItem(OWN_TAGS_KEY)).toContain('Invoices');
+    });
+  });
+
   it('of everyone takes this browser\'s list too, when an account keeps it', async () => {
     browserList([CLIENTS]);
     await start();
@@ -484,10 +541,13 @@ const heard = () => window.dispatchEvent(new StorageEvent('storage', { key: OWN_
 /** Another tab of this browser: its own copy of every store, on the same storage and the same account. */
 async function openTab() {
   vi.resetModules();
+  const listen = vi.spyOn(window, 'addEventListener');
   const [auth, policy, accounts, owner, own, shared, settingsStore] = await Promise.all([
     import('@/stores/auth-store'), import('@/stores/policy-store'), import('@/stores/account-store'), import('@/stores/settings-owner'),
     import('../own-tags'), import('@/stores/shared-tags-store'), import('@/stores/settings-store'),
   ]);
+  const listeners = listen.mock.calls.filter(([type]) => type === 'storage');
+  listen.mockRestore();
   settingsStore.useSettingsStore.setState({ ...DEFAULT_SETTINGS });
   policy.usePolicyStore.setState({ loaded: true });
   owner.noteSettingsSyncOffered(false);
@@ -495,7 +555,11 @@ async function openTab() {
   auth.useAuthStore.setState({ activeAccountId: ANNA, client: anna.client as never, getClientForAccount: (() => anna.client) as never });
   own.loadOwnTags(ANNA);
   await settled();
-  return { ...own, shown: () => own.ownTags().map((tag) => tag.label), close: () => shared.resetSharedTags() };
+  const close = () => {
+    for (const [type, listener] of listeners) window.removeEventListener(type, listener);
+    shared.resetSharedTags();
+  };
+  return { ...own, shown: () => own.ownTags().map((tag) => tag.label), close };
 }
 
 describe('two tabs of one browser', () => {
@@ -563,6 +627,50 @@ describe('two tabs of one browser', () => {
   });
 });
 
+describe('a tab that is gone in the middle of a send', () => {
+  const NEW = { id: 'new', label: 'New', color: 'blue' };
+  beforeEach(async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red') });
+    await start();
+  });
+  const patches = () => anna.client.patchBulwarkMetadata.mock.calls.length;
+  /** The other tab's request is on its way when that tab is closed; `arrives` says whether the server took it. */
+  async function closedOnTheWay(arrives: boolean) {
+    const other = await openTab();
+    anna.client.patchBulwarkMetadata.mockImplementationOnce(async (_id, _key, sent) => {
+      // What is in storage by now is all that is left of it.
+      expect(readOwnTags()[ANNA][0].pending).toEqual([expect.objectContaining({ id: 'new', tried: expect.any(String) })]);
+      if (arrives) anna.write(sent);
+      return new Promise<never>(() => {});
+    });
+    other.addOwnTag(NEW);
+    await settled();
+    other.close();
+  }
+
+  it('has its change sent by the one that is left', async () => {
+    await closedOnTheWay(false);
+    vi.useFakeTimers();
+    heard();
+    heard();
+    const before = patches();
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(patches()).toBe(before);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(serverNames(anna)).toEqual(['A', 'New']);
+    expect(patches()).toBe(before + 1);
+  });
+
+  it('leaves what others made of the tag since alone, also when the next change here comes at once', async () => {
+    await closedOnTheWay(true);
+    anna.write([{ path: ['tags', 'new', 'label'], value: 'Important' }]);
+    heard();
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(serverNames(anna)).toEqual(['A', 'Important', 'Clients']);
+  });
+});
+
 describe('a change made before the organisation\'s word is there', () => {
   it('waits and shows, and doesn\'t go into this browser\'s list', async () => {
     usePolicyStore.setState({ loaded: false });
@@ -600,6 +708,59 @@ describe('a change made before the organisation\'s word is there', () => {
     usePolicyStore.setState({ policy });
     await settled();
     expect(names()).toEqual(['Clients']);
+  });
+});
+
+describe('when the organisation\'s word comes late', () => {
+  const { policy } = usePolicyStore.getState();
+  const notAllowed = { policy: { ...policy, features: { ...policy.features, customKeywordsEnabled: false } } };
+
+  it('and the admin sets the tags, what waited is dropped', async () => {
+    usePolicyStore.setState({ loaded: false });
+    // All of it in the same millisecond.
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(localStorage.getItem(OWN_TAGS_KEY)).toContain('Clients');
+    usePolicyStore.setState({ loaded: true, ...notAllowed });
+    await settled();
+    expect(localStorage.getItem(OWN_TAGS_KEY)).toBeNull();
+    usePolicyStore.setState({ policy });
+    await settled();
+    vi.restoreAllMocks();
+    expect(anna.writes).toEqual([]);
+  });
+
+  it('no message changes for a new name until then', async () => {
+    anna.namespace = server({ clients: put('clients', 'Clients', 'teal') });
+    await start();
+    usePolicyStore.setState({ missing: true });
+    const migrateKeyword = vi.fn(async () => ({ refused: 0 }));
+    const rename = () => saveTagEdit({ ...anna.client, migrateKeyword } as never, 'clients', { id: 'customers', label: 'Customers', color: 'teal' });
+    expect(await rename()).toEqual({ ok: false, migrationFailed: true });
+    expect(migrateKeyword).not.toHaveBeenCalled();
+    expect(names()).toEqual(['Clients']);
+    usePolicyStore.setState({ missing: false });
+    expect((await rename()).ok).toBe(true);
+    expect(names()).toEqual(['Customers']);
+  });
+});
+
+describe('a login whose server turns out to keep no tags', () => {
+  it('has everything that was changed before it connected in this browser\'s list', async () => {
+    browserList([CLIENTS, INVOICES, { id: 'later', label: 'Later', color: 'blue' }, { id: 'not a keyword', label: 'Old', color: 'red' }]);
+    const auth = useAuthStore.getState();
+    useAuthStore.setState({ client: null, getClientForAccount: (() => undefined) as never });
+    anna.advertised = false;
+    removeOwnTag('clients');
+    updateOwnTag('later', { label: 'Someday' });
+    changeOwnTags((tags) => [tags.at(-1)!, ...tags.slice(0, -1)]);
+    addOwnTag({ id: 'new', label: 'New', color: 'red' });
+    useAuthStore.setState({ client: auth.client, getClientForAccount: auth.getClientForAccount });
+    await start();
+    expect(settings().emailKeywords.map((tag) => tag.label)).toEqual(['Someday', 'Invoices', 'New', 'Old']);
+    expect(names()).toEqual(['Someday', 'Invoices', 'New', 'Old']);
+    expect(localStorage.getItem(OWN_TAGS_KEY)).toBeNull();
   });
 });
 
@@ -678,6 +839,30 @@ describe('a change that comes late', () => {
     expect(serverNames(anna)).toEqual(['A']);
   });
 
+  it('a tag made without a connection is there after all, also when another one of that name was deleted meanwhile', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    anna.offline = true;
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(anna.client.patchBulwarkMetadata).not.toHaveBeenCalled();
+    anna.offline = false;
+    onLine.mockRestore();
+    anna.write([{ path: ['deleted', 'clients'], value: inSeconds(3600) }]);
+    await connectAgain();
+    expect(serverNames(anna)).toEqual(['A', 'Clients']);
+  });
+
+  it('a request that was refused doesn\'t count as one that may have arrived', async () => {
+    anna.namespace = { tags: { a: put('a', 'A', 'red') } };
+    reload();
+    await start();
+    // Written whole, and somebody was faster: they had made a tag of that name and deleted it again.
+    anna.beforeWrite = () => anna.write([{ path: ['deleted'], value: { clients: inSeconds(3600) } }]);
+    changeOwnTags(() => [CLIENTS]);
+    await settled();
+    expect(serverNames(anna)).toContain('Clients');
+  });
+
   it('a plugin\'s tag that the account has already keeps the name and color it has there', async () => {
     resetSharedTags();
     localStorage.clear();
@@ -687,6 +872,24 @@ describe('a change that comes late', () => {
     expect(anna.namespace!.tags.crm).toMatchObject({ label: 'My customers', color: 'pink' });
     expect(names()).toEqual(['My customers']);
   });
+});
+
+it('a record nobody can read leaves nothing behind once something is written', async () => {
+  localStorage.setItem(OWN_TAGS_KEY, JSON.stringify({ 'old@example.org': { accountId: 'a', pending: [] }, 'odd@example.org': [{ accountId: 1 }] }));
+  anna.namespace = server({ a: put('a', 'A', 'red') });
+  await start();
+  expect(Object.keys(JSON.parse(localStorage.getItem(OWN_TAGS_KEY)!))).toEqual([ANNA]);
+});
+
+it('a list that hasn\'t gone up yet goes up when the person comes back to the tab', async () => {
+  browserList([CLIENTS]);
+  anna.noWrites = true;
+  await start();
+  expect(anna.namespace).toBeNull();
+  anna.noWrites = false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settled();
+  expect(serverNames(anna)).toEqual(['Clients']);
 });
 
 describe('the notes about deleted tags', () => {
@@ -763,6 +966,23 @@ describe('a server without room', () => {
     expect(told).not.toHaveBeenCalled();
   });
 
+  it('keeps the old tag when there is none for its new name', async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red'), b: put('b', 'B', 'red') });
+    anna.limit = metadataValueBytes(anna.namespace) + 30;
+    await start();
+    changeOwnTags((tags) => tags.map((tag) => (tag.id === 'a' ? { ...tag, id: 'a-much-longer-name', label: 'A much longer name for it' } : tag)));
+    updateOwnTag('b', { color: 'blue' });
+    await settled();
+    expect(anna.namespace!.tags).toMatchObject({ a: { label: 'A' }, b: { color: 'blue' } });
+    expect(names()).toEqual(['A much longer name for it', 'B']);
+    expect(told).toHaveBeenCalledTimes(1);
+    anna.limit = MAX_METADATA_ENTRY_BYTES;
+    reload();
+    anna.write([{ path: ['tags', 'b', 'label'], value: 'b' }]);
+    await start();
+    expect(serverNames(anna).sort()).toEqual(['A much longer name for it', 'b']);
+  });
+
   it('that takes no first list loses nothing, also of a login that isn\'t active', async () => {
     ben.limit = 20;
     await start(BEN);
@@ -794,6 +1014,19 @@ describe('the same address', () => {
     await start();
     expect(names()).toEqual(DEFAULT_KEYWORDS.map((tag) => tag.label));
     expect(second.namespace).toBeNull();
+  });
+
+  it('is another account too when the page only knew it from the last time', async () => {
+    anna.namespace = server(SECRET);
+    await start();
+    reload();
+    // The new sign-in is in the account list before it connects.
+    useAccountStore.setState((state) => ({ accounts: state.accounts.map((account) => (account.id === ANNA ? { ...account, serverUrl: 'https://mail.example.org/b' } : account)) }));
+    anna = new FakeAccount('a');
+    signIn(ANNA);
+    await start();
+    expect(names()).toEqual(DEFAULT_KEYWORDS.map((tag) => tag.label));
+    expect(anna.namespace).toBeNull();
   });
 
   it('keeps its account in a tab when another tab writes for another one', async () => {

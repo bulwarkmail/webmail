@@ -9,6 +9,7 @@ import { withCachedKeywords, withRowKeywords } from "@/stores/email/row-patches"
 import { useFilterStore } from "@/stores/filter-store";
 import type { KeywordDefinition } from "@/stores/settings-keywords";
 import { hasRoomForTags, updateOwnTag, withTag } from "@/stores/own-tags";
+import { tagPolicy } from "@/stores/tag-policy";
 
 function replaceKeywordOnLoadedMail(
   client: IJMAPClient,
@@ -102,7 +103,9 @@ export async function saveTagEdit(
   const login = useAuthStore.getState().activeAccountId ?? undefined;
   const outcome: RenameTagOutcome = { ok: true };
 
-  // Before a message changes: afterwards the tag would have no name.
+  // Before a message changes: afterwards the tag would have no name, and as long as
+  // the organisation's word isn't there nobody knows whether this one can be saved.
+  if (!tagPolicy(login).settled) return { ok: false, migrationFailed: true };
   if (!hasRoomForTags(withTag(oldId, next), login)) return { ok: false };
 
   try {

@@ -10,6 +10,7 @@ import { IS_LITE } from '@/lib/lite';
 import { settingsHooks } from '@/lib/plugin-hooks';
 import {
   applySharedTagChanges,
+  listWithChanges,
   ownTagChanges,
   planSharedTagsSave,
   storedFromList,
@@ -17,12 +18,13 @@ import {
   type SharedTagChange,
   type StoredSharedTags,
 } from '@/lib/shared-tags';
-import { onBeforeSignOut, onFullSignOut } from '@/lib/sign-out-cleanup';
+import { forgetOwnTags, readOwnTags } from '@/lib/own-tags-storage';
+import { onBeforeSignOut, onFullSignOut, onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
 import { useAccountStore } from '@/stores/account-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { useAuthStore } from '@/stores/auth-store';
 import {
-  activeLogin, changeBrowserList, changeOwnTags, entryFor, hasBrowserList, isImpersonated, listForAccount, listsAreSynced, loadOwnTags, nowInSeconds, ownTags,
+  activeLogin, changeBrowserList, changeOwnTags, clientForLogin, entryFor, hasBrowserList, isImpersonated, listForAccount, listsAreSynced, loadOwnTags, ownTags,
 } from '@/stores/own-tags';
 import { sameSettingValue } from '@/stores/policy-keywords';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -32,7 +34,7 @@ import { builtInDefault } from '@/stores/settings-state';
 import { useSettingsStore } from '@/stores/settings-store';
 import {
   changeOwnEntry,
-  dropLocalOwnTags,
+  dropUnsent,
   endBegun,
   flushOwnTags,
   forgetTagsOf,
@@ -67,7 +69,7 @@ const wasRead = (entry: SharedTagsEntry | undefined): entry is SharedTagsEntry =
 /** As many of the tags as fit behind the others. */
 function thatFit(stored: StoredSharedTags, pending: SharedTagChange[], shown: KeywordDefinition[], tags: KeywordDefinition[]): SharedTagChange[] {
   for (let count = tags.length; count > 0; count--) {
-    const changes = ownTagChanges(applySharedTagChanges(stored, pending), [...shown, ...tags.slice(0, count)], nowInSeconds());
+    const changes = ownTagChanges(applySharedTagChanges(stored, pending), [...shown, ...tags.slice(0, count)], null);
     try {
       planSharedTagsSave(stored, [...pending, ...changes]);
       return changes;
@@ -94,12 +96,11 @@ export function moveBrowserList(): void {
   const settings = useSettingsStore.getState();
   const list = settings.emailKeywords;
   if (entry?.status === 'unsupported') {
-    // Made while another login was active: its own list is here now.
+    // Changed while the login wasn't connected, or another one was active: its own list is here now.
     if (!entry.unsaved) return;
-    const known = new Set(list.map((tag) => tag.id.toLowerCase()));
-    const missing = entry.tags.filter((tag) => !known.has(tag.id.toLowerCase()));
-    if (missing.length > 0) changeBrowserList([...list, ...missing], login);
-    dropLocalOwnTags(key);
+    const tags = listWithChanges(list, entry.pending);
+    if (tags !== list) changeBrowserList(tags, login);
+    dropUnsent(key);
     return;
   }
   const moved = settings.emailKeywordsMoved;
@@ -176,6 +177,12 @@ function goOn(): void {
   const active = activeLogin();
   if (active) loadOwnTags(active);
   for (const login of loginsWithUnsent()) {
+    const { allowed, settled } = tagPolicy(login);
+    if (settled && !allowed && clientForLogin(login)) {
+      // Made before it was known that the organisation sets the tags.
+      dropUnsent(ownTagsKey(login));
+      continue;
+    }
     loadOwnTags(login);
     void flushOwnTags(login);
   }
@@ -212,11 +219,20 @@ onBeforeSignOut(async (accountId) => {
   await Promise.all((accountId === 'all' ? loginsWithUnsent() : [accountId]).map(flushOwnTags));
 });
 
-onFullSignOut(() => {
-  // Their copies in browser storage are gone already (lib/sign-out-cleanup.ts).
+function forgetEveryone(): void {
   forgetTagsOf(null);
   forgetMovedList();
-});
+}
+
+// Their copies in browser storage are gone already (lib/sign-out-cleanup.ts).
+onFullSignOut(forgetEveryone);
+if (typeof window !== 'undefined') {
+  onSignedOutElsewhere(() => {
+    forgetEveryone();
+    // This tab can have written since the other one took them out.
+    for (const login of Object.keys(readOwnTags())) forgetOwnTags(login, { keepUnsent: true });
+  });
+}
 
 /** The next person at this browser starts without the names of a list that an account keeps now. */
 function forgetMovedList(): void {
