@@ -49,6 +49,8 @@ class FakeAccount {
   beforeWrite: (() => void) | null = null;
   /** The server takes the next write, and its answer is lost. */
   loseAnswer = false;
+  /** What else is in the mailbox's metadata. */
+  others: Record<string, unknown> = {};
   /** What this server lets the entry take, below our own limit. */
   limit = MAX_METADATA_ENTRY_BYTES;
   writes: Array<Array<{ path: string[]; value: unknown }>> = [];
@@ -76,7 +78,7 @@ class FakeAccount {
     discoverKeywords: vi.fn(),
     getBulwarkMetadata: vi.fn(async () => {
       if (this.offline) return null;
-      const read = this.namespace ? { tags: structuredClone(this.namespace) } : {};
+      const read = { ...this.others, ...(this.namespace ? { tags: structuredClone(this.namespace) } : {}) };
       this.reads.set(read, this.state);
       return read;
     }),
@@ -1062,6 +1064,29 @@ describe('a server without room', () => {
     removeOwnTag('a');
     await settled();
     expect(serverNames(anna)).toEqual(['Clients']);
+  });
+
+  it('is asked again in an open page when something else in the mailbox made room', async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red') });
+    anna.others = { templates: 'x'.repeat(400) };
+    anna.limit = 90;
+    await start();
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(anna.client.patchBulwarkMetadata).toHaveBeenCalledTimes(1);
+    // Less, and still not enough: one try.
+    anna.others = { templates: 'x'.repeat(300) };
+    window.dispatchEvent(new Event('online'));
+    await settled();
+    await aWhile();
+    expect(anna.client.patchBulwarkMetadata).toHaveBeenCalledTimes(2);
+    anna.others = {};
+    anna.limit = MAX_METADATA_ENTRY_BYTES;
+    window.dispatchEvent(new Event('online'));
+    await settled();
+    await aWhile();
+    expect(serverNames(anna)).toEqual(['A', 'Clients']);
+    expect(told).toHaveBeenCalledTimes(1);
   });
 
   it('takes a delete all the same, without the note that needs room', async () => {

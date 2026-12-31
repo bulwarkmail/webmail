@@ -453,7 +453,12 @@ function withoutNewTags(pending: SharedTagChange[]): SharedTagChange[] {
  */
 function nextOffer(key: string, entry: SharedTagsEntry): SharedTagChange[] | null {
   const print = printOf(entry);
-  if (entry.held?.print === print && bytesRead(key) >= entry.held.bytes) return null;
+  if (entry.held?.print === print) {
+    if (bytesRead(key) >= entry.held.bytes) return null;
+    // There is less in the mailbox than at the refusal: everything is offered once more.
+    offers.delete(key);
+    setEntry(key, { held: undefined, knownAt: timeAfter(key, 0) });
+  }
   const known = offers.get(key);
   const step = known?.print === print ? known.step : 0;
   offers.set(key, { print, step });
