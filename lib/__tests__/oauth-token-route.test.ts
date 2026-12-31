@@ -23,7 +23,8 @@ vi.mock('@/lib/oauth/cookie-config', async (original) => ({
 }));
 
 const getTokenEndpoint = vi.fn();
-const buildOAuthParams = vi.fn();
+const buildOAuthRequest = vi.fn();
+const requestOf = (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' });
 const getMetadata = vi.fn();
 const getRequiredConfig = vi.fn();
 // The sign-in routes read the server a code is for (lib/auth/extra-account.ts).
@@ -38,10 +39,10 @@ vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
 
 vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: (...args: unknown[]) => exchangeCodeForTokens(...args),
-  buildOAuthParams: (...args: unknown[]) => buildOAuthParams(...args),
+  buildOAuthRequest: (...args: unknown[]) => buildOAuthRequest(...args),
   getMetadata: (...args: unknown[]) => getMetadata(...args),
   getRequiredConfig: (...args: unknown[]) => ({ discoveryUrl: 'https://auth.example.com', ...getRequiredConfig(...args) }),
-  getTokenEndpoint: (...args: unknown[]) => getTokenEndpoint(...args),
+  getTokenMetadata: async (...args: unknown[]) => ({ token_endpoint: await getTokenEndpoint(...args) }),
   defaultClientOptions: (serverId: unknown) => defaultClientOptions(serverId),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',
 }));
@@ -117,7 +118,7 @@ describe('oauth token route - access token cache (#552)', () => {
     vi.clearAllMocks();
     cookieStore = new FakeCookies();
     getTokenEndpoint.mockResolvedValue('https://auth.example.com/token');
-    buildOAuthParams.mockReturnValue(new URLSearchParams({ grant_type: 'refresh_token' }));
+    buildOAuthRequest.mockReturnValue(requestOf({ grant_type: 'refresh_token' }));
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -328,8 +329,9 @@ describe('oauth token route - access token cache (#552)', () => {
     // configured; the refresh must offer the same default client id instead of
     // failing on the missing OAUTH_CLIENT_ID.
     expect(getTokenEndpoint).toHaveBeenCalledWith(null, { fallbackClientId: 'bulwark-webmail' });
-    expect(buildOAuthParams).toHaveBeenCalledWith(
+    expect(buildOAuthRequest).toHaveBeenCalledWith(
       { grant_type: 'refresh_token', refresh_token: 'totp-minted-refresh-token' },
+      { token_endpoint: 'https://auth.example.com/token' },
       null,
       { fallbackClientId: 'bulwark-webmail' },
     );
@@ -349,8 +351,9 @@ describe('oauth token route - access token cache (#552)', () => {
 
     expect(status).toBe(200);
     expect(defaultClientOptions).toHaveBeenCalledWith(null);
-    expect(buildOAuthParams).toHaveBeenCalledWith(
+    expect(buildOAuthRequest).toHaveBeenCalledWith(
       { grant_type: 'refresh_token', refresh_token: 'totp-minted-refresh-token' },
+      { token_endpoint: 'https://auth.example.com/token' },
       null,
       { fallbackClientId: 'swc1.registered' },
     );
@@ -506,7 +509,7 @@ describe('oauth token route - refresh keeps the id token current (#905)', () => 
     cookieStore = new FakeCookies();
     configValues = {};
     getTokenEndpoint.mockResolvedValue(KEYCLOAK.token_endpoint);
-    buildOAuthParams.mockReturnValue(new URLSearchParams({ grant_type: 'refresh_token' }));
+    buildOAuthRequest.mockReturnValue(requestOf({ grant_type: 'refresh_token' }));
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -583,7 +586,7 @@ describe('oauth token route - sign-out (#905)', () => {
     configValues = {};
     getMetadata.mockResolvedValue(KEYCLOAK);
     getRequiredConfig.mockReturnValue({ clientId: 'webmail' });
-    buildOAuthParams.mockImplementation((base: Record<string, string>) => new URLSearchParams(base));
+    buildOAuthRequest.mockImplementation(requestOf);
     fetchMock.mockResolvedValue({ ok: true, status: 200 });
     vi.stubGlobal('fetch', fetchMock);
   });

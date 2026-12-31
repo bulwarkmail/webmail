@@ -27,9 +27,9 @@ vi.mock('@/lib/oauth/token-exchange', async (original) => ({
   getRequiredConfig: () => ({ clientId: 'webmail', serverUrl: 'https://mail.example.org', discoveryUrl: 'https://sso.example.org' }),
   getMetadata: async () => null,
   exchangeCodeForTokens: async () => provider.tokens,
-  getTokenEndpoint: async () => 'https://sso.example.org/token',
+  getTokenMetadata: async () => ({ token_endpoint: 'https://sso.example.org/token' }),
   defaultClientOptions: async () => ({}),
-  buildOAuthParams: () => new URLSearchParams(),
+  buildOAuthRequest: (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' }),
 }));
 vi.mock('@/lib/oauth/provider-fetch', () => ({ fetchProviderEndpoint: async () => { provider.asked += 1; return provider.renew(); } }));
 vi.mock('next/headers', () => ({ cookies: async () => store }));

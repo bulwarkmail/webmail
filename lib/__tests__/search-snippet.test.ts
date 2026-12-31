@@ -8,6 +8,7 @@ import {
   withSearchSnippets,
 } from '../search-snippet';
 import type { Email } from '@/lib/jmap/types';
+import { textFilter } from '@/lib/jmap/search-utils';
 
 describe('parseSearchSnippet', () => {
   it('splits marked and plain segments and decodes the escaped text', () => {
@@ -67,6 +68,10 @@ describe('snippetFilterFor', () => {
       operator: 'AND',
       conditions: [{ inMailbox: 'x' }, { text: 'inv rece' }, { from: 'ali*' }],
     });
+  });
+
+  it('asks for the words as typed where the search also took them as beginnings', () => {
+    expect(snippetFilterFor(textFilter('invo rece'))).toEqual({ text: 'invo rece' });
   });
 
   it('leaves a lone wildcard alone', () => {

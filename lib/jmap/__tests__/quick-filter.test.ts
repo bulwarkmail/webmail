@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SEARCH_FILTERS, buildJMAPFilter, isFilterEmpty, type QuickFilter } from '../search-utils';
+import { wordStarts } from '../word-starts';
 
 const filter = (quick: QuickFilter) => buildJMAPFilter('', { ...DEFAULT_SEARCH_FILTERS, quick }, 'inbox');
 
@@ -10,7 +11,7 @@ describe('the quick filter as a query', () => {
 
   it('looks for the text in any of the places chosen', () => {
     expect(filter({ text: ' plan ', where: ['sender', 'recipients'] })).toEqual({
-      operator: 'AND', conditions: [{ operator: 'OR', conditions: [{ from: 'plan' }, { to: 'plan' }, { cc: 'plan' }] }, { inMailbox: 'inbox' }],
+      operator: 'AND', conditions: [{ operator: 'OR', conditions: ['from', 'to', 'cc'].map((field) => wordStarts('plan', field)) }, { inMailbox: 'inbox' }],
     });
   });
 

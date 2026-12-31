@@ -19,6 +19,7 @@ import { checkThemeFonts } from '@/lib/theme-fonts';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { parseHttpUrl } from '@/lib/http-url';
+import { isTokenAuthMethod, TOKEN_AUTH_METHODS } from '@/lib/oauth/client-auth';
 
 // Strings that count as "no real secret configured" - used so the dashboard
 // can warn about a placeholder session secret without us ever returning the
@@ -228,6 +229,10 @@ export async function PATCH(request: NextRequest) {
       const incoming = updates.jmapServers;
       if (incoming != null && !Array.isArray(incoming)) {
         return NextResponse.json({ error: 'jmapServers must be an array' }, { status: 400 });
+      }
+      const tokenAuthMethods = (Array.isArray(incoming) ? incoming : []).map((entry) => entry?.oauth?.tokenAuthMethod);
+      if (tokenAuthMethods.some((method) => method !== undefined && !isTokenAuthMethod(method))) {
+        return NextResponse.json({ error: `tokenAuthMethod must be one of: ${TOKEN_AUTH_METHODS.join(', ')}` }, { status: 400 });
       }
       // The dashboard never sees the stored client secrets (GET redacts
       // them), so an entry that omits one keeps it.

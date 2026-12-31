@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { useCalendarEventSearch } from '../use-calendar-event-search';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { wordStarts } from '@/lib/jmap/word-starts';
 
 vi.mock('@/lib/timezone', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/timezone')>()),
@@ -54,7 +55,7 @@ describe('useCalendarEventSearch (CAL-16)', () => {
     const { result } = renderHook(() => useCalendarEventSearch('standup', client, loaded));
     await waitFor(() => expect(result.current?.searching).toBe(false));
     expect(queryAllCalendarEvents).toHaveBeenCalledWith(
-      { text: 'standup' }, [{ property: 'start', isAscending: false }], 100, expect.anything(),
+      wordStarts('standup', 'text'), [{ property: 'start', isAscending: false }], 100, expect.anything(),
     );
     expect(result.current?.upcoming.map((e) => e.id)).toEqual(['standup-2', 'later']);
     expect(result.current?.past.map((e) => e.id)).toEqual(['old', 'older']);

@@ -15,6 +15,11 @@ vi.mock('@/lib/jmap/client', async () => {
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 vi.mock('@/lib/web-push', () => ({ endWebPushForSignOut: async () => {}, dropAllWebPushRegistrations: async () => {} }));
+const config = vi.hoisted(() => ({ fails: false }));
+vi.mock('@/hooks/use-config', async (original) => {
+  const real = await original<typeof import('@/hooks/use-config')>();
+  return { ...real, fetchConfig: () => (config.fails ? Promise.reject(new TypeError('Failed to fetch')) : real.fetchConfig()) };
+});
 const liteTokens = vi.hoisted(() => ({ login: vi.fn() }));
 vi.mock('@/lib/auth/lite-tokens', async (original) => ({ ...(await original<typeof import('@/lib/auth/lite-tokens')>()), liteTokenLogin: liteTokens.login }));
 
@@ -45,6 +50,7 @@ beforeEach(() => {
   mail.up = true;
   mail.before = null;
   lite.on = false;
+  config.fails = false;
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null });
   useAuthStore.setState({ isAuthenticated: false, isLoading: false, error: null, client: null, activeAccountId: null });
   useEmailStore.setState({ prefetchInitialData: async () => {} } as never);
@@ -117,6 +123,25 @@ describe.each(ways)('a sign-in that fails after its tokens: %s', (_way, signIn) 
     expect([...tokens.values()]).toEqual(['refresh-2']);
     expect(auth().isAuthenticated).toBe(true);
   });
+});
+
+it('leaves none when the configuration doesn\'t load for a server-side sign-in', async () => {
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  let exchanged = () => {};
+  const waiting = new Promise<void>((resolve) => { exchanged = resolve; });
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    if (String(input) === '/api/auth/sso/complete') await waiting;
+    return answer(input, init);
+  });
+  config.fails = true;
+  const signingIn = auth().loginWithServerSso('fake-code', 'fake-state');
+  // The configuration has failed before the tokens come.
+  await settle();
+  exchanged();
+  expect(await signingIn).toBe(false);
+  await settle();
+  expect(issued).toBe(1);
+  expect([...tokens]).toEqual([]);
 });
 
 it('an account that is open gets its former sign-in back', async () => {

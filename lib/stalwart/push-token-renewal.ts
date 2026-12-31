@@ -66,7 +66,7 @@ export async function renewPushAuthHeader(
     // The page's own renewal clears the cookies of a refused grant.
     logger.warn('push preview: token renewal failed', {
       slot,
-      ...(redemption.kind === 'refused' ? { status: redemption.status } : {}),
+      ...(redemption.kind === 'refused' ? redemption.refusal : {}),
       ...(redemption.kind === 'unreachable' ? { error: redemption.message } : {}),
     });
     return null;
