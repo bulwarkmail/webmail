@@ -1233,17 +1233,23 @@ export class SubmissionSteps {
    * identity among the member's own identities, so the send then silently went
    * through the member's account and its Sent copy landed there.
    *
-   * Order: an account named exactly `fromEmail`; then an account that owns an
-   * identity for the address - exact, then sub-address, then wildcard, and a
-   * delegated (group/shared) account before the primary one, since the
-   * primary may merely mirror the group's identity; else the primary account.
-   * A sub-address of the member's own address stays theirs even when a
-   * shared catch-all account has a wildcard identity for the domain.
+   * Order: an account named exactly `fromEmail` (only the own account or one
+   * that can submit - a group principal without the submission capability
+   * must send through the submission account and its matching identity,
+   * #2734); then an account that owns an identity for the address - exact,
+   * then sub-address, then wildcard, and a delegated (group/shared) account
+   * before the primary one, since the primary may merely mirror the group's
+   * identity; else the primary account. A sub-address of the member's own
+   * address stays theirs even when a shared catch-all account has a wildcard
+   * identity for the domain.
    */
   async resolveSendAccountId(fromEmail?: string): Promise<string> {
     if (!fromEmail) return this.c.accountId;
     const from = splitMailbox(fromEmail).email.toLowerCase();
-    const named = Object.keys(this.c.accounts).find(id => this.c.accounts[id]?.name?.toLowerCase() === from);
+    const named = Object.keys(this.c.accounts).find(id =>
+      this.c.accounts[id]?.name?.toLowerCase() === from
+      && (id === this.c.accountId || !!this.c.session?.accounts?.[id]?.accountCapabilities?.['urn:ietf:params:jmap:submission']),
+    );
     if (named) return named;
 
     const delegated = Object.keys(this.c.accounts).filter(id =>
