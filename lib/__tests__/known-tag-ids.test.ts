@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { collectTagIds, filtersForLogin, knownTagIds } from '../known-tag-ids';
+import { collectTagIds, knownTagIds } from '../known-tag-ids';
 import { buildJMAPFilter, DEFAULT_SEARCH_FILTERS } from '../jmap/search-utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -66,9 +66,5 @@ describe('knownTagIds', () => {
 
     expect(knownTagIds()).toEqual(['work', 'team']);
     expect(knownTagIds('ben')).toEqual(['ben-private', 'club']);
-    // "Has a tag" over both accounts asks each for its own.
-    const quick = { ...DEFAULT_SEARCH_FILTERS, quick: { tags: { ids: ['work', 'team'], match: 'any' as const } } };
-    expect(filtersForLogin(quick, 'ben').quick?.tags?.ids).toEqual(['ben-private', 'club']);
-    expect(filtersForLogin(quick, 'anna').quick?.tags?.ids).toEqual(['work', 'team']);
   });
 });

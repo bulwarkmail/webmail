@@ -1,4 +1,3 @@
-import type { SearchFilters } from '@/lib/jmap/search-utils';
 import { activeLogin, ownTags } from '@/stores/own-tags';
 import type { KeywordDefinition } from '@/stores/settings-keywords';
 import { ownTagsKey, sharedTagsKey, useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
@@ -30,17 +29,4 @@ export function collectTagIds(
 export function knownTagIds(loginId?: string | null): string[] {
   const login = loginId ?? activeLogin();
   return collectTagIds(ownTags(login), login, useSharedTagsStore.getState().entries);
-}
-
-/**
- * The filters as they go to one login of a list over several. "Has a tag" in
- * the quick filter bar names every tag of the active login: for another one
- * that is every tag it has.
- */
-export function filtersForLogin(filters: SearchFilters, loginId: string | null | undefined): SearchFilters {
-  const tags = filters.quick?.tags;
-  if (!tags || !loginId || loginId === activeLogin()) return filters;
-  const all = knownTagIds();
-  if (tags.ids.length < all.length) return filters;
-  return { ...filters, quick: { ...filters.quick, tags: { ...tags, ids: knownTagIds(loginId) } } };
 }

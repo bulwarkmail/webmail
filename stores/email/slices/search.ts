@@ -6,7 +6,7 @@ import type { DeferredSnippetBatch } from "@/lib/search-snippet";
 import { afterRequestDispatch } from "@/lib/after-request-dispatch";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { DEFAULT_SEARCH_FILTERS, buildJMAPFilter, isFilterEmpty, isPluginMessageList, textFilter } from "@/lib/jmap/search-utils";
-import { filtersForLogin, knownTagIds } from "@/lib/known-tag-ids";
+import { knownTagIds } from "@/lib/known-tag-ids";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { searchUnifiedEmails, advancedSearchUnifiedEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
@@ -99,7 +99,7 @@ async function findSearchPage(
   const emailsPerPage = useSettingsStore.getState().emailsPerPage;
   const viewing = get().viewingAccountId;
   const fieldFilter = (mailboxId?: string, login = viewing) =>
-    buildJMAPFilter(query, filtersForLogin(askedFilters(get, filters), login), mailboxId, knownTagIds(login), getEffectiveTimeZone());
+    buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds(login), getEffectiveTimeZone());
   if (isUnifiedView && crossView) {
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (!isCurrentSearch()) return undefined;

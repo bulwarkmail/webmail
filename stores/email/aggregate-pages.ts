@@ -1,6 +1,6 @@
 import type { CrossView, UnifiedMailboxRole } from "@/lib/jmap/types";
 import { buildJMAPFilter, isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
-import { filtersForLogin, knownTagIds } from "@/lib/known-tag-ids";
+import { knownTagIds } from "@/lib/known-tag-ids";
 import {
   advancedSearchCrossViewEmails, advancedSearchUnifiedEmails, fetchCrossViewEmails, fetchUnifiedEmails,
   searchCrossViewEmails, searchUnifiedEmails,
@@ -33,7 +33,7 @@ export function loadAggregatePage(
   const hasFilters = !isFilterEmpty(searchFilters);
   const teamFilter = unifiedTeamFilterFor();
   const filterFor = ({ clientAccountId }: UnifiedAccountClient, mailboxId?: string) =>
-    buildJMAPFilter(searchQuery, filtersForLogin(searchFilters, clientAccountId), mailboxId, knownTagIds(clientAccountId), getEffectiveTimeZone());
+    buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds(clientAccountId), getEffectiveTimeZone());
   if (crossView) {
     if (hasFilters) {
       return advancedSearchCrossViewEmails(accounts, crossView, filterFor, emailsPerPage, position);

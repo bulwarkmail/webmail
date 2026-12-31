@@ -41,7 +41,8 @@ export interface QuickFilter {
   contacts?: string[];
   /** Whose address book that is (stores/email/asked-filters.ts). */
   contactsLogin?: string;
-  tags?: { ids: string[]; match: "any" | "all" | "none" };
+  /** Without `ids` every tag there is: each login that is asked gets its own. */
+  tags?: { ids?: string[]; match: "any" | "all" | "none" };
   text?: string;
   where?: QuickFilterField[];
   /** It stays when another folder is opened. */
@@ -296,8 +297,8 @@ export function untaggedConditions(tagIds: readonly string[]): Record<string, st
   return tagIds.flatMap((id) => TAG_KEYWORD_PREFIXES.map((prefix) => ({ notKeyword: `${prefix}${id}` })));
 }
 
-/** The quick filter as conditions, all of which a message has to meet. */
-function quickConditions(quick: QuickFilter): Record<string, unknown>[] {
+/** The quick filter as conditions, all of which a message has to meet. `tagIds`: every tag of the login asked. */
+function quickConditions(quick: QuickFilter, tagIds: readonly string[]): Record<string, unknown>[] {
   const conditions: Record<string, unknown>[] = [];
   if (quick.unread) conditions.push({ notKeyword: "$seen" });
   if (quick.starred) conditions.push({ hasKeyword: "$flagged" });
@@ -307,8 +308,9 @@ function quickConditions(quick: QuickFilter): Record<string, unknown>[] {
     conditions.push(anyOf(quick.contacts.length > 0 ? quick.contacts.map((from) => ({ from })) : [{ hasKeyword: "$bulwark-none" }]));
   }
   if (quick.tags) {
-    const tagged = quick.tags.ids.map((id) => anyOf(TAG_KEYWORD_PREFIXES.map((prefix) => ({ hasKeyword: `${prefix}${id}` }))));
-    if (quick.tags.match === "none") conditions.push(...untaggedConditions(quick.tags.ids));
+    const ids = quick.tags.ids ?? tagIds;
+    const tagged = ids.map((id) => anyOf(TAG_KEYWORD_PREFIXES.map((prefix) => ({ hasKeyword: `${prefix}${id}` }))));
+    if (quick.tags.match === "none") conditions.push(...untaggedConditions(ids));
     // A login without tags has no mail with one.
     else if (tagged.length === 0) conditions.push({ hasKeyword: "$bulwark-none" });
     else if (quick.tags.match === "all") conditions.push(...tagged);
@@ -328,8 +330,9 @@ function anyOf(conditions: Record<string, unknown>[]): Record<string, unknown> {
 }
 
 /**
- * `tagIds` are the tags the "No tags" filter (`untagged`) leaves out, see
- * knownTagIds in lib/known-tag-ids.ts. Without them it adds no condition.
+ * `tagIds` are the tags of the login that is asked (knownTagIds in
+ * lib/known-tag-ids.ts): the "No tags" filter (`untagged`) leaves them out and
+ * adds no condition without them, "has a tag" in the quick filter looks for them.
  */
 export function buildJMAPFilter(
   textQuery: string,
@@ -409,7 +412,7 @@ export function buildJMAPFilter(
     conditions.push(filters.pluginFilter.filter);
   }
 
-  if (isQuickFilterOn(filters.quick)) conditions.push(...quickConditions(filters.quick));
+  if (isQuickFilterOn(filters.quick)) conditions.push(...quickConditions(filters.quick, tagIds));
 
   if (mailboxId) {
     conditions.push({ inMailbox: mailboxId });
