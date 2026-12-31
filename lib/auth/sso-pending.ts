@@ -1,6 +1,6 @@
 import type { cookies } from 'next/headers';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
@@ -19,6 +19,10 @@ export function writeSsoPending(cookieStore: CookieStore, pending: Record<string
     ...getCookieOptions(),
     maxAge: SSO_PENDING_MAX_AGE,
   });
+}
+
+export function clearSsoPending(cookieStore: CookieStore): void {
+  deleteCookie(cookieStore, SSO_PENDING_COOKIE);
 }
 
 /**

@@ -19,7 +19,7 @@ import {
   type OfflineNotice,
 } from '../offline-mode';
 import { readPersistence, requestPersistence, safariMayDelete } from '../storage-health';
-import { markEvicted, OFFLINE_HEALTH_KEY, OFFLINE_SCOPE_KEY, useOfflineStore, writeChoice, writeEnabled, writeHealth } from '../state';
+import { changeEnabled, markEvicted, OFFLINE_HEALTH_KEY, OFFLINE_SCOPE_KEY, useOfflineStore, writeChoice, writeEnabled, writeHealth } from '../state';
 
 const rpcs: StoreCall[] = [];
 
@@ -42,8 +42,9 @@ beforeEach(() => {
   vi.stubGlobal('FileSystemFileHandle', class {});
   setStorage({ getDirectory: async () => ({ removeEntry: async () => {} }), persist: async () => true, persisted: async () => true });
   Object.defineProperty(window.navigator, 'locks', { configurable: true, value: { request: async (_name: string, ...rest: unknown[]) => (rest.at(-1) as () => unknown)() } });
+  writeEnabled([]);
   useOfflineStore.setState({
-    enabled: [], outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], usage: {}, choices: {}, health: {},
+    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], usage: {}, choices: {}, health: {},
     storeLost: [], storageFull: {}, progress: {}, persist: 'unknown', syncing: [], lastSyncedAt: {}, browserOffline: false, downServers: [], startedOffline: false,
   });
   usePolicyStore.setState({ loaded: true, source: 'server', subject: { email: 'alice@example.org', groups: [] }, subjectPending: false, policy: { ...usePolicyStore.getState().policy, organisation: DEFAULT_ORGANISATION_POLICY } } as never);
@@ -84,7 +85,7 @@ async function onFakeTime(work: () => Promise<unknown>): Promise<number> {
 
 /** Opens an account in this tab, as the owner, the way the page does. */
 async function openAsOwner(account: string): Promise<FakeWorker> {
-  useOfflineStore.setState((s) => ({ enabled: [...s.enabled, account] }));
+  changeEnabled((enabled) => [...enabled, account]);
   await getStore().ensureOpen(account, FAKE_SESSION);
   const worker = FakeWorker.all.at(-1)!;
   worker.onmessage?.({ data: { kind: 'owner' } } as MessageEvent);
@@ -138,9 +139,9 @@ describe('a store the browser cleared', () => {
     await openAccountKey('acc');
     hadStore('acc');
     writeHealth('acc', { pending: 3 });
-    useOfflineStore.setState({ enabled: ['acc'] });
+    writeEnabled(['acc']);
     markEvicted('acc');
-    useOfflineStore.setState({ enabled: [] });
+    writeEnabled([]);
     FakeWorker.created = true;
     await openAsOwner('acc');
     await new Promise((resolve) => setTimeout(resolve, 5));

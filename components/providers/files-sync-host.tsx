@@ -13,6 +13,7 @@ import type { FilesNotifyText } from "@/lib/files-sync/notify";
 import { localActivityStore } from "@/lib/files-sync/activity-store";
 import { registerFilesSyncLifecycle, setRunningFilesSyncHost } from "@/lib/files-sync/lifecycle";
 import { scopeDecided } from "@/lib/offline/availability";
+import { holdsWhatIsBeside, useOfflineStore } from "@/lib/offline/state";
 import { subscribePushStateChanges } from "@/lib/push-events";
 import { addSignOutGate } from "@/lib/sign-out-cleanup";
 import { formatFileSize } from "@/lib/file-size";
@@ -45,6 +46,8 @@ export function FilesSyncHost() {
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const revision = useAuthStore((s) => s.connectedAccountsRevision);
+  const setAside = useOfflineStore((s) => s.setAside);
+  const undecided = useMemo(() => Object.values(setAside).filter(holdsWhatIsBeside).map((entry) => entry.account), [setAside]);
   const client = useAuthStore((s) => s.client);
   const tSync = useTranslations("files_sync");
   const tStorage = useTranslations("files_storage");
@@ -131,10 +134,12 @@ export function FilesSyncHost() {
     for (const [id, entry] of clients) {
       const account = accounts.find((a) => a.id === id);
       if (account && !account.isConnected) continue;
+      // Its drive can be another owner's: it goes on once that is settled.
+      if (undecided.includes(id)) continue;
       list.push({ id, label: account?.email || account?.username || account?.label || id, client: entry });
     }
     host.setAccounts(list, isAuthenticated ? activeAccountId : null);
-  }, [accounts, activeAccountId, isAuthenticated, revision, client]);
+  }, [accounts, activeAccountId, isAuthenticated, revision, client, undecided]);
 
   // Another language: Explorer's words change with it.
   useEffect(() => {

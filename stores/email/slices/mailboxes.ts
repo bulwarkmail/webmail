@@ -1005,7 +1005,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     markAllMailboxesAsRead: async (client) => {
-      return markReadInView(client, () => markReadAskingPlugins(client, {}, undefined, actionClient => actionClient.markAllAsRead()));
+      return markReadInView(client, () => markReadAskingPlugins(resolveActionClient(get, client), {}, undefined, actionClient => actionClient.markAllAsRead()));
     },
 
     markMailboxAsRead: async (client, mailboxId) => markReadInView(client, async () => {

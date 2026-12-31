@@ -127,7 +127,7 @@ export function SidebarTagsSection({
             >
               <div className="p-2 space-y-1.5" role="group" aria-label={tKeywords("color_field")}>
                 {KEYWORD_PALETTE_ROWS.map((row, rowIndex) => (
-                  <div key={rowIndex} className="flex gap-1">
+                  <div key={rowIndex} data-menu-icon-row="" className="flex gap-1">
                     {row.map((colorKey) => (
                       <button
                         key={colorKey}
@@ -138,7 +138,7 @@ export function SidebarTagsSection({
                         data-testid={`tag-color-${colorKey}`}
                         onClick={pick(() => useSettingsStore.getState().updateKeyword(tag.id, { color: colorKey }))}
                         className={cn(
-                          "w-5 h-5 rounded-full transition-transform hover:scale-110 focus-visible:outline-hidden",
+                          "w-5 h-5 rounded-full transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           KEYWORD_PALETTE[colorKey].dot,
                           tag.color === colorKey && "ring-2 ring-offset-1 ring-offset-background ring-foreground",
                         )}

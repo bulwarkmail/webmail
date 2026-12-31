@@ -6,7 +6,7 @@ import { isPopoutWindow } from '@/lib/popout/window-role';
 import { LOGIN_REFUSED_EVENT, type LoginRefusedDetail } from '@/lib/auth/login-news';
 import { noteCredentialsRejected, type ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { CREDENTIALS_REFUSED_CONFIRM_MS, markLoginRefused } from '@/lib/devices/wipe-state';
-import { markEvicted, useOfflineStore } from '@/lib/offline/state';
+import { markEvicted, readEnabled } from '@/lib/offline/state';
 import { flushComposers } from '@/lib/compose-flush-registry';
 import { parkExpiredDraftsUnsaved, takeSessionExpiry } from '@/lib/auth/parked-sign-in';
 import type { AuthSet, AuthGet } from './types';
@@ -32,7 +32,7 @@ const endingRefused = new Set<string>();
  * `certain`: not one bad answer at a connect.
  */
 export function noteRefusedLogin(accountId: string, certain: boolean, kind: ForcedSignOutKind = 'refused'): void {
-  if (useOfflineStore.getState().enabled.includes(accountId)) {
+  if (readEnabled().includes(accountId)) {
     const { accounts } = useAccountStore.getState();
     const account = accounts.find((entry) => entry.id === accountId);
     markLoginRefused(accountId, {
@@ -49,7 +49,7 @@ export function noteRefusedLogin(accountId: string, certain: boolean, kind: Forc
 
 function sayLoginRefused(account: AccountEntry, { says, draftsUnsaved = false }: { says: boolean; draftsUnsaved?: boolean }): void {
   // With data kept on this device, the note about that says it (takeSiblingToasts).
-  const ended = says && !useOfflineStore.getState().enabled.includes(account.id);
+  const ended = says && !readEnabled().includes(account.id);
   if ((!ended && !draftsUnsaved) || typeof window === 'undefined') return;
   const detail: LoginRefusedDetail = { account: account.email || account.username, ended, draftsUnsaved };
   window.dispatchEvent(new CustomEvent(LOGIN_REFUSED_EVENT, { detail }));

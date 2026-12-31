@@ -11,6 +11,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { emailKeyFor } from '@/lib/thread-utils';
 
 // The default layout's reading pane shows the open message's conversation, on
 // every layout but a phone's, and j / k go on from the last message opened.
@@ -317,6 +318,12 @@ describe('j and k after Escape', () => {
 });
 
 describe('Report spam in reader toolbar of an open conversation (#2178)', () => {
+  const realBatchMarkAsSpam = useEmailStore.getState().batchMarkAsSpam;
+  const realMarkAsSpam = useEmailStore.getState().markAsSpam;
+  afterEach(() => {
+    useEmailStore.setState({ batchMarkAsSpam: realBatchMarkAsSpam, markAsSpam: realMarkAsSpam });
+  });
+
   it('moves all conversation messages in the folder to Spam, not just the newest', async () => {
     useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split', disableThreading: false, showConversationInReader: true } as never);
     const batchMarkAsSpam = vi.fn().mockResolvedValue(true);
@@ -334,7 +341,98 @@ describe('Report spam in reader toolbar of an open conversation (#2178)', () => 
     const spamBtn = await screen.findByTestId('reader-spam', {}, { timeout: 5000 });
     fireEvent.click(spamBtn);
     await waitFor(() => expect(batchMarkAsSpam).toHaveBeenCalledTimes(1));
-    expect(batchMarkAsSpam).toHaveBeenCalledWith(client, ['m1', 'm2']);
+    expect(batchMarkAsSpam).toHaveBeenCalledWith(client, ['m1', 'm2'], new Set(['m1', 'm2']));
     expect(markAsSpam).not.toHaveBeenCalled();
+  });
+
+  it('targets only the clicked account conversation in Unified Inbox when another account shares an email id', async () => {
+    useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split', disableThreading: false, showConversationInReader: true } as never);
+    const clientA = {
+      ...client,
+      getAccountId: () => 'acc-a',
+      markAsSpam: vi.fn().mockResolvedValue(undefined),
+    };
+    const clientB = {
+      ...client,
+      getAccountId: () => 'acc-b',
+      getUsername: () => 'b@example.org',
+      markAsSpam: vi.fn().mockResolvedValue(undefined),
+    };
+    useAuthStore.setState({
+      client: clientA as never,
+      activeAccountId: 'login-a',
+      getClientForAccount: (id: string) => (id === 'login-a' ? clientA : id === 'login-b' ? clientB : undefined) as never,
+      getAllConnectedClients: () => new Map([['login-a', clientA], ['login-b', clientB]]) as never,
+    });
+    const foldersA = [mailbox('inbox', 'inbox'), mailbox('junk', 'junk')].map((m) => ({ ...m, accountId: 'acc-a' }));
+    const foldersB = [mailbox('inbox', 'inbox'), mailbox('junk', 'junk')].map((m) => ({ ...m, accountId: 'acc-b' }));
+    const a1 = { ...row('m1', 30), threadId: 't-a', sourceClientAccountId: 'login-a', sourceAccountId: 'acc-a', bodyValues: {} } as Email;
+    const a2 = { ...row('m2', 20), threadId: 't-a', sourceClientAccountId: 'login-a', sourceAccountId: 'acc-a', bodyValues: {} } as Email;
+    const b1 = { ...row('m1', 25), threadId: 't-b', sourceClientAccountId: 'login-b', sourceAccountId: 'acc-b', bodyValues: {} } as Email;
+    useEmailStore.setState({
+      isUnifiedView: true,
+      unifiedRole: 'inbox',
+      selectedMailbox: '__unified_inbox__',
+      mailboxes: foldersA,
+      accountMailboxes: { 'login-a|acc-a': foldersA, 'login-b|acc-b': foldersB },
+      emails: [a1, b1, a2],
+      selectedEmail: a1,
+      selectedEmailKeys: new Set(),
+    } as never);
+
+    render(<MailApp />);
+    const spamBtn = await screen.findByTestId('reader-spam', {}, { timeout: 5000 });
+    fireEvent.click(spamBtn);
+
+    await waitFor(() => expect(clientA.markAsSpam).toHaveBeenCalledTimes(2));
+    expect(clientA.markAsSpam).toHaveBeenCalledWith('m1', 'acc-a', false);
+    expect(clientA.markAsSpam).toHaveBeenCalledWith('m2', 'acc-a', false);
+    expect(clientB.markAsSpam).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().emails.map(emailKeyFor)).toEqual([emailKeyFor(b1)]);
+  });
+
+  it('does not hijack Report spam on the open conversation to another account\'s ticked namesake', async () => {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view', mailLayout: 'split', disableThreading: false, showConversationInReader: true } as never);
+    const clientA = {
+      ...client,
+      getAccountId: () => 'acc-a',
+      markAsSpam: vi.fn().mockResolvedValue(undefined),
+    };
+    const clientB = {
+      ...client,
+      getAccountId: () => 'acc-b',
+      getUsername: () => 'b@example.org',
+      markAsSpam: vi.fn().mockResolvedValue(undefined),
+    };
+    useAuthStore.setState({
+      client: clientA as never,
+      activeAccountId: 'login-a',
+      getClientForAccount: (id: string) => (id === 'login-a' ? clientA : id === 'login-b' ? clientB : undefined) as never,
+      getAllConnectedClients: () => new Map([['login-a', clientA], ['login-b', clientB]]) as never,
+    });
+    const foldersA = [mailbox('inbox', 'inbox'), mailbox('junk', 'junk')].map((m) => ({ ...m, accountId: 'acc-a' }));
+    const foldersB = [mailbox('inbox', 'inbox'), mailbox('junk', 'junk')].map((m) => ({ ...m, accountId: 'acc-b' }));
+    const a1 = { ...row('m1', 30), threadId: 't-a', sourceClientAccountId: 'login-a', sourceAccountId: 'acc-a', bodyValues: {} } as Email;
+    const a2 = { ...row('m2', 20), threadId: 't-a', sourceClientAccountId: 'login-a', sourceAccountId: 'acc-a', bodyValues: {} } as Email;
+    const b1 = { ...row('m1', 25), threadId: 't-b', sourceClientAccountId: 'login-b', sourceAccountId: 'acc-b', bodyValues: {} } as Email;
+    useEmailStore.setState({
+      isUnifiedView: true,
+      unifiedRole: 'inbox',
+      selectedMailbox: '__unified_inbox__',
+      mailboxes: foldersA,
+      accountMailboxes: { 'login-a|acc-a': foldersA, 'login-b|acc-b': foldersB },
+      emails: [a1, b1, a2],
+      selectedEmail: a1,
+      selectedEmailKeys: new Set([emailKeyFor(b1)]),
+    } as never);
+
+    render(<MailApp />);
+    const spamBtn = await screen.findByTestId('reader-spam', {}, { timeout: 5000 });
+    fireEvent.click(spamBtn);
+
+    await waitFor(() => expect(clientA.markAsSpam).toHaveBeenCalledTimes(2));
+    expect(clientB.markAsSpam).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().emails.map(emailKeyFor)).toEqual([emailKeyFor(b1)]);
+    expect(useEmailStore.getState().selectedEmailKeys).toEqual(new Set([emailKeyFor(b1)]));
   });
 });

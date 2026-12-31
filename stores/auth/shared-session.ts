@@ -3,6 +3,7 @@ import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import { IS_LITE } from '@/lib/lite';
+import { trustClient } from '@/lib/offline/state';
 import { requestWindowSession, type SharedAccountSession } from '@/lib/popout/channel';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { TransientAuthError, isTransientAuthError } from './login-errors';
@@ -66,6 +67,7 @@ export function sharedSessionActions(set: AuthSet, get: AuthGet): Pick<AuthState
             client.disconnect();
             return null;
           }
+          trustClient(accountId, client);
           holdClient(accountId, client);
           accountStore.updateAccount(accountId, { isConnected: true, hasError: false });
           return client;

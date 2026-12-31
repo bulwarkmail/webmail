@@ -137,4 +137,21 @@ describe('Not spam', () => {
     await store().undoSpam(client, 'm1', 'm1', { record });
     expect(undone()).toEqual([['else.undoSpam', 'm1', 'p', undefined]]);
   });
+
+  it('keeps stamped messages of different accounts apart even when emailKey is omitted', async () => {
+    const ownStamped = { ...mail('m1', 'own', 'p'), sourceClientAccountId: 'me', sourceAccountId: 'own' } as Email;
+    const teamStamped = { ...mail('m1', 'team', 'p'), sourceClientAccountId: 'me', sourceAccountId: 'team' } as Email;
+    useEmailStore.setState({ isUnifiedView: true, unifiedRole: 'inbox', emails: [ownStamped], selectedEmail: ownStamped } as never);
+    await store().markAsSpam(client, 'm1');
+    useEmailStore.setState({ isUnifiedView: true, unifiedRole: 'inbox', emails: [teamStamped], selectedEmail: teamStamped } as never);
+    await store().markAsSpam(client, 'm1');
+
+    // Undoing from All Junk with full emailKey finds each message's own record.
+    const ownJunk = { ...ownStamped, mailboxIds: { j: true } };
+    const teamJunk = { ...teamStamped, mailboxIds: { j: true } };
+    useEmailStore.setState({ isUnifiedView: true, unifiedRole: 'junk', emails: [ownJunk, teamJunk], selectedEmail: ownJunk } as never);
+    await store().undoSpam(client, 'm1', 'me/own:m1');
+    await store().undoSpam(client, 'm1', 'me/team:m1');
+    expect(undone()).toEqual([['own.undoSpam', 'm1', 'p', 'own'], ['own.undoSpam', 'm1', 'p', 'team']]);
+  });
 });

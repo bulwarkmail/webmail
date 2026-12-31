@@ -275,6 +275,6 @@ export function useReaderConversation({
   };
   return {
     mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
-    withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead,
+    withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead, patchMvConversation,
   };
 }

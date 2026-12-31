@@ -606,6 +606,51 @@ describe('filter scripts beside an automatic reply', () => {
     expect(server.content().match(/include :personal :optional/g)).toHaveLength(1);
   });
 
+  it('does not add an unconditional managed include to a script with a conditional vacation include', async () => {
+    const content = [
+      'require ["include", "envelope", "fileinto"];',
+      'if envelope :domain :is "from" "example.org" {',
+      '    include :personal :optional "vacation";',
+      '}',
+      'if header :contains "Subject" "receipts" {',
+      '    fileinto "Receipts";',
+      '}',
+    ].join('\n');
+    const managed = { name: 'managed', content: 'vacation "Away";', isActive: true };
+    const work = { name: 'Work', content, isActive: false };
+    const server = await openScripts([managed, work, old], ['include', 'vacation', 'envelope', 'fileinto']);
+    server.client.getVacationResponse.mockResolvedValue({
+      fromDate: null, toDate: null, subject: '', textBody: 'Away', htmlBody: null, isEnabled: true,
+    });
+    fireEvent.click(screen.getByText('switch_on'));
+    const question = await screen.findByRole('group', { name: /sieve_editor\.reply_off/ });
+    expect(server.writes()).toBe(0);
+    expect(server.active()).toBe('managed');
+    fireEvent.click(within(question).getByText('switch_on'));
+    await waitFor(() => expect(server.active()).toBe('Work'));
+    expect(server.writes()).toBe(0);
+    expect(server.content()).toBe(content);
+  });
+
+  it('does not add an unconditional managed include to a script with a conditional vacation command', async () => {
+    const content = [
+      'require ["vacation", "envelope", "fileinto"];',
+      'if envelope :domain :is "from" "example.org" {',
+      '    vacation "Away";',
+      '}',
+      'if header :contains "Subject" "receipts" {',
+      '    fileinto "Receipts";',
+      '}',
+    ].join('\n');
+    const managed = { name: 'managed', content: 'vacation "Away";', isActive: true };
+    const work = { name: 'Work', content, isActive: false };
+    const server = await openScripts([managed, work, old], ['include', 'vacation', 'envelope', 'fileinto']);
+    fireEvent.click(screen.getByText('switch_on'));
+    await waitFor(() => expect(server.active()).toBe('Work'));
+    expect(server.writes()).toBe(0);
+    expect(server.content()).toBe(content);
+  });
+
   it('lets me look at an idle script before switching it on alongside the reply', async () => {
     const server = await openScripts([reply, old, { id: 'new', name: 'Work', content: generateScript([rule()]), isActive: false }]);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'new' } });

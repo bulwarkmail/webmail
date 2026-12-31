@@ -21,7 +21,7 @@ const issuer = 'https://mail.example.org';
 const identity = { account: 'Jo', issuer, providerGroups: ['Operations'], groups: [] };
 let token: string;
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ get: () => ({ value: token }), delete: vi.fn() }),
+  cookies: async () => ({ get: () => ({ value: token }), set: vi.fn() }),
   headers: async () => new Headers(),
 }));
 vi.mock('@/lib/auth/session-secret', () => ({ getSessionSecret: () => 'synthetic-only'.repeat(4) }));

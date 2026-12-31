@@ -15,7 +15,7 @@ export const mailShortcutOptions = (selectedEmail: Email, own: Partial<Options> 
   activeEmails: [selectedEmail], activeView: 'viewer' as never, archiveActionEnabled: true, client: null,
   composerRequestCloseRef: { current: null }, ask: { confirm: vi.fn().mockResolvedValue(false), place: (_at, row) => row, askingAt: null }, cursorList: false, cursorOnly: false,
   deepLinkPane: null, disableThreading: false, interfaceLayout: 'default', isAuthenticated: true,
-  isEmbedded: false, isMobile: false, isScheduledView: false, isUnifiedView: false, onDuty: true, rootRef: { current: null }, mailboxes: [], viewMailboxes: [],
+  isEmbedded: false, isMobile: false, isScheduledView: false, isUnifiedView: false, messageCoversList: false, onDuty: true, rootRef: { current: null }, mailboxes: [], viewMailboxes: [],
   mvShell: false, openFailure: null, openMoveDialogFor: vi.fn(), paneConversationView: false,
   searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchQuery: '', selectedEmail,
   selectedEmailKeys: new Set(), selectedMailbox: 'inbox', selectedRowEmails: [selectedEmail],

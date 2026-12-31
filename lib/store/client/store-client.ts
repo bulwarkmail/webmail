@@ -283,6 +283,12 @@ export class StoreClient {
     return this.isOwner;
   }
 
+  /** Whether it is this tab that owns the store, once some tab does. */
+  async ownerIsHere(): Promise<boolean> {
+    await this.waitForOwner();
+    return this.owner === this.clientId;
+  }
+
   /** `created`: there was no database under this name. */
   openAccount(params: OpenAccountParams): Promise<{ created?: boolean } | undefined> {
     return this.direct({ kind: 'open', id: crypto.randomUUID(), params });

@@ -5,7 +5,7 @@ import type { cookies } from 'next/headers';
 import { getStateDir, getStatePath } from '@/lib/admin/paths';
 import { errorMessage } from '@/lib/error-message';
 import { logger } from '@/lib/logger';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 import { getStore, isSharedMode, type CollectionOptions } from '@/lib/shared-store';
 import { WOPI_TOKEN_TTL_MS, type WopiTokenPayload } from '@/lib/wopi/token';
 
@@ -159,7 +159,7 @@ export async function revokeWopiTokens(
   const keys = signIns.map(signInKey);
   const id = cookieStore.get(WOPI_BROWSER_COOKIE)?.value;
   if (id) {
-    if (slot === 'all') cookieStore.delete(WOPI_BROWSER_COOKIE);
+    if (slot === 'all') deleteCookie(cookieStore, WOPI_BROWSER_COOKIE);
     keys.push(`${browserBinding(id)}:${slot}`);
   }
   if (keys.length === 0) return; // Nothing this browser or sign-in could have opened.

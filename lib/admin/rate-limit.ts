@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import { clientKey } from '@/lib/auth/verify-budget';
-import { addressLimitKey } from '@/lib/security/ip-ranges';
-import { getStore } from '@/lib/shared-store';
+import { addressLimitKey, addressLimitSteps } from '@/lib/security/ip-ranges';
+import { getStore, type CounterLimit } from '@/lib/shared-store';
 
 /**
  * Rate limiter for admin login.
- * Max 5 attempts per address (an IPv6 /64) per 15 minutes, and 50 across all clients. A browser
- * with the admin device cookie (lib/admin/session.ts) gets 5 per device
- * instead and stays out of the shared ceiling, which anyone can use up.
+ * Max 5 attempts per address per 15 minutes (for IPv6: 5 per /64, 10 per /56,
+ * 20 per /48), and 50 across all clients. A browser with the admin device
+ * cookie (lib/admin/session.ts) gets 5 per device instead and stays out of the
+ * shared ceiling, which anyone can use up.
  *
  * The counters live in the store (#1066): memory in this process by
  * default, shared by every replica with a shared store, so the limits hold
@@ -17,6 +18,7 @@ import { getStore } from '@/lib/shared-store';
  */
 
 const MAX_ATTEMPTS = 5;
+const STEP_MULTIPLIERS = [1, 2, 4] as const;
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
 /**
@@ -44,12 +46,20 @@ export interface RateLimitResult {
   retryAfterMs: number;
 }
 
+function ipLimits(ip: string): CounterLimit[] {
+  return addressLimitSteps(ip).map((step, i) => ({
+    key: `admin-login:ip:${clientKey(step)}`,
+    max: MAX_ATTEMPTS * STEP_MULTIPLIERS[i],
+    windowMs: WINDOW_MS,
+  }));
+}
+
 /**
  * Check if the IP is rate limited, and count the attempt when it isn't.
  */
 export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:ip:${clientKey(addressLimitKey(ip))}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
+    ...ipLimits(ip),
     { key: GLOBAL_KEY, max: GLOBAL_MAX_ATTEMPTS, windowMs: WINDOW_MS },
   ], Date.now());
   if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
@@ -63,21 +73,23 @@ export type PasswordTry =
 /**
  * Count one try at the current admin password by someone signed in to the
  * dashboard, who changes it. It spends the same 5 per 15 minutes as a
- * sign-in from that browser or address, and 5 of its own per admin
- * (`admin`: the session's account, or the session itself without one), so
- * other addresses and devices buy no more. The ceiling across all clients
- * stays out of it: a stranger can use that up.
+ * sign-in from that browser or address (10 per /56 and 20 per /48 on IPv6),
+ * and 5 of its own per admin (`admin`: the session's account, or the session
+ * itself without one), so other addresses and devices buy no more. The ceiling
+ * across all clients stays out of it: a stranger can use that up.
  */
 export async function reservePasswordTry(client: { deviceId: string | null; ip: string }, admin: string): Promise<PasswordTry> {
-  const keys = [
-    client.deviceId ? `admin-login:device:${clientKey(client.deviceId)}` : `admin-login:ip:${clientKey(addressLimitKey(client.ip))}`,
-    `admin-password-change:${clientKey(admin)}`,
+  const limits: CounterLimit[] = [
+    ...(client.deviceId
+      ? [{ key: `admin-login:device:${clientKey(client.deviceId)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS }]
+      : ipLimits(client.ip)),
+    { key: `admin-password-change:${clientKey(admin)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
   ];
-  const result = await getStore().counters.reserve(keys.map((key) => ({ key, max: MAX_ATTEMPTS, windowMs: WINDOW_MS })), Date.now());
+  const result = await getStore().counters.reserve(limits, Date.now());
   if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
   return {
     allowed: true,
-    right: () => getStore().counters.refund(keys.map((key, i) => ({ key, resetAt: result.resetAts[i] }))),
+    right: () => getStore().counters.refund(limits.map((limit, i) => ({ key: limit.key, resetAt: result.resetAts[i] }))),
   };
 }
 

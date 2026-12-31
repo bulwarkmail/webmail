@@ -13,8 +13,9 @@
  */
 
 import { AVATARS_PREFIX } from './host-keys';
-import { readText, removeKeys } from '@/lib/browser-storage';
+import { matchingKeys, readText, removeKeys, writeText } from '@/lib/browser-storage';
 import { isRecord } from '@/lib/is-record';
+import { writeMakingRoom } from '@/lib/mail-traces';
 import { readStoredJson, writeStoredJson } from '@/lib/stored-record';
 
 const PLUGIN_PREFIX = 'plugin:';
@@ -108,6 +109,37 @@ export function onForgetPluginAccount(forget: (accountId: string | null) => void
 function runForgetters(accountId: string | null): void {
   for (const forget of forgetters) {
     try { forget(accountId); } catch { /* one failing must not keep the others' data */ }
+  }
+}
+
+/** One value goes on under another key. In a storage without room for both, the old one goes first. False: neither place would have it, and it is back where it was. */
+function moveText(key: string, to: string): boolean {
+  const value = readText(key);
+  if (value === null) return true;
+  if (!writeMakingRoom(to, value)) {
+    writeText(key, null);
+    if (!writeMakingRoom(to, value)) {
+      writeText(key, value);
+      return false;
+    }
+  }
+  writeText(key, null);
+  return true;
+}
+
+/** What every plugin stored for one account goes on under another id (lib/offline/beside-store.ts). False when the storage is too full for something of it. */
+export function movePluginStorage(from: string, to: string): boolean {
+  runForgetters(from);
+  const [tag, nextTag] = [`:${accountTag(from)}`, `:${accountTag(to)}`];
+  try {
+    const moved = matchingKeys((name) => name.startsWith(PLUGIN_PREFIX) && name.includes(tag)).map((key) => moveText(key, key.replace(tag, nextTag)));
+    moved.push(moveText(PLUGIN_SYNC_RECORD_PREFIX + encodeURIComponent(from), PLUGIN_SYNC_RECORD_PREFIX + encodeURIComponent(to)));
+    // Pictures come again.
+    if (!moveText(AVATARS_PREFIX + from, AVATARS_PREFIX + to)) writeText(AVATARS_PREFIX + from, null);
+    return !moved.includes(false);
+  } catch {
+    // Storage is blocked: nothing was kept there.
+    return true;
   }
 }
 

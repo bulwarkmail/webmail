@@ -18,7 +18,7 @@ import type { cookies } from 'next/headers';
 import { configManager } from '@/lib/admin/config-manager';
 import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
-import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { mailServerRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
@@ -80,5 +80,5 @@ export async function readCustomUpstream(cookieStore: CookieStore, slot: number)
 
 export function clearCustomUpstream(cookieStore: CookieStore, slot: number): void {
   const name = customUpstreamCookieName(slot);
-  if (cookieStore.get(name)) cookieStore.delete(name);
+  if (cookieStore.get(name)) deleteCookie(cookieStore, name);
 }

@@ -31,9 +31,9 @@ import type { InterfaceLayout, MailLayout } from "@/stores/settings-state";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, isInAccountOf, isOfOpenFolder, messageRef, sourceElsewhere, type MoveFolderUnavailableError } from "@/stores/email/routing";
+import { emailWriteSource, inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, isInAccountOf, isOfOpenFolder, messageRef, sourceElsewhere, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
-import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroys, deleteDestroysIn, folderToLeave as leftFolder, folderToLeaveOnDelete, TrashMailboxNotFoundError, type LeaveView } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroys, deleteDestroysIn, folderToLeave as leftFolder, folderToLeaveOnDelete, MessageMovedError, TrashMailboxNotFoundError, type LeaveView } from "@/stores/email/deletes";
 import { rowMessages, sentCopiesOutsideFolder, type RowAction } from "@/lib/conversation-row";
 import { listRowWhere } from "@/stores/email/row-where";
 import { shownMailboxName } from "@/lib/mailbox-label";
@@ -68,6 +68,8 @@ interface EmailActionsOptions {
   /** Closes the open message and shows the list (the reader's Back). */
   backToList: () => void;
   openEmail: (email: Email) => Promise<unknown>;
+  /** The copies of a message the store doesn't hold (the conversation on screen) take the folders it is in. */
+  showFolders: (email: Email, mailboxIds: Record<string, boolean>) => void;
 }
 
 /** Where an action's question goes, and what happens on screen once the user said yes. */
@@ -88,7 +90,7 @@ export function useEmailActions({
   client, selectedEmail, emails, viewMailboxes, selectedMailbox, isUnifiedView,
   disableThreading, isMobile, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
   interfaceLayout, conversationThread, closePhoneConversation, ask, moveUnavailableHint,
-  backToList, openEmail,
+  backToList, openEmail, showFolders,
 }: EmailActionsOptions) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations();
@@ -256,6 +258,12 @@ export function useEmailActions({
 
   // What a yes was about has left the list: nothing is done, and it says so.
   const sayGone = () => { toast.error(t('deep_link.message_not_found')); };
+  // It is no longer where the question about deleting it for good found it, so it stays. Every
+  // copy on screen shows it where it is now: the next Delete goes by that.
+  const stays = (email: Email, { mailboxIds }: MessageMovedError) => {
+    showFolders(email, mailboxIds);
+    toast.info(t('pwaWindows.message_moved'));
+  };
 
   // `forGood`: destroyed wherever it is (Shift+Delete), asked first like every destroy.
   const handleDelete = async (emailToDelete: Email | null = selectedEmail, forGood = false, from: AskedFrom = {}) => {
@@ -276,6 +284,10 @@ export function useEmailActions({
       toast.error(t('notifications.error_deleting'), error instanceof Error ? error.message : undefined);
       return;
     }
+
+    // Taken now: asked about deleting it for good, that is where it is looked up and destroyed,
+    // whatever login or folder is open by then.
+    const { clientAccountId, accountId } = emailWriteSource(emailStore.getState, emailToDelete, client);
 
     // Destroyed when the message is itself in Trash (or Junk, as the user
     // chose), or with the "Delete permanently" setting: never because the
@@ -306,33 +318,39 @@ export function useEmailActions({
       return;
     }
 
+    // Asked about deleting it for good, the store finds out where it is. It is destroyed there or
+    // stays, and only leaves the screen once it goes.
+    const askedForGood = permanent && !forGood;
     const now = asked();
-    if (!now) return sayGone();
-    // By where it is now, as the store decides it: destroyed only when the question said so.
+    if (!now && !askedForGood) return sayGone();
+    const current = now?.[0] ?? emailToDelete;
+    // By where it is now, as the store decides it.
     // Undo puts it back as it is now, not as it was before the question.
-    const destroyed = permanent && (forGood || deleteDestroys(emailStore.getState, now[0], client));
-    const left = destroyed ? undefined : folderToLeaveOnDelete(emailStore.getState, now[0], client, view);
-    const restore = destroyed ? null : restoreBatchesFor(emailStore.getState, now, client);
-    from.leave?.();
+    const left = permanent ? undefined : folderToLeaveOnDelete(emailStore.getState, current, client, view);
+    const restore = permanent ? null : restoreBatchesFor(emailStore.getState, [current], client);
     const reopen = reopenAfterUndo(emailToDelete);
-    leaveIfOpen(emailToDelete);
+    const leave = () => { from.leave?.(); leaveIfOpen(emailToDelete); };
+    if (!askedForGood) leave();
 
     // The store's delete reads the "Delete action" setting: move to the
     // email's own account's trash (marking it read when asked), or destroy
     // it. In Trash it always destroys. (#281 for the account routing)
     try {
       // false: a plugin stopped it and said why, so no "deleted" here.
-      const [key, held] = messageRef(emailStore.getState, emailToDelete);
-      const where: [source?: EmailActionSource, view?: LeaveView] = held || view.selectedMailbox === null ? [held, view] : [];
+      const [key, held] = messageRef(emailStore.getState, current);
+      const where: [source?: EmailActionSource, view?: LeaveView, askedForGood?: { leave: () => void }] = askedForGood
+        ? [clientAccountId ? { clientAccountId, accountId, email: emailToDelete } : held, view, { leave }]
+        : held || view.selectedMailbox === null ? [held, view] : [];
       if (await deleteEmail(client, emailToDelete.id, forGood ? 'anywhere' : permanent, key, ...where)) {
         toastWithUndo(
-          destroyed ? t('notifications.email_deleted')
+          permanent ? t('notifications.email_deleted')
             : left ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(left, t) })
               : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(emailStore.getState, client, restore, undo, undefined, reopen),
         );
       }
     } catch (error) {
+      if (error instanceof MessageMovedError) return stays(emailToDelete, error);
       console.error("Failed to delete email:", error);
       toast.error(
         t('notifications.error_deleting'),
@@ -369,6 +387,7 @@ export function useEmailActions({
     const confirm = confirmAt(ask.confirm, openReaderPlace() ?? listRowPlace(target));
     const actionSource = { clientAccountId: source.clientAccountId, accountId: source.accountId, email: target };
     const asked = askedMessages(emailStore.getState, [target]);
+    const beforeRow = asked()?.[0];
     let folders: Mailbox[];
     let context: ReturnType<typeof resolveSourceActionContext>;
     try {
@@ -387,7 +406,8 @@ export function useEmailActions({
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = destroying && deleteDestroysIn(target, folders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
-    const leaving = permanent ? undefined : leftFolder(target, folders, currentLeaveView(emailStore.getState), () => false);
+    const view = currentLeaveView(emailStore.getState);
+    const leaving = permanent ? undefined : leftFolder(target, folders, view, () => false);
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolderName = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
@@ -402,24 +422,34 @@ export function useEmailActions({
       return;
     }
     const now = asked();
-    if (!now) return sayGone();
-    const restorePoints = permanent ? null : restoreBatchesFor(emailStore.getState, now, client, { client: context.client, accountId: context.accountId });
-    await leave();
+    if (!now && !permanent) return sayGone();
+    // Use the conversation's own copy when the list row hasn't changed since asking
+    // (the conversation fetch may already carry fresher folders than an older list row);
+    // take the updated store row when it moved while the question was open.
+    // Asked about deleting it for good, that is about the copy asked about: the store finds out whether it is still there.
+    const currentEmail = permanent || !now || now[0] === beforeRow ? target : now[0];
+    // By where it is now, as the store decides it.
+    const left = permanent ? undefined : leftFolder(currentEmail, folders, view, () => false);
+    const restorePoints = permanent ? null : restoreBatchesFor(emailStore.getState, [currentEmail], client, { client: context.client, accountId: context.accountId });
+    let hasLeft = false;
+    const go = async () => { hasLeft = true; await leave(); };
+    if (!permanent) await go();
     try {
       // false: a plugin stopped it and said why.
-      if (await deleteEmail(client, target.id, destroying, emailKeyFor(target), actionSource)) {
+      if (await deleteEmail(client, target.id, permanent, emailKeyFor(currentEmail), { ...actionSource, email: currentEmail }, view, permanent ? { leave: go } : undefined)) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted')
-            : leaving ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(leaving, t) })
+            : left ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(left, t) })
               : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(emailStore.getState, client, restorePoints, undo, undefined, restore),
         );
         return;
       }
-      restore();
+      if (hasLeft) restore();
     } catch (error) {
+      if (error instanceof MessageMovedError) return stays(target, error);
       console.error("Failed to delete email:", error);
-      restore();
+      if (hasLeft) restore();
       toast.error(
         t('notifications.error_deleting'),
         error instanceof TrashMailboxNotFoundError ? t('notifications.trash_not_found') : error instanceof Error ? error.message : undefined,
@@ -743,9 +773,10 @@ export function useEmailActions({
     const { leave, reopen } = leavingConversation(members);
     leave();
     const ids = members.map((member) => member.id);
+    const keys = keysOf(members);
     try {
       const store = emailStore.getState();
-      const done = spam ? await store.batchMarkAsSpam(client, ids) : await store.batchUndoSpam(client, ids);
+      const done = spam ? await store.batchMarkAsSpam(client, ids, keys) : await store.batchUndoSpam(client, ids, keys);
       if (!done) return;
       toastWithUndo(
         spam

@@ -41,6 +41,11 @@ function signedOut(account: string, chosen: boolean): Promise<void> {
   return running ? running.signedOut(account, chosen) : signedOutWithoutHost(account, chosen);
 }
 
+/** The account's drive goes as at a chosen sign-out, without one: its files stay on this computer. */
+export function leaveDrive(account: string): Promise<void> {
+  return signedOut(account, true);
+}
+
 async function remove(account: string | null, reason: 'wipe'): Promise<void> {
   if (running) {
     await running.removeAccountData(account, reason);

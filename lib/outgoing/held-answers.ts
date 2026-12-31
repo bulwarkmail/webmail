@@ -41,6 +41,19 @@ export function forgetHeldAnswer(key: string): void {
   if (entries.some((entry) => entry.key === key)) write(entries.filter((entry) => entry.key !== key));
 }
 
+/** What waits for a reply of one login goes on as another's (lib/offline/beside-store.ts). */
+export function moveHeldAnswers(from: string, to: string): void {
+  const entries = read();
+  if (entries.some((entry) => entry.sent.login === from)) write(entries.map((entry) => (entry.sent.login === from ? { ...entry, sent: { ...entry.sent, login: to } } : entry)));
+}
+
+/** Not for a login that isn't here any more. */
+export function forgetHeldAnswersOf(login: string): void {
+  const entries = read();
+  const kept = entries.filter((entry) => entry.sent.login !== login);
+  if (kept.length < entries.length) write(kept);
+}
+
 let resumed = false;
 
 /**

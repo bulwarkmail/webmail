@@ -8,9 +8,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 )
 
 // run runs one command line and returns the request the agent got, or nil.
@@ -69,5 +73,48 @@ func TestOnOffFlagsReadTheirValue(t *testing.T) {
 	}
 	if status, req := run(t, "rollback", "--restore-data=no"); status != 2 || req != nil {
 		t.Errorf("--restore-data=no: status %d, request %+v", status, req)
+	}
+}
+
+func TestStatusTextShowsPendingRecoveryAndNote(t *testing.T) {
+	now := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	reason := codes.DiskFull
+	s := control.Status{
+		State:           control.StateIdle,
+		Settings:        settings.Default(),
+		Current:         &control.Current{Version: "1.26.3", Since: now},
+		PendingRecovery: "update run1 stopped at step rollback and left the webmail stopped",
+		Last: &control.Run{
+			ID:     "20261230T100000Z-restore",
+			Action: "restore",
+			From:   "1.26.3",
+			To:     "1.26.3",
+			Result: control.ResultFailed,
+			Reason: &reason,
+			Note:   "need 0.50 GB free; the existing data was not changed and the webmail kept running",
+		},
+		MailProxy: &control.MailProxy{
+			Version: "1.3.3",
+			Since:   now,
+			Last: &control.Run{
+				ID:     "20261230T100001Z-mail-proxy-update",
+				Action: "mail-proxy-update",
+				From:   "1.3.3",
+				To:     "1.3.4",
+				Result: control.ResultFailed,
+				Reason: &reason,
+				Note:   "proxy volume full; mail proxy stays stopped",
+			},
+		},
+	}
+	got := statusText(s, now)
+	for _, want := range []string{
+		"Recovery paused: update run1 stopped at step rollback",
+		"Note: need 0.50 GB free; the existing data was not changed",
+		"Mail proxy note: proxy volume full; mail proxy stays stopped",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("statusText missing %q:\n%s", want, got)
+		}
 	}
 }

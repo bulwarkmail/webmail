@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OfflineHost } from '../offline-host';
 import { queueSend } from '@/lib/offline/queue';
@@ -9,6 +9,7 @@ import { setStoreBackend } from '@/lib/store/client/api';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import { notify, wipeEverything } from '@/lib/offline/offline-mode';
 import { firstStartNoticesWaiting, resetFirstStartNotices } from '@/lib/first-start-notices';
+import { registerPartialCatalog } from '@/i18n/catalog-ready';
 import { useToastStore } from '@/stores/toast-store';
 import { useAccountStore } from '@/stores/account-store';
 
@@ -67,4 +68,17 @@ describe('the notice that the desktop app keeps mail on this device', () => {
     expect(firstStartNoticesWaiting().map((n) => n.text)).toEqual(['offline_default_on']);
     expect(firstStartNoticesWaiting()[0].action?.label).toBe('open_settings');
   });
+});
+
+it('the notice about a store set aside waits for its words', async () => {
+  useToastStore.setState({ toasts: [] });
+  let arrive = (_loaded: boolean) => {};
+  const loaded = registerPartialCatalog(() => new Promise((resolve) => { arrive = resolve; }));
+  render(<OfflineHost />);
+  notify({ kind: 'set-aside', state: 'kept', waiting: { messages: 1, changes: 0 } });
+  await Promise.resolve();
+  expect(useToastStore.getState().toasts).toHaveLength(0);
+  loaded();
+  arrive(true);
+  await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['set_aside.text']));
 });

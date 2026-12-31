@@ -392,6 +392,52 @@ describe('ContactImportDialog, pass 3 (pim-p3-15)', () => {
     expect(Object.values(card.phones ?? {})[0]?.number).toBe('+49 170 1234567');
   });
 
+  it('updates a duplicate discovered on re-check instead of silently skipping it', async () => {
+    const existingBob: ContactCard = {
+      id: 'c-bob',
+      addressBookIds: { b2: true },
+      name: { components: [{ kind: 'given', value: 'Bob' }, { kind: 'surname', value: 'Meyer' }], isOrdered: true },
+      emails: { e0: { address: 'bob@example.org' } },
+    };
+    const two = [
+      'First Name,Last Name,E-mail Address,Mobile Phone',
+      'Anna,Schmidt,anna@example.org,+49 170 1234567',
+      'Bob,Meyer,bob@example.org,+49 170 7654321',
+      '',
+    ].join('\r\n');
+    const twoFile = new File([two], 'two.csv', { type: 'text/csv' });
+    const loadExisting = vi.fn(async (): Promise<ContactsBeforeImport> => ({
+      contacts: [anna], complete: false, answered: (id?: string) => id === 'b1', isOffline: () => false,
+    }));
+    const onImport = vi.fn(async (cards: ContactCard[]) => cards.length);
+    const onUpdateExisting = vi.fn(async (pairs: Array<{ existingId: string; card: ContactCard }>) => pairs.length);
+    const onImported = vi.fn();
+    render(
+      <ContactImportDialog
+        existingContacts={[anna]} loadExisting={loadExisting} onImport={onImport} onClose={vi.fn()}
+        initialFile={twoFile} addressBooks={books} onImported={onImported} onUpdateExisting={onUpdateExisting}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'continue' }));
+    await screen.findByText('Bob Meyer');
+    // Pick Update existing (Anna is already known), then switch to Work whose load failed earlier.
+    fireEvent.click(screen.getByRole('radio', { name: 'dupes_update' }));
+    // Keep Work unanswered on select so handleImport has to re-read before importing.
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'b2' } });
+    await waitFor(() => expect(loadExisting).toHaveBeenCalledTimes(2));
+    // Now Work answers on Import, revealing Bob already exists there.
+    loadExisting.mockResolvedValueOnce({
+      contacts: [anna, existingBob], complete: true, answered: () => true, isOffline: () => false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
+    await waitFor(() => expect(onImported).toHaveBeenCalledWith(2, 'b2'));
+    expect(onImport).not.toHaveBeenCalled();
+    expect(onUpdateExisting).toHaveBeenCalledWith([
+      expect.objectContaining({ existingId: 'c-anna' }),
+      expect.objectContaining({ existingId: 'c-bob' }),
+    ]);
+  });
+
   const groupVcf = [
     'BEGIN:VCARD',
     'VERSION:4.0',
