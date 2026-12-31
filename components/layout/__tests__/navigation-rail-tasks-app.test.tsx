@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // #1698: with Settings > Calendar > Tasks as their own app, Tasks get an
 // entry of their own in the rail, after the calendar, marked on /tasks.
@@ -24,6 +24,8 @@ const { useUpdateStore } = await import('@/stores/update-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { usePolicyStore } = await import('@/stores/policy-store');
+const { useTaskStore } = await import('@/stores/task-store');
+const { useCalendarStore } = await import('@/stores/calendar-store');
 
 const tasksLink = () => document.querySelector('a[href="/tasks"]');
 
@@ -71,4 +73,56 @@ describe.each([
 it('names the entry from the sidebar strings', () => {
   render(<NavigationRail orientation="vertical" collapsed />);
   expect(screen.getByRole('link', { name: 'tasks' })).toBeTruthy();
+});
+
+// #2754: the Tasks entry carries the overdue count, like Mail carries unread.
+function overdueTask(id: string, due: string, progress = 'needs-action', calendar = 'cal') {
+  return { id, title: id, calendarIds: { [calendar]: true }, progress, priority: 0, due, showWithoutTime: true };
+}
+
+describe('the overdue badge (#2754)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 4, 15, 0));
+    useTaskStore.setState({ tasks: [] });
+    useCalendarStore.setState({ hiddenTaskListIds: [] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const badge = () => tasksLink()?.querySelector('[data-rail-badge]');
+
+  it('is hidden when nothing is overdue', () => {
+    useTaskStore.setState({ tasks: [overdueTask('today', '2026-11-04'), overdueTask('done', '2026-10-01', 'completed')] } as never);
+    render(<NavigationRail orientation="vertical" collapsed={false} />);
+    expect(badge()).toBeNull();
+    expect(screen.getByRole('link', { name: 'tasks' })).toBeTruthy();
+  });
+
+  it('counts incomplete tasks past their due date, capped at 99+', () => {
+    const tasks = [
+      overdueTask('a', '2026-10-01'),
+      overdueTask('b', '2026-10-02'),
+      overdueTask('later', '2026-12-01'),
+      overdueTask('unticked', '2026-10-01', 'needs-action', 'hidden'),
+    ];
+    useCalendarStore.setState({ hiddenTaskListIds: ['hidden'] });
+    useTaskStore.setState({ tasks } as never);
+    const { rerender } = render(<NavigationRail orientation="vertical" collapsed={false} />);
+    expect(badge()?.textContent).toBe('2');
+    expect(screen.getByRole('link', { name: 'tasks, 2 overdue' })).toBeTruthy();
+
+    useTaskStore.setState({ tasks: Array.from({ length: 120 }, (_, i) => overdueTask(`t${i}`, '2026-10-01')) } as never);
+    rerender(<NavigationRail orientation="vertical" collapsed={false} />);
+    expect(badge()?.textContent).toBe('99+');
+  });
+
+  it('is a dot when the rail is collapsed, still naming the count', () => {
+    useTaskStore.setState({ tasks: [overdueTask('a', '2026-10-01')] } as never);
+    render(<NavigationRail orientation="vertical" collapsed />);
+    expect(badge()).toBeNull();
+    expect(tasksLink()?.querySelector('[data-testid="rail-unread-dot"]')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'tasks, 1 overdue' })).toBeTruthy();
+  });
 });

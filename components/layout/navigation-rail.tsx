@@ -25,6 +25,7 @@ import { pluginPageHref, usePluginPages } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
+import { useOverdueTaskCount } from "@/hooks/use-overdue-task-count";
 import { readLogoHint, readRailHints, writeLogoHint, writePluginPageHints, writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
 import { useStalwartAdminSettled } from "@/lib/admin/stalwart-admin-settled";
 import { usePrefetchAfterStart } from "@/hooks/use-prefetch-after-start";
@@ -173,6 +174,7 @@ export function NavigationRail({
   // Every signed-in account's inbox, as the favicon and the tab title count
   // it (mail-6), unless Notifications says to count the open one only.
   const inboxUnread = useAllInboxesUnread();
+  const overdueTasks = useOverdueTaskCount();
   const isStalwartAdmin = useStalwartAdmin();
   // In the Pro shell the console's tab keeps its entry here, for a password admin too.
   const adminTabOpen = useProTabStore((s) => !!onNavigate && s.tabs.some((tab) => tab.kind === 'admin'));
@@ -214,9 +216,13 @@ export function NavigationRail({
   // Counts that inline apps report from their frame (bulwark:app-badge), or
   // a mark that their count cannot be trusted ("!" signed out, "?").
   const appBadge = useSidebarAppBadges();
-  // "Mail, 3 unread": the badge itself is hidden from screen readers.
-  const itemName = (item: NavItem) =>
-    badgeShown(item) ? tShell("name_unread", { name: t(item.labelKey), count: item.badge ?? 0 }) : t(item.labelKey);
+  // "Mail, 3 unread": the badge itself is hidden from screen readers. Tasks
+  // count what is overdue, not what is unread.
+  const itemName = (item: NavItem) => {
+    if (!badgeShown(item)) return t(item.labelKey);
+    const key = item.id === "tasks" ? "name_overdue" : "name_unread";
+    return tShell(key, { name: t(item.labelKey), count: item.badge ?? 0 });
+  };
   // A plugin page's count (api.ui.setPages / setPageBadge), drawn and named
   // like the mail's, under the same style; its name "Calls, 2".
   const pageBadgeShown = (page: RegisteredPage) => page.badge != null && page.badge > 0 && unreadCountStyle !== 'hidden';
@@ -244,7 +250,7 @@ export function NavigationRail({
   const navItems: NavItem[] = [
     { id: "mail", icon: Mail, labelKey: "mail", href: "/", badge: inboxUnread },
     { id: "calendar", icon: Calendar, labelKey: "calendar", href: "/calendar", hidden: !appsShown.calendar },
-    { id: "tasks", icon: ListCheck, labelKey: "tasks", href: "/tasks", hidden: !appsShown.tasks },
+    { id: "tasks", icon: ListCheck, labelKey: "tasks", href: "/tasks", hidden: !appsShown.tasks, badge: overdueTasks },
     { id: "contacts", icon: Users, labelKey: "contacts", href: "/contacts", hidden: !appsShown.contacts },
     { id: "files", icon: Folder, labelKey: "files", href: "/files", hidden: !supportsFiles || !filesEnabled },
     { id: "settings", icon: Settings, labelKey: "settings", href: "/settings", hidden: !settingsInApps },
