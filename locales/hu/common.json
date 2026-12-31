@@ -171,8 +171,12 @@
       "other_account": "A bejelentkezési adatokat a rendszer elfogadta, de a levelezőszerver nem erősíti meg, hogy ez ugyanaz a fiók.",
       "name_in_use": "Ez a cím egy másik fiókhoz tartozott, amely még ebben a böngészőben van. Először távolítsa el itt azt a fiókot, majd jelentkezzen be újra.",
       "not_waiting": "Ebbe a fiókba egy másik lapon bejelentkeztek, vagy ott eltávolították. Nyissa meg újra a bejelentkezési oldalt.",
-      "account_limit": "A fióklista megtelt. Először távolítson el itt egy fiókot, majd jelentkezzen be újra."
+      "account_limit": "A fióklista megtelt. Először távolítson el itt egy fiókot, majd jelentkezzen be újra.",
+      "store_not_cleared": "Az ezen az eszközön ilyen néven tárolt adatokat nem sikerült félretenni. Zárja be a Bulwark többi lapját, és próbálja újra.",
+      "browser_storage_full": "A böngésző Bulwark számára fenntartott tárhelye megtelt, ezért az itt ilyen néven tárolt adatokat nem sikerült félretenni. Jelentkezzen ki egy olyan fiókból, amelyre itt már nincs szüksége, és próbálja újra, vagy törölje a webhely adatait a böngésző beállításaiban. Ez az itt tárolt elküldetlen üzeneteket is törli."
     },
+    "remove_unsent": "A fiókkal együtt törlődik: {items}.",
+    "remove_unsent_unknown": "Lehet, hogy ennek a fióknak vannak itt el nem küldött levelei vagy nem mentett módosításai. Ezek törlődnek.",
     "sign_in_as_new": "Bejelentkezés új fiókként",
     "show_password": "Jelszó megjelenítése",
     "hide_password": "Jelszó elrejtése",
@@ -1305,6 +1309,7 @@
     "add_link": "Hivatkozás hozzáadása",
     "draft_saved": "Piszkozat elmentve",
     "save_failed": "Mentés sikertelen",
+    "plugin_save_failed": "A piszkozatot nem sikerült menteni, mert egy bővítmény nem tudta előkészíteni.",
     "discard_signed_out": "A piszkozat nem törlődött: az a fiók, amelyben mentve lett, már nincs bejelentkezve. A piszkozat a fiók piszkozatai között marad.",
     "to_placeholder": "Címzett e-mail címek",
     "cc_placeholder": "Másolat címzettek",
@@ -6985,6 +6990,19 @@
     "reload": "Újratöltés"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# el nem küldött levél} other {# el nem küldött levél}}",
+      "changes": "{count, plural, one {# módosítás, amely nem lett mentve a szerveren} other {# módosítás, amely nem lett mentve a szerveren}}"
+    },
+    "set_aside": {
+      "text": "Egy korábbi, ilyen nevű fiókból lezárva maradt ezen az eszközön: {items}.",
+      "text_unknown": "Lehet, hogy egy korábbi, ilyen nevű fiók el nem küldött levelei vagy nem mentett módosításai lezárva maradtak ezen az eszközön.",
+      "delete": "Törlés",
+      "delete_note": "Nem jelennek meg, és nem lesznek elküldve. A törlés nem vonható vissza.",
+      "checking": "A Bulwark még ellenőriz valamit, amit ezen az eszközön ehhez a fiókhoz tárol. Segít, ha bezárja a többi lapját.",
+      "own": "A korábbi elküldetlen üzenetei és módosításai megvannak ezen az eszközön. Visszakerülnek, amint semmi más nem vár küldésre.",
+      "since": "Ekkortól: {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Levelek olvasása és írása ezen az eszközön kapcsolat nélkül.",

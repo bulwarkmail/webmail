@@ -19,7 +19,7 @@ import {
   type StoredConflict,
   type StoredOutboxEntry,
 } from './items';
-import type { Patch, RecordState } from './patches';
+import type { Patch, RemovalBase } from './patches';
 
 interface OutboxRow {
   id: number;
@@ -252,7 +252,7 @@ function pendingPatches(ctx: StoreContext, params: { upToSeq?: number | null }):
     recordId: row.record_id,
     op: row.op,
     patch: JSON.parse(row.patch) as Patch,
-    base: row.base ? JSON.parse(row.base) as RecordState : null,
+    base: row.base ? JSON.parse(row.base) as RemovalBase : null,
     subject: row.subject,
     seq: Number(row.seq),
   }));
@@ -277,7 +277,8 @@ function patchResults(ctx: StoreContext, params: { outcomes: PatchOutcome[] }): 
       const row = ctx.db.get<PatchRow>('SELECT * FROM outbox_patch WHERE jmap = ? AND type = ? AND record_id = ?', key);
       if (!row) continue;
       if (outcome.outcome === 'done' && Number(row.seq) !== outcome.seq) {
-        ctx.db.run('UPDATE outbox_patch SET base = NULL WHERE jmap = ? AND type = ? AND record_id = ?', key);
+        const blobId = row.base ? (JSON.parse(row.base) as RemovalBase).blobId : undefined;
+        ctx.db.run('UPDATE outbox_patch SET base = ? WHERE jmap = ? AND type = ? AND record_id = ?', [blobId ? JSON.stringify({ blobId }) : null, ...key]);
         continue;
       }
       ctx.db.run('DELETE FROM outbox_patch WHERE jmap = ? AND type = ? AND record_id = ?', key);

@@ -11,7 +11,9 @@ import { useAuthStore } from '@/stores/auth-store';
 import type { OpenDraft } from '@/lib/desktop/window-restore';
 import { documentKey, type DocumentRef, type OpenableDocument } from '@/lib/documents/types';
 import { isEmbedded } from '@/lib/iframe-bridge';
+import { isRecord } from '@/lib/is-record';
 import { PRO_TABS_KEY, proTabStorage } from '@/lib/pro-tab-storage';
+import { readStoredJson, writeStoredJson } from '@/lib/stored-record';
 import { generateUUID } from '@/lib/uuid';
 
 export type ProTabKind =
@@ -182,6 +184,21 @@ export function storedTabs(tabs: ProTab[]): ProTab[] {
   });
 }
 
+/** Takes a login's tabs out of the list the next start opens, which any window can have written. A reply through it, under another login's message, goes as well. */
+function takeListedTabs(login: string): ProTab[] {
+  const stored = readStoredJson<{ state?: { tabs?: unknown } }>(PRO_TABS_KEY);
+  const tabs = stored?.state?.tabs;
+  if (!Array.isArray(tabs)) return [];
+  const isIts = (tab: ProTab) => isRecord(tab) && !!tab.closeable && loginOfTab(tab) === login;
+  const isReply = (tab: ProTab) => isRecord(tab) && tab.kind === 'email' && loginOfReply(tab) === login;
+  const taken = (tabs as ProTab[]).filter(isIts);
+  if (taken.length > 0 || (tabs as ProTab[]).some(isReply)) {
+    const left = (tabs as ProTab[]).filter((tab) => !isIts(tab)).map((tab) => (isReply(tab) ? { ...tab, draft: undefined } : tab));
+    writeStoredJson(PRO_TABS_KEY, { ...stored, state: { ...stored!.state, tabs: left } });
+  }
+  return taken;
+}
+
 export interface OpenTabOptions {
   /**
    * The pane the tab opens in; the focused one when absent. 'split' makes a
@@ -304,6 +321,10 @@ interface ProTabState extends ProTabCoreState {
    * signed out, its drafts are saved by then and nothing in them loads any more.
    */
   closeLoginTabs: (login: string) => void;
+  /** The same, and answers them as they are stored, for {@link bringTabs} (lib/offline/beside-store.ts). */
+  takeLoginTabs: (login: string) => ProTab[];
+  /** Adds them behind the ones that are open. */
+  bringTabs: (tabs: ProTab[]) => void;
   /** An app from the rail and a plugin's page have one tab each: opening them again goes there. */
   openSidebarAppTab: (appId: string, name: string) => string;
   openPluginPageTab: (page: ProPluginPageTabData, name: string) => string;
@@ -1044,6 +1065,19 @@ export const useProTabStore = create<ProTabState>()(
         closeAppTab: (kind) => {
           const tab = get().tabs.find((candidate) => candidate.kind === kind);
           if (tab) get().closeTab(tab.id);
+        },
+
+        takeLoginTabs: (login) => {
+          const taken = storedTabs(get().tabs.filter((tab) => tab.closeable && loginOfTab(tab) === login));
+          // Another window may have written the list for the next start.
+          const listed = takeListedTabs(login);
+          get().closeLoginTabs(login);
+          return [...taken, ...listed.filter((tab) => !taken.some((other) => other.id === tab.id))];
+        },
+
+        bringTabs: (tabs) => {
+          const missing = tabs.filter((tab) => !get().tabs.some((other) => other.id === tab.id));
+          if (missing.length > 0) commit((s) => ({ ...s, tabs: [...s.tabs, ...missing] }));
         },
 
         closeLoginTabs: (login) => {

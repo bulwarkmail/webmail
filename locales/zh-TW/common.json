@@ -171,8 +171,12 @@
       "other_account": "登入已被接受，但郵件伺服器無法確認這是同一個帳號。",
       "name_in_use": "此地址曾屬於仍在此瀏覽器中的另一個帳號。請先在此移除該帳號，然後重新登入。",
       "not_waiting": "此帳號已在另一個分頁中登入或移除。請重新開啟登入頁面。",
-      "account_limit": "帳號清單已滿。請先在此移除一個帳號，然後重新登入。"
+      "account_limit": "帳號清單已滿。請先在此移除一個帳號，然後重新登入。",
+      "store_not_cleared": "無法將此裝置上以此名稱保存的資料擱置一旁。請關閉 Bulwark 的其他分頁後再試一次。",
+      "browser_storage_full": "瀏覽器為 Bulwark 提供的儲存空間已滿，因此無法將此處以此名稱保存的資料擱置一旁。請登出此處不再需要的帳號後再試一次，或在瀏覽器設定中刪除此網站的資料。這也會刪除此處保存的未傳送郵件。"
     },
+    "remove_unsent": "將隨此帳戶一起刪除:{items}。",
+    "remove_unsent_unknown": "此帳戶在這裡可能有未寄出的郵件或未儲存的變更。這些內容將被刪除。",
     "sign_in_as_new": "以新帳號登入",
     "show_password": "顯示密碼",
     "hide_password": "隱藏密碼",
@@ -1305,6 +1309,7 @@
     "add_link": "新增連結",
     "draft_saved": "草稿已儲存",
     "save_failed": "儲存失敗",
+    "plugin_save_failed": "外掛程式無法完成草稿的準備工作，因此未儲存草稿。",
     "discard_signed_out": "草稿未刪除：儲存它的帳戶已登出。草稿仍保留在該帳戶的草稿匣中。",
     "to_placeholder": "收件者電子郵件地址",
     "cc_placeholder": "副本收件者",
@@ -6988,6 +6993,19 @@
     "reload": "重新載入"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, other {# 封未寄出的郵件}}",
+      "changes": "{count, plural, other {# 項未儲存到伺服器的變更}}"
+    },
+    "set_aside": {
+      "text": "先前使用此名稱的帳戶有以下內容以封存狀態保留在此裝置上:{items}。",
+      "text_unknown": "此裝置上可能以封存狀態保留著先前使用此名稱的帳戶的未寄出郵件或未儲存的變更。",
+      "delete": "刪除",
+      "delete_note": "這些內容既不會顯示,也不會寄出。刪除後無法復原。",
+      "checking": "Bulwark 仍在檢查此裝置上為此帳戶保存的內容。關閉其他分頁會有幫助。",
+      "own": "您先前未寄出的郵件和變更保存在此裝置上。等沒有其他內容待寄出時，就會恢復。",
+      "since": "自 {date} 起"
+    },
     "settings": {
       "title": "離線",
       "description": "在此裝置上不需連線即可讀寫郵件。",

@@ -23,7 +23,7 @@ import { hasSingleSignInServer, signInIssuerRule } from '@/lib/oauth/sign-in-ser
 import { callbackIssuerAccepted, type OAuthMetadata } from '@/lib/oauth/discovery';
 import { answerFields, loggableError } from '@/lib/oauth/answer-summary';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import {
   buildEndSessionUrl,
   clearIdToken,
@@ -229,7 +229,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (serverId) {
       cookieStore.set(serverCookieName, serverId, getCookieOptions());
     } else if (cookieStore.get(serverCookieName)) {
-      cookieStore.delete(serverCookieName);
+      deleteCookie(cookieStore, serverCookieName);
     }
     if (customUpstream) writeCustomUpstream(cookieStore, slot, customUpstream, remember);
 
@@ -254,7 +254,7 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
     const remember = request.nextUrl.searchParams.get('remember') !== 'false';
 
     if (!refreshToken) {
-      cookieStore.delete(accessTokenCookieName(slot));
+      deleteCookie(cookieStore, accessTokenCookieName(slot));
       return NextResponse.json({ error: 'No refresh token' }, { status: 401 });
     }
 
@@ -365,9 +365,9 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
       // (invalid/expired/revoked grant). A 5xx or 429 is an outage - keeping
       // the cookie lets the session resume once the server is back.
       if (status === 400 || status === 401 || status === 403) {
-        cookieStore.delete(cookieName);
-        cookieStore.delete(refreshTokenServerCookieName(slot));
-        cookieStore.delete(accessTokenCookieName(slot));
+        deleteCookie(cookieStore, cookieName);
+        deleteCookie(cookieStore, refreshTokenServerCookieName(slot));
+        deleteCookie(cookieStore, accessTokenCookieName(slot));
         clearCustomUpstream(cookieStore, slot);
         clearIdToken(cookieStore, slot, request.nextUrl.basePath);
         // Only invalid_grant says the login itself is over. invalid_client, or
@@ -492,7 +492,7 @@ async function signOutSlot(
   // cleared - signing out of every slot would otherwise answer with a
   // Set-Cookie header per slot and cookie, too large for some proxies.
   for (const name of [cookieName, refreshTokenServerCookieName(slot), accessTokenCookieName(slot)]) {
-    if (cookieStore.get(name)) cookieStore.delete(name);
+    if (cookieStore.get(name)) deleteCookie(cookieStore, name);
   }
   clearSignInStamp(cookieStore, slot);
   clearCustomUpstream(cookieStore, slot);

@@ -12,11 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // or repeated one opens no session. Real token, config, password and session
 // modules on a scratch directory.
 
-const jar = vi.hoisted(() => new Map<string, string>());
+const { jar, written } = vi.hoisted(() => ({ jar: new Map<string, string>(), written: new Map<string, Record<string, unknown> | undefined>() }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
+    set: (name: string, value: string, options?: Record<string, unknown>) => { jar.set(name, value); written.set(name, options); },
     delete: (name: string) => { jar.delete(name); },
   }),
 }));
@@ -82,6 +82,8 @@ describe('POST /api/setup/finish signs the admin in', () => {
     expect(await res.json()).toMatchObject({ ok: true, signedIn: true });
     expect(await adminSession()).toMatchObject({ role: 'admin' });
     expect(jar.get('admin_device')).toBeTruthy();
+    expect(jar.get('bulwark_setup_token')).toBe('');
+    expect(written.get('bulwark_setup_token')).toMatchObject({ httpOnly: true, sameSite: 'lax', secure: false, path: '/', maxAge: 0 });
     const log = audit();
     expect(log).toContain('setup.finish');
     expect(log).toMatch(/admin\.login.*setup/);

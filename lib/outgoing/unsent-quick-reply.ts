@@ -1,3 +1,4 @@
+import { DraftPreparationError } from '@/lib/plugin-draft-save';
 import { copyWithToast } from '@/lib/clipboard';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { quickReplyBoxFor, returnQuickReply } from '@/lib/quick-reply-boxes';
@@ -16,6 +17,7 @@ export interface UnsentQuickReplyLabels {
   copy: string;
   copied: string;
   copyFailed: string;
+  pluginSaveFailed?: string;
 }
 
 /** Why a quick reply did not go out, for its notice. */
@@ -101,10 +103,12 @@ export async function saveUnsentQuickReply(input: Omit<UnsentQuickReply, 'key'> 
   if (!text.trim()) return 'none';
   if (!useAuthStore.getState().isAuthenticated) return 'none';
   let draftId: string | null = null;
+  let pluginFailure: string | undefined;
   try {
     draftId = await input.save();
   } catch (error) {
-    console.error('Could not save the unsent quick reply as a draft:', error);
+    if (error instanceof DraftPreparationError) pluginFailure = labels.pluginSaveFailed;
+    else console.error('Could not save the unsent quick reply as a draft:', error);
   }
   if (draftId) {
     const openDraft = input.openDraft;
@@ -120,7 +124,7 @@ export async function saveUnsentQuickReply(input: Omit<UnsentQuickReply, 'key'> 
   }
   if (!useAuthStore.getState().isAuthenticated) return 'none';
   if (input.client && input.key) returnQuickReply(input.client, input.key, text, reason);
-  toast.error(left?.failed ?? reason?.text ?? labels.savedToDrafts, {
+  toast.error(pluginFailure ?? left?.failed ?? reason?.text ?? labels.savedToDrafts, {
     message: noticeExcerpt(text),
     action: {
       label: labels.copy,
