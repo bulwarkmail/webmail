@@ -53,7 +53,7 @@ describe('quick reply addressing', () => {
       cc: [{ name: 'Org Team', email: 'org-team@example.org' }],
     } as unknown as Email;
 
-    expect(quickReplyEnvelope(toMeCcTeam, [me, team], undefined, ['org-team@example.org']).sendingIdentity?.id).toBe('id-team');
+    expect(quickReplyEnvelope(toMeCcTeam, [me, team], undefined, 'org-team@example.org').sendingIdentity?.id).toBe('id-team');
     // In the personal Sent folder the To-first match is unchanged.
     expect(quickReplyEnvelope(toMeCcTeam, [me, team]).sendingIdentity?.id).toBe('id-me');
   });
@@ -61,7 +61,7 @@ describe('quick reply addressing', () => {
   it('in a shared mailbox, answers a message to its alias from the alias and one only to the user from the user', () => {
     const sales: Identity = { id: 'id-sales', name: 'Org Sales', email: 'org-sales@example.org', mayDelete: false };
     const from = (to: string) => quickReplyEnvelope(
-      { ...message, to: [{ email: to }] } as unknown as Email, [me, team, sales], undefined, ['org-team@example.org'],
+      { ...message, to: [{ email: to }] } as unknown as Email, [me, team, sales], undefined, 'org-team@example.org',
     ).sendingIdentity?.id;
 
     expect(from('org-sales@example.org')).toBe('id-sales');
@@ -80,7 +80,7 @@ describe('quick reply addressing', () => {
       to: [{ name: 'Org Team', email: 'org-team@example.org' }],
     } as unknown as Email;
 
-    const inShared = quickReplyEnvelope(personalToShared, [me, team], undefined, ['org-team@example.org']);
+    const inShared = quickReplyEnvelope(personalToShared, [me, team], undefined, 'org-team@example.org');
     expect(inShared.sendingIdentity?.id).toBe('id-team');
     expect(inShared.recipients).toEqual(['org-alice@example.org']);
 
@@ -88,6 +88,22 @@ describe('quick reply addressing', () => {
     const inPersonalSent = quickReplyEnvelope(personalToShared, [me, team]);
     expect(inPersonalSent.sendingIdentity?.id).toBe('id-me');
     expect(inPersonalSent.recipients).toEqual(['org-team@example.org']);
+  });
+
+  // #2699: the reverse direction - the group wrote to the user's personal
+  // address and the message is answered in the personal Inbox. The group
+  // identity is listed among the user's own, but is not self-sent here.
+  it('replies from the personal identity to the group that wrote to the personal inbox (#2699)', () => {
+    const groupToPersonal = {
+      ...message,
+      from: [{ name: 'Org Team', email: 'org-team@example.org' }],
+      replyTo: undefined,
+      to: [{ name: 'Org Alice', email: 'org-alice@example.org' }],
+    } as unknown as Email;
+
+    const inPersonalInbox = quickReplyEnvelope(groupToPersonal, [me, team], undefined, undefined, ['org-team@example.org']);
+    expect(inPersonalInbox.sendingIdentity?.id).toBe('id-me');
+    expect(inPersonalInbox.recipients).toEqual(['org-team@example.org']);
   });
 });
 
@@ -110,6 +126,26 @@ describe('saving a quick reply as a draft before an automatic sign-out', () => {
     expect(htmlBody).toBeUndefined();
     expect(inReplyTo).toEqual(['abc@example.org']);
     expect(references).toEqual(['root@example.org', 'abc@example.org']);
+  });
+
+  it('saves a reply to a group that wrote to the personal inbox as the personal sender (#2699)', async () => {
+    const createDraft = vi.fn().mockResolvedValue('d1');
+    const groupToPersonal = {
+      ...message,
+      from: [{ name: 'Org Team', email: 'org-team@example.org' }],
+      replyTo: undefined,
+      to: [{ name: 'Org Alice', email: 'org-alice@example.org' }],
+    } as unknown as Email;
+    await saveQuickReplyDraft({
+      client: { createDraft } as never, email: groupToPersonal, identities: [me, team], body: 'On it.', replyPrefix: 'Re:',
+      groupEmails: ['org-team@example.org'],
+    });
+    const [to, , , , , identityId, fromEmail, draftId, , fromName] = createDraft.mock.calls[0];
+    expect(to).toEqual(['org-team@example.org']);
+    expect(identityId).toBe('id-me');
+    expect(fromEmail).toBe('org-alice@example.org');
+    expect(fromName).toBe('Org Alice');
+    expect(draftId).toBeUndefined();
   });
 
   it('replaces and deletes only drafts it saved itself: ids repeat across accounts', async () => {

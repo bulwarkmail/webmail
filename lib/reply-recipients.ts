@@ -46,6 +46,29 @@ export function ownReplyAddresses(
 }
 
 /**
+ * The addresses a reply treats as the sender's own for "self-sent".
+ *
+ * Inside a shared/group mailbox that is the mailbox's address alone: a message
+ * the user's personal address sent there is incoming from the mailbox's point
+ * of view, so the reply goes from the mailbox back to the sender (#2194).
+ *
+ * In the user's personal mailbox, delegated group identities the user may send
+ * from stay out (#2699): the server lists a group's send-as identity among the
+ * member's own identities (#2514), but a message received in the personal
+ * mailbox from that group was sent by the group, not by the personal mailbox.
+ * Counting it as self-sent would address the reply to the user instead of the
+ * group and answer from the group's identity instead of the personal one.
+ */
+export function selfSentAddresses(
+  ownEmails: string[],
+  { sharedMailboxEmail, groupEmails = [] }: { sharedMailboxEmail?: string; groupEmails?: string[] } = {},
+): string[] {
+  if (sharedMailboxEmail) return [sharedMailboxEmail];
+  const groups = new Set(groupEmails.map(comparableAddress));
+  return ownEmails.filter((email) => !groups.has(comparableAddress(email)));
+}
+
+/**
  * Is this a message the user themself sent? True when the From address is one
  * of their own identities - the case that shows up when browsing a thread and
  * replying to your own last message.

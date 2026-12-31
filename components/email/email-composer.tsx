@@ -180,7 +180,7 @@ import { ComposerMailTips } from "./composer-mailtips";
 import { findComposeIdentityId, pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
-import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
+import { buildReplyRecipients, ownReplyAddresses, selfSentAddresses } from "@/lib/reply-recipients";
 import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import { withoutOpenMailbox } from "@/lib/group-reply-addresses";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
@@ -862,20 +862,29 @@ function ComposerSession({
     identities.map(i => i.email),
     [composerAccount?.email, composerAccount?.username, replyAccount?.email, replyAccount?.username],
   );
+  const sharedMailboxEmail = replyTo?.sharedMailboxEmail;
+  // A group identity stays in To/Cc on Reply all (#2514), but not in the group's own mailbox.
+  const activeAuthClient = useAuthStore((s) => s.client);
+  const groupReplyEmails = withoutOpenMailbox(useGroupReplyAddresses(activeAuthClient, composerAccountIdRef.current, ownIdentityEmails), sharedMailboxEmail);
   // "Self-sent" means sent by the mailbox/account holding the original. A
-  // message another connected account sent here, or a message the user's
-  // personal address sent into a shared/group mailbox (#2194), was received
-  // there and its reply goes back to the sender from that mailbox's address.
+  // message another connected account sent here, a message the user's
+  // personal address sent into a shared/group mailbox (#2194), or a message a
+  // delegated group identity sent to the personal mailbox (#2699), was
+  // received there and its reply goes back to the sender from that mailbox's
+  // address.
   const sourceAccount = replyAccount ?? composerAccount;
   const sourceAccountEmails = ownReplyAddresses(
     sourceAccountIdentities.map(i => i.email),
     [sourceAccount?.email, sourceAccount?.username],
   );
-  const sharedMailboxEmail = replyTo?.sharedMailboxEmail;
-  const selfSentEmails = sharedMailboxEmail ? [sharedMailboxEmail] : sourceAccountEmails;
-  // A group identity stays in To/Cc on Reply all (#2514), but not in the group's own mailbox.
-  const activeAuthClient = useAuthStore((s) => s.client);
-  const groupReplyEmails = withoutOpenMailbox(useGroupReplyAddresses(activeAuthClient, composerAccountIdRef.current, ownIdentityEmails), sharedMailboxEmail);
+  const sourceAccountEmailsKey = sourceAccountEmails.join('\n').toLowerCase();
+  const groupReplyEmailsKey = groupReplyEmails.join('\n').toLowerCase();
+  const selfSentEmails = useMemo(
+    () => selfSentAddresses(sourceAccountEmails, { sharedMailboxEmail, groupEmails: groupReplyEmails }),
+    // Keyed by the joined addresses: the arrays are rebuilt on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sharedMailboxEmail, sourceAccountEmailsKey, groupReplyEmailsKey],
+  );
   const ownIdentityEmailsKey = [...ownIdentityEmails, '|', ...selfSentEmails, '|', ...groupReplyEmails].map((e) => e.toLowerCase()).join(',');
 
   // Initialize with reply/forward data if provided
@@ -1142,6 +1151,16 @@ function ComposerSession({
   // one and the user hasn't picked or edited it by hand.
   const replyIdentityAskedRef = useRef(false);
   const autoFromOverrideRef = useRef(false);
+  // The From the automatic pick below chose (undefined: it has not chosen
+  // yet). Lets the pick follow its inputs when they change while From is
+  // still its own choice - a group mailbox confirmed after the composer
+  // opened changes what counts as self-sent (#2699).
+  const autoPickedIdentityRef = useRef<string | null | undefined>(undefined);
+  // Set once the user or a plugin touches From or the From override. The
+  // automatic pick stops following its inputs then, so a catch-all override
+  // the user turned off - or a manual override a late group confirmation
+  // re-evaluates under - is left alone (#2699 review).
+  const autoPickStoppedRef = useRef(false);
   const fromStateRef = useRef({ selectedIdentityId, identityPickedByUser, fromOverrideChosen });
   fromStateRef.current = { selectedIdentityId, identityPickedByUser, fromOverrideChosen };
   const replyToRef = useRef(replyTo);
@@ -1579,7 +1598,14 @@ function ComposerSession({
 
   // The From the composer picks by itself (pickAutoFrom), until one is picked.
   useEffect(() => {
-    if (selectedIdentityId || initialData?.selectedIdentityId) return;
+    if (initialData?.selectedIdentityId || identityPickedByUser || autoPickStoppedRef.current) return;
+    // Keep following the composer's own pick while its inputs change (e.g. a
+    // group mailbox confirmed after opening, #2699). A From someone else set -
+    // the user, a plugin, a template - stays.
+    if (selectedIdentityId && selectedIdentityId !== autoPickedIdentityRef.current) return;
+    // The override state belongs to the automatic pick only while both agree;
+    // a user toggle leaves them out of step and stops the pick here too.
+    if (fromOverrideChosen !== autoFromOverrideRef.current) return;
 
     // Once Bulwark picked (`hostId`, null for the default identity), plugins
     // may pick another, once per composer. Not for a draft, which keeps the
@@ -1597,7 +1623,8 @@ function ComposerSession({
       }).then((picked) => {
         const now = fromStateRef.current;
         if (!picked || now.identityPickedByUser || now.selectedIdentityId !== hostId) return;
-        if (now.fromOverrideChosen && !autoFromOverrideRef.current) return;
+        if (now.fromOverrideChosen && (!autoFromOverrideRef.current || autoPickStoppedRef.current)) return;
+        autoPickStoppedRef.current = true;
         setSelectedIdentityId(picked);
         if (autoFromOverrideRef.current) {
           autoFromOverrideRef.current = false;
@@ -1607,9 +1634,20 @@ function ComposerSession({
         }
       }).catch(() => {});
     };
-    const settle = (id: string) => {
+    const apply = (id: string | null) => {
+      autoPickedIdentityRef.current = id;
       setSelectedIdentityId(id);
+    };
+    const settle = (id: string) => {
+      apply(id);
       askPlugins(id);
+    };
+    const clearAutoOverride = () => {
+      if (!autoFromOverrideRef.current) return;
+      autoFromOverrideRef.current = false;
+      setFromOverrideEnabled(false);
+      setFromOverrideEmail('');
+      setFromOverrideName('');
     };
 
     const loginEmailOf = (accountId: string | null | undefined) => accountId
@@ -1626,26 +1664,36 @@ function ComposerSession({
       original: { from: replyTo?.from, to: replyTo?.to, cc: replyTo?.cc, bcc: replyTo?.bcc, deliveredTo: replyTo?.deliveredTo },
       autoSelectReplyIdentity,
       matchMode: customFromEnabled ? replyIdentityMatch : 'exact',
-      selfSentEmails: sharedMailboxEmail ? [sharedMailboxEmail] : undefined,
+      selfSentEmails,
       sharedMailboxEmail,
     });
     if (pick.kind === 'none') return;
     if (pick.kind === 'compose') {
-      setSelectedIdentityId(pick.identityId);
+      clearAutoOverride();
+      apply(pick.identityId);
       return;
     }
     if (pick.kind === 'identity') {
-      if (pick.override && !fromOverrideEnabled) {
-        autoFromOverrideRef.current = true;
-        setFromOverrideEnabled(true);
-        setFromOverrideEmail(pick.override.email);
-        if (pick.override.name) setFromOverrideName(pick.override.name);
+      if (pick.override) {
+        if (!fromOverrideEnabled) {
+          autoFromOverrideRef.current = true;
+          setFromOverrideEnabled(true);
+          setFromOverrideEmail(pick.override.email);
+          if (pick.override.name) setFromOverrideName(pick.override.name);
+        } else if (autoFromOverrideRef.current) {
+          setFromOverrideEmail(pick.override.email);
+          setFromOverrideName(pick.override.name ?? '');
+        }
+      } else {
+        clearAutoOverride();
       }
       settle(pick.identityId);
       return;
     }
 
     // The active account's default identity.
+    clearAutoOverride();
+    apply(null);
     askPlugins(null);
   }, [
     autoSelectReplyIdentity,
@@ -1653,12 +1701,15 @@ function ComposerSession({
     customFromEnabled,
     startedFromEmail,
     sharedMailboxEmail,
+    selfSentEmails,
+    fromOverrideChosen,
     fromOverrideEnabled,
     identities,
     offeredForNewMail,
     sourceAccountIdentities,
     sourceAccountId,
     activeAccountId,
+    identityPickedByUser,
     initialData?.selectedIdentityId,
     openedFromDraft,
     mode,
@@ -4417,6 +4468,8 @@ function ComposerSession({
   // "Edit sender…": From becomes a name and an address to type, starting
   // from the identity's.
   const startFromOverride = () => {
+    // A chosen sender is no longer the automatic pick's to change.
+    autoPickStoppedRef.current = true;
     // Turned on again, the fields still hold the earlier address: a new sender.
     if (!fromOverrideEnabled) markSenderEdited();
     setFromOverrideEnabled(true);
@@ -5014,14 +5067,14 @@ function ComposerSession({
                 <div className="flex-1 flex flex-wrap items-center gap-1 min-w-52">
                   <Input
                     value={fromOverrideName}
-                    onChange={(e) => { markSenderEdited(); setFromOverrideName(e.target.value); }}
+                    onChange={(e) => { autoPickStoppedRef.current = true; markSenderEdited(); setFromOverrideName(e.target.value); }}
                     placeholder={t('from_override.name_placeholder')}
                     className="h-7 text-sm flex-1 min-w-32 md:flex-none md:w-40"
                     aria-label={t('from_override.name_label')}
                   />
                   <Input
                     value={fromOverrideEmail}
-                    onChange={(e) => { markSenderEdited(); setFromOverrideEmail(e.target.value); }}
+                    onChange={(e) => { autoPickStoppedRef.current = true; markSenderEdited(); setFromOverrideEmail(e.target.value); }}
                     placeholder={t('from_override.email_placeholder')}
                     type="email"
                     className="h-7 text-sm flex-[2] min-w-32 font-mono"
@@ -5126,6 +5179,7 @@ function ComposerSession({
                   size="sm"
                   onClick={() => {
                     if (fromOverrideEnabled) {
+                      autoPickStoppedRef.current = true;
                       markSenderEdited();
                       setFromOverrideEnabled(false);
                     } else {

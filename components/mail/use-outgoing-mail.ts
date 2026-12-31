@@ -17,6 +17,7 @@ import { heldSendKey, markAnsweredByDraft, markOriginal, replyAnswer, replyKeywo
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { keepUnsentQuickReply } from "@/lib/outgoing/unsent-quick-reply";
 import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
+import { groupReplyAddressesForClients } from "@/lib/group-reply-addresses";
 import { heldSend, pauseHeldSend, releaseHeldSend, replaceHeldSend, takeHeldSend, type AnsweredMessage, type HeldSendExtras } from "@/lib/outgoing/held-registry";
 import { confirmUndo, onUndoConfirmed, undoFailureToast } from "@/lib/outgoing/undo";
 import { SendCancelledCleanupError, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
@@ -667,10 +668,13 @@ export function useOutgoingMail({
     if (!saveClient || !answered) return;
     const saveIdentities = !login || login === activeAccountId ? identities : (cachedIdentitiesForAccount(login) ?? []);
     const sharedEmail = sharedMailboxEmailOf(emailStore.getState(), answered, { clientAccountId: login });
+    // A group identity among them is not self-sent in the personal mailbox (#2699).
+    const groupEmails = groupReplyAddressesForClients([saveClient], saveIdentities.map((identity) => identity.email));
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
       pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
-      selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
+      sharedMailboxEmail: sharedEmail,
+      groupEmails,
     });
   };
 
@@ -700,11 +704,15 @@ export function useOutgoingMail({
     // address the message was delivered to (lib/outgoing/quick-reply-envelope.ts),
     // or the one a plugin picked, which the box shows.
     const sharedEmail = sharedMailboxEmailOf(emailStore.getState(), selectedEmail);
+    // A group identity among the user's own is not self-sent in the personal
+    // mailbox (#2699); in the group's own mailbox only that address counts (#2194).
+    const groupEmails = groupReplyAddressesForClients([client], identities.map((identity) => identity.email));
     const { recipients, sendingIdentity, primaryIdentity } = quickReplyEnvelope(
       selectedEmail,
       identities,
       extra?.identityId,
-      sharedEmail ? [sharedEmail] : undefined,
+      sharedEmail,
+      groupEmails,
     );
     if (recipients.length === 0) {
       throw new Error("No sender email found");

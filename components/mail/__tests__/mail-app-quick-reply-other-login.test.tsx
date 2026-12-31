@@ -1,7 +1,8 @@
 import React, { Suspense, lazy } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { forgetRememberedGroups, resetConfirmedGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -253,5 +254,51 @@ describe('a quick reply to a message of the own inbox while the team folder is o
     const save = reader.props?.onSaveQuickReplyDraft as (body: string, extra: object) => Promise<string>;
     await act(async () => { await save('Half a reply', { email: toMeCcTeam, login: 'login-a' }); });
     expect(createDraft.mock.calls[0][6]).toBe('a@example.org');
+  });
+});
+
+// #2699: the group wrote to the user's personal address, opened in the personal
+// Inbox: the quick reply goes to the group and out from the personal identity.
+describe('a quick reply to a message a group identity sent to the personal inbox', () => {
+  const TEAM = 'team@example.org';
+
+  beforeEach(() => {
+    Object.assign(active, {
+      getSharedAccounts: () => [{
+        id: 'team-acct', name: TEAM, isPrimary: false,
+        capabilities: { mail: true, sieve: false, calendars: false, contacts: false, filenode: false },
+      }],
+      getAccountInfo: (id: string) => (id === 'team-acct'
+        ? { name: TEAM, isPersonal: false, isReadOnly: false, accountCapabilities: {} }
+        : null),
+      getPrincipalTypes: async () => ({ 'team-acct': 'group' }),
+    });
+    useIdentityStore.setState({ identities: [
+      { id: 'id-a', email: 'a@example.org', name: 'A' },
+      { id: 'id-team', email: TEAM, name: 'Team' },
+    ] as never });
+    const fromGroup = { ...message, from: [{ name: 'Team', email: TEAM }], to: [{ email: 'a@example.org' }] } as Email;
+    useEmailStore.setState({ viewingAccountId: null, emails: [fromGroup], selectedEmail: fromGroup });
+  });
+
+  afterEach(() => {
+    resetConfirmedGroups();
+    forgetRememberedGroups();
+    useIdentityStore.setState({ identities: [] });
+  });
+
+  it('addresses the group and sends from the personal identity', async () => {
+    render(<MailApp />);
+    await screen.findByText('reader', {}, { timeout: 5000 });
+    await waitFor(() => expect(useConfirmedGroups.getState().groups.get(active)?.has('team-acct')).toBe(true));
+    const send = reader.props?.onQuickReply as (body: string) => Promise<boolean>;
+    await act(async () => {
+      await send('Thanks');
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0][1]).toEqual([TEAM]);
+    expect(sendEmail.mock.calls[0][6]).toBe('id-a');
+    expect(sendEmail.mock.calls[0][7]).toBe('a@example.org');
   });
 });

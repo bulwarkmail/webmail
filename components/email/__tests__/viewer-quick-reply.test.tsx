@@ -1,9 +1,10 @@
-import { render, act, fireEvent, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks, identityHooks } from '@/lib/plugin-hooks';
 import type { ReplyIdentityContext } from '@/lib/plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
+import { forgetRememberedGroups, resetConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import './helpers/noop-resize-observer';
 
 vi.mock('next-intl', () => ({
@@ -264,5 +265,61 @@ describe('quick reply keyboard shortcuts', () => {
 
     expect(onQuickReply).toHaveBeenCalledTimes(1);
     expect(onQuickReply).toHaveBeenCalledWith('Send later', expect.any(Object));
+  });
+});
+
+// #2699: the group wrote to the user's personal address and the message is
+// answered in the personal Inbox. The group identity is the user's to send
+// from, but did not send this from the personal mailbox: the quick reply goes
+// to the group and out from the personal identity.
+describe('a group identity that wrote to the personal inbox (#2699)', () => {
+  const TEAM = 'team@example.org';
+  const mailboxes = [{ id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } }] as unknown as Mailbox[];
+  const message = {
+    id: 'm1', blobId: 'b1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
+    from: [{ name: 'Team', email: TEAM }], to: [{ name: 'Me', email: 'me@example.org' }],
+    subject: 'Hello', receivedAt: '2026-01-01T00:00:00Z', preview: 'Hello', hasAttachment: false, size: 100,
+    textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [{ partId: '1', type: 'text/plain' }], attachments: [],
+    bodyValues: { '1': { value: 'Plain body' } },
+  } as unknown as Email;
+  const groupClient = {
+    getAccountId: () => 'own',
+    getUsername: () => 'me@example.org',
+    getSieveAccountId: () => null,
+    getSharedAccounts: () => [{
+      id: 'team-acct', name: TEAM, isPrimary: false,
+      capabilities: { mail: true, sieve: false, calendars: false, contacts: false, filenode: false },
+    }],
+    getAccountInfo: (id: string) => (id === 'team-acct'
+      ? { name: TEAM, isPersonal: false, isReadOnly: false, accountCapabilities: {} }
+      : null),
+    getPrincipalTypes: async () => ({ 'team-acct': 'group' }),
+  };
+
+  beforeEach(() => {
+    clearAllHooks();
+    resetConfirmedGroups();
+    useAuthStore.setState({
+      identities: [{ id: 'me', email: 'me@example.org', name: 'Me' }, { id: 'team', email: TEAM, name: 'Team' }],
+      client: groupClient,
+      activeAccountId: 'login',
+    } as never);
+  });
+
+  afterEach(() => {
+    resetConfirmedGroups();
+    forgetRememberedGroups();
+    useAuthStore.setState({ client: null, activeAccountId: null } as never);
+  });
+
+  it('addresses the group and sends from the personal identity', async () => {
+    const onQuickReply = vi.fn(async () => true);
+    render(<EmailViewer email={message} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={onQuickReply} onReply={vi.fn()} />);
+    const box = await waitFor(() => screen.getByPlaceholderText('quick_reply_to:{"names":"Team"}'));
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: 'On it' } });
+    await waitFor(() => expect(screen.getByTestId('quick-reply-from')).toHaveTextContent('from: Me <me@example.org>'));
+    await act(async () => { fireEvent.click(screen.getByText('send')); });
+    expect(onQuickReply).toHaveBeenCalledWith('On it', expect.any(Object));
   });
 });

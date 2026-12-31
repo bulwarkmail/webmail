@@ -30,7 +30,7 @@ import { useProTabStore, type ProComposeTabData, type ProReplyContext } from "@/
 import { emailHooks } from "@/lib/plugin-hooks";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill } from "@/lib/plugin-compose-gate";
 import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
-import { ownIdentitiesFor, withoutOpenMailbox } from "@/lib/group-reply-addresses";
+import { ownIdentitiesFor, withoutOpenMailbox, groupReplyAddressesForClients } from "@/lib/group-reply-addresses";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
@@ -945,11 +945,19 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const login = extra?.login ?? localAccountId;
     const saveClient = login ? loginClientOf(login) : client;
     if (!saveClient || !answered || !body.trim()) return;
+    const saveIdentities = identitiesOf(login);
     const sharedEmail = sharedMailboxEmailOf(useEmailStore.getState(), answered, extra?.email ? { clientAccountId: login } : writeSource);
+    // A group identity among them is not self-sent in the personal mailbox (#2699).
+    const connected = useAuthStore.getState().getAllConnectedClients?.();
+    const groupEmails = groupReplyAddressesForClients(
+      [saveClient, ...(connected && typeof connected.values === 'function' ? connected.values() : [])],
+      saveIdentities.map((identity) => identity.email),
+    );
     return saveQuickReplyDraft({
-      client: saveClient, email: answered, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'),
+      client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
       pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
-      selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
+      sharedMailboxEmail: sharedEmail,
+      groupEmails,
     });
   }, [client, email, writeSource, identitiesOf, localAccountId, t]);
 
@@ -968,11 +976,18 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const login = localAccountId ?? activeAccountId;
     if (!mainWindowRef.current || !email || !login) return false;
     const sharedEmail = sharedMailboxEmailOf(useEmailStore.getState(), email, writeSource);
+    const saveIdentities = identitiesOf(login);
+    const connected = useAuthStore.getState().getAllConnectedClients?.();
+    const groupEmails = groupReplyAddressesForClients(
+      [loginClientOf(login), client, ...(connected && typeof connected.values === 'function' ? connected.values() : [])],
+      saveIdentities.map((identity) => identity.email),
+    );
     return mainWindowRef.current.rescue(rescuedQuickReply({
-      login, client: loginClientOf(login), draftId: extra?.draftId, email, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'), pluginIdentityId: extra?.identityId,
-      selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
+      login, client: loginClientOf(login), draftId: extra?.draftId, email, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'), pluginIdentityId: extra?.identityId,
+      sharedMailboxEmail: sharedEmail,
+      groupEmails,
     }));
-  }, [email, writeSource, identitiesOf, localAccountId, activeAccountId, t]);
+  }, [email, writeSource, identitiesOf, localAccountId, activeAccountId, client, t]);
 
   const handleEditDraft = useCallback(() => {
     if (!email) return;
