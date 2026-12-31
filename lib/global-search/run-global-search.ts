@@ -114,6 +114,9 @@ export async function runGlobalSearch(options: RunGlobalSearchOptions): Promise<
       if (signal.aborted) return;
       outcome.hits[kind] = rankHits(mergeHits(outcome.hits[kind], result.hits), parsed);
       if (result.hasMore) outcome.status[kind].hasMore = true;
+      if (result.error) {
+        outcome.status[kind].errors.push({ localAccountId: account.localAccountId, accountLabel: account.label, message: errorMessage(result.error) });
+      }
     } catch (error) {
       if (signal.aborted) return;
       const timedOut = controller.signal.aborted;

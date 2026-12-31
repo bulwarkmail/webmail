@@ -86,6 +86,7 @@ export interface PaletteResultRowProps {
  */
 export function PaletteResultRow({ hit, onOpen, className, id, selected = false, tabIndex, onMouseMove }: PaletteResultRowProps) {
   const t = useTranslations('global_search');
+  const tFiles = useTranslations('files');
   const title = hit.title || (hit.kind === 'mail' ? t('no_subject') : hit.id);
   const subtitle = useHitSubtitle()(hit);
   const snippet = hit.kind === 'mail' && hit.snippet?.preview ? hit.snippet.preview : null;
@@ -123,6 +124,9 @@ export function PaletteResultRow({ hit, onOpen, className, id, selected = false,
         <span className="block truncate text-xs text-muted-foreground mt-0.5">{subtitle}</span>
         {snippet && (
           <span className="block truncate text-xs text-muted-foreground mt-0.5"><Snippet value={snippet} /></span>
+        )}
+        {hit.kind === 'files' && hit.foundInside && (
+          <span className="block truncate text-xs text-muted-foreground mt-0.5">{tFiles('found_inside')}</span>
         )}
       </span>
     </button>

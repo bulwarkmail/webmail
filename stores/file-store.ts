@@ -248,6 +248,8 @@ interface FileState {
    * AbortError when canceled.
    */
   downloadToFolder: (ids: string[], folder: FolderHandle, options?: { signal?: AbortSignal; onProgress?: (p: ZipProgress) => void }) => Promise<FolderSaveResult | null>;
+  /** The content of any file of the drive, listed or not. */
+  readResource: (resource: FileResource) => Promise<{ blob: Blob; contentType: string }>;
   getImageUrl: (name: string) => Promise<string>;
   getFileContent: (name: string) => Promise<{ blob: Blob; contentType: string }>;
   /**
@@ -527,7 +529,7 @@ export function resourceServerRef(
   return { accountId: owner, id: resource.id };
 }
 
-function nodeToResource(node: FileNode): FileResource {
+export function nodeToResource(node: FileNode): FileResource {
   const kind = fileNodeKind(node);
   return {
     id: node.id,
@@ -1664,6 +1666,16 @@ export const useFileStore = create<FileState>((set, get) => ({
     );
   },
 
+  readResource: async (resource: FileResource) => {
+    const { client } = get();
+    if (!client) throw new Error('No client');
+    if (!resource.blobId) throw new Error('No blob');
+
+    // Through the client: the demo has no download URL to fetch.
+    const blob = await client.fetchBlob(resource.blobId, resource.name, resource.contentType, resource.ownerAccountId);
+    return { blob, contentType: resource.contentType || 'application/octet-stream' };
+  },
+
   getImageUrl: async (name: string) => {
     const { client, resources } = get();
     if (!client) throw new Error('No client');
@@ -1675,15 +1687,9 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   getFileContent: async (name: string) => {
-    const { client, resources } = get();
-    if (!client) throw new Error('No client');
-
-    const resource = resources.find(r => r.name === name);
-    if (!resource?.blobId) throw new Error('No blob');
-
-    // Through the client, like getImageUrl: the demo has no download URL to fetch.
-    const blob = await client.fetchBlob(resource.blobId, resource.name, resource.contentType, resource.ownerAccountId);
-    return { blob, contentType: resource.contentType || 'application/octet-stream' };
+    const resource = get().resources.find(r => r.name === name);
+    if (!resource) throw new Error('No blob');
+    return get().readResource(resource);
   },
 
   createFile: async (name: string, template?: Blob, into?: string | null) => {

@@ -69,6 +69,7 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
     supportsContacts: () => true,
     supportsCalendars: () => true,
     supportsFiles: () => true,
+    searchFileContents: async () => ({ ids: [], hasMore: false, supported: true, failed: false }),
     ...overrides,
   });
 }
@@ -513,6 +514,34 @@ describe('files provider', () => {
     invalidateFileSearchCache('login-a');
     await filesProvider.remote(parseSearchQuery('zebra'), acc, { limit: 10, signal });
     expect(listAllFileNodesAcrossAccounts).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds what is inside files, marked, and a file found by its name only once', async () => {
+    const searchFileContents = vi.fn(async () => ({ ids: ['f1', 'owner:s1', 'owner:f1'], hasMore: false, supported: true, failed: false }));
+    const listing = [...nodes, { ...nodes[1], id: 'owner:f1', name: 'other.txt', parentId: null, accountId: 'owner', isShared: true }];
+    const acc = account('login-a', { listAllFileNodesAcrossAccounts: vi.fn(async () => listing), searchFileContents });
+    const { hits, error } = await filesProvider.remote(parseSearchQuery('notes'), acc, { limit: 10, signal });
+    expect(hits.map((h) => [h.jmapAccountId, h.id, 'foundInside' in h])).toEqual([['jmap-a', 'f1', false], ['owner', 'f1', true], ['owner', 's1', true]]);
+    expect(error).toBeUndefined();
+    expect(searchFileContents).toHaveBeenCalledWith('notes', expect.objectContaining({ limit: 10 }));
+  });
+
+  it('keeps the names when the search inside files breaks off, and says so', async () => {
+    const acc = account('login-a', {
+      listAllFileNodesAcrossAccounts: vi.fn(async () => nodes),
+      searchFileContents: vi.fn(async () => { throw new Error('boom'); }),
+    });
+    const result = await filesProvider.remote(parseSearchQuery('notes'), acc, { limit: 10, signal });
+    expect(result.hits.map((h) => h.id)).toEqual(['f1']);
+    expect(result.error).toBeInstanceOf(Error);
+  });
+
+  it('lists again for a file the server found that the listing does not have yet', async () => {
+    const added = { ...nodes[1], id: 'f2', name: 'new.txt' };
+    const listAllFileNodesAcrossAccounts = vi.fn().mockResolvedValueOnce(nodes).mockResolvedValue([...nodes, added]);
+    const acc = account('login-a', { listAllFileNodesAcrossAccounts, searchFileContents: vi.fn(async () => ({ ids: ['f2'], hasMore: false, supported: true, failed: false })) });
+    const { hits } = await filesProvider.remote(parseSearchQuery('harbour'), acc, { limit: 10, signal });
+    expect(hits.map((h) => h.id)).toEqual(['f2']);
   });
 
   it('does not cache a failed listing', async () => {
