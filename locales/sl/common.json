@@ -5803,6 +5803,7 @@
       "default": "Privzeti",
       "row_actions": "Dejanja za {name}",
       "confirm_delete": "Izbrišem »{name}«? Vsi dogodki v tem koledarju bodo odstranjeni.",
+      "calendar_has_events": "{count, plural, one {V tem koledarju je # dogodek.} two {V tem koledarju sta # dogodka.} few {V tem koledarju so # dogodki.} other {V tem koledarju je # dogodkov.}}",
       "confirm_clear": "Počistim vse dogodke iz »{name}«? Tega ni mogoče razveljaviti.",
       "set_default": "Nastavi kot privzetega",
       "default_updated": "Privzeti koledar je posodobljen",

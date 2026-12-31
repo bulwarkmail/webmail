@@ -12,12 +12,10 @@ import { CalendarSidebarHeader } from "@/components/calendar/calendar-sidebar-he
 import { BIRTHDAY_CALENDAR_ID } from "@/lib/birthday-calendar";
 import { sharedCalendarColorKey } from "@/lib/shared-calendar-colors";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
-import { shownErrorText } from "@/lib/error-message";
-import { CalendarPartlyClearedError } from "@/stores/calendar/event-removal";
 
 export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
   const { tasksSurface, appName, canSubscribe, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, closeNarrowSidebar, client } = page.shell;
-  const { events, selectedDate, updateCalendar, removeCalendar, clearCalendarEvents,
+  const { events, selectedDate, updateCalendar, removeCalendar,
     showWeekNumbers, updateSetting, setSharedCalendarColor, removeSharedCalendarColor,
     taskStore } = page.data;
   const { tasksAppOn, normalizedViewMode } = page.mode;
@@ -103,15 +101,6 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
           setDefaultCalendarIdForCreate(cal.id);
           openCreateModal();
         }}
-        onClearCalendar={client ? async (cal: Calendar) => {
-          try {
-            const count = await clearCalendarEvents(client, cal.id);
-            toast.success(tMgmt("events_cleared", { count }));
-          } catch (err) {
-            // The store rethrows the server's reason (#434).
-            toast.error(shownErrorText(err, tMgmt("error_clear")), err instanceof CalendarPartlyClearedError ? tMgmt("events_cleared", { count: err.removed }) : undefined);
-          }
-        } : undefined}
         onDeleteCalendar={client ? async (cal: Calendar) => {
           try {
             await removeCalendar(client, cal.id);

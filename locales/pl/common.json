@@ -5770,6 +5770,7 @@
       "default": "Domyślny",
       "row_actions": "Działania dla {name}",
       "confirm_delete": "Usunąć \"{name}\"? Wszystkie wydarzenia w tym kalendarzu zostaną usunięte.",
+      "calendar_has_events": "{count, plural, one {W tym kalendarzu jest # wydarzenie.} few {W tym kalendarzu są # wydarzenia.} many {W tym kalendarzu jest # wydarzeń.} other {W tym kalendarzu jest # wydarzenia.}}",
       "confirm_clear": "Wyczyścić wszystkie wydarzenia z \"{name}\"? Tej operacji nie można cofnąć.",
       "set_default": "Ustaw jako domyślny",
       "default_updated": "Zaktualizowano domyślny kalendarz",

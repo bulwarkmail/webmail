@@ -5801,6 +5801,7 @@
       "default": "Mặc định",
       "row_actions": "Hành động dành cho {name}",
       "confirm_delete": "Xóa \"{name}\"? Tất cả các sự kiện trong lịch này sẽ bị xóa.",
+      "calendar_has_events": "{count, plural, one {Lịch này có # sự kiện.} other {Lịch này có # sự kiện.}}",
       "confirm_clear": "Xóa tất cả sự kiện khỏi \"{name}\"? Điều này không thể hoàn tác được.",
       "set_default": "Đặt làm mặc định",
       "default_updated": "Đã cập nhật lịch mặc định",

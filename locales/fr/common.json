@@ -5809,6 +5809,7 @@
       "error_delete": "Échec de la suppression du calendrier",
       "copy_url": "Copier l'adresse pour d'autres applications",
       "url_copied": "Adresse copiée",
+      "calendar_has_events": "{count, plural, one {Ce calendrier contient # événement.} other {Ce calendrier contient # événements.}}",
       "confirm_clear": "Supprimer tous les événements de \"{name}\" ? Cette action est irréversible.",
       "set_default": "Définir par défaut",
       "default_updated": "Calendrier par défaut mis à jour",
