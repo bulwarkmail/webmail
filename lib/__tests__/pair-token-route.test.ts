@@ -41,9 +41,9 @@ vi.mock('@/lib/oauth/token-exchange', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/oauth/token-exchange')>();
   return {
     ...actual,
-    getTokenEndpoint: async () => {
+    getTokenMetadata: async () => {
       if (!configuredEndpoint) throw new Error('OAuth not configured');
-      return configuredEndpoint;
+      return { token_endpoint: configuredEndpoint };
     },
   };
 });

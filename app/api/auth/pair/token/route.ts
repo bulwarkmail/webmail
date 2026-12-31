@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
+import { loggableError, readRefusal } from '@/lib/oauth/answer-summary';
+import { oauthRequest, type OAuthRequest } from '@/lib/oauth/client-auth';
+import type { OAuthMetadata } from '@/lib/oauth/discovery';
 import { openPhoneRefreshToken, sealPhoneRefreshToken, type SealedRefresh } from '@/lib/auth/pair-bundle';
-import { DEFAULT_CLIENT_ID, getClientSecret, getRequiredConfig, getTokenEndpoint } from '@/lib/oauth/token-exchange';
+import { clientSecretMethod, DEFAULT_CLIENT_ID, getClientSecret, getRequiredConfig, getTokenMetadata } from '@/lib/oauth/token-exchange';
 import { fetchProviderEndpoint, type ProviderRequestInit } from '@/lib/oauth/provider-fetch';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
@@ -36,19 +38,22 @@ const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
  * How to ask the sealed endpoint while it is still one this webmail is
  * configured for: the structured-login endpoint of an admin-configured JMAP
  * server (password grants), or the discovered token endpoint of its server
- * entry (SSO grants). Null when it is neither (any more).
+ * entry (SSO grants). Null when it is neither (any more). `metadata` is that
+ * provider's; the structured login has none, and takes the client secret in
+ * the body like the password sign-in (lib/auth/stalwart-password-login.ts).
  */
-async function trustedRequest(sealed: SealedRefresh): Promise<((init: ProviderRequestInit) => Promise<Response>) | null> {
+async function trustedProvider(sealed: SealedRefresh): Promise<{ send: (init: ProviderRequestInit) => Promise<Response>; metadata: OAuthMetadata | null } | null> {
   const { tokenEndpoint, serverId } = sealed;
   const base = tokenEndpoint.replace(/\/auth\/token$/, '');
   if (base !== tokenEndpoint && await isTrustedJmapServerUrl(base)) {
-    return (init) => fetch(tokenEndpoint, { ...init, redirect: 'error' });
+    return { send: (init) => fetch(tokenEndpoint, { ...init, redirect: 'error' }), metadata: null };
   }
   const options = { fallbackClientId: DEFAULT_CLIENT_ID };
   try {
-    if (await getTokenEndpoint(serverId, options) !== tokenEndpoint) return null;
+    const metadata = await getTokenMetadata(serverId, options);
+    if (metadata.token_endpoint !== tokenEndpoint) return null;
     const { discoveryUrl } = getRequiredConfig(serverId, options);
-    return (init) => fetchProviderEndpoint(tokenEndpoint, init, { discoveryUrl });
+    return { send: (init) => fetchProviderEndpoint(tokenEndpoint, init, { discoveryUrl }), metadata };
   } catch {
     // No OAuth configured for it (any more).
     return null;
@@ -113,31 +118,34 @@ export async function POST(request: NextRequest) {
     logger.warn('Pair token proxy: could not check for a kept rotation', { error: loggableError(error) });
   }
 
-  const upstreamParams = new URLSearchParams({
-    grant_type: 'refresh_token',
-    refresh_token: sealed.refreshToken,
-    client_id: sealed.clientId,
-  });
   // The secret is the admin's, for the admin's servers only - as configured
   // now, not when the token was sealed: a server removed or moved since then
   // gets neither the secret nor the unguarded fetch.
-  const trusted = sealed.trusted ? await trustedRequest(sealed) : null;
-  const secret = trusted ? getClientSecret(sealed.serverId) : '';
-  if (secret) upstreamParams.set('client_secret', secret);
+  const trusted = sealed.trusted ? await trustedProvider(sealed) : null;
+  const metadata = trusted?.metadata ?? null;
+  const supported = metadata?.token_endpoint_auth_methods_supported;
+  const upstreamRequest: OAuthRequest = {
+    ...oauthRequest({ grant_type: 'refresh_token', refresh_token: sealed.refreshToken }, {
+      id: sealed.clientId,
+      secret: trusted ? getClientSecret(sealed.serverId) : '',
+      method: metadata ? clientSecretMethod(supported, sealed.serverId) : 'client_secret_post',
+    }),
+    ...(metadata ? { providerSupports: supported ?? 'not announced' } : {}),
+  };
 
   let upstream: Response;
   try {
     const init: ProviderRequestInit = {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-      body: upstreamParams.toString(),
+      headers: { ...upstreamRequest.headers, Accept: 'application/json' },
+      body: upstreamRequest.body,
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     };
-    // The body carries the refresh token and the client secret: never follow
-    // a redirect with it. A user-chosen server goes through the
+    // It carries the refresh token and the client secret: never follow a
+    // redirect with it. A user-chosen server goes through the
     // rebinding-safe fetch (which never follows redirects either).
     upstream = trusted
-      ? await trusted(init)
+      ? await trusted.send(init)
       : (await fetchPublicUrl(sealed.tokenEndpoint, init)) as unknown as Response;
   } catch (error) {
     logger.warn('Pair token proxy: provider unreachable', {
@@ -147,10 +155,11 @@ export async function POST(request: NextRequest) {
   }
 
   if (!upstream.ok) {
+    const refusal = await readRefusal(upstream, upstreamRequest);
     // 400/401/403: the grant is dead (expired, revoked, password changed) and
     // the app signs the account out. Anything else is an outage it waits out.
     const dead = upstream.status === 400 || upstream.status === 401 || upstream.status === 403;
-    logger.warn('Pair token proxy: refresh rejected', { status: upstream.status });
+    logger.warn('Pair token proxy: refresh rejected', { ...refusal });
     return oauthError(dead ? 'invalid_grant' : 'temporarily_unavailable', dead ? 400 : 503);
   }
 

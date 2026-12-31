@@ -26,7 +26,10 @@ vi.mock('@/lib/admin/config-manager', () => ({
   },
 }));
 
-import { getRequiredConfig, buildOAuthParams, DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
+import { getRequiredConfig, buildOAuthRequest, DEFAULT_CLIENT_ID, type ClientConfigOptions } from '@/lib/oauth/token-exchange';
+
+const buildOAuthParams = (fields: Record<string, string>, serverId?: string | null, options?: ClientConfigOptions) =>
+  new URLSearchParams(buildOAuthRequest(fields, null, serverId, options).body);
 
 describe('token-exchange client id fallback (#873)', () => {
   beforeEach(() => {

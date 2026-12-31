@@ -46,10 +46,11 @@ vi.mock('@/lib/admin/config-manager', async () => {
 
 vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: async () => ({}),
-  buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
+  buildOAuthRequest: (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' }),
   getMetadata: async () => ({}),
   getRequiredConfig: () => ({ clientId: 'webmail', serverUrl: 'https://mail.example.org', discoveryUrl: 'https://id.example.org' }),
   getTokenEndpoint: async () => 'https://id.example.org/token',
+  getTokenMetadata: async () => ({ token_endpoint: 'https://id.example.org/token' }),
   defaultClientOptions: async () => ({ fallbackClientId: 'bulwark-webmail' }),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',
 }));

@@ -1,3 +1,6 @@
+import { OAUTH_ANSWER_MAX_BYTES, readTextCapped } from '@/lib/security/capped-body';
+import type { OAuthRequest } from '@/lib/oauth/client-auth';
+
 /**
  * What of a provider's token endpoint answer may go into a log: the OAuth
  * `error` code of an error answer and the names of the fields of any other.
@@ -13,6 +16,39 @@ export function oauthErrorCode(body: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** What an error answer says, all of it fit for a log line. */
+export interface Refusal {
+  status: number;
+  /** The OAuth error code, when the answer has one. */
+  error?: string;
+  /** For a refused client: how it proved itself, and which ways the provider announces. */
+  clientAuth?: OAuthRequest['clientAuth'];
+  providerSupports?: OAuthRequest['providerSupports'];
+}
+
+/**
+ * Read an error answer to `request`. A refused client (`invalid_client`, or
+ * 401) is mostly a secret sent the way the provider doesn't take, which the
+ * admin fixes with OAUTH_TOKEN_ENDPOINT_AUTH_METHOD, so that is named too.
+ */
+export async function readRefusal(response: Response, request: OAuthRequest): Promise<Refusal> {
+  const { status } = response;
+  const { clientAuth, providerSupports } = request;
+  const error = oauthErrorCode(await readTextCapped(response, OAUTH_ANSWER_MAX_BYTES).catch(() => ''));
+  return {
+    status,
+    ...(error ? { error } : {}),
+    ...(status === 401 || error === 'invalid_client'
+      ? {
+          clientAuth,
+          ...(providerSupports
+            ? { providerSupports: typeof providerSupports === 'string' ? providerSupports : providerSupports.slice(0, 20).map((method) => method.slice(0, 64)) }
+            : {}),
+        }
+      : {}),
+  };
 }
 
 /**

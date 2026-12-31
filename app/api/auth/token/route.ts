@@ -10,7 +10,7 @@ import {
 } from '@/lib/oauth/tokens';
 import {
   exchangeCodeForTokens,
-  buildOAuthParams,
+  buildOAuthRequest,
   getMetadata,
   getRequiredConfig,
   defaultClientOptions,
@@ -21,7 +21,7 @@ import { pickRequestHost } from '@/lib/admin/domain-branding';
 import { loginServerOfHost } from '@/lib/admin/login-server';
 import { hasSingleSignInServer, signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { callbackIssuerAccepted, type OAuthMetadata } from '@/lib/oauth/discovery';
-import { answerFields, loggableError } from '@/lib/oauth/answer-summary';
+import { answerFields, loggableError, readRefusal } from '@/lib/oauth/answer-summary';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { deletionsThatFit } from '@/lib/oauth/set-cookie-budget';
@@ -91,24 +91,24 @@ const REVOCATION_TIMEOUT_MS = 3000;
 async function revokeRefreshToken(token: string, serverId: string | null, metadata: OAuthMetadata | null, upstream: CustomUpstream | null): Promise<void> {
   const revocationEndpoint = metadata?.revocation_endpoint;
   if (!revocationEndpoint) return;
-  const params = buildOAuthParams({
+  const request = buildOAuthRequest({
     token,
     token_type_hint: 'refresh_token',
-  }, serverId, await defaultClientOptions(serverId, upstream).catch(() => ({ fallbackClientId: DEFAULT_CLIENT_ID })));
+  }, metadata, serverId, await defaultClientOptions(serverId, upstream).catch(() => ({ fallbackClientId: DEFAULT_CLIENT_ID })));
 
   try {
     const { discoveryUrl } = getRequiredConfig(serverId, upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID });
-    // Never follow a redirect with the refresh token and client secret in
-    // the body: the endpoint was validated, its redirect target was not.
+    // Never follow a redirect with the refresh token and client secret: the
+    // endpoint was validated, its redirect target was not.
     const revocationResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(revocationEndpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString(),
+      headers: request.headers,
+      body: request.body,
       signal: AbortSignal.timeout(REVOCATION_TIMEOUT_MS),
       redirect: 'error',
     }, { discoveryUrl, upstream }));
     if (!revocationResponse.ok) {
-      logger.warn('Token revocation returned error', { status: revocationResponse.status });
+      logger.warn('Token revocation returned error', { ...await readRefusal(revocationResponse, request) });
     }
   } catch (err) {
     logger.error('Token revocation network error', { error: loggableError(err) });
@@ -363,9 +363,8 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
     }
 
     if (redemption.kind === 'refused') {
-      const { status, error } = redemption;
-      // The OAuth error code only: the body can repeat what was sent.
-      logger.error('Token refresh failed', { status, ...(error ? { error } : {}) });
+      const { status, error } = redemption.refusal;
+      logger.error('Token refresh failed', { ...redemption.refusal });
       // Drop the refresh token only when the server definitively rejected it
       // (invalid/expired/revoked grant). A 5xx or 429 is an outage - keeping
       // the cookie lets the session resume once the server is back.
