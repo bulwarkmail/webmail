@@ -103,12 +103,12 @@ describe('message detail rows from plugins', () => {
     const pluginRow = screen.getByText('Clean').closest('li')!;
     expect(pluginRow.closest('ul')).toBe(list);
     expect(pluginRow.className).toContain('col-span-full');
-    expect(pluginRow.className).toContain('grid grid-cols-1 gap-y-1.5');
+    expect(pluginRow.className).toContain('grid grid-cols-1');
     expect(pluginRow.className).toContain('contain-inline-size');
     // From @sm up it is a cell row of the checks list's own four columns.
     expect(pluginRow.className).toContain('@sm:contents');
     expect(pluginRow.querySelector('span[aria-hidden="true"]')!.className).toContain('hidden @sm:block');
-    expect(pluginRow.querySelector('dt')!.className).toContain('font-medium text-foreground');
+    expect(pluginRow.querySelector('dt')!.className).toContain('@sm:font-medium @sm:text-foreground');
     const nativePass = screen.getByText('authentication.result.pass');
     const pluginValue = screen.getByText('Clean').closest('dd')!;
     expect(nativePass.className).toContain('text-green-700 dark:text-green-400');

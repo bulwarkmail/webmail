@@ -123,13 +123,13 @@ function AuthPluginRow({ groupKey, row }: { groupKey: string; row: DetailRow }) 
     // grid: an empty mark, the label, then the value across result and detail.
     <li
       ref={setRoot}
-      className="col-span-full grid grid-cols-1 gap-y-1.5 contain-inline-size @sm:contents"
+      className="col-span-full grid grid-cols-1 gap-y-0.5 contain-inline-size @sm:contents"
       data-plugin-detail-group={groupKey}
       data-plugin-surface={surface}
     >
       <span aria-hidden="true" className="hidden @sm:block" />
       <dl className="contents">
-        <dt className="font-medium text-foreground min-w-0 break-words"><bdi>{row.label}</bdi></dt>
+        <dt className="min-w-0 break-words text-xs text-muted-foreground @sm:text-sm @sm:font-medium @sm:text-foreground"><bdi>{row.label}</bdi></dt>
         <dd className={cn(
           "@sm:col-span-2 min-w-0 break-words",
           TONE_VALUE_CLASS[row.tone ?? "neutral"],
