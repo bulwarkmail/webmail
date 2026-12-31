@@ -289,7 +289,9 @@ export function readStalwartAuthContextFromStore(
   if (!sealed) return null;
 
   const beside = contextBesideToken(cookieStore, slot);
-  const token = beside && cachedToken(cookieStore, slot);
+  // An expired token can still be in the cookie of a sign-in that isn't remembered.
+  const token = beside && cachedAccessTokenExpiry(cookieStore.get(accessTokenCookieName(slot))?.value) * 1000 > Date.now()
+    ? cachedToken(cookieStore, slot) : null;
   const payload = beside
     ? { ...beside, authHeader: token && hashOf(slot, token) === beside.tokenHash ? `Bearer ${token}` : undefined }
     : decryptPayload(sealed, 'session-context');
@@ -414,7 +416,8 @@ export function setStalwartAuthContextInStore(
     && writeContextBesideToken(cookieStore, slot, { ...rest, ...(signedInAt !== undefined ? { signedInAt } : {}) }, token, fitsSetCookieBudget([sealed]));
   // Another window has renewed since: what it wrote beside its token stays where there is no room for this one's.
   const theirs = !beside && (!fits || full()) && contextBesideToken(cookieStore, slot) ? readStalwartAuthContextFromStore(cookieStore, slot) : null;
-  const kept = theirs?.username === context.username && theirs.serverUrl === context.serverUrl;
+  // The same account by the mail server's word, not only by the name the page gave.
+  const kept = !!theirs && (['serverUrl', 'username', 'accountName', 'address', 'sessionName'] as const).every((key) => theirs[key] === context[key]);
   if (!beside && !kept && fits) cookieStore.set(name, sealed, getSignInCookieOptions(false));
   makeRoom(cookieStore, slot, undefined, large);
   if (beside || kept || fits) return true;

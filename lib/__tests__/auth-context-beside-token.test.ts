@@ -205,9 +205,18 @@ describe('the sign-in context of a long access token', () => {
     expect(before.length).toBeLessThan(600);
     expect(write(1, accessToken(2000))).toBe(true);
     expect(store.get('jmap_stalwart_ctx_1')!.value).toBe(before);
-    // Not for another account that signs in to the slot.
-    setStalwartAuthContextInStore(store, 1, { ...contextFor(accessToken(2000)), username: 'other@example.org' });
-    expect(readStalwartAuthContextFromStore(store, 1)!.username).toBe('other@example.org');
+    // Not for another account that signs in to the slot, also when the page gives the same name for it.
+    setStalwartAuthContextInStore(store, 1, { ...contextFor(accessToken(2000)), accountName: 'other@example.org' });
+    expect(readStalwartAuthContextFromStore(store, 1)!.accountName).toBe('other@example.org');
+  });
+
+  it('is over when its token has expired, also while the cookie is still there', () => {
+    const access = accessToken(3000);
+    store.set('jmap_at', `${NOW() + 1}.${access}`);
+    expect(write(0, access)).toBe(true);
+    expect(readStalwartAuthContextFromStore(store, 0)).not.toBeNull();
+    store.set('jmap_at', `${NOW()}.${access}`);
+    expect(readStalwartAuthContextFromStore(store, 0)).toBeNull();
   });
 
   it('all of three accounts keep theirs behind a proxy with nginx\'s limits', () => {
