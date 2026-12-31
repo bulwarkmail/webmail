@@ -19,6 +19,15 @@ export function isOccurrenceLimitError(error: unknown): boolean {
 }
 
 /**
+ * Whether the server expands no recurrences for the query's filter. Stalwart
+ * 1.4 takes only a single FilterCondition for that, 1.0 to 1.3 a flat AND of
+ * single-key conditions as well.
+ */
+export function isExpansionFilterError(error: unknown): boolean {
+  return jmapErrorType(error) === 'invalidArguments' && /when expanding recurrences/i.test(error instanceof Error ? error.message : '');
+}
+
+/**
  * Whether a CalendarEvent get or query failed on its `timeZone` argument:
  * Stalwart answers a zone its time zone database lacks with
  * `invalidArguments` "Invalid timeZone \"X\".
@@ -62,11 +71,11 @@ export interface QueryRange {
  * The after/before bounds of a CalendarEvent filter, and the filter rebuilt
  * for other bounds. The bounds are keys of the filter itself, or single-key
  * conditions of a top-level AND - how global search sends a range with
- * several text parts. Rebuilt, such an AND stays flat: Stalwart 1.0 expands
- * recurrences only for a single FilterCondition, and reads a condition of
- * two keys as an AND of its own. An AND that holds anything else - an OR, a
- * NOT, a condition of several keys - is no range: 1.0 would refuse to expand
- * it, so it goes out as it is.
+ * several text parts. Rebuilt, such an AND stays flat: Stalwart 1.0 to 1.3
+ * expand recurrences only for a single FilterCondition or such an AND, and
+ * read a condition of two keys as an AND of its own. An AND that holds
+ * anything else - an OR, a NOT, a condition of several keys - is no range:
+ * 1.0 would refuse to expand it, so it goes out as it is.
  */
 export function rangeOf(filter: CalendarEventFilter): QueryRange {
   if (filter.operator === 'AND' && Array.isArray(filter.conditions)) {
@@ -153,10 +162,12 @@ export function chunkRange(start: number, end: number, span: number): RangeChunk
 
 /**
  * What to query instead of a chunk the server refused: its two halves, or
- * null when it is already as small as it gets and the range has to be
- * expanded on the client. Any other refusal is rethrown.
+ * null when it is already as small as it gets, or the filter is what the
+ * server refused, and the range has to be expanded on the client. Any other
+ * refusal is rethrown.
  */
 export function splitRefusedChunk(chunk: RangeChunk, error: unknown): RangeChunk[] | null {
+  if (isExpansionFilterError(error)) return null;
   const length = chunk.end - chunk.start;
   let minimum: number;
   if (jmapErrorType(error) === 'expandDurationTooLarge') minimum = MIN_DURATION_CHUNK;
