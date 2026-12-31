@@ -8,6 +8,7 @@ import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { loginClient } from "@/stores/email/routing";
 import { toast } from "@/stores/toast-store";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
 import { noteDraftsDeleted } from "@/lib/compose/deleted-drafts";
@@ -160,7 +161,8 @@ export function PopoutHost() {
       const holdClient = useAuthStore.getState().client;
       if (notice.releasesAt && notice.heldSubmissionId && holdClient) {
         flagged = holdPopoutReply(notice, holdClient);
-        useEmailStore.getState().noteUndoHold(holdClient, notice.heldSubmissionId, notice.releasesAt);
+        const sender = notice.accountId ? loginClient(notice.accountId) : holdClient;
+        if (sender) useEmailStore.getState().noteUndoHold(sender, notice.heldSubmissionId, notice.releasesAt, notice.heldSubmissionAccountId);
       } else if (notice.releasesAt) refreshScheduledAfter(notice.releasesAt);
       if (notice.offlineSignedImages) toast.warning(translate("email_composer.signature_images_offline_signed"));
       if (notice.linkedSignatureImages?.length) {

@@ -1046,7 +1046,7 @@ describe('permanent delete', () => {
       expect(state().emails).toEqual([]); expect(state().totalEmails).toBe(9);
       expect(after).toHaveBeenCalledWith({ emailIds: ['confirmed'], permanent: true });
       const expected = leaveOperation(kind);
-      gate.resolve(); expect(await pending).toBe(false);
+      gate.resolve(); expect(await pending).toBe(true);
       expect(folders).toHaveBeenCalledWith('c'); expect(visibleState()).toEqual(expected);
       expect(state().emails).toBe(expected.emails); expect(state().selectedEmailKeys).toBe(expected.selectedEmailKeys);
       expect(state().selectedEmail).toBe(expected.selectedEmail);

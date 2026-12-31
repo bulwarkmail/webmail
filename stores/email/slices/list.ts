@@ -24,7 +24,7 @@ import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, hasDraftBaseline, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
 import { beginFirstPage, captureEmailListQuery, newList, noList, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
+import { isClientOnScreen, mailboxesInView, noteStartingClient, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
 import { settleSavedRows } from "@/stores/email/snapshot";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
@@ -611,7 +611,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     }),
 
     // Overlapping callers (login() and a slow page effect) share one load (runInitialDataLoad).
-    prefetchInitialData: async (client) => runInitialDataLoad(client, async () => {
+    prefetchInitialData: async (client, options) => runInitialDataLoad(client, async () => {
+      if (options?.becomesActive) noteStartingClient(client);
       let quotaFetched = false;
       await get().fetchMailboxes(client, {
         includeQuota: true,

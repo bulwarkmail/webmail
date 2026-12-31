@@ -65,6 +65,8 @@ export interface PopoutSentNotice {
   releasesAt?: string;
   /** That send's submission, which the main window's Scheduled leaves out until then. */
   heldSubmissionId?: string;
+  /** The account that submission is in, as submissionAccountId above. */
+  heldSubmissionAccountId?: string;
 }
 
 /**
