@@ -9284,6 +9284,7 @@
       "oauth_client_id": "OAuth 客户端 ID",
       "oauth_issuer": "OAuth 签发者 URL",
       "oauth_secret": "OAuth 客户端密钥",
+      "oauth_secret_needed": "全局密钥不用于此服务器。除非客户端是公开的，否则请输入该服务器自己的密钥。",
       "button_label": "登录按钮文字",
       "button_placeholder": "使用 Google 登录",
       "button_hint": "设置了客户端 ID 时，此文字会让该服务器在登录页上拥有自己的登录按钮，无论选择了哪个服务器，即使全局关闭了 OAuth 也是如此。",

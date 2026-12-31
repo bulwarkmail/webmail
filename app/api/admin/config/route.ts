@@ -19,6 +19,7 @@ import { checkThemeFonts } from '@/lib/theme-fonts';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { parseHttpUrl } from '@/lib/http-url';
+import { serversWithoutClientSecret } from '@/lib/oauth/token-exchange';
 import { isTokenAuthMethod, TOKEN_AUTH_METHODS } from '@/lib/oauth/client-auth';
 
 // Strings that count as "no real secret configured" - used so the dashboard
@@ -111,7 +112,12 @@ export async function GET(request: NextRequest) {
         safe[key] = { source: entry.source, hasValue };
       } else if (key === 'jmapServers') {
         // Per-server OAuth client secrets are secrets like the global one.
-        safe[key] = { source: entry.source, value: redactJmapServersForAdmin(parseJmapServers(entry.value)) };
+        const needsSecret = new Set(serversWithoutClientSecret().map((server) => server.id));
+        safe[key] = {
+          source: entry.source,
+          value: redactJmapServersForAdmin(parseJmapServers(entry.value))
+            .map((server) => (needsSecret.has(server.id) ? { ...server, oauth: { ...server.oauth, needsClientSecret: true } } : server)),
+        };
       } else {
         safe[key] = entry;
       }

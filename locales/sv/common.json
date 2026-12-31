@@ -9290,6 +9290,7 @@
       "oauth_client_id": "OAuth-klient-ID",
       "oauth_issuer": "OAuth-utfärdarens URL",
       "oauth_secret": "OAuth-klienthemlighet",
+      "oauth_secret_needed": "Den globala hemligheten används inte för den här servern. Ange serverns egen, om klienten inte är offentlig.",
       "button_label": "Text på inloggningsknappen",
       "button_placeholder": "Logga in med Google",
       "button_hint": "Med ett klient-ID får servern en egen inloggningsknapp med den här texten på inloggningssidan, oavsett vilken server som är vald och även när OAuth är avstängt globalt.",

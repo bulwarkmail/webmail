@@ -9284,6 +9284,7 @@
       "oauth_client_id": "OAuth 用戶端 ID",
       "oauth_issuer": "OAuth 簽發者 URL",
       "oauth_secret": "OAuth 用戶端密鑰",
+      "oauth_secret_needed": "全域密鑰不會用於此伺服器。除非用戶端是公開的，否則請輸入該伺服器自己的密鑰。",
       "button_label": "登入按鈕文字",
       "button_placeholder": "使用 Google 登入",
       "button_hint": "設定了用戶端 ID 時，此文字會讓該伺服器在登入頁面上擁有自己的登入按鈕，無論選擇了哪台伺服器，即使全域關閉了 OAuth 也是如此。",

@@ -9284,6 +9284,7 @@
       "oauth_client_id": "OAuth klienta ID",
       "oauth_issuer": "OAuth izdevēja URL",
       "oauth_secret": "OAuth klienta noslēpums",
+      "oauth_secret_needed": "Globālais noslēpums šim serverim netiek izmantots. Ievadiet tā paša noslēpumu, ja vien klients nav publisks.",
       "button_label": "Pieteikšanās pogas teksts",
       "button_placeholder": "Pierakstīties ar Google",
       "button_hint": "Ja ir norādīts klienta ID, šis teksts piešķir serverim savu pieteikšanās pogu pieteikšanās lapā neatkarīgi no tā, kurš serveris ir izvēlēts, un pat tad, ja OAuth ir globāli izslēgts.",

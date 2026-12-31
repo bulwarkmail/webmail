@@ -9281,6 +9281,7 @@
       "oauth_client_id": "OAuth-ügyfélazonosító",
       "oauth_issuer": "OAuth-kibocsátó URL-je",
       "oauth_secret": "OAuth-ügyféltitok",
+      "oauth_secret_needed": "A globális titok nem érvényes erre a kiszolgálóra. Adja meg a sajátját, kivéve, ha az ügyfél nyilvános.",
       "button_label": "A bejelentkezési gomb felirata",
       "button_placeholder": "Bejelentkezés Google-fiókkal",
       "button_hint": "Ügyfélazonosítóval ez a felirat saját bejelentkezési gombot ad a szervernek a bejelentkezési oldalon, bármelyik szerver van kiválasztva, és akkor is, ha az OAuth globálisan ki van kapcsolva.",

@@ -252,11 +252,11 @@ describe('a server of the list', () => {
     expectHeader('client-b', 'secret-b');
   });
 
-  it('gets the configured secret the way that one is sent when it has none', async () => {
+  it('gets the configured secret the way that one is sent when it names no client of its own', async () => {
     config.oauthTokenAuthMethod = 'client_secret_basic';
-    entry({});
+    entry({ clientId: undefined, issuerUrl: undefined });
     await renew('b');
-    expectHeader('client-b', SECRET);
+    expectHeader(CLIENT, SECRET);
   });
 });
 

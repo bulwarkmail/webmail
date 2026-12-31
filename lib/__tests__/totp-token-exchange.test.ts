@@ -112,6 +112,23 @@ describe('client secret', () => {
     expect(res.status).toBe(200);
     expect(new URLSearchParams(requests[1].body).get('client_secret')).toBe('webmail-client-secret');
   });
+
+  it("does not send it to a listed server with a client of its own, only that client's", async () => {
+    config.oauthClientId = 'webmail';
+    config.oauthClientSecret = 'webmail-client-secret';
+    const listed = (oauth?: Record<string, string>) => { config.jmapServers = [{ id: 'b', label: 'B', url: 'https://b.example.org', oauth }]; };
+    const sentSecret = async () => {
+      requests.length = 0;
+      expect((await POST(login({ serverUrl: 'https://b.example.org' }))).status).toBe(200);
+      return new URLSearchParams(requests[1].body).get('client_secret');
+    };
+    listed({ clientId: 'webmail-b' });
+    expect(await sentSecret()).toBeNull();
+    listed({ clientId: 'webmail-b', clientSecret: 'secret-b' });
+    expect(await sentSecret()).toBe('secret-b');
+    listed();
+    expect(await sentSecret()).toBe('webmail-client-secret');
+  });
 });
 
 // A password + TOTP sign-in keeps its refresh token in a cookie. Without

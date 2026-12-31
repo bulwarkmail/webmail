@@ -9291,6 +9291,7 @@
       "oauth_client_id": "ID de cliente de OAuth",
       "oauth_issuer": "URL del emisor de OAuth",
       "oauth_secret": "Secreto de cliente de OAuth",
+      "oauth_secret_needed": "El secreto global no se usa para este servidor. Introduzca el suyo, salvo que el cliente sea público.",
       "button_label": "Etiqueta del botón de inicio de sesión",
       "button_placeholder": "Iniciar sesión con Google",
       "button_hint": "Con un ID de cliente, esta etiqueta da al servidor su propio botón de inicio de sesión en la página de inicio de sesión, sea cual sea el servidor seleccionado e incluso con OAuth desactivado globalmente.",

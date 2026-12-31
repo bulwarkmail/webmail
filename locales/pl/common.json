@@ -9285,6 +9285,7 @@
       "oauth_client_id": "ID klienta OAuth",
       "oauth_issuer": "Adres URL wystawcy OAuth",
       "oauth_secret": "Sekret klienta OAuth",
+      "oauth_secret_needed": "Globalny sekret nie jest używany dla tego serwera. Wpisz jego własny, chyba że klient jest publiczny.",
       "button_label": "Etykieta przycisku logowania",
       "button_placeholder": "Zaloguj się przez Google",
       "button_hint": "Gdy podano ID klienta, ta etykieta daje serwerowi własny przycisk logowania na stronie logowania, niezależnie od wybranego serwera i nawet wtedy, gdy OAuth jest globalnie wyłączony.",

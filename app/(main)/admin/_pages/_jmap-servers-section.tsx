@@ -26,6 +26,8 @@ interface RowDraft extends JmapServerRow {
   oauthClientSecret: string;
   /** The server holds a secret the dashboard is not shown; an empty field keeps it. */
   hasClientSecret: boolean;
+  /** As saved: the global secret isn't this server's, and it has none. Unknown while the client is edited. */
+  needsClientSecret: boolean;
   oauthTokenAuthMethod: TokenAuthMethod;
   oauthButtonLabel: string;
   oauthEndSessionUrl: string;
@@ -48,6 +50,7 @@ function entryToDraft(e: JmapServerEntry): RowDraft {
     oauthIssuerUrl: e.oauth?.issuerUrl ?? '',
     oauthClientSecret: '',
     hasClientSecret,
+    needsClientSecret: e.oauth?.needsClientSecret === true,
     oauthTokenAuthMethod: e.oauth?.tokenAuthMethod ?? 'auto',
     oauthButtonLabel: e.oauth?.buttonLabel ?? '',
     oauthEndSessionUrl: e.oauth?.endSessionUrl ?? '',
@@ -100,6 +103,7 @@ function emptyDraft(): RowDraft {
     oauthIssuerUrl: '',
     oauthClientSecret: '',
     hasClientSecret: false,
+    needsClientSecret: false,
     oauthTokenAuthMethod: 'auto',
     oauthButtonLabel: '',
     oauthEndSessionUrl: '',
@@ -309,7 +313,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     id={labelFor(i)("oauth-client-id")}
                     type="text"
                     value={d.oauthClientId}
-                    onChange={(e) => update(i, { oauthClientId: e.target.value })}
+                    onChange={(e) => update(i, { oauthClientId: e.target.value, needsClientSecret: false })}
                     className={fieldClass}
                   />
                 </div>
@@ -319,7 +323,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     id={labelFor(i)("oauth-issuer")}
                     type="url"
                     value={d.oauthIssuerUrl}
-                    onChange={(e) => update(i, { oauthIssuerUrl: e.target.value })}
+                    onChange={(e) => update(i, { oauthIssuerUrl: e.target.value, needsClientSecret: false })}
                     placeholder="https://auth.example.com"
                     className={fieldClass}
                   />
@@ -332,8 +336,14 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     value={d.oauthClientSecret}
                     onChange={(e) => update(i, { oauthClientSecret: e.target.value })}
                     placeholder={d.hasClientSecret ? `••••••••  ${tAuth('secret_saved')}` : undefined}
+                    aria-describedby={d.needsClientSecret ? labelFor(i)("oauth-secret-needed") : undefined}
                     className={fieldClass}
                   />
+                  {d.needsClientSecret && (
+                    <p id={labelFor(i)("oauth-secret-needed")} className="mt-1 text-2xs text-amber-700 dark:text-amber-400">
+                      {t('oauth_secret_needed')}
+                    </p>
+                  )}
                 </div>
                 <div className="sm:col-span-3">
                   <label htmlFor={labelFor(i)("oauth-secret-method")} className={fieldLabelClass}>{tAuth('secret_method')}</label>
