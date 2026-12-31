@@ -1,5 +1,232 @@
 # Changelog
 
+## 1.26.4 (2026-12-31)
+
+1.26.4 lets you move folders by dragging them, delete a folder with everything in it and take it back, change single colours of a theme, and set your own picture. Behind the Legacy Proxy, a guest's answer and an organizer's changes go into your calendar with one click in the message. Many bugs in filters, contacts, drafts and sign-in are fixed.
+
+1.26.4 is also a security release. With a shared mailbox or several accounts, an action could hit a message in the wrong mailbox, and editing a draft could even delete a message of another account for good. The fixes are rated medium, and we don't know of anyone who was affected. Please update soon, and read **After you update** below.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Before you update
+
+- **Themes**: Nord, Catppuccin, Solarized and Roundcube Elastic are no longer built in. They are in the extension directory. Whoever uses one sees Default until an administrator installs it under **Admin > Marketplace**, and then gets it back with their own colours. If your policy forces one of them, install it right after the update: until then people see Default and can pick another theme. Without access to the directory, install the theme from its file. In Lite, add its files to `themes.json` (#2624, #2628)
+- **Folders**: Deleting a folder now moves it to the Trash, together with its subfolders. Until now a folder with subfolders couldn't be deleted, and one without them was gone for good. Where the Trash can't hold folders, such as Gmail behind the Legacy Proxy, and for a shared folder that you may delete but not rename, a folder is still deleted for good, after a question that says so
+- **Policy**: Tabs can be locked or set as the default. If you lock **Interface layout** to keep people off Tabs, lock **Tabs** as well
+- **Signatures**: When someone ticks **Embed images in sent messages**, the server fetches pictures that their signature links to, over https from public addresses only, also with `REMOTE_CONTENT_PROXY_URL` set. `NO_THIRD_PARTY_TRAFFIC` switches it off
+- **Filters**: Whoever saved a filter in 1.26.1 and skipped 1.26.2 should save once more on the **Filters** page. That removes the second copy of a rule
+- **Installer**: On a machine set up with the installer, make sure there is free disk space for a second copy of your data. To update by hand, run `sudo bulwark check` first, wait until `bulwark version` says 1.26.4, and then run `sudo bulwark update`
+- **Mail proxy**: If you use the Legacy Proxy, update it to 1.3.3 or [newer](https://github.com/bulwarkmail/legacy-proxy/releases/latest) as well. Coming from 1.3.0 or older, read the first part of the [notes of 1.3.1](https://github.com/bulwarkmail/legacy-proxy/releases/tag/v1.3.1) before you do
+
+### After you update
+
+If you use a shared mailbox and your mail server sometimes answers slowly, look for messages in the wrong place. When you opened another folder while a message was still loading, the message opened there all the same. **Move** could then put one of your own messages into the shared mailbox, where all its members can read it, or a shared message into yours. **Delete**, **Archive** and **Spam** could go to another message in the folder you had just opened. Look into its Trash, Archive and Junk. The message that opens by itself after a delete, archive or move could do the same.
+
+If a folder took long to open, Ctrl+A and Delete right after opening it could still take the messages of the folder you came from. They went to the Trash, so look there if something is missing.
+
+If you use a shared mailbox and have selected all messages with Ctrl+A right after you opened another folder, look there too: what you then deleted, archived or moved could be other messages than the ones you saw, in the folder you had just opened.
+
+If you use a shared mailbox or several accounts, editing a draft could delete another message for good, without a trace in the Trash. A draft in **Drafts** that you never wrote can be a sign of it: it may hold the text of the deleted message. It could happen when you opened a draft right after switching to a folder of another account, or from a link while another account's folder was on screen. It could also happen when you wrote with a shared mailbox's address in a separate message window and reloaded that window before the draft was first saved. It could also happen since 1.26.0 when you pressed **Open** on a quick reply that was saved as a draft of a shared mailbox. Then the text of another message could be in the editor, and in what you sent. If a message is missing and neither the Trash nor the search has it, ask whoever runs your mail server to restore it from a backup.
+
+If **Not spam** in a shared mailbox seemed to do nothing, use it again. One of your own spam messages may have gone back to your inbox instead.
+
+If you reported a whole conversation as spam in the unified inbox, look into the Junk folders of your other accounts too: a message there may have gone along, and Undo didn't bring it back.
+
+The [notes of 1.26.3](https://github.com/bulwarkmail/webmail/releases/tag/1.26.3) say what else to look for. If you come from 1.25.2 or older, read those of [1.22.9](https://github.com/bulwarkmail/webmail/releases/tag/1.22.9) as well.
+
+### Mail
+
+- Folders can be moved by dragging them in the sidebar, with Undo, or with **Move to…** in their menu (#2480, thanks @Davidvanni)
+- A folder can be deleted together with its subfolders. Filters that deliver into it are switched off, and Undo brings back both (#2478, thanks @Davidvanni)
+- F2 renames the folder that has the focus, in every set of shortcuts (#2482, thanks @Davidvanni)
+- **Settings > Reading** has a choice for what comes after deleting, archiving, moving or marking unread: Automatic, back to the list, or the next message (#2325, thanks @l4kr)
+- Schedule send and Reschedule go as far ahead as the sending account's server allows, also beyond 7 days (#1897, thanks @l4kr and @GoeppertVB)
+- Pictures in an HTML signature go out inside the message, also those linked by web address if you tick **Embed images in sent messages** (#1451, #2060, thanks @remipcomaite, @loxK and @neekonoff)
+- Tags can be renamed and recoloured from their menu, and Mountain View has a gear next to Labels (#2329, thanks @Davidvanni)
+- The advanced search shows the text of the search bar as "Has the words" (#2548, thanks @mmomjian)
+- Sender icons can come from a favicon service of your choice (`FAVICON_UPSTREAM_URL`), for networks where DuckDuckGo can't be reached (#2470, thanks @ibayue)
+
+### Invitations and calendar
+
+- Behind the Legacy Proxy (1.3.1 or later), the message with a guest's answer has **Update event**, which puts the answer and the comment into your event. When the organizer changes a meeting, the message says what is new and updates your event the same way (#2575, #2579). Stalwart does both by itself, as before
+- Administrators can choose who sends invitations for a calendar server behind the Legacy Proxy (1.3.1 or later): the proxy, the calendar server, or automatic. Saving a server in the admin console no longer puts that back to automatic (#2577)
+- An invitation that names your own domain as its sender counts as internal only when a signed-in user of your mail server sent it. Otherwise Bulwark says that the sender isn't certain (#2573)
+- Changes in calendars shared with you show as notifications, like those in your own (#2156, thanks @KhadeerBasha1232 and @chutescarabee7)
+- Attendees without busy times show as available when the server shares free/busy (`STALWART_FREE_BUSY_SHARING`, Stalwart 1.3.2 or later) (#2218, thanks @KhadeerBasha1232 and @RichardHeilmann)
+
+### Themes
+
+- The colours of a theme can be changed one by one in **Settings > Appearance**, for light and dark. A settings backup contains them (#2627)
+- The last card of the theme list leads to the themes in the extension directory, and takes administrators to the marketplace (#2625)
+- For theme authors: filled icons, a composer over the whole area with Send at the bottom left, Settings below the apps, and Select, Quick filter, Options and Refresh with captions above the list. Roundcube Elastic 1.1.0 uses all of it (#2630)
+
+### More that is new
+
+- **Settings**: You can set your own picture under **Settings > Account**. It is stored in your own contact (#1281, thanks @ceeray)
+- **Filters**: **Settings > Filters** has a choice of the account whose rules are shown, and a script can be removed (#2134, thanks @KhadeerBasha1232 and @scraane)
+- **Files**: Office documents can be edited in a new browser tab, from the file's menu (#2311, thanks @RichardHeilmann)
+- **Offline**: Calendar, Contacts and Files open from Mail without a connection, once the offline copy is ready (#2522, thanks @tuandinh0801)
+- **Contacts**: Groups can be exported and come back with their members (#2521, #2610)
+- **Admin**: Tabs can be set as the default layout or locked, like the other layouts (#2619, thanks @rev2ret and @Davidvanni)
+
+### Security
+
+- **Accounts**: Mail and changes that were never sent are only opened, sent or deleted for the account that made them. What an earlier account with the same name left on the device stays closed and encrypted. A notice says so, and **Settings > Offline** can delete it
+- **Accounts**: An account that waits for a new sign-in is only taken over when the server confirms that it is the same one
+- **Drafts**: When a plugin that has to work on a draft can't finish, the draft stays in the composer and a message says so
+- **Sign-in**: Over IPv6, sign-in tries are also counted for the whole network a client comes from, not only for its own part of it
+- **Sign-in**: Several people behind one address can sign in at the same moment. Only wrong passwords count towards the limit (#2518, thanks @rev2ret)
+- **Mail**: On servers that encrypt new mail on upload, the copy in Sent is stored encrypted too (#2061, thanks @betschki)
+- **Encrypted mail**: A decrypted message shows only its own pictures, and its text leaves the screen once the key is locked
+- **Plugins**: A build can pin the public keys that plugins from the server have to be signed with (`NEXT_PUBLIC_PLUGIN_SIGNING_KEYS`) (#2063, thanks @betschki)
+
+### Fixes
+
+- **Accounts**: An open page stops trying the old password after it was changed, and says once that you have to sign in again (#2550)
+- **Accounts**: You can sign in again to an account that was renamed on the mail server, under its new name, once the server confirms that it is the same mailbox (#2568)
+- **Accounts**: After a reload while the mail server or the web server restarts, you no longer have to enter your password again. The sign-in page can still show until the server is back. Then open Bulwark's address again (#2683)
+- **Sign-in**: With the sign-in page open in two tabs, the second one no longer calls the right password wrong after you signed in on the first (#2570)
+- **Sign-in**: When the mail server takes too long to answer, the message says that it can't be reached, not that an unexpected error occurred (#2637)
+- **Sign-in**: With two mail servers on one host, under different ports or paths, every tab stays with the server it signed in at (#2565)
+- **Sign-in**: Cookies are cleared with the options they were set with
+- **Mail**: In the Focused list, Back with a reply open closes the reply. The screen used to freeze until a reload (#2621, thanks @rev2ret and @chutescarabee7)
+- **Mail**: Reply all keeps the address of a group you belong to (#2514, thanks @rev2ret), and a reply goes out from the team mailbox also when you are in To and the team is in Cc (#2574, thanks @GainaOctavian)
+- **Mail**: **Send now** on an opened scheduled message says that the message was sent, and no longer offers Cancel (#2643)
+- **Mail**: A started reply shows under its message on phones, in Bolt and in Mountain View too, and Reply opens it instead of starting a second one (#2538)
+- **Mail**: Eight small faults when writing mail are fixed: templates without a second signature, exact send times under two minutes, names of forwarded photos and more (#2517)
+- **Mail**: Bulwark tries an upload again when the mail server is busy, and says so when it stays busy (#2516)
+- **Mail**: Pictures a mail carries but never shows in its text are listed, and a forward takes them along (#2515)
+- **Mail**: A new message that is still empty follows the account you switch to (#2556, thanks @maicardi)
+- **Mail**: In full screen and with an open form, each press of Back undoes one step, and full screen has a button to leave it (#2539)
+- **Mail**: Conversations and mail in folder tabs fade out when archived, moved or deleted, as other rows do (#2543, thanks @l4kr)
+- **Mail**: Accounts behind the mail proxy show a folder's rows before the draft markers arrive (#2244, thanks @vadss)
+- **Mail**: A ticket mail with two bookings no longer moves the first one when the second is added (#2323, thanks @RubberDuck-OpenSourceTeam)
+- **Mail**: Custom views stay when you switch accounts, and those of signed-out accounts leave the device (#2312, thanks @Balestrino)
+- **Mail**: Renaming a tag that is interrupted leaves no message without its tag, and renaming a personal tag keeps the messages of shared mailboxes in its view (#2609, #2614)
+- **Mail**: Very large mail with a black page of its own stays readable in dark mode (#2607)
+- **Mail**: The unread badge follows folder changes on every page (#2567, thanks @rev2ret)
+- **Mail**: With tabs on, merged shared inboxes go away when Unified Mailbox is switched off (#2616, thanks @Davidvanni)
+- **Mail**: Opening a message right as the composer closes no longer reads its conversation several times (#2656)
+- **Mail**: Text you typed into a quick reply is kept as a draft when you sign out, also when an older draft of the reply turned up meanwhile (#2675)
+- **Mail**: Leaving a message while the picture of your signature loads no longer stops the quick reply (#2675)
+- **Mail**: **Reply all** also reaches a group that shows up in Cc while the checks before sending still run (#2675)
+- **Mail**: When mail comes into a folder just as you delete it for good, nothing of it is deleted, and you are asked again (#2675)
+- **Mail**: Undo after moving a folder no longer puts it into the Trash when its old place was moved there meanwhile (#2675)
+- **Mail**: A quick reply never removes or replaces a draft of another mailbox (#2678)
+- **Mail**: A message that was still loading when you opened another folder no longer opens over that folder's list (#2660)
+- **Mail**: When the folder you have open is deleted, by you or by another program, the inbox takes its place. The folder's messages stayed on screen before (#2684)
+- **Mail**: While a folder is still loading, nothing can be done to the messages of the one before. Ctrl+A and Delete right after opening a folder could take those to the Trash (#2682)
+- **Mail**: A tag opened from the unified inbox shows that tag's messages, and leaving it brings the unified inbox back (#2682)
+- **Mail**: When a folder can't be loaded, the list shows the error with **Retry**, and the folder's messages are back once the server answers again. A folder could stay empty until a reload before (#2686)
+- **Mail**: Delete, Move, Archive, Star, tags, spam and their Undo stay with the message they were started on, also when you open another folder before they are through. A message dragged onto a folder is the one you picked up (#2692)
+- **Mail**: With several accounts, a message dragged onto a folder goes into exactly that folder, also when the folder is listed under another account (#2695)
+- **Mail**: Archiving by year or month works at once when the folder for the year or month has to be made first (#2695)
+- **Mail**: The attachments shown in the message list belong to the message in that row, also after you opened another folder (#2652)
+- **Mail**: A yes to **Delete** or **Archive** covers exactly the messages it was asked about. What you tick while the question is open stays, and the notice and Undo say what happened (#2652)
+- **Mail**: A message opened from a link or a notification comes with its own folder, also from a tag, the unified inbox or a running search. Once you have switched accounts it no longer opens (#2697)
+- **Mail**: On phones, a linked message opens over an open conversation, and Back goes to its list. After deleting it, the list comes back instead of an empty page (#2697)
+- **Mail**: The marked row and the ticks you add from the open message always go by that message (#2697)
+- **Mail**: A message you replied to is marked as answered also after Undo and sending again, and when a quick reply goes on as a draft (#2696)
+- **Mail**: Saving, sending or discarding a draft removes its old version only when it is that draft. When Bulwark can't tell, the old copy stays in **Drafts** (#2698)
+- **Mail**: **Open** on a quick reply that was saved as a draft of a shared mailbox opens it again (#2698)
+- **Mail**: A send that was cancelled while Bulwark was offline leaves the draft on the server (#2698)
+- **Mail**: With two accounts, the question before sending names the account the message came to, also when you opened the other account's inbox meanwhile (#2687)
+- **Mail**: Moving the pointer over the message list no longer downloads the messages it passes, so a message opens faster on slow connections (#2681)
+- **Mail**: **Reschedule** changes nothing when the server doesn't tell the old time or the recipients (#2673)
+- **Mail**: **Cancel** and **Reschedule** on a scheduled message of a shared mailbox act on the message that is open (#2673)
+- **Mail**: Ctrl+Shift+Enter opens Schedule send in the composer, and does nothing in a quick reply (#2673)
+- **Mail**: When an open message covers the list, as on phones, in narrow windows, in the **Focused list** and in full screen, Delete, Archive and the other keys act on that message. The ticks in the list stay (#2673, #2719, #2728)
+- **Mail**: Pinching the list with two fingers zooms it (#2673)
+- **Mail**: The mail list on screen always stays that of its own account (#2729)
+- **Mail**: Before Bulwark deletes messages for good, it asks the server where they are. What was moved stays, and a notice says so. This needs a connection. Shift+Delete still deletes a message wherever it is (#2719, #2729, #2731)
+- **Mail**: Reporting a conversation as spam in the unified inbox covers only its own account, and Undo puts each message back into its folder (#2719)
+- **Mail**: **Mark all folders as read** marks the folders of the account you are looking at (#2719)
+- **Mail**: A link to a folder of another account opens that folder, also when the account's folders are still loading (#2719)
+- **Mail**: A renamed tag shows its new name at once in the list and in the open message (#2724)
+- **Encrypted mail**: Once a plugin has decrypted a message, the files inside it are listed instead of `encrypted.asc` or `smime.p7m`, together with files that were sent next to the encrypted part. Conversations list them too (#2640, #2719)
+- **Filters**: Comments written by hand in a filter script stay where they are on save (#2511, thanks @tuandinh0801)
+- **Filters**: Saving or resetting the raw script asks before an automatic reply is switched off, and every page picks the same filter script (#2512)
+- **Filters**: The editor for the raw script keeps its text when the window gets as narrow as a phone, and its line numbers follow wrapped lines (#2513, thanks @tuandinh0801)
+- **Filters**: A rule whose script was edited by hand opens in the script editor, and saving no longer puts the old condition back (#2677)
+- **Filters**: A script that is switched on runs as it was written, with its rules in their order (#2677)
+- **Filters**: Rules on existing mail leave messages in folders inside the Trash alone (#2675)
+- **Filters**: **Out of office** also stops when the reply comes from the script of an earlier Stalwart version, and Filters opens again when the reply has no subject (#2677)
+- **Calendar**: Changing the colour or time of an invitation no longer makes you its organizer (#1873, thanks @jothoma1)
+- **Calendar**: An event that ends at midnight stays on its own day, and the Persian calendar has its day numbers in the week and day view (#2563, #2562, thanks @alirexha)
+- **Calendar**: A series keeps its length over the clock change, also when you make it from an event on that night, links open the view they name, and a shared calendar is named in the event form (#2520, #2608, #2721)
+- **Calendar**: Find a time names the organizer when it couldn't check their calendar, and a mail with two dates for one booking changes the right event (#2613)
+- **Calendar**: Changing only your own reminder or the colour of one date of a series no longer sends the guests an update (#2668)
+- **Calendar**: When you drag a series and choose "This and following", the guests are kept even if nobody has answered yet (#2671)
+- **Calendar**: In a calendar where you may only answer, you can answer a single date of a series, and a moved date keeps its time and title (#2667, #2721)
+- **Calendar**: An invitation shows the right organizer, on a single date of a series too (#2669)
+- **Calendar**: With several logins open, the answer to an invitation goes out from the login the invitation was sent to (#2674)
+- **Calendar**: **Save without telling** saves only the change. An event deleted offline after it stays in the list until you decide (#2674)
+- **Calendar**: Moving an event to a calendar of another account says that it isn't possible (#2680, #2721)
+- **Calendar**: The answer to an invitation goes to the meeting on screen, also when two accounts have an invitation open one after the other (#2721)
+- **Calendar**: Calendars load on servers that allow only one or two calls per request (#2721)
+- **Contacts**: An import says what it left out, also when it is interrupted (#2566, thanks @rev2ret). Repeating it adds only what is missing, and groups that share a name stay apart (#2576, #2613)
+- **Contacts**: vCard files keep house numbers, PO boxes, own phone types and the user names of online services (#2521)
+- **Contacts**: New contacts have a complete name, a type and a version, so iCloud and other strict servers accept them (#2578, #2484, thanks @pro01-dev, @HIY-BLN, @jay23606 and @Barbers)
+- **Contacts**: **Possible duplicates** no longer lists colleagues who only share a fax or a company number (#2679)
+- **Contacts**: vCard 2.1 files keep umlauts and other letters in names and notes (#2722)
+- **Files**: **Empty trash** works when another program marked the trash folder itself (#2666)
+- **Notifications**: The question about notifications has a place of its own in the page and covers nothing (#2536)
+- **Notifications**: Calendar and sharing notifications that arrive while the bell is loading appear at once (#2613)
+- **Notifications**: **Delete** on a desktop notification moves the message to the Trash, also with **Delete permanently** set (#2719)
+- **Offline**: With offline mode on, a page in Chrome and other Chromium browsers no longer stays on its loading skeleton now and then (#2648)
+- **Offline**: A tab that is still loading keeps the files of its version while another tab brings in a new one, and the Tasks page opens without the network (#2658)
+- **Offline**: When the connection breaks while a scheduled message goes out, it stays in the outbox if it may have been cancelled on another device, and you decide whether to send it
+- **Interface**: Menus and drawers in Calendar, Contacts and Mountain View close when they should, and dates, names and create buttons stay readable in narrow windows (#2535, #2537)
+- **Settings**: The folder picker for the unified lists works after an account switch and ticks what the lists show (#2289, thanks @maxwowpow)
+- **Settings**: Importing a file without settings is refused, a changed folder icon shows in the folder list, and turning on the app lock stays on its page (#2524, thanks @jay23606)
+- **Languages**: Texts that were still in English are translated in every language, and misleading ones are corrected (#2725)
+- **App lock**: The app starts when the lock's code can't be loaded and no lock is set, instead of staying on its loading skeleton (#2659)
+- **Plugins**: A plugin page that loads its content first is no longer blank when you come back to it (#2523)
+- **Plugins**: Plugins and the search get the address of guests from other calendar programs (#2670)
+- **Backup**: When a restore can't be finished, for example because the disk is full, the data from before stays. Until now it could be lost, also when a failed update went back by itself. A restore needs room for the old and the new data at the same time now, and is refused without it (#2736)
+- **Admin**: Importing a policy file keeps unsaved changes, and a plugin that is held back says so (#2527, thanks @jay23606)
+- **Admin**: The admin tab also closes when its account signs out in the moment it opens (#2564)
+- **Admin**: After an update, the admin console says when the old build is still running (#2662)
+- **Lite**: The server field on the sign-in page starts with the configured server (#2526, thanks @jay23606)
+- **Lite**: A sign-in at a mail server that doesn't answer ends after 30 seconds with a message, and you can cancel it before that (#2637, thanks @tuandinh0801)
+- Bulwark is built on Next.js 16.5.3
+
 ## 1.26.3 (2026-12-29)
 
 1.26.3 is a security release, and it makes Bulwark work with Stalwart 1.4.0. The security fix is rated medium: with a shared mailbox, some actions could hit a message in the wrong mailbox. We don't know of anyone who was affected. Please update soon.
