@@ -752,6 +752,21 @@ export function BrandingPage() {
               {isOverriddenInScope('loginLayout') && <RevertButton onClick={() => handleRevert('loginLayout')} />}
             </div>
           </SettingItem>
+          {textRow({ key: 'loginWelcomeTitle', labelKey: 'welcome_title' }, t('enter_value'))}
+          <SettingItem label={t('welcome_text')} description={t('welcome_text_description')}>
+            <div className="flex w-full items-start gap-1.5 sm:w-auto">
+              {overrideBadge('loginWelcomeText')}
+              <textarea
+                rows={5}
+                dir="auto"
+                value={currentValue('loginWelcomeText')}
+                onChange={(e) => handleChange('loginWelcomeText', e.target.value)}
+                aria-label={t('welcome_text')}
+                className={cn(inputClass, 'h-auto w-full min-w-0 py-2 sm:w-72')}
+              />
+              {isOverriddenInScope('loginWelcomeText') && <RevertButton onClick={() => handleRevert('loginWelcomeText')} />}
+            </div>
+          </SettingItem>
           {LOGIN_BACKGROUND_FIELDS.map(imageRow)}
           {LOGIN_BACKGROUND_SLIDERS.map(field => {
             const value = effectiveValue(field.key);

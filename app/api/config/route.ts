@@ -23,6 +23,9 @@ import { envFlag } from '@/lib/env-flag';
 const REFUSES_HIDDEN_FREE_BUSY_SINCE = '1.3.2';
 const STABLE_VERSION = /^v?\d+\.\d+(?:\.\d+)?$/i;
 
+/** The browser refuses the whole config for one value of the wrong type. */
+const stringOrEmpty = (value: unknown): string => (typeof value === 'string' ? value : '');
+
 /**
  * Runtime configuration endpoint
  *
@@ -104,6 +107,8 @@ export async function GET(request: NextRequest) {
       loginWebsiteUrl: branded<string>('loginWebsiteUrl', ''),
       loginUsernamePlaceholder: branded<string>('loginUsernamePlaceholder', ''),
       loginForgotPasswordUrl: httpUrlOrEmpty(branded<string>('loginForgotPasswordUrl', '')),
+      loginWelcomeTitle: stringOrEmpty(branded<unknown>('loginWelcomeTitle', '')),
+      loginWelcomeText: stringOrEmpty(branded<unknown>('loginWelcomeText', '')),
       loginLogoMaxHeight: configManager.get<string>('loginLogoMaxHeight', ''),
       loginLogoMaxWidth: configManager.get<string>('loginLogoMaxWidth', ''),
       loginShowHeading: configManager.get<boolean>('loginShowHeading', true),
