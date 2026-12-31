@@ -1,5 +1,6 @@
-import { addDays, differenceInCalendarDays, format, parseISO, startOfDay, endOfDay } from "date-fns";
+import { addDays, differenceInCalendarDays, format, isBefore, isSameDay, parseISO, startOfDay, endOfDay } from "date-fns";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
+import type { TaskViewFilter } from "@/stores/task-store";
 import { dateForWall, parseWall, wallClockFieldsAsUtc, wallString } from "@/lib/calendar-zoned-time";
 import { EVENT_STEPS, generateDates } from "@/lib/recurrence-dates";
 import {
@@ -398,4 +399,76 @@ export function groupTasksByDueDay(
   }
 
   return map;
+}
+
+/** Done and cancelled tasks are never overdue (pim-p2-12); a task due today isn't yet. */
+export function isTaskOverdue(
+  task: Pick<CalendarTask, "due" | "progress" | "timeZone" | "showWithoutTime">,
+  displayZone = getEffectiveTimeZone(),
+): boolean {
+  if (!task.due || task.progress === "completed" || task.progress === "cancelled") return false;
+  const zone = resolveTimeZone(displayZone);
+  const dueDate = taskDueDisplayDate(task, zone);
+  const now = toDisplayDate(new Date(), zone);
+  return dueDate !== null && isBefore(dueDate, now) && !isSameDay(dueDate, now);
+}
+
+/**
+ * The tasks the list shows, in its order: filtered by task list and status.
+ * "All" is all of them. The lists are the tasks view's own (pim-1), not the
+ * grid's calendar selection, which never holds a task-only list: a task
+ * leaves the list only when the user unticks its list.
+ */
+export function filterTasksForList(
+  tasks: CalendarTask[],
+  hiddenTaskListIds: string[],
+  filter: TaskViewFilter,
+  displayZone = getEffectiveTimeZone(),
+): CalendarTask[] {
+  const hidden = new Set(hiddenTaskListIds);
+  // A series is listed as its first open occurrence.
+  let result = tasks.map(asListedTask).filter(task => {
+    const calIds = Object.keys(task.calendarIds ?? {});
+    return calIds.length === 0 || calIds.some(id => !hidden.has(id));
+  });
+
+  switch (filter) {
+    case "pending":
+      result = result.filter(task => {
+        // A personal task without an explicit progress value still needs action.
+        const progress = task.progress ?? "needs-action";
+        return progress === "needs-action" || progress === "in-process";
+      });
+      break;
+    case "completed":
+      result = result.filter(task => task.progress === "completed");
+      break;
+    case "overdue":
+      result = result.filter(task => isTaskOverdue(task, displayZone));
+      break;
+  }
+
+  // Sort: overdue first, then by due date (no due date last), then by priority
+  result.sort((a, b) => {
+    // Completed tasks at the bottom
+    if (a.progress === "completed" && b.progress !== "completed") return 1;
+    if (a.progress !== "completed" && b.progress === "completed") return -1;
+
+    // Tasks with due dates before those without
+    if (a.due && !b.due) return -1;
+    if (!a.due && b.due) return 1;
+    if (a.due && b.due) {
+      const dateCompare =
+        (taskDueDisplayDate(a, displayZone)?.getTime() ?? Infinity) -
+        (taskDueDisplayDate(b, displayZone)?.getTime() ?? Infinity);
+      if (!Number.isNaN(dateCompare) && dateCompare !== 0) return dateCompare;
+    }
+
+    // Higher priority first (lower number = higher priority, but 0 = no priority goes last)
+    const aPri = a.priority || 10;
+    const bPri = b.priority || 10;
+    return aPri - bPri;
+  });
+
+  return result;
 }

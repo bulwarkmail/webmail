@@ -19,7 +19,7 @@ import { getEventColor } from "@/lib/calendar-event-color";
 import { buildRecurrenceSummary } from "./recurrence-editor";
 import { formatEventAlertsLabel } from "./alert-list-editor";
 import { STATUS_LABEL } from "./rsvp-buttons";
-import { filterTasksForList } from "./task-list-view";
+import { filterTasksForList } from "@/lib/calendar-tasks";
 import {
   buildWeekSegments,
   getEventDisplayEndDate,

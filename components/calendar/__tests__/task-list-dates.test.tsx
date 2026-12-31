@@ -13,7 +13,8 @@ vi.mock('next-intl', () => ({
   }),
 }));
 
-import { TaskListView, filterTasksForList } from '../task-list-view';
+import { TaskListView } from '../task-list-view';
+import { filterTasksForList } from '@/lib/calendar-tasks';
 
 const calendars = [{ id: 'cal', name: 'Privat', color: '#123456' }] as unknown as Calendar[];
 

@@ -2,7 +2,7 @@ import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-libra
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { TaskModal } from '../task-modal';
 import { TaskToolbar } from '../task-toolbar';
-import { filterTasksForList } from '../task-list-view';
+import { filterTasksForList } from '@/lib/calendar-tasks';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 import { clearOffers, offerSlots, slotProps } from '@/components/plugins/__tests__/fake-plugin-offer';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';

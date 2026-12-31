@@ -16,7 +16,8 @@ vi.mock('next-intl', () => ({
   }),
 }));
 
-import { TaskListView, isTaskOverdue } from '../task-list-view';
+import { TaskListView } from '../task-list-view';
+import { isTaskOverdue } from '@/lib/calendar-tasks';
 import { CalendarSidebarPanel } from '../calendar-sidebar-panel';
 
 const calendars = [{ id: 'cal', name: 'To-do', color: '#123456', isTasksOnly: true }] as unknown as Calendar[];

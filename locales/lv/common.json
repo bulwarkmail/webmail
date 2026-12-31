@@ -7820,6 +7820,7 @@
     "message_list": "Ziņojumu saraksts",
     "reading_pane": "Lasīšanas rūts",
     "name_unread": "{name}, Nelasīti: {count}",
+    "name_overdue": "{name}, Kavētie: {count}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Izrakstījies no {name}",
     "app_offline": "Nav savienojuma ar {name}",

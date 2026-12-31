@@ -7818,6 +7818,7 @@
     "message_list": "Kirjade loend",
     "reading_pane": "Lugemispaan",
     "name_unread": "{name}, Lugemata: {count}",
+    "name_overdue": "{name}, Tähtaeg möödas: {count}",
     "name_count": "{name}, {count}",
     "app_signed_out": "{name}: välja logitud",
     "app_offline": "Ühendus puudub: {name}",

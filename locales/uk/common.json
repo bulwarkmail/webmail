@@ -7823,6 +7823,7 @@
     "message_list": "Список листів",
     "reading_pane": "Область читання",
     "name_unread": "{name}, Непрочитаних: {count}",
+    "name_overdue": "{name}, Прострочених: {count}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Виконано вихід із {name}",
     "app_offline": "Немає з’єднання з {name}",

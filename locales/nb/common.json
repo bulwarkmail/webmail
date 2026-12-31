@@ -7818,6 +7818,7 @@
     "message_list": "Meldingsliste",
     "reading_pane": "Leserute",
     "name_unread": "{name}, {count} uleste",
+    "name_overdue": "{name}, {count, plural, one {# forfalt} other {# forfalte}}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Logget ut av {name}",
     "app_offline": "Ingen forbindelse til {name}",
