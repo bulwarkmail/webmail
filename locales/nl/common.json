@@ -1602,7 +1602,8 @@
   "confirm_dialog": {
     "confirm": "Bevestigen",
     "cancel": "Annuleren",
-    "cannot_undo": "Dit kan niet ongedaan worden gemaakt."
+    "cannot_undo": "Dit kan niet ongedaan worden gemaakt.",
+    "not_loaded": "Dit kon niet worden geladen. Controleer je verbinding of laad de pagina opnieuw."
   },
   "common": {
     "print": "Afdrukken",

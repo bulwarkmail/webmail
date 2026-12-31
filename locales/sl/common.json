@@ -1606,7 +1606,8 @@
   "confirm_dialog": {
     "confirm": "Potrdi",
     "cancel": "Prekliči",
-    "cannot_undo": "Tega ni mogoče razveljaviti."
+    "cannot_undo": "Tega ni mogoče razveljaviti.",
+    "not_loaded": "Tega ni bilo mogoče naložiti. Preverite povezavo ali znova naložite stran."
   },
   "common": {
     "print": "Natisni",

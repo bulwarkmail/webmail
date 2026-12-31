@@ -1599,7 +1599,8 @@
   "confirm_dialog": {
     "confirm": "Kinnita",
     "cancel": "Tühista",
-    "cannot_undo": "Seda ei saa tagasi võtta."
+    "cannot_undo": "Seda ei saa tagasi võtta.",
+    "not_loaded": "Seda ei saanud laadida. Kontrollige ühendust või laadige leht uuesti."
   },
   "common": {
     "print": "Prindi",

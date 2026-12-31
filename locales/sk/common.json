@@ -1601,7 +1601,8 @@
   "confirm_dialog": {
     "confirm": "Potvrdiť",
     "cancel": "Zrušiť",
-    "cannot_undo": "Túto akciu nie je možné vrátiť."
+    "cannot_undo": "Túto akciu nie je možné vrátiť.",
+    "not_loaded": "Toto sa nepodarilo načítať. Skontrolujte pripojenie alebo načítajte stránku znova."
   },
   "common": {
     "print": "Tlačiť",

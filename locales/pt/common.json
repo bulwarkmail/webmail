@@ -1605,7 +1605,8 @@
   "confirm_dialog": {
     "confirm": "Confirmar",
     "cancel": "Cancelar",
-    "cannot_undo": "Esta ação não pode ser desfeita."
+    "cannot_undo": "Esta ação não pode ser desfeita.",
+    "not_loaded": "Não foi possível carregar. Verifique sua conexão ou recarregue a página."
   },
   "common": {
     "print": "Imprimir",

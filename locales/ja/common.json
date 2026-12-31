@@ -1602,7 +1602,8 @@
   "confirm_dialog": {
     "confirm": "確認",
     "cancel": "キャンセル",
-    "cannot_undo": "この操作は元に戻せません。"
+    "cannot_undo": "この操作は元に戻せません。",
+    "not_loaded": "読み込めませんでした。接続を確認するか、ページを再読み込みしてください。"
   },
   "common": {
     "print": "印刷",

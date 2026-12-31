@@ -1608,7 +1608,8 @@
   "confirm_dialog": {
     "confirm": "Confirmar",
     "cancel": "Cancelar",
-    "cannot_undo": "Esta acción no se puede deshacer."
+    "cannot_undo": "Esta acción no se puede deshacer.",
+    "not_loaded": "No se pudo cargar. Compruebe su conexión o vuelva a cargar la página."
   },
   "common": {
     "print": "Imprimir",

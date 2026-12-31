@@ -1606,7 +1606,8 @@
   "confirm_dialog": {
     "confirm": "Confirmer",
     "cancel": "Annuler",
-    "cannot_undo": "Cette action est irréversible."
+    "cannot_undo": "Cette action est irréversible.",
+    "not_loaded": "Le chargement a échoué. Vérifiez votre connexion ou rechargez la page."
   },
   "common": {
     "print": "Imprimer",

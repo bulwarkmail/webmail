@@ -1604,7 +1604,8 @@
   "confirm_dialog": {
     "confirm": "Conferma",
     "cancel": "Annulla",
-    "cannot_undo": "Questa azione non può essere annullata."
+    "cannot_undo": "Questa azione non può essere annullata.",
+    "not_loaded": "Impossibile caricare. Controlla la connessione o ricarica la pagina."
   },
   "common": {
     "print": "Stampa",

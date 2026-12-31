@@ -1603,7 +1603,8 @@
   "confirm_dialog": {
     "confirm": "Bestätigen",
     "cancel": "Abbrechen",
-    "cannot_undo": "Dies kann nicht rückgängig gemacht werden."
+    "cannot_undo": "Dies kann nicht rückgängig gemacht werden.",
+    "not_loaded": "Das konnte nicht geladen werden. Prüfen Sie die Verbindung oder laden Sie die Seite neu."
   },
   "common": {
     "print": "Drucken",
