@@ -27,6 +27,7 @@ function setup() {
   server.addEmail({ id: 'b', threadId: 't1', subject: 'Bee', keywords: { $seen: true }, mailboxIds: { inbox: true } });
   server.addEmail({ id: 'c', threadId: 't2', subject: 'Sea', keywords: { $seen: true }, mailboxIds: { trash: true } });
   const db = openMemoryStore();
+  const events: string[] = [];
   const engine = new AccountEngine({
     account: 'a@fake.test',
     db,
@@ -36,8 +37,9 @@ function setup() {
     scope: { ...DEFAULT_SCOPE, days: null },
     now: () => clock,
     sleep: async () => {},
+    emit: (event) => { events.push(event.type); },
   });
-  return { server, db, engine };
+  return { server, db, engine, events };
 }
 
 let t: ReturnType<typeof setup>;
@@ -277,8 +279,12 @@ describe('conflicts', () => {
     const { conflicts } = await read();
     expect(conflicts[0].summary).toEqual({ subject: 'Aye', op: 'update', reason: 'refused', detail: 'Read only' });
     expect((await local('a')).keywords).toEqual({});
+    t.events.length = 0;
     await t.engine.areaCall('outbox.dismissConflict', { id: conflicts[0].id });
     expect((await read()).conflicts).toEqual([]);
+    // The other tabs hear of it once.
+    await t.engine.areaCall('outbox.dismissConflict', { id: conflicts[0].id });
+    expect(t.events).toEqual(['changed']);
   });
 
   it('shows a change to a message gone from the server, and removes the local copy', async () => {

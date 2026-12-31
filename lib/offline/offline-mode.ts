@@ -682,13 +682,27 @@ function refreshQueueAfterEvent(): void {
   });
 }
 
-/** Reads the queue into the store, for the outbox view and the banner. */
-export async function refreshQueueState(): Promise<void> {
+let queueReads = 0;
+let latestQueueRead: Promise<void> = Promise.resolve();
+
+/**
+ * Reads the queue into the store, for the outbox view and the banner. Of two
+ * at once only the one that began later writes, or a message that is gone
+ * would come back. Both end when it has.
+ */
+export function refreshQueueState(): Promise<void> {
+  const turn = ++queueReads;
+  latestQueueRead = readQueueState(() => turn === queueReads);
+  return latestQueueRead;
+}
+
+async function readQueueState(isLatest: () => boolean): Promise<void> {
   if (!offlineSupported()) return;
   // Nothing is kept for an account that hasn't it on; and opening the
   // store would create it (on the sign-in page, after a sign-out).
   if (visibleAccounts().length === 0) {
     useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [] });
+    stopStaleCheck();
     return;
   }
   try {
@@ -705,12 +719,13 @@ export async function refreshQueueState(): Promise<void> {
       status: entry.status,
       error: entry.error,
     }));
+    const accounts = visibleAccounts();
+    const areas = await Promise.all(accounts.map(readAreaState));
+    if (!isLatest()) return await latestQueueRead;
     // What an account's store can't tell right now is still there.
     const shown = useOfflineStore.getState();
     const unread = shown.outbox.filter((row) => failed.includes(row.account));
     const unreadDrafts = shown.localDrafts.filter((row) => failed.includes(row.account));
-    const accounts = visibleAccounts();
-    const areas = await Promise.all(accounts.map(readAreaState));
     const changesBy = Object.fromEntries(accounts.map((account, index) => [account, (patchesBy[account] ?? 0) + areas[index].pending]));
     useOfflineStore.setState((s) => ({
       outbox: [...unread, ...rows],
@@ -723,7 +738,8 @@ export async function refreshQueueState(): Promise<void> {
       // An account that couldn't answer counts with what it last said.
       changesBy: { ...changesBy, ...Object.fromEntries(failed.map((account) => [account, s.changesBy[account] ?? 0])) },
     }));
-    if (rows.some((row) => row.status === 'sending')) checkStaleSendsLater();
+    if ([...unread, ...rows].some((row) => row.status === 'sending')) checkStaleSendsLater();
+    else stopStaleCheck();
     // What a browser clearing the store would lose. Counted here, and the
     // count is all that's kept outside the store. A store that couldn't be
     // read keeps its last count.
@@ -2035,8 +2051,7 @@ function startTimers(): void {
   cleanups.push(() => {
     clearInterval(interval);
     clearInterval(reconnect);
-    if (staleCheck) clearTimeout(staleCheck);
-    staleCheck = null;
+    stopStaleCheck();
   });
 }
 
@@ -2113,6 +2128,11 @@ function checkStaleSendsLater(): void {
     staleCheck = null;
     void refreshQueueState().then(() => scheduleFlushAll(0));
   }, SENDING_STALE_MS + 1_000);
+}
+
+function stopStaleCheck(): void {
+  if (staleCheck) clearTimeout(staleCheck);
+  staleCheck = null;
 }
 
 /** Firefox's private windows refuse this at once, where the worker would try for half a minute. */

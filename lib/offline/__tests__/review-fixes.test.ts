@@ -40,6 +40,7 @@ import { LOCAL_BLOB_PREFIX } from '@/lib/store/outbox/items';
 import { forgetLegacyMove, strandedLegacyMessages } from '../migrate-legacy';
 import { consumeLost } from '../lost';
 import { getOutboxHooks } from '../outbox-hooks';
+import { installFakeLocks } from '@/lib/app-lock/__tests__/fake-locks';
 import { shellFiles } from '../shell';
 import { isOfflineNow, OFFLINE_ACCOUNTS_KEY, OFFLINE_EVICTED_KEY, setServerDown, useOfflineStore, writeEnabled } from '../state';
 
@@ -262,6 +263,27 @@ describe('a message another tab put in the outbox', () => {
     answer();
     await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toHaveLength(3));
     expect(reads).toBe(2);
+  });
+
+  it('doesn’t bring back a deleted one with a read that began before', async () => {
+    writeEnabled(['acc']);
+    const id = await queueSend('acc', { subject: 'Deleted', to: [] }, { kind: 'email', args: [] });
+    const area = store.area.bind(store);
+    let answer = () => {};
+    const answered = new Promise<void>((done) => { answer = done; });
+    let reads = 0;
+    vi.spyOn(store, 'area').mockImplementation(async (account, call, params) => {
+      const result = await area(account, call, params);
+      if (call === 'outbox.read' && (reads += 1) === 1) await answered;
+      return result as never;
+    });
+    const before = refreshQueueState();
+    await vi.waitFor(() => expect(reads).toBe(1));
+    await store.area('acc', 'outbox.remove', { id });
+    await refreshQueueState();
+    answer();
+    await before;
+    expect(useOfflineStore.getState().outbox).toEqual([]);
   });
 });
 
@@ -561,6 +583,39 @@ describe('waiting mail after a normal start', () => {
     expect((await readQueue('acc')).outbox[0].status).toBe('sending');
     await vi.advanceTimersByTimeAsync(SENDING_STALE_MS);
     expect((await readQueue('acc')).outbox[0].status).toBe('uncertain');
+  });
+
+  it('leaves a long upload alone while a tab is at it', async () => {
+    const locks = installFakeLocks();
+    try {
+      const id = await queueSend('acc', { subject: 'Hello', to: [] }, { kind: 'email', args: [] });
+      await claimForSending('acc', id);
+      let sent = () => {};
+      void navigator.locks.request('bulwark-offline-flush:acc', () => new Promise<void>((done) => { sent = done; }));
+      stop = startOfflineMode();
+      await vi.advanceTimersByTimeAsync(3 * SENDING_STALE_MS);
+      expect((await readQueue('acc')).outbox[0].status).toBe('sending');
+      sent();
+      await vi.advanceTimersByTimeAsync(SENDING_STALE_MS + 1_000);
+      expect((await readQueue('acc')).outbox[0].status).toBe('uncertain');
+    } finally {
+      locks.uninstall();
+    }
+  });
+
+  it('asks nothing more once a send another tab took is through', async () => {
+    stop = startOfflineMode();
+    store.onEvent = onStoreEvent;
+    await vi.advanceTimersByTimeAsync(10_000);
+    const id = await queueSend('acc', { subject: 'Hello', to: [] }, { kind: 'email', args: [] });
+    await claimForSending('acc', id);
+    await vi.advanceTimersByTimeAsync(300);
+    await store.area('acc', 'outbox.remove', { id });
+    await vi.advanceTimersByTimeAsync(300);
+    const { fetchPolicy } = usePolicyStore.getState();
+    vi.mocked(fetchPolicy).mockClear();
+    await vi.advanceTimersByTimeAsync(SENDING_STALE_MS + 2_000);
+    expect(fetchPolicy).not.toHaveBeenCalled();
   });
 
   it('asks a server that was down, on an interval, and flushes when it answers', async () => {
