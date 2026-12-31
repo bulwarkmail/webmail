@@ -46,6 +46,9 @@ async function save(onSave: ReturnType<typeof vi.fn>): Promise<{ data: Partial<C
   return { data: onSave.mock.calls[0][0], state: onSave.mock.calls[0][2] };
 }
 
+/** The end zone is offered beside the start zone's picker. */
+const offerEndZone = () => fireEvent.click(screen.getByTestId('event-time-zone'));
+
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
 async function pickZone(city: string) {
@@ -59,12 +62,25 @@ beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => useSettingsStore.setState({ timeZone: AUTO_TIME_ZONE }));
 
 describe('an event without an end zone', () => {
-  it('offers a different end zone and otherwise looks as before', () => {
+  it('looks as before, and offers a different end zone once the start zone was clicked', () => {
     editor(newYork);
-    expect(screen.getByTestId('event-end-time-zone-add').textContent).toBe('different_end_time_zone');
+    expect(screen.queryByTestId('event-end-time-zone-add')).toBeNull();
     expect(screen.queryByTestId('event-end-time-zone')).toBeNull();
     expect(screen.queryByTestId('event-end-time-zone-clear')).toBeNull();
     expect(field('form.end_time').value).toBe('11:00');
+    offerEndZone();
+    expect(screen.getByTestId('event-end-time-zone-add').textContent).toBe('different_end_time_zone');
+  });
+
+  it('opens one zone picker at a time', () => {
+    editor(newYork);
+    offerEndZone();
+    fireEvent.click(screen.getByTestId('event-end-time-zone-add'));
+    expect(screen.getAllByRole('combobox', { name: 'time_zone_search' })).toHaveLength(1);
+    expect(document.querySelector('[aria-label="end_time_zone: New York"]')).toBeTruthy();
+    offerEndZone();
+    expect(document.querySelector('[aria-label="end_time_zone: New York"]')).toBeNull();
+    expect(document.querySelector('[aria-label="time_zone: New York"]')).toBeTruthy();
   });
 
   it('sends no end zone when the link was not touched', async () => {
@@ -99,8 +115,11 @@ describe('an event without an end zone', () => {
 
   it('picking the start zone as the end zone is no end zone', async () => {
     const { onSave } = editor(newYork);
+    offerEndZone();
     fireEvent.click(screen.getByTestId('event-end-time-zone-add'));
     await pickZone('New York');
+    // The picker is gone: the focus stays in the form, on the start's zone.
+    expect(document.activeElement).toBe(screen.getByTestId('event-time-zone'));
     expect(screen.queryByTestId('event-end-time-zone')).toBeNull();
     fireEvent.change(field('form.title'), { target: { value: 'Call, room 2' } });
     const { data } = await save(onSave);
@@ -162,7 +181,7 @@ describe('an event with an end zone', () => {
     const { onSave } = editor(flight);
     fireEvent.click(screen.getByTestId('event-end-time-zone-clear'));
     expect(screen.queryByTestId('event-end-time-zone')).toBeNull();
-    expect(screen.getByTestId('event-end-time-zone-add')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByTestId('event-time-zone'));
     // 22:00 in London is 17:00 in New York.
     expect(field('form.end_time').value).toBe('17:00');
     const { data, state } = await save(onSave);
@@ -224,6 +243,7 @@ describe('changes to the end zone', () => {
 
   it('Undo of a picked end zone brings it back', () => {
     const { onDraftChange, view } = editor(newYork);
+    offerEndZone();
     fireEvent.click(screen.getByTestId('event-end-time-zone-add'));
     return pickZone('London').then(() => {
       const draft = onDraftChange.mock.calls.map(([d]) => d).filter(Boolean).pop();
@@ -261,6 +281,8 @@ describe('all-day and floating events', () => {
     editor(flight);
     fireEvent.click(screen.getByLabelText('events.all_day'));
     fireEvent.click(screen.getByLabelText('events.all_day'));
+    expect(screen.queryByTestId('event-end-time-zone')).toBeNull();
+    offerEndZone();
     expect(screen.getByTestId('event-end-time-zone-add')).toBeTruthy();
   });
 });
