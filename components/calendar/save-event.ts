@@ -2,6 +2,7 @@
 
 import { toast } from "@/stores/toast-store";
 import { isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-description";
+import { descriptionWithJoinLine } from "@/lib/calendar-join-line";
 import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
@@ -170,6 +171,18 @@ function eventDetails(form: EventDraft, { startStr, duration, endTimeZoneChanged
   return data;
 }
 
+/**
+ * Guests on Google Calendar and Outlook never see `virtualLocations` (it leaves
+ * as the iCalendar CONFERENCE property, which they ignore), so the meeting link
+ * also goes into the plain-text description. The virtual location stays, for
+ * the clients that do show it. Only an event that has guests gets the line.
+ */
+function addJoinLine(form: EventDraft, data: Partial<CalendarEvent>, link: string, hasGuests: boolean) {
+  if (!hasGuests) return;
+  const fields = descriptionWithJoinLine(form.props.event, form.when.description, link);
+  if (fields) Object.assign(data, fields);
+}
+
 function applyRecurrenceAndAlerts(form: EventDraft, data: Partial<CalendarEvent>) {
   const { event, calendars } = form.props;
   const { calendarId } = form.calendar;
@@ -296,6 +309,7 @@ export async function saveEvent(form: EventDraft) {
   const timing = eventTiming(form);
   const { startStr, when, timeZoneChanged, endTimeZoneChanged } = timing;
   const data = eventDetails(form, timing);
+  const hasGuests = effectiveAttendees.length > 0;
   const ruleChanged = applyRecurrenceAndAlerts(form, data);
 
   // An invitation can arrive without an organizer. Saving its existing
@@ -324,6 +338,7 @@ export async function saveEvent(form: EventDraft) {
   setIsSaving(true);
   try {
     const pluginLink = await applyFormPlugins(form, data, startStr, effectiveAttendees);
+    addJoinLine(form, data, (pluginLink ?? virtualLocation).trim(), hasGuests);
     if (series.repeats && !series.scoped) {
       // A link a plugin puts in as it saves is a change like a typed one: the form
       // takes it, and asks which occurrences get it.
