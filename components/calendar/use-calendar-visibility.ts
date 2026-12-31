@@ -3,7 +3,7 @@
 import { useEffect, useCallback, useMemo } from "react";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { filterTasksForList } from "@/components/calendar/task-list-view";
+import { filterTasksForList } from "@/lib/calendar-tasks";
 import { usePluginTaskView } from "@/components/plugins/plugin-task-view";
 import { filterTasksByCalendars } from "@/lib/calendar-tasks";
 import { distinctAccountDefaultColors } from "@/lib/calendar-targets";

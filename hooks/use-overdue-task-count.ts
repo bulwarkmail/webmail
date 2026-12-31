@@ -1,42 +1,84 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { isTaskOverdue } from "@/components/calendar/task-list-view";
-import { asListedTask } from "@/lib/calendar-tasks";
+import { useEffect, useMemo, useState } from "react";
+import { useCalendarAccounts } from "@/hooks/use-pro-multi-account-calendars";
+import { filterTasksForList } from "@/lib/calendar-tasks";
+import { changesAnyType, subscribePushStateChanges } from "@/lib/push-events";
+import { displayNow, resolveTimeZone } from "@/lib/timezone";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
 
+/** The tasks are read this long after the bar appears: the page comes first. */
+const FIRST_READ_AFTER_MS = 2000;
+/** How long a page that shows tasks has to ask for them again after a push. */
+const FOLLOW_AFTER_MS = 2000;
+
 /**
- * Incomplete tasks past their due date, in the calendars the Tasks view shows:
- * every calendar except the task lists the user unticked. A series counts as
- * its first open occurrence, the way the task list counts it. Zero when none
- * are overdue, so the rail draws no badge.
+ * The number on the Tasks entry of the navigation bar: what the Tasks app
+ * lists under Overdue, or 0 while the entry is not `shown`.
  *
- * Fetches tasks when `enabled` and a client is present so the count is
- * populated right after sign-in without waiting for the Tasks view to open.
+ * Counted from the task list itself, which is read once for it. Stalwart
+ * can't be asked for the open tasks that are due: CalendarEvent/query filters
+ * neither on the type nor on the progress.
  */
-export function useOverdueTaskCount(enabled = true): number {
+export function useOverdueTaskCount(shown: boolean): number {
   const client = useAuthStore((s) => s.client);
-  const fetchTasks = useTaskStore((s) => s.fetchTasks);
   const tasks = useTaskStore((s) => s.tasks);
-  const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
+  const read = useTaskStore((s) => s.loads > 0);
+  const hidden = useCalendarStore((s) => s.hiddenTaskListIds);
   const timeZone = useSettingsStore((s) => s.timeZone);
+  const { accountClients } = useCalendarAccounts();
 
   useEffect(() => {
-    if (enabled && client) void fetchTasks(client);
-  }, [enabled, client, fetchTasks]);
+    if (!shown || !client) return;
+    const timer = setTimeout(() => {
+      // The logins the Tasks view would show: it reads them again if they
+      // changed, and their ids are what the unticked lists are stored under.
+      useTaskStore.getState().setAccountClients(accountClients.length > 0 ? accountClients : null, client);
+      const { loads, fetchTasks } = useTaskStore.getState();
+      if (!loads) void fetchTasks(client);
+    }, FIRST_READ_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [shown, client, read, accountClients]);
 
-  return useMemo(() => {
-    const hidden = new Set(hiddenTaskListIds);
-    return tasks
-      .map(asListedTask)
-      .filter((task) => {
-        const calendars = Object.keys(task.calendarIds ?? {});
-        return calendars.length === 0 || calendars.some((id) => !hidden.has(id));
-      })
-      .filter((task) => isTaskOverdue(task, timeZone))
-      .length;
-  }, [tasks, hiddenTaskListIds, timeZone]);
+  // A task turns overdue when its due day ends: count again on a new day.
+  const [today, setToday] = useState(() => displayNow().toDateString());
+  const counting = shown && tasks.length > 0;
+  useEffect(() => {
+    if (!counting) return;
+    const look = () => setToday(displayNow().toDateString());
+    look();
+    const timer = setInterval(look, 60_000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [counting]);
+
+  // The mail page and the calendar read the tasks again on a push; the other
+  // pages do not, and the number would stay as it was there.
+  useEffect(() => {
+    if (!shown) return;
+    return subscribePushStateChanges((change, _client, role) => {
+      const { loads, accountClients: merged } = useTaskStore.getState();
+      if (!loads || (role !== "active" && !merged)) return;
+      if (!changesAnyType(change, ["Calendar", "CalendarEvent"])) return;
+      // Left running when the bar goes, so that a page change loses nothing.
+      setTimeout(() => {
+        const state = useTaskStore.getState();
+        const active = useAuthStore.getState().client;
+        // A read that began since the push has the change.
+        if (active && state.loads === loads) void state.fetchTasks(active);
+      }, FOLLOW_AFTER_MS);
+    });
+  }, [shown]);
+
+  return useMemo(
+    () => (counting ? filterTasksForList(tasks, hidden, "overdue", resolveTimeZone(timeZone)).length : 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `today` says when to count again
+    [counting, tasks, hidden, timeZone, today],
+  );
 }

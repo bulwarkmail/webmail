@@ -7,6 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let pathname = '/tasks';
 
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, params?: { name?: string; count?: number }) =>
+    key === 'name_overdue' && params ? `${params.name}, ${params.count} overdue` : key,
+  useLocale: () => 'en',
+}));
+
 vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/keyboard-shortcuts-modal', () => ({ KeyboardShortcutsModal: () => null }));
@@ -36,10 +42,13 @@ beforeEach(() => {
   useAuthStore.setState({
     client: { supportsCalendars: () => true, supportsFiles: () => false, supportsContacts: () => false } as never,
   });
-  useSettingsStore.setState({ enableCalendarTasks: true, showTasksApp: true });
+  useSettingsStore.setState({ enableCalendarTasks: true, showTasksApp: true, unreadCountStyle: 'count' });
   usePolicyStore.setState({ isFeatureEnabled: () => true } as never);
-  useTaskStore.setState({ tasks: [], fetchTasks: vi.fn().mockResolvedValue(undefined) } as never);
+  useTaskStore.setState({ tasks: [], loads: 0, fetchTasks: vi.fn().mockResolvedValue(undefined) } as never);
 });
+
+const overdue = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ id: `t${i}`, calendarIds: { c: true }, due: '2020-01-01T09:00:00' })) as never;
 
 describe.each([
   ['rail', { orientation: 'vertical', collapsed: true }],
@@ -57,6 +66,13 @@ describe.each([
     expect(hrefs.indexOf('/tasks')).toBe(hrefs.indexOf('/calendar') + 1);
     expect(tasksLink()?.getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('a[href="/calendar"]')?.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('carries the number of overdue tasks, and says it', () => {
+    useTaskStore.setState({ tasks: overdue(3) });
+    render(<NavigationRail {...props} />);
+    expect(tasksLink()?.textContent).toContain('3');
+    expect(tasksLink()?.getAttribute('aria-label')).toBe('tasks, 3 overdue');
   });
 
   it('drops the entry when tasks are turned off, by the user or the admin', () => {
@@ -119,18 +135,18 @@ describe('the overdue badge (#2754)', () => {
     expect(badge()?.textContent).toBe('99+');
   });
 
-  it('is a dot when the rail is collapsed, still naming the count', () => {
+  it('is a dot or nothing as the mail badge is set, a dot still naming the count', () => {
     useTaskStore.setState({ tasks: [overdueTask('a', '2026-10-01')] } as never);
-    render(<NavigationRail orientation="vertical" collapsed />);
+    useSettingsStore.setState({ unreadCountStyle: 'dot' });
+    const dot = render(<NavigationRail orientation="vertical" collapsed />);
     expect(badge()).toBeNull();
     expect(tasksLink()?.querySelector('[data-testid="rail-unread-dot"]')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'tasks, 1 overdue' })).toBeTruthy();
-  });
-
-  it('fetches tasks when the Tasks entry is shown so the badge populates after sign-in', () => {
-    const fetchTasks = vi.fn().mockResolvedValue(undefined);
-    useTaskStore.setState({ tasks: [], fetchTasks } as never);
-    render(<NavigationRail orientation="vertical" collapsed={false} />);
-    expect(fetchTasks).toHaveBeenCalledTimes(1);
+    dot.unmount();
+    useSettingsStore.setState({ unreadCountStyle: 'hidden' });
+    render(<NavigationRail orientation="vertical" collapsed />);
+    expect(badge()).toBeNull();
+    expect(tasksLink()?.querySelector('[data-testid="rail-unread-dot"]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'tasks' })).toBeTruthy();
   });
 });

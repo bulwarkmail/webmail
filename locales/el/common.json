@@ -7815,6 +7815,7 @@
     "message_list": "Λίστα μηνυμάτων",
     "reading_pane": "Παράθυρο ανάγνωσης",
     "name_unread": "{name}, {count} μη αναγνωσμένο",
+    "name_overdue": "{name}, {count, plural, one {# εκπρόθεσμη} other {# εκπρόθεσμες}}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Αποσυνδεδεμένοι από το {name}",
     "app_offline": "Χωρίς σύνδεση με το {name}",

@@ -7818,6 +7818,7 @@
     "message_list": "Meddelandelista",
     "reading_pane": "Läsfönster",
     "name_unread": "{name}, {count} olästa",
+    "name_overdue": "{name}, {count, plural, one {# förfallen} other {# förfallna}}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Utloggad från {name}",
     "app_offline": "Ingen anslutning till {name}",

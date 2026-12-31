@@ -27,7 +27,8 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu 
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { InlineNameField } from "@/components/ui/inline-name-field";
-import { isTaskOverdue, taskListsOf } from "@/components/calendar/task-list-view";
+import { taskListsOf } from "@/components/calendar/task-list-view";
+import { isTaskOverdue } from "@/lib/calendar-tasks";
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { readableTextOn } from "@/lib/color-transform";
 import { shareRecipientNames, useShareRecipientLabels } from "@/hooks/use-share-recipient-labels";

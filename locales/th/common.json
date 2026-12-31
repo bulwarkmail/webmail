@@ -205,6 +205,7 @@
     "message_list": "รายการข้อความ",
     "reading_pane": "บานหน้าต่างอ่าน",
     "name_unread": "{name}, ยังไม่ได้อ่าน {count}",
+    "name_overdue": "{name}, เกินกำหนด {count}",
     "name_count": "{name}, {count}",
     "app_signed_out": "ออกจากระบบ {name} แล้ว",
     "app_offline": "ไม่มีการเชื่อมต่อกับ {name}",

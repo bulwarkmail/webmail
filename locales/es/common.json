@@ -7819,6 +7819,7 @@
     "message_list": "Lista de mensajes",
     "reading_pane": "Panel de lectura",
     "name_unread": "{name}, {count} sin leer",
+    "name_overdue": "{name}, {count, plural, one {# vencida} other {# vencidas}}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Sesión cerrada en {name}",
     "app_offline": "Sin conexión con {name}",

@@ -174,6 +174,7 @@ export function NavigationRail({
   // Every signed-in account's inbox, as the favicon and the tab title count
   // it (mail-6), unless Notifications says to count the open one only.
   const inboxUnread = useAllInboxesUnread();
+  // Drawn like the mail's count, under the same style.
   const overdueTasks = useOverdueTaskCount(appsShown.tasks);
   const isStalwartAdmin = useStalwartAdmin();
   // In the Pro shell the console's tab keeps its entry here, for a password admin too.
@@ -250,7 +251,7 @@ export function NavigationRail({
   const navItems: NavItem[] = [
     { id: "mail", icon: Mail, labelKey: "mail", href: "/", badge: inboxUnread },
     { id: "calendar", icon: Calendar, labelKey: "calendar", href: "/calendar", hidden: !appsShown.calendar },
-    { id: "tasks", icon: ListCheck, labelKey: "tasks", href: "/tasks", hidden: !appsShown.tasks, badge: overdueTasks },
+    { id: "tasks", icon: ListCheck, labelKey: "tasks", href: "/tasks", hidden: !appsShown.tasks, badge: overdueTasks, urgent: true },
     { id: "contacts", icon: Users, labelKey: "contacts", href: "/contacts", hidden: !appsShown.contacts },
     { id: "files", icon: Folder, labelKey: "files", href: "/files", hidden: !supportsFiles || !filesEnabled },
     { id: "settings", icon: Settings, labelKey: "settings", href: "/settings", hidden: !settingsInApps },
