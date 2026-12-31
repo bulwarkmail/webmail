@@ -26,7 +26,8 @@ vi.mock('@/lib/oauth/token-exchange', () => ({
   getMetadata: async () => ({ revocation_endpoint: 'https://id.example.org/revoke', end_session_endpoint: 'https://id.example.org/logout' }),
   getRequiredConfig: () => ({ clientId: 'webmail', serverUrl: 'https://mail.example.org', discoveryUrl: 'https://id.example.org' }),
   getTokenEndpoint: async () => 'https://id.example.org/token',
-  buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
+  getTokenMetadata: async () => ({ token_endpoint: 'https://id.example.org/token' }),
+  buildOAuthRequest: (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' }),
   defaultClientOptions: async () => ({}),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',
 }));

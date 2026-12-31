@@ -41,9 +41,9 @@ vi.mock('@/lib/oauth/token-exchange', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/oauth/token-exchange')>();
   return {
     ...actual,
-    getTokenEndpoint: async () => {
+    getTokenMetadata: async () => {
       if (!configuredEndpoint) throw new Error('OAuth not configured');
-      return configuredEndpoint;
+      return { token_endpoint: configuredEndpoint };
     },
   };
 });
@@ -246,6 +246,34 @@ describe('pair/token renewal', () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: 'invalid_grant' });
     expect(res.cacheControl).toBe('no-store');
+  });
+
+  describe('when the provider refuses the client, not the token', () => {
+    beforeEach(() => {
+      config.oauthClientId = SEALED.clientId;
+      upstream.mockImplementation(async () => json({ error: 'invalid_client' }, 401));
+      publicFetch.mockImplementation(async () => json({ error: 'invalid_client' }, 401));
+    });
+
+    it('keeps the grant of the client configured now', async () => {
+      expect(await refreshWith()).toMatchObject({ status: 503, body: { error: 'temporarily_unavailable' } });
+    });
+
+    it('keeps the grant of the default client where none is configured', async () => {
+      delete config.oauthClientId;
+      vi.stubEnv('OAUTH_CLIENT_ID', '');
+      expect(await refreshWith({ ...SEALED, clientId: 'bulwark-webmail' })).toMatchObject({ status: 503 });
+    });
+
+    it('gives up the grant of an earlier client', async () => {
+      config.oauthClientId = 'new-client';
+      expect(await refreshWith()).toMatchObject({ status: 400, body: { error: 'invalid_grant' } });
+    });
+
+    it('gives up the grant from a server the user typed', async () => {
+      expect(await refreshWith({ ...SEALED, trusted: false })).toMatchObject({ status: 400, body: { error: 'invalid_grant' } });
+      expect(publicFetch).toHaveBeenCalledTimes(1);
+    });
   });
 
   it.each([500, 502, 503, 429])('reports an upstream %i as temporarily_unavailable', async (code) => {

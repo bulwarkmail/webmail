@@ -10,9 +10,10 @@ import { parseJmapServers, findServerById } from '@/lib/admin/jmap-servers';
 import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { getOauthResource } from '@/lib/oauth/tokens';
 import type { CustomUpstream } from '@/lib/oauth/custom-upstream';
-import { answerFields, oauthErrorCode } from '@/lib/oauth/answer-summary';
+import { answerFields, readRefusal } from '@/lib/oauth/answer-summary';
+import { oauthRequest, secretMethod, type OAuthRequest, type SecretMethod } from '@/lib/oauth/client-auth';
 import { discoveryFetch, fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
-import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped } from '@/lib/security/capped-body';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { httpOrigin } from '@/lib/http-url';
 
 // Fallback OAuth client id used when no client is configured. The password+TOTP
@@ -133,6 +134,18 @@ export function getClientSecret(serverId?: string | null): string {
 }
 
 /**
+ * How the secret of getClientSecret goes to a provider that announces `supported`.
+ * The setting belongs to the secret: a server entry without a secret of its
+ * own gets the global one, and with it the global setting unless it has one.
+ */
+export function clientSecretMethod(supported: readonly string[] | undefined, serverId?: string | null): SecretMethod {
+  const own = getServerEntry(serverId)?.oauth;
+  const setting = own?.tokenAuthMethod
+    ?? (own?.clientSecret ? 'auto' : configManager.get<string>('oauthTokenAuthMethod', 'auto'));
+  return secretMethod(setting, supported);
+}
+
+/**
  * Whether the server's client is confidential. Tokens minted for it can only
  * be refreshed with the secret, which never leaves this server - so a paired
  * phone renews them through the webmail (see lib/auth/pair-bundle.ts).
@@ -146,18 +159,22 @@ export function hasClientSecret(serverId?: string | null): boolean {
  * which metadata `issuer` counts (lib/oauth/discovery.ts). Without it the
  * issuer isn't checked, as for renewing and revoking tokens.
  */
-export async function getTokenEndpoint(serverId?: string | null, options?: ClientConfigOptions, issuerRule?: IssuerRule): Promise<string> {
-  const { discoveryUrl } = getRequiredConfig(serverId, options);
-  const metadata = await discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), request: discoveryFetch(options?.upstream), issuerRule });
-  if (!metadata?.token_endpoint) {
-    throw new Error('OAuth token endpoint not found');
-  }
-  return metadata.token_endpoint;
-}
-
 export async function getMetadata(serverId?: string | null, options?: ClientConfigOptions, issuerRule?: IssuerRule): Promise<OAuthMetadata | null> {
   const { discoveryUrl } = getRequiredConfig(serverId, options);
   return discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), request: discoveryFetch(options?.upstream), issuerRule });
+}
+
+/** The metadata for a request to the token endpoint, which it is sure to name. */
+export async function getTokenMetadata(serverId?: string | null, options?: ClientConfigOptions, issuerRule?: IssuerRule): Promise<OAuthMetadata> {
+  const metadata = await getMetadata(serverId, options, issuerRule);
+  if (!metadata?.token_endpoint) {
+    throw new Error('OAuth token endpoint not found');
+  }
+  return metadata;
+}
+
+export async function getTokenEndpoint(serverId?: string | null, options?: ClientConfigOptions, issuerRule?: IssuerRule): Promise<string> {
+  return (await getTokenMetadata(serverId, options, issuerRule)).token_endpoint;
 }
 
 /** A configured server's metadata under the sign-in rule, or why there is none (lib/oauth/discovery.ts). */
@@ -166,22 +183,25 @@ export async function discoverSignIn(serverId?: string | null): Promise<SignInDi
   return discoverSignInMetadata(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), issuerRule: signInIssuerRule() });
 }
 
-export function buildOAuthParams(base: Record<string, string>, serverId?: string | null, options?: ClientConfigOptions): URLSearchParams {
+/** The request for `base` to the token or revocation endpoint of the provider with this metadata, from the configured client. */
+export function buildOAuthRequest(base: Record<string, string>, metadata: OAuthMetadata | null, serverId?: string | null, options?: ClientConfigOptions): OAuthRequest {
   const { clientId, resource } = getRequiredConfig(serverId, options);
-  const params = new URLSearchParams({ ...base, client_id: clientId });
+  const fields = { ...base };
   // RFC 8707 section 2.2: the resource indicator from the authorization request
   // also goes on the token request. IdPs built on node-oidc-provider with
   // useGrantedResource off (Logto, for one) only issue a JWT for the API when
   // the token request names it, and otherwise return an opaque token that
   // Stalwart rejects. Revocation (no grant_type) does not take a resource.
   if (resource && (base.grant_type === 'authorization_code' || base.grant_type === 'refresh_token')) {
-    params.set('resource', resource);
+    fields.resource = resource;
   }
   const secret = options?.upstream ? '' : getClientSecret(serverId);
-  if (secret) {
-    params.set('client_secret', secret);
-  }
-  return params;
+  const supported = (base.grant_type ? undefined : metadata?.revocation_endpoint_auth_methods_supported)
+    ?? metadata?.token_endpoint_auth_methods_supported;
+  return {
+    ...oauthRequest(fields, { id: clientId, secret, method: clientSecretMethod(supported, serverId) }),
+    providerSupports: supported ?? 'not announced',
+  };
 }
 
 export interface TokenResult {
@@ -203,30 +223,28 @@ export async function exchangeCodeForTokens(
   // sign-in rule: the issuer the callback was checked against. The desktop
   // app's server of its own (`upstream`) is the one the user typed; it checks
   // the answer itself.
-  const tokenEndpoint = await getTokenEndpoint(serverId, options, options?.upstream ? undefined : signInIssuerRule());
+  const metadata = await getTokenMetadata(serverId, options, options?.upstream ? undefined : signInIssuerRule());
 
-  const params = buildOAuthParams({
+  const request = buildOAuthRequest({
     grant_type: 'authorization_code',
     code,
     redirect_uri: redirectUri,
     code_verifier: codeVerifier,
-  }, serverId, options);
+  }, metadata, serverId, options);
 
-  // The body carries the code, the PKCE verifier and the client secret. The
+  // It carries the code, the PKCE verifier and the client secret. The
   // endpoint was validated; a redirect would re-send all of it to a host
   // that was not, so none is followed.
   const { discoveryUrl } = getRequiredConfig(serverId, options);
-  const tokenResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(tokenEndpoint, {
+  const tokenResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(metadata.token_endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: params.toString(),
+    headers: request.headers,
+    body: request.body,
     redirect: 'error',
   }, { discoveryUrl, upstream: options?.upstream }));
 
   if (!tokenResponse.ok) {
-    // The OAuth error code only: the body can repeat what was sent.
-    const error = oauthErrorCode(await readTextCapped(tokenResponse, OAUTH_ANSWER_MAX_BYTES).catch(() => ''));
-    logger.error('Token exchange failed', { status: tokenResponse.status, ...(error ? { error } : {}) });
+    logger.error('Token exchange failed', { ...await readRefusal(tokenResponse, request) });
     throw new Error('Token exchange failed');
   }
 

@@ -121,6 +121,20 @@ describe('admin config secrets stay on the server', () => {
     expect(stored[0]!.oauth).toBeUndefined();
   });
 
+  it('takes only the known ways to send a client secret, and keeps one set for a server', async () => {
+    expect((await patchConfig(req('/api/admin/config', 'PATCH', { oauthTokenAuthMethod: 'basic' }))).status).toBe(400);
+    const withMethod = (tokenAuthMethod: unknown) => ({ jmapServers: [{ ...SERVER, oauth: { ...SERVER.oauth, tokenAuthMethod } }] });
+    const refused = await patchConfig(req('/api/admin/config', 'PATCH', withMethod('basic')));
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toContain('client_secret_basic');
+
+    expect((await patchConfig(req('/api/admin/config', 'PATCH', withMethod('client_secret_basic')))).status).toBe(200);
+    const shown = await (await getConfig(req('/api/admin/config', 'GET'))).json();
+    expect(shown.jmapServers.value[0].oauth.tokenAuthMethod).toBe('client_secret_basic');
+    expect((await patchConfig(req('/api/admin/config', 'PATCH', withMethod('auto')))).status).toBe(200);
+    expect(parseJmapServers(configManager.get('jmapServers'))[0]!.oauth).not.toHaveProperty('tokenAuthMethod');
+  });
+
   it('refuses to change the session secret from the dashboard', async () => {
     const before = getSessionSecret();
     const res = await patchConfig(req('/api/admin/config', 'PATCH', { sessionSecret: 'x'.repeat(48) }));

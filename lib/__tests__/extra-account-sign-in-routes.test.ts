@@ -72,7 +72,7 @@ vi.mock('@/lib/oauth/token-exchange', () => ({
   getTokenEndpoint: async () => `${MAIN}/auth/token`,
   hasClientSecret: () => false,
   getDiscoveryValidator: () => undefined,
-  buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
+  buildOAuthRequest: (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' }),
   defaultClientOptions: async () => ({ fallbackClientId: 'webmail' }),
   DEFAULT_CLIENT_ID: 'webmail',
 }));

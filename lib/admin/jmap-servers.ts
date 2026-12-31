@@ -3,12 +3,15 @@
  */
 import { isDesktopTrustedServer } from '@/lib/desktop/trusted-servers';
 import { parseHttpUrl, trimUrl } from '@/lib/http-url';
+import { isTokenAuthMethod, type SecretMethod } from '@/lib/oauth/client-auth';
 
 
 export interface JmapServerOAuthConfig {
   clientId?: string;
   issuerUrl?: string;
   clientSecret?: string;
+  /** How the client secret goes to this server's provider; absent for automatic. Never sent to the browser outside the admin dashboard. */
+  tokenAuthMethod?: SecretMethod;
   /** Text of this server's sign-in button, e.g. "Sign in with Google"; the generic SSO label otherwise. */
   buttonLabel?: string;
   /** The provider's logout URL, used instead of a discovered end_session_endpoint (#1279). Never sent to the browser. */
@@ -102,14 +105,16 @@ export function parseJmapServers(raw: unknown): JmapServerEntry[] {
       const clientId = typeof o.clientId === 'string' ? o.clientId.trim() : '';
       const issuerUrl = typeof o.issuerUrl === 'string' ? trimUrl(o.issuerUrl) : '';
       const clientSecret = typeof o.clientSecret === 'string' ? o.clientSecret : '';
+      const tokenAuthMethod = isTokenAuthMethod(o.tokenAuthMethod) && o.tokenAuthMethod !== 'auto' ? o.tokenAuthMethod : undefined;
       const buttonLabel = typeof o.buttonLabel === 'string' ? o.buttonLabel.trim().slice(0, 64) : '';
       // Kept as written: some providers' logout path ends in a slash.
       const endSessionUrl = typeof o.endSessionUrl === 'string' ? o.endSessionUrl.trim() : '';
-      if (clientId || issuerUrl || clientSecret || endSessionUrl) {
+      if (clientId || issuerUrl || clientSecret || tokenAuthMethod || endSessionUrl) {
         oauth = {};
         if (clientId) oauth.clientId = clientId;
         if (issuerUrl && parseHttpUrl(issuerUrl)) oauth.issuerUrl = issuerUrl;
         if (clientSecret) oauth.clientSecret = clientSecret;
+        if (tokenAuthMethod) oauth.tokenAuthMethod = tokenAuthMethod;
         if (buttonLabel) oauth.buttonLabel = buttonLabel;
         if (endSessionUrl && parseHttpUrl(endSessionUrl)) oauth.endSessionUrl = endSessionUrl;
       }

@@ -46,10 +46,11 @@ vi.mock('@/lib/auth/verify-jmap-auth', () => ({
 
 vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: async () => ({ access_token: 'first-access', refresh_token: 'refresh-1', expires_in: 300 }),
-  buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
+  buildOAuthRequest: (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' }),
   getMetadata: async () => ({ revocation_endpoint: 'https://id.example.org/revoke' }),
   getRequiredConfig: () => ({ clientId: 'webmail', serverUrl: 'https://mail.example.org', discoveryUrl: 'https://id.example.org' }),
   getTokenEndpoint: async () => 'https://id.example.org/token',
+  getTokenMetadata: async () => ({ token_endpoint: 'https://id.example.org/token' }),
   defaultClientOptions: async () => ({ fallbackClientId: 'bulwark-webmail' }),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',
 }));

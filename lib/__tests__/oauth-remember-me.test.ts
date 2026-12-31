@@ -35,11 +35,12 @@ const exchangeCodeForTokens = vi.fn();
 vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: (...args: unknown[]) => exchangeCodeForTokens(...args),
   getTokenEndpoint: async () => 'https://idp.example.net/token',
+  getTokenMetadata: async () => ({ token_endpoint: 'https://idp.example.net/token' }),
   getMetadata: async () => ({ authorization_endpoint: 'https://idp.example.net/authorize', token_endpoint: 'https://idp.example.net/token' }),
   getRequiredConfig: () => ({ clientId: 'webmail', serverUrl: 'https://mail.example.org', discoveryUrl: 'https://idp.example.net' }),
   hasClientSecret: () => false,
   getDiscoveryValidator: () => undefined,
-  buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
+  buildOAuthRequest: (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' }),
   defaultClientOptions: async () => ({}),
   DEFAULT_CLIENT_ID: 'webmail',
 }));

@@ -8,10 +8,10 @@ import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oa
 import { idTokenCookieName, storeIdToken } from '@/lib/oauth/end-session';
 import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
 import {
-  buildOAuthParams,
+  buildOAuthRequest,
   defaultClientOptions,
   getRequiredConfig,
-  getTokenEndpoint,
+  getTokenMetadata,
   DEFAULT_CLIENT_ID,
 } from '@/lib/oauth/token-exchange';
 import {
@@ -21,9 +21,11 @@ import {
   refreshTokenServerCookieName,
 } from '@/lib/oauth/tokens';
 import { customUpstreamCookieName, readCustomUpstream, writeCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
-import { loggableError, oauthErrorCode } from '@/lib/oauth/answer-summary';
+import { loggableError, readRefusal, type Refusal } from '@/lib/oauth/answer-summary';
+import type { OAuthRequest } from '@/lib/oauth/client-auth';
+import type { OAuthMetadata } from '@/lib/oauth/discovery';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
-import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { makeRoomForTokens } from '@/lib/stalwart/auth-context';
 
@@ -45,8 +47,8 @@ export interface IssuedTokens {
 export type Redemption =
   /** Discovery or the token endpoint out of reach: an outage, not a sign-out. */
   | { kind: 'unreachable'; message: string }
-  /** The token endpoint answered with an error: its OAuth `error` code, never the body. */
-  | { kind: 'refused'; status: number; error: string | null }
+  /** The token endpoint answered with an error. */
+  | { kind: 'refused'; refusal: Refusal }
   | { kind: 'issued'; tokens: IssuedTokens };
 
 /**
@@ -157,26 +159,29 @@ async function redeem(refreshToken: string, serverId: string | null, upstream: C
   // which works without a configured OAuth client by falling back to the
   // default client id - refreshing must fall back the same way (#873).
   let response: Response;
+  let request: OAuthRequest;
+  let metadata: OAuthMetadata;
   try {
     const options = upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID };
-    const tokenEndpoint = await getTokenEndpoint(serverId, options);
+    metadata = await getTokenMetadata(serverId, options);
     const { discoveryUrl } = getRequiredConfig(serverId, options);
-    const params = buildOAuthParams({
+    request = buildOAuthRequest({
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
-    }, serverId, await defaultClientOptions(serverId, upstream));
-    response = await observeUpstream('oauth', () => fetchProviderEndpoint(tokenEndpoint, {
+    }, metadata, serverId, await defaultClientOptions(serverId, upstream));
+    const { headers, body } = request;
+    response = await observeUpstream('oauth', () => fetchProviderEndpoint(metadata.token_endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString(),
-      // Never follow a redirect with the refresh token in the body: the
+      headers,
+      body,
+      // Never follow a redirect with the refresh token and client secret: the
       // endpoint was validated, its redirect target was not.
       redirect: 'error',
     }, { discoveryUrl, upstream }));
   } catch (error) {
     return { kind: 'unreachable', message: loggableError(error) };
   }
-  if (!response.ok) return { kind: 'refused', status: response.status, error: oauthErrorCode(await readTextCapped(response, OAUTH_ANSWER_MAX_BYTES).catch(() => '')) };
+  if (!response.ok) return { kind: 'refused', refusal: await readRefusal(response, request) };
   const answer = await readJsonCapped<IssuedTokens>(response, OAUTH_ANSWER_MAX_BYTES)
     .then((tokens) => ({ tokens }), (error: unknown) => ({ error }));
   if ('tokens' in answer) return { kind: 'issued', tokens: answer.tokens };
