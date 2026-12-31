@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1237,7 +1238,7 @@ func (r *run) firewall(ctx context.Context) error {
 			have[rule] = true
 		}
 	}
-	wantSet := map[string]bool{}
+	wantSet, refused := map[string]bool{}, map[string]bool{}
 	for _, p := range want {
 		wantSet[p] = true
 		if have[p] {
@@ -1249,6 +1250,12 @@ func (r *run) firewall(ctx context.Context) error {
 			continue
 		}
 		if _, err := r.sys.Run(ctx, "ufw", append([]string{"allow"}, strings.Fields(p)...)...); err != nil {
+			// ufw takes no rule for an IPv6 proxy with IPV6=no in /etc/default/ufw.
+			if strings.HasPrefix(p, "from ") && strings.Contains(err.Error(), "IPv6 support not enabled") {
+				r.o.note("ufw has IPv6 switched off, so your proxy can't reach this server from %s. Set IPV6=yes in /etc/default/ufw, run `sudo ufw reload` and this setup again, or name the proxy's IPv4 address with --trusted-proxy", strings.Fields(p)[1])
+				refused[p] = true
+				continue
+			}
 			return fail("firewall", err, rerun)
 		}
 		r.rec.Firewall = addUnique(r.rec.Firewall, p)
@@ -1282,6 +1289,7 @@ func (r *run) firewall(ctx context.Context) error {
 	if err := r.rec.Save(r.setupRecordPath()); err != nil {
 		return fail("firewall", err, rerun)
 	}
+	want = slices.DeleteFunc(want, func(p string) bool { return refused[p] })
 	if len(want) == 0 {
 		r.o.ok("firewall lets nothing in")
 		return nil

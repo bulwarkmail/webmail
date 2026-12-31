@@ -92,8 +92,8 @@ func TestParseSetupFlags(t *testing.T) {
 }
 
 func TestParseTrustedProxies(t *testing.T) {
-	got, err := ParseTrustedProxies([]string{"10.0.0.5", " 10.0.0.5/32", "::ffff:10.0.0.5", "192.168.7.0/24", "2001:DB8::5", "fd00::/64"})
-	if err != nil || strings.Join(got, " ") != "10.0.0.5 192.168.7.0/24 2001:db8::5 fd00::/64" {
+	got, err := ParseTrustedProxies([]string{"10.0.0.5", " 10.0.0.5/32", "::ffff:10.0.0.5", "192.168.7.0/24", "10.0.0.0/8", "2001:DB8::5", "fd00::/64"})
+	if err != nil || strings.Join(got, " ") != "10.0.0.5 192.168.7.0/24 10.0.0.0/8 2001:db8::5 fd00::/64" {
 		t.Fatalf("got %q, %v", got, err)
 	}
 	for in, want := range map[string]string{
@@ -102,6 +102,8 @@ func TestParseTrustedProxies(t *testing.T) {
 		"fe80::1%eth0":        "is not an IP address or network",
 		"0.0.0.0/0":           "every address",
 		"::/0":                "every address",
+		"0.0.0.0/1":           "too large a network",
+		"2000::/3":            "too large a network",
 		"10.0.0.5/24":         "write 10.0.0.5 for the address or 10.0.0.0/24 for the network",
 		"127.0.0.1":           "this machine itself",
 		"0.0.0.0":             "is not the address of a machine",

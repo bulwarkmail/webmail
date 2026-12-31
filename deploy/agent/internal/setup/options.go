@@ -278,6 +278,8 @@ func ParseTrustedProxies(list []string) ([]string, error) {
 			return nil, fmt.Errorf("write the network %s as an IPv4 network", s)
 		case pfx.Bits() == 0:
 			return nil, fmt.Errorf("%s is every address, so anyone could forge the client's address; give your proxy's", s)
+		case pfx.Bits() < 8 || a.Is6() && pfx.Bits() < 16:
+			return nil, fmt.Errorf("%s is too large a network to trust, any machine in it could forge the client's address; give your proxy's address or its own network", s)
 		case pfx != pfx.Masked():
 			return nil, fmt.Errorf("%s names one address and a whole network; write %s for the address or %s for the network", s, a, pfx.Masked())
 		case a.IsLoopback():
