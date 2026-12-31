@@ -171,9 +171,15 @@
       "other_account": "Inloggningen godkändes, men e-postservern bekräftar inte att det är samma konto.",
       "name_in_use": "Adressen tillhörde ett annat konto som fortfarande finns i den här webbläsaren. Ta först bort det kontot här och logga sedan in igen.",
       "not_waiting": "Kontot loggades in eller togs bort på en annan flik. Öppna inloggningssidan igen.",
-      "account_limit": "Kontolistan är full. Ta först bort ett konto här och logga sedan in igen."
+      "account_limit": "Kontolistan är full. Ta först bort ett konto här och logga sedan in igen.",
+      "store_not_cleared": "Data som sparats på den här enheten under det här namnet kunde inte läggas undan. Stäng Bulwarks andra flikar och försök igen.",
+      "browser_storage_full": "Webbläsarens lagring för Bulwark är full, så data som sparats här under det här namnet kunde inte läggas undan. Logga ut från ett konto du inte längre behöver här och försök igen, eller radera den här webbplatsens data i webbläsarens inställningar. Då raderas även oskickade meddelanden som sparats här."
     },
+    "remove_unsent": "Tas bort tillsammans med det här kontot: {items}.",
+    "remove_unsent_unknown": "Det här kontot kan ha oskickade meddelanden eller osparade ändringar här. De tas bort.",
     "sign_in_as_new": "Logga in som nytt konto",
+    "sign_out_unfinished": "Utloggningen slutfördes inte, så den här webbläsaren kan fortfarande vara inloggad. Det avslutas också om du raderar den här webbplatsens data i webbläsaren.",
+    "sign_out_again": "Logga ut igen",
     "show_password": "Visa lösenord",
     "hide_password": "Dölj lösenord",
     "totp_toggle": "Jag har en kod från min autentiseringsapp",
@@ -1306,6 +1312,7 @@
     "add_link": "Lägg till länk",
     "draft_saved": "Utkastet sparades",
     "save_failed": "Det gick inte att spara",
+    "plugin_save_failed": "Utkastet sparades inte eftersom ett tillägg inte kunde förbereda det.",
     "discard_signed_out": "Utkastet togs inte bort: kontot det sparades i är inte längre inloggat. Det finns kvar i kontots Utkast.",
     "to_placeholder": "Mottagarens e-postadresser",
     "cc_placeholder": "Kopiamottagare",
@@ -6998,6 +7005,19 @@
     "reload": "Läs in igen"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# oskickat meddelande} other {# oskickade meddelanden}}",
+      "changes": "{count, plural, one {# ändring som inte sparades på servern} other {# ändringar som inte sparades på servern}}"
+    },
+    "set_aside": {
+      "text": "Ligger stängda på den här enheten, från ett tidigare konto med det här namnet: {items}.",
+      "text_unknown": "Det kan ligga oskickade meddelanden eller osparade ändringar från ett tidigare konto med det här namnet stängda på den här enheten.",
+      "delete": "Ta bort",
+      "delete_note": "De varken visas eller skickas. Borttagningen kan inte ångras.",
+      "checking": "Bulwark kontrollerar fortfarande något som sparats på den här enheten för det här kontot. Det hjälper att stänga de andra flikarna.",
+      "own": "Dina tidigare oskickade meddelanden och ändringar finns sparade på den här enheten. De kommer tillbaka när inget annat väntar på att skickas.",
+      "since": "Sedan {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Läs och skriv e-post på den här enheten utan anslutning.",
@@ -10510,6 +10530,9 @@
       "website_url": "URL till företagets webbplats",
       "username_placeholder": "Platshållare för e-postadressen vid inloggning",
       "forgot_password_url": "URL för glömt lösenord",
+      "welcome_title": "Välkomstrubrik",
+      "welcome_text": "Välkomsttext",
+      "welcome_text_description": "Visas tillsammans med rubriken i inloggningskortet, eller bredvid det med delad layout på en bred skärm. En tom rad börjar ett nytt stycke. **Fetstil**, *kursiv* och [länkar](https://example.com) fungerar.",
       "accessibility_statement_url": "URL till tillgänglighetsutlåtandet",
       "accessibility_feedback_url": "Rapportera ett hinder (URL eller e-postadress)",
       "feedback_placeholder": "{url} eller {email}",

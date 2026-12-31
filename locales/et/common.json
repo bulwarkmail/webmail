@@ -171,9 +171,15 @@
       "other_account": "Sisselogimisandmed võeti vastu, kuid meiliserver ei kinnita, et see on sama konto.",
       "name_in_use": "See aadress kuulus teisele kontole, mis on endiselt selles brauseris. Eemaldage kõigepealt see konto siit ja logige siis uuesti sisse.",
       "not_waiting": "Sellele kontole logiti sisse või see eemaldati teisel vahekaardil. Avage sisselogimisleht uuesti.",
-      "account_limit": "Kontode loend on täis. Eemaldage kõigepealt mõni konto siit ja logige siis uuesti sisse."
+      "account_limit": "Kontode loend on täis. Eemaldage kõigepealt mõni konto siit ja logige siis uuesti sisse.",
+      "store_not_cleared": "Selle nime all siin seadmes hoitavaid andmeid ei õnnestunud kõrvale panna. Sulge Bulwarki teised vahelehed ja proovi uuesti.",
+      "browser_storage_full": "Brauseri salvestusruum Bulwarki jaoks on täis, seetõttu ei õnnestunud selle nime all siin hoitavaid andmeid kõrvale panna. Logi välja kontost, mida sa siin enam ei vaja, ja proovi uuesti või kustuta selle saidi andmed brauseri seadetes. See kustutab ka siin hoitavad saatmata kirjad."
     },
+    "remove_unsent": "Koos selle kontoga kustutatakse: {items}.",
+    "remove_unsent_unknown": "Sellel kontol võib siin olla saatmata kirju või salvestamata muudatusi. Need kustutatakse.",
     "sign_in_as_new": "Logi sisse uue kontona",
+    "sign_out_unfinished": "Väljalogimine jäi pooleli, seega võib see brauser olla endiselt sisse logitud. Selle lõpetab ka selle saidi andmete kustutamine brauseris.",
+    "sign_out_again": "Logi uuesti välja",
     "show_password": "Näita parooli",
     "hide_password": "Peida parool",
     "totp_toggle": "Mul on kood autentimisrakendusest",
@@ -1306,6 +1312,7 @@
     "add_link": "Lisa link",
     "draft_saved": "Mustand salvestatud",
     "save_failed": "Salvestamine ebaõnnestus",
+    "plugin_save_failed": "Mustand jäi salvestamata, sest pistikprogramm ei saanud seda ette valmistada.",
     "discard_signed_out": "Mustandit ei kustutatud: konto, kuhu see salvestati, pole enam sisse logitud. See jääb selle konto mustanditesse.",
     "to_placeholder": "Saaja e-posti aadressid",
     "cc_placeholder": "CC saajad",
@@ -6990,6 +6997,19 @@
     "reload": "Laadi uuesti"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# saatmata kiri} other {# saatmata kirja}}",
+      "changes": "{count, plural, one {# muudatus, mida serverisse ei salvestatud} other {# muudatust, mida serverisse ei salvestatud}}"
+    },
+    "set_aside": {
+      "text": "Varasemast samanimelisest kontost on selles seadmes suletuna alles: {items}.",
+      "text_unknown": "Selles seadmes võib olla suletuna alles varasema samanimelise konto saatmata kirju või salvestamata muudatusi.",
+      "delete": "Kustuta",
+      "delete_note": "Neid ei kuvata ega saadeta. Kustutamist ei saa tagasi võtta.",
+      "checking": "Bulwark kontrollib veel midagi, mida selles seadmes selle konto jaoks hoitakse. Abiks on tema teiste vahelehtede sulgemine.",
+      "own": "Sinu varasemad saatmata kirjad ja muudatused on selles seadmes alles. Need tulevad tagasi, kui miski muu enam saatmist ei oota.",
+      "since": "Alates {date}"
+    },
     "settings": {
       "title": "Võrguta",
       "description": "Loe ja kirjuta selles seadmes kirju ilma ühenduseta.",
@@ -10502,6 +10522,9 @@
       "website_url": "Ettevõtte veebisaidi URL",
       "username_placeholder": "Sisselogimise e-posti aadressi kohatäide",
       "forgot_password_url": "Unustatud parooli URL",
+      "welcome_title": "Tervituse pealkiri",
+      "welcome_text": "Tervitustekst",
+      "welcome_text_description": "Kuvatakse koos pealkirjaga sisselogimiskaardil või laial ekraanil poolitatud paigutuse korral selle kõrval. Tühi rida alustab uut lõiku. Toimivad **paks kiri**, *kaldkiri* ja [lingid](https://example.com).",
       "accessibility_statement_url": "Juurdepääsetavuse teatise URL",
       "accessibility_feedback_url": "Teata takistusest (URL või e-posti aadress)",
       "feedback_placeholder": "{url} või {email}",

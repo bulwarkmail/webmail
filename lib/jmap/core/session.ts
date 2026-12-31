@@ -846,6 +846,11 @@ export abstract class SessionConnection {
     return this.username || this.session?.accounts?.[this.accountId]?.name || '';
   }
 
+  /** The name the sign-in was made with, or '' for a token, which comes without one. */
+  getTypedUsername(): string {
+    return this.username;
+  }
+
   // Server-confirmed authenticated login from the JMAP Session object. Use
   // this (not getUsername(), which echoes the constructor arg, nor the
   // sending identity) to verify a slot's token resolved to the expected

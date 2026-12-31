@@ -1,6 +1,6 @@
 import { configManager } from '@/lib/admin/config-manager';
 import { logger } from '@/lib/logger';
-import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
 
 /*
@@ -29,14 +29,17 @@ export function idTokenCookieName(slot: number): string {
  * request, the id tokens of several signed-in accounts would push the Cookie
  * header past the server's size limit.
  */
-function idTokenCookiePath(basePath: string | undefined): string {
+export function idTokenCookiePath(basePath: string | undefined): string {
   return `${basePath ?? ''}/api/auth/token`;
+}
+
+function idTokenCookieOptions(basePath: string | undefined, remember: boolean) {
+  return { ...getSignInCookieOptions(remember), path: idTokenCookiePath(basePath) };
 }
 
 interface CookieWriter {
   get(name: string): unknown;
   set(name: string, value: string, options?: Record<string, unknown>): unknown;
-  delete(options: { name: string; path: string }): unknown;
 }
 
 /**
@@ -55,18 +58,17 @@ export function storeIdToken(
   remember = true,
 ): void {
   const name = idTokenCookieName(slot);
-  const path = idTokenCookiePath(basePath);
   if (typeof idToken !== 'string' || !idToken || !fitsSetCookieBudget([...otherCookieValues, idToken])) {
     // Deleting a cookie the browser does not have would only spend header
     // bytes. The cookie's path covers this route, so the browser sends it.
-    if (cookieStore.get(name)) cookieStore.delete({ name, path });
+    if (cookieStore.get(name)) clearIdToken(cookieStore, slot, basePath);
     return;
   }
-  cookieStore.set(name, idToken, { ...getSignInCookieOptions(remember), path });
+  cookieStore.set(name, idToken, idTokenCookieOptions(basePath, remember));
 }
 
 export function clearIdToken(cookieStore: CookieWriter, slot: number, basePath: string | undefined): void {
-  cookieStore.delete({ name: idTokenCookieName(slot), path: idTokenCookiePath(basePath) });
+  deleteCookie(cookieStore, idTokenCookieName(slot), idTokenCookieOptions(basePath, false));
 }
 
 /** Whether signing out should also end the provider's session (OAUTH_END_SESSION). */

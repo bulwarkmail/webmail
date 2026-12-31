@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // nobody said it: nothing more is copied, and what is there stays, readable
 // without a connection, with mail written offline waiting in the outbox.
 
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
+
 const fetchMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', async (importOriginal) => ({ ...(await importOriginal<object>()), apiFetch: fetchMock }));
 

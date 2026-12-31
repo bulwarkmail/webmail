@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Mail that waits in the outbox on a page that goes by the policy of its last
 // visit, because the server only gives the public part.
 
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
+
 const fetchMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', async (importOriginal) => ({ ...(await importOriginal<object>()), apiFetch: fetchMock }));
 

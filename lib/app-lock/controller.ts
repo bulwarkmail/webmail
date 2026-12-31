@@ -38,7 +38,8 @@ import { createPasskey, passkeyPrf, PasskeyNoPrfError } from './passkey';
 import { appLockHelloAllowed, appLockRequired, effectiveTimeout, onLockPolicyChange, pinMinLength } from './policy';
 import { reloadSealedStores, restoreSealedStorage, scrubBrowserStorage } from './scrub';
 import { shellControls, shellHasWrap, shellUnwrapCall, shellWrapCall, resetShellForTests } from './shell';
-import { clearPendingCookies, markCookiesToClear, rememberMainProof, requireFreshLogin } from './sign-out';
+import { finishSignOut, noteSignOut } from '@/lib/auth/unfinished-sign-out';
+import { rememberMainProof, requireFreshLogin } from './sign-out';
 import {
   APP_LOCK_CHANNEL,
   APP_LOCK_HOLDER,
@@ -1312,8 +1313,8 @@ async function removeAccountKeys(): Promise<boolean> {
  * without a PIN and no record wants a vault that's gone. The lock lifts last. Only then the
  * sign-out, which needs the server and may hang: nothing waits for it beyond its time.
  *
- * What it leaves: the HttpOnly cookies when the server is out of reach, under a mark the
- * start-up clears first (lib/app-lock/sign-out.ts). And the identity provider's session,
+ * What it leaves: the HttpOnly cookies when the server is out of reach, under a note the
+ * start-up works off first (lib/auth/unfinished-sign-out.ts). And the identity provider's session,
  * which stays open: the next login asks the provider for a real one.
  *
  * `cancelled`: the user said no to the desktop app's own question, and nothing was touched.
@@ -1323,7 +1324,8 @@ export async function forgetEverything(): Promise<'done' | 'cancelled' | 'failed
   const member = getDesktopBridge()?.appLock;
   // Native: a page's word alone can't lift the desktop's lock.
   if (member && !(await member.forget())) return 'cancelled';
-  markCookiesToClear();
+  // Before anything else: from here on a leftover cookie mustn't sign anyone in.
+  noteSignOut('all');
   requireFreshLogin();
   markSignedOut();
   const { forgetDeviceRows } = await import('@/lib/offline/device-wipe');
@@ -1349,7 +1351,7 @@ export async function forgetEverything(): Promise<'done' | 'cancelled' | 'failed
     Promise.resolve().then(() => useAuthStore.getState().logoutAll({ endProviderSession: false })).catch(() => {}),
     new Promise((resolve) => setTimeout(resolve, FORGET_LOGOUT_MS)),
   ]);
-  await clearPendingCookies();
+  await finishSignOut();
   // This tab stays behind its lock screen until the new page: nothing of the app starts here.
   leaveForLogin();
   return 'done';

@@ -10,6 +10,7 @@
 
 import { TRASH_FOLDER_NAME } from '@/lib/files-trash';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { withTypeFromName } from '@/lib/media-type';
 import { useAuthStore } from '@/stores/auth-store';
 import { useFileStore } from '@/stores/file-store';
 import type { EditSource } from './edit-attachments';
@@ -79,7 +80,7 @@ export async function saveBackToNode(client: IJMAPClient, source: NodeEditSource
   const [node] = await client.getFileNodes([source.nodeId], STATE_PROPERTIES);
   if (!node || await inTrash(client, node.parentId)) return { status: 'gone' };
   if (!force && !nodeUnchanged(source, node)) return { status: 'changed' };
-  const { blobId } = await client.uploadBlob(file);
+  const { blobId } = await client.uploadBlob(withTypeFromName(file));
   await client.replaceFileNodeBlob(source.nodeId, blobId);
   // What the server holds now, not what was uploaded: the next save compares with this.
   const [after] = await client.getFileNodes([source.nodeId], STATE_PROPERTIES).catch(() => []);
@@ -88,14 +89,15 @@ export async function saveBackToNode(client: IJMAPClient, source: NodeEditSource
 
 /** Keep both: a new file beside the original, numbered by the server when the name is taken. */
 export async function saveBesideNode(client: IJMAPClient, source: NodeEditSource, file: File): Promise<{ source: NodeEditSource; name: string }> {
-  const { blobId, type } = await client.uploadBlob(file);
+  const typed = withTypeFromName(file);
+  const { blobId, type } = await client.uploadBlob(typed);
   let created;
   try {
-    created = await client.createFileNode(file.name, blobId, type || file.type || 'application/octet-stream', file.size, source.parentId);
+    created = await client.createFileNode(file.name, blobId, type || typed.type || 'application/octet-stream', file.size, source.parentId);
   } catch (error) {
     // The folder went too: the top of Files.
     if (source.parentId === null) throw error;
-    created = await client.createFileNode(file.name, blobId, type || file.type || 'application/octet-stream', file.size, null);
+    created = await client.createFileNode(file.name, blobId, type || typed.type || 'application/octet-stream', file.size, null);
   }
   const base: NodeEditSource = { kind: 'node', nodeId: created.id, blobId, parentId: created.parentId ?? null };
   const [after] = await client.getFileNodes([created.id], STATE_PROPERTIES).catch(() => []);

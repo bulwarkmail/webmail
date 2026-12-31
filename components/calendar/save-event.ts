@@ -5,6 +5,7 @@ import { isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-descri
 import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
+import { withTypeFromName } from "@/lib/media-type";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
@@ -21,6 +22,7 @@ import { formEnd, formStart, savedStatusFields, timedFormDuration } from "@/lib/
 import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 import { blankContactKeywords } from "@/lib/contacts/keywords";
 import { shiftWallClock } from "@/lib/calendar-event-time";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
   return {
@@ -252,7 +254,7 @@ async function applyAttachments(form: EventDraft, data: Partial<CalendarEvent>) 
       try {
         if (!attachTarget) throw new Error("Not connected");
         added = await Promise.all(pendingAttachments.map(async ({ file }) => attachmentLink(
-          await attachTarget.client.uploadBlob(file, { accountId: attachTarget.accountId, noHold: true }),
+          await attachTarget.client.uploadBlob(withTypeFromName(file), { accountId: attachTarget.accountId, noHold: true }),
           file.name,
         )));
       } catch {
@@ -340,8 +342,8 @@ export async function saveEvent(form: EventDraft) {
     // organisation get the same confirm as a message (Back keeps the
     // editor open, nothing saved).
     if (shouldSendScheduling) {
-      const known = new Set(initialAttendees.map((a) => a.email.trim().toLowerCase()));
-      const invited = effectiveAttendees.map((a) => a.email).filter((email) => email && !known.has(email.trim().toLowerCase()));
+      const known = new Set(initialAttendees.map((a) => calendarAddressKey(a.email)));
+      const invited = effectiveAttendees.map((a) => a.email).filter((email) => email && !known.has(calendarAddressKey(email)));
       if (!(await confirmInvitationRecipients(invited))) return;
     }
     if (!await applyAttachments(form, data)) return;

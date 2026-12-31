@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { NoLongerScheduledError, SendUnconfirmedError, SubmissionQuotaError } from '@/lib/jmap/email-submission';
 import { RequestNotSentError } from '@/lib/jmap/core/errors';
+import { emailHooks } from '@/lib/plugin-hooks';
 import { quickReplyBoxFor } from '@/lib/quick-reply-boxes';
 import { toast } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -754,6 +755,18 @@ describe('a quick reply typed and left without sending it', () => {
     window.dispatchEvent(event);
     return event.defaultPrevented;
   };
+
+  it('keeps a quick reply in the window where a plugin prepares it', () => {
+    const hook = emailHooks.onPrepareDraftSave.register('prepare', draft => draft);
+    try {
+      typed();
+      expect(closeWindow()).toBe(true);
+      expect(handOver).not.toHaveBeenCalled();
+      expect(box().value).toBe('Half a thought');
+    } finally {
+      hook.dispose();
+    }
+  });
 
   it('puts a refused save back only under the message it answers', async () => {
     save.mockRejectedValueOnce(new Error('Drafts refused'));

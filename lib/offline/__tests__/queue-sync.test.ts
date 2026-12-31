@@ -12,6 +12,9 @@ import { writeEnabled } from '../state';
 
 // Whatever goes into the outbox asks for a Background Sync, once it's stored.
 
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
+
 const seen = vi.hoisted(() => ({ calls: 0, onCall: (() => {}) as () => void }));
 vi.mock('@/lib/pwa-notify/outbox-sync', () => ({ requestOutboxSync: () => { seen.calls += 1; seen.onCall(); } }));
 

@@ -23,8 +23,8 @@ import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { getPlainTextSignature } from '@/lib/signature-utils';
-import { isValidEmail, validateEmailList } from '@/lib/validation';
-import { toUnicodeEmail } from '@/lib/idn';
+import { isValidRecipient, validateEmailList } from '@/lib/validation';
+import { toAsciiEmail, toUnicodeEmail } from '@/lib/idn';
 import { sortIdentities } from '@/lib/identity-order';
 import { isReplyOnlyIdentity, setIdentityReplyOnly } from '@/lib/reply-only-identities';
 import { copySignatureToUsers, setSignatureSource, signatureFieldsOf, signatureSourceOf } from '@/lib/shared-signatures';
@@ -54,12 +54,12 @@ function addressLabel(identity: Pick<Identity, 'name' | 'email'>): string {
 }
 
 function addressList(addresses: EmailAddress[] | null | undefined): string {
-  return addresses?.map((a) => a.email).join(', ') ?? '';
+  return addresses?.map((a) => toUnicodeEmail(a.email)).join(', ') ?? '';
 }
 
 function parseAddressList(input: string): EmailAddress[] | null {
   const emails = input.split(',').map((e) => e.trim()).filter(Boolean);
-  return emails.length ? emails.map((email) => ({ email })) : null;
+  return emails.length ? emails.map((email) => ({ email: toAsciiEmail(email) })) : null;
 }
 
 /** Reloads the addresses from the server, the default one first, and tells the rest of the app. */
@@ -582,15 +582,16 @@ function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValidEmail(email.trim())) { setError(tContact('email_invalid')); return; }
+    const address = toAsciiEmail(email.trim());
+    if (!isValidRecipient(address)) { setError(tContact('email_invalid')); return; }
     if (!client) return;
     setBusy(true);
     try {
-      if (!(await createIdentityWithHooks(client, { name: name.trim(), email: email.trim() }))) return;
+      if (!(await createIdentityWithHooks(client, { name: name.trim(), email: address }))) return;
       await reloadIdentities();
       toast.success(t('added'));
       onDirtyChange(false);
-      onDone(email.trim());
+      onDone(address);
     } catch (err) {
       setError(t('add_failed', { reason: err instanceof Error ? err.message : '' }));
     } finally {
@@ -604,7 +605,9 @@ function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
         <label htmlFor={emailId} className="block text-sm font-medium text-foreground mb-1">{tForm('email_label')}</label>
         <Input
           id={emailId}
-          type="email"
+          type="text"
+          inputMode="email"
+          autoCapitalize="none"
           autoFocus
           maxLength={254}
           value={email}

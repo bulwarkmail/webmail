@@ -18,6 +18,7 @@ import type { editorProps, useEventDisplay } from "@/components/calendar/event-m
 import { usesMoreOptions, formatDateInput, formatTimeInput } from "@/lib/calendar-event-form-values";
 import type { useEventPermissions, useEventGuests, useEventFiles } from "@/components/calendar/use-event-guests";
 import type { useEventFields, useEventCalendar } from "@/components/calendar/use-event-fields";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 export function useEventAvailability(
   { event, calendars, currentUserEmails, overlapEvents }: ReturnType<typeof editorProps>,
@@ -167,7 +168,7 @@ export function useEventSchedule(
   }), [locale, timeFormat]);
   const participantStatus = useCallback((p: EditorAttendee): ParticipantStatus | null => {
     if (availability.kind !== "ok") return null;
-    const entry = availability.statuses[p.email.trim().toLowerCase()];
+    const entry = availability.statuses[calendarAddressKey(p.email)];
     if (!entry) return null;
     const period = entry.period ? `${availabilityTime.format(entry.period.start)} – ${availabilityTime.format(entry.period.end)}` : null;
     switch (entry.status) {

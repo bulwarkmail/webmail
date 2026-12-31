@@ -101,6 +101,9 @@ function setUp() {
   vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init?: RequestInit) => serve((JSON.parse(String(init?.body ?? '{}')) as { methodCalls?: Call[] }).methodCalls ?? [])));
   client = createClient();
   Object.assign(client, { accountId: 'me' });
+  // The folders are read again after a delete, and nobody waits for it. Without the shared ones
+  // in the answer, the shared inbox would count as gone, also in the test that runs by then.
+  vi.spyOn(client, 'getAllMailboxesWithState').mockImplementation(async () => ({ mailboxes: [...folders], states: {} }));
   useAuthStore.setState({
     activeAccountId: 'carol', client,
     getClientForAccount: (id: string) => (id === 'carol' ? client : undefined),

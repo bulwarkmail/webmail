@@ -7,7 +7,8 @@
  *
  * | Lookup                            | Decision                             |
  * | no match                          | send it again                        |
- * | in Drafts, no submission          | submit the copy that's there         |
+ * | in Drafts, no submission          | submit the copy that's there, but    |
+ * |                                   | leave a scheduled one with the user  |
  * | in Sent                           | done                                 |
  * | in Drafts, a submission waiting   | done, it's scheduled                 |
  * | in Drafts, a canceled submission  | done, someone decided against it     |
@@ -38,7 +39,7 @@ export type RetryDecision =
   | { action: 'send' }
   | { action: 'submit'; emailId: string }
   | { action: 'done'; emailId: string; why: 'sent' | 'scheduled' | 'canceled' }
-  | { action: 'undecided'; why: 'no-message-id' | 'no-folders' | 'too-many' | 'too-old' | 'no-copy-kept' | 'unexpected' };
+  | { action: 'undecided'; why: 'no-message-id' | 'no-folders' | 'too-many' | 'too-old' | 'no-copy-kept' | 'unexpected' | 'maybe-canceled' };
 
 export interface LookupIo {
   request(calls: MethodCall[], using: string[]): Promise<JmapResponse>;
@@ -57,6 +58,8 @@ export interface LookupArgs {
    * raw send): then finding nothing doesn't mean it never arrived.
    */
   copyKept: boolean;
+  /** Held for later: someone may have canceled it, and a canceled submission is soon removed. */
+  scheduled?: boolean;
 }
 
 interface FoundEmail {
@@ -168,6 +171,7 @@ export async function decideRetry(io: LookupIo, args: LookupArgs): Promise<Retry
       return { action: 'done', emailId: inDrafts.id, why: live ? 'scheduled' : 'canceled' };
     }
     if (!trusted) return { action: 'undecided', why: 'too-old' };
+    if (args.scheduled) return { action: 'undecided', why: 'maybe-canceled' };
     if (!inDrafts.keywords?.$draft) return { action: 'undecided', why: 'unexpected' };
     return { action: 'submit', emailId: inDrafts.id };
   }

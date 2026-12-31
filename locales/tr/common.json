@@ -171,9 +171,15 @@
       "other_account": "Oturum açma kabul edildi, ancak e-posta sunucusu bunun aynı hesap olduğunu doğrulamıyor.",
       "name_in_use": "Bu adres, hâlâ bu tarayıcıda bulunan başka bir hesaba aitti. Önce o hesabı buradan kaldırın, ardından yeniden oturum açın.",
       "not_waiting": "Bu hesapta başka bir sekmede oturum açıldı veya hesap orada kaldırıldı. Oturum açma sayfasını yeniden açın.",
-      "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın."
+      "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın.",
+      "store_not_cleared": "Bu cihazda bu adla saklanan veriler kenara ayrılamadı. Bulwark'ın diğer sekmelerini kapatıp tekrar deneyin.",
+      "browser_storage_full": "Tarayıcının Bulwark için ayırdığı depolama alanı dolu, bu yüzden burada bu adla saklanan veriler kenara ayrılamadı. Burada artık ihtiyacınız olmayan bir hesaptan çıkış yapıp tekrar deneyin ya da tarayıcı ayarlarından bu sitenin verilerini silin. Bu, burada saklanan gönderilmemiş iletileri de siler."
     },
+    "remove_unsent": "Bu hesapla birlikte silinecekler: {items}.",
+    "remove_unsent_unknown": "Bu hesabın burada gönderilmemiş iletileri veya kaydedilmemiş değişiklikleri olabilir. Bunlar silinir.",
     "sign_in_as_new": "Yeni hesap olarak oturum aç",
+    "sign_out_unfinished": "Çıkış tamamlanmadı, bu yüzden bu tarayıcıda oturum hâlâ açık olabilir. Tarayıcıda bu sitenin verilerini silmek de oturumu kapatır.",
+    "sign_out_again": "Yeniden çıkış yap",
     "show_password": "Şifreyi göster",
     "hide_password": "Şifreyi gizle",
     "totp_toggle": "Kimlik doğrulama uygulamamdan bir kodum var",
@@ -1305,6 +1311,7 @@
     "add_link": "Bağlantı ekle",
     "draft_saved": "Taslak kaydedildi",
     "save_failed": "Kaydedilemedi",
+    "plugin_save_failed": "Bir eklenti taslağı hazırlayamadığı için taslak kaydedilmedi.",
     "discard_signed_out": "Taslak silinmedi: kaydedildiği hesabın oturumu artık açık değil. O hesabın taslaklarında kalıyor.",
     "to_placeholder": "Alıcı e-posta adresleri",
     "cc_placeholder": "Cc alıcıları",
@@ -6994,6 +7001,19 @@
     "reload": "Yeniden yükle"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# gönderilmemiş ileti} other {# gönderilmemiş ileti}}",
+      "changes": "{count, plural, one {sunucuya kaydedilmemiş # değişiklik} other {sunucuya kaydedilmemiş # değişiklik}}"
+    },
+    "set_aside": {
+      "text": "Daha önce bu adı taşıyan bir hesaptan bu cihazda kapalı olarak saklananlar: {items}.",
+      "text_unknown": "Daha önce bu adı taşıyan bir hesabın gönderilmemiş iletileri veya kaydedilmemiş değişiklikleri bu cihazda kapalı olarak saklanıyor olabilir.",
+      "delete": "Sil",
+      "delete_note": "Gösterilmez ve gönderilmezler. Silme işlemi geri alınamaz.",
+      "checking": "Bulwark bu hesap için bu cihazda saklanan bir şeyi hâlâ denetliyor. Diğer sekmelerini kapatmak yardımcı olur.",
+      "own": "Önceki gönderilmemiş iletileriniz ve değişiklikleriniz bu cihazda saklanıyor. Gönderilmeyi bekleyen başka bir şey kalmadığında geri gelirler.",
+      "since": "{date} tarihinden beri"
+    },
     "settings": {
       "title": "Çevrimdışı",
       "description": "Bu cihazda bağlantı olmadan e-posta okuyun ve yazın.",
@@ -10506,6 +10526,9 @@
       "website_url": "Şirket web sitesi URL’si",
       "username_placeholder": "Giriş e-postası yer tutucusu",
       "forgot_password_url": "Şifremi unuttum URL’si",
+      "welcome_title": "Karşılama başlığı",
+      "welcome_text": "Karşılama metni",
+      "welcome_text_description": "Başlıkla birlikte oturum açma kartında, geniş ekranda bölünmüş düzen kullanılırken ise kartın yanında gösterilir. Boş bir satır yeni bir paragraf başlatır. **Kalın**, *italik* ve [bağlantılar](https://example.com) kullanılabilir.",
       "accessibility_statement_url": "Erişilebilirlik beyanı URL’si",
       "accessibility_feedback_url": "Engel bildir (URL veya e-posta)",
       "feedback_placeholder": "{url} veya {email}",

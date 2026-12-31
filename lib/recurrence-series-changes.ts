@@ -17,6 +17,7 @@ import { occurrencesBefore, seriesOccursAt } from '@/lib/recurrence-expansion';
 import { sameRecurrenceRules } from '@/lib/recurrence-rule';
 import { fromDisplayDate, getEffectiveTimeZone, getTimeZoneOffsetMs, isValidTimeZone, moveLocalDateTime, toLocalDateTime } from '@/lib/timezone';
 import { debug } from '@/lib/debug';
+import { calendarAddressKey } from '@/lib/calendar-address';
 
 export interface EditorAttendee {
   kind?: 'resource' | 'location';
@@ -510,7 +511,7 @@ function attendeesOf(event: CalendarEvent): EditorAttendee[] {
     .map((p) => ({ name: p.name, email: p.email.trim(), ...(p.optional ? { optional: true } : {}) }));
 }
 
-const attendeeKey = (email: string) => email.trim().toLowerCase();
+const attendeeKey = calendarAddressKey;
 
 /** Guest changes the editor can make, independent of order and display names. */
 export function attendeeChanges(initial: EditorAttendee[], attendees: EditorAttendee[]) {

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import { persist } from 'zustand/middleware';
 import type { ContactCard, AddressBook, AddressBookRights, ContactMedia } from '@/lib/jmap/types';
+import { foldCase } from '@/lib/lower-case-same-length';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { loadScopedPrincipalDirectory } from '@/lib/directory-scope';
 import { generateUUID } from '@/lib/uuid';
@@ -1213,7 +1214,7 @@ export const useContactStore = create<ContactStore>()(
         const { contacts, addressBooks } = get();
         if (!query || query.length < 1) return [];
 
-        const lower = query.toLowerCase();
+        const lower = foldCase(query);
         const results: RecipientSuggestion[] = [];
         // Every match is collected and ranked: a word that starts with the
         // query ("an": Anna, an@x) before one that only contains it
@@ -1278,7 +1279,7 @@ export const useContactStore = create<ContactStore>()(
               }
               continue;
             }
-            const rank = matchRank(lower, p.name, addr, p.description);
+            const rank = matchRank(lower, p.name, p.email, p.description);
             if (rank >= 0) {
               const displayName = p.description || p.name;
               const name = displayName !== p.email ? displayName : '';
@@ -1307,7 +1308,7 @@ export const useContactStore = create<ContactStore>()(
           for (const rec of [...collected, ...recentRecipients, ...shared]) {
             const addr = rec.email.toLowerCase();
             if (seenRecent.has(addr)) continue;
-            const rank = matchRank(lower, addr, rec.name);
+            const rank = matchRank(lower, rec.email, rec.name);
             if (rank >= 0) {
               add({ name: rec.name, email: rec.email }, rank);
               seenRecent.add(addr);

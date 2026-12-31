@@ -1,4 +1,4 @@
-import { calendarEmail } from '@/lib/calendar-address';
+import { calendarAddressKey, calendarEmail } from '@/lib/calendar-address';
 import type { CalendarEvent, CalendarParticipant, CalendarRecurrenceRule } from "@/lib/jmap/types";
 import { downloadBlob } from "@/lib/download-blob";
 import { exportFileStem } from "@/lib/export-filename";
@@ -269,7 +269,7 @@ function pushEvent(lines: string[], event: CalendarEvent, replaces?: { series: C
       ? participantAddress(owner)
       : calendarEmail(event.organizerCalendarAddress || "").trim();
     const organizer = owner ?? Object.values(event.participants).find(
-      (p) => organizerEmail && participantAddress(p).toLowerCase() === organizerEmail.toLowerCase(),
+      (p) => organizerEmail && calendarAddressKey(participantAddress(p)) === calendarAddressKey(organizerEmail),
     );
     if (organizerEmail) {
       const cn = organizer?.name ? `;CN=${icsParamValue(organizer.name)}` : "";

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useTranslations } from "next-intl";
 import { LoginSkeleton } from "@/components/boot-skeleton/login-skeleton";
 import { LoginFrame } from "@/components/auth/login-frame";
+import { LoginWelcome } from "@/components/auth/login-welcome";
 import { AlertCircle, Loader2, LogIn } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ import { LoginPasswordForm } from "./_page/login-password-form";
 function LoginPageContent() {
   const page = useLoginPage();
   const cancelOffered = useLoginCancelOffered();
-  const { allowCustomJmapEndpoint, appName, autoSsoTriggered, configError, configLoading, customServerMode, demoMode, desktopTarget, devMode, hasLogoSize, hydrating, isAddAccountMode, isDesktopHandoff, isLoading, loginLogoDarkUrl, loginLogoLightUrl, loginLogoStyle, loginShowHeading, loginShowSubtitle, mobileState, oauthOnly, orgLinkOffered, passwordFallbackMode, pendingHandoff, resolvedTheme, router, serverUrl, setHandoffError, setPendingHandoff, setWebAppPending, t, tCommonP3, tP3, webAppPending } = page;
+  const { allowCustomJmapEndpoint, appName, autoSsoTriggered, configError, configLoading, customServerMode, demoMode, desktopTarget, devMode, hasLogoSize, hydrating, isAddAccountMode, isDesktopHandoff, isLoading, loginLogoDarkUrl, loginLogoLightUrl, loginLogoStyle, loginShowHeading, loginShowSubtitle, loginWelcomeText, loginWelcomeTitle, mobileState, oauthOnly, orgLinkOffered, passwordFallbackMode, pendingHandoff, resolvedTheme, router, serverUrl, setHandoffError, setPendingHandoff, setWebAppPending, t, tCommonP3, tP3, webAppPending } = page;
   if (configLoading || hydrating) {
     return <LoginSkeleton label={t("loading")} />;
   }
@@ -125,6 +126,7 @@ function LoginPageContent() {
       }
       footer={<LoginFooter page={page} />}
       footerNarrowOnly={!loginHasFooter(page)}
+      side={!isAddAccountMode && <LoginWelcome place="side" title={loginWelcomeTitle} text={loginWelcomeText} />}
     >
         {/* Header section with logo */}
         <div className="px-8 pt-10 pb-6 text-center">
@@ -148,6 +150,7 @@ function LoginPageContent() {
               {t("subtitle")}
             </p>
           )}
+          {!isAddAccountMode && <LoginWelcome place="card" title={loginWelcomeTitle} text={loginWelcomeText} />}
         </div>
 
         {/* Form section */}

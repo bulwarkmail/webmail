@@ -29,15 +29,29 @@ import (
 // serves the hostname with automatic HTTPS. With "local" it serves plain
 // HTTP on 127.0.0.1:3000 only, for a machine behind its own proxy. Both have
 // the loopback listener on :3000, which the agent uses to check a switch.
+// trusted (proxy "local" only) are the addresses of a proxy on another
+// machine: :3000 then listens on every address, and Caddy itself turns
+// everyone else away, because setup does not always manage the firewall.
 // email, when set, is the ACME account's contact address (proxy "caddy"
 // only); it must pass ValidEmail. acmeCA, when set, is the ACME directory
 // Caddy uses instead of its default (proxy "caddy" only), from dev.json.
-func MainCaddyfile(in *layout.Install, upstreamPath, email, acmeCA string) string {
+func MainCaddyfile(in *layout.Install, upstreamPath, email, acmeCA string, trusted []string) string {
 	var b strings.Builder
 	b.WriteString(CaddyfileHeader + " The Bulwark agent rewrites the imported\n")
 	b.WriteString("# upstream file whenever it switches containers.\n")
+	mail := ""
+	if in.MailProxy {
+		// The browser speaks JMAP to the mail proxy at the webmail's own address.
+		mail = fmt.Sprintf("\t@bulwark_mail path /.well-known/jmap /jmap /jmap/*\n\thandle @bulwark_mail {\n\t\treverse_proxy 127.0.0.1:%d\n\t}\n", layout.PortMailProxy)
+	}
 	if in.Proxy == layout.ProxyLocal {
-		b.WriteString("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies static 127.0.0.1/32 ::1/128\n\t}\n}\n\n")
+		from := strings.Join(append([]string{"127.0.0.1/32", "::1/128"}, trusted...), " ")
+		fmt.Fprintf(&b, "{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies static %s\n\t}\n}\n\n", from)
+		if len(trusted) > 0 {
+			fmt.Fprintf(&b, "http://:%d {\n\t@proxy remote_ip %s\n\thandle @proxy {\n%s\t\timport %s\n\t}\n", layout.ProxyCheckPort, from, mail, upstreamPath)
+			b.WriteString("\thandle {\n\t\trespond \"{remote_host} is not a trusted proxy of this server (bulwark setup --trusted-proxy)\" 403\n\t}\n}\n")
+			return b.String()
+		}
 	}
 	if in.Proxy == layout.ProxyCaddy {
 		var g strings.Builder
@@ -50,13 +64,6 @@ func MainCaddyfile(in *layout.Install, upstreamPath, email, acmeCA string) strin
 		if g.Len() > 0 {
 			fmt.Fprintf(&b, "{\n%s}\n\n", g.String())
 		}
-	}
-	mail := ""
-	if in.MailProxy {
-		// The browser speaks JMAP to the mail proxy at the webmail's own address.
-		mail = fmt.Sprintf("\t@bulwark_mail path /.well-known/jmap /jmap /jmap/*\n\thandle @bulwark_mail {\n\t\treverse_proxy 127.0.0.1:%d\n\t}\n", layout.PortMailProxy)
-	}
-	if in.Proxy == layout.ProxyCaddy {
 		fmt.Fprintf(&b, "%s {\n%s\timport %s\n}\n\n", in.Hostname, mail, upstreamPath)
 	}
 	fmt.Fprintf(&b, "http://:%d {\n\tbind 127.0.0.1 [::1]\n%s\timport %s\n}\n", layout.ProxyCheckPort, mail, upstreamPath)

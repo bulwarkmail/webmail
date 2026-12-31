@@ -96,7 +96,7 @@ import { ReaderSelectionMenu, useReaderSelectionMenu } from "./reader-selection-
 import { PluginActions, targetFilter, useMessageActionTarget, usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useDeviceDetection } from "@/hooks/use-media-query";
-import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
+import { bodyPictureParts, usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { useDecodedEmailBody } from "@/hooks/use-decoded-email-body";
@@ -591,7 +591,7 @@ function EmailCard({
           </div>
           {/* The address under the name, as the reader has it. */}
           {isExpanded && sender?.email && sender.name && sender.name !== sender.email && (
-            <div className="text-xs text-muted-foreground mb-0.5 break-words" data-conversation-sender-address=""><BreakableAddress text={sender.email} /></div>
+            <div className="text-xs text-muted-foreground mb-0.5 break-words" data-conversation-sender-address=""><BreakableAddress text={formatAddress(sender.email)} /></div>
           )}
           <div className="text-sm text-muted-foreground">
             {email.isScheduled && email.scheduledSendAt ? (
@@ -862,7 +862,7 @@ export function ConversationEmailBody({
   const structuredCards = useStructuredMail(phishingMarked ? null : email, source);
   const pluginBody = usePluginRenderedBody(email);
   // Inline cid: images as blob: URLs, the decrypted parts in place of the message's.
-  const { urls: cidBlobUrls, parts: cidParts } = useCidBlobUrls(blobClient, accountId, email.id, email.attachments, pluginBody.attachments);
+  const { urls: cidBlobUrls, parts: cidParts } = useCidBlobUrls(blobClient, accountId, email.id, bodyPictureParts(email, pluginBody), pluginBody.attachments);
   // The plugin can't vouch for its body: external content stays off, whatever was allowed.
   const allowExternal = externalAllowed && !pluginBody.blockExternal;
   // A winmail.dat's or an attached message's body and parts, decoded as the
@@ -1189,6 +1189,7 @@ export function ConversationEmailBody({
             downloadsOffRef={downloadsOffRef}
             selectionMenu={selectionMenu}
             onCidLink={openCidLink}
+            cidParts={cidParts}
             onReady={onFrameReady}
           />
         ) : (

@@ -31,7 +31,8 @@ vi.mock('@/hooks/use-connection-state', () => ({
   useConnectionState: () => ({ offline: mockOffline, reconnecting: false }),
 }));
 
-vi.mock('@/lib/offline/state', () => ({
+vi.mock('@/lib/offline/state', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/offline/state')>(),
   isOfflineNow: () => mockOffline,
 }));
 

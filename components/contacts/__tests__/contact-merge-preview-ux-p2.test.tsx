@@ -44,6 +44,11 @@ describe('the merge preview', () => {
   });
 });
 
+it('lists only the notes with text in the merge preview', () => {
+  render(<ContactMergeDialog cards={[{ ...anna, notes: { a: { note: '\r\n' } } }, annaOld] as ContactCard[]} groups={[]} onMerge={vi.fn()} onClose={vi.fn()} />);
+  expect(within(screen.getByTestId('merge-preview')).queryByText('t_notes')).toBeNull();
+});
+
 describe('Merge with…', () => {
   it('lists the contacts to pick by name', () => {
     const candidates = [named('3', 'Jürgen'), named('1', 'Alice'), named('5', 'Zoë'), named('2', 'anna'), named('4', 'Bob')];

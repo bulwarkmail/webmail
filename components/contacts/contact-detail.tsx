@@ -146,7 +146,7 @@ export function ContactDetail({ contact, onEdit, onDelete, placeQuestion = (butt
   const phones = contact.phones ? Object.values(contact.phones) : [];
   const orgs = contact.organizations ? Object.values(contact.organizations) : [];
   const addresses = contact.addresses ? Object.values(contact.addresses) : [];
-  const notes = contact.notes ? Object.values(contact.notes) : [];
+  const notes = Object.values(contact.notes ?? {}).filter((n) => n.note?.trim());
   const titles = contact.titles ? Object.values(contact.titles) : [];
   const jobTitles = titles.filter(t => t.kind !== "role");
   const onlineServices = contact.onlineServices ? Object.values(contact.onlineServices) : [];

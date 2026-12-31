@@ -1,6 +1,7 @@
 import { evictAll } from '@/lib/account-state-manager';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
+import { noteSignedIn } from '@/lib/auth/unfinished-sign-out';
 import { apiFetch, getLocaleFromPath, getPathPrefix, replaceWindowLocation } from '@/lib/browser-navigation';
 import { noteParkedSlots } from '@/lib/impersonation/parked-slots';
 import { IS_LITE } from '@/lib/lite';
@@ -143,6 +144,7 @@ export async function returnToOwnAccount(): Promise<void> {
   const registry = parseAccountRegistry(body?.registry);
   dropPersistedAccountState();
   noteParkedSlots([]);
+  noteSignedIn(0);
   if (registry) {
     // Written to storage only: the live store still shows the target until
     // the reload, and its writes go nowhere now.

@@ -171,9 +171,15 @@
       "other_account": "Đăng nhập đã được chấp nhận, nhưng máy chủ thư không xác nhận đây là cùng một tài khoản.",
       "name_in_use": "Địa chỉ này từng thuộc về một tài khoản khác vẫn còn trong trình duyệt này. Hãy xóa tài khoản đó khỏi đây trước, rồi đăng nhập lại.",
       "not_waiting": "Tài khoản này đã được đăng nhập hoặc bị xóa trong một thẻ khác. Hãy mở lại trang đăng nhập.",
-      "account_limit": "Danh sách tài khoản đã đầy. Hãy xóa một tài khoản khỏi đây trước, rồi đăng nhập lại."
+      "account_limit": "Danh sách tài khoản đã đầy. Hãy xóa một tài khoản khỏi đây trước, rồi đăng nhập lại.",
+      "store_not_cleared": "Không thể cất riêng dữ liệu được lưu trên thiết bị này dưới tên này. Hãy đóng các thẻ khác của Bulwark rồi thử lại.",
+      "browser_storage_full": "Bộ nhớ của trình duyệt dành cho Bulwark đã đầy nên không thể cất riêng dữ liệu được lưu ở đây dưới tên này. Hãy đăng xuất một tài khoản bạn không còn cần ở đây rồi thử lại, hoặc xóa dữ liệu của trang này trong cài đặt trình duyệt. Việc đó cũng xóa các thư chưa gửi được lưu ở đây."
     },
+    "remove_unsent": "Sẽ bị xóa cùng với tài khoản này: {items}.",
+    "remove_unsent_unknown": "Tài khoản này có thể có thư chưa gửi hoặc thay đổi chưa lưu ở đây. Chúng sẽ bị xóa.",
     "sign_in_as_new": "Đăng nhập bằng tài khoản mới",
+    "sign_out_unfinished": "Việc đăng xuất chưa hoàn tất nên trình duyệt này có thể vẫn đang đăng nhập. Xóa dữ liệu của trang này trong trình duyệt cũng kết thúc phiên đó.",
+    "sign_out_again": "Đăng xuất lại",
     "show_password": "Hiển thị mật khẩu",
     "hide_password": "Ẩn mật khẩu",
     "totp_toggle": "Tôi có mã từ ứng dụng xác thực",
@@ -1306,6 +1312,7 @@
     "add_link": "Thêm liên kết",
     "draft_saved": "Đã lưu bản nháp",
     "save_failed": "Lưu thất bại",
+    "plugin_save_failed": "Không thể lưu bản nháp vì một tiện ích chưa xử lý xong.",
     "discard_signed_out": "Không xóa bản nháp: tài khoản đã lưu bản nháp hiện không còn đăng nhập. Bản nháp vẫn nằm trong thư mục Bản nháp của tài khoản đó.",
     "to_placeholder": "Địa chỉ email người nhận",
     "cc_placeholder": "Người nhận CC",
@@ -6995,6 +7002,19 @@
     "reload": "Tải lại"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, other {# thư chưa gửi}}",
+      "changes": "{count, plural, other {# thay đổi chưa được lưu trên máy chủ}}"
+    },
+    "set_aside": {
+      "text": "Được giữ đóng kín trên thiết bị này, từ một tài khoản trước đây có tên này: {items}.",
+      "text_unknown": "Có thể thư chưa gửi hoặc thay đổi chưa lưu của một tài khoản trước đây có tên này đang được giữ đóng kín trên thiết bị này.",
+      "delete": "Xóa",
+      "delete_note": "Chúng không được hiển thị hay gửi đi. Không thể hoàn tác việc xóa.",
+      "checking": "Bulwark vẫn đang kiểm tra dữ liệu được lưu trên thiết bị này cho tài khoản này. Đóng các thẻ khác của Bulwark sẽ giúp ích.",
+      "own": "Các thư và thay đổi chưa gửi trước đây của bạn được lưu trên thiết bị này. Chúng sẽ trở lại khi không còn gì khác đang chờ gửi.",
+      "since": "Từ {date}"
+    },
     "settings": {
       "title": "Ngoại tuyến",
       "description": "Đọc và viết thư trên thiết bị này khi không có kết nối.",
@@ -10507,6 +10527,9 @@
       "website_url": "URL trang web công ty",
       "username_placeholder": "Văn bản giữ chỗ cho email đăng nhập",
       "forgot_password_url": "URL quên mật khẩu",
+      "welcome_title": "Tiêu đề chào mừng",
+      "welcome_text": "Nội dung chào mừng",
+      "welcome_text_description": "Hiển thị cùng tiêu đề trong thẻ đăng nhập, hoặc bên cạnh thẻ khi dùng bố cục chia đôi trên màn hình rộng. Một dòng trống sẽ bắt đầu đoạn mới. Có thể dùng **chữ đậm**, *chữ nghiêng* và [liên kết](https://example.com).",
       "accessibility_statement_url": "URL tuyên bố về hỗ trợ tiếp cận",
       "accessibility_feedback_url": "Báo cáo trở ngại khi sử dụng (URL hoặc email)",
       "feedback_placeholder": "{url} hoặc {email}",

@@ -24,6 +24,7 @@ import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseDurationParts } from '@/lib/calendar-duration';
 import { readParticipantRoles } from '@/lib/calendar-participant-roles';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
+import { calendarAddressKey } from '@/lib/calendar-address';
 import { mergePatchObjects, patchedAt, pointerPath } from '@/lib/jmap/patch-object';
 import { valueAtPointer } from '@/lib/jmap/patch-pointer';
 import { stableJson } from '@/lib/stable-json';
@@ -265,7 +266,7 @@ function mergeOverrideParticipants(
   override: CalendarEvent['participants'],
 ): CalendarEvent['participants'] {
   if (!override) return override;
-  const address = (p: CalendarParticipant) => (p.calendarAddress ?? '').toLowerCase();
+  const address = (p: CalendarParticipant) => calendarAddressKey(p.calendarAddress);
   const from = series ?? {};
   const merged: Record<string, CalendarParticipant> = {};
   for (const [id, participant] of Object.entries(override)) {

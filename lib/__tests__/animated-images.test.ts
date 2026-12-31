@@ -41,12 +41,16 @@ describe('isAnimatedImageData', () => {
 
 describe('imageIsAnimated', () => {
   it('reads the bytes of inline images', async () => {
-    expect(await imageIsAnimated('blob:x', async () => gif(2))).toBe(true);
-    expect(await imageIsAnimated('data:image/gif;base64,AA', async () => gif(1))).toBe(false);
+    const blobOf = (url: string) => (url === 'blob:moving' ? new Blob([gif(2) as BlobPart]) : undefined);
+    const dataUri = (frames: number) => `data:image/gif;base64,${btoa(String.fromCharCode(...gif(frames)))}`;
+    expect(await imageIsAnimated('blob:moving', blobOf)).toBe(true);
+    expect(await imageIsAnimated('blob:unknown', blobOf)).toBe(false);
+    expect(await imageIsAnimated(dataUri(2))).toBe(true);
+    expect(await imageIsAnimated(dataUri(1))).toBe(false);
   });
   it('goes by the name for remote images', async () => {
     expect(remoteImageMayBeAnimated('https://cdn.example/promo.GIF?x=1')).toBe(true);
-    expect(await imageIsAnimated('https://cdn.example/photo.jpg', async () => gif(2))).toBe(false);
+    expect(await imageIsAnimated('https://cdn.example/photo.jpg', () => new Blob([gif(2) as BlobPart]))).toBe(false);
   });
   // #1872: through this server's proxy the path ends in a token.
   it('goes by the carried name for proxied remote images', () => {
@@ -90,6 +94,14 @@ describe('pauseAnimatedImages', () => {
       .filter((el) => display(doc, el) !== 'none')
       .map((el) => el.textContent)
       .join('|');
+
+  it('pauses an inline part without fetching its blob: URL', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    const doc = frameDoc('<img src="blob:part">');
+    pauseAnimatedImages(doc, { play: 'Play', pause: 'Pause' }, { blobOf: () => new Blob([gif(2) as BlobPart]) });
+    await vi.waitFor(() => expect(doc.querySelector('[data-bulwark-still]')).not.toBeNull());
+    expect(fetched).not.toHaveBeenCalled();
+  });
 
   it('shows the first frame as a picture with a Play toggle, then Pause while it plays', async () => {
     const doc = frameDoc('<a href="https://ex.com"><img src="https://cdn.example/a.gif" class="hero" alt="Dancing cat"></a>');

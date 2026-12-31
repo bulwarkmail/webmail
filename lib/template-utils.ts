@@ -2,6 +2,7 @@ import { uploadDataImages } from './data-images';
 import { sanitizeEmailHtml } from './email-sanitization';
 import { parseHtmlSafely } from './email-text';
 import { escapeHtml } from './html-escape';
+import { foldCase } from './lower-case-same-length';
 import type { EmailTemplate, TemplateSender } from './template-types';
 import { BUILT_IN_PLACEHOLDERS } from './template-types';
 import { generateUUID } from './uuid';
@@ -113,12 +114,12 @@ export function isBuiltInPlaceholder(name: string): boolean {
 }
 
 export function filterTemplates(templates: EmailTemplate[], query: string): EmailTemplate[] {
-  const lower = query.toLowerCase();
+  const lower = foldCase(query);
   return templates.filter(
     (t) =>
-      t.name.toLowerCase().includes(lower) ||
-      t.subject.toLowerCase().includes(lower) ||
-      t.category.toLowerCase().includes(lower)
+      foldCase(t.name).includes(lower) ||
+      foldCase(t.subject).includes(lower) ||
+      foldCase(t.category).includes(lower)
   );
 }
 
