@@ -27,6 +27,7 @@ function setup() {
   server.addEmail({ id: 'b', threadId: 't1', subject: 'Bee', keywords: { $seen: true }, mailboxIds: { inbox: true } });
   server.addEmail({ id: 'c', threadId: 't2', subject: 'Sea', keywords: { $seen: true }, mailboxIds: { trash: true } });
   const db = openMemoryStore();
+  const events: string[] = [];
   const engine = new AccountEngine({
     account: 'a@fake.test',
     db,
@@ -36,8 +37,9 @@ function setup() {
     scope: { ...DEFAULT_SCOPE, days: null },
     now: () => clock,
     sleep: async () => {},
+    emit: (event) => { events.push(event.type); },
   });
-  return { server, db, engine };
+  return { server, db, engine, events };
 }
 
 let t: ReturnType<typeof setup>;
@@ -277,8 +279,12 @@ describe('conflicts', () => {
     const { conflicts } = await read();
     expect(conflicts[0].summary).toEqual({ subject: 'Aye', op: 'update', reason: 'refused', detail: 'Read only' });
     expect((await local('a')).keywords).toEqual({});
+    t.events.length = 0;
     await t.engine.areaCall('outbox.dismissConflict', { id: conflicts[0].id });
     expect((await read()).conflicts).toEqual([]);
+    // The other tabs hear of it once.
+    await t.engine.areaCall('outbox.dismissConflict', { id: conflicts[0].id });
+    expect(t.events).toEqual(['changed']);
   });
 
   it('shows a change to a message gone from the server, and removes the local copy', async () => {
@@ -460,6 +466,38 @@ describe('when the server can\'t be reached during a flush', () => {
 describe('sends', () => {
   const summary = { subject: 'S', to: ['b@example.org'] };
   const item = { kind: 'email', args: [['b@example.org'], 'S', 'x'] };
+
+  it('tells the other tabs a message is waiting', async () => {
+    const events: Array<{ type: string; collections?: string[] }> = [];
+    const engine = new AccountEngine({
+      account: 'a@fake.test',
+      db: openMemoryStore(),
+      session: FAKE_SESSION,
+      transport: t.server,
+      areas: [mailArea, outboxArea],
+      scope: { ...DEFAULT_SCOPE, days: null },
+      now: () => NOW,
+      sleep: async () => {},
+      emit: (event) => { events.push(event); },
+    });
+    const id = await engine.areaCall('outbox.queueSend', { summary, item });
+    expect(events).toContainEqual({ type: 'changed', account: 'a@fake.test', collections: ['Outbox'] });
+
+    const told = async (call: string, params: object) => {
+      events.length = 0;
+      await engine.areaCall(call, params);
+      return events.length;
+    };
+    // Whatever changes the entry afterwards is told once, and what changes nothing isn't.
+    expect(await told('outbox.claim', { id })).toBe(1);
+    expect(await told('outbox.claim', { id })).toBe(0);
+    expect(await told('outbox.settleStale', { before: NOW })).toBe(0);
+    expect(await told('outbox.settleStale', { before: NOW + 1 })).toBe(1);
+    expect(await told('outbox.update', { id, status: 'waiting' })).toBe(1);
+    expect(await told('outbox.remove', { id })).toBe(1);
+    expect(await told('outbox.remove', { id })).toBe(0);
+    expect(await told('outbox.update', { id, status: 'waiting' })).toBe(0);
+  });
 
   it('takes an entry for sending once: a second claim loses', async () => {
     const id = await t.engine.areaCall('outbox.queueSend', { summary, item, messageId: 'fixed@example.org' }) as number;
