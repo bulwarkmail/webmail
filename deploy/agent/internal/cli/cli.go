@@ -302,7 +302,7 @@ func explain(c codes.Code, err error) string {
 	msg := err.Error()
 	switch c {
 	case codes.DiskFull:
-		return msg + "\nFree some space (`docker system prune`, `bulwark backup prune`) and try again."
+		return msg + "\nFree some space (`docker builder prune`, `bulwark backup prune`) and try again."
 	case codes.VersionServerUnreachable:
 		return msg + "\nCheck this machine's internet connection and DNS, then run `bulwark update` again."
 	case codes.NotReady, codes.ConfigUnreadable, codes.DiedAfterSwitch:
@@ -525,6 +525,9 @@ func statusText(s control.Status, now time.Time) string {
 	if s.State != control.StateIdle {
 		fmt.Fprintf(&b, "Busy: %s\n", s.State)
 	}
+	if s.PendingRecovery != "" {
+		fmt.Fprintf(&b, "Recovery paused: %s\n", s.PendingRecovery)
+	}
 	if s.Previous != nil {
 		fmt.Fprintf(&b, "Rollback goes to %s\n", s.Previous.Version)
 	}
@@ -560,6 +563,9 @@ func statusText(s control.Status, now time.Time) string {
 	}
 	if s.Last != nil {
 		fmt.Fprintf(&b, "Last run: %s\n", runLine(*s.Last))
+		if s.Last.Note != "" {
+			fmt.Fprintf(&b, "Note: %s\n", plain.Lines(s.Last.Note))
+		}
 		if r := s.Last.Reason; r != nil && codes.Meaning(*r) != "" {
 			fmt.Fprintf(&b, "Why: %s (bulwark logs --run %s)\n", codes.Meaning(*r), s.Last.ID)
 		}
@@ -603,6 +609,9 @@ func mailProxyText(m *control.MailProxy, loc *time.Location) string {
 	}
 	if r := m.Last; r != nil && r.Result != control.ResultOK {
 		s += fmt.Sprintf("Last mail proxy run: %s\n", runLine(*r))
+		if r.Note != "" {
+			s += fmt.Sprintf("Mail proxy note: %s\n", plain.Lines(r.Note))
+		}
 	}
 	return s
 }

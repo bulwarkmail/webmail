@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
-import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearStalwartAuthContextInStore } from '@/lib/stalwart/auth-context';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
@@ -10,6 +10,7 @@ import { clearPairReauthInStore } from '@/lib/auth/pair-reauth';
 import { revokeWopiTokens } from '@/lib/wopi/revocation';
 import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { readImpersonationConfig } from '@/lib/impersonation/master-config';
+import { impersonationMarkerOptions } from '@/lib/impersonation/grant-cookie';
 import { IMPERSONATION_MARKER_COOKIE } from '@/lib/impersonation/marker-cookie';
 import { revokeImpersonationGrant } from '@/lib/impersonation/revoke-grant';
 import {
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest) {
     throw error;
   }
   // Spent either way: a handle that did not open is no use any more.
-  cookieStore.delete(IMPERSONATION_RESTORE_COOKIE);
+  deleteCookie(cookieStore, IMPERSONATION_RESTORE_COOKIE);
   if (!record || !grant) {
     return NextResponse.json({ error: 'Nothing to return to' }, { status: 410, headers: NO_STORE });
   }
@@ -112,11 +113,11 @@ export async function POST(request: NextRequest) {
   // End the target session the way signing out of slot 0 does.
   await revokeWopiTokens(cookieStore, 0);
   await endAdminSessionOfLogins(request, [0], 'support_session');
-  cookieStore.delete(sessionCookieName(0));
+  deleteCookie(cookieStore, sessionCookieName(0));
   clearStalwartAuthContextInStore(cookieStore, 0);
   await revokeImpersonationGrant(cookieStore);
   await clearPairReauthInStore(cookieStore, 0);
-  cookieStore.delete(IMPERSONATION_MARKER_COOKIE);
+  deleteCookie(cookieStore, IMPERSONATION_MARKER_COOKIE, impersonationMarkerOptions());
 
   // The parked cookie is the one POST /api/auth/session wrote, sealed as it
   // was: it goes back with the lifetime that sign-in asked for (30 days, or

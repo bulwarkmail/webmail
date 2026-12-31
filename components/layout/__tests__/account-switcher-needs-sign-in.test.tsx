@@ -15,7 +15,7 @@ const { useAccountStore } = await import('@/stores/account-store');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 const { markLoginRefused, setRefusedCount, dropRefusedLogin } = await import('@/lib/devices/wipe-state');
-const { useOfflineStore, markEvicted, clearEvicted } = await import('@/lib/offline/state');
+const { markEvicted, clearEvicted, writeEnabled } = await import('@/lib/offline/state');
 
 const A = 'a@example.com';
 const B = 'b@example.com';
@@ -35,7 +35,7 @@ beforeEach(() => {
   useAccountStore.setState({ accounts: [account(A)] } as never);
   useAuthStore.setState({ activeAccountId: A } as never);
   useSettingsStore.setState({ interfaceLayout: 'default' } as never);
-  useOfflineStore.setState({ enabled: [A, B] });
+  writeEnabled([A, B]);
   markLoginRefused(B, { certain: true, seenBy: [A], label: B, username: B });
   markEvicted(B);
 });

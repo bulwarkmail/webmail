@@ -155,10 +155,11 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     if (!client || isProcessing) return;
     setIsProcessing(true);
     try {
-      const messages = messagesOf(keysFor('notSpam'));
+      const keys = keysFor('notSpam');
+      const messages = messagesOf(keys);
       const emailIds = messages.map(e => e.id);
       const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
-      if (await batchUndoSpam(client, emailIds)) {
+      if (await batchUndoSpam(client, emailIds, keys)) {
         toastWithUndo(tSpam('toast_not_spam_batch', { count: emailIds.length }), undoMoveAction(emailStore.getState, client, restore, undo));
       }
     } catch {
@@ -172,14 +173,15 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     if (!client || isProcessing) return;
     setIsProcessing(true);
     try {
-      const messages = messagesOf(keysFor('spam'));
+      const keys = keysFor('spam');
+      const messages = messagesOf(keys);
       if (messages.length === 0) {
         sayNothingTaken('spam');
         return;
       }
       const emailIds = messages.map(e => e.id);
       const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
-      if (await batchMarkAsSpam(client, emailIds)) {
+      if (await batchMarkAsSpam(client, emailIds, keys)) {
         toastWithUndo(tSpam('toast_batch', { count: emailIds.length }), undoMoveAction(emailStore.getState, client, restore, undo));
       }
     } catch {

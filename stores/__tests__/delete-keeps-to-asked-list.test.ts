@@ -4,7 +4,8 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
-import { currentLeaveView } from '@/stores/email/deletes';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
+import { currentLeaveView, foreverDelete } from '@/stores/email/deletes';
 import { beginEmailListRequest } from '@/stores/email/list-requests';
 import { useSettingsStore } from '@/stores/settings-store';
 
@@ -30,7 +31,7 @@ let client: Record<string, ReturnType<typeof vi.fn>>;
 beforeEach(() => {
   client = {
     getAccountId: vi.fn(() => 'own'), getMailboxes: vi.fn().mockResolvedValue(folders),
-    batchDeleteEmails: vi.fn().mockResolvedValue(undefined), batchMoveEmails: vi.fn().mockResolvedValue(undefined),
+    batchDeleteEmails: vi.fn().mockResolvedValue(undefined), getEmailPlaces: vi.fn(placesAsShown), batchMoveEmails: vi.fn().mockResolvedValue(undefined),
     removeEmailsFromMailbox: vi.fn().mockResolvedValue(undefined), moveToTrash: vi.fn().mockResolvedValue(undefined),
   };
   useAuthStore.setState({ activeAccountId: 'carol', client: client as never, getClientForAccount: (id: string) => (id === 'carol' ? client : undefined) as never });
@@ -47,7 +48,7 @@ describe('a delete', () => {
   it('keeps to the ticked messages until the last request', async () => {
     useEmailStore.setState({ selectedMailbox: 'trash', emails: [message('a', 'trash'), message('b', 'trash', 'inbox'), message('c', 'work')] });
     client.batchDeleteEmails.mockImplementation(async () => open('team:inbox', [message('b', 'inbox'), message('c', 'inbox')]));
-    await useEmailStore.getState().batchDelete(client as never, new Set(['a', 'b', 'c']), new Set(['a']));
+    await useEmailStore.getState().batchDelete(client as never, new Set(['a', 'b', 'c']), foreverDelete([useEmailStore.getState().emails[0]]));
     expect(client.batchDeleteEmails.mock.calls).toEqual([[['a'], undefined]]);
     expect(client.removeEmailsFromMailbox.mock.calls).toEqual([[['b'], 'trash', undefined]]);
     expect(client.batchMoveEmails.mock.calls).toEqual([[['c'], 'trash', undefined, false]]);
@@ -82,7 +83,7 @@ describe('a delete', () => {
       selectedMailbox: 'trash', emails: [message('a', 'trash'), message('b', 'trash', 'inbox'), message('c', 'work')], selectedEmailKeys: new Set(['a', 'b', 'c']),
     });
     client.batchDeleteEmails.mockImplementation(async () => openOther('team:inbox'));
-    await useEmailStore.getState().batchDelete(client as never, undefined, new Set(['a']));
+    await useEmailStore.getState().batchDelete(client as never, undefined, foreverDelete([useEmailStore.getState().emails[0]]));
     expect(client.batchMoveEmails).toHaveBeenCalledTimes(1);
     expect(shown()).toEqual([['a', 'b', 'c'], 'b', ['c'], true]);
   });
@@ -114,7 +115,7 @@ describe('a delete', () => {
     useAuthStore.setState({ getClientForAccount: ((id: string) => (id === 'dave' ? his : client)) as never, getAllConnectedClients: (() => new Map([['carol', client], ['dave', his]])) as never });
     client.batchDeleteEmails.mockImplementation(async () => useEmailStore.getState().selectAccountMailbox(null, 'trash'));
     const before = useEmailStore.getState().mailboxes;
-    await useEmailStore.getState().batchDelete(client as never, new Set(['a', 'b', 'c']), new Set(['a']));
+    await useEmailStore.getState().batchDelete(client as never, new Set(['a', 'b', 'c']), foreverDelete([useEmailStore.getState().emails[0]]));
     const counts = Object.fromEntries(useEmailStore.getState().accountMailboxes.dave.map((m) => [m.id, m.totalEmails]));
     // b left the Trash and c came in; the destroyed one's count is the server's.
     expect(counts).toMatchObject({ work: 4, trash: 5 });

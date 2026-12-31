@@ -27,7 +27,7 @@ import { formatRejectedRecipients, SendUnconfirmedError } from "@/lib/jmap/email
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
-import type { QuickReplyExtras } from "@/hooks/use-quick-reply";
+import type { QuickReplyDraftExtras, QuickReplyExtras } from "@/hooks/use-quick-reply";
 import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureLinksSent } from "@/lib/signature-inline-images";
 import { reportSignatureLinks, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import { checkProtection } from "@/lib/outgoing/data-protection";
@@ -656,7 +656,7 @@ export function useOutgoingMail({
   };
 
   // Before an automatic sign-out: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }): Promise<string | void> => {
+  const handleSaveQuickReplyDraft = async (body: string, extra?: QuickReplyDraftExtras): Promise<string | void> => {
     // `email` and `login`: the message a reply that did not go out answers,
     // when the reader has moved on. Saved through that message's login, from
     // that login's addresses, as its quick reply would have been sent.
@@ -669,7 +669,7 @@ export function useOutgoingMail({
     const sharedEmail = sharedMailboxEmailOf(emailStore.getState(), answered, { clientAccountId: login });
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
-      pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
+      pluginIdentityId: extra?.identityId, draftId: extra?.draftId, composerId: extra?.composerId,
       selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     });
   };

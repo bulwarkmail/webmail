@@ -25,10 +25,14 @@ export function generateAccountId(username: string, serverUrl: string): string {
 
 type SignsInAs = { id: string; username: string; serverUrl: string };
 
-/** The account of the list that signs in as `username` on that host. */
+/**
+ * The account of the list that signs in as `username` on that host. Beside one
+ * that got the name later, the one whose id is made from it.
+ */
 export function accountNamed<T extends SignsInAs>(accounts: readonly T[], username: string, serverUrl: string): T | undefined {
   const id = generateAccountId(username, serverUrl);
-  return accounts.find((account) => generateAccountId(account.username, account.serverUrl) === id);
+  const named = accounts.filter((account) => generateAccountId(account.username, account.serverUrl) === id);
+  return named.find((account) => account.id === id) ?? named[0];
 }
 
 /**

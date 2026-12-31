@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
 import { SessionConnection } from '@/lib/jmap/core/session';
 import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
+import { mailOrigin, originOf } from '@/lib/jmap/core/origin';
+import type { RealRecord } from '@/lib/jmap/stand-in-ids';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import { DEFAULT_SCOPE } from '../area';
 import { flushDrafts } from '../drafts/flush';
@@ -14,6 +16,7 @@ import { AccountEngine } from '../engine/account-engine';
 import type { MethodCall } from '../engine/transport';
 import { mailArea } from '../mail';
 import { outboxArea } from '../outbox';
+import type { PendingPatch } from '../outbox/flush-patches';
 import { draftFlushIo, flushPending } from './helpers/draft-flush';
 import { FakeJmapDrafts } from './helpers/fake-drafts';
 import { JMAP_ACCOUNT } from './helpers/fake-jmap';
@@ -98,7 +101,7 @@ beforeEach(async () => {
     },
     recordBlob: () => {},
     holdUpload: async (_client, file) => engine.areaCall('outbox.holdFile', { name: file.name, type: file.type, data: new Uint8Array(await file.arrayBuffer()) }) as Promise<{ blobId: string; size: number; type: string }>,
-    resolveStandIns: (_client, ids) => engine.areaCall('drafts.resolveStandIns', { ids }) as Promise<Record<string, string | null>>,
+    resolveStandIns: (_client, ids) => engine.areaCall('drafts.resolveStandIns', { ids }) as Promise<Record<string, RealRecord | null>>,
     resolveHeldAttachments: async (_client, attachments) => {
       const out = [];
       for (const attachment of attachments) {
@@ -283,6 +286,36 @@ describe('a file attached offline', () => {
       SessionConnection.NETWORK_RETRY_DELAY_MS = retryDelay;
     }
     expect(holdUpload).not.toHaveBeenCalled();
+  });
+});
+
+describe('a stand-in named for another account than its draft is in', () => {
+  it('and one read by its stand-in says the account it was read from', async () => {
+    online = false;
+    const id = await saveDraft('First');
+    online = true;
+    await flushAll();
+    wire.length = 0;
+    const read = await client.getEmail(id);
+    expect(wire.map(([, args]) => args.ids)).toEqual([[server.drafts()[0].id]]);
+    expect(originOf(read)).toBe(mailOrigin('https://fake.test', JMAP_ACCOUNT, JMAP_ACCOUNT));
+  });
+
+  it.each([
+    ['read', async (id: string) => { expect(await client.getEmail(id, 'other').catch(() => null)).toBeNull(); }, []],
+    ['changed', (id: string) => client.markAsRead(id, false, 'other'), ['update']],
+    ['deleted', (id: string) => client.deleteEmail(id, 'other'), ['destroy']],
+  ] as const)('never reaches the server when it is %s: that id can be another message there', async (_what, act, queued) => {
+    online = false;
+    const id = await saveDraft('First');
+    online = true;
+    await flushAll();
+    const real = server.drafts()[0].id;
+    wire.length = 0;
+    await act(id);
+    expect(wire).toEqual([]);
+    const pending = await engine.areaCall('outbox.pendingPatches', {}) as PendingPatch[];
+    expect(pending.map((row) => [row.op, row.jmap, row.recordId])).toEqual(queued.map((op) => [op, JMAP_ACCOUNT, real]));
   });
 });
 

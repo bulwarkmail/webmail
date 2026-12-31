@@ -51,6 +51,71 @@ describe('opening an account', () => {
   });
 });
 
+describe('a store that moved to another id while it was being opened', () => {
+  /** An opening that hangs until it is let go, and key records that can change meanwhile. */
+  function slow() {
+    const storage = new FakeStorage();
+    const open = storage.open.bind(storage);
+    const inUse = new Map<string, number>();
+    let most = 0;
+    let letGo = () => {};
+    let wait = new Promise<void>((resolve) => { letGo = resolve; });
+    storage.open = async (file) => {
+      inUse.set(file, (inUse.get(file) ?? 0) + 1);
+      most = Math.max(most, inUse.get(file)!);
+      await wait;
+      const db = await open(file);
+      return { ...db, close: () => { inUse.set(file, inUse.get(file)! - 1); } };
+    };
+    const records = new Map([['a', '/a1.db']]);
+    const running = new StoreHost({ areas: [mailArea], storage, emit: () => {}, needAuth: () => {}, isAccountFile: async (account, file) => records.get(account) === file });
+    return { storage, running, records, letGo: () => { letGo(); wait = Promise.resolve(); }, most: () => most, inUse };
+  }
+
+  it.each([
+    ['a close came in between', (running: StoreHost) => running.closeAccount('a')],
+    ['the key record says so, and no close came', async () => {}],
+  ])('is not in use under the first one: %s', async (_case, meanwhile) => {
+    const { running, records, letGo, inUse } = slow();
+    const opening = running.openAccount(params('/a1.db'));
+    await Promise.resolve();
+    records.delete('a');
+    records.set('aside:1', '/a1.db');
+    await meanwhile(running);
+    letGo();
+    await expect(opening).rejects.toMatchObject({ name: 'StoreAccountClosedError' });
+    await expect(running.call('area', { account: 'a', name: 'mail.session', params: undefined })).rejects.toMatchObject({ name: 'StoreAccountClosedError' });
+    expect(inUse.get('/a1.db') ?? 0).toBe(0);
+  });
+
+  it('a close alone voids an opening, whatever the record says', async () => {
+    const { running, letGo } = slow();
+    const opening = running.openAccount(params('/a1.db'));
+    await new Promise((resolve) => setTimeout(resolve));
+    await running.closeAccount('a');
+    letGo();
+    await expect(opening).rejects.toMatchObject({ name: 'StoreAccountClosedError' });
+  });
+
+  it('has its file open once at any time', async () => {
+    const { running, records, letGo, most, inUse } = slow();
+    const first = running.openAccount(params('/a1.db')).catch(() => null);
+    await Promise.resolve();
+    records.delete('a');
+    records.set('aside:1', '/a1.db');
+    const second = running.openAccount(params('/a1.db', FAKE_SESSION, 'aside:1'));
+    letGo();
+    await Promise.all([first, second]);
+    // And from an id that has it open already.
+    records.delete('aside:1');
+    records.set('a', '/a1.db');
+    await running.openAccount(params('/a1.db'));
+    expect(most()).toBe(1);
+    expect(inUse.get('/a1.db')).toBe(1);
+    await running.closeAll();
+  });
+});
+
 describe('a database that cannot be prepared', () => {
   it('is closed again, and a new file goes', async () => {
     const storage = new FakeStorage();

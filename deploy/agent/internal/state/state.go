@@ -59,24 +59,43 @@ const (
 	StepRollback = "rollback" // undoing an update after the switch
 )
 
+// Restore phases inside StepRestore (and mail proxy's watch step). Keeping
+// Journal.Step on a value agents up to 1.26.3 already handle lets the
+// self-update guard recover cleanly if it rolls back while a restore is open.
+const (
+	PhaseStage  = "stage"  // unpack and verify backup beside live data (live untouched)
+	PhaseSwap   = "swap"   // short rename swap on every volume (old data kept in restoreDir)
+	PhaseCommit = "commit" // all volumes swapped and synced; removing old data
+)
+
 // Journal is the run in progress.
 type Journal struct {
-	RunID      string      `json:"runId"`
-	Action     string      `json:"action"` // update, rollback, restart, restore
-	Step       string      `json:"step"`
-	StartedAt  time.Time   `json:"startedAt"`
-	From       *Deployment `json:"from"`
-	To         *Deployment `json:"to"`
-	BackupID   string      `json:"backupId,omitempty"`
-	Restore    string      `json:"restore,omitempty"` // backup to restore (rollback --restore-data, backup restore)
-	SwitchedAt *time.Time  `json:"switchedAt,omitempty"`
-	Reason     string      `json:"reason,omitempty"` // why a rollback step runs
+	RunID        string      `json:"runId"`
+	Action       string      `json:"action"` // update, rollback, restart, restore
+	Step         string      `json:"step"`
+	RestorePhase string      `json:"restorePhase,omitempty"`
+	StartedAt    time.Time   `json:"startedAt"`
+	From         *Deployment `json:"from"`
+	To           *Deployment `json:"to"`
+	BackupID     string      `json:"backupId,omitempty"`
+	Restore      string      `json:"restore,omitempty"` // backup to restore (rollback --restore-data, backup restore)
+	RestoreDir   string      `json:"restoreDir,omitempty"`
+	SwitchedAt   *time.Time  `json:"switchedAt,omitempty"`
+	Reason       string      `json:"reason,omitempty"` // why a rollback step runs
 	// Restored is set as soon as a rollback's restore finished, so an
 	// agent that stops later does not restore the backup again.
 	Restored *control.DataRestored `json:"restored,omitempty"`
 	// KeepTarget leaves the target off the skip list when the rollback
 	// finishes, for failures that are not the target's fault.
 	KeepTarget bool `json:"keepTarget,omitempty"`
+}
+
+// StepLabel names the step and restore phase for logs and status.
+func (j Journal) StepLabel() string {
+	if j.RestorePhase != "" {
+		return j.Step + "/" + j.RestorePhase
+	}
+	return j.Step
 }
 
 // MailProxy is what is known about the mail proxy, when the install has one.
@@ -94,13 +113,24 @@ type MailProxy struct {
 // ProxyJournal is the mail proxy run in progress. For a Rollback, From is the
 // version to go back to and To the one that runs.
 type ProxyJournal struct {
-	RunID     string    `json:"runId"`
-	Step      string    `json:"step"`
-	StartedAt time.Time `json:"startedAt"`
-	From      *Image    `json:"from"`
-	To        Image     `json:"to"`
-	BackupID  string    `json:"backupId,omitempty"`
-	Rollback  bool      `json:"rollback,omitempty"`
+	RunID        string                `json:"runId"`
+	Step         string                `json:"step"`
+	RestorePhase string                `json:"restorePhase,omitempty"`
+	StartedAt    time.Time             `json:"startedAt"`
+	From         *Image                `json:"from"`
+	To           Image                 `json:"to"`
+	BackupID     string                `json:"backupId,omitempty"`
+	RestoreDir   string                `json:"restoreDir,omitempty"`
+	Rollback     bool                  `json:"rollback,omitempty"`
+	Restored     *control.DataRestored `json:"restored,omitempty"`
+}
+
+// StepLabel names the step and restore phase for logs and status.
+func (j ProxyJournal) StepLabel() string {
+	if j.RestorePhase != "" {
+		return j.Step + "/" + j.RestorePhase
+	}
+	return j.Step
 }
 
 // State is the whole file.

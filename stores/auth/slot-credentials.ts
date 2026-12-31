@@ -762,18 +762,18 @@ export type SlotCredential =
  * another tab signed the account in again elsewhere, its entry and the
  * credential are that sign-in's.
  */
-export async function readSlotCredential(entry: AccountEntry): Promise<SlotRead> {
+export async function readSlotCredential(entry: AccountEntry, { adopt = true }: { adopt?: boolean } = {}): Promise<SlotRead> {
   const moved = movedBySignIn(entry);
-  useAccountStore.getState().updateAccount(entry.id, moved);
+  if (adopt) useAccountStore.getState().updateAccount(entry.id, moved);
   const account = { ...entry, ...moved };
-  const adoptSignIn = adoptSignInOf(account);
+  const adoptSignIn = adopt ? adoptSignInOf(account) : null;
   const read = await readCredentialOf(account);
-  if (read.credential) adoptSignIn();
+  if (read.credential) adoptSignIn?.();
   if (read.credential || (read.answer.status !== 401 && read.answer.status !== 409)) return read;
   const elsewhere = signInElsewhere(account);
   if (!elsewhere) return read;
-  useAccountStore.getState().updateAccount(account.id, elsewhere);
-  return readSlotCredential({ ...account, ...elsewhere });
+  if (adopt) useAccountStore.getState().updateAccount(account.id, elsewhere);
+  return readSlotCredential({ ...account, ...elsewhere }, { adopt });
 }
 
 type SlotRead = { credential: SlotCredential } | { credential: null; answer: Response };

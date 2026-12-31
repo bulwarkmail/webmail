@@ -171,8 +171,12 @@
       "other_account": "De aanmelding is geaccepteerd, maar de mailserver bevestigt niet dat dit hetzelfde account is.",
       "name_in_use": "Dit adres hoorde bij een ander account dat nog in deze browser staat. Verwijder dat account hier eerst en meld je daarna opnieuw aan.",
       "not_waiting": "Dit account is in een ander tabblad aangemeld of verwijderd. Open de aanmeldpagina opnieuw.",
-      "account_limit": "De accountlijst is vol. Verwijder hier eerst een account en meld je daarna opnieuw aan."
+      "account_limit": "De accountlijst is vol. Verwijder hier eerst een account en meld je daarna opnieuw aan.",
+      "store_not_cleared": "Gegevens die op dit apparaat onder deze naam worden bewaard, konden niet apart worden gezet. Sluit de andere tabbladen van Bulwark en probeer het opnieuw.",
+      "browser_storage_full": "De opslag van de browser voor Bulwark is vol, dus konden gegevens die hier onder deze naam worden bewaard niet apart worden gezet. Meld een account af dat je hier niet meer nodig hebt en probeer het opnieuw, of verwijder de gegevens van deze site in de browserinstellingen. Daarmee verwijder je ook niet-verzonden berichten die hier worden bewaard."
     },
+    "remove_unsent": "Wordt samen met dit account verwijderd: {items}.",
+    "remove_unsent_unknown": "Dit account heeft hier mogelijk niet-verzonden berichten of niet-opgeslagen wijzigingen. Ze worden verwijderd.",
     "sign_in_as_new": "Aanmelden als nieuw account",
     "show_password": "Wachtwoord tonen",
     "hide_password": "Wachtwoord verbergen",
@@ -208,10 +212,10 @@
     "demo_tagline": "Ervaar een complete e-mailclient. Geen account nodig.",
     "demo_no_signup": "Geen registratie nodig - verken vrij met voorbeeldgegevens",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "De mobiele Bulwark-app openen?",
+      "description": "Deze aanmeldpagina is geopend door een app op dit apparaat. Je aanmelding voor {username} wordt doorgegeven aan de app die de Bulwark-link heeft geregistreerd. Ga alleen verder als je dit vanuit de mobiele Bulwark-app bent gestart.",
+      "confirm": "Doorgeven aan de app",
+      "cancel": "In de webmail blijven"
     },
     "web_app": {
       "entry_title": "Voer de code uit je browser in",
@@ -371,9 +375,9 @@
     "unified_all_unread": "Alle ongelezen",
     "unified_all_starred": "Alle met ster",
     "unified_all_mail": "Alle e-mail",
-    "remove_account": "Remove account",
+    "remove_account": "Account verwijderen",
     "remove_account_title": "Account verwijderen?",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "{account} van dit apparaat verwijderen? Je kunt het later weer toevoegen.",
     "labels": "Labels",
     "create_label": "Nieuw label maken",
     "mv_tasks": "Taken",
@@ -562,7 +566,7 @@
     },
     "permanent_delete_confirm_title": "Deze e-mail definitief verwijderen?",
     "permanent_delete_confirm_message": "Deze e-mail wordt definitief verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
-    "permanent_delete_confirm_batch_message": "Deze {count, plural, one {1 e-mail} other {# e-mails}} worden definitief verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
+    "permanent_delete_confirm_batch_message": "{count, plural, one {Deze e-mail wordt definitief verwijderd.} other {Deze # e-mails worden definitief verwijderd.}} Deze actie kan niet ongedaan worden gemaakt.",
     "empty_folder": {
       "button": "Map legen",
       "confirm_title": "Map legen",
@@ -677,7 +681,7 @@
     "forward": "Doorsturen",
     "delete": "Verwijderen",
     "archive": "Archiveren",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "Archiefmap niet gevonden — kan e-mail niet archiveren",
     "star": "Ster toevoegen",
     "unstar": "Ster verwijderen",
     "mark_unread": "Markeren als ongelezen",
@@ -1213,7 +1217,7 @@
     "delete_forever_batch_message": "{count, plural, one {Je kunt het niet terughalen.} other {Je kunt ze niet terughalen.}}",
     "delete_conversation_forever_title": "Dit gesprek definitief verwijderen?",
     "delete_conversation_forever_message": "{count, plural, one {Je kunt het bericht ervan niet terughalen.} other {Je kunt de # berichten ervan niet terughalen.}}",
-    "delete_mixed_message": "{forever, plural, one {# bericht wordt definitief verwijderd} other {# berichten worden definitief verwijderd}}, {trash, plural, other {# gaan naar de prullenbak}}.",
+    "delete_mixed_message": "{forever, plural, one {# bericht wordt definitief verwijderd} other {# berichten worden definitief verwijderd}}, {trash, plural, one {# gaat naar de prullenbak} other {# gaan naar de prullenbak}}.",
     "leave_line": "{count, plural, one {Het verlaat {folder} en blijft in de andere map.} other {# berichten verlaten {folder} en blijven in hun andere mappen.}}",
     "leave_title": "Uit {folder} verwijderen?",
     "remove": "Verwijderen",
@@ -1289,7 +1293,7 @@
     "send": "Verzenden",
     "cancel": "Annuleren",
     "attach": "Bijlage toevoegen",
-    "attach_photos": "Photos & Videos",
+    "attach_photos": "Foto's en video's",
     "attach_files": "Files",
     "attach_from_files": "Bijvoegen uit Bestanden",
     "files_picker": {
@@ -1303,6 +1307,7 @@
     "saving": "Opslaan...",
     "draft_saved": "Concept opgeslagen",
     "save_failed": "Opslaan mislukt",
+    "plugin_save_failed": "Het concept is niet opgeslagen omdat een plug-in het niet kon voorbereiden.",
     "discard_signed_out": "Het concept is niet verwijderd: het account waarin het is opgeslagen, is niet meer aangemeld. Het blijft in de concepten van dat account.",
     "to_placeholder": "E-mailadressen van ontvangers",
     "cc_placeholder": "CC-ontvangers",
@@ -2041,8 +2046,8 @@
         "label": "Gecombineerd postvak",
         "description": "Gecombineerde mappen (Postvak IN, Verzonden, enz.) tonen voor het actieve account en zijn gedeelde mappen. Het onderdeel verschijnt alleen als er iets te combineren valt: samenvoegen over alle accounts staat aan en er is meer dan één account verbonden, hieronder is een groepspostvak meegenomen, of Alle e-mail, Ongelezen of Met ster staat aan. Die drie zijn aparte opties die pas verschijnen als je beheerder ze aanzet.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "Alle accounts",
+          "description": "Voeg de gecombineerde mailbox samen over alle gekoppelde accounts in plaats van binnen het actieve account te blijven."
         },
         "include_group": {
           "label": "Groepspostvakken meenemen",
@@ -2054,8 +2059,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "Geldt voor {account}.",
+        "no_folders": "Geen mappen beschikbaar."
       },
       "colorful_sidebar_icons": {
         "label": "Gekleurde zijbalkpictogrammen",
@@ -2063,7 +2068,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "Geef elke berichtenrij een tint met de kleur van het eerste label. Schakel uit om rijen neutraal te houden; labelstippen en -chips blijven de kleur tonen."
       },
       "show_folder_total_count": {
         "label": "Totaal aantal berichten tonen",
@@ -2187,11 +2192,11 @@
         "relax": "Ontspannen"
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Alle accounts",
+        "description": "Schakel pushmeldingen voor meerdere accounts tegelijk in of uit. Eén browserabonnement werkt voor allemaal.",
+        "select_all": "Alle gekoppelde accounts selecteren",
+        "state_on": "meldingen aan",
+        "state_off": "meldingen uit"
       },
       "sound_selection": {
         "title": "Geluid",
@@ -2206,8 +2211,8 @@
         "enabled_desc": "Meldingen tonen wanneer nieuwe e-mails binnenkomen",
         "sound": "Geluid bij nieuwe mail",
         "sound_desc": "Een geluid afspelen wanneer nieuwe e-mails binnenkomen",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Alleen Postvak IN",
+        "inbox_only_desc": "Alleen melden voor berichten die in Postvak IN binnenkomen; berichten die door een filter in een andere map komen overslaan"
       },
       "calendar": {
         "title": "Agendameldingen",
@@ -2232,7 +2237,7 @@
         "status_active": "Actief op dit apparaat",
         "status_busy": "Bezig…",
         "status_inactive": "Niet ingeschakeld op dit apparaat",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Web Push is niet beschikbaar in Bulwark Lite; hiervoor is de Bulwark-server nodig.",
         "status_demo": "Achtergrondmeldingen zijn niet beschikbaar in de demo.",
         "title": "Meldingen als {appName} gesloten is",
         "devices_title": "Geregistreerde apparaten",
@@ -2290,8 +2295,8 @@
         "preview_older": "Ouder:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "Regio voor datumnotatie",
+        "description": "Hoe numerieke datums worden geordend (dag, maand, jaar)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2310,9 +2315,9 @@
         "monday": "Maandag"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "Tijdzone",
+        "description": "Toon e-mail- en agendatijden in deze tijdzone in plaats van de tijdzone van je browser",
+        "auto": "Automatisch ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2748,43 +2753,43 @@
         "add": "Account toevoegen"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "Back-up van accountlijst",
+        "description": "Bewaar de lijst met accounts in deze browser op de server, versleuteld met een wachtwoord dat alleen jij kent, en herstel deze op een ander apparaat. Mailboxwachtwoorden worden niet opgeslagen: je meldt je zelf aan bij elk hersteld account.",
+        "description_passwords": "Bewaar de lijst met accounts in deze browser op de server, versleuteld met een wachtwoord dat alleen jij kent, en herstel deze op een ander apparaat. Je kunt de mailboxwachtwoorden opnemen zodat herstelde accounts automatisch aanmelden.",
+        "status_none": "Er is geen lijst opgeslagen voor {account}.",
+        "status_saved": "Er is een lijst opgeslagen voor {account}.",
+        "save": "Lijst opslaan",
+        "restore": "Lijst herstellen",
+        "delete": "Opgeslagen lijst verwijderen",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "De opgeslagen accountlijst van de server verwijderen?",
         "delete_message": "Andere apparaten kunnen de accounts er daarna niet meer uit herstellen.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
+        "password": "Back-upwachtwoord",
+        "password_hint": "Minstens 10 tekens. Het kan niet worden hersteld: als je het vergeet, sla je de lijst opnieuw op met een nieuw wachtwoord.",
+        "restore_hint": "Het wachtwoord dat gekozen is toen de lijst werd opgeslagen.",
+        "confirm": "Wachtwoord bevestigen",
+        "include_passwords": "Mailboxwachtwoorden opnemen",
+        "include_passwords_hint": "Accounts die hier met een wachtwoord zijn aangemeld, melden zich na herstel automatisch aan. Iedereen die het back-upwachtwoord kent, krijgt toegang tot elke mailbox in de lijst.",
+        "saved": "Lijst opgeslagen ({count, plural, one {# account} other {# accounts}}).",
+        "restored": "Toegevoegde accounts: {added}. Bestaande bijgewerkte accounts: {updated}. Open elk nieuw account via de accountlijst om je aan te melden.",
+        "restored_signed_in": "Toegevoegde accounts: {added}. Bestaande bijgewerkte accounts: {updated}.",
+        "skipped": "{count, plural, one {# account is} other {# accounts zijn}} niet toegevoegd: de accountlimiet is bereikt.",
+        "saved_passwords": "Wachtwoorden opgenomen voor {count, plural, one {# account} other {# accounts}}.",
+        "signed_in": "Aangemeld bij {count, plural, one {# account} other {# accounts}} met het opgeslagen wachtwoord.",
+        "sign_in_failed": "{count, plural, one {# opgeslagen wachtwoord is} other {# opgeslagen wachtwoorden zijn}} geweigerd: meld je bij die accounts aan via de accountlijst.",
+        "deleted": "Opgeslagen lijst verwijderd.",
         "save_again": "Als u eerder een lijst had opgeslagen, sla die dan opnieuw op.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "prompt_title": "Je andere accounts herstellen?",
+        "prompt_description": "Er is een accountlijst opgeslagen voor {account}. Voer het back-upwachtwoord in om ze aan deze browser toe te voegen, of doe dit later via Instellingen.",
+        "prompt_not_now": "Niet nu",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "De wachtwoorden komen niet overeen.",
+          "password_length": "Gebruik minstens 10 tekens.",
+          "unlock_failed": "Onjuist wachtwoord, of de lijst is voor een ander account opgeslagen.",
+          "owner_signin_required": "Meld je opnieuw aan bij dit account en probeer het nog eens.",
+          "https_required": "Hiervoor is een beveiligde verbinding (HTTPS) nodig.",
+          "storage_failed": "De server kon de lijst niet lezen of opslaan. Probeer het later opnieuw."
         },
         "other_server": "{count, plural, one {# account is} other {# accounts zijn}} niet toegevoegd: deze browser heeft al een account met dezelfde gebruikersnaam op een andere server op hetzelfde adres. Verwijder eerst dat account en herstel de lijst daarna opnieuw."
       },
@@ -3204,7 +3209,7 @@
         "button": "Sneltoetsen bekijken"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "Gegevens in cache vernieuwen",
         "description": "Contacten, agenda’s en mappen opnieuw van de server laden. U blijft aangemeld.",
         "button": "Refresh",
         "confirm_title": "Gegevens in de cache vernieuwen?"
@@ -4509,13 +4514,13 @@
     "trash_tree_rules": "‘{name}’ ({contents}) naar de prullenbak verplaatsen en {ruleCount, plural, =1 {de filterregel} other {de filterregels}} {rules} uitschakelen?",
     "disable_rules": "{ruleCount, plural, =1 {De filterregel} other {De filterregels}} {rules} {ruleCount, plural, =1 {wordt} other {worden}} uitgeschakeld.",
     "readonly_rules": "{ruleCount, plural, =1 {De filterregel} other {De filterregels}} {rules} {ruleCount, plural, =1 {blijft} other {blijven}} actief.",
-    "filters_unavailable": "De filters kunnen hier niet worden gecontroleerd.",
+    "filters_unavailable": "Niet alle filters kunnen hier worden gecontroleerd.",
     "empty_tree": "{folders} en {messages} definitief verwijderen uit de prullenbak?",
     "quoted": "‘{name}’",
     "folder_count": "{count, plural, one {# map} other {# mappen}}",
     "tree_changed": "De inhoud van de map is gewijzigd. Controleer die en probeer het opnieuw.",
     "move_unknown": "De verplaatsing kon niet worden bevestigd. Controleer de prullenbak.",
-    "delete_incomplete": "Verwijderen is niet voltooid. Controleer de resterende mappen.",
+    "delete_incomplete": "Mogelijk zijn er al mappen verwijderd. Controleer welke er nog zijn.",
     "filters_off": "Sommige filters staan mogelijk nog uit. Controleer de filters.",
     "folder_restored": "Map hersteld. Controleer welke filterregels nog uitstaan.",
     "placeholder_folder_name": "Mapnaam",
@@ -4955,7 +4960,7 @@
       "calendar_uri": "Kalender-URL",
       "scheduling_uri": "Planning-URL",
       "freebusy_uri": "Beschikbaarheid-URL",
-      "section_contact": "Contact details",
+      "section_contact": "Contactgegevens",
       "section_work": "Work",
       "section_personal": "Personal",
       "email_default_label": "Email",
@@ -4976,13 +4981,13 @@
     "activity": {
       "recent_emails": "Recent Emails",
       "upcoming_events": "Upcoming Events",
-      "no_emails": "No recent emails",
-      "no_events": "No upcoming events",
-      "no_subject": "(No subject)",
-      "no_title": "(No title)",
+      "no_emails": "Geen recente e-mails",
+      "no_events": "Geen komende afspraken",
+      "no_subject": "(Geen onderwerp)",
+      "no_title": "(Geen titel)",
       "load_failed": "Failed to load",
-      "unknown_sender": "Unknown sender",
-      "all_day": "All day"
+      "unknown_sender": "Onbekende afzender",
+      "all_day": "Hele dag"
     },
     "form": {
       "create_title": "Nieuw contact",
@@ -5118,7 +5123,7 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address.",
+      "no_member_emails": "Deze groep heeft geen leden met een e-mailadres.",
       "contacts_kept": "De contacten erin blijven bewaard."
     },
     "import": {
@@ -5615,8 +5620,8 @@
       "notInvited": "Van hieruit niet uitgenodigd en dus geen annulering: {names}.",
       "noAddress": "Er is geen geldig e-mailadres voor {names}.",
       "over": "De afspraak is voorbij, dus er is niemand bericht.",
-      "tooMany": "Uitnodigingen gaan naar hoogstens {limit} personen per uur. Probeer het later opnieuw.",
-      "tooManyGuests": "Uitnodigingen gaan naar hoogstens {limit} personen per uur, en deze afspraak heeft er meer.",
+      "tooMany": "Uitnodigingen gaan naar hoogstens {limit, plural, =1 {# persoon} other {# personen}} per uur. Probeer het later opnieuw.",
+      "tooManyGuests": "Uitnodigingen gaan naar hoogstens {limit, plural, =1 {# persoon} other {# personen}} per uur, en deze afspraak heeft er meer.",
       "notYours": "Niet bij je afzenderadressen: {names}.",
       "organizerChanged": "De organisator van een evenement kan niet worden gewijzigd.",
       "told": "Het bericht is al verstuurd naar {names}.",
@@ -6216,8 +6221,8 @@
     "duplicate_error": "Dupliceren mislukt",
     "share": "Share",
     "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "shared_with_me": "Met mij gedeeld",
+    "shared_by": "Gedeeld door {name}",
     "shared_files_from": "Bestanden van {name}",
     "create_file_success": "Bestand aangemaakt",
     "create_file_error": "Bestand aanmaken mislukt",
@@ -6989,6 +6994,19 @@
     "reload": "Opnieuw laden"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# niet-verzonden bericht} other {# niet-verzonden berichten}}",
+      "changes": "{count, plural, one {# wijziging die niet op de server is opgeslagen} other {# wijzigingen die niet op de server zijn opgeslagen}}"
+    },
+    "set_aside": {
+      "text": "Gesloten bewaard op dit apparaat, van een eerder account met deze naam: {items}.",
+      "text_unknown": "Mogelijk worden op dit apparaat niet-verzonden berichten of niet-opgeslagen wijzigingen van een eerder account met deze naam gesloten bewaard.",
+      "delete": "Verwijderen",
+      "delete_note": "Ze worden niet getoond en niet verzonden. Verwijderen kan niet ongedaan worden gemaakt.",
+      "checking": "Bulwark controleert nog iets dat op dit apparaat voor dit account wordt bewaard. Het helpt om de andere tabbladen te sluiten.",
+      "own": "Je eerdere niet-verzonden berichten en wijzigingen worden op dit apparaat bewaard. Ze komen terug zodra er niets anders meer op verzending wacht.",
+      "since": "Sinds {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "E-mail op dit apparaat lezen en schrijven zonder verbinding.",
@@ -7093,11 +7111,11 @@
     "confirm_accounts": "Alle accounts worden afgemeld",
     "confirm_button": "Alles verwijderen",
     "note_unknown": "Uw organisatie heeft de gegevens van dit account van dit apparaat verwijderd. Mogelijk zijn ook niet-verzonden berichten verwijderd.",
-    "refused_waiting": "Niet-verzonden berichten die op uw nieuwe wachtwoord wachten: {count}. Ze blijven tot {date}.",
+    "refused_waiting": "{count, plural, one {# niet-verzonden bericht wacht} other {# niet-verzonden berichten wachten}} tot {date} op je nieuwe wachtwoord.",
     "refused_waiting_unknown": "Mogelijk wachten niet-verzonden berichten op uw nieuwe wachtwoord. Ze blijven tot {date}.",
     "confirm_unsent_unknown": "Hier wachten mogelijk niet-verzonden berichten. Ze gaan verloren.",
     "confirm_templates": "E-mailsjablonen die op dit apparaat zijn opgeslagen",
-    "session_waiting": "Niet-verzonden berichten die op uw volgende aanmelding wachten: {count}. Ze blijven tot {date}.",
+    "session_waiting": "{count, plural, one {# niet-verzonden bericht wacht} other {# niet-verzonden berichten wachten}} tot {date} op je volgende aanmelding.",
     "session_waiting_unknown": "Mogelijk wachten niet-verzonden berichten op uw volgende aanmelding. Ze blijven tot {date}.",
     "needs_sign_in": "Aanmelden nodig",
     "switcher_waiting": "Niet-verzonden berichten: {count}. Op {date} van dit apparaat verwijderd.",
@@ -7760,7 +7778,7 @@
     "account_error": "Kon niet zoeken in {account}",
     "recent_searches": "Recente zoekopdrachten",
     "recurring": "Terugkerend",
-    "no_subject": "(no subject)",
+    "no_subject": "(geen onderwerp)",
     "flat_by_date": "Plat op datum",
     "grouped": "Gegroepeerd",
     "load_more": "Meer laden",
@@ -8199,7 +8217,7 @@
       "pane_right": "Rechts",
       "pane_below": "Onder de lijst",
       "pane_off": "Uit",
-      "zoom_in": "Zoom in",
+      "zoom_in": "Inzoomen",
       "zoom_out": "Zoom uit",
       "zoom_reset": "Werkelijke grootte",
       "full_screen": "Volledig scherm",
@@ -8222,7 +8240,7 @@
     "context": {
       "add_to_dictionary": "Voeg ‘{word}’ toe aan woordenboek",
       "no_suggestions": "Geen suggesties",
-      "open_link": "Open link",
+      "open_link": "Link openen",
       "copy_link": "Kopieer link",
       "copy_address": "Kopieer adres",
       "save_image": "Bewaar afbeelding…",
@@ -9670,7 +9688,7 @@
           "errors": "Foutrapportage",
           "errors-today": "Fouten vandaag",
           "metrics": "Metrics",
-          "health": "Health checks",
+          "health": "Statuscontroles",
           "tracing": "Tracing"
         }
       }

@@ -17,7 +17,7 @@ export function sharedLoad<T, O>(load: (client: IJMAPClient, options: O) => Prom
   function start(client: IJMAPClient, options: O): Promise<T> {
     const entry: RunningLoad<T> = { epoch: currentStoreEpoch(), promise: load(client, options) };
     running.set(client, entry);
-    const over = () => { if (running.get(client) === entry && !entry.next) running.delete(client); };
+    const over = () => { if (running.get(client) === entry && (!entry.next || currentStoreEpoch() !== entry.epoch)) running.delete(client); };
     entry.promise.then(over, over);
     return entry.promise;
   }
@@ -27,7 +27,7 @@ export function sharedLoad<T, O>(load: (client: IJMAPClient, options: O) => Prom
     if (!entry || changed === 'at once' || entry.epoch !== currentStoreEpoch()) return start(client, options);
     if (entry.next) return entry.next;
     if (!changed) return entry.promise;
-    const next = () => start(client, options);
+    const next = () => (currentStoreEpoch() === entry.epoch ? start(client, options) : entry.promise);
     entry.next = entry.promise.then(next, next);
     return entry.next;
   };

@@ -5,6 +5,7 @@ import {
   baseEventStoreId,
   buildFallbackExcludePatch,
   buildFallbackOverridePatch,
+  buildMinimalOverridePatch,
   buildOccurrencePatch,
   buildOccurrenceRsvpPatch,
   hydrateRecurrenceInstances,
@@ -507,6 +508,27 @@ describe('buildOccurrenceRsvpPatch', () => {
   it('is null when the participant is not on the occurrence', () => {
     expect(buildOccurrenceRsvpPatch({ participants }, 'someone-else', 'declined')).toBeNull();
     expect(buildOccurrenceRsvpPatch({ participants: null }, 'me', 'declined')).toBeNull();
+  });
+});
+
+describe('buildMinimalOverridePatch', () => {
+  it('answers inside an existing override instead of replacing it, so a moved meeting stays moved', () => {
+    const occ = instance({
+      start: '2026-09-08T14:00:00', recurrenceId: '2026-09-08T10:00:00',
+      recurrenceOverrides: { '2026-09-08T10:00:00': { start: '2026-09-08T14:00:00', title: 'Moved' } },
+    });
+    const participants = { p: { email: 'guest@example.org', participationStatus: 'accepted' } } as unknown as CalendarEvent['participants'];
+    expect(buildMinimalOverridePatch(occ, { participants })).toEqual({
+      'recurrenceOverrides/2026-09-08T10:00:00/participants': participants,
+    });
+  });
+
+  it('writes a new override entry when the occurrence has none', () => {
+    const participants = { p: { email: 'guest@example.org' } } as unknown as CalendarEvent['participants'];
+    const occ = instance({ recurrenceOverrides: { '2026-09-10T10:00:00': { title: 'Other' } } });
+    expect(buildMinimalOverridePatch(occ, { participants })).toEqual({
+      'recurrenceOverrides/2026-09-08T10:00:00': { participants },
+    });
   });
 });
 

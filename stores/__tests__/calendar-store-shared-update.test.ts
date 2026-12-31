@@ -3,7 +3,8 @@ import { useCalendarStore } from '../calendar-store';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
-import { OtherAccountCalendarError } from '../calendar/routing';
+import { OtherAccountCalendarError, isInOtherAccount } from '../calendar/routing';
+import { setClientLookup } from '../client-registry';
 import { makeCalendar } from './helpers/calendars';
 
 // Saving an event of a calendar shared with the user (#1970). Every Stalwart
@@ -75,6 +76,57 @@ describe('updateEvent into a calendar of another account', () => {
     await useCalendarStore.getState().updateEvent(client, 'ei:e1', { calendarIds: { 'ei:c': true } });
     expect(updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({ calendarIds: { c: true } }), undefined, 'ei');
     expect(useCalendarStore.getState().events[0].calendarIds).toEqual({ 'ei:c': true });
+  });
+
+  it('refuses moving a shared event into a newly created own calendar before refetch', async () => {
+    const updateCalendarEvent = vi.fn(async () => undefined);
+    const client = {
+      updateCalendarEvent,
+      createCalendar: vi.fn(async (c: Partial<Calendar>) => makeCalendar({ ...c, id: 'c', accountId: undefined })),
+      getCalendarsAccountId: () => 'me',
+      getAccountId: () => 'me',
+      getServerUrl: () => 'https://mail.example.org',
+      getUsername: () => 'user@example.org',
+    } as unknown as IJMAPClient;
+
+    await useCalendarStore.getState().createCalendar(client, { name: 'Private' });
+
+    await expect(useCalendarStore.getState().updateEvent(client, 'ei:e1', { calendarIds: { c: true } }))
+      .rejects.toBeInstanceOf(OtherAccountCalendarError);
+    expect(updateCalendarEvent).not.toHaveBeenCalled();
+    // Also catches an own calendar without accountId (e.g. from single-account getCalendars).
+    expect(isInOtherAccount(shared, { raw: true }, [cal({ id: 'raw', accountId: undefined, isShared: false })])).toBe(true);
+  });
+
+  it('refuses moving another login\'s event into a newly created active-login calendar', async () => {
+    const updateCalendarEvent = vi.fn(async () => undefined);
+    const otherUpdate = vi.fn(async () => undefined);
+    const client = {
+      updateCalendarEvent,
+      createCalendar: vi.fn(async (c: Partial<Calendar>) => makeCalendar({ ...c, id: 'c', accountId: undefined })),
+      getCalendarsAccountId: () => 'me',
+      getAccountId: () => 'me',
+      getServerUrl: () => 'https://mail.example.org',
+      getUsername: () => 'user@example.org',
+    } as unknown as IJMAPClient;
+    const otherClient = { updateCalendarEvent: otherUpdate, getCalendarsAccountId: () => 'me' } as unknown as IJMAPClient;
+    useCalendarStore.setState({
+      accountClients: [{ localAccountId: 'login-a', client }, { localAccountId: 'login-b', client: otherClient }],
+      accountClientsActiveId: 'login-a',
+      events: [otherLogin],
+    });
+    setClientLookup((id) => (id === 'login-b' ? otherClient : id === 'login-a' ? client : undefined));
+
+    try {
+      await useCalendarStore.getState().createCalendar(client, { name: 'Active new' });
+
+      await expect(useCalendarStore.getState().updateEvent(client, 'login-b::e3', { calendarIds: { c: true } }))
+        .rejects.toBeInstanceOf(OtherAccountCalendarError);
+      expect(updateCalendarEvent).not.toHaveBeenCalled();
+      expect(otherUpdate).not.toHaveBeenCalled();
+    } finally {
+      setClientLookup(() => undefined);
+    }
   });
 });
 

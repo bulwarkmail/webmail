@@ -168,11 +168,15 @@
       "too_many_attempts": "Túl sok bejelentkezési kísérlet. Próbálja újra később.",
       "too_many_attempts_minutes": "Túl sok bejelentkezési kísérlet. Próbálja újra {minutes, plural, one {# perc} other {# perc}} múlva.",
       "too_many_attempts_until": "Túl sok bejelentkezési kísérlet. Próbálja újra ezután: {time}.",
-      "other_account": "A bejelentkezés sikerült, de a levelezőkiszolgáló nem erősíti meg, hogy ez ugyanaz a fiók.",
+      "other_account": "A bejelentkezési adatokat a rendszer elfogadta, de a levelezőszerver nem erősíti meg, hogy ez ugyanaz a fiók.",
       "name_in_use": "Ez a cím egy másik fiókhoz tartozott, amely még ebben a böngészőben van. Először távolítsa el itt azt a fiókot, majd jelentkezzen be újra.",
       "not_waiting": "Ebbe a fiókba egy másik lapon bejelentkeztek, vagy ott eltávolították. Nyissa meg újra a bejelentkezési oldalt.",
-      "account_limit": "A fióklista megtelt. Először távolítson el itt egy fiókot, majd jelentkezzen be újra."
+      "account_limit": "A fióklista megtelt. Először távolítson el itt egy fiókot, majd jelentkezzen be újra.",
+      "store_not_cleared": "Az ezen az eszközön ilyen néven tárolt adatokat nem sikerült félretenni. Zárja be a Bulwark többi lapját, és próbálja újra.",
+      "browser_storage_full": "A böngésző Bulwark számára fenntartott tárhelye megtelt, ezért az itt ilyen néven tárolt adatokat nem sikerült félretenni. Jelentkezzen ki egy olyan fiókból, amelyre itt már nincs szüksége, és próbálja újra, vagy törölje a webhely adatait a böngésző beállításaiban. Ez az itt tárolt elküldetlen üzeneteket is törli."
     },
+    "remove_unsent": "A fiókkal együtt törlődik: {items}.",
+    "remove_unsent_unknown": "Lehet, hogy ennek a fióknak vannak itt el nem küldött levelei vagy nem mentett módosításai. Ezek törlődnek.",
     "sign_in_as_new": "Bejelentkezés új fiókként",
     "show_password": "Jelszó megjelenítése",
     "hide_password": "Jelszó elrejtése",
@@ -208,10 +212,10 @@
     "demo_tagline": "Tapasztalj meg egy teljes értékű e-mail klienst. Nincs szükség fiókra.",
     "demo_no_signup": "Nincs szükség regisztrációra - fedezd fel szabadon mintaadatokkal",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Megnyitod a Bulwark mobilalkalmazást?",
+      "description": "Ezt a bejelentkezési oldalt egy alkalmazás nyitotta meg ezen az eszközön. A(z) {username} fiók bejelentkezése átadásra kerül annak az alkalmazásnak, amely a Bulwark-hivatkozást regisztrálta. Csak akkor folytasd, ha ezt a Bulwark mobilalkalmazásból indítottad.",
+      "confirm": "Átadás az alkalmazásnak",
+      "cancel": "Maradás a webmailben"
     },
     "web_app": {
       "entry_title": "Add meg a böngészőben látható kódot",
@@ -371,9 +375,9 @@
     "unified_all_unread": "Összes olvasatlan",
     "unified_all_starred": "Összes csillagozott",
     "unified_all_mail": "Összes levél",
-    "remove_account": "Remove account",
+    "remove_account": "Fiók eltávolítása",
     "remove_account_title": "Eltávolítja a fiókot?",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "Eltávolítod a(z) {account} fiókot erről az eszközről? Később újra hozzáadhatod.",
     "labels": "Címkék",
     "create_label": "Új címke létrehozása",
     "mv_tasks": "Feladatok",
@@ -677,7 +681,7 @@
     "forward": "Továbbítás",
     "delete": "Törlés",
     "archive": "Archiválás",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "Nem található az Archívum mappa — a levél nem archiválható",
     "star": "Csillagozás",
     "unstar": "Csillagozás megszüntetése",
     "mark_unread": "Megjelölés olvasatlanként",
@@ -1214,7 +1218,7 @@
     "delete_conversation_forever_title": "Véglegesen törlöd ezt a beszélgetést?",
     "delete_conversation_forever_message": "{count, plural, other {A # üzenetét nem tudod visszahozni.}}",
     "delete_mixed_message": "{forever, plural, other {# üzenet véglegesen törlődik}}, {trash, plural, other {# a kukába kerül}}.",
-    "leave_line": "{count, plural, other {# üzenet kikerül innen: {folder}, és a másik mappájában marad.}}",
+    "leave_line": "{count, plural, one {Kikerül innen: {folder}, és a másik mappájában marad.} other {# üzenet kikerül innen: {folder}, és a többi mappájukban maradnak.}}",
     "leave_title": "Eltávolítás innen: {folder}?",
     "remove": "Eltávolítás",
     "delete_conversations_title": "{count, plural, one {Törli ezt a beszélgetést?} other {Töröl # beszélgetést?}}",
@@ -1305,6 +1309,7 @@
     "add_link": "Hivatkozás hozzáadása",
     "draft_saved": "Piszkozat elmentve",
     "save_failed": "Mentés sikertelen",
+    "plugin_save_failed": "A piszkozatot nem sikerült menteni, mert egy bővítmény nem tudta előkészíteni.",
     "discard_signed_out": "A piszkozat nem törlődött: az a fiók, amelyben mentve lett, már nincs bejelentkezve. A piszkozat a fiók piszkozatai között marad.",
     "to_placeholder": "Címzett e-mail címek",
     "cc_placeholder": "Másolat címzettek",
@@ -1373,7 +1378,7 @@
     "upload_cancel": "Feltöltés megszakítása",
     "upload_failed": "Nem sikerült feltölteni: {filename}",
     "signature_images_offline_signed": "Az offline aláírt vagy titkosított üzenetekben az aláírás képei hivatkozások maradnak.",
-    "signature_images_not_embedded": "{count, plural, one {Egy aláíráskép nem ágyazható be, hivatkozásként lett elküldve} other {# aláíráskép nem ágyazható be, hivatkozásként lettek elküldve}}",
+    "signature_images_not_embedded": "{count, plural, one {Az aláírás egyik képét nem sikerült beágyazni, ezért hivatkozásként küldtük el} other {Az aláírásból # képet nem sikerült beágyazni, ezért helyettük hivatkozásokat küldtünk}}",
     "attachment_too_large": "A(z) „{name}” nagyobb, mint amit a kiszolgáló enged (fájlonként {max})",
     "attachments_total_too_large": "A mellékletek túllépnék a kiszolgáló üzenetenkénti {max} korlátját",
     "drop_files": "Fájlok ejtése a csatoláshoz",
@@ -1648,10 +1653,10 @@
     "server_said": "A szerver válasza: {reason}",
     "delete_refused": "A szerver indoklás nélkül megtagadta a törlést.",
     "delete_trash_missing": "Az egyik fióknak nincs Kuka mappája.",
-    "spam_own_copies": "{count, plural, other {Nem jelentetted levélszemétként: ezeket te küldted.}}",
-    "row_only_drafts": "{count, plural, other {Nem változott: ezek piszkozatok. A módosításhoz nyisd meg a Piszkozatokat.}}",
-    "archive_own_copies": "{count, plural, other {Nem archiváltad: ezeket te küldted, ezért az Elküldöttekben maradnak.}}",
-    "left_folder": "{count, plural, other {# eltávolítva innen: {folder}. A másik mappájában marad.}}",
+    "spam_own_copies": "{count, plural, one {Nem jelentetted levélszemétként: ezt az üzenetet te küldted.} other {Nem jelentetted levélszemétként: ezeket az üzeneteket te küldted.}}",
+    "row_only_drafts": "{count, plural, one {Nem változott: ez egy piszkozat. A módosításhoz nyisd meg a Piszkozatokat.} other {Nem változott: ezek piszkozatok. A módosításhoz nyisd meg a Piszkozatokat.}}",
+    "archive_own_copies": "{count, plural, one {Nem archiváltad: ezt te küldted, ezért az Elküldöttekben marad.} other {Nem archiváltad: ezeket te küldted, ezért az Elküldöttekben maradnak.}}",
+    "left_folder": "{count, plural, one {Eltávolítva innen: {folder}. A másik mappájában marad.} other {# eltávolítva innen: {folder}. A többi mappájukban maradnak.}}",
     "plugin_stopped_action": "Egy bővítmény leállította ezt a műveletet.",
     "error_loading": "Nem sikerült betölteni az e-maileket",
     "accounts_not_loaded": "Nem sikerült betölteni a leveleket innen: {accounts}.",
@@ -2040,8 +2045,8 @@
         "label": "Egységes postafiók",
         "description": "Összevont mappák (Beérkező, Elküldött stb.) megjelenítése az aktív fiókhoz és a megosztott mappáihoz. A szakasz csak akkor jelenik meg, ha van mit összevonni: be van kapcsolva az összes fiók összevonása, és egynél több fiók csatlakozik, lent egy csoportos postafiók is bele van foglalva, vagy be van kapcsolva az Összes levél, az Olvasatlan vagy a Csillagozott. Ez a három külön beállítás, és csak akkor jelenik meg, ha a rendszergazda bekapcsolja.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "Minden fiókban",
+          "description": "Az egyesített postafiók összefogása minden csatlakoztatott fiókból, nem csak az aktív fiókból."
         },
         "include_group": {
           "label": "Csoportos postafiókok belefoglalása",
@@ -2053,8 +2058,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "Erre a fiókra vonatkozik: {account}.",
+        "no_folders": "Nincs elérhető mappa."
       },
       "colorful_sidebar_icons": {
         "label": "Színes oldalsáv ikonok",
@@ -2062,7 +2067,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "Minden üzenetsor színezése az első címkéje színével. Kapcsold ki, ha egyszerű sorokat szeretnél; a címkepontok és jelvények továbbra is mutatják a színt."
       },
       "show_folder_total_count": {
         "label": "Összes üzenet számának megjelenítése",
@@ -2193,7 +2198,7 @@
         "relay_locked_desc": "A push relay URL-t a rendszergazda állította be, és nem módosítható.",
         "status_active": "Aktív ezen az eszközön",
         "status_inactive": "Nincs engedélyezve ezen az eszközön",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "A Web Push nem érhető el a Bulwark Lite verzióban — ehhez a Bulwark szerver szükséges.",
         "status_demo": "A háttérértesítések nem érhetők el a bemutatóban.",
         "status_busy": "Munka...",
         "enable": "Bekapcsolás ezen az eszközön",
@@ -2230,11 +2235,11 @@
         "error_teardown": "A push ki van kapcsolva ebben a böngészőben, de a levelezőszerver vagy a relay nem volt elérhető. Néhány napig még érkezhetnek értesítések. Ha hamarabb le szeretnéd állítani őket, amint újra online vagy, kapcsold be a speciális beállításokat, és vond vissza ezt az eszközt a Regisztrált eszközök résznél."
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Minden fiók",
+        "description": "Push értesítések be- vagy kikapcsolása egyszerre több fiókhoz. Egyetlen böngésző-előfizetés szolgálja ki mindet.",
+        "select_all": "Minden csatlakoztatott fiók kijelölése",
+        "state_on": "értesítések bekapcsolva",
+        "state_off": "értesítések kikapcsolva"
       },
       "sound_selection": {
         "title": "Hang",
@@ -2249,8 +2254,8 @@
         "enabled_desc": "Értesítések megjelenítése új e-mailek érkezésekor",
         "sound": "Hang új levélnél",
         "sound_desc": "Hangjelzés lejátszása új e-mailek érkezésekor",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Csak Beérkezett üzenetek",
+        "inbox_only_desc": "Csak a Beérkezett üzenetekbe érkező levelekről értesítsen; hagyja ki azokat, amelyeket szűrő helyez más mappába"
       },
       "calendar": {
         "title": "Naptár értesítések",
@@ -2289,8 +2294,8 @@
         "preview_older": "Régebbi:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "Dátumformátum régiója",
+        "description": "A numerikus dátumok sorrendje (nap, hónap, év)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2309,9 +2314,9 @@
         "monday": "Hétfő"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "Időzóna",
+        "description": "A levelek és a naptár időpontjainak megjelenítése ebben az időzónában a böngésző időzónája helyett",
+        "auto": "Automatikus ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2747,43 +2752,43 @@
         "add": "Fiók hozzáadása"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "Fióklista biztonsági mentése",
+        "description": "Tárold a böngészőben lévő fiókok listáját a szerveren, csak általad ismert jelszóval titkosítva, és állítsd vissza másik eszközön. A postafiókok jelszavai nem kerülnek mentésre: minden visszaállított fiókba külön kell bejelentkezned.",
+        "description_passwords": "Tárold a böngészőben lévő fiókok listáját a szerveren, csak általad ismert jelszóval titkosítva, és állítsd vissza másik eszközön. A postafiókok jelszavait is beleveheted, így a visszaállított fiókok maguktól bejelentkeznek.",
+        "status_none": "Ehhez a fiókhoz nincs mentett lista: {account}.",
+        "status_saved": "Ehhez a fiókhoz van mentett lista: {account}.",
+        "save": "Lista mentése",
+        "restore": "Lista visszaállítása",
+        "delete": "Mentett lista törlése",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "Törlöd a mentett fióklistát a szerverről?",
         "delete_message": "Más eszközök többé nem tudják visszaállítani belőle a fiókokat.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
+        "password": "Biztonsági mentés jelszava",
+        "password_hint": "Legalább 10 karakter. Nem állítható helyre: ha elfelejted, mentsd el újra a listát egy új jelszóval.",
+        "restore_hint": "A lista mentésekor megadott jelszó.",
+        "confirm": "Jelszó megerősítése",
+        "include_passwords": "Postafiók-jelszavak mellékelése",
+        "include_passwords_hint": "Az itt jelszóval bejelentkezett fiókok a visszaállítás után maguktól bejelentkeznek. Bárki, aki ismeri a biztonsági mentés jelszavát, hozzáfér a listában szereplő összes postafiókhoz.",
+        "saved": "Lista elmentve ({count, plural, one {# fiók} other {# fiók}}).",
+        "restored": "Hozzáadott fiókok: {added}. Már meglévő, frissített fiókok: {updated}. Nyisd meg az egyes új fiókokat a fióklistából a bejelentkezéshez.",
+        "restored_signed_in": "Hozzáadott fiókok: {added}. Már meglévő, frissített fiókok: {updated}.",
+        "skipped": "{count, plural, one {# fiók nem lett hozzáadva} other {# fiók nem lett hozzáadva}}: elérted a fiókkorlátot.",
+        "saved_passwords": "Jelszavak mellékelve {count, plural, one {# fiókhoz} other {# fiókhoz}}.",
+        "signed_in": "Bejelentkezve {count, plural, one {# fiókba} other {# fiókba}} a mentett jelszóval.",
+        "sign_in_failed": "{count, plural, one {# mentett jelszó elutasítva} other {# mentett jelszó elutasítva}}: jelentkezz be ezekbe a fiókokba a fióklistából.",
+        "deleted": "Mentett lista törölve.",
         "save_again": "Ha korábban már mentett listát, mentse el újra.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "prompt_title": "Visszaállítod a többi fiókodat?",
+        "prompt_description": "A(z) {account} fiókhoz el van mentve egy fióklista. Add meg a biztonsági mentés jelszavát a böngészőbe való felvételükhöz, vagy tedd meg később a Beállításokban.",
+        "prompt_not_now": "Most nem",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "A jelszavak nem egyeznek.",
+          "password_length": "Használj legalább 10 karaktert.",
+          "unlock_failed": "Hibás jelszó, vagy a lista másik fiókhoz lett mentve.",
+          "owner_signin_required": "Jelentkezz be újra ebbe a fiókba, majd próbáld meg ismét.",
+          "https_required": "Ehhez biztonságos (HTTPS) kapcsolat szükséges.",
+          "storage_failed": "A szerver nem tudta beolvasni vagy tárolni a listát. Próbáld újra később."
         },
         "other_server": "{count, plural, one {# fiók nem lett hozzáadva} other {# fiók nem lett hozzáadva}}: ebben a böngészőben már van azonos felhasználónevű fiók egy másik kiszolgálón, ugyanazon a címen. Előbb távolítsa el azt a fiókot, majd állítsa vissza újra a listát."
       },
@@ -3203,7 +3208,7 @@
         "button": "Parancsok megtekintése"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "Gyorsítótárazott adatok frissítése",
         "description": "Névjegyek, naptárak és mappák újratöltése a szerverről. Bejelentkezve marad.",
         "button": "Refresh",
         "confirm_title": "Frissíti a gyorsítótárazott adatokat?"
@@ -4506,15 +4511,15 @@
     "trash_tree": "Áthelyezi a kukába a(z) „{name}” mappát ({contents})?",
     "delete_tree_forever": "Végleg törli a(z) „{name}” mappát ({contents})?",
     "trash_tree_rules": "Áthelyezi a kukába a(z) „{name}” mappát ({contents}), és kikapcsolja {ruleCount, plural, =1 {a következő szűrőszabályt} other {a következő szűrőszabályokat}}: {rules}?",
-    "disable_rules": "{ruleCount, plural, =1 {Kikapcsolt szűrőszabály} other {Kikapcsolt szűrőszabályok}}: {rules}.",
+    "disable_rules": "{ruleCount, plural, =1 {A következő szűrőszabály ki lesz kapcsolva} other {A következő szűrőszabályok ki lesznek kapcsolva}}: {rules}.",
     "readonly_rules": "{ruleCount, plural, =1 {Aktív marad a szűrőszabály} other {Aktívak maradnak a szűrőszabályok}}: {rules}.",
-    "filters_unavailable": "Itt nem ellenőrizhetők a szűrők.",
+    "filters_unavailable": "Itt nem lehet minden szűrőt ellenőrizni.",
     "empty_tree": "Végleg törli a kuka tartalmát ({folders} és {messages})?",
     "quoted": "„{name}”",
     "folder_count": "{count, plural, one {# mappa} other {# mappa}}",
     "tree_changed": "A mappa tartalma megváltozott. Ellenőrizze, majd próbálja újra.",
     "move_unknown": "Az áthelyezés nem igazolható. Ellenőrizze a kukát.",
-    "delete_incomplete": "A törlés nem fejeződött be. Ellenőrizze a megmaradt mappákat.",
+    "delete_incomplete": "Lehet, hogy néhány mappa már törlődött. Ellenőrizze, melyek maradtak meg.",
     "filters_off": "Néhány szűrő még ki lehet kapcsolva. Ellenőrizze a szűrőket.",
     "folder_restored": "A mappa helyreállt. Ellenőrizze, mely szűrőszabályok maradtak kikapcsolva.",
     "hide_folder": "Elrejtés az oldalsávról",
@@ -5116,7 +5121,7 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address.",
+      "no_member_emails": "Ebben a csoportban nincs e-mail-címmel rendelkező tag.",
       "contacts_kept": "A benne lévő névjegyek megmaradnak."
     },
     "import": {
@@ -5628,7 +5633,7 @@
     },
     "telling": {
       "unreachable": "A küldéshez használt levelezőszerver nem érhető el.",
-      "refused": "A levelezőszerver elutasította: {names}.",
+      "refused": "A levelezőszerver elutasította a következő címzetteket: {names}.",
       "unknownSender": "A naptárkiszolgáló nem közölte, hogy maga küld-e meghívókat, ezért egy sem ment ki.",
       "uncertain": "Nem biztos, hogy az üzenet megérkezett ide: {names}.",
       "not_yet": "A többiek még nem tudnak erről a változásról. Értesítést kapnak, amint el lehet küldeni.",
@@ -6578,8 +6583,8 @@
     "duplicate_error": "Nem sikerült duplikálni",
     "share": "Share",
     "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "shared_with_me": "Velem megosztva",
+    "shared_by": "Megosztotta: {name}",
     "shared_files_from": "{name} fájljai",
     "create_file_success": "Fájl létrehozva",
     "create_file_error": "Nem sikerült létrehozni a fájlt",
@@ -6985,6 +6990,19 @@
     "reload": "Újratöltés"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# el nem küldött levél} other {# el nem küldött levél}}",
+      "changes": "{count, plural, one {# módosítás, amely nem lett mentve a szerveren} other {# módosítás, amely nem lett mentve a szerveren}}"
+    },
+    "set_aside": {
+      "text": "Egy korábbi, ilyen nevű fiókból lezárva maradt ezen az eszközön: {items}.",
+      "text_unknown": "Lehet, hogy egy korábbi, ilyen nevű fiók el nem küldött levelei vagy nem mentett módosításai lezárva maradtak ezen az eszközön.",
+      "delete": "Törlés",
+      "delete_note": "Nem jelennek meg, és nem lesznek elküldve. A törlés nem vonható vissza.",
+      "checking": "A Bulwark még ellenőriz valamit, amit ezen az eszközön ehhez a fiókhoz tárol. Segít, ha bezárja a többi lapját.",
+      "own": "A korábbi elküldetlen üzenetei és módosításai megvannak ezen az eszközön. Visszakerülnek, amint semmi más nem vár küldésre.",
+      "since": "Ekkortól: {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Levelek olvasása és írása ezen az eszközön kapcsolat nélkül.",
@@ -7089,11 +7107,11 @@
     "confirm_accounts": "Minden fiók kijelentkezik",
     "confirm_button": "Minden eltávolítása",
     "note_unknown": "A szervezete eltávolította a fiók adatait erről az eszközről. Lehet, hogy az el nem küldött üzenetek is törlődtek.",
-    "refused_waiting": "Az új jelszóra váró, el nem küldött üzenetek: {count}. Eddig maradnak: {date}.",
+    "refused_waiting": "{count, plural, one {# el nem küldött üzenet vár} other {# el nem küldött üzenet vár}} az új jelszavadra eddig: {date}.",
     "refused_waiting_unknown": "Lehet, hogy el nem küldött üzenetek várnak az új jelszóra. Eddig maradnak: {date}.",
     "confirm_unsent_unknown": "Lehet, hogy el nem küldött üzenetek várakoznak itt. Elvesznek.",
     "confirm_templates": "Ezen az eszközön mentett e-mail-sablonok",
-    "session_waiting": "A következő bejelentkezésre váró, el nem küldött üzenetek: {count}. Eddig maradnak: {date}.",
+    "session_waiting": "{count, plural, one {# el nem küldött üzenet vár} other {# el nem küldött üzenet vár}} a következő bejelentkezésedre eddig: {date}.",
     "session_waiting_unknown": "Lehet, hogy el nem küldött üzenetek várnak a következő bejelentkezésre. Eddig maradnak: {date}.",
     "needs_sign_in": "Bejelentkezés szükséges",
     "switcher_waiting": "El nem küldött üzenetek: {count}. Törlés erről az eszközről: {date}.",
@@ -7756,7 +7774,7 @@
     "account_error": "Nem sikerült keresni itt: {account}",
     "recent_searches": "Legutóbbi keresések",
     "recurring": "Ismétlődő",
-    "no_subject": "(no subject)",
+    "no_subject": "(nincs tárgy)",
     "flat_by_date": "Lapos, dátum szerint",
     "grouped": "Csoportosított",
     "load_more": "Továbbiak betöltése",

@@ -1,4 +1,5 @@
-import { browserStorage, removeKeys } from '@/lib/browser-storage';
+import { browserStorage, readText, removeKeys, writeText } from '@/lib/browser-storage';
+import { AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX } from '@/lib/plugin-sandbox/host-keys';
 
 /**
  * What this browser keeps in plain storage that tells of someone's mail and that the app
@@ -69,6 +70,21 @@ export function removeSessionTraces(): void {
 export function removeMailTraces(): void {
   removeKeys((key) => LOCAL_TRACES.includes(key));
   removeSessionTraces();
+}
+
+/** Room in a full storage: only what the app gets again by itself goes, as at a lock. The tabs stay. */
+function makeRoom(): void {
+  removeKeys((key) => LOCAL_TRACES.includes(key) || [AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX].some((prefix) => key.startsWith(prefix)));
+  for (const readAgain of readers) readAgain();
+}
+
+/** For what has to be written: a full storage loses what isn't needed first. False when it still doesn't take it. */
+export function writeMakingRoom(key: string, value: string): boolean {
+  writeText(key, value);
+  if (readText(key) === value) return true;
+  makeRoom();
+  writeText(key, value);
+  return readText(key) === value;
 }
 
 /**

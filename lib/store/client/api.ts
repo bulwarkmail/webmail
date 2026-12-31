@@ -8,7 +8,7 @@
 import { isString, readStoredList } from '@/lib/stored-record';
 import type { StoreEvent, StoreScope } from '../area';
 import type { JmapResponse, MethodCall, StoreSession } from '../engine/transport';
-import { clearLeftover, forgetAccountKey, getAccountRecord, knownStoreFiles, listAccountRecords, newStoreKey, openAccountKey, replaceAccountKey, STORE_OPENED_KEY, type StoreKeyLayerMissingError, type WrapLayer } from './keys';
+import { clearLeftover, getAccountRecord, knownStoreFiles, listAccountRecords, moveAccountRecord, newStoreKey, openAccountKey, replaceAccountKey, STORE_OPENED_KEY, takeAccountKey, type StoreKeyLayerMissingError, type WrapLayer } from './keys';
 import { StoreClient } from './store-client';
 
 export interface StoreAccountInputs {
@@ -58,6 +58,20 @@ export interface StoreBackend {
   setOnline(online: boolean): Promise<void>;
   /** Closes the account, forgets its key and deletes its file. */
   remove(account: string): Promise<void>;
+  /** Closes the account here and in whichever tab has it open. Its key and its file stay. */
+  close(account: string): Promise<void>;
+  /**
+   * Nothing opens the account's store until the answer is called: every call for it waits. Only of
+   * use in the window that owns the stores, which opens them for all the others.
+   */
+  hold(account: string): Promise<() => void>;
+  /** The store goes on under another id, and there is none under this one. It may still be open under it: see {@link close}. */
+  moveKey(from: string, to: string): Promise<void>;
+  /** Whether this tab opens and closes the stores, for every tab. False when none does. */
+  ownsStore(): Promise<boolean>;
+  /** For a backend without key records (tests): whether there is a store under this id, and what the page says of an account at each opening. */
+  hasStore?(id: string): boolean;
+  usePage?(hooks: () => StorePageHooks | null): void;
   /** Stops this tab's worker at once (a sign-out; the files go separately). */
   stop(): void;
   /**
@@ -83,6 +97,8 @@ export class StoreLockedError extends Error {
 /** How long a call waits for the owner to have opened an account. */
 const OPEN_RETRIES = 25;
 const OPEN_RETRY_MS = 200;
+/** No store's file has this name. */
+const NO_FILE = '/none.db';
 
 export { STORE_OPENED_KEY };
 
@@ -101,6 +117,7 @@ class PageStore implements StoreBackend {
   private client: StoreClient | null = null;
   private readonly wanted = new Map<string, StoreSession | null>();
   private readonly opening = new Map<string, Promise<void>>();
+  private readonly held = new Map<string, Promise<void>>();
   /** The engine can't start in this browser: don't keep every caller waiting for an owner. */
   private broken = false;
   /**
@@ -194,6 +211,8 @@ class PageStore implements StoreBackend {
 
   /** Only the owner may open: the key goes to this tab's own worker, never over the channel. */
   private openHere(account: string): Promise<void> {
+    const held = this.held.get(account);
+    if (held) return held.then(() => this.openHere(account));
     const running = this.opening.get(account);
     if (running) return running;
     const run = (async () => {
@@ -222,7 +241,7 @@ class PageStore implements StoreBackend {
       if (record.rekey) void this.rekey(account);
     })();
     this.opening.set(account, run);
-    run.catch(() => this.opening.delete(account));
+    run.catch(() => { if (this.opening.get(account) === run) this.opening.delete(account); });
     return run;
   }
 
@@ -259,7 +278,7 @@ class PageStore implements StoreBackend {
       await this.deleteLeftover(client, account);
     } catch (error) {
       // A lock stopped it: the next unlock goes on from the start.
-      if (!this.locked && this.client === client && (error as Error)?.name !== 'StoreRekeyStoppedError') {
+      if (!this.locked && this.client === client && !['StoreRekeyStoppedError', 'StoreAccountClosedError'].includes((error as Error)?.name)) {
         this.rekeyFailed.add(account);
         this.hooks()?.onRekeyFailed?.(account);
         if (copied) void client.pruneFiles(await knownStoreFiles()).catch(() => {});
@@ -336,9 +355,9 @@ class PageStore implements StoreBackend {
   private async whenOpen<T>(account: string, call: (client: StoreClient) => Promise<T>): Promise<T> {
     if (this.locked) throw new StoreLockedError();
     if (this.broken) throw new Error('The local store could not start');
-    await this.ensureOpen(account);
     for (let attempt = 0; ; attempt += 1) {
       try {
+        await this.ensureOpen(account);
         return await call(this.started());
       } catch (error) {
         if ((error as Error)?.name !== 'StoreAccountClosedError' || attempt >= OPEN_RETRIES) throw error;
@@ -373,12 +392,47 @@ class PageStore implements StoreBackend {
   }
 
   async remove(account: string): Promise<void> {
-    const record = await getAccountRecord(account);
-    await forgetAccountKey(account);
+    const record = await takeAccountKey(account);
     rememberOpened(account, false);
     this.wanted.delete(account);
     this.opening.delete(account);
     if (record && !this.broken) await this.started().removeAccount(account, record.file);
+  }
+
+  async ownsStore(): Promise<boolean> {
+    try {
+      return !this.broken && StoreClient.supported() && await this.started().ownerIsHere();
+    } catch {
+      return false;
+    }
+  }
+
+  async close(account: string): Promise<void> {
+    this.wanted.delete(account);
+    this.opening.delete(account);
+    // Closing is the first half of removing. With no file by that name, it's all there is to it.
+    // Where no worker can run, none has it open.
+    if (!this.broken && StoreClient.supported()) await this.started().removeAccount(account, NO_FILE);
+  }
+
+  async hold(account: string): Promise<() => void> {
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => { letGo = resolve; });
+    const running = this.opening.get(account);
+    this.held.set(account, held);
+    // One under way has the key already, or is making one.
+    await running?.catch(() => {});
+    return () => {
+      if (this.held.get(account) === held) this.held.delete(account);
+      letGo();
+    };
+  }
+
+  async moveKey(from: string, to: string): Promise<void> {
+    await moveAccountRecord(from, to);
+    rememberOpened(from, false);
+    this.wanted.delete(from);
+    this.opening.delete(from);
   }
 
   stop(): void {
@@ -420,4 +474,5 @@ export function getStore(): StoreBackend {
 /** Tests run the real engine in-process. */
 export function setStoreBackend(next: StoreBackend | null): void {
   backend = next;
+  next?.usePage?.(() => hooks);
 }

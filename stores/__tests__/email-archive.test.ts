@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '../auth-store';
 import { useEmailStore } from '../email-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { makeEmail, makeMailbox } from './helpers/mail-rows';
@@ -78,6 +79,7 @@ describe('email-store archive thread behavior', () => {
       restoreEmails: vi.fn().mockResolvedValue(undefined),
     } as unknown as IJMAPClient;
     const onMoved = vi.fn();
+    useAuthStore.setState({ client });
     useEmailStore.setState({ refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined), fetchMailboxes: vi.fn().mockResolvedValue(undefined) });
 
     await useEmailStore.getState().moveThreadToMailbox(client, 'email-1', 'archive-local', undefined, onMoved);
@@ -92,6 +94,6 @@ describe('email-store archive thread behavior', () => {
 
     await useEmailStore.getState().restoreEmails(client, batches);
     expect(client.restoreEmails).toHaveBeenCalledWith(batches[0].points, 'shared-account');
-    expect(useEmailStore.getState().refreshCurrentMailbox).toHaveBeenCalled();
+    expect(useEmailStore.getState().refreshCurrentMailbox).toHaveBeenCalledWith(client);
   });
 });

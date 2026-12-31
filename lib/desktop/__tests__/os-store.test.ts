@@ -5,6 +5,10 @@ import type { StorePageHooks } from '@/lib/store/client/api';
 /** The local store and the OS integration: mail it found, and a machine going to sleep. */
 
 // The first import of offline-mode compiles a good part of the app.
+
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
+
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const configured = vi.hoisted(() => ({ hooks: null as StorePageHooks | null }));
@@ -27,7 +31,7 @@ vi.mock('@/lib/store/client/api', async (original) => ({
 
 describe('the store and the OS integration', () => {
   // A real login: the demo's client has no session and the store leaves it alone.
-  const client = { isOfflineOnly: () => false, getAccountId: () => 'acc', getClientKind: () => 'server' as const, getSessionSnapshot: () => null };
+  const client = { isOfflineOnly: () => false, getAccountId: () => 'acc', getServerUrl: () => 'https://mail.example.org', getClientKind: () => 'server' as const, getSessionSnapshot: () => null };
 
   beforeEach(async () => {
     vi.clearAllMocks();

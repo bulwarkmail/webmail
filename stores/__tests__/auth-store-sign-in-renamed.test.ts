@@ -6,20 +6,21 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // mailbox a name opens is up to the simulated server below.
 
 /** The mailbox behind each name; none for a name the server doesn't take. */
-const server = vi.hoisted(() => ({ mailbox: {} as Record<string, string>, namesOwner: true, identities: {} as Record<string, string> }));
+const server = vi.hoisted(() => ({ mailbox: {} as Record<string, string>, namesOwner: true, identities: {} as Record<string, string>, aliases: {} as Record<string, string[]>, group: '', pushKey: 'key-1', sessionName: '' }));
 
 vi.mock('@/lib/jmap/client', async () => {
   const { TokenLoginClient } = await import('./helpers/login-client');
   class Client extends TokenLoginClient {
     async connect() { if (!server.mailbox[this.username]) throw new Error('Authentication failed: 401'); }
+    getSessionUsername() { return server.sessionName || this.username; }
     getAccountId() { return server.mailbox[this.username]; }
     async getIdentities() {
       const email = server.identities[this.username] ?? this.username;
-      return [{ id: 'i', email, name: email, mayDelete: false }];
+      return [email, ...server.aliases[this.username] ?? []].map((address, i) => ({ id: `i${i}`, email: address, name: address, mayDelete: false }));
     }
     getSessionSnapshot() {
       const id = this.getAccountId();
-      return { primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { [id]: { isPersonal: true, accountCapabilities: server.namesOwner ? { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: id, principalId: id } } : {} } } };
+      return { capabilities: { 'urn:ietf:params:jmap:webpush-vapid': { applicationServerKey: server.pushKey } }, primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { ...(server.group ? { group: { name: server.group, isPersonal: false } } : {}), [id]: { isPersonal: true, accountCapabilities: server.namesOwner ? { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: id, principalId: id } } : {} } } };
     }
   }
   return { JMAPClient: Client };
@@ -67,6 +68,10 @@ beforeEach(() => {
   server.mailbox = { [NEW]: 'm-alice', [BOB]: 'm-bob' };
   server.namesOwner = true;
   server.identities = {};
+  server.aliases = { [NEW]: [OLD] };
+  server.group = '';
+  server.pushKey = 'key-1';
+  server.sessionName = '';
   useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null, error: null });
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -79,6 +84,7 @@ beforeEach(() => {
     requests.push({ call: `${init?.method ?? 'GET'} ${url}`, body });
     if (url === '/api/auth/verify') return json({ result: server.mailbox[String(body.username ?? body.token)] ? 'ok' : 'unauthorized' });
     if (url === '/api/auth/totp-token-exchange') return server.mailbox[String(body.username)] ? json({ access_token: body.username, expires_in: 3600 }) : json({ error: 'invalid_credentials' }, 401);
+    if (url === '/api/auth/sso/complete') return json({ access_token: NEW, expires_in: 3600, remember: true, server_url: SERVER });
     if (url === '/api/auth/token?slot=3' && init?.method === 'POST') return json({ access_token: NEW, expires_in: 3600 });
     return json({});
   }));
@@ -128,6 +134,148 @@ describe('the same mailbox under a new name', () => {
     list(waiting({ authMode: 'token' }));
     expect(await useAuthStore.getState().loginWithToken(SERVER, NEW, true, ALICE)).toBe(true);
     expect(alice()).toMatchObject({ username: NEW });
+  });
+});
+
+describe('only takes over a renamed account when the server confirms both names', () => {
+  const again = <T>(signIn: () => T) => {
+    sessionStorage.setItem('oauth_reauthenticate_account', ALICE);
+    return signIn();
+  };
+  const WAYS: Array<[string, () => Promise<boolean>]> = [
+    ['a password', () => login(NEW, ALICE)],
+    ['a two-step code', () => login(NEW, ALICE, '123456')],
+    ['an access token', () => useAuthStore.getState().loginWithToken(SERVER, NEW, true, ALICE)],
+    ['a provider', () => again(() => useAuthStore.getState().loginWithOAuth(SERVER, 'code', 'verifier', `${SERVER}/callback`))],
+    ['server-side SSO', () => again(() => useAuthStore.getState().loginWithServerSso('code', 'state'))],
+  ];
+
+  it.each(WAYS)('with %s', async (_how, signIn) => {
+    server.aliases = {};
+    list(waiting());
+    expect(await signIn()).toBe(false);
+    expect(error()).toBe('other_account');
+    expect(useAccountStore.getState().accounts).toEqual([waiting()]);
+
+    server.aliases = { [NEW]: [OLD] };
+    expect(await signIn()).toBe(true);
+    expect(alice()).toMatchObject({ username: NEW, serverPushKey: 'key-1' });
+  });
+
+  it.each([
+    ['the server has another push key', { pushKey: 'key-2' }],
+    ['the earlier name is a group\'s', { group: OLD }],
+    ['only an address made from the name is there', { aliases: { [NEW]: ['alice+x@x.test'] } }],
+  ])('not when %s', async (_case, kind) => {
+    Object.assign(server, kind);
+    list(waiting({ serverPushKey: 'key-1' }));
+    expect(await login(NEW, ALICE)).toBe(false);
+    expect(error()).toBe('other_account');
+    expect(alice()).toEqual(waiting({ serverPushKey: 'key-1' }));
+  });
+
+  it('not for an address the account can make itself', async () => {
+    const plus = 'bob+x@x.test';
+    server.mailbox = { [BOB]: 'm-alice' };
+    server.aliases = { [BOB]: [plus] };
+    const row = entry(plus, ALICE_SLOT, { mailboxOwner: 'm-alice', awaitingSignIn: true });
+    list(row);
+    expect(await login(BOB, row.id)).toBe(false);
+    expect(useAccountStore.getState().accounts).toEqual([row]);
+  });
+
+  it.each([
+    ['the owner', {}],
+    ['the push key', { pushKey: 'key-2' }],
+  ])('not for a login that is an address the row sends from, when %s is another one', async (_case, kind) => {
+    const TEAM = 'team@x.test';
+    const row = waiting({ email: TEAM, serverPushKey: 'key-1', serverIdentifiers: [ALICE, `${TEAM}@mail.x.test`] });
+    server.mailbox = { [TEAM]: 'pushKey' in kind ? 'm-alice' : 'm-team' };
+    Object.assign(server, kind);
+    list(row);
+    expect(await useAuthStore.getState().loginWithToken(SERVER, TEAM, true, ALICE)).toBe(false);
+    expect(alice()).toEqual(row);
+  });
+
+  it.each([['the same owner', 'm-alice', true], ['another owner', 'm-other', false]])('for the name the server gave the session last, with %s', async (_case, mailbox, taken) => {
+    server.aliases = {};
+    const row = waiting({ sessionName: NEW, serverPushKey: 'key-1' });
+    server.mailbox = { [NEW]: mailbox };
+    list(row);
+    expect(await useAuthStore.getState().loginWithToken(SERVER, NEW, true, ALICE)).toBe(taken);
+    if (!taken) expect(alice()).toEqual(row);
+  });
+
+  it.each([['m-alice'], [undefined]])('for a short login name from before the session\'s name was recorded, with the owner %s', async (mailboxOwner) => {
+    const row = entry('alice', ALICE_SLOT, { awaitingSignIn: true, mailboxOwner, serverIdentifiers: [ALICE] });
+    server.mailbox = { alice: 'm-alice' };
+    server.sessionName = OLD;
+    list(row);
+    expect(await login('alice', row.id)).toBe(true);
+    expect(useAccountStore.getState().getAccountById(row.id)?.sessionName).toBe(OLD);
+  });
+
+  it('not for a sending address in common, once an owner is known on one side', async () => {
+    server.mailbox = { [BOB]: 'm-bob' };
+    server.identities = { [BOB]: 'team@x.test' };
+    const row = waiting({ email: 'team@x.test', mailboxOwner: undefined });
+    list(row);
+    expect(await useAuthStore.getState().loginWithToken(SERVER, BOB, true, ALICE)).toBe(false);
+    expect(alice()).toEqual(row);
+  });
+
+  it('not for an address both accounts have, when the owner is another one', async () => {
+    server.identities = { [BOB]: 'team@x.test' };
+    const row = waiting({ email: 'team@x.test' });
+    list(row);
+    expect(await useAuthStore.getState().loginWithToken(SERVER, BOB, true, ALICE)).toBe(false);
+    expect(error()).toBe('other_account');
+    expect(alice()).toEqual(row);
+  });
+
+  it('not for the name that was typed', async () => {
+    // Taken as a login, and not an address of the account it opened.
+    server.mailbox[OLD] = 'm-alice';
+    server.sessionName = NEW;
+    server.identities = { [OLD]: NEW };
+    list(waiting());
+    expect(await login(OLD, ALICE)).toBe(false);
+    expect(alice()).toEqual(waiting());
+  });
+
+  it('nor under the earlier name of an account renamed here', async () => {
+    list(waiting());
+    await login(NEW, ALICE);
+    const before = alice();
+    server.mailbox[OLD] = 'm-alice';
+    expect(await login(OLD)).toBe(false);
+    expect(error()).toBe('name_in_use');
+    expect(alice()).toEqual(before);
+  });
+});
+
+describe('an account renamed here that the server names another owner for', () => {
+  it('becomes one of its own beside the entry that waits', async () => {
+    list(waiting());
+    await login(NEW, ALICE);
+    await requireAccountSignIn(ALICE, null);
+    const before = alice();
+    server.mailbox[NEW] = 'm-later';
+
+    expect(await login(NEW, ALICE)).toBe(false);
+    expect(error()).toBe('other_account');
+    expect(alice()).toEqual(before);
+
+    // The way out the page offers, for a password and a token.
+    for (const signIn of [() => login(NEW), () => useAuthStore.getState().loginWithToken(SERVER, NEW, true)]) {
+      expect(await signIn()).toBe(true);
+      expect(alice()).toEqual({ ...before, isDefault: before!.isDefault });
+      expect(useAccountStore.getState().accounts.map(({ id, username }) => [id, username])).toEqual([[ALICE, NEW], [`${NEW}@mail.x.test`, NEW]]);
+      expect(useAuthStore.getState().activeAccountId).toBe(`${NEW}@mail.x.test`);
+    }
+    useSettingsStore.getState().enableSync(NEW, SERVER);
+    expect(syncedAccountId()).toBe(`${NEW}@mail.x.test`);
+    useSettingsStore.getState().disableSync();
   });
 });
 
@@ -220,6 +368,7 @@ describe('the old name, once somebody else has it', () => {
 
   it('opens it again when the name still leads to the same mailbox', async () => {
     server.mailbox[OLD] = 'm-alice';
+    server.aliases[OLD] = [NEW];
     expect(await login(OLD)).toBe(true);
     expect(useAccountStore.getState().accounts.map(({ id, username }) => [id, username])).toEqual([[ALICE, OLD]]);
   });

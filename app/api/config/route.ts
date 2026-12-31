@@ -14,6 +14,7 @@ import { browserErrorSettings } from '@/lib/error-reporting/settings';
 import { parseTrustedAuthservIds } from '@/lib/trusted-authserv';
 import { isVersionSatisfied } from '@/lib/version-compare';
 import { envConfiguredFaviconUpstream } from '@/lib/favicon-upstream';
+import { envFlag } from '@/lib/env-flag';
 
 /**
  * The first Stalwart that refuses a free/busy lookup the user may not make
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
   // Calendar.shareFreeBusy is enabled (a shared group calendar still yields
   // an empty list when sharing is off). Require both on a single server.
   const stalwartVersion = process.env.STALWART_VERSION?.trim() ?? '';
-  const stalwartFreeBusySharing = /^(true|1|yes)$/i.test(process.env.STALWART_FREE_BUSY_SHARING?.trim() ?? '');
+  const stalwartFreeBusySharing = envFlag('STALWART_FREE_BUSY_SHARING') === true;
   const singleServer = !allowCustomJmapEndpoint && !boundServer && jmapServers.length === 0;
   const refusesHiddenFreeBusy = singleServer
     && stalwartFreeBusySharing

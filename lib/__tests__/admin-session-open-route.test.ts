@@ -92,7 +92,7 @@ describe('GET /api/admin/session', () => {
   it('says no after the admin signed out, also for a copy of the cookie', async () => {
     const token = await signIn();
     const { clearAdminSessionCookie } = await import('@/lib/admin/session');
-    await clearAdminSessionCookie();
+    await clearAdminSessionCookie(new Request('https://webmail.example/api/admin/auth'));
     expect((await ask()).body).toEqual({ open: false });
     jar.set(COOKIE, token);
     expect((await ask()).body).toEqual({ open: false });

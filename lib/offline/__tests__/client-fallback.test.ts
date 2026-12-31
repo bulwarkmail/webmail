@@ -13,6 +13,9 @@ import { setOfflineNotifier, startOfflineMode, wipeEverything } from '../offline
 import { forgetLegacyMove } from '../migrate-legacy';
 import { useOfflineStore, writeEnabled } from '../state';
 
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
+
 const SERVER = 'https://mail.example.org';
 const SESSION = {
   apiUrl: `${SERVER}/jmap/`,
@@ -272,8 +275,9 @@ describe('what the store answers and is told', () => {
     const area = vi.spyOn(store, 'area');
     const hooks = getOfflineHooks();
 
-    area.mockResolvedValueOnce({ 'bulwark-new-1': 'real-1' });
-    expect(await hooks?.resolveStandIns?.(client, ['bulwark-new-1'])).toEqual({ 'bulwark-new-1': 'real-1' });
+    const real = { jmap: 'acc1', id: 'real-1' };
+    area.mockResolvedValueOnce({ 'bulwark-new-1': real });
+    expect(await hooks?.resolveStandIns?.(client, ['bulwark-new-1'])).toEqual({ 'bulwark-new-1': real });
     expect(area).toHaveBeenLastCalledWith('acc', 'calendar.resolveStandIns', { ids: ['bulwark-new-1'] });
 
     hooks?.fileOpened?.(client, 'acc1', 'node-1');

@@ -98,29 +98,55 @@ export class CalendarSteps {
     // keep the loop going.
     const MAX_NOTIFICATIONS = 20000;
     const limit = this.c.api.getMaxObjectsInGet();
+    const canChain = this.c.api.getMaxCallsInRequest() >= 2;
+    const notifProps = ["id", "created", "changedBy", "comment", "type", "calendarEventId", "isDraft", "event"];
     const notifications: CalendarEventNotification[] = [];
     for (let position = 0; position < MAX_NOTIFICATIONS; position += limit) {
-      const response = await sendBatch(this.c.transport, [
-        call("CalendarEventNotification/query", {
-          accountId,
-          sort: [{ property: "created", isAscending: true }],
-          position,
-          limit,
-        }),
-        call("CalendarEventNotification/get", {
-          accountId,
-          "#ids": { resultOf: "0", name: "CalendarEventNotification/query", path: "/ids" },
-          properties: ["id", "created", "changedBy", "comment", "type", "calendarEventId", "isDraft", "event"],
-        }, "1"),
-      ], this.c.calendarUsing());
-      const queryResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/query");
-      const getResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/get");
-      if (!queryResp || !getResp) {
-        const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { type?: string; description?: string } | undefined;
-        throw jmapError(error?.description || "Failed to load calendar event notifications", error);
+      let ids: string[];
+      let list: CalendarEventNotification[];
+      if (canChain) {
+        const response = await sendBatch(this.c.transport, [
+          call("CalendarEventNotification/query", {
+            accountId,
+            sort: [{ property: "created", isAscending: true }],
+            position,
+            limit,
+          }),
+          call("CalendarEventNotification/get", {
+            accountId,
+            "#ids": { resultOf: "0", name: "CalendarEventNotification/query", path: "/ids" },
+            properties: notifProps,
+          }, "1"),
+        ], this.c.calendarUsing());
+        const queryResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/query");
+        const getResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/get");
+        if (!queryResp || !getResp) {
+          const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { type?: string; description?: string } | undefined;
+          throw jmapError(error?.description || "Failed to load calendar event notifications", error);
+        }
+        ids = (queryResp[1] as { ids?: string[] }).ids ?? [];
+        list = (getResp[1] as { list?: CalendarEventNotification[] }).list ?? [];
+      } else {
+        const queryResp = await invoke(this.c.transport,
+          call("CalendarEventNotification/query", {
+            accountId,
+            sort: [{ property: "created", isAscending: true }],
+            position,
+            limit,
+          }),
+          { onError: 'throw', message: "Failed to load calendar event notifications", serverReason: 'description', jmap: true },
+          this.c.calendarUsing(),
+        );
+        ids = (queryResp.ids ?? []) as string[];
+        if (ids.length === 0) return notifications;
+        const getResp = await invoke(this.c.transport,
+          call("CalendarEventNotification/get", { accountId, ids, properties: notifProps }),
+          { onError: 'throw', message: "Failed to load calendar event notifications", serverReason: 'description', jmap: true },
+          this.c.calendarUsing(),
+        );
+        list = (getResp.list ?? []) as CalendarEventNotification[];
       }
-      notifications.push(...((getResp[1] as { list?: CalendarEventNotification[] }).list ?? []));
-      const ids = (queryResp[1] as { ids?: string[] }).ids ?? [];
+      notifications.push(...list);
       if (ids.length < limit) return notifications;
     }
     return notifications;
@@ -187,11 +213,12 @@ export class CalendarSteps {
     const methodCalls: Call[] = [
       call("Calendar/get", { accountId, properties: CALENDAR_PROPERTIES }),
     ];
+    const maxCalls = this.c.api.getMaxCallsInRequest();
     const isPrimary = accountId === this.c.api.getCalendarsAccountId();
-    const carriesProbe = !this.syntheticCalendarIdSupport && isPrimary;
+    const carriesProbe = !this.syntheticCalendarIdSupport && isPrimary && methodCalls.length < maxCalls;
     if (carriesProbe) methodCalls.push(this.#syntheticIdProbeCall(accountId));
     const timeZone = getUserTimeZone();
-    const checksTimeZone = isPrimary && !!timeZone && timeZone !== 'UTC' && !this.timeZoneProbes.has(timeZone);
+    const checksTimeZone = isPrimary && !!timeZone && timeZone !== 'UTC' && !this.timeZoneProbes.has(timeZone) && methodCalls.length < maxCalls;
     if (checksTimeZone) methodCalls.push(this.#timeZoneProbeCall(accountId, timeZone));
     const pending = sendBatch(this.c.transport, methodCalls, this.c.calendarUsing(), options?.background ? { background: true } : undefined);
     if (carriesProbe) this.#rememberSyntheticIdProbe(pending);
@@ -705,17 +732,19 @@ export class CalendarSteps {
   ): Promise<Record<string, unknown>[]> {
     const { withOverrides = false, timeZone } = options;
     const objects: Record<string, unknown>[] = [];
+    const canChain = !withOverrides || this.c.api.getMaxCallsInRequest() >= 2;
     for (const batch of batched(ids, this.c.api.getMaxObjectsInGet())) {
       const args = { accountId, ids: batch, ...(timeZone ? { timeZone } : {}) };
-      const calls: Call[] = [call("CalendarEvent/get", { ...args, properties: [...properties] })];
-      if (withOverrides) {
-        calls.push(call("CalendarEvent/get", { ...args, properties: [...OVERRIDE_PROPERTIES] }, "1"));
-      }
-      const response = await sendBatch(this.c.transport, calls, this.c.calendarUsing());
+      const mainCall = call("CalendarEvent/get", { ...args, properties: [...properties] });
+      const overrideCall = withOverrides
+        ? call("CalendarEvent/get", { ...args, properties: [...OVERRIDE_PROPERTIES] }, canChain ? "1" : "0")
+        : null;
+      const response = await sendBatch(this.c.transport, overrideCall && canChain ? [mainCall, overrideCall] : [mainCall], this.c.calendarUsing());
       const list = (methodResult(response, "0", "CalendarEvent/get").list || []) as Record<string, unknown>[];
-      if (withOverrides) {
+      if (overrideCall) {
+        const overrideResponse = canChain ? response : await sendBatch(this.c.transport, [overrideCall], this.c.calendarUsing());
         const overrides = new Map<unknown, unknown>();
-        for (const entry of (methodResult(response, "1", "CalendarEvent/get").list || []) as Record<string, unknown>[]) {
+        for (const entry of (methodResult(overrideResponse, canChain ? "1" : "0", "CalendarEvent/get").list || []) as Record<string, unknown>[]) {
           if ('recurrenceOverrides' in entry) overrides.set(entry.id, entry.recurrenceOverrides);
         }
         for (const object of list) {

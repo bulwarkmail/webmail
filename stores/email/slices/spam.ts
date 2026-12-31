@@ -22,7 +22,8 @@ import { emailKeyFor } from "@/lib/thread-utils";
  * login and account (listRowSource), as a stamped one's does (emailKeyFor).
  */
 function spamRecordKey(get: StoreGet, email: SourceStamps & { id: string }, emailKey: string | undefined): string {
-  if (email.sourceAccountId || (emailKey && splitActionKey(emailKey).rowKey !== email.id)) return emailKey ?? email.id;
+  if (emailKey && splitActionKey(emailKey).rowKey !== email.id) return emailKey;
+  if (email.sourceAccountId) return emailKeyFor(email);
   const { login, account } = listRowSource(get())(email);
   return emailKeyFor({ id: email.id, sourceClientAccountId: login, sourceAccountId: account });
 }
@@ -208,21 +209,23 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       return true;
     },
 
-    batchMarkAsSpam: async (client, emailIds): Promise<boolean> => {
+    batchMarkAsSpam: async (client, emailIds, keys): Promise<boolean> => {
       const alsoMarkRead = useSettingsStore.getState().deleteAction === 'trash-and-read';
       return await runBatchSpamAction(get, set, client, emailIds, 'junk', (actionClient, email, accountId) =>
         actionClient.markAsSpam(email.id, accountId, alsoMarkRead && !email.keywords?.[KEYWORD_SEEN]),
         // After marking read in the same request, the email arrives in junk as read.
         (email) => !email.keywords?.[KEYWORD_SEEN] && !alsoMarkRead,
+        keys,
       );
     },
 
     // Batch "not spam" goes to the Inbox: unlike the toast undo there is no
     // record of where each message came from.
-    batchUndoSpam: async (client: IJMAPClient, emailIds: string[]): Promise<boolean> => {
+    batchUndoSpam: async (client: IJMAPClient, emailIds: string[], keys?: Set<string>): Promise<boolean> => {
       return await runBatchSpamAction(get, set, client, emailIds, 'inbox', (actionClient, email, accountId, destination) =>
         actionClient.undoSpam(email.id, jmapIdOf(destination!), accountId),
         (email) => !email.keywords?.[KEYWORD_SEEN],
+        keys,
       );
     },
   };
