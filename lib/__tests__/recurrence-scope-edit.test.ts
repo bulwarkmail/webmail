@@ -1050,6 +1050,16 @@ describe('a series with guests but no organizer', () => {
 describe.each(occurrences)('an occurrence dragged to another time on Stalwart %s', (_label, version, make) => {
   const dragged = { start: '2026-10-19T12:00:00' } as Partial<CalendarEvent>;
 
+  it('keeps the length of the rest of the series with "This and all following"', async () => {
+    const occurrence = make();
+    const deps = actions(series(version));
+    await saveOccurrenceEdit('this_and_future', {
+      event: occurrence, updates: dragged, sendScheduling: false, userEmails: [ORGANIZER],
+      editor: { initialAttendees: [], attendees: [], when: whenAfterMove(occurrence, dragged), ruleChanged: false },
+    }, deps);
+    expect(deps.createEvent.mock.calls[0][1].duration).toBe(series(version).duration);
+  });
+
   it('starts the rest of the series at the new time with "This and all following"', async () => {
     const occurrence = make();
     const deps = actions(series(version));

@@ -308,7 +308,9 @@ function seriesWhen(
     if (minutes > 0) duration = formatTimedDuration(minutes);
   }
   const seconds = parseDurationSeconds(occurrence.duration ?? master.duration);
-  if (allDayChanged || parseDurationSeconds(duration) !== seconds) {
+  // A drag says nothing of the length: set to undefined here, it took the
+  // length away from the series that starts with "This and following".
+  if (duration !== undefined && (allDayChanged || parseDurationSeconds(duration) !== seconds)) {
     result.duration = duration;
   }
   if (allDayChanged) {
