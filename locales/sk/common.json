@@ -5584,6 +5584,8 @@
       "enable_tasks_desc": "Zobrazovať zobrazenie úloh v kalendári",
       "show_tasks_on_calendar": "Zobraziť úlohy v kalendári",
       "show_tasks_on_calendar_desc": "Zobrazovať úlohy v mesačnom, týždennom a dennom zobrazení kalendára",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Úlohy ako samostatná aplikácia",
       "show_tasks_app_desc": "Úlohy majú vlastnú ikonu na lište aplikácií namiesto zobrazenia v kalendári",
       "hover_preview": "Náhľad udalosti po prejdení",

@@ -5583,6 +5583,8 @@
       "enable_tasks_desc": "Rādīt uzdevumu sadaļu kalendārā",
       "show_tasks_on_calendar": "Rādīt uzdevumus kalendārā",
       "show_tasks_on_calendar_desc": "Rādīt uzdevumus mēneša, nedēļas un dienas skatā",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Uzdevumi kā atsevišķa lietotne",
       "show_tasks_app_desc": "Uzdevumiem ir sava ikona lietotņu joslā, nevis skats kalendārā",
       "hover_preview": "Priekšskatījums uzvirzot",

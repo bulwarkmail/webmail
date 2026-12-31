@@ -106,6 +106,7 @@ const PAGES: Page[] = [
       enable_tasks: 'enableCalendarTasks',
       show_tasks_on_calendar: 'showTasksOnCalendar',
       show_tasks_app: 'showTasksApp',
+      show_clear_all_events: 'showClearAllEvents',
     },
   },
   {

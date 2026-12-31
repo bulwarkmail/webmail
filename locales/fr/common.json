@@ -5589,6 +5589,8 @@
       "enable_tasks_desc": "Afficher une vue des tâches dans le calendrier pour gérer les choses à faire",
       "show_tasks_on_calendar": "Afficher les tâches dans le calendrier",
       "show_tasks_on_calendar_desc": "Afficher les tâches dans les vues mois, semaine et jour du calendrier",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Tâches dans une app à part",
       "show_tasks_app_desc": "Donne aux tâches leur propre icône dans la barre des apps au lieu d'une vue du calendrier",
       "hover_preview": "Aperçu au survol",

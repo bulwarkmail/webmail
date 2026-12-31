@@ -105,6 +105,7 @@ export function CalendarSidebarPanel({
   const updateCalendar = useCalendarStore((s) => s.updateCalendar);
   const setCalendarSubscribed = useCalendarStore((s) => s.setCalendarSubscribed);
   const hideUnsubscribedCalendars = useSettingsStore((s) => s.hideUnsubscribedCalendars);
+  const showClearAllEvents = useSettingsStore((s) => s.showClearAllEvents);
   const storedViewMode = useCalendarStore((s) => s.viewMode);
   const viewMode = viewModeProp ?? storedViewMode;
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
@@ -491,7 +492,7 @@ export function CalendarSidebarPanel({
     const canResetColor = !!onResetColor && hasColorOverride;
     // Unsubscribing takes a shared calendar out of the sidebar while unsubscribed ones are hidden (#1731).
     const canUnsubscribe = !!client && hideUnsubscribedCalendars && !!cal.isShared;
-    const canClear = onClearCalendar && !isBirthday && cal.myRights?.mayDelete !== false;
+    const canClear = showClearAllEvents && onClearCalendar && !isBirthday && cal.myRights?.mayDelete !== false;
     const canDelete = onDeleteCalendar && !isBirthday && !cal.isDefault && !cal.isShared;
     const showSeparator = (canCreate || canRename || canShare || canSetDefault || canChangeColor || canResetColor || canUnsubscribe) && (canClear || canDelete);
     const color = cal.color || "#3b82f6";

@@ -5587,6 +5587,8 @@
       "enable_tasks_desc": "Mostra una vista attività nel calendario per gestire le cose da fare",
       "show_tasks_on_calendar": "Mostra attività nel calendario",
       "show_tasks_on_calendar_desc": "Mostra le attività nelle viste mensile, settimanale e giornaliera del calendario",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Attività come app separata",
       "show_tasks_app_desc": "Le attività hanno una propria icona nella barra delle app invece di una vista del calendario",
       "hover_preview": "Anteprima al passaggio del mouse",

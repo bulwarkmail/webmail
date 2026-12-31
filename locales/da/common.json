@@ -5582,6 +5582,8 @@
       "enable_tasks_desc": "Vis en opgavevisning i kalenderen til styring af gøremål",
       "show_tasks_on_calendar": "Vis opgaver på kalender",
       "show_tasks_on_calendar_desc": "Vis opgaver i måneds-, uge- og dagsvisningen",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Opgaver som egen app",
       "show_tasks_app_desc": "Opgaver får deres eget ikon i app-bjælken i stedet for en visning i kalenderen",
       "hover_preview": "Hover-forhåndsvisning",

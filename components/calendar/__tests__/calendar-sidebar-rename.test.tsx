@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CalendarSidebarPanel } from '../calendar-sidebar-panel';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { useSettingsStore } from '@/stores/settings-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
 
@@ -33,13 +34,19 @@ describe('calendar menu Rename (pim-20)', () => {
     openMenu('Work');
     const items = screen.getAllByRole('menuitem').map((el) => el.textContent);
     expect(items).toContain('rename_calendar');
-    expect(items).toContain('clear_all_events');
+    expect(items).not.toContain('clear_all_events');
     expect(items).toContain('delete_calendar');
     fireEvent.click(screen.getByRole('menuitem', { name: 'rename_calendar' }));
     const field = await screen.findByDisplayValue('Work');
     fireEvent.change(field, { target: { value: 'Office' } });
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => expect(updateCalendar).toHaveBeenCalledWith(client, 'work', { name: 'Office' }));
+  });
+
+  it('offers Clear all events when the setting is on (#2779)', () => {
+    useSettingsStore.setState({ showClearAllEvents: true });
+    openMenu('Work');
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toContain('clear_all_events');
   });
 
   it('offers no Rename for a calendar someone shared', () => {

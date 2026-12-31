@@ -5587,6 +5587,8 @@
       "enable_tasks_desc": "Показати перегляд завдань у календарі для керування справами",
       "show_tasks_on_calendar": "Показати завдання в календарі",
       "show_tasks_on_calendar_desc": "Відображати завдання в режимах перегляду календаря місяця, тижня та дня",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Завдання як окремий застосунок",
       "show_tasks_app_desc": "Завдання отримують власний значок на панелі застосунків замість подання в календарі",
       "hover_preview": "Попередній перегляд подій",

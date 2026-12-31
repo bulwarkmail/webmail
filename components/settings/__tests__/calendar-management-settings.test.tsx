@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CalendarManagementSettings } from '../calendar-management-settings';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { CALENDAR_COLORS } from '@/lib/shared-calendar-colors';
 import type { Calendar } from '@/lib/jmap/types';
@@ -132,10 +133,19 @@ describe('CalendarManagementSettings row actions', () => {
     fireEvent.click(more[1]); // Work, not the default calendar
     const menu = await screen.findByRole('menu');
     const items = Array.from(menu.querySelectorAll('[role="menuitem"]')).map((el) => el.textContent);
-    expect(items).toEqual(['edit_calendar', 'move_up', 'move_down', 'clear_all_events', 'delete_calendar']);
+    expect(items).toEqual(['edit_calendar', 'move_up', 'move_down', 'delete_calendar']);
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'delete_calendar' }));
     expect(await screen.findByRole('group', { name: 'confirm_delete cannot_undo' })).toBeTruthy();
+  });
+
+  it('offers Clear all events when the setting is on (#2779)', async () => {
+    useSettingsStore.setState({ showClearAllEvents: true });
+    render(<CalendarManagementSettings />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'row_actions' })[1]);
+    const menu = await screen.findByRole('menu');
+    expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((el) => el.textContent))
+      .toEqual(['edit_calendar', 'move_up', 'move_down', 'clear_all_events', 'delete_calendar']);
   });
 
   it('leaves Delete out of the default calendar menu', async () => {

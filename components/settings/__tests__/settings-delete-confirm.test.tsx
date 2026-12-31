@@ -111,6 +111,7 @@ describe('deleting a calendar and clearing its events', () => {
     clearCalendarEvents = vi.fn(async () => 3);
     useAuthStore.setState({ client: { getAccountId: () => 'acct-1' }, serverUrl: null, username: null } as never);
     useCalendarStore.setState({ calendars: [work], icalSubscriptions: [], removeCalendar, clearCalendarEvents } as never);
+    useSettingsStore.setState({ showClearAllEvents: true });
   });
 
   it('asks in the row before deleting', async () => {

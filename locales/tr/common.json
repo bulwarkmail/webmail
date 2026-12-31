@@ -5586,6 +5586,8 @@
       "enable_tasks_desc": "Yapılacaklar listesini yönetmek için takvimde görev görünümü göster",
       "show_tasks_on_calendar": "Görevleri takvimde göster",
       "show_tasks_on_calendar_desc": "Görevleri ay, hafta ve gün takvim görünümlerinde görüntüle",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Görevler ayrı uygulama olarak",
       "show_tasks_app_desc": "Görevler, takvimdeki bir görünüm yerine uygulama çubuğunda kendi simgesini alır",
       "hover_preview": "Etkinlik üzerine gelme önizlemesi",

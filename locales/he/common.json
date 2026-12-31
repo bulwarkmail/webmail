@@ -5437,6 +5437,8 @@
       "enable_tasks_desc": "הצג תצוגת משימות בלוח השנה לניהול מטלות",
       "show_tasks_on_calendar": "הצג משימות בלוח השנה",
       "show_tasks_on_calendar_desc": "הצג משימות בתצוגות החודש, השבוע והיום של היומן",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "משימות כאפליקציה נפרדת",
       "show_tasks_app_desc": "למשימות יש סמל משלהן בסרגל האפליקציות במקום תצוגה בלוח השנה",
       "hover_preview": "תצוגה מקדימה של ריחוף לאירוע",

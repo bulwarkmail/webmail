@@ -65,6 +65,7 @@ export function CalendarSettings() {
     enableCalendarTasks,
     showTasksOnCalendar,
     showTasksApp,
+    showClearAllEvents,
     showBirthdayCalendar,
     birthdayAddressBooks,
     calendarHoverPreview,
@@ -447,6 +448,19 @@ export function CalendarSettings() {
           <ToggleSwitch
             checked={showTasksApp}
             onChange={(checked) => updateSetting('showTasksApp', checked)}
+          />
+        </SettingItem>
+      )}
+
+      {!isSettingHidden('showClearAllEvents') && (
+        <SettingItem
+          label={t('show_clear_all_events')}
+          description={t('show_clear_all_events_desc')}
+          locked={isSettingLocked('showClearAllEvents')}
+        >
+          <ToggleSwitch
+            checked={showClearAllEvents}
+            onChange={(checked) => updateSetting('showClearAllEvents', checked)}
           />
         </SettingItem>
       )}

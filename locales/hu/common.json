@@ -5581,6 +5581,8 @@
       "enable_tasks_desc": "Feladatnézet mutatása a naptárban a teendők kezeléséhez",
       "show_tasks_on_calendar": "Feladatok mutatása a naptárban",
       "show_tasks_on_calendar_desc": "Feladatok mutatása a havi, heti és napi naptárnézetben",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Feladatok külön alkalmazásként",
       "show_tasks_app_desc": "A feladatok saját ikont kapnak az alkalmazássávon a naptár nézete helyett",
       "hover_preview": "Esemény előnézet egérrel",

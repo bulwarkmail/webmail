@@ -5579,6 +5579,8 @@
       "enable_tasks_desc": "نمایش نمای وظایف در تقویم برای مدیریت کارها",
       "show_tasks_on_calendar": "نمایش وظایف روی تقویم",
       "show_tasks_on_calendar_desc": "نمایش وظایف در نماهای ماه، هفته و روز",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "وظایف به‌عنوان برنامهٔ جداگانه",
       "show_tasks_app_desc": "وظایف به‌جای یک نما در تقویم، نماد خودشان را در نوار برنامه‌ها می‌گیرند",
       "hover_preview": "پیش‌نمایش هاور رویداد",

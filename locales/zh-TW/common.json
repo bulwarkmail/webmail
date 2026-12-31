@@ -5584,6 +5584,8 @@
       "enable_tasks_desc": "在行事曆中顯示任務檢視以管理待辦事項",
       "show_tasks_on_calendar": "在行事曆上顯示任務",
       "show_tasks_on_calendar_desc": "在行事曆的月／週／日檢視中顯示任務",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "將工作設為獨立應用程式",
       "show_tasks_app_desc": "工作在應用程式列中有自己的圖示，而不是行事曆中的一個檢視",
       "hover_preview": "活動游標暫留預覽",

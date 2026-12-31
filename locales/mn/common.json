@@ -5580,6 +5580,8 @@
       "enable_tasks_desc": "Хийх ажлуудыг удирдахын тулд календарьт ажлын харагдах байдлыг харуулах",
       "show_tasks_on_calendar": "Хуанли дээр даалгавруудыг харуулах",
       "show_tasks_on_calendar_desc": "Даалгаврыг сар, долоо хоног, өдрийн хуанлийн харагдац дээр харуулах",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Даалгаврыг тусдаа апп болгох",
       "show_tasks_app_desc": "Даалгавар хуанлийн харагдацын оронд апп самбарт өөрийн дүрс тэмдэгтэй болно",
       "hover_preview": "Үйл явдлыг товшино уу",

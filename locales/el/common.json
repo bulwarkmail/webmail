@@ -5587,6 +5587,8 @@
       "enable_tasks_desc": "Εμφάνιση μιας προβολής εργασιών στο ημερολόγιο για τη διαχείριση των εκκρεμοτήτων",
       "show_tasks_on_calendar": "Εμφάνιση εργασιών στο ημερολόγιο",
       "show_tasks_on_calendar_desc": "Εμφάνιση εργασιών στις προβολές ημερολογίου μήνα, εβδομάδας και ημέρας",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Εργασίες ως ξεχωριστή εφαρμογή",
       "show_tasks_app_desc": "Οι εργασίες έχουν δικό τους εικονίδιο στη γραμμή εφαρμογών αντί για προβολή στο ημερολόγιο",
       "hover_preview": "Προεπισκόπηση αιώρησης συμβάντος",

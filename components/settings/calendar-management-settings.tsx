@@ -333,6 +333,7 @@ export function CalendarManagementSettings() {
   const sharedCalendarColors = useSettingsStore((s) => s.sharedCalendarColors);
   const setSharedCalendarColor = useSettingsStore((s) => s.setSharedCalendarColor);
   const hideUnsubscribedCalendars = useSettingsStore((s) => s.hideUnsubscribedCalendars);
+  const showClearAllEvents = useSettingsStore((s) => s.showClearAllEvents);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const setCalendarSubscribed = useCalendarStore((s) => s.setCalendarSubscribed);
   const { isSettingHidden, isSettingLocked } = usePolicyStore();
@@ -707,9 +708,10 @@ export function CalendarManagementSettings() {
   // Shared calendars too, when the owner gave the user the share right (#1939).
   const canShareCalendar = (cal: Calendar) => cal.myRights?.mayShare === true && !isSubscriptionCalendar(cal.id);
   const calendarActions = (cal: Calendar) => {
-    const actions: Array<{ id: string; label: string; icon: typeof Pencil; run: () => void; destructive?: boolean }> = [
-      { id: 'clear', label: tUx('clear_all_events'), icon: TrashX, run: () => void handleClear(cal), destructive: true },
-    ];
+    const actions: Array<{ id: string; label: string; icon: typeof Pencil; run: () => void; destructive?: boolean }> = [];
+    if (showClearAllEvents) {
+      actions.push({ id: 'clear', label: tUx('clear_all_events'), icon: TrashX, run: () => void handleClear(cal), destructive: true });
+    }
     if (!cal.isDefault) {
       actions.push({ id: 'delete', label: tUx('delete_calendar'), icon: Trash2, run: () => void handleDelete(cal), destructive: true });
     }

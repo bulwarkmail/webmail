@@ -5585,6 +5585,8 @@
       "enable_tasks_desc": "Afișați o vizualizare a sarcinilor în calendar pentru gestionarea sarcinilor de îndeplinit",
       "show_tasks_on_calendar": "Afișați sarcinile în calendar",
       "show_tasks_on_calendar_desc": "Afișați sarcinile în vizualizările lunare, săptămânale și zilnice ale calendarului",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Sarcini ca aplicație separată",
       "show_tasks_app_desc": "Sarcinile au propria pictogramă în bara de aplicații în loc de o vizualizare în calendar",
       "hover_preview": "Previzualizare la trecerea cursorului peste elemente",

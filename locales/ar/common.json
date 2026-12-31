@@ -5580,6 +5580,8 @@
       "enable_tasks_desc": "إظهار عرض للمهام في التقويم لإدارة قوائم المهام",
       "show_tasks_on_calendar": "إظهار المهام في التقويم",
       "show_tasks_on_calendar_desc": "عرض المهام في عروض التقويم الشهري والأسبوعي واليومي",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "المهام كتطبيق مستقل",
       "show_tasks_app_desc": "تحصل المهام على أيقونة خاصة بها في شريط التطبيقات بدلاً من عرض في التقويم",
       "hover_preview": "معاينة عند التمرير فوق الحدث",

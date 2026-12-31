@@ -5588,6 +5588,8 @@
       "enable_tasks_desc": "Mostrar uma visualização de tarefas no calendário para gerenciar pendências",
       "show_tasks_on_calendar": "Mostrar tarefas no calendário",
       "show_tasks_on_calendar_desc": "Exibir tarefas nas visualizações mensal, semanal e diária do calendário",
+      "show_clear_all_events": "Clear all events",
+      "show_clear_all_events_desc": "Offer \"Clear all events…\" in a calendar's menu. It removes every event in that calendar.",
       "show_tasks_app": "Tarefas como app próprio",
       "show_tasks_app_desc": "Dar às tarefas um ícone próprio na barra de apps em vez de uma visualização no calendário",
       "hover_preview": "Visualização ao passar o mouse",

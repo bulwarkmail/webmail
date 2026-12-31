@@ -375,6 +375,8 @@ export interface SettingsState extends AccessibilitySettings {
   showTasksOnCalendar: boolean;
   /** Tasks get an app of their own in the app rail, at /tasks (#1698), and leave the calendar's views. */
   showTasksApp: boolean;
+  /** "Clear all events…" in a calendar's menu. Off: the item is not offered (#2779). */
+  showClearAllEvents: boolean;
 
   // Contact Birthday Calendar
   showBirthdayCalendar: boolean;
@@ -845,6 +847,7 @@ export const DEFAULT_SETTINGS = {
   enableCalendarTasks: true,
   showTasksOnCalendar: true,
   showTasksApp: false,
+  showClearAllEvents: false,
 
   // Contact Birthday Calendar
   showBirthdayCalendar: false,
