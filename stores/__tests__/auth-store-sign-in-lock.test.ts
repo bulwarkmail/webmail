@@ -20,8 +20,9 @@ const LOCK = 'bulwark-sign-in';
 const SIGN_IN = /^\/api\/auth\/(totp-token-exchange|token|sso\/complete|desktop-handoff\/redeem|handoff\/web-app)/;
 
 let locks: ReturnType<typeof installFakeLocks>;
-/** The writes of sign-in cookies, as they went out. */
+/** The writes of sign-in cookies, as they went out, and the slots of the sign-ins. */
 let sent: string[] = [];
+let slots: number[] = [];
 /** Holds back the server's answers to them. */
 let answers: Promise<void> | null = null;
 
@@ -31,6 +32,7 @@ beforeEach(() => {
   localStorage.clear();
   clients.clear();
   sent = [];
+  slots = [];
   answers = null;
   locks = installFakeLocks();
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null });
@@ -41,6 +43,7 @@ beforeEach(() => {
     if (url.includes('/api/config')) return json(createConfig({ jmapServerUrl: SERVER }));
     if (init?.method === 'POST' && SIGN_IN.test(url)) {
       sent.push('sign-in');
+      slots.push((JSON.parse(String(init.body)) as { slot: number }).slot);
       await answers;
       return json({ access_token: NAME, expires_in: 3600, remember: true, server_url: SERVER, flow: 'provider' });
     }
@@ -103,6 +106,18 @@ it.each(ways)('a sign-in leaves the slot alone that another window gave away whi
   await signingIn;
   expect(auth().isAuthenticated).toBe(false);
   expect(sent).toEqual([]);
+});
+
+it.each(ways)('a new account whose slot another window took while it waited gets the next one: %s', async (_way, start) => {
+  let done = () => {};
+  void navigator.locks.request(LOCK, {}, () => new Promise<void>((resolve) => { done = resolve; }));
+  const signingIn = start();
+  await settle();
+  localStorage.setItem('account-sign-ins', JSON.stringify([{ id: generateAccountId('b@example.com', SERVER), serverUrl: SERVER, username: 'b@example.com', cookieSlot: 0, authMode: 'oauth', signInId: 'theirs' }]));
+  done();
+  await signingIn;
+  expect(slots).toEqual([1]);
+  expect(useAccountStore.getState().accounts).toMatchObject([{ username: NAME, cookieSlot: 1 }]);
 });
 
 it('a context waits for the answer to a sign-in, and others are written along with it', async () => {

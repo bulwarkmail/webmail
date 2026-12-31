@@ -106,6 +106,7 @@ async function exchangePassword({ serverUrl, username, password, totp, rememberM
   } catch (err) {
     if (err instanceof TokenLoginAnswer || err instanceof TooManyAttemptsError || endsLiteLogin(err)) throw err;
     if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED' || err.message === STALWART_TOO_OLD || err.message === NOT_WAITING)) throw err;
+    if (err instanceof SlotGivenAwayError) throw err;
     if (totp) throw err;
     // Unreachable (a server without /api/auth rarely answers CORS).
     debug.warn('auth', 'Token login exchange error, trying basic auth:', err);
@@ -199,17 +200,30 @@ function failedSignIn(get: AuthGet, error: string | null, reason: unknown): Part
 /** A slot whose cookies a sign-in wrote, and whose sign-in was there right before that request (lastSignInTo). */
 interface WrittenSlot { slot: number; before: string | undefined }
 
+class SlotGivenAwayError extends Error {}
+
+/** Another window signed in to the slot this one had picked for a new account. */
+const slotGivenAway = (picked: string | undefined, before: string | undefined) => !!before && before !== picked;
+
 /**
- * Sends the request whose answer writes a sign-in to `slot`, once no sign-out and no other sign-in
- * is in the way. Only then is it asked whether the slot is still `target`'s.
+ * Sends the request whose answer writes a sign-in, once no sign-out and no other sign-in is in the
+ * way. Only then is it asked whether the slot is still `target`'s; a new account whose slot another
+ * window took meanwhile gets the next free one.
  */
-async function writeSlot(slot: number, target: AccountEntry | undefined, request: () => Promise<Response>): Promise<{ res: Response; written: WrittenSlot }> {
-  await waitForCredentialCleanup(slot);
-  return whileSigningIn(async () => {
-    if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
-    const written = { slot, before: lastSignInTo(slot) };
-    return { res: await request(), written };
-  });
+async function writeSlot(picked: number, target: AccountEntry | undefined, request: (slot: number) => Promise<Response>): Promise<{ res: Response; written: WrittenSlot }> {
+  for (let slot = picked; ;) {
+    refuseSlotPastLast(slot);
+    const whenPicked = lastSignInTo(slot);
+    await waitForCredentialCleanup(slot);
+    const done = await whileSigningIn(async () => {
+      if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
+      const before = lastSignInTo(slot);
+      if (!target && slotGivenAway(whenPicked, before)) return null;
+      return { res: await request(slot), written: { slot, before } };
+    });
+    if (done) return done;
+    slot = useAccountStore.getState().getNextCookieSlot();
+  }
 }
 
 /**
@@ -267,10 +281,13 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         refuseSlotPastLast(cookieSlot);
         if (otherName) ownSlot = cookieSlot;
         let verified = !otherName && !already;
+        const whenPicked = lastSignInTo(cookieSlot);
         const claimSlot = () => {
           if (slotTakenFrom(target, cookieSlot)) throw new Error(NOT_WAITING);
           if (already && signedInMeanwhile(already)?.cookieSlot !== cookieSlot) throw new Error(NOT_WAITING);
-          used = { slot: cookieSlot, before: lastSignInTo(cookieSlot) };
+          const before = lastSignInTo(cookieSlot);
+          if ((!account || otherName) && slotGivenAway(whenPicked, before)) throw new SlotGivenAwayError();
+          used = { slot: cookieSlot, before };
         };
         await waitForCredentialCleanup(cookieSlot);
         claimSlot();
@@ -330,6 +347,8 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         });
         return true;
       } catch (error) {
+        // Nothing was sent yet, a code is still good.
+        if (error instanceof SlotGivenAwayError) return get().login(serverUrl, typedUsername, password, totp, rememberMe, targetId);
         debug.error('Login error:', error);
         if (slotWritten && used) {
           const open = ownSlot === null ? useAccountStore.getState().getAccountById(accountId) : undefined;
@@ -427,13 +446,13 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const accountStore = useAccountStore.getState();
         const target = signInTarget(serverUrl, readSignInTarget());
         const parkedSlot = readParkedCookieSlot(MAX_ACCOUNT_SLOTS);
-        const slot = target?.cookieSlot
+        const picked = target?.cookieSlot
           ?? (parkedSlot !== null && !slotHolder(parkedSlot) ? parkedSlot : accountStore.getNextCookieSlot());
-        refuseSlotPastLast(slot);
         // The login page parks "Remember me" when the box is offered. Lite
         // parks it with its own flow, whose tokens follow it.
         const remember = IS_LITE ? readLiteOAuthFlow()?.persistent ?? true : readParkedRemember();
-        const { res: tokenRes, written: toSlot } = await writeSlot(slot, target, () => exchangeOAuthCode({ serverUrl, code, codeVerifier, redirectUri, slot, serverId, remember, iss }));
+        const { res: tokenRes, written: toSlot } = await writeSlot(picked, target, (slot) => exchangeOAuthCode({ serverUrl, code, codeVerifier, redirectUri, slot, serverId, remember, iss }));
+        const { slot } = toSlot;
 
         if (!tokenRes.ok) {
           throw tokenRes.status === 429 ? new TooManyAttemptsError(tokenRes.headers.get('Retry-After')) : new Error('token_exchange_failed');
@@ -515,19 +534,16 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const targetId = readSignInTarget();
         const target = targetId ? accountStore.getAccountById(targetId) : undefined;
         if (targetId && !target?.awaitingSignIn) throw new Error(NOT_WAITING);
-        const slot = target?.cookieSlot ?? accountStore.getNextCookieSlot();
-        refuseSlotPastLast(slot);
-        // SSO token exchange and config fetch are independent - fire both
-        // up front and let them resolve in parallel.
-        const [{ res: ssoRes, written: toSlot }, config] = await Promise.all([
-          writeSlot(slot, target, () => apiFetch('/api/auth/sso/complete', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ code, state, slot, ...(iss ? { iss } : {}) }),
-          }).then((res) => noteSessionAnswer(res, slot))),
-          fetchConfig(),
-        ]);
+        // Both at once. A config that fails is looked at once the exchange has
+        // answered: its tokens have to go then.
+        const configured = fetchConfig();
+        configured.catch(() => {});
+        const { res: ssoRes, written: toSlot } = await writeSlot(target?.cookieSlot ?? accountStore.getNextCookieSlot(), target, (slot) => apiFetch('/api/auth/sso/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ code, state, slot, ...(iss ? { iss } : {}) }),
+        }).then((res) => noteSessionAnswer(res, slot)));
 
         if (ssoRes.status === 429) throw new TooManyAttemptsError(ssoRes.headers.get('Retry-After'));
         if (!ssoRes.ok) {
@@ -535,6 +551,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           throw new Error(errorData.error || 'token_exchange_failed');
         }
         written = toSlot;
+        const config = await configured;
 
         // `remember` is what the login page chose when the flow started.
         const { access_token, expires_in, remember, server_url } = await ssoRes.json();
@@ -546,7 +563,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           throw new Error('Server URL not configured');
         }
 
-        await adoptProviderSession(set, get, { serverUrl: ssoServerUrl, accessToken: access_token, expiresIn: expires_in, remember, slot });
+        await adoptProviderSession(set, get, { serverUrl: ssoServerUrl, accessToken: access_token, expiresIn: expires_in, remember, slot: toSlot.slot });
         return true;
       } catch (error) {
         debug.error('Server SSO login error:', error);
@@ -568,9 +585,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const targetId = readSignInTarget();
         const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
         if (targetId && !target?.awaitingSignIn) throw new Error(NOT_WAITING);
-        const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
-        refuseSlotPastLast(slot);
-        const { res, written: toSlot } = await writeSlot(slot, target, () => apiFetch('/api/auth/desktop-handoff/redeem', {
+        const { res, written: toSlot } = await writeSlot(target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot(), target, (slot) => apiFetch('/api/auth/desktop-handoff/redeem', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code, code_verifier: verifier, slot, remember, allowed_servers: allowedServers, custom_servers_allowed: customServersAllowed }),
@@ -591,7 +606,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           accessToken: parked.access_token,
           expiresIn: parked.expires_in,
           remember: parked.remember,
-          slot,
+          slot: toSlot.slot,
           ...(parked.password_login ? { typedUsername: parked.username } : {}),
         });
         return 'ok';
@@ -613,12 +628,12 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const targetId = readSignInTarget();
         const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
         if (targetId && !target?.awaitingSignIn) throw new Error(NOT_WAITING);
-        const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
-        if (slot >= MAX_ACCOUNT_SLOTS) {
+        const picked = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
+        if (picked >= MAX_ACCOUNT_SLOTS) {
           set({ isLoading: false, error: null });
           return { kind: 'failed' };
         }
-        const { res, written: toSlot } = await writeSlot(slot, target, () => apiFetch('/api/auth/handoff/web-app', {
+        const { res, written: toSlot } = await writeSlot(picked, target, (slot) => apiFetch('/api/auth/handoff/web-app', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ state, code, code_verifier: verifier, slot }),
@@ -638,7 +653,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           accessToken: signedIn.access_token,
           expiresIn: signedIn.expires_in,
           remember: signedIn.remember,
-          slot,
+          slot: toSlot.slot,
         });
         return { kind: 'ok' };
       } catch (error) {
