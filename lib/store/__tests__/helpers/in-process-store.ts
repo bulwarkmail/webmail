@@ -4,7 +4,7 @@
  * test hands it a transport.
  */
 
-import { DEFAULT_SCOPE, type StoreScope } from '../../area';
+import { DEFAULT_SCOPE, type StoreEvent, type StoreScope } from '../../area';
 import { STORE_AREAS } from '../../areas';
 import type { StoreBackend, StorePageHooks } from '../../client/api';
 import { AccountEngine } from '../../engine/account-engine';
@@ -41,6 +41,9 @@ export class InProcessStore implements StoreBackend {
   stopped = 0;
   isSupported = true;
 
+  /** What the page hears, including from a tab that doesn't own the store. */
+  onEvent: ((event: StoreEvent) => void) | null = null;
+
   constructor(private readonly transport: JmapTransport = NO_SERVER, private readonly session: StoreSession = FAKE_SESSION) {}
 
   private page: () => StorePageHooks | null = () => null;
@@ -76,6 +79,7 @@ export class InProcessStore implements StoreBackend {
         areas: STORE_AREAS,
         scope: { ...DEFAULT_SCOPE, days: null },
         sleep: async () => {},
+        emit: (event) => this.onEvent?.(event),
       });
       this.engines.set(account, engine);
     }

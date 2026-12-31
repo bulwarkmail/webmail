@@ -5982,6 +5982,10 @@
   "ux_pim_event": {
     "time_zone": "Časové pásmo",
     "time_zone_line": "Časové pásmo: {zone}",
+    "different_end_time_zone": "Jiné časové pásmo konce",
+    "end_time_zone": "Časové pásmo konce",
+    "end_time_zone_line": "Časové pásmo konce: {zone}",
+    "use_start_time_zone": "Použít časové pásmo začátku",
     "your_time": "{times} váš čas",
     "zone_times": "{times} {zone} ({local} váš čas)",
     "zone_only": "{times} {zone}",

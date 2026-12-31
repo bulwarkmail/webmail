@@ -5982,6 +5982,10 @@
   "ux_pim_event": {
     "time_zone": "Fus horari",
     "time_zone_line": "Fus horari: {zone}",
+    "different_end_time_zone": "Un altre fus horari al final",
+    "end_time_zone": "Fus horari del final",
+    "end_time_zone_line": "Fus horari del final: {zone}",
+    "use_start_time_zone": "Usa el fus horari de l'inici",
     "your_time": "{times} la vostra hora",
     "zone_times": "{times} {zone} ({local} la vostra hora)",
     "zone_only": "{times} {zone}",

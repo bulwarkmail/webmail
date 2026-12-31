@@ -5834,6 +5834,10 @@
   "ux_pim_event": {
     "time_zone": "אזור זמן",
     "time_zone_line": "אזור זמן: {zone}",
+    "different_end_time_zone": "אזור זמן אחר לסיום",
+    "end_time_zone": "אזור הזמן של הסיום",
+    "end_time_zone_line": "אזור הזמן של הסיום: {zone}",
+    "use_start_time_zone": "שימוש באזור הזמן של ההתחלה",
     "your_time": "{times} לפי השעה שלך",
     "zone_times": "{times} {zone} ({local} לפי השעה שלך)",
     "zone_only": "{times} {zone}",

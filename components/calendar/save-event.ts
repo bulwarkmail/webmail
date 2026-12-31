@@ -33,7 +33,8 @@ function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
 function eventTiming(form: EventDraft) {
   const { event } = form.props;
   const { defaultEventLength } = form.display;
-  const { timeZone, startDate, startTime, endDate, endTime, allDay } = form.when;
+  // The end on the start's clock: one in a zone of its own is the same moment there.
+  const { timeZone, endZone, startDate, startTime, zoneEnd: { endDate, endTime }, allDay } = form.when;
   const { initialForm } = form.discard;
 
   const startStr = formStart(startDate, startTime, allDay);
@@ -82,15 +83,17 @@ function eventTiming(form: EventDraft) {
     end: allDay ? end : timedWhen!.end,
   };
   const timeZoneChanged = !!event && !allDay && timeZone !== initialForm.timeZone;
-  return { startStr, duration, when, timeZoneChanged };
+  // Another end zone puts the end on another clock: a change of the time too.
+  const endTimeZoneChanged = !!event && endZone !== initialForm.endTimeZone;
+  return { startStr, duration, when, timeZoneChanged, endTimeZoneChanged };
 }
 
-function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeof eventTiming>) {
+function eventDetails(form: EventDraft, { startStr, duration, endTimeZoneChanged }: ReturnType<typeof eventTiming>) {
   const { event } = form.props;
   const { seed } = form.display;
   const { userIsOrganizer } = form.permissions;
   const {
-    title, eventDescription, description, location, virtualLocation, timeZone, allDay, freeBusyStatus,
+    title, eventDescription, description, location, virtualLocation, timeZone, endZone, allDay, freeBusyStatus,
     privacy, status, color, keywordsStr, categoryDraft,
   } = form.when;
   const { calendarId, privacyEditable } = form.calendar;
@@ -115,6 +118,10 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
       status: userIsOrganizer ? status : undefined,
     }),
   };
+  // The end's own zone: for a new event only when it has one, for an edit
+  // only when it changed (null goes back to the start's), as Stalwart mails
+  // the guests about a change. All-day has none.
+  if (event ? endTimeZoneChanged : !!endZone) data.endTimeZone = endZone;
   // Sent only when it changed; null goes back to the calendar's colour.
   if (event ? color !== (event.color || null) : !!color) data.color = color;
   // The categories too, so a save leaves alone what other clients set (#1820).
@@ -202,7 +209,8 @@ async function applyFormPlugins(
   form: EventDraft, data: Partial<CalendarEvent>, startStr: string, effectiveAttendees: EditorAttendee[],
 ) {
   const { event } = form.props;
-  const { title, description, location, virtualLocation, endDate, endTime, allDay } = form.when;
+  // The end on the start's clock, as `start` is: plugins know one zone.
+  const { title, description, location, virtualLocation, zoneEnd: { endDate, endTime }, allDay } = form.when;
   const { calendarId } = form.calendar;
 
   const pluginPatch = await calendarFormHooks.onCalendarEventFormSave.transform<
@@ -286,7 +294,7 @@ export async function saveEvent(form: EventDraft) {
   const effectiveAttendees = pendingAttendee ? [...attendees, pendingAttendee] : attendees;
 
   const timing = eventTiming(form);
-  const { startStr, when, timeZoneChanged } = timing;
+  const { startStr, when, timeZoneChanged, endTimeZoneChanged } = timing;
   const data = eventDetails(form, timing);
   const ruleChanged = applyRecurrenceAndAlerts(form, data);
 
@@ -300,7 +308,7 @@ export async function saveEvent(form: EventDraft) {
       userEmails: currentUserEmails,
       organizer: organizerOnBehalf,
       resolveName: resolveContactName,
-      rescheduled: !!event && (changesWhen(event, when) || timeZoneChanged || (ruleChanged && !event.recurrenceId)),
+      rescheduled: !!event && (changesWhen(event, when) || timeZoneChanged || endTimeZoneChanged || (ruleChanged && !event.recurrenceId)),
     }));
   }
 
@@ -345,6 +353,7 @@ export async function saveEvent(form: EventDraft) {
       when,
       ruleChanged,
       ...(timeZoneChanged ? { timeZoneChanged } : {}),
+      ...(endTimeZoneChanged ? { endTimeZoneChanged } : {}),
       ...(organizerOnBehalf ? { organizer: organizerOnBehalf } : {}),
     }, series.repeats ? series.scope : undefined);
   } finally {

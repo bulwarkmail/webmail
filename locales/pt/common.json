@@ -5985,6 +5985,10 @@
   "ux_pim_event": {
     "time_zone": "Fuso horário",
     "time_zone_line": "Fuso horário: {zone}",
+    "different_end_time_zone": "Outro fuso horário para o término",
+    "end_time_zone": "Fuso horário do término",
+    "end_time_zone_line": "Fuso horário do término: {zone}",
+    "use_start_time_zone": "Usar o fuso horário do início",
     "your_time": "{times} no seu horário",
     "zone_times": "{times} {zone} ({local} no seu horário)",
     "zone_only": "{times} {zone}",

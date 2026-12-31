@@ -5984,6 +5984,10 @@
   "ux_pim_event": {
     "time_zone": "Часовий пояс",
     "time_zone_line": "Часовий пояс: {zone}",
+    "different_end_time_zone": "Інший часовий пояс закінчення",
+    "end_time_zone": "Часовий пояс закінчення",
+    "end_time_zone_line": "Часовий пояс закінчення: {zone}",
+    "use_start_time_zone": "Використовувати часовий пояс початку",
     "your_time": "{times} за вашим часом",
     "zone_times": "{times} {zone} ({local} за вашим часом)",
     "zone_only": "{times} {zone}",

@@ -365,8 +365,36 @@ async function respondWithDocument(request) {
   } catch (error) {
     const hit = await cachedDocument(url);
     if (hit) return hit;
+    // Settings with no copy of it kept: a last-resort notice for an address
+    // typed by hand, with dark mode and a link back to mail (#2522).
+    const path = appPagePath(url);
+    if (request.mode === "navigate" && path && /^\/settings(\/|$)/.test(path)) return offlineSettingsNotice();
     throw error;
   }
+}
+
+/** Last-resort page when Settings is opened directly without an offline copy. */
+function offlineSettingsNotice() {
+  const mailHref = BASE_PATH || "/";
+  const html = "<!doctype html><html lang=\"en\"><head>"
+    + "<meta charset=\"utf-8\">"
+    + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    + "<meta name=\"color-scheme\" content=\"light dark\">"
+    + "<title>Settings</title>"
+    + "<style>"
+    + ":root{color-scheme:light dark;font-family:system-ui,sans-serif;}"
+    + "body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#fff;color:#111;}"
+    + "main{max-width:420px;line-height:1.5;}"
+    + "a{color:#2563eb;}"
+    + "@media(prefers-color-scheme:dark){body{background:#111;color:#f3f4f6;}a{color:#93c5fd;}}"
+    + "</style></head><body><main>"
+    + "<p>Settings needs a connection, or its offline copy. Try again once you are online.</p>"
+    + "<p><a href=\"" + mailHref + "\">Back to mail</a></p>"
+    + "</main></body></html>";
+  return new Response(html, {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
 }
 
 async function respondWithStatic(request) {

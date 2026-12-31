@@ -1,6 +1,6 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { lazyComponent } from "@/lib/lazy-component";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ import { PopoutNotice, PopoutSkeleton } from "./popout-shell";
 import { importKeywords } from "@/lib/file-drop/import-keywords";
 import { isPhishingMarked } from "@/lib/phishing-links";
 
-const FilePreviewModal = dynamic(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal), { ssr: false });
+const FilePreviewModal = lazyComponent(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal));
 
 type ComposeData = Omit<ProComposeTabData, "sessionId">;
 

@@ -5363,6 +5363,10 @@
   "ux_pim_event": {
     "time_zone": "เขตเวลา",
     "time_zone_line": "เขตเวลา: {zone}",
+    "different_end_time_zone": "ใช้เขตเวลาสิ้นสุดอื่น",
+    "end_time_zone": "เขตเวลาสิ้นสุด",
+    "end_time_zone_line": "เขตเวลาสิ้นสุด: {zone}",
+    "use_start_time_zone": "ใช้เขตเวลาเริ่มต้น",
     "your_time": "{times} ตามเวลาของคุณ",
     "zone_times": "{times} {zone} ({local} ตามเวลาของคุณ)",
     "zone_only": "{times} {zone}",

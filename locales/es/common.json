@@ -5988,6 +5988,10 @@
   "ux_pim_event": {
     "time_zone": "Zona horaria",
     "time_zone_line": "Zona horaria: {zone}",
+    "different_end_time_zone": "Otra zona horaria para el fin",
+    "end_time_zone": "Zona horaria del fin",
+    "end_time_zone_line": "Zona horaria del fin: {zone}",
+    "use_start_time_zone": "Usar la zona horaria del inicio",
     "your_time": "{times} tu hora",
     "zone_times": "{times} {zone} ({local} tu hora)",
     "zone_only": "{times} {zone}",

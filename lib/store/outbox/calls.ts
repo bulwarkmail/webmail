@@ -82,8 +82,15 @@ function insertEntry(ctx: StoreContext, params: QueueParams): number {
   ).lastInsertRowid;
 }
 
+/** The tab that made a change reloads its own list. Another tab only hears store events. */
+function tellTabs(ctx: StoreContext): void {
+  ctx.emit({ type: 'changed', account: ctx.account, collections: ['Outbox'] });
+}
+
 function queueSend(ctx: StoreContext, params: QueueParams): number {
-  return ctx.db.transaction(() => insertEntry(ctx, params));
+  const id = ctx.db.transaction(() => insertEntry(ctx, params));
+  tellTabs(ctx);
+  return id;
 }
 
 function read(ctx: StoreContext): { patches: number; entries: StoredOutboxEntry[]; conflicts: StoredConflict[] } {
@@ -104,15 +111,17 @@ function read(ctx: StoreContext): { patches: number; entries: StoredOutboxEntry[
 /** Takes a waiting entry for sending: false when it isn't waiting any more (another tab took it, the user deleted it). */
 function claim(ctx: StoreContext, params: { id: number }): boolean {
   const now = ctx.now();
-  return ctx.db.run(
+  const taken = ctx.db.run(
     `UPDATE outbox SET status = 'sending', sending_since = ?, last_attempt_at = ? WHERE id = ? AND status = 'waiting'`,
     [now, now, params.id],
   ).changes === 1;
+  if (taken) tellTabs(ctx);
+  return taken;
 }
 
 /** Deleted meanwhile stays deleted: there's no row to update. */
 function update(ctx: StoreContext, params: { id: number; status: OutboxStatus; error?: OutboxError; copyId?: string | null }): void {
-  ctx.db.run(
+  const { changes } = ctx.db.run(
     `UPDATE outbox SET status = ?, error = ?, sending_since = NULL,
        first_attempt_at = CASE WHEN ? THEN COALESCE(first_attempt_at, last_attempt_at) ELSE first_attempt_at END,
        copy_id = CASE WHEN ? THEN ? ELSE copy_id END
@@ -127,15 +136,19 @@ function update(ctx: StoreContext, params: { id: number; status: OutboxStatus; e
       params.id,
     ],
   );
+  if (changes > 0) tellTabs(ctx);
 }
 
 /** A send a closed tab left behind may have gone out. */
 function settleStale(ctx: StoreContext, params: { before: number }): number {
-  return ctx.db.run(
+  const { changes } = ctx.db.run(
     `UPDATE outbox SET status = 'uncertain', sending_since = NULL, first_attempt_at = COALESCE(first_attempt_at, last_attempt_at)
      WHERE status = 'sending' AND COALESCE(sending_since, 0) < ?`,
     [params.before],
-  ).changes;
+  );
+  // Only for a change: every reload of the list comes through here.
+  if (changes > 0) tellTabs(ctx);
+  return changes;
 }
 
 /** Every held file a waiting message or a draft on this device still needs. */
@@ -152,13 +165,15 @@ function dropHeld(ctx: StoreContext, blobId: string): void {
 
 /** Removes an entry and the files only it held. A draft may share one with the message it became. */
 function remove(ctx: StoreContext, params: { id: number }): void {
-  ctx.db.transaction(() => {
+  const removed = ctx.db.transaction(() => {
     const row = ctx.db.get<OutboxRow>('SELECT * FROM outbox WHERE id = ?', [params.id]);
-    if (!row) return;
+    if (!row) return false;
     ctx.db.run('DELETE FROM outbox WHERE id = ?', [params.id]);
     const needed = neededFiles(ctx);
     for (const blobId of heldBlobIds(toEntry(row).item)) if (!needed.has(blobId)) dropHeld(ctx, blobId);
+    return true;
   });
+  if (removed) tellTabs(ctx);
 }
 
 // ---- Files attached offline ----
@@ -307,7 +322,7 @@ function patchResults(ctx: StoreContext, params: { outcomes: PatchOutcome[] }): 
 }
 
 function dismissConflict(ctx: StoreContext, params: { id: number }): void {
-  ctx.db.run('DELETE FROM conflict WHERE id = ?', [params.id]);
+  if (ctx.db.run('DELETE FROM conflict WHERE id = ?', [params.id]).changes > 0) tellTabs(ctx);
 }
 
 // ---- What the old offline database held ----

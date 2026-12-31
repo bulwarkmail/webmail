@@ -239,6 +239,7 @@ export function buildCopyToCalendarData(event: CalendarEvent, calendarId: string
     freeBusyStatus: event.freeBusyStatus,
     privacy: event.privacy,
   };
+  if (event.endTimeZone && !event.showWithoutTime) data.endTimeZone = event.endTimeZone;
   if (event.descriptionContentType) data.descriptionContentType = event.descriptionContentType;
   if (event.locations) data.locations = structuredClone(event.locations);
   if (event.virtualLocations) data.virtualLocations = structuredClone(event.virtualLocations);

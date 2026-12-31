@@ -46,6 +46,8 @@ export interface EventEditorState {
   ruleChanged?: boolean;
   /** The user picked another time zone: the times in the editor are on that zone's clock. */
   timeZoneChanged?: boolean;
+  /** The user picked another zone for the end, or went back to the start's (endTimeZone). */
+  endTimeZoneChanged?: boolean;
   /** The calendar owner the user organizes for as a delegate (#1761). */
   organizer?: OrganizerOnBehalf;
 }
@@ -92,7 +94,7 @@ export function whenAfterMove(event: CalendarEvent, updates: Partial<CalendarEve
   };
 }
 
-export const WHEN_KEYS = ['start', 'duration', 'timeZone', 'showWithoutTime'] as const;
+export const WHEN_KEYS = ['start', 'duration', 'timeZone', 'endTimeZone', 'showWithoutTime'] as const;
 type SeriesWhen = Partial<Pick<CalendarEvent, typeof WHEN_KEYS[number]>>;
 
 /** A display date's wall clock to the minute (the form shows no seconds), as milliseconds. */
@@ -264,12 +266,34 @@ function seriesClockDelta(from: Date, to: Date, series: CalendarEvent): number {
 }
 
 /**
+ * When the series happens after the editor changed one of its occurrences
+ * (seriesStartWhen), and the zone its end is in when the editor changed
+ * that (endTimeZone, null for the start's): the end of every occurrence is
+ * then on that clock. An all-day series has none.
+ */
+function seriesWhen(
+  occurrence: CalendarEvent,
+  master: CalendarEvent,
+  updates: Partial<CalendarEvent>,
+  when: EventWhen,
+  timeZoneChanged = false,
+): SeriesWhen {
+  const result = seriesStartWhen(occurrence, master, updates, when, timeZoneChanged);
+  if (when.allDay) {
+    if (master.endTimeZone) result.endTimeZone = null;
+  } else if (updates.endTimeZone !== undefined && (updates.endTimeZone ?? null) !== (master.endTimeZone ?? null)) {
+    result.endTimeZone = updates.endTimeZone;
+  }
+  return result;
+}
+
+/**
  * When the series happens after the editor moved one of its occurrences:
  * its own start moved by as much as the occurrence was, on its own date and
  * in its own zone (seriesClockDelta); the length only when the editor
  * changed it. Nothing when the occurrence did not move.
  */
-function seriesWhen(
+function seriesStartWhen(
   occurrence: CalendarEvent,
   master: CalendarEvent,
   updates: Partial<CalendarEvent>,
@@ -308,7 +332,9 @@ function seriesWhen(
     if (minutes > 0) duration = formatTimedDuration(minutes);
   }
   const seconds = parseDurationSeconds(occurrence.duration ?? master.duration);
-  if (allDayChanged || parseDurationSeconds(duration) !== seconds) {
+  // A drag says nothing of the length: set to undefined here, it took the
+  // length away from the series that starts with "This and following".
+  if (duration !== undefined && (allDayChanged || parseDurationSeconds(duration) !== seconds)) {
     result.duration = duration;
   }
   if (allDayChanged) {
@@ -413,6 +439,7 @@ export function isOwnChange(occurrence: CalendarEvent, updates: Partial<Calendar
   const next = updates.participants === undefined ? people : updates.participants ?? {};
   return (updates.start ?? occurrence.start) === occurrence.start
     && (updates.timeZone === undefined || updates.timeZone === occurrence.timeZone)
+    && (updates.endTimeZone === undefined || (updates.endTimeZone ?? null) === (occurrence.endTimeZone ?? null))
     && (updates.showWithoutTime ?? !!occurrence.showWithoutTime) === !!occurrence.showWithoutTime
     && (updates.duration === undefined || parseDurationSeconds(updates.duration) === parseDurationSeconds(occurrence.duration))
     && Object.keys(next).length === Object.keys(people).length
@@ -555,9 +582,10 @@ function seriesOverrides(
   const overrides = master.recurrenceOverrides;
   if (!overrides || Object.keys(overrides).length === 0) return undefined;
   const resized = series.duration !== undefined;
+  const endZoned = series.endTimeZone !== undefined;
   const moves = series.start !== undefined || series.showWithoutTime !== undefined;
   const changes = Object.keys(buildOccurrencePatch(options.changes)).length > 0;
-  if (!moves && !resized && !options.ruleChanged && !changes) return undefined;
+  if (!moves && !resized && !endZoned && !options.ruleChanged && !changes) return undefined;
 
   const from: SeriesFrame = { start: master.start, showWithoutTime: !!master.showWithoutTime, recurrenceRules: master.recurrenceRules };
   const to: SeriesFrame = {
@@ -597,6 +625,11 @@ function seriesOverrides(
         if (resized && typeof entry.duration === 'string'
           && (key === opened || parseDurationSeconds(entry.duration) === parseDurationSeconds(master.duration))) {
           entry.duration = series.duration;
+        }
+        // An end zone of its own stays, unless it was the series' or this is the one edited.
+        if (endZoned && 'endTimeZone' in entry
+          && (key === opened || (entry.endTimeZone ?? null) === (master.endTimeZone ?? null))) {
+          entry.endTimeZone = series.endTimeZone;
         }
       }
       if (options.askAgain && follows) entry = withAnswersAskedAgain(entry, master, options.userEmails);
@@ -726,7 +759,7 @@ function followingOverrides(
   overrides: OverrideMap | undefined,
   splitKey: string,
   from: SeriesFrame,
-  to: SeriesFrame & { participants?: CalendarEvent['participants']; duration?: string },
+  to: SeriesFrame & { participants?: CalendarEvent['participants']; duration?: string; endTimeZone?: string | null },
   series: CalendarEvent,
   changes: Partial<CalendarEvent>,
   newSeries: Partial<CalendarEvent>,
@@ -734,6 +767,7 @@ function followingOverrides(
   if (!overrides || Object.keys(overrides).length === 0 || !to.recurrenceRules?.length) return undefined;
   const turned = from.showWithoutTime !== to.showWithoutTime;
   const resized = parseDurationSeconds(to.duration) !== parseDurationSeconds(series.duration);
+  const endZoned = (to.endTimeZone ?? null) !== (series.endTimeZone ?? null);
   const targets = overrideKeysIn(overrides, from, to, splitKey);
   const result: OverrideMap = {};
   for (const [key, override] of Object.entries(overrides)) {
@@ -762,6 +796,10 @@ function followingOverrides(
         && (opened || parseDurationSeconds(entry.duration) === parseDurationSeconds(series.duration))) {
         entry.duration = to.duration;
       }
+      if (!turned && endZoned && 'endTimeZone' in entry
+        && (opened || (entry.endTimeZone ?? null) === (series.endTimeZone ?? null))) {
+        entry.endTimeZone = to.endTimeZone ?? null;
+      }
       entry = withSeriesChanges(entry, changes, series, opened);
       if (seriesOccursAt(to.start, to.recurrenceRules, target) && changesNothing(entry, target, newSeries)) continue;
     }
@@ -774,7 +812,7 @@ function followingOverrides(
 const FOLLOWING_SERIES_KEYS = [
   'title', 'description', 'descriptionContentType', 'locations', 'virtualLocations', 'links', 'keywords',
   'categories', 'color', 'locale', 'status', 'freeBusyStatus', 'privacy', 'calendarIds', 'useDefaultAlerts',
-  'duration', 'timeZone', 'showWithoutTime',
+  'duration', 'timeZone', 'endTimeZone', 'showWithoutTime',
 ] as const;
 
 /**
@@ -858,6 +896,7 @@ export function followingSeriesData(
     {
       start: data.start!, timeZone: data.timeZone, showWithoutTime: !!data.showWithoutTime,
       recurrenceRules: data.recurrenceRules ?? null, participants: data.participants, duration: data.duration,
+      endTimeZone: data.endTimeZone,
     },
     master, editor ? changed : {}, data,
   );
