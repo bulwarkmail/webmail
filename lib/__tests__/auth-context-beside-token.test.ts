@@ -10,6 +10,7 @@ import { writeProviderSignInCookies } from '@/lib/oauth/provider-sign-in-cookies
 import { resetRedemptionsForTests, storeRenewedTokens } from '@/lib/oauth/slot-renewal';
 import {
   clearStalwartAuthContextInStore,
+  makeRoomForTokens,
   readStalwartAuthContextFromStore,
   setStalwartAuthContextInStore,
   wopiSignInOf,
@@ -154,6 +155,32 @@ describe('the sign-in context of a long access token', () => {
     expect(write(0, accessToken(3600))).toBe(true);
     signInBeside(2900);
     expect(held()).toEqual(['jmap_rt', 'jmap_rt_1', 'jmap_signed_in_1']);
+  });
+
+  it('leaves shorter tokens out as well when another account fills the header', () => {
+    const access = [accessToken(2000), accessToken(2000)];
+    store.set('jmap_rt', token(100));
+    cache(0, access[0]);
+    write(0, access[0]);
+    expect(store.get('jmap_stalwart_ctx')!.value.length).toBeGreaterThan(2000);
+    store.set('jmap_rt_1', token(100));
+    cache(1, access[1]);
+    makeRoomForTokens(store, 1, [token(100), access[1]]);
+    expect(store.get('jmap_stalwart_ctx')!.value.length).toBeLessThan(600);
+    write(1, access[1]);
+    expect(store.get('jmap_stalwart_ctx_1')!.value.length).toBeLessThan(600);
+    for (const slot of [0, 1]) expect(readStalwartAuthContextFromStore(store, slot)).toMatchObject(contextFor(access[slot]));
+  });
+
+  it.each([[3300, 0], [1700, 1200]])('writes no other context where that could cost the answer with the tokens: %i bytes of them and an id token of %i', (tokens, id) => {
+    const access = accessToken(2000);
+    cache(0, access);
+    write(0, access);
+    const before = store.get('jmap_stalwart_ctx')!.value;
+    store.set('jmap_rt_1', token(tokens));
+    if (id) store.set('jmap_idt_1', token(id));
+    makeRoomForTokens(store, 1, [token(tokens)]);
+    expect(store.get('jmap_stalwart_ctx')!.value).toBe(before);
   });
 
   it('stays where ending it would make no room', () => {

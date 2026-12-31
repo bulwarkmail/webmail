@@ -8,7 +8,7 @@ import { asideSessionCookieName, sessionCookieName, stalwartAuthContextCookieNam
 import { ACCESS_TOKEN_MIN_REMAINING_SECONDS, accessTokenCookieName, cachedAccessTokenExpiry, refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { revokeWopiTokens, type WopiSignIn } from '@/lib/wopi/revocation';
 import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
-import { clearIdToken } from '@/lib/oauth/end-session';
+import { clearIdToken, idTokenCookieName } from '@/lib/oauth/end-session';
 import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
 import { logger } from '@/lib/logger';
 
@@ -53,6 +53,8 @@ const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').trim().replace(/\/+$
  * slot's cached token (accessTokenCookieName) is there already, so such a
  * context is sealed without the token but with its hash. It counts only beside
  * exactly that token, and ends when a renewal or a sign-in puts another there.
+ * With several accounts the header fills up earlier, and shorter tokens are
+ * left out as well.
  */
 interface ContextBesideToken extends Omit<StalwartAuthContext, 'authHeader'> {
   tokenHash: string;
@@ -63,6 +65,7 @@ interface ContextBesideToken extends Omit<StalwartAuthContext, 'authHeader'> {
 const BROWSER_COOKIE_BYTES = 4096;
 
 /** nginx refuses a header line over 8 KB on every request, the page itself included. */
+const NGINX_HEADER_BYTES = 8192;
 const COOKIE_HEADER_BYTES = 8000;
 
 /**
@@ -71,6 +74,9 @@ const COOKIE_HEADER_BYTES = 8000;
  * token route gets, and what other requests write at the same moment.
  */
 const COOKIE_HEADER_BYTES_WITH_CONTEXT = 7000;
+
+/** The same where the request has shown that the proxy takes more: the next usual limit is 16 KB, Node's own too. */
+const LARGE_COOKIE_HEADER_BYTES_WITH_CONTEXT = 14500;
 
 /** A cookie's size as sent: Next writes the value percent-encoded. */
 const cookieBytes = (name: string, value: string) => name.length + 1 + encodeURIComponent(value).length;
@@ -119,16 +125,17 @@ function contextBesideToken(cookieStore: CookieStore, slot: number): ContextBesi
 
 /**
  * To be called once an answer has written the tokens of `slot`. When the
- * browser's header has no room for them beside the other slots' contexts
- * without a token, and the tokens cached for such a context alone, these go,
- * unless it is too large without them as well. The page writes them anew with
- * the next token.
- * `tokens` are the values this answer sets: one that would grow past a
- * proxy's buffer (lib/oauth/set-cookie-budget.ts) clears nothing, since the
- * tokens would be lost with it.
+ * browser's header has no room for them, the other slots' contexts are sealed
+ * without their tokens. Without room even then, these go, with the tokens
+ * cached for such a context alone, unless it is too large without them as
+ * well. The page writes them anew with the next token.
+ * `tokens` are the values this answer sets beside the id token: one that
+ * would grow past a proxy's buffer (lib/oauth/set-cookie-budget.ts) changes
+ * nothing, since the tokens would be lost with it.
  */
 export function makeRoomForTokens(cookieStore: CookieStore, slot: number, tokens: ReadonlyArray<string | null | undefined>): void {
-  makeRoom(cookieStore, slot, (names) => fitsSetCookieBudget([...tokens, ...names]));
+  const idToken = cookieStore.get(idTokenCookieName(slot))?.value;
+  makeRoom(cookieStore, slot, (values) => fitsSetCookieBudget([...tokens, idToken, ...values]));
 }
 
 /**
@@ -136,9 +143,18 @@ export function makeRoomForTokens(cookieStore: CookieStore, slot: number, tokens
  * context, a token cached for a context alone goes in any case: it is for one
  * account, and the id tokens aren't seen there.
  */
-function makeRoom(cookieStore: CookieStore, slot: number, answerHasRoom?: (names: string[]) => boolean): void {
+function makeRoom(cookieStore: CookieStore, slot: number, answerHasRoom?: (values: string[]) => boolean): void {
   const spare: string[] = [];
+  const shorter: string[] = [];
   for (const other of otherSlots(slot)) {
+    if (!cookieStore.get(stalwartAuthContextCookieName(other))?.value) continue;
+    if (headerBytes(cookieStore) > COOKIE_HEADER_BYTES_WITH_CONTEXT) {
+      const sealed = withoutToken(cookieStore, other);
+      if (sealed && (!answerHasRoom || answerHasRoom([...shorter, sealed.value]))) {
+        cookieStore.set(stalwartAuthContextCookieName(other), sealed.value, sealed.options);
+        shorter.push(sealed.value);
+      }
+    }
     const context = contextBesideToken(cookieStore, other);
     if (!context) continue;
     const token = cachedToken(cookieStore, other);
@@ -154,44 +170,82 @@ function makeRoom(cookieStore: CookieStore, slot: number, answerHasRoom?: (names
   }
   if (!spare.length || headerBytes(cookieStore) <= COOKIE_HEADER_BYTES_WITH_CONTEXT) return;
   if (headerBytes(cookieStore, Object.fromEntries(spare.map((name) => [name, '']))) > COOKIE_HEADER_BYTES) return;
-  if (answerHasRoom && !answerHasRoom(spare)) return;
+  if (answerHasRoom && !answerHasRoom([...shorter, ...spare])) return;
   for (const name of spare) deleteCookie(cookieStore, name);
 }
 
 /**
- * Seal the context without its token, beside the cached one, until that one is
- * due for renewal. False when there is no room, or another token in its place.
+ * The context in the slot sealed anew without the token it holds; null when it
+ * holds none, or another one is cached beside it. The answer for one slot may
+ * write another slot's context only in this form: a sign-out can have cleared
+ * that slot meanwhile, and without its token the context opens nothing.
  */
-function writeContextBesideToken(cookieStore: CookieStore, slot: number, context: Omit<StalwartAuthContext, 'authHeader'>, token: string): boolean {
-  const others = otherSignIns(cookieStore, slot);
+function withoutToken(cookieStore: CookieStore, slot: number): SealedBesideToken | null {
+  if (contextBesideToken(cookieStore, slot)) return null;
+  const context = readStalwartAuthContextFromStore(cookieStore, slot);
+  const token = context && bearerToken(context.authHeader);
+  if (!token || cachedToken(cookieStore, slot) !== token) return null;
+  const { authHeader: _token, ...rest } = context;
+  return sealBesideToken(cookieStore, slot, rest, token, cachedAccessTokenExpiry(cookieStore.get(accessTokenCookieName(slot))?.value));
+}
+
+/** How long a cookie with a token, or for one, lives: `seconds` in a sign-in that is remembered, else as long as the browser session. */
+function lasting(cookieStore: CookieStore, slot: number, seconds: number) {
+  const remember = readSignInStamp(cookieStore, slot, cookieStore.get(refreshTokenCookieName(slot))?.value ?? '')?.remember === true;
+  return remember ? { ...getCookieOptions(), maxAge: seconds } : getSignInCookieOptions(false);
+}
+
+interface SealedBesideToken { value: string; options: ReturnType<typeof lasting> }
+
+/** Seal a context without its token, for as long as that one isn't due for renewal; null when it is. */
+function sealBesideToken(cookieStore: CookieStore, slot: number, context: Omit<StalwartAuthContext, 'authHeader'>, token: string, expiresAt: number, cachedForThis = false): SealedBesideToken | null {
+  const left = expiresAt - Math.floor(Date.now() / 1000) - ACCESS_TOKEN_MIN_REMAINING_SECONDS;
+  if (left <= 0) return null;
+  const payload = { ...context, tokenHash: hashOf(slot, token), ...(cachedForThis ? { cachedForThis } : {}) } satisfies ContextBesideToken;
+  return { value: encryptPayload(payload, 'session-context'), options: lasting(cookieStore, slot, left) };
+}
+
+/**
+ * The header's size with `written`, counting that the other accounts' contexts
+ * may be written at the same moment: after a restart the page writes all of
+ * them at once, and no request sees the others'.
+ */
+function headerBytesWithContext(cookieStore: CookieStore, slot: number, written: Record<string, string>): number {
+  const name = stalwartAuthContextCookieName(slot);
+  const waiting = otherSignIns(cookieStore, slot).filter((other) => !cookieStore.get(stalwartAuthContextCookieName(other))?.value).length;
+  return headerBytes(cookieStore, written) + waiting * (cookieBytes(name, written[name]) + 2);
+}
+
+/**
+ * Write the context without its token, beside the cached one. False when there
+ * is no room, or another token in its place. `anyway`: it is written over the
+ * limit as well, since the context with its token would be otherwise, and
+ * takes more.
+ */
+function writeContextBesideToken(cookieStore: CookieStore, slot: number, context: Omit<StalwartAuthContext, 'authHeader'>, token: string, anyway: boolean): boolean {
   const name = stalwartAuthContextCookieName(slot);
   const cacheName = accessTokenCookieName(slot);
-  const cached = cookieStore.get(cacheName)?.value;
-  const written: Record<string, string> = {};
-  let expiresAt = cachedAccessTokenExpiry(cached);
+  let expiresAt = cachedAccessTokenExpiry(cookieStore.get(cacheName)?.value);
+  let cache: string | null = null;
   if (cachedToken(cookieStore, slot) !== token) {
     // Not cached for its length. Alone in the browser there is room for it.
     if (expiresAt * 1000 > Date.now()) return false;
-    if (others.length || !cookieStore.get(refreshTokenCookieName(slot))?.value) return false;
+    if (otherSignIns(cookieStore, slot).length || !cookieStore.get(refreshTokenCookieName(slot))?.value) return false;
     expiresAt = expiryIn(token);
-    written[cacheName] = `${expiresAt}.${token}`;
-    if (cookieBytes(cacheName, written[cacheName]) > BROWSER_COOKIE_BYTES) return false;
+    cache = `${expiresAt}.${token}`;
+    if (cookieBytes(cacheName, cache) > BROWSER_COOKIE_BYTES) return false;
   }
-  const left = expiresAt - Math.floor(Date.now() / 1000);
-  if (left <= ACCESS_TOKEN_MIN_REMAINING_SECONDS) return false;
   const before = contextBesideToken(cookieStore, slot);
-  const cachedForThis = cacheName in written || (before?.cachedForThis === true && before.tokenHash === hashOf(slot, token));
-  written[name] = encryptPayload({ ...context, tokenHash: hashOf(slot, token), ...(cachedForThis ? { cachedForThis } : {}) } satisfies ContextBesideToken, 'session-context');
-  // After a restart the page writes the contexts of all accounts at once, and no request sees the others'.
-  const waiting = others.filter((other) => !cookieStore.get(stalwartAuthContextCookieName(other))?.value).length;
-  if (headerBytes(cookieStore, written) + waiting * (cookieBytes(name, written[name]) + 2) > COOKIE_HEADER_BYTES_WITH_CONTEXT) return false;
+  const cachedForThis = !!cache || (before?.cachedForThis === true && before.tokenHash === hashOf(slot, token));
+  const sealed = sealBesideToken(cookieStore, slot, context, token, expiresAt, cachedForThis);
+  if (!sealed) return false;
+  const written = { [name]: sealed.value, ...(cache ? { [cacheName]: cache } : {}) };
+  const most = !cache && headerBytes(cookieStore) > NGINX_HEADER_BYTES ? LARGE_COOKIE_HEADER_BYTES_WITH_CONTEXT : COOKIE_HEADER_BYTES_WITH_CONTEXT;
+  if ((cache || !anyway) && headerBytesWithContext(cookieStore, slot, written) > most) return false;
 
-  // As long as the token beside it, whose cookie lasts as long as the token in a sign-in that is remembered.
-  const remember = readSignInStamp(cookieStore, slot, cookieStore.get(refreshTokenCookieName(slot))?.value ?? '')?.remember === true;
-  const lasting = (seconds: number) => (remember ? { ...getCookieOptions(), maxAge: seconds } : getSignInCookieOptions(false));
-  cookieStore.set(name, written[name], lasting(left - ACCESS_TOKEN_MIN_REMAINING_SECONDS));
-  if (written[cacheName]) {
-    cookieStore.set(cacheName, written[cacheName], lasting(left));
+  cookieStore.set(name, sealed.value, sealed.options);
+  if (cache) {
+    cookieStore.set(cacheName, cache, lasting(cookieStore, slot, expiresAt - Math.floor(Date.now() / 1000)));
     // The browser sends the id token to the token route only, where it would be too much beside this one.
     clearIdToken(cookieStore, slot, BASE_PATH);
   }
@@ -345,8 +399,11 @@ export function setStalwartAuthContextInStore(
   const fits = cookieBytes(name, sealed) <= BROWSER_COOKIE_BYTES;
   const token = bearerToken(context.authHeader);
   const { authHeader: _token, ...rest } = credential;
-  const beside = !!token && !fitsSetCookieBudget([sealed])
-    && writeContextBesideToken(cookieStore, slot, { ...rest, ...(signedInAt !== undefined ? { signedInAt } : {}) }, token);
+  const small = fitsSetCookieBudget([sealed]);
+  const full = () => otherSignIns(cookieStore, slot).length > 0
+    && headerBytesWithContext(cookieStore, slot, { [name]: sealed }) > COOKIE_HEADER_BYTES_WITH_CONTEXT;
+  const beside = !!token && (!small || full())
+    && writeContextBesideToken(cookieStore, slot, { ...rest, ...(signedInAt !== undefined ? { signedInAt } : {}) }, token, small);
   if (!beside && fits) cookieStore.set(name, sealed, getSignInCookieOptions(false));
   makeRoom(cookieStore, slot);
   if (beside || fits) return true;
