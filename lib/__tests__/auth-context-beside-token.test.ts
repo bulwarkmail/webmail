@@ -210,6 +210,17 @@ describe('the sign-in context of a long access token', () => {
     expect(readStalwartAuthContextFromStore(store, 1)!.username).toBe('other@example.org');
   });
 
+  it('all of three accounts keep theirs behind a proxy with nginx\'s limits', () => {
+    const access = [0, 1, 2].map(() => accessToken(1000));
+    for (const slot of [0, 1, 2]) {
+      store.set(slot ? `jmap_rt_${slot}` : 'jmap_rt', token(800));
+      store.set(slot ? `jmap_signed_in_${slot}` : 'jmap_signed_in', token(280));
+      cache(slot, access[slot]);
+    }
+    for (const round of [1, 2]) for (const slot of [0, 1, 2]) expect(write(slot, access[slot]), `round ${round}`).toBe(true);
+    for (const slot of [0, 1, 2]) expect(readStalwartAuthContextFromStore(store, slot)).toMatchObject(contextFor(access[slot]));
+  });
+
   it('stays where ending it would make no room', () => {
     const access = accessToken(3000);
     cache(0, access);

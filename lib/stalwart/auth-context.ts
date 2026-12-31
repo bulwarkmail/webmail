@@ -141,14 +141,19 @@ export function makeRoomForTokens(cookieStore: CookieStore, slot: number, tokens
 /**
  * With `answerHasRoom` left out, for the answer that brings the slot's
  * context, a token cached for a context alone goes in any case: it is for one
- * account, and the id tokens aren't seen there.
+ * account, and the id tokens aren't seen there. `large`: the request has shown
+ * that the proxy takes more than usual.
  */
-function makeRoom(cookieStore: CookieStore, slot: number, answerHasRoom?: (values: string[]) => boolean): void {
+function makeRoom(cookieStore: CookieStore, slot: number, answerHasRoom?: (values: string[]) => boolean, large = false): void {
   const spare: string[] = [];
   const shorter: string[] = [];
+  const comfortable = large ? LARGE_COOKIE_HEADER_BYTES_WITH_CONTEXT : COOKIE_HEADER_BYTES_WITH_CONTEXT;
+  const refused = large ? LARGE_COOKIE_HEADER_BYTES_WITH_CONTEXT : COOKIE_HEADER_BYTES;
+  // A context without its token is small: it goes only where the header would be refused, a token cached for one goes before.
+  let most = refused;
   for (const other of otherSlots(slot)) {
     if (!cookieStore.get(stalwartAuthContextCookieName(other))?.value) continue;
-    if (headerBytes(cookieStore) > COOKIE_HEADER_BYTES_WITH_CONTEXT) {
+    if (headerBytes(cookieStore) > comfortable) {
       const sealed = withoutToken(cookieStore, other);
       if (sealed && (!answerHasRoom || answerHasRoom([...shorter, sealed.value]))) {
         cookieStore.set(stalwartAuthContextCookieName(other), sealed.value, sealed.options);
@@ -161,6 +166,7 @@ function makeRoom(cookieStore: CookieStore, slot: number, answerHasRoom?: (value
     const names = [stalwartAuthContextCookieName(other)];
     if (context.cachedForThis && token && hashOf(other, token) === context.tokenHash) {
       names.push(accessTokenCookieName(other));
+      most = comfortable;
       if (!answerHasRoom) {
         for (const name of names) deleteCookie(cookieStore, name);
         continue;
@@ -168,8 +174,8 @@ function makeRoom(cookieStore: CookieStore, slot: number, answerHasRoom?: (value
     }
     spare.push(...names);
   }
-  if (!spare.length || headerBytes(cookieStore) <= COOKIE_HEADER_BYTES_WITH_CONTEXT) return;
-  if (headerBytes(cookieStore, Object.fromEntries(spare.map((name) => [name, '']))) > COOKIE_HEADER_BYTES) return;
+  if (!spare.length || headerBytes(cookieStore) <= most) return;
+  if (headerBytes(cookieStore, Object.fromEntries(spare.map((name) => [name, '']))) > refused) return;
   if (answerHasRoom && !answerHasRoom([...shorter, ...spare])) return;
   for (const name of spare) deleteCookie(cookieStore, name);
 }
@@ -395,6 +401,7 @@ export function setStalwartAuthContextInStore(
   const { signedInAt: _given, ...credential } = context;
   const signedInAt = signedInAtFor(cookieStore, slot, credential);
   const name = stalwartAuthContextCookieName(slot);
+  const large = headerBytes(cookieStore) > NGINX_HEADER_BYTES;
   const sealed = encryptPayload({ ...credential, ...(signedInAt !== undefined ? { signedInAt } : {}) }, 'session-context');
   const fits = cookieBytes(name, sealed) <= BROWSER_COOKIE_BYTES;
   const token = bearerToken(context.authHeader);
@@ -409,7 +416,7 @@ export function setStalwartAuthContextInStore(
   const theirs = !beside && (!fits || full()) && contextBesideToken(cookieStore, slot) ? readStalwartAuthContextFromStore(cookieStore, slot) : null;
   const kept = theirs?.username === context.username && theirs.serverUrl === context.serverUrl;
   if (!beside && !kept && fits) cookieStore.set(name, sealed, getSignInCookieOptions(false));
-  makeRoom(cookieStore, slot);
+  makeRoom(cookieStore, slot, undefined, large);
   if (beside || kept || fits) return true;
   logger.warn('Sign-in context not kept: the access token is too long for the cookies, or other accounts take the room', { slot });
   clearStalwartAuthContextInStore(cookieStore, slot);
