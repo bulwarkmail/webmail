@@ -186,62 +186,56 @@ function EventTimeFields({ form }: { form: EventForm }) {
             </IconButton>
           )}
         </span>
+        {/* Few events end in another zone: offered to those who are at the zone
+            anyway. Above the pickers, whose open list covers what is under them. */}
+        {fieldZone && showZonePicker && !endZone && (
+          <button
+            type="button"
+            ref={addEndZoneRef}
+            onClick={openEndZonePicker}
+            data-testid="event-end-time-zone-add"
+            className={cn(linkClass, "min-h-8 rounded-sm text-start")}
+          >
+            {tEvent("different_end_time_zone")}
+          </button>
+        )}
+        {fieldZone && showEndZonePicker && (
+          <button
+            type="button"
+            onClick={() => pickEndZone(null)}
+            data-testid="event-end-time-zone-picker-clear"
+            className={cn(linkClass, "min-h-8 rounded-sm text-start")}
+          >
+            {tEvent("use_start_time_zone")}
+          </button>
+        )}
       </div>
       {fieldZone && formYourTimes && !showZonePicker && !showEndZonePicker && (
         <p className="text-xs text-muted-foreground">{tEvent("your_time", { times: formYourTimes })}</p>
       )}
       {fieldZone && showZonePicker && (
         // Settings' picker (pim-p2-5): cities with offsets, common zones first, searchable.
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <TimeZonePicker
-            value={fieldZone}
-            onChange={handleTimeZoneChange}
-            withAuto={false}
-            label={tEvent("time_zone")}
-            className="min-w-0 flex-1 basis-56"
-            fullWidthMenu
-            defaultOpen
-          />
-          {/* Few events end in another zone: offered to those who are at the zone anyway. */}
-          {!endZone && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              ref={addEndZoneRef}
-              onClick={openEndZonePicker}
-              data-testid="event-end-time-zone-add"
-              className="text-muted-foreground"
-            >
-              {tEvent("different_end_time_zone")}
-            </Button>
-          )}
-        </div>
+        <TimeZonePicker
+          value={fieldZone}
+          onChange={handleTimeZoneChange}
+          withAuto={false}
+          label={tEvent("time_zone")}
+          className="mt-2 w-full"
+          fullWidthMenu
+          defaultOpen
+        />
       )}
       {endFieldZone && showEndZonePicker && (
         // The end's zone starts as the start's, until one is picked.
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <TimeZonePicker
-            value={endFieldZone}
-            onChange={pickEndZone}
-            withAuto={false}
-            label={tEvent("end_time_zone")}
-            className="min-w-0 flex-1 basis-56"
-            fullWidthMenu
-            defaultOpen
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => pickEndZone(null)}
-            data-testid="event-end-time-zone-picker-clear"
-            className="text-muted-foreground"
-          >
-            <X aria-hidden="true" />
-            {tEvent("use_start_time_zone")}
-          </Button>
-        </div>
+        <TimeZonePicker
+          value={endFieldZone}
+          onChange={pickEndZone}
+          withAuto={false}
+          label={tEvent("end_time_zone")}
+          className="mt-2 w-full"
+          fullWidthMenu
+          defaultOpen
+        />
       )}
       {showRecurrenceEditor && (
         <RecurrenceEditor
