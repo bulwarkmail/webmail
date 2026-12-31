@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadingSettings } from '../reading-settings';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
+import { useUIStore } from '@/stores/ui-store';
 
 // Switches on Settings > Reading.
 
@@ -78,6 +79,13 @@ describe('Reading > Select messages like a desktop mail program (#2748)', () => 
 
     expect(useSettingsStore.getState().desktopClicks).toBe(true);
     expect(useSettingsStore.getState().ownLayout).toEqual({});
+  });
+
+  it('is not offered on a phone', () => {
+    useUIStore.setState({ isMobile: true });
+    render(<ReadingSettings />);
+    expect(screen.queryByTestId('settings-desktop-clicks')).toBeNull();
+    useUIStore.setState({ isMobile: false });
   });
 
   it('is gone when the organisation hides it', () => {

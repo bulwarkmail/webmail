@@ -202,6 +202,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       swipeRightAction: state.swipeRightAction,
       swipeLeftAction: state.swipeLeftAction,
       disableThreading: state.disableThreading,
+      desktopClicks: state.desktopClicks,
       trustedSenders: state.trustedSenders,
       trustedSendersAddressBook: state.trustedSendersAddressBook,
       sendConfirmation: state.sendConfirmation,
