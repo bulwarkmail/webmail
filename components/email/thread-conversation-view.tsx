@@ -1189,6 +1189,7 @@ export function ConversationEmailBody({
             downloadsOffRef={downloadsOffRef}
             selectionMenu={selectionMenu}
             onCidLink={openCidLink}
+            cidParts={cidParts}
             onReady={onFrameReady}
           />
         ) : (

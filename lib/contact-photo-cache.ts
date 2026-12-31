@@ -99,6 +99,12 @@ export function peekContactPhoto(key: string): string | undefined {
   return photos.get(key)?.url;
 }
 
+/** The photo behind one of the cache's object URLs: the CSP's connect-src keeps the URL from being fetched. */
+export function contactPhotoOfUrl(url: string): Blob | undefined {
+  for (const photo of photos.values()) if (photo.url === url) return photo.blob;
+  return undefined;
+}
+
 /** Called whenever a photo is added, evicted or the cache is cleared. */
 export const subscribeContactPhotos = listeners.subscribe;
 
