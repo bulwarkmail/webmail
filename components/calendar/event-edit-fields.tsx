@@ -371,9 +371,10 @@ function EventGuestFields({ form }: { form: EventForm }) {
 function EventLocationFields({ form }: { form: EventForm }) {
   const { event } = form.props;
   const { t, labelFor } = form.display;
+  // The end on the start's clock, as `start` is: plugins know one zone.
   const {
     title, description, location, setLocation, virtualLocation, setVirtualLocation, startDate,
-    startTime, endDate, endTime, allDay,
+    startTime, zoneEnd: { endDate, endTime }, allDay,
   } = form.when;
   const { calendarId } = form.calendar;
   const { attendees } = form.guests;

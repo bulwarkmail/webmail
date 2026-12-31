@@ -9,6 +9,11 @@ import type { EventEditorState } from '@/lib/recurrence-series-changes';
 // #2749: an event that ends in another zone than it starts in (JSCalendar
 // endTimeZone), a flight from New York to London.
 
+const slots = vi.hoisted(() => [] as { name: string; extraProps?: { eventData?: { start: string; end: string } } }[]);
+vi.mock('@/components/plugins/plugin-slot', () => ({
+  PluginSlot: (props: (typeof slots)[number]) => { slots.push(props); return null; },
+}));
+
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key),
   useLocale: () => 'en',
@@ -137,6 +142,14 @@ describe('an event with an end zone', () => {
     expect(chip.textContent).toBe('London');
     expect(screen.getByTestId('event-end-time-zone-clear').getAttribute('aria-label')).toBe('use_start_time_zone');
     expect(screen.queryByTestId('event-end-time-zone-add')).toBeNull();
+  });
+
+  it('gives a meeting link plugin both ends on one clock', () => {
+    slots.length = 0;
+    editor(flight);
+    const { eventData } = slots.filter((s) => s.name === 'calendar-event-actions').pop()!.extraProps!;
+    // 22:00 in London is 17:00 in New York: seven hours, as the flight lasts.
+    expect(eventData).toMatchObject({ start: '2026-12-10T10:00', end: '2026-12-10T17:00' });
   });
 
   it("gives the user's times through each zone", () => {
