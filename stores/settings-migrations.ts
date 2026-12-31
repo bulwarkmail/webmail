@@ -17,7 +17,8 @@ import {
   isWritingLanguage,
   type SettingsState,
 } from './settings-state';
-import { legacyExplicitSettings, sameSettingValue } from './settings-policy';
+import { sameSettingValue } from './policy-keywords';
+import { legacyExplicitSettings } from './settings-policy';
 import { isRecord } from '@/lib/is-record';
 
 // An old export can contain only keys that a migration renames or drops.

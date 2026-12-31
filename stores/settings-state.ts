@@ -565,6 +565,12 @@ export interface SettingsState extends AccessibilitySettings {
    * A stored tag list without it predates that, and counts as chosen.
    */
   emailKeywordsChoiceTracked: boolean;
+  /**
+   * Which tags of the list above an account has taken over (stores/own-tags.ts),
+   * by lowercase id. False: made for an account that keeps no tags, so they are
+   * only here. It goes wherever the list goes.
+   */
+  emailKeywordsMoved: Record<string, boolean>;
 
   // Attachment Reminder
   attachmentReminderEnabled: boolean;
@@ -690,11 +696,8 @@ export interface SettingsState extends AccessibilitySettings {
   isSenderTrusted: (email: string) => boolean;
 
   // Keywords
-  addKeyword: (keyword: KeywordDefinition) => void;
-  updateKeyword: (id: string, updates: Partial<Omit<KeywordDefinition, 'id'>>) => void;
-  renameKeyword: (oldId: string, newKeyword: KeywordDefinition) => void;
-  removeKeyword: (id: string) => void;
-  reorderKeywords: (keywords: KeywordDefinition[]) => void;
+  /** Only this browser's list; the tags on screen change through stores/own-tags.ts. */
+  setEmailKeywords: (keywords: KeywordDefinition[], moved?: Record<string, boolean>) => void;
 
   // Sidebar Apps
   addSidebarApp: (app: SidebarApp) => void;
@@ -965,6 +968,7 @@ export const DEFAULT_SETTINGS = {
   emailKeywords: USING_MOCK_SERVER ? DEV_KEYWORDS : DEFAULT_KEYWORDS,
   nestedTags: USING_MOCK_SERVER,
   emailKeywordsChoiceTracked: true,
+  emailKeywordsMoved: {} as Record<string, boolean>,
 
   // Attachment Reminder
   attachmentReminderEnabled: true,

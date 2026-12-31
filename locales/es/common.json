@@ -2169,6 +2169,7 @@
       "parent_field": "Etiqueta principal",
       "no_parent": "Sin etiqueta principal",
       "too_long": "Esta ruta de etiqueta es demasiado larga (máximo {max} caracteres)",
+      "too_many": "Hay demasiadas etiquetas. Elimina algunas antes de añadir más.",
       "has_children_locked": "Hay otras etiquetas anidadas bajo esta, por lo que su nombre y su etiqueta principal están bloqueados. Muévelas o elimínalas primero.",
       "has_children_delete": "Elimina primero las etiquetas anidadas bajo esta",
       "visibility_field": "Visibilidad en la barra lateral",
@@ -2179,7 +2180,7 @@
       },
       "unrecognized": {
         "title": "Buscar etiquetas de tus mensajes que faltan aquí",
-        "description": "Este navegador guarda los nombres y colores de tus etiquetas. Las etiquetas en sí se guardan en tus mensajes. Busca en tu correo las etiquetas que faltan aquí y vuelve a añadirlas.",
+        "description": "Busca en tu correo las etiquetas que faltan aquí y vuelve a añadirlas.",
         "scan": "Buscar etiquetas",
         "rescan": "Analizar de nuevo",
         "scanning": "Analizando… {scanned} de {total} correos",

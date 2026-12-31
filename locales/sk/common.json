@@ -2165,6 +2165,7 @@
       "parent_field": "Nadradený štítok",
       "no_parent": "Bez nadradeného štítku",
       "too_long": "Táto cesta štítku je príliš dlhá (najviac {max} znakov)",
+      "too_many": "Štítkov je priveľa. Skôr než pridáte ďalšie, niektoré odstráňte.",
       "has_children_locked": "Pod týmto štítkom sú vnorené ďalšie štítky, preto sú jeho názov a nadradený štítok uzamknuté. Najprv ich presuňte alebo odstráňte.",
       "has_children_delete": "Najprv odstráňte štítky vnorené pod týmto",
       "visibility_field": "Viditeľnosť v bočnom paneli",
@@ -2175,7 +2176,7 @@
       },
       "unrecognized": {
         "title": "Nájsť štítky na správach, ktoré tu chýbajú",
-        "description": "Tento prehliadač ukladá názvy a farby štítkov. Samotné štítky sú uložené na správach. Vyhľadajte v pošte štítky, ktoré tu chýbajú, a znova ich pridajte.",
+        "description": "Vyhľadajte v pošte štítky, ktoré tu chýbajú, a znova ich pridajte.",
         "scan": "Vyhľadať štítky",
         "rescan": "Hľadať znova",
         "scanning": "Prehľadávanie… {scanned} z {total} správ",

@@ -482,7 +482,7 @@ export const DENIED_SETTINGS: readonly string[] = [
   // Saved search criteria can contain private text and belong to their account.
   'savedSearches',
   // App bookkeeping and UI state, not preferences.
-  'onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'mvUnreadSectionCollapsed', 'mvEverythingElseCollapsed',
+  'onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'emailKeywordsMoved', 'mvUnreadSectionCollapsed', 'mvEverythingElseCollapsed',
   'vacationCalendarBlocks', 'explicitSettings', 'proofreadingNoticeSeen',
   // Trusts headers another account on the server can forge (Lite only).
   'stalwartSpamHeaders',

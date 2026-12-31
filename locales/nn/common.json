@@ -2164,6 +2164,7 @@
       "parent_field": "Overordna etikett",
       "no_parent": "Ingen overordna",
       "too_long": "Denne etikettstien er for lang (høgst {max} teikn)",
+      "too_many": "Det er for mange etikettar. Slett nokre før du legg til fleire.",
       "has_children_locked": "Andre etikettar er nøsta under denne, så namnet og den overordna etiketten er låste. Flytt eller fjern dei først.",
       "has_children_delete": "Fjern etikettane som er nøsta under denne, først",
       "visibility_field": "Synlegheit i sidefeltet",
@@ -2174,7 +2175,7 @@
       },
       "unrecognized": {
         "title": "Finn etikettar på meldingane dine som manglar her",
-        "description": "Denne nettlesaren hugsar namna og fargane på etikettane dine. Sjølve etikettane er lagra på meldingane dine. Søk gjennom e-posten din etter etikettar som manglar her, og legg dei til igjen.",
+        "description": "Søk gjennom e-posten din etter etikettar som manglar her, og legg dei til igjen.",
         "scan": "Søk etter etikettar",
         "rescan": "Søk på nytt",
         "scanning": "Søkjer… {scanned} av {total} meldingar",

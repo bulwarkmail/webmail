@@ -24,6 +24,14 @@ describe('own work joined from two sessions', () => {
     expect(personal.version).toBe(1);
   });
 
+  it('takes each login\'s later tags with the unsent changes of both, and brings no deleted tag back', () => {
+    const tags = (entries: object, pending: object[]) => ({ accountId: 'a', stored: { entries, extra: {}, patchable: true }, pending });
+    const joined = JSON.parse(joinOwnWork('account-tags',
+      JSON.stringify({ 'a@x': tags({ x: {}, y: {} }, [{ id: 'z', value: null }]), 'b@x': tags({ b: {} }, []) }),
+      JSON.stringify({ 'a@x': tags({ y: {} }, [{ id: 'y', value: null }]) })));
+    expect(joined).toEqual({ 'a@x': tags({ y: {} }, [{ id: 'z', value: null }, { id: 'y', value: null }]), 'b@x': tags({ b: {} }, []) });
+  });
+
   it('takes a plugin\'s later value, with what only the older one has, and doesn\'t mix lists whose order may mean something', () => {
     expect(joinOwnWork('plugin:notes:@a:1', 'before', 'after')).toBe('after');
     expect(joinOwnWork('plugin:notes:@a:1', 'before', '')).toBe('before');

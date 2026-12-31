@@ -3,7 +3,10 @@ import {
   EMPTY_SHARED_TAGS,
   applySharedTagChanges,
   groupAccountTags,
+  ownDefinitions,
+  ownTagChanges,
   planSharedTagsSave,
+  positionsFor,
   readSharedTags,
   sharedDefinitions,
 } from '../shared-tags';
@@ -120,5 +123,59 @@ describe('groupAccountTags', () => {
   it('names a tag by its shared definition whatever case the message uses', () => {
     const { definitions } = groupAccountTags([{ id: 'urgent', label: 'Urgent', color: 'red' }], { '$label:Urgent': 1 }, false);
     expect(definitions).toHaveLength(1);
+  });
+});
+
+describe('the order of a login\'s own tags', () => {
+  const at = { a: 1000, b: 2000, c: 3000, d: 4000 };
+
+  it.each([
+    ['one moved down', ['b', 'c', 'a', 'd'], { a: 3500 }],
+    ['one moved to the top', ['d', 'a', 'b', 'c'], { d: 0 }],
+    ['one moved to the end', ['a', 'c', 'd', 'b'], { b: 5000 }],
+    ['a new one', ['a', 'x', 'b', 'c', 'd'], { x: 1500 }],
+    ['the same order', ['a', 'b', 'c', 'd'], {}],
+  ])('changes the position of as few as possible: %s', (_name, order, changed) => {
+    expect(positionsFor(order, at)).toEqual(changed);
+  });
+
+  it('gives everything a new place when there is no room between two', () => {
+    expect(positionsFor(['a', 'x', 'b'], { a: 1, b: 2 })).toEqual({ a: 1000, x: 2000, b: 3000 });
+  });
+
+  it('puts tags without a position last, by name, and a tag moved behind them where it was dropped', () => {
+    const stored = readSharedTags({ tags: { b: { label: 'B', color: 'red' }, a: { label: 'A', color: 'red' }, z: { label: 'Z', color: 'red', position: 5 } } });
+    const [z, a, b] = ownDefinitions(stored);
+    expect([z.id, a.id, b.id]).toEqual(['z', 'a', 'b']);
+    const after = applySharedTagChanges(stored, ownTagChanges(stored, [a, z, b], 1));
+    expect(ownDefinitions(after).map((tag) => tag.id)).toEqual(['a', 'z', 'b']);
+  });
+
+  it('is what the list was, for any list it is changed to', () => {
+    let stored = readSharedTags({ tags: {} });
+    let seed = 7;
+    const random = (below: number) => { seed = (seed * 16807) % 2147483647; return seed % below; };
+    for (let round = 0; round < 200; round++) {
+      const list = ownDefinitions(stored);
+      for (let i = 0; i < 3; i++) {
+        if (random(3) === 0 || list.length < 3) list.splice(random(list.length + 1), 0, { id: `t${round}-${i}`, label: `Tag ${random(50)}`, color: 'red' });
+        else if (random(4) === 0) list.splice(random(list.length), 1);
+        else list.splice(random(list.length), 0, ...list.splice(random(list.length), 1));
+      }
+      stored = applySharedTagChanges(stored, ownTagChanges(stored, list, round));
+      expect(ownDefinitions(stored)).toEqual(list);
+    }
+  });
+});
+
+describe('notes about deleted tags', () => {
+  it('make room for the tags, the oldest first', () => {
+    const deleted = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`gone-${i}`, 1_767_000_000 + i]));
+    const stored = readSharedTags({ tags: {}, deleted });
+    const changes = Array.from({ length: 50 }, (_, i) => ({ id: `t${i}`, value: { label: `Tag ${i}`, color: 'red' } }));
+    const { result } = planSharedTagsSave(stored, changes);
+    expect(Object.keys(result.entries)).toHaveLength(50);
+    expect(result.extra.deleted).toHaveProperty('gone-299');
+    expect(result.extra.deleted).not.toHaveProperty('gone-0');
   });
 });

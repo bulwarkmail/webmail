@@ -14,6 +14,8 @@ import {
   type KeywordDefinition,
   type KeywordVisibility,
 } from "@/stores/settings-keywords";
+import { useOwnTags } from "@/hooks/use-account-tags";
+import { addOwnTag, changeOwnTags, ownTags, removeOwnTag, updateOwnTag } from "@/stores/own-tags";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { personalTagId, saveTagEdit } from "@/lib/rename-tag";
@@ -471,9 +473,9 @@ function UnrecognizedKeywordRow({
 /**
  * Tags that exist on the server but not in these settings.
  *
- * A tag is a keyword on the messages plus a name and colour held only here, so
- * losing this browser's settings hides tags that are still perfectly intact on
- * the server: the mail keeps its `$label:q3-invoices`, and nothing left knows
+ * A tag is a keyword on the messages plus a name and colour in the tag list, so
+ * losing that list hides tags that are still perfectly intact on the server: the
+ * mail keeps its `$label:q3-invoices`, and nothing left knows
  * that keyword was ever called anything. Scanning finds those keywords and
  * offers them back, named as well as an id can be read, so recovering a tag
  * does not depend on the user remembering its exact spelling.
@@ -484,7 +486,8 @@ function UnrecognizedKeywordRow({
  */
 function UnrecognizedKeywords() {
   const t = useTranslations("settings.keywords");
-  const { emailKeywords, nestedTags, addKeyword } = useSettingsStore();
+  const tags = useOwnTags();
+  const nestedTags = useSettingsStore((state) => state.nestedTags);
   const { client } = useAuthStore();
   const { fetchTagCounts } = useEmailStore();
   const [isScanning, setIsScanning] = useState(false);
@@ -521,7 +524,7 @@ function UnrecognizedKeywords() {
         return;
       }
       setScan({
-        found: findUnrecognizedKeywords(result.keywords, emailKeywords, nestedTags),
+        found: findUnrecognizedKeywords(result.keywords, tags, nestedTags),
         complete: result.complete,
         scanned: result.scanned,
         total: result.total,
@@ -539,7 +542,7 @@ function UnrecognizedKeywords() {
       const draft = drafts[entry.id] ?? entry;
       const label = draft.label.trim();
       if (!label) continue;
-      addKeyword({ id: entry.id, label, color: draft.color });
+      if (!addOwnTag({ id: entry.id, label, color: draft.color })) break;
     }
     if (client) fetchTagCounts(client);
   };
@@ -547,7 +550,7 @@ function UnrecognizedKeywords() {
   // Anything added - here or by hand while the results sat on screen - stops
   // being unrecognized, so the list is filtered against the definitions on every
   // render rather than spliced when a row is used.
-  const known = new Set(emailKeywords.map((keyword) => keyword.id.toLowerCase()));
+  const known = new Set(tags.map((keyword) => keyword.id.toLowerCase()));
   const pending = (scan?.found ?? []).filter((entry) => !known.has(entry.id.toLowerCase()));
   const addable = pending.filter((entry) => (drafts[entry.id]?.label ?? entry.label).trim().length > 0);
 
@@ -632,8 +635,8 @@ export function KeywordSettings() {
   const t = useTranslations("settings.keywords");
   const tNotifications = useTranslations("notifications");
   const locale = useLocale();
-  const { emailKeywords, nestedTags, addKeyword, updateKeyword, removeKeyword, reorderKeywords, updateSetting } =
-    useSettingsStore();
+  const tags = useOwnTags();
+  const { nestedTags, updateSetting } = useSettingsStore();
   const nestingLocked = usePolicyStore((s) => s.isSettingLocked("nestedTags"));
   const nestingHidden = usePolicyStore((s) => s.isSettingHidden("nestedTags"));
   const { client } = useAuthStore();
@@ -641,13 +644,12 @@ export function KeywordSettings() {
   const [isAdding, setIsAdding] = useState(false);
   const [isMigrating, setIsMigrating] = useState(false);
 
-  const existingIds = emailKeywords.map((k) => k.id);
+  const existingIds = tags.map((k) => k.id);
 
-  const reorder = useListReorder(emailKeywords.length, (from, to) => reorderKeywords(moveItem(emailKeywords, from, to)));
+  const reorder = useListReorder(tags.length, (from, to) => changeOwnTags((now) => moveItem(now, from, to)));
 
   const handleAdd = (keyword: KeywordDefinition) => {
-    addKeyword(keyword);
-    setIsAdding(false);
+    if (addOwnTag(keyword)) setIsAdding(false);
   };
 
   const handleEdit = async (keyword: KeywordDefinition) => {
@@ -655,8 +657,7 @@ export function KeywordSettings() {
     if (!oldId) return;
 
     if (oldId === keyword.id || !client) {
-      updateKeyword(oldId, { label: keyword.label, color: keyword.color });
-      setEditingId(null);
+      if (updateOwnTag(oldId, { label: keyword.label, color: keyword.color })) setEditingId(null);
       return;
     }
 
@@ -664,8 +665,8 @@ export function KeywordSettings() {
     const result = await saveTagEdit(client, oldId, keyword);
     setIsMigrating(false);
 
-    if (result.migrationFailed) {
-      toast.error(t("migration_error"));
+    if (!result.ok) {
+      if (result.migrationFailed) toast.error(t("migration_error"));
       return;
     }
     if (result.partialMigration || result.sweepFailed) toast.warning(t("migration_error"));
@@ -676,41 +677,41 @@ export function KeywordSettings() {
 
   // A tag can be put back as it was, so it goes at once with an Undo (R3).
   const handleDelete = (id: string) => {
-    const before = useSettingsStore.getState().emailKeywords;
+    const before = ownTags();
     const index = before.findIndex((k) => k.id === id);
     const removed = before[index];
     if (!removed) return;
-    removeKeyword(id);
+    const login = useAuthStore.getState().activeAccountId;
+    removeOwnTag(id, login);
     toast.success(t("deleted"), {
       action: {
         label: tNotifications("rule_undo"),
-        onClick: () => {
-          const now = useSettingsStore.getState().emailKeywords;
-          if (now.some((k) => k.id === id)) return;
+        onClick: () => changeOwnTags((now) => {
+          if (now.some((k) => k.id === id)) return now;
           const restored = [...now];
           restored.splice(Math.min(index, restored.length), 0, removed);
-          reorderKeywords(restored);
-        },
+          return restored;
+        }, login),
       },
     });
   };
 
   // A one-off sort: the result is the manual order from then on, so dragging
   // and the move buttons go on working, and Undo puts the old order back.
-  const sortedKeywords = sortKeywordsByName(emailKeywords, locale);
-  const alreadySorted = sortedKeywords.every((keyword, index) => keyword === emailKeywords[index]);
+  const sortedKeywords = sortKeywordsByName(tags, locale);
+  const alreadySorted = sortedKeywords.every((keyword, index) => keyword === tags[index]);
   const handleSort = () => {
-    const before = useSettingsStore.getState().emailKeywords.map((k) => k.id);
-    reorderKeywords(sortKeywordsByName(useSettingsStore.getState().emailKeywords, locale));
+    const login = useAuthStore.getState().activeAccountId;
+    const before = ownTags(login).map((k) => k.id);
+    changeOwnTags((now) => sortKeywordsByName(now, locale), login);
     toast.success(t("sorted"), {
       action: {
         label: tNotifications("rule_undo"),
         onClick: () => {
           // Tags added or deleted since stay as they are now.
-          const now = useSettingsStore.getState().emailKeywords;
           const rank = new Map(before.map((id, index) => [id, index]));
           const position = (id: string) => rank.get(id) ?? before.length;
-          reorderKeywords([...now].sort((a, b) => position(a.id) - position(b.id)));
+          changeOwnTags((now) => [...now].sort((a, b) => position(a.id) - position(b.id)), login);
         },
       },
     });
@@ -734,15 +735,15 @@ export function KeywordSettings() {
             {t("migrating")}
           </div>
         )}
-        {emailKeywords.length === 0 && !isAdding && (
+        {tags.length === 0 && !isAdding && (
           <p className="text-sm text-muted-foreground">{t("empty")}</p>
         )}
-        {emailKeywords.map((keyword, index) =>
+        {tags.map((keyword, index) =>
           editingId === keyword.id ? (
             <KeywordEditForm
               key={keyword.id}
               initial={keyword}
-              keywords={emailKeywords}
+              keywords={tags}
               existingIds={existingIds.filter((id) => id !== keyword.id)}
               nestedTags={nestedTags}
               onSave={handleEdit}
@@ -752,18 +753,18 @@ export function KeywordSettings() {
             <KeywordRow
               key={keyword.id}
               keyword={keyword}
-              keywords={emailKeywords}
+              keywords={tags}
               onEdit={() => {
                 setEditingId(keyword.id);
                 setIsAdding(false);
               }}
               onDelete={() => handleDelete(keyword.id)}
-              onVisibilityChange={(visibility) => updateKeyword(keyword.id, { visibility })}
+              onVisibilityChange={(visibility) => updateOwnTag(keyword.id, { visibility })}
               dragProps={reorder.rowProps(index)}
               isDragOver={reorder.dragOverIndex === index && reorder.dragIndex !== index}
               isDragging={reorder.dragIndex === index}
               index={index}
-              count={emailKeywords.length}
+              count={tags.length}
               onMove={reorder.move}
             />
           )
@@ -771,7 +772,7 @@ export function KeywordSettings() {
 
         {isAdding ? (
           <KeywordEditForm
-            keywords={emailKeywords}
+            keywords={tags}
             existingIds={existingIds}
             nestedTags={nestedTags}
             onSave={handleAdd}
@@ -790,7 +791,7 @@ export function KeywordSettings() {
               <Plus className="w-4 h-4 me-1.5" />
               {t("add_keyword")}
             </Button>
-            {emailKeywords.length > 1 && (
+            {tags.length > 1 && (
               <Button
                 variant="ghost"
                 size="sm"

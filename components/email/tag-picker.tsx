@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { Check, Minus, Plus, Search } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { isComposingKey } from "@/lib/composing-key";
+import { addOwnTag, clientForLogin } from "@/stores/own-tags";
+import { ownTagsAllowed } from "@/stores/policy-keywords";
 import { useSettingsStore } from "@/stores/settings-store";
 import { KEYWORD_PALETTE_ROWS } from "@/stores/settings-keywords";
 import { SharedTagsSaveDeferredError, saveSharedTags, sharedTagsKey } from "@/stores/shared-tags-store";
@@ -16,7 +18,6 @@ import { useRestriction } from "@/hooks/use-restriction";
 import { usePolicyStore } from "@/stores/policy-store";
 import {
   TagScopeContext,
-  clientForLogin,
   maySetSharedTags,
   useAccountTags,
   useInboxRights,
@@ -59,7 +60,7 @@ export function TagPicker({
   /**
    * The account whose tags to offer (a group account offers its shared
    * tags). Undefined: the TagScopeContext around the picker; null: the
-   * user's own tags.
+   * active login's own tags.
    */
   scope?: TagScope | null;
 }) {
@@ -71,16 +72,15 @@ export function TagPicker({
   const nestedTags = useSettingsStore((state) => state.nestedTags);
   const { tagName, tagColor } = useKeywordFormat(scope);
   const [query, setQuery] = useState("");
-  const addKeyword = useSettingsStore((state) => state.addKeyword);
   // "New tag" right here (MAIL-31): a name field in the picker; the tag gets
   // the next colour of the palette and goes straight onto the message. It
-  // joins the list on offer: the user's own tags, or in a group account the
+  // joins the list on offer: the own tags of the message's login, or in a group account the
   // group's shared tags. A personal tag would show there to nobody by its
   // name, so a member who may not change the shared tags gets no "New tag".
   // With own tags turned off (customKeywordsEnabled) the user's list is the
   // admin's, so there is none outside a group account either.
   const { locked: sharedLocked } = useRestriction("sharedTags");
-  const ownTagsEnabled = usePolicyStore((s) => s.isFeatureEnabled("customKeywordsEnabled"));
+  const ownTagsEnabled = usePolicyStore(ownTagsAllowed);
   const inboxRights = useInboxRights(effectiveScope, shared);
   const mayCreate = shared ? !sharedLocked && maySetSharedTags(inboxRights) : ownTagsEnabled;
   const [creating, setCreating] = useState(false);
@@ -96,8 +96,9 @@ export function TagPicker({
     const palette = KEYWORD_PALETTE_ROWS[1];
     const tag = { id: newId, label: newName.trim(), color: palette[keywords.length % palette.length] };
     if (shared) {
-      const client = effectiveScope ? clientForLogin(effectiveScope.loginId) : null;
-      if (!effectiveScope || !client) return;
+      if (!effectiveScope?.accountId) return;
+      const client = clientForLogin(effectiveScope.loginId);
+      if (!client) return;
       setSaving(true);
       try {
         await saveSharedTags(sharedTagsKey(effectiveScope.loginId, effectiveScope.accountId), effectiveScope.accountId, client, [
@@ -114,8 +115,8 @@ export function TagPicker({
       } finally {
         setSaving(false);
       }
-    } else {
-      addKeyword(tag);
+    } else if (!addOwnTag(tag, effectiveScope?.loginId)) {
+      return;
     }
     setCreating(false);
     setNewName("");

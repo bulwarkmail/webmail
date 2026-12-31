@@ -2168,6 +2168,7 @@
       "parent_field": "Parent tag",
       "no_parent": "No parent",
       "too_long": "This tag path is too long (at most {max} characters)",
+      "too_many": "There are too many tags. Delete some before adding more.",
       "has_children_locked": "Other tags are nested under this one, so its name and parent are locked. Move or remove them first.",
       "has_children_delete": "Remove the tags nested under this one first",
       "visibility_field": "Sidebar visibility",
@@ -2178,7 +2179,7 @@
       },
       "unrecognized": {
         "title": "Find tags on your messages that are missing here",
-        "description": "This browser keeps the names and colors of your tags. The tags themselves are saved on your messages. Search your mail for tags that are missing here and add them again.",
+        "description": "Search your mail for tags that are missing here and add them again.",
         "scan": "Scan for tags",
         "rescan": "Scan again",
         "scanning": "Scanning… {scanned} of {total} messages",

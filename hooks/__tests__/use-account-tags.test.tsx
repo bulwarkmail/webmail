@@ -20,7 +20,7 @@ function setEntry(scope: TagScope, entry: Partial<SharedTagsEntry>) {
   useSharedTagsStore.setState((state) => ({
     entries: {
       ...state.entries,
-      [sharedTagsKey(scope.loginId, scope.accountId)]: { status: 'ready', tags: [], stored: null, pending: [], discovered: {}, loadedAt: 1, discoveredAt: 1, readFailedAt: null, ...entry },
+      [sharedTagsKey(scope.loginId, scope.accountId!)]: { status: 'ready', tags: [], stored: null, pending: [], discovered: {}, loadedAt: 1, discoveredAt: 1, readFailedAt: null, ...entry },
     },
   }));
 }
@@ -113,6 +113,13 @@ describe('tagScopeOf', () => {
 
   it('names the group account of a message reached through a login', () => {
     expect(tagScopeOf(useEmailStore.getState, { sourceClientAccountId: 'login-1', sourceAccountId: 'team' })).toEqual(TEAM);
+  });
+
+  it('names the other login for a message in its own account, also with the same JMAP account id', () => {
+    const other = { getAccountId: () => 'me' };
+    const { getClientForAccount } = useAuthStore.getState();
+    useAuthStore.setState({ getClientForAccount: ((id: string) => (id === 'login-2' ? other : getClientForAccount(id))) as never });
+    expect(tagScopeOf(useEmailStore.getState, { sourceClientAccountId: 'login-2', sourceAccountId: 'me' })).toEqual({ loginId: 'login-2', accountId: null });
   });
 
   it('is null for a message in the login\'s own account', () => {

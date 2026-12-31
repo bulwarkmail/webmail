@@ -1,10 +1,10 @@
-import { useSettingsStore } from '@/stores/settings-store';
+import { ownTags } from '@/stores/own-tags';
 import type { KeywordDefinition } from '@/stores/settings-keywords';
 import { useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
 
 /**
- * The ids of every defined tag: the user's own, then the shared definitions
- * of the group accounts loaded so far. Keywords are case-insensitive
+ * The ids of every defined tag: the active login's own, then the ones kept in
+ * the other accounts loaded so far. Keywords are case-insensitive
  * (RFC 8621 §4.1.1), so ids that differ only in case are one tag; the first
  * spelling is kept. Hidden tags count too. Tags found on messages that
  * nobody defined are not included.
@@ -29,7 +29,7 @@ export function collectTagIds(
   return ids;
 }
 
-/** collectTagIds over what the settings and shared tags stores hold now. */
+/** collectTagIds over what the stores hold now. */
 export function knownTagIds(): string[] {
-  return collectTagIds(useSettingsStore.getState().emailKeywords ?? [], useSharedTagsStore.getState().entries);
+  return collectTagIds(ownTags(), useSharedTagsStore.getState().entries);
 }

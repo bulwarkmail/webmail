@@ -40,6 +40,7 @@ import {
 } from "@/lib/filters/rule-editor-model";
 import type { RulePreview } from "@/lib/filters/rule-preview";
 import { useSettingsStore } from "@/stores/settings-store";
+import { useOwnTags } from "@/hooks/use-account-tags";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { RuleFolderPicker } from "./rule-folder-picker";
 
@@ -250,7 +251,7 @@ export function RuleEditor({
   const tWords = useTranslations("ux_p3_words");
   const locale = useLocale();
   const isEdit = !!rule;
-  const emailKeywords = useSettingsStore((state) => state.emailKeywords);
+  const tags = useOwnTags();
   const showAdvanced = useSettingsStore((state) => state.showAdvancedSettings);
   const regexOffered = regexSupported && showAdvanced;
   const { tagName } = useKeywordFormat();
@@ -512,10 +513,10 @@ export function RuleEditor({
     setConditions((prev) => prev.map((c, i) => (i === index ? next : c)));
 
   const tagIds = useMemo(() => {
-    const ids = emailKeywords.map((kw) => kw.id);
+    const ids = tags.map((kw) => kw.id);
     for (const id of checklist.tag.ids) if (!ids.includes(id)) ids.push(id);
     return ids;
-  }, [emailKeywords, checklist.tag.ids]);
+  }, [tags, checklist.tag.ids]);
 
   const trash = useMemo(() => mailboxes.find((m) => m.role === "trash" && !m.isShared), [mailboxes]);
   const intents = INTENTS.filter((intent) => (intent.id !== "tag" || tagIds.length > 0)

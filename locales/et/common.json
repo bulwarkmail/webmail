@@ -2163,6 +2163,7 @@
       "parent_field": "Ülemsilt",
       "no_parent": "Ülemsilt puudub",
       "too_long": "See sildi tee on liiga pikk (kuni {max} tähemärki)",
+      "too_many": "Silte on liiga palju. Kustuta mõni enne uute lisamist.",
       "has_children_locked": "Selle sildi all on pesastatud teisi silte, seega on selle nimi ja ülemsilt lukustatud. Teisalda või eemalda need kõigepealt.",
       "has_children_delete": "Eemalda kõigepealt selle sildi alla pesastatud sildid",
       "visibility_field": "Nähtavus külgribal",
@@ -2173,7 +2174,7 @@
       },
       "unrecognized": {
         "title": "Leia kirjadelt sildid, mis siit puuduvad",
-        "description": "See brauser hoiab sinu siltide nimesid ja värve. Sildid ise on salvestatud kirjadele. Otsi oma postist silte, mis siit puuduvad, ja lisa need uuesti.",
+        "description": "Otsi oma postist silte, mis siit puuduvad, ja lisa need uuesti.",
         "scan": "Skanni silte",
         "rescan": "Skanni uuesti",
         "scanning": "Skannimine… {scanned} / {total} kirja",

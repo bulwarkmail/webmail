@@ -38,6 +38,7 @@ import { AccessibilityQuickPanelHost } from "@/components/accessibility/accessib
 import {
   DeferredAccountArchiveRestorePrompt,
   DeferredAccountTemplateSync,
+  DeferredOwnTagSync,
   DeferredAppUpdatePrompt,
   DeferredCalendarAlertsRunner,
   DeferredDesktopHost,
@@ -141,6 +142,7 @@ export default async function LocaleLayout({
                   <SessionTimeoutGuard />
                   <NavigationProgress />
                   <DeferredAccountTemplateSync />
+                  <DeferredOwnTagSync />
                   <DeferredCalendarAlertsRunner />
                   <PushPromptProvider>{children}</PushPromptProvider>
                   {/* After the page, so the open app's frame lies over its pane. */}

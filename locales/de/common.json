@@ -2164,6 +2164,7 @@
       "parent_field": "Übergeordnetes Label",
       "no_parent": "Kein übergeordnetes Label",
       "too_long": "Dieser Label-Pfad ist zu lang (höchstens {max} Zeichen)",
+      "too_many": "Es gibt zu viele Labels. Löschen Sie einige, bevor Sie weitere hinzufügen.",
       "has_children_locked": "Unter diesem Label sind andere Labels verschachtelt, daher sind Name und übergeordnetes Label gesperrt. Verschieben oder entfernen Sie diese zuerst.",
       "has_children_delete": "Entfernen Sie zuerst die Labels, die unter diesem verschachtelt sind",
       "visibility_field": "Sichtbarkeit in der Seitenleiste",
@@ -2174,7 +2175,7 @@
       },
       "unrecognized": {
         "title": "Labels an Ihren E-Mails finden, die hier fehlen",
-        "description": "Dieser Browser speichert die Namen und Farben Ihrer Labels. Die Labels selbst sind an Ihren E-Mails gespeichert. Suchen Sie in Ihren E-Mails nach Labels, die hier fehlen, und fügen Sie sie wieder hinzu.",
+        "description": "Suchen Sie in Ihren E-Mails nach Labels, die hier fehlen, und fügen Sie sie wieder hinzu.",
         "scan": "Nach Labels suchen",
         "rescan": "Erneut suchen",
         "scanning": "Suche läuft… {scanned} von {total} E-Mails",

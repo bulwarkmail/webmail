@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addOwnTag, changeOwnTags, removeOwnTag, updateOwnTag } from '@/stores/own-tags';
 
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 
 import { useSettingsStore } from '../settings-store';
 import { DEFAULT_KEYWORDS } from '../settings-keywords';
-import { adminPolicyPatch, adminPolicyReleasePatch, legacyExplicitSettings, sameSettingValue } from '../settings-policy';
+import { sameSettingValue } from '../policy-keywords';
+import { adminPolicyPatch, adminPolicyReleasePatch, legacyExplicitSettings } from '../settings-policy';
 import { migrateSettings, migrateUntrackedKeywords } from '../settings-migrations';
 import { usePolicyStore } from '../policy-store';
 import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
@@ -350,7 +352,7 @@ describe('the built-in tag list', () => {
   it('gives a new account the seven colour tags when the admin sets none', () => {
     expect(settings().emailKeywords).toEqual(SEVEN);
     expect(settings().explicitSettings).not.toContain('emailKeywords');
-    settings().addKeyword({ id: 'work', label: 'Work', color: 'blue' });
+    addOwnTag({ id: 'work', label: 'Work', color: 'blue' });
     expect(settings().emailKeywords).toEqual([...SEVEN, { id: 'work', label: 'Work', color: 'blue' }]);
   });
 
@@ -384,11 +386,11 @@ describe('defaults.emailKeywords', () => {
   });
 
   it.each([
-    ['adds', () => settings().addKeyword({ id: 'work', label: 'Work', color: 'blue' })],
-    ['edits', () => settings().updateKeyword('clients', { color: 'red' })],
-    ['renames', () => settings().renameKeyword('clients', { id: 'customers', label: 'Customers', color: 'teal' })],
-    ['removes', () => settings().removeKeyword('internal')],
-    ['reorders', () => settings().reorderKeywords([...settings().emailKeywords].reverse())],
+    ['adds', () => addOwnTag({ id: 'work', label: 'Work', color: 'blue' })],
+    ['edits', () => updateOwnTag('clients', { color: 'red' })],
+    ['renames', () => updateOwnTag('clients', { id: 'customers', label: 'Customers', color: 'teal' })],
+    ['removes', () => removeOwnTag('internal')],
+    ['reorders', () => changeOwnTags((tags) => [...tags].reverse())],
   ])('stops following the admin list once the user %s a tag', (_name, edit) => {
     loadPolicy({ defaults: { emailKeywords: ADMIN_TAGS } });
     edit();

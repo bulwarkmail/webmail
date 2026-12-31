@@ -185,7 +185,7 @@
       "has_children_locked": "Other tags are inside this tag. So you can't rename or move it. First move or delete the tags inside it.",
       "has_children_delete": "First delete the tags inside this tag",
       "unrecognized": {
-        "description": "This browser keeps the names and colours of your tags. The tags themselves are saved on your messages. Search your mail for tags that are missing here and add them again.",
+        "description": "Search your mail for tags that are missing here and add them again.",
         "partial": "Only your {scanned} newest messages out of {total} were searched. Tags that are only on older mail may be missing.",
         "error": "Your mail could not be searched for tags. Try again."
       }

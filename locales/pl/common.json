@@ -2163,6 +2163,7 @@
       "parent_field": "Etykieta nadrzędna",
       "no_parent": "Brak etykiety nadrzędnej",
       "too_long": "Ta ścieżka etykiety jest za długa (maksymalnie {max} znaków)",
+      "too_many": "Jest za dużo etykiet. Usuń kilka, zanim dodasz kolejne.",
       "has_children_locked": "Pod tą etykietą zagnieżdżone są inne etykiety, więc jej nazwa i etykieta nadrzędna są zablokowane. Najpierw je przenieś lub usuń.",
       "has_children_delete": "Najpierw usuń etykiety zagnieżdżone pod tą",
       "visibility_field": "Widoczność w panelu bocznym",
@@ -2173,7 +2174,7 @@
       },
       "unrecognized": {
         "title": "Znajdź etykiety na wiadomościach, których tu brakuje",
-        "description": "Ta przeglądarka przechowuje nazwy i kolory etykiet. Same etykiety są zapisane na wiadomościach. Przeszukaj pocztę w poszukiwaniu etykiet, których tu brakuje, i dodaj je ponownie.",
+        "description": "Przeszukaj pocztę w poszukiwaniu etykiet, których tu brakuje, i dodaj je ponownie.",
         "scan": "Szukaj etykiet",
         "rescan": "Skanuj ponownie",
         "scanning": "Skanowanie… {scanned} z {total} wiadomości",

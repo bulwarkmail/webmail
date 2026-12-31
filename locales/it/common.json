@@ -2165,6 +2165,7 @@
       "parent_field": "Etichetta principale",
       "no_parent": "Nessuna etichetta principale",
       "too_long": "Questo percorso di etichetta è troppo lungo (al massimo {max} caratteri)",
+      "too_many": "Ci sono troppe etichette. Eliminane alcune prima di aggiungerne altre.",
       "has_children_locked": "Altre etichette sono nidificate sotto questa, quindi il suo nome e la sua etichetta principale sono bloccati. Spostale o rimuovile prima.",
       "has_children_delete": "Rimuovi prima le etichette nidificate sotto questa",
       "visibility_field": "Visibilità nella barra laterale",
@@ -2175,7 +2176,7 @@
       },
       "unrecognized": {
         "title": "Trova le etichette dei messaggi che mancano qui",
-        "description": "Questo browser conserva i nomi e i colori delle etichette. Le etichette vere e proprie sono salvate sui messaggi. Cerca nella posta le etichette che mancano qui e aggiungile di nuovo.",
+        "description": "Cerca nella posta le etichette che mancano qui e aggiungile di nuovo.",
         "scan": "Cerca etichette",
         "rescan": "Analizza di nuovo",
         "scanning": "Analisi in corso… {scanned} di {total} e-mail",

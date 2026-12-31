@@ -2162,6 +2162,7 @@
       "parent_field": "上级标签",
       "no_parent": "无上级标签",
       "too_long": "此标签路径过长（最多 {max} 个字符）",
+      "too_many": "标签太多。请先删除一些再添加。",
       "has_children_locked": "此标签下嵌套了其他标签，因此其名称和上级标签已锁定。请先移动或删除它们。",
       "has_children_delete": "请先删除嵌套在此标签下的标签",
       "visibility_field": "侧边栏显示",
@@ -2172,7 +2173,7 @@
       },
       "unrecognized": {
         "title": "查找邮件上有但这里缺少的标签",
-        "description": "此浏览器保存标签的名称和颜色。标签本身保存在邮件上。在邮件中查找这里缺少的标签，然后重新添加。",
+        "description": "在邮件中查找这里缺少的标签，然后重新添加。",
         "scan": "扫描标签",
         "rescan": "重新扫描",
         "scanning": "正在扫描… {total} 封邮件中的 {scanned} 封",

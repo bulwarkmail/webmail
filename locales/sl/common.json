@@ -2170,6 +2170,7 @@
       "parent_field": "Nadrejena oznaka",
       "no_parent": "Brez nadrejene",
       "too_long": "Pot oznake je predolga (največ {max} znakov)",
+      "too_many": "Oznak je preveč. Preden dodate nove, nekaj izbrišite.",
       "has_children_locked": "Pod to oznako so gnezdene druge oznake, zato sta njeno ime in nadrejena oznaka zaklenjena. Najprej jih premaknite ali odstranite.",
       "has_children_delete": "Najprej odstranite oznake, gnezdene pod to",
       "visibility_field": "Vidnost v stranski vrstici",
@@ -2180,7 +2181,7 @@
       },
       "unrecognized": {
         "title": "Poiščite oznake na sporočilih, ki tukaj manjkajo",
-        "description": "Ta brskalnik hrani imena in barve vaših oznak. Same oznake so shranjene na sporočilih. Preiščite pošto za oznake, ki tukaj manjkajo, in jih dodajte znova.",
+        "description": "Preiščite pošto za oznake, ki tukaj manjkajo, in jih dodajte znova.",
         "scan": "Poišči oznake",
         "rescan": "Išči znova",
         "scanning": "Iskanje… {scanned} od {total} sporočil",

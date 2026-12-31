@@ -110,6 +110,7 @@ const offlineMode = () => import('./offline-mode');
 import { clearEvicted, forgetStoreOwners, isEvicted, readEnabled, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
 import { runWipeCleaners, WipeIncompleteError } from './wipe-registry';
 import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
+import { forgetOwnTags } from '@/lib/own-tags-storage';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
 import { removeKeys } from '@/lib/browser-storage';
 import { forgetSlotSignIn, SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
@@ -387,6 +388,7 @@ function accountSteps(account: string): WipeSteps {
     pluginStorage: () => clearPluginStorageForAccount(account),
     loginLeftovers: () => forgetLoginLeftovers(account),
     templates: () => forgetTemplates(account),
+    tags: () => forgetTags(account),
     // The same, sealed by a lock.
     sealed: () => clearSealed((row) => ownerOfRow(row) !== account),
   };
@@ -425,6 +427,12 @@ async function forgetTemplates(account: string | null): Promise<void> {
   if (account !== null) return;
   const { useTemplateStore } = await import('@/stores/template-store');
   useTemplateStore.setState({ templates: [], recentTemplateIds: [], deletedTemplateIds: {} });
+}
+
+/** The names and colours of the account's tags, unsent ones too, in memory as well. Null: everyone's in memory, their storage key goes with the others. */
+async function forgetTags(account: string | null): Promise<void> {
+  (await import('@/stores/shared-tags-store')).forgetTagsOf(account);
+  if (account !== null) forgetOwnTags(account);
 }
 
 interface LeavingLogin {
@@ -555,6 +563,7 @@ function sharedSteps(account: string | null, leaving?: LeavingLogin, nobodyStays
     notifications: closeShownNotifications,
     pushState: () => scrubPushState(account, leaving),
     allTemplates: () => (nobodyStays ? forgetTemplates(null) : undefined),
+    allTags: () => (nobodyStays ? forgetTags(null) : undefined),
     localStorage: () => removeKeys((key) => keys.includes(key) || SHARED_LOCAL_PREFIXES.some((prefix) => key.startsWith(prefix))),
   };
 }

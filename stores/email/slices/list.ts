@@ -5,6 +5,7 @@ import { withNewRows } from "@/stores/email/row-patches";
 import type { StoreApi } from "zustand";
 import { isUnifiedMailboxId, isCrossViewId, mergedViewOf } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { ownTags } from "@/stores/own-tags";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
 import { askedFilters } from "@/stores/email/asked-filters";
@@ -567,7 +568,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       if (!isClientOnScreen(get, client)) return;
       const epoch = currentStoreEpoch();
       try {
-        const keywords = useSettingsStore.getState().emailKeywords;
+        const keywords = ownTags();
         if (keywords.length === 0) {
           set({ tagCounts: {} });
           return;
