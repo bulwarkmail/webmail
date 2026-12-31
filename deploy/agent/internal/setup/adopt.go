@@ -187,6 +187,12 @@ func (a *Adoption) LocalPort() bool {
 	return a.PublishedPort == "3000"
 }
 
+// RemotePort reports whether other machines reached the old container on
+// port 3000 too.
+func (a *Adoption) RemotePort() bool {
+	return a.LocalPort() && a.PublishedIP != "127.0.0.1" && a.PublishedIP != "::1"
+}
+
 // Install is the install description for the adopted data.
 func (a *Adoption) Install(hostname, proxyMode string) *layout.Install {
 	vols := map[string]string{}

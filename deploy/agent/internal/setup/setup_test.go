@@ -79,12 +79,117 @@ func TestParseSetupFlags(t *testing.T) {
 		{"--version", "latest"},
 		{"--frobnicate"},
 		{"--yes=1"},
+		{"--no-caddy", "--trusted-proxy"},
+		{"--no-caddy", "--trusted-proxy", "proxy.example.com"},
+		{"--no-caddy", "--trusted-proxy", "10.0.0.5", "--trusted-proxy", "none"},
 	} {
 		if _, err := ParseSetup(bad); err == nil {
 			t.Errorf("%q: no error", bad)
 		} else if !errors.As(err, new(UsageError)) {
 			t.Errorf("%q: %v is not a usage error", bad, err)
 		}
+	}
+}
+
+func TestParseTrustedProxies(t *testing.T) {
+	got, err := ParseTrustedProxies([]string{"10.0.0.5", " 10.0.0.5/32", "::ffff:10.0.0.5", "192.168.7.0/24", "10.0.0.0/8", "2001:DB8::5", "fd00::/64"})
+	if err != nil || strings.Join(got, " ") != "10.0.0.5 192.168.7.0/24 10.0.0.0/8 2001:db8::5 fd00::/64" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	for in, want := range map[string]string{
+		"":                    "is not an IP address or network",
+		"10.0.0.5\n}":         "is not an IP address or network",
+		"fe80::1%eth0":        "is not an IP address or network",
+		"0.0.0.0/0":           "every address",
+		"::/0":                "every address",
+		"0.0.0.0/1":           "too large a network",
+		"2000::/3":            "too large a network",
+		"10.0.0.5/24":         "write 10.0.0.5 for the address or 10.0.0.0/24 for the network",
+		"127.0.0.1":           "this machine itself",
+		"0.0.0.0":             "is not the address of a machine",
+		"::ffff:10.0.0.0/120": "as an IPv4 network",
+	} {
+		if _, err := ParseTrustedProxies([]string{in}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v, want %q", in, err, want)
+		}
+	}
+}
+
+func TestResolveTrustedProxies(t *testing.T) {
+	remote := Answers{NoCaddy: true, TrustedProxies: []string{"10.0.0.5"}}
+	for _, c := range []struct {
+		args []string
+		prev Answers
+		want string
+	}{
+		{[]string{"--no-caddy", "--trusted-proxy", "10.0.0.5", "--trusted-proxy=10.0.0.6"}, Answers{}, "10.0.0.5 10.0.0.6"},
+		{nil, remote, "10.0.0.5"},
+		{[]string{"--trusted-proxy", "10.0.0.6"}, remote, "10.0.0.6"},
+		{[]string{"--trusted-proxy", "none"}, remote, ""},
+		{[]string{"--caddy", "--hostname", "mail.example.com"}, remote, "10.0.0.5"},
+	} {
+		o, err := ParseSetup(c.args)
+		if err != nil {
+			t.Fatalf("%q: %v", c.args, err)
+		}
+		a, err := Resolve(o, c.prev, Need{Hostname: true}, nil)
+		if err != nil || strings.Join(a.TrustedProxies, " ") != c.want {
+			t.Errorf("%q: got %q, %v, want %q", c.args, a.TrustedProxies, err, c.want)
+		}
+	}
+	o, err := ParseSetup([]string{"--hostname", "mail.example.com", "--trusted-proxy", "10.0.0.5"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Resolve(o, Answers{}, Need{Hostname: true}, nil); err == nil || !strings.Contains(err.Error(), "--no-caddy") {
+		t.Fatalf("--trusted-proxy with Caddy in front: %v", err)
+	}
+}
+
+func TestTakeoverAsksForRemoteProxy(t *testing.T) {
+	flags := func(args ...string) Options {
+		o, err := ParseSetup(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	for _, c := range []struct {
+		name    string
+		opts    Options
+		ip      string
+		noCaddy bool
+		answers []string
+		asked   int
+		want    string
+	}{
+		{"on another machine", flags(), "0.0.0.0", true, []string{"10.0.0.5, 10.0.0.6", "yes"}, 2, "10.0.0.5 10.0.0.6"},
+		{"on this machine", flags(), "", true, []string{"", "yes"}, 2, ""},
+		{"a bad answer is asked again", flags(), "0.0.0.0", true, []string{"proxy", "10.0.0.5", "yes"}, 3, "10.0.0.5"},
+		{"published to this machine only", flags(), "127.0.0.1", true, []string{"yes"}, 1, ""},
+		{"Caddy serves the hostname", flags(), "0.0.0.0", false, []string{"yes"}, 1, ""},
+		{"--trusted-proxy none", flags("--trusted-proxy", "none"), "0.0.0.0", true, []string{"yes"}, 1, ""},
+		{"--yes", flags("--yes"), "0.0.0.0", true, nil, 0, ""},
+	} {
+		ask := &fakeAsker{answers: c.answers}
+		r := &run{o: &out{w: io.Discard}, opts: c.opts, ask: ask, answers: Answers{NoCaddy: c.noCaddy},
+			adopt: &Adoption{Container: "webmail", PublishedIP: c.ip, PublishedPort: "3000"}}
+		if err := r.confirmAdoption(); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if got := strings.Join(r.answers.TrustedProxies, " "); got != c.want || len(ask.asked) != c.asked {
+			t.Errorf("%s: got %q after %d questions, want %q after %d", c.name, got, len(ask.asked), c.want, c.asked)
+		}
+	}
+}
+
+func TestProxyRules(t *testing.T) {
+	rules := ProxyRules([]string{"10.0.0.5", "fd00::/64"})
+	if strings.Join(rules, "|") != "from 10.0.0.5 to any port 3000 proto tcp|from fd00::/64 to any port 3000 proto tcp" {
+		t.Fatalf("got %q", rules)
+	}
+	if !closedByUninstall(rules[0]) || !closedByUninstall("443/tcp") || closedByUninstall("22/tcp") {
+		t.Fatal("uninstall has to close the proxy's rule and keep SSH's")
 	}
 }
 
