@@ -45,3 +45,18 @@ describe('EmlPreview attachment names', () => {
     expect(queryByText('report‮fdp.exe')).toBeNull();
   });
 });
+
+describe('EmlPreview sender and recipients', () => {
+  const header = (message: Partial<Parameters<typeof EmlPreview>[0]['message']>) =>
+    [...render(<EmlPreview message={{ subject: 's', text: 'x', ...message }} />).container.querySelectorAll('bdi')].map((line) => line.textContent);
+
+  it('says that the sender is unknown when only an address in the name is left of it', () => {
+    expect(header({ from: { name: 'service@bank.example', address: '' } })).toEqual(['unknown_sender']);
+  });
+
+  it('leaves out a recipient of whom nothing is left', () => {
+    const erika = { name: 'Erika', address: 'erika@example.org' };
+    expect(header({ from: erika, to: [{ name: 'a@example.org b@example.net', address: '' }, erika] }))
+      .toEqual(['Erika <erika@example.org>', 'Erika <erika@example.org>']);
+  });
+});
