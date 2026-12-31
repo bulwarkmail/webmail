@@ -1,10 +1,10 @@
 'use client';
 
-import dynamic from 'next/dynamic';
+import { lazyComponent } from '@/lib/lazy-component';
 import { useSaveAsTemplateStore } from '@/stores/save-as-template-store';
 
 // The template editor (TipTap) loads when a message is saved as a template, not with every page.
-const SaveAsTemplateFlow = dynamic(() => import('./save-as-template-flow').then((m) => m.SaveAsTemplateFlow), { ssr: false });
+const SaveAsTemplateFlow = lazyComponent(() => import('./save-as-template-flow').then((m) => m.SaveAsTemplateFlow));
 
 /** Mounted once in the app layout; menus ask through useSaveAsTemplateStore. */
 export function SaveAsTemplateHost() {

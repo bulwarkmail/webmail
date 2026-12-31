@@ -67,13 +67,13 @@ import { offerMoveUndo } from '@/lib/popout/moved-undo';
 import { dataIsDear } from '@/hooks/use-prefetch-mail-view';
 import { prefetchEmailContent, requestEmailContent } from '@/lib/email-prefetch';
 import { loadConversation, useViewConversation, type LoadedConversation } from './use-view-conversation';
-import dynamic from 'next/dynamic';
+import { lazyComponent } from '@/lib/lazy-component';
 import { mainMailView } from "@/stores/email/store-handle";
 
 // Only needed when the device policy turns downloads off.
-const FilePreviewModal = dynamic(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal), { ssr: false });
+const FilePreviewModal = lazyComponent(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal));
 // Only a message window opens the shortcuts help from here.
-const KeyboardShortcutsModal = dynamic(() => import('@/components/keyboard-shortcuts-modal').then((m) => m.KeyboardShortcutsModal), { ssr: false });
+const KeyboardShortcutsModal = lazyComponent(() => import('@/components/keyboard-shortcuts-modal').then((m) => m.KeyboardShortcutsModal));
 
 /** A message by where it is read. */
 export interface MessagePlace {
