@@ -12,6 +12,7 @@ vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect()
 
 const { ThreadConversationView } = await import('@/components/email/thread-conversation-view');
 const { MvConversationCard, MvExpandedConversationCard } = await import('@/components/email/mv-conversation');
+const { ConversationMessageChips } = await import('@/components/email/conversation-message-chips');
 
 const folders = [
   { id: 'inbox', name: 'Inbox', role: 'inbox' },
@@ -74,5 +75,15 @@ describe('folders and labels on each message of a conversation (#2702)', () => {
     );
     expect(chips(container).folders).toEqual(['archive']);
     expect(within(container).getByText('Work')).toBeInTheDocument();
+  });
+
+  it('omits labels when showTags is false, keeping only the folder', () => {
+    useEmailStore.setState({ mailboxes: folders } as never);
+    useSettingsStore.setState({ showTagChips: true, emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }] });
+    const { container } = render(
+      <ConversationMessageChips email={mail('m1', { inbox: true }, { '$label:work': true })} showTags={false} />,
+    );
+    expect(chips(container).folders).toEqual(['inbox']);
+    expect(container.textContent).not.toContain('Work');
   });
 });

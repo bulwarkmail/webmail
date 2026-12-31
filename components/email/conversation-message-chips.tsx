@@ -42,14 +42,15 @@ function useMessageFolders(email: Pick<Email, "mailboxIds" | "sourceClientAccoun
  * Where one message of a conversation is filed, and the labels on it, beside
  * its sender (#2702). The list only shows a folder chip in the views that mix
  * folders; a conversation mixes them by nature, so each message says.
- * Tags follow the list's "show tags" setting.
+ * Tags follow the list's "show tags" setting unless `showTags={false}`
+ * (used when the caller already renders the message's labels).
  */
-export function ConversationMessageChips({ email, className }: { email: Email; className?: string }) {
+export function ConversationMessageChips({ email, className, showTags = true }: { email: Email; className?: string; showTags?: boolean }) {
   const tSidebar = useTranslations("sidebar");
-  const showTags = useSettingsStore((state) => state.showTagChips);
+  const showTagChips = useSettingsStore((state) => state.showTagChips);
   const folders = useMessageFolders(email);
   const tagScope = useEmailTagScope(email);
-  const tagIds = showTags ? getEmailTagIds(email.keywords) : [];
+  const tagIds = showTags && showTagChips ? getEmailTagIds(email.keywords) : [];
   if (folders.length === 0 && tagIds.length === 0) return null;
   return (
     <span className={cn(TAG_GROUP_CLASS, "flex-wrap max-w-full", className)} data-conversation-message-chips="">
