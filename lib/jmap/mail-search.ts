@@ -8,6 +8,7 @@ import type { Email } from "./types";
 import type { SearchEmailsResult, SearchRequestOptions } from "./client-interface";
 import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
 import { textConditions, textFilter } from "./search-utils";
+import { filterForServer } from "./word-starts";
 import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from "./search-merge";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
@@ -39,12 +40,13 @@ export class MailSearchSteps {
    * would be answered on this device anyway, it's the server's answer alone.
    */
   #searchWithLocal(
-    filter: Record<string, unknown>,
+    asked: Record<string, unknown>,
     accountId: string | undefined,
     limit: number,
     position: number,
     options: SearchRequestOptions,
   ): Promise<SearchEmailsResult> {
+    const filter = filterForServer(this.c.api, asked, accountId || this.c.accountId);
     const server = (at: number) => this.#serverSearch(filter, accountId, limit, at, options);
     const hooks = getOfflineHooks();
     const searchLocal = hooks?.searchLocal;

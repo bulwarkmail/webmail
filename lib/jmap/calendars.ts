@@ -31,6 +31,7 @@ import { CALENDAR_PRESETS } from "./share-rights";
 import { CALENDARS_CAPABILITY, INVITATION_UPDATES_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
+import { filterForServer } from "./word-starts";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
 import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
 import { isAbort } from "@/lib/error-message";
@@ -988,7 +989,7 @@ export class CalendarSteps {
       userTimeZone && timeZone ? moveLocalDateTime(value, userTimeZone, timeZone) : value,
       timeZone,
     );
-    const range = rangeOf(filter);
+    const range = rangeOf(filterForServer(this.c.api, filter as Record<string, unknown>, accountId));
     const after = range.after ? bound(range.after) : undefined;
     const before = range.before ? bound(range.before) : undefined;
     const queryArgs: Record<string, unknown> = { accountId, filter: range.withBounds(after, before) };

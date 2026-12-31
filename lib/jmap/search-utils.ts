@@ -1,4 +1,5 @@
 import { fromZonedDisplayDate, getBrowserTimeZone } from '@/lib/timezone-core';
+import { wordStarts } from './word-starts';
 
 export interface SearchFilters {
   from: string;
@@ -264,15 +265,16 @@ export function splitSearchText(raw: string): string[] {
 }
 
 /**
- * One `{ [property]: part }` condition per part of `raw` (see
- * splitSearchText). When no part is left (`""`, a lone `*`), the input is
+ * One condition per part of `raw` (see splitSearchText). The plain words are
+ * found by their beginning as well (see wordStarts); phrases and `word*` go
+ * out as they are. When no part is left (`""`, a lone `*`), the input is
  * sent as one condition as before: dropping it would widen the search to
  * every message.
  */
-export function textConditions(raw: string, property: SearchTextProperty = "text"): Record<string, string>[] {
+export function textConditions(raw: string, property: SearchTextProperty = "text"): Record<string, unknown>[] {
   const parts = splitSearchText(raw);
   if (parts.length === 0) return [{ [property]: raw.trim() }];
-  return parts.map((part) => ({ [property]: part }));
+  return parts.map((part) => (part.startsWith('"') || part.endsWith("*") ? { [property]: part } : wordStarts(part, property)));
 }
 
 /** `textConditions` as one filter: the single condition, or an AND of them. */
@@ -337,7 +339,7 @@ export function buildJMAPFilter(
   const conditions: Record<string, unknown>[] = [];
 
   // Quoted phrases and `word*` prefixes become conditions of their own (see
-  // splitSearchText); the other words go out as one condition, as typed.
+  // splitSearchText); the other words share one (see wordStarts).
   // The field filters follow the same rules on the server.
   if (textQuery.trim()) {
     conditions.push(...textConditions(textQuery));

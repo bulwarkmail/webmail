@@ -4,6 +4,7 @@
  * follows what the calling method in lib/jmap/client.ts reads.
  */
 
+import { asTyped } from '../../jmap/word-starts';
 import { MethodError, type MethodContext, type MethodHandler, type MethodResult } from '../area';
 import { listObjects } from '../engine/core-schema';
 import type { SqlValue } from '../storage';
@@ -303,7 +304,7 @@ const emailQuery: MethodHandler = (ctx, args) => {
 
 function queryEmails(ctx: MethodContext, args: Record<string, unknown>, sets: TermSets): MethodResult {
   const jmap = jmapOf(ctx, args);
-  const filter = limitTextConditions((args.filter ?? undefined) as Filter | undefined);
+  const filter = limitTextConditions(args.filter ? asTyped(args.filter as Filter) : undefined);
   if (args.anchor !== undefined) throw new MethodError('unsupportedFilter', 'anchor needs the server');
   const box = drivingMailbox(filter);
   // Each text term is read off the index once, for the page and its total.

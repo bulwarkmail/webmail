@@ -10,6 +10,7 @@ import {
   DEFAULT_SEARCH_FILTERS,
 } from '../jmap/search-utils';
 import type { SearchFilters } from '../jmap/search-utils';
+import { asTyped, filterForServer, wordStarts } from '../jmap/word-starts';
 
 type Filter = Record<string, unknown>;
 
@@ -85,6 +86,7 @@ function fieldMatches(version: Version, value: string, field: string, hasPositio
 
 function messageMatches(version: Version, filter: Filter, m: Message): boolean {
   if (filter.operator === 'AND') return (filter.conditions as Filter[]).every((c) => messageMatches(version, c, m));
+  if (filter.operator === 'OR') return (filter.conditions as Filter[]).some((c) => messageMatches(version, c, m));
   const entries = Object.entries(filter) as [string, string][];
   return entries.every(([key, value]) => {
     switch (key) {
@@ -153,9 +155,9 @@ describe('splitSearchText', () => {
 describe('textConditions / textFilter', () => {
   it('makes one condition per part on the given property', () => {
     expect(textConditions('"annual report" 2024 "draft"')).toEqual([
-      { text: '"annual report"' }, { text: '2024' }, { text: '"draft"' },
+      { text: '"annual report"' }, wordStarts('2024', 'text'), { text: '"draft"' },
     ]);
-    expect(textConditions('anna mül*', 'from')).toEqual([{ from: 'anna' }, { from: 'mül*' }]);
+    expect(textConditions('anna mül*', 'from')).toEqual([wordStarts('anna', 'from'), { from: 'mül*' }]);
   });
 
   it('sends the input as before when no part is left', () => {
@@ -164,10 +166,10 @@ describe('textConditions / textFilter', () => {
   });
 
   it('returns a single condition as is and ANDs several', () => {
-    expect(textFilter('project budget')).toEqual({ text: 'project budget' });
+    expect(textFilter('project budget')).toEqual(wordStarts('project budget', 'text'));
     expect(textFilter('"annual report" 2024')).toEqual({
       operator: 'AND',
-      conditions: [{ text: '"annual report"' }, { text: '2024' }],
+      conditions: [{ text: '"annual report"' }, wordStarts('2024', 'text')],
     });
   });
 });
@@ -190,17 +192,81 @@ describe('text search results', () => {
     expect(hits('0.16', textFilter('project budg*'))).toEqual([]);
   });
 
-  it('sends plain queries unchanged, with the same hits on 0.16 and 1.0', () => {
+  it('finds the same with plain queries on 0.16 and 1.0', () => {
     const plain: Array<[string, string[]]> = [
       ['project budget', ['budget']],
       ['anna@firma.de', ['report']],
       ['Geschäftsführung', ['board']],
     ];
     for (const [query, expected] of plain) {
-      expect(textFilter(query)).toEqual({ text: query });
       expect(hits('0.16', textFilter(query))).toEqual(expected);
       expect(hits('1.0', textFilter(query))).toEqual(expected);
     }
+  });
+});
+
+describe('beginnings of words', () => {
+  it('finds a word by its beginning, in every field', () => {
+    expect(hits('1.0', textFilter('budg'))).toEqual(['budget']);
+    expect(hits('1.0', textFilter('proj budg'))).toEqual(['budget']);
+    expect(hits('1.0', textFilter('ann', 'from'))).toEqual(['report']);
+    expect(hits('1.0', textFilter('entsch', 'body'))).toEqual(['board']);
+  });
+
+  it('keeps every hit of the words as typed', () => {
+    expect(textFilter('invoices from anna')).toEqual({
+      operator: 'OR',
+      conditions: [
+        { text: 'invoices from anna' },
+        {
+          operator: 'AND',
+          conditions: ['invoices', 'from', 'anna'].map((word) => ({ operator: 'OR', conditions: [{ text: word }, { text: `${word}*` }] })),
+        },
+      ],
+    });
+  });
+
+  it('leaves quotes and typed stars alone', () => {
+    expect(textFilter('"budg"')).toEqual({ text: '"budg"' });
+    expect(textFilter('budg*')).toEqual({ text: 'budg*' });
+    expect(textFilter('b*dget')).toEqual({ text: 'b*dget' });
+  });
+
+  it('takes one and two letters as whole words', () => {
+    expect(textFilter('in')).toEqual({ text: 'in' });
+    expect(hits('1.0', textFilter('an budg'))).toEqual([]);
+    expect(hits('1.0', textFilter('on ann'))).toEqual(['shuffled']);
+  });
+
+  it('takes a single Chinese, Japanese or Korean character as a beginning', () => {
+    expect(textFilter('会')).toEqual({ operator: 'OR', conditions: [{ text: '会' }, { text: '会*' }] });
+  });
+
+  it('finds an address or a word with a dash while its last part is unfinished', () => {
+    expect(hits('1.0', textFilter('anna@fir'))).toEqual(['report']);
+    expect(hits('1.0', textFilter('ben@fir', 'from'))).toEqual(['shuffled']);
+    expect(hits('1.0', textFilter('(project-budg)'))).toEqual(['budget']);
+  });
+
+  it('takes a complete address as it is', () => {
+    expect(textFilter('anna@firma.com', 'from')).toEqual({ from: 'anna@firma.com' });
+  });
+
+  it('sends more than four words as typed', () => {
+    expect(textFilter('one two three four five')).toEqual({ text: 'one two three four five' });
+  });
+
+  it('gives other servers the words as typed', () => {
+    const filter = buildJMAPFilter('anna budg', { ...DEFAULT_SEARCH_FILTERS, subject: 'proj', quick: { text: 'q3 num', where: ['body'] } }, 'inbox');
+    const typed = { operator: 'AND', conditions: [{ text: 'anna budg' }, { subject: 'proj' }, { body: 'q3 num' }, { inMailbox: 'inbox' }] };
+    const server = (stalwart: boolean) => ({ hasAccountCapability: () => stalwart });
+    expect(filterForServer(server(false), filter, 'a')).toEqual(typed);
+    expect(filterForServer(server(true), filter, 'a')).toEqual(filter);
+  });
+
+  it('changes no filter but its own when going back to the words as typed', () => {
+    const plugin = { operator: 'OR', conditions: [{ text: 'invoice' }, { text: 'bill*' }] };
+    expect(asTyped(plugin)).toEqual(plugin);
   });
 });
 
@@ -212,11 +278,6 @@ describe('buildJMAPFilter', () => {
 
   // -- text query ----------------------------------------------------------
   describe('text query', () => {
-    it('keeps a multi-word query as one text condition', () => {
-      const result = buildJMAPFilter('hello world', emptyFilters);
-      expect(result).toEqual({ text: 'hello world' });
-    });
-
     it('returns empty object when no query and no filters', () => {
       const result = buildJMAPFilter('', emptyFilters);
       expect(result).toEqual({});
@@ -232,7 +293,7 @@ describe('buildJMAPFilter', () => {
         operator: 'AND',
         conditions: [
           { text: '"annual report"' },
-          { text: '2024' },
+          wordStarts('2024', 'text'),
           { text: 'budg*' },
           { inMailbox: 'inbox-1' },
         ],
@@ -252,12 +313,12 @@ describe('buildJMAPFilter', () => {
       expect(result).toEqual({
         operator: 'AND',
         conditions: [
-          { from: 'anna' },
+          wordStarts('anna', 'from'),
           { from: 'mül*' },
           { to: 'team@firma.de' },
           { subject: '"Q3 report"' },
-          { subject: 'draft' },
-          { body: 'annual report' },
+          wordStarts('draft', 'subject'),
+          wordStarts('annual report', 'body'),
         ],
       });
       expectNoMixedKeys(result);
@@ -362,7 +423,7 @@ describe('buildJMAPFilter', () => {
       expect(result).toEqual({
         operator: 'AND',
         conditions: [
-          { text: 'pri' },
+          wordStarts('pri', 'text'),
           { inMailbox: 'inbox-1' },
         ],
       });
@@ -382,9 +443,9 @@ describe('buildJMAPFilter', () => {
       expect(result).toEqual({
         operator: 'AND',
         conditions: [
-          { text: 'report' },
+          wordStarts('report', 'text'),
           { from: 'ceo@corp.com' },
-          { subject: 'quarterly' },
+          wordStarts('quarterly', 'subject'),
           { hasAttachment: true },
           { inMailbox: 'mb-42' },
         ],
@@ -489,7 +550,7 @@ describe('untagged filter', () => {
   it('leaves out every known tag under both prefixes, ANDed with the rest', () => {
     expect(buildJMAPFilter('report', { ...untagged, isUnread: true }, 'mb-1', ['work', 'red'])).toEqual({
       operator: 'AND',
-      conditions: [{ text: 'report' }, { notKeyword: '$seen' }, ...notTagged, { inMailbox: 'mb-1' }],
+      conditions: [wordStarts('report', 'text'), { notKeyword: '$seen' }, ...notTagged, { inMailbox: 'mb-1' }],
     });
   });
 
@@ -500,7 +561,7 @@ describe('untagged filter', () => {
   it('adds nothing without known tags', () => {
     expect(buildJMAPFilter('', untagged, 'mb-1', [])).toEqual({ inMailbox: 'mb-1' });
     expect(buildJMAPFilter('', untagged)).toEqual({});
-    expect(buildJMAPFilter('report', untagged, undefined, [])).toEqual({ text: 'report' });
+    expect(buildJMAPFilter('report', untagged, undefined, [])).toEqual(wordStarts('report', 'text'));
   });
 
   it('adds nothing when off, even with known tags', () => {

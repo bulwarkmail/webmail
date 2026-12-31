@@ -10,6 +10,7 @@
  */
 
 import type { Email } from '@/lib/jmap/types';
+import { asTyped } from '@/lib/jmap/word-starts';
 
 export interface SnippetSegment {
   text: string;
@@ -93,14 +94,19 @@ export function filterHasSnippetTerms(filter: Record<string, unknown> | undefine
  * row, so a phrase ANDed with other parts of the query would mark nothing.
  * Phrases are therefore unquoted and their words marked wherever they
  * occur. A trailing `*` (a typed prefix) is dropped as well, so the
- * server's tokenizer sees the word itself. Structural conditions are passed
- * through unchanged.
+ * server's tokenizer sees the word itself: Stalwart marks every word that
+ * begins with it, so the words as typed are enough. Structural conditions are
+ * passed through unchanged.
  */
 export function snippetFilterFor(filter: Record<string, unknown>): Record<string, unknown> {
+  return loosened(asTyped(filter));
+}
+
+function loosened(filter: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(filter)) {
     if (key === 'conditions' && Array.isArray(value)) {
-      out[key] = value.map((c) => snippetFilterFor(c as Record<string, unknown>));
+      out[key] = value.map((c) => loosened(c as Record<string, unknown>));
     } else if (TERM_PROPERTIES.has(key) && typeof value === 'string') {
       const phrase = /^\s*(["'])([\s\S]*)\1\s*$/.exec(value);
       out[key] = phrase
