@@ -505,6 +505,24 @@ export function slotHolder(slot: number): SlotHolder | undefined {
   return otherSlotOwner(slot, undefined);
 }
 
+/** The last sign-in to `slot`, in any tab, as {@link slotSignedInSince} compares it. */
+export function lastSignInTo(slot: number): string | undefined {
+  const last = slotSignIns().find((entry) => entry.cookieSlot === slot);
+  return last && `${last.id} ${last.signInId ?? ''}`;
+}
+
+/**
+ * Whether `slot` is an account's that is signed in, here or by another tab since this page noted
+ * `before` (lastSignInTo): this tab can still list an account there that waits. The record of an
+ * earlier sign-in stays while its account waits, so only another one counts.
+ */
+export function slotSignedInSince(slot: number, before: string | undefined): boolean {
+  const last = lastSignInTo(slot);
+  if (last && last !== before) return true;
+  return [...useAccountStore.getState().accounts, ...(storedAccounts() ?? [])]
+    .some((account) => account.cookieSlot === slot && !account.awaitingSignIn);
+}
+
 /** The stored list no longer has the target waiting for this sign-in on its slot. */
 function targetGoneFromStoredList(target: AccountEntry): boolean {
   const stored = storedAccounts();
