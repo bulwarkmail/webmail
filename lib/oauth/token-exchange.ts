@@ -147,11 +147,16 @@ function hasGlobalClient({ oauth }: JmapServerEntry): boolean {
     && (!oauth?.issuerUrl || discoveryBase(oauth.issuerUrl) === globalDiscoveryBase());
 }
 
-/** The client secret for a server and whose it is: the entry's own, the global one, or none. */
+/**
+ * The client secret for a server and whose it is: the entry's own, the global
+ * one, or none. An entry that names a file has a secret of its own, so it gets
+ * none while the file can't be read.
+ */
 function resolveClientSecret(entry: JmapServerEntry | undefined): { secret: string; from: 'entry' | 'global' | null } {
   const own = entry?.oauth?.clientSecret || readFileEnv(entry?.oauth?.clientSecretFile);
   if (own) return { secret: own, from: 'entry' };
-  return !entry || hasGlobalClient(entry) ? { secret: getGlobalClientSecret(), from: 'global' } : { secret: '', from: null };
+  const usesGlobal = !entry || (!entry.oauth?.clientSecretFile && hasGlobalClient(entry));
+  return usesGlobal ? { secret: getGlobalClientSecret(), from: 'global' } : { secret: '', from: null };
 }
 
 export function getClientSecret(serverId?: string | null): string {
@@ -165,10 +170,8 @@ export function getClientSecret(serverId?: string | null): string {
  * sign in until its secret is set.
  */
 export function serversWithoutClientSecret(): JmapServerEntry[] {
-  return parseJmapServers(configManager.get<unknown>('jmapServers', [])).filter((entry) => {
-    const { from } = resolveClientSecret(entry);
-    return from !== 'entry' && (!!entry.oauth?.clientSecretFile || (from === null && getGlobalClientSecret() !== ''));
-  });
+  return parseJmapServers(configManager.get<unknown>('jmapServers', [])).filter((entry) =>
+    resolveClientSecret(entry).from === null && (!!entry.oauth?.clientSecretFile || getGlobalClientSecret() !== ''));
 }
 
 /** At start: name the servers of serversWithoutClientSecret and what to set. */

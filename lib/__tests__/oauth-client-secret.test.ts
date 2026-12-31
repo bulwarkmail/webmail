@@ -80,6 +80,13 @@ describe('the client secret of a listed server', () => {
     expect(warn.mock.calls[0][0]).toContain("can't be read");
   });
 
+  it('is none, not the global one, while the file named for it cannot be read', () => {
+    list({ clientSecretFile: path.join(dir, 'missing') });
+    expect(getClientSecret('b')).toBe('');
+    reportServersWithoutClientSecret();
+    expect(warn.mock.calls[0][0]).toContain("can't be read");
+  });
+
   it('is not missed while there is no global one', () => {
     delete config.oauthClientSecret;
     list({ clientId: 'webmail-b' });
