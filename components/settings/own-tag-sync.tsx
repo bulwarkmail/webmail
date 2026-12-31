@@ -2,13 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { useOwnTags } from '@/hooks/use-account-tags';
+import { useOwnTags, useOwnTagsReady } from '@/hooks/use-account-tags';
 import { useConfig } from '@/hooks/use-config';
 import { emailStoreIfCreated } from '@/stores/email/store-handle';
 import { useAuthStore } from '@/stores/auth-store';
 import { loadOwnTags } from '@/stores/own-tags';
 import { moveBrowserList, startOwnTags } from '@/stores/own-tags-sync';
-import { usePolicyStore } from '@/stores/policy-store';
 import { onOwnTagsRefused } from '@/stores/shared-tags-store';
 import { toast } from '@/stores/toast-store';
 
@@ -22,7 +21,7 @@ export function OwnTagSync() {
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const client = useAuthStore((s) => s.client);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const policyLoaded = usePolicyStore((s) => s.loaded);
+  const isReady = useOwnTagsReady(activeAccountId);
   const { settingsSyncEnabled, isLoading } = useConfig();
   const tagIds = useOwnTags().map((tag) => tag.id).join('\n');
 
@@ -30,10 +29,10 @@ export function OwnTagSync() {
   useEffect(() => onOwnTagsRefused(() => { toast.error(t('too_many')); }), [t]);
 
   useEffect(() => {
-    if (!isAuthenticated || !activeAccountId || !client || !policyLoaded || isLoading) return;
+    if (!isAuthenticated || !activeAccountId || !client || !isReady || isLoading) return;
     loadOwnTags(activeAccountId);
     moveBrowserList();
-  }, [activeAccountId, client, isAuthenticated, policyLoaded, settingsSyncEnabled, isLoading]);
+  }, [activeAccountId, client, isAuthenticated, isReady, settingsSyncEnabled, isLoading]);
 
   // The counts of tags that came from another browser. The mail page asks for the first ones.
   const counted = useRef({ client, tagIds });

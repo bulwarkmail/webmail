@@ -16,10 +16,11 @@
  * Fields this version doesn't know are kept. Earlier shapes (`{ "list": [...] }`
  * or a bare array) are read, and converted once by the first save.
  *
- * A login's own tags have two things more (stores/own-tags.ts): each entry's
- * `position`, a number, since people sort them by hand, and next to `tags` a
- * map `deleted` of the ids that were deleted, with the time in seconds, so a
- * browser that still has such a tag in its own list doesn't bring it back.
+ * A login's own tags have more (stores/own-tags.ts): each entry's `position`,
+ * a number, since people sort them by hand; next to `tags` a map `deleted` of
+ * the ids that were deleted, with the time in seconds, so a browser that still
+ * has such a tag doesn't bring it back; and `made`, the time in seconds, on a
+ * tag that was made again after it was deleted, so a late delete doesn't take it.
  *
  * Pure functions only.
  */
@@ -70,6 +71,8 @@ export interface StoredSharedTags {
 }
 
 export const EMPTY_SHARED_TAGS: StoredSharedTags = { entries: {}, extra: {}, patchable: false };
+/** A login's own tags before there are any. */
+export const NO_OWN_TAGS: StoredSharedTags = { entries: {}, extra: { deleted: {} }, patchable: false };
 
 /**
  * Reads the namespace value: the map shape, or the earlier `{ list }` and
@@ -163,8 +166,10 @@ export interface SharedTagChange {
    * different things of it, and a tag deleted meanwhile stays deleted.
    */
   edit?: true;
-  /** When a tag of a login's own account was deleted, in seconds. */
-  deletedAt?: number;
+  /** When the change of a login's own tag was made, in seconds. */
+  at?: number;
+  /** Names a waiting change of a login's own tags in every tab; later ones sort behind. */
+  key?: string;
 }
 
 /** The id under which `id` is stored, in any case, or `id` itself. */
@@ -172,6 +177,8 @@ function storedId(entries: Record<string, unknown>, id: string): string {
   const folded = id.toLowerCase();
   return Object.keys(entries).find((key) => key.toLowerCase() === folded) ?? id;
 }
+
+const secondsIn = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
 const deletedMap = (stored: StoredSharedTags): Record<string, unknown> => (isRecord(stored.extra.deleted) ? stored.extra.deleted : {});
 
@@ -190,21 +197,77 @@ export function applySharedTagChanges(stored: StoredSharedTags, changes: SharedT
     const folded = change.id.toLowerCase();
     if (change.value === null) {
       delete entries[id];
-      if (change.deletedAt !== undefined) {
-        deleted[folded] = change.deletedAt;
+      if (change.at !== undefined) {
+        deleted[folded] = Math.max(change.at, secondsIn(deleted[folded]));
         deletedChanged = true;
       }
       continue;
     }
     if (change.edit && !Object.hasOwn(entries, id)) continue;
     const fields = Object.fromEntries(Object.entries(change.value).filter(([, value]) => value !== undefined));
-    entries[id] = { ...(entries[id] ?? {}), ...fields };
-    if (Object.hasOwn(deleted, folded)) {
+    const wasDeleted = Object.hasOwn(deleted, folded);
+    entries[id] = { ...(entries[id] ?? {}), ...fields, ...(wasDeleted && change.at !== undefined ? { made: change.at } : {}) };
+    if (wasDeleted) {
       delete deleted[folded];
       deletedChanged = true;
     }
   }
   return { ...stored, entries, extra: deletedChanged ? { ...stored.extra, deleted } : stored.extra };
+}
+
+/**
+ * Which waiting changes of a login's own tags still hold against what the
+ * server has now. A change can be late (no connection, a locked app) or be
+ * there already (the answer to it was lost): a tag that is there isn't written
+ * over by the one that wanted to make it, and neither a tag deleted later nor
+ * one made again later is undone.
+ */
+export function settleChanges(stored: StoredSharedTags, changes: SharedTagChange[]): { left: SharedTagChange[]; gone: SharedTagChange[] } {
+  // A tag made again here that arrived: what led up to it did, too.
+  const arrived = new Map<string, number>();
+  changes.forEach((change, i) => {
+    if (!change.value || change.edit || change.at === undefined) return;
+    if (stored.entries[storedId(stored.entries, change.id)]?.made === change.at) arrived.set(change.id.toLowerCase(), i);
+  });
+  const left: SharedTagChange[] = [];
+  const gone: SharedTagChange[] = [];
+  let state = stored;
+  changes.forEach((change, i) => {
+    const folded = change.id.toLowerCase();
+    const entry = state.entries[storedId(state.entries, change.id)];
+    const deletedAt = Object.hasOwn(deletedMap(state), folded) ? secondsIn(deletedMap(state)[folded]) : undefined;
+    const isDone = i <= (arrived.get(folded) ?? -1)
+      || (change.at !== undefined && !change.edit && (change.value === null
+        ? (entry ? secondsIn(entry.made) > change.at : deletedAt !== undefined)
+        : !!entry || (deletedAt !== undefined && deletedAt > change.at)));
+    if (isDone) {
+      gone.push(change);
+      return;
+    }
+    left.push(change);
+    state = applySharedTagChanges(state, [change]);
+  });
+  return { left, gone };
+}
+
+/**
+ * Changes made to the list `from`, for a list `to` that lacks some of its
+ * tags: the first change to such a tag makes it there, with the name and color
+ * the person saw. A mere new place doesn't.
+ */
+export function rebaseChanges(changes: SharedTagChange[], from: StoredSharedTags, to: StoredSharedTags): SharedTagChange[] {
+  const made = new Set<string>();
+  return changes.flatMap((change) => {
+    const folded = change.id.toLowerCase();
+    if (!change.edit || made.has(folded)) return [change];
+    const seen = from.entries[storedId(from.entries, change.id)];
+    if (!seen || Object.hasOwn(to.entries, storedId(to.entries, change.id))) return [change];
+    if (Object.keys(change.value ?? {}).every((field) => field === 'position')) return [];
+    made.add(folded);
+    const { edit: _edit, ...rest } = change;
+    void _edit;
+    return [{ ...rest, value: { ...seen, ...change.value } }];
+  });
 }
 
 const namespaceOf = (stored: StoredSharedTags) => ({ ...stored.extra, tags: stored.entries });
@@ -327,7 +390,8 @@ export function ownTagChanges(stored: StoredSharedTags, after: KeywordDefinition
   const kept = new Set(after.map((tag) => tag.id));
   const changes: SharedTagChange[] = before
     .filter((tag) => !kept.has(tag.id))
-    .map((tag) => ({ id: tag.id, value: null, deletedAt: now }));
+    // The person sees the tag now, so this is later than whatever made it, also by another device's clock.
+    .map((tag) => ({ id: tag.id, value: null, at: Math.max(now, secondsIn(stored.entries[tag.id].made)) }));
 
   const orderBefore = before.filter((tag) => kept.has(tag.id)).map((tag) => tag.id);
   const sameOrder = after.length === orderBefore.length && after.every((tag, i) => tag.id === orderBefore[i]);
@@ -338,9 +402,9 @@ export function ownTagChanges(stored: StoredSharedTags, after: KeywordDefinition
   for (const { id, ...fields } of after) {
     const value: Record<string, unknown> = { ...(Object.hasOwn(positions, id) ? { position: positions[id] } : {}) };
     const was = old.get(id) as Record<string, unknown> | undefined;
-    for (const [field, now] of Object.entries(fields)) if (now !== undefined && was?.[field] !== now) value[field] = now;
-    if (!was) changes.push({ id, value });
-    else if (Object.keys(value).length > 0) changes.push({ id, value, edit: true });
+    for (const [field, wanted] of Object.entries(fields)) if (wanted !== undefined && was?.[field] !== wanted) value[field] = wanted;
+    if (!was) changes.push({ id, value, at: Math.max(now, secondsIn(deletedMap(stored)[id.toLowerCase()])) });
+    else if (Object.keys(value).length > 0) changes.push({ id, value, edit: true, at: now });
   }
   return changes;
 }
@@ -348,7 +412,7 @@ export function ownTagChanges(stored: StoredSharedTags, after: KeywordDefinition
 /** A browser's list as an account keeps it, not written yet. Ids no message can carry are left out. */
 export function storedFromList(tags: KeywordDefinition[]): StoredSharedTags {
   const usable = tags.filter((tag) => isKeywordSafe(tag.id));
-  return { ...applySharedTagChanges(EMPTY_SHARED_TAGS, ownTagChanges(EMPTY_SHARED_TAGS, usable, 0)), extra: { deleted: {} } };
+  return applySharedTagChanges(NO_OWN_TAGS, ownTagChanges(NO_OWN_TAGS, usable, 0));
 }
 
 /**

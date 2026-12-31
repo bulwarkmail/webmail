@@ -322,6 +322,15 @@ let beforeMissing: SettingsPolicy | null = null;
  */
 let publicPartIsAnswer = false;
 
+/**
+ * Whether the policy here is what this server says to whoever is signed in:
+ * not the public part that comes before a sign-in, nor the strict stand-in for
+ * one that couldn't be had. A server that can't store sign-ins only ever gives
+ * the public part.
+ */
+export const isPolicyAnswered = (state: Pick<PolicyState, 'loaded' | 'missing' | 'partial'>): boolean =>
+  state.loaded && !state.missing && (!state.partial || publicPartIsAnswer);
+
 const signedIn = () => signedInHere ?? persistedAuthState()?.isAuthenticated === true;
 
 /** Whether this page holds to the strict values when it can't get a policy (see `missing`). */

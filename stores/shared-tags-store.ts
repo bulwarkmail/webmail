@@ -28,8 +28,11 @@
  * - no group is asked for, and no message is scanned;
  * - `stored` is null while the account has no tags of its own. The browser's
  *   list counts then (stores/own-tags.ts);
- * - a change shows at once: it waits in `pending` until the server took it;
- * - the last known state is kept in the browser (lib/own-tags-storage.ts).
+ * - a change shows at once: it waits in `pending` until the server took it,
+ *   and is checked against a fresh read first (settleChanges);
+ * - the state is kept in the browser, together with the other tabs
+ *   (lib/own-tags-storage.ts). Not for a login an admin is signed in to as
+ *   somebody else.
  */
 
 import { create } from 'zustand';
@@ -38,22 +41,28 @@ import { MetadataChangedError, MetadataPatchError, MetadataTooLargeError, Metada
 import { tagIdFromKeyword } from '@/lib/keyword-discovery';
 import {
   EMPTY_SHARED_TAGS,
+  NO_OWN_TAGS,
   SHARED_TAGS_KEY,
   applySharedTagChanges,
   ownDefinitions,
   planSharedTagsSave,
   readSharedTags,
+  rebaseChanges,
+  settleChanges,
   sharedDefinitions,
   type SharedTagChange,
   type StoredSharedTags,
 } from '@/lib/shared-tags';
-import { OWN_TAGS_KEY, readOwnTags, writeOwnTags } from '@/lib/own-tags-storage';
+import { OWN_TAGS_KEY, latestKeys, mergeOwnTags, readOwnTags, belongsTo, writeOwnTags, type OwnTagsOwner, type OwnTagsRecord } from '@/lib/own-tags-storage';
 import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import { createListeners } from '@/lib/listeners';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import type { KeywordDefinition } from '@/stores/settings-keywords';
-import { ownTagsAllowed } from '@/stores/policy-keywords';
+import { generateUUID } from '@/lib/uuid';
+import { mailServerKey } from '@/lib/offline/state';
+import { useAccountStore } from '@/stores/account-store';
+import { tagPolicy } from '@/stores/tag-policy';
 
 export type SharedTagsStatus = 'loading' | 'personal' | 'unsupported' | 'unavailable' | 'ready';
 
@@ -71,8 +80,11 @@ export interface SharedTagsEntry {
   discoveredAt: number;
   /** When the last read failed; null after a good one. */
   readFailedAt: number | null;
-  /** A login's own tags: `stored` as a whole isn't on the server yet. */
+  // A login's own tags only, see OwnTagsRecord:
   unsaved?: boolean;
+  begun?: boolean;
+  knownAt?: number;
+  held?: OwnTagsRecord['held'];
 }
 
 export type SharedTagsClient = Pick<IJMAPClient, 'discoverKeywords'>
@@ -88,8 +100,10 @@ export const DISCOVERY_INTERVAL_MS = 30 * 60_000;
 export const PUSH_DEBOUNCE_MS = 5_000;
 /** First retry when the server wouldn't say whether an account is a group. */
 export const GROUP_CHECK_RETRY_MS = 30_000;
-/** Own tags the server hasn't taken are tried again after this. */
+/** Own tags the server hasn't taken are tried again after this, then after twice as long, up to half an hour. */
 export const UNSENT_RETRY_MS = 60_000;
+/** Pushes make a login's own tags be read at most this often: each new mail brings one. */
+export const OWN_PUSH_READ_MS = 60_000;
 
 /** A save that didn't reach the server; its changes are kept and sent again. */
 export class SharedTagsSaveDeferredError extends Error {
@@ -123,8 +137,18 @@ const groupConfirmed = new Set<string>();
 const ownStates = new Map<string, Set<string>>();
 const pushTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const retryTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; delay: number }>();
-/** The metadata as last read, for a login's own account: a whole write is tied to it. */
+// Of a login's own account:
+/** The mail server (mailServerKey) its client is signed in to. */
+const servers = new Map<string, string>();
+/** The metadata as last read: a whole write is tied to it. Gone once a write may have changed more than it said. */
 const lastRead = new Map<string, Record<string, unknown>>();
+/** Keys of changes that are over, and of refusals the person heard of. */
+const doneKeys = new Map<string, string[]>();
+const toldKeys = new Map<string, string[]>();
+/** How much of the waiting changes was offered already, for the state `print` names. */
+const offers = new Map<string, { print: string; step: number }>();
+const lastPushRead = new Map<string, number>();
+const OWN_MAPS = [servers, lastRead, doneKeys, toldKeys, offers, lastPushRead];
 let unsubscribePush: (() => void) | null = null;
 let visibilityHandler: (() => void) | null = null;
 let onlineHandler: (() => void) | null = null;
@@ -156,33 +180,95 @@ function setEntry(key: string, patch: Partial<SharedTagsEntry>): void {
 
 let takingOver = false;
 
-function keepInBrowser(key: string): void {
-  const entry = entryOf(key);
-  const accountId = accountIds.get(key);
-  if (takingOver || !entry || !accountId) return;
-  const { stored, unsaved, pending } = entry;
-  const kept = readOwnTags()[loginOf(key)];
-  const record = { accountId, stored, ...(unsaved ? { unsaved } : {}), pending };
-  if (JSON.stringify(kept) !== JSON.stringify(record)) writeOwnTags(loginOf(key), record);
+const accountOf = (login: string) => useAccountStore.getState?.()?.accounts?.find((account) => account.id === login);
+
+/** Whose the entry is, as far as that is known: the server is in the account list before the login connects. */
+function ownerOf(key: string): OwnTagsOwner {
+  const account = accountOf(loginOf(key));
+  return { accountId: accountIds.get(key) ?? '', server: servers.get(key) ?? (account?.serverUrl ? mailServerKey(account.serverUrl) : '') };
 }
 
-/** Takes over what the browser keeps: at the start, from another tab, and what a lock had sealed. */
-export function takeOwnTagsFromBrowser(only?: string): void {
-  const records = readOwnTags();
-  const known = Object.keys(useSharedTagsStore.getState().entries).filter(isOwn).map(loginOf);
+/** The entry as the browser keeps it. */
+function recordOf(key: string): OwnTagsRecord {
+  const { stored, unsaved, begun, knownAt, held, pending } = entryOf(key) ?? NEW_ENTRY;
+  return {
+    ...ownerOf(key),
+    stored,
+    knownAt: knownAt ?? 0,
+    ...(unsaved ? { unsaved } : {}),
+    ...(begun ? { begun } : {}),
+    pending,
+    done: doneKeys.get(key) ?? [],
+    ...(held ? { held } : {}),
+    told: toldKeys.get(key) ?? [],
+  };
+}
+
+function takeRecord(key: string, record: OwnTagsRecord): void {
+  doneKeys.set(key, record.done);
+  toldKeys.set(key, record.told);
   takingOver = true;
   try {
-    for (const login of only === undefined ? new Set([...Object.keys(records), ...known]) : [only]) {
-      const record = records[login];
-      const key = ownTagsKey(login);
-      if (record) accountIds.set(key, record.accountId);
-      if (record || entryOf(key)) {
-        setEntry(key, { stored: record?.stored ?? null, unsaved: record?.unsaved === true, pending: record?.pending ?? [] });
-      }
-    }
+    setEntry(key, {
+      stored: record.stored, unsaved: record.unsaved === true, begun: record.begun === true, knownAt: record.knownAt, held: record.held, pending: record.pending,
+    });
   } finally {
     takingOver = false;
   }
+}
+
+const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function keepInBrowser(key: string): void {
+  const login = loginOf(key);
+  if (takingOver || accountOf(login)?.impersonated) return;
+  const mine = recordOf(key);
+  // What another tab wrote since is in there too.
+  const theirs = (readOwnTags()[login] ?? []).filter((record) => belongsTo(record, mine));
+  const both = theirs.reduce((all, record) => ({ ...mergeOwnTags(record, all), ...ownerOf(key) }), mine);
+  writeOwnTags(login, both);
+  if (!isSame(both, mine)) takeRecord(key, both);
+}
+
+/**
+ * Takes over what the browser keeps: at the start, from another tab, and what
+ * a lock had sealed. Only of accounts signed in here, or of the login named. A
+ * login that isn't in there any more keeps what this tab has.
+ */
+export function takeOwnTagsFromBrowser(only?: string): void {
+  const records = readOwnTags();
+  for (const login of only === undefined ? Object.keys(records) : [only]) {
+    const key = ownTagsKey(login);
+    const account = accountOf(login);
+    if ((only === undefined && !account && !entryOf(key)) || account?.impersonated) continue;
+    const { server } = ownerOf(key);
+    const kept = (records[login] ?? []).filter((record) => record.server === server).sort((a, b) => b.knownAt - a.knownAt);
+    // Before the login connects, the account it was last time.
+    if (!accountIds.has(key)) {
+      const last = kept.find((record) => record.accountId !== '');
+      if (last) accountIds.set(key, last.accountId);
+    }
+    const owner = ownerOf(key);
+    const theirs = kept.filter((record) => belongsTo(record, owner));
+    if (theirs.length === 0) continue;
+    const mine = entryOf(key) ? [recordOf(key)] : [];
+    const both = [...theirs, ...mine].reduce((all, record) => ({ ...mergeOwnTags(all, record), ...owner }));
+    takeRecord(key, both);
+    // Written over by a tab that hadn't seen this one's changes yet.
+    if (theirs.length > 1 || !isSame(both, theirs[0])) writeOwnTags(login, both);
+  }
+}
+
+/** Changes that are over: sent, or not needed any more. */
+function finish(key: string, changes: SharedTagChange[], patch: Partial<SharedTagsEntry> = {}): void {
+  const over = new Set(changes.map((change) => change.key));
+  doneKeys.set(key, latestKeys(doneKeys.get(key) ?? [], changes.map((change) => change.key!)));
+  setEntry(key, { pending: (patch.pending ?? entryOf(key)?.pending ?? []).filter((change) => !over.has(change.key)), ...omitPending(patch) });
+}
+
+function omitPending({ pending: _pending, ...rest }: Partial<SharedTagsEntry>): Partial<SharedTagsEntry> {
+  void _pending;
+  return rest;
 }
 
 /**
@@ -237,28 +323,27 @@ async function discover(key: string, client: SharedTagsClient, accountId: string
 
 /** What a read of a login's own tags found; null when the account has none. */
 function takeOwnRead(key: string, found: StoredSharedTags | null): void {
-  const before = entryOf(key);
-  const answer = { status: 'ready' as const, loadedAt: Date.now(), readFailedAt: null };
+  const before = entryOf(key) ?? NEW_ENTRY;
+  const now = Date.now();
+  const answer = { status: 'ready' as const, loadedAt: now, readFailedAt: null, knownAt: now };
   if (!found) {
     // Nobody takes the whole entry away: what this browser knows of it goes up again.
-    const isMade = before?.pending.some((change) => change.value && !change.edit);
-    if (before?.stored || isMade) setEntry(key, { ...answer, stored: before?.stored ?? EMPTY_SHARED_TAGS, unsaved: true });
-    else setEntry(key, { ...answer, pending: [] });
+    const isMade = before.pending.some((change) => change.value && !change.edit);
+    if (before.stored || isMade) setEntry(key, { ...answer, stored: before.stored ?? NO_OWN_TAGS, unsaved: true });
+    else finish(key, before.pending, answer);
     return;
   }
-  // Another browser came first. Of the list this one wanted to write, the tags the person changed stay changed.
-  const seed = before?.unsaved ? before.stored?.entries ?? {} : {};
-  const pending = (before?.pending ?? []).map((change): SharedTagChange => (
-    change.edit && !Object.hasOwn(found.entries, change.id) && Object.hasOwn(seed, change.id)
-      ? { id: change.id, value: { ...seed[change.id], ...change.value } }
-      : change));
-  setEntry(key, { ...answer, stored: found, unsaved: false, pending });
+  // Another browser came first: what was changed in the list this one wanted to write is made in that one's.
+  const pending = before.unsaved && before.stored ? rebaseChanges(before.pending, before.stored, found) : before.pending;
+  const { left, gone } = settleChanges(found, pending);
+  finish(key, gone, { ...answer, stored: found, unsaved: false, begun: before.unsaved ? false : before.begun, pending: left });
 }
 
 async function readOwn(key: string, client: SharedTagsClient, accountId: string): Promise<boolean> {
   const metadata = mayAskMetadata(client, accountId) ? await client.getBulwarkMetadata!(accountId) : null;
   if (clients.get(key) !== client) return false;
   if (!metadata) {
+    lastRead.delete(key);
     setEntry(key, { status: entryOf(key)?.status === 'ready' ? 'ready' : 'unavailable', readFailedAt: Date.now() });
     return false;
   }
@@ -270,109 +355,159 @@ async function readOwn(key: string, client: SharedTagsClient, accountId: string)
 
 const isUnsent = (entry: SharedTagsEntry | undefined) => !!entry && (entry.unsaved === true || entry.pending.length > 0);
 
-/** The pending changes without the ones that were sent; new ones came after them. */
-function notSent(pending: SharedTagChange[], sent: SharedTagChange[]): SharedTagChange[] {
-  const left = sent.map((change) => JSON.stringify(change));
-  return pending.filter((change) => {
-    const at = left.indexOf(JSON.stringify(change));
-    if (at < 0) return true;
-    left.splice(at, 1);
-    return false;
-  });
-}
-
 const refused = createListeners<[loginId: string]>();
-/** Called when a change of a login's own tags was turned down because there is no room for it. */
+/** Called when there is no room for a change of a login's own tags. */
 export const onOwnTagsRefused = refused.subscribe;
 export const noteOwnTagsRefused = refused.notify;
 
-const givenUp = createListeners<[loginId: string, tags: KeywordDefinition[]]>();
-/** Called with a login's tags when the server has no room for them at all: the browser goes on keeping them. */
-export const onOwnTagsGivenUp = givenUp.subscribe;
-
-/** The account has no room: the last thing that takes some goes, or the whole copy when it was never there. */
-function dropWhatHasNoRoom(key: string, pending: SharedTagChange[]): void {
-  const entry = entryOf(key);
-  if (entry?.unsaved) {
-    setEntry(key, { pending: [], stored: null, unsaved: false });
-    givenUp.notify(loginOf(key), entry.tags);
-    return;
-  }
-  const last = pending.findLastIndex((change) => change.value !== null);
-  if (last < 0) {
-    setEntry(key, { pending: notSent(entry?.pending ?? [], pending) });
-    return;
-  }
-  setEntry(key, { pending: notSent(entryOf(key)?.pending ?? [], [pending[last]]) });
+/** Says once, over reloads too, that there is no room for what `keys` name. */
+export function tellNoRoom(key: string, keys: string[]): void {
+  const told = toldKeys.get(key) ?? [];
+  if (keys.every((name) => told.includes(name))) return;
+  toldKeys.set(key, latestKeys(told, keys));
+  setEntry(key, {});
   noteOwnTagsRefused(loginOf(key));
+}
+
+/** Names the waiting changes together with the tags they are for. */
+function printOf(entry: SharedTagsEntry): string {
+  const text = JSON.stringify([entry.unsaved === true, entry.stored?.entries, entry.pending.map((change) => change.key)]);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return `${text.length.toString(36)}-${hash.toString(36)}`;
+}
+
+const bytesRead = (key: string) => JSON.stringify(lastRead.get(key) ?? {}).length;
+
+/**
+ * The waiting changes to send next: all of them, and after a refusal only what
+ * needs no room, last the deletes without a note. Null when the server had no
+ * room for the rest and nothing has changed since: it goes on waiting here.
+ */
+function nextOffer(key: string, entry: SharedTagsEntry): SharedTagChange[] | null {
+  const print = printOf(entry);
+  if (entry.held?.print === print && bytesRead(key) >= entry.held.bytes) return null;
+  const known = offers.get(key);
+  const step = known?.print === print ? known.step : 0;
+  offers.set(key, { print, step });
+  if (step === 0) return entry.pending;
+  if (!entry.unsaved) {
+    const deletes = entry.pending.filter((change) => change.value === null);
+    const smaller = entry.pending.filter((change) => change.value === null || change.edit);
+    if (step === 1 && smaller.length > 0 && smaller.length < entry.pending.length) return smaller;
+    if (step <= 2 && deletes.length > 0) {
+      offers.set(key, { print, step: 2 });
+      return deletes.map(({ at: _at, ...change }) => { void _at; return change; });
+    }
+  }
+  setEntry(key, { held: { print, bytes: bytesRead(key) } });
+  tellNoRoom(key, entry.pending.length > 0 ? entry.pending.map((change) => change.key!) : [print]);
+  return null;
 }
 
 /** Sends what a login's own tags have that the server doesn't. What it doesn't take stays, and is tried again. */
 async function sendOwn(key: string, client: SharedTagsClient, accountId: string): Promise<void> {
-  for (let conflicts = 0; clients.get(key) === client && ownTagsAllowed();) {
+  for (let conflicts = 0; clients.get(key) === client;) {
     const entry = entryOf(key);
-    if (!entry?.stored || !isUnsent(entry)) return;
-    const sent = entry.pending;
+    const policy = tagPolicy(loginOf(key));
+    if (!entry || !isUnsent(entry) || entry.status === 'unsupported' || !policy.allowed || !policy.settled) return;
+    // Also after a write whose answer never came: the server may have it already.
+    if (!lastRead.has(key)) {
+      if (await readOwn(key, client, accountId)) continue;
+      scheduleUnsentRetry(key);
+      return;
+    }
+    if (!entry.stored) return;
+    const offer = nextOffer(key, entry);
+    if (!offer) return;
     try {
-      const plan = planSharedTagsSave({ ...entry.stored, patchable: entry.stored.patchable && !entry.unsaved }, sent);
+      const plan = planSharedTagsSave({ ...entry.stored, patchable: entry.stored.patchable && !entry.unsaved }, offer);
       if (plan.patches.length > 0) {
-        // Written whole, it must not go over what another browser wrote since the read.
-        const whole = plan.patches[0].path.length === 0;
-        if (whole && !lastRead.has(key)) throw new MetadataChangedError();
-        const { newState } = await client.patchBulwarkMetadata!(accountId, SHARED_TAGS_KEY, plan.patches, whole ? { since: lastRead.get(key) } : undefined);
+        // A map written whole must not go over what another browser wrote since the read.
+        const isWhole = plan.patches.some(({ path }) => path.length < 2);
+        const { newState } = await client.patchBulwarkMetadata!(accountId, SHARED_TAGS_KEY, plan.patches, isWhole ? { since: lastRead.get(key) } : undefined);
         if (clients.get(key) !== client) return;
         noteOwnState(key, newState);
       }
-      setEntry(key, { stored: plan.result, unsaved: false, pending: notSent(entryOf(key)?.pending ?? [], sent) });
-      return;
+      retryDelays.delete(key);
+      finish(key, offer, { stored: plan.result, unsaved: false, knownAt: Date.now(), held: undefined });
     } catch (error) {
       if (clients.get(key) !== client) return;
       if (error instanceof MetadataTooLargeError) {
-        dropWhatHasNoRoom(key, sent);
+        offers.set(key, { print: printOf(entry), step: (offers.get(key)?.step ?? 0) + 1 });
         continue;
       }
+      lastRead.delete(key);
       const conflict = error instanceof MetadataPatchError || error instanceof MetadataChangedError;
-      if (conflict && conflicts++ < 5 && await readOwn(key, client, accountId)) continue;
+      if (conflict && conflicts++ < 5) continue;
       scheduleUnsentRetry(key);
       return;
     }
   }
 }
 
+const retryDelays = new Map<string, number>();
+
 function scheduleUnsentRetry(key: string): void {
   clearTimeout(retryTimers.get(key)?.timer);
+  const delay = retryDelays.get(key) ?? UNSENT_RETRY_MS;
   const timer = setTimeout(() => {
     retryTimers.delete(key);
     const client = clients.get(key);
     const accountId = accountIds.get(key);
     if (!client || !accountId || !isUnsent(entryOf(key))) return;
-    if (mayAskMetadata(client, accountId)) void loadSharedTags(key, accountId, client, { force: true });
-    else scheduleUnsentRetry(key);
-  }, UNSENT_RETRY_MS);
-  retryTimers.set(key, { timer, delay: UNSENT_RETRY_MS });
+    if (!mayAskMetadata(client, accountId)) {
+      scheduleUnsentRetry(key);
+      return;
+    }
+    retryDelays.set(key, Math.min(delay * 2, 30 * 60_000));
+    void loadSharedTags(key, accountId, client, { force: true });
+  }, delay);
+  retryTimers.set(key, { timer, delay });
+}
+
+let lastKeyAt = 0;
+
+/** A key that sorts behind every one made before it in this browser. */
+function newKey(): string {
+  lastKeyAt = Math.max(Date.now(), lastKeyAt + 1);
+  return `${lastKeyAt.toString(36).padStart(9, '0')}-${generateUUID().slice(0, 8)}`;
 }
 
 /**
- * Shows a change of a login's own tags at once and sends it. `stored` when
- * the account has none yet: the list the change starts from.
+ * Shows a change of a login's own tags at once and sends it as soon as it can
+ * go. `first` when the account has none yet: the list the change starts from,
+ * and whether the login's own list still has to join it.
  */
-export function changeOwnEntry(key: string, changes: SharedTagChange[], stored?: StoredSharedTags): void {
+export function changeOwnEntry(key: string, changes: SharedTagChange[], first?: { stored: StoredSharedTags; begun: boolean }): void {
   setEntry(key, {
-    pending: [...(entryOf(key)?.pending ?? []), ...changes],
-    ...(stored ? { stored, unsaved: true } : {}),
+    pending: [...(entryOf(key)?.pending ?? []), ...changes.map((change) => ({ ...change, key: newKey() }))],
+    ...(first ? { ...first, unsaved: true, knownAt: Date.now() } : {}),
   });
-  const client = clients.get(key);
-  const accountId = accountIds.get(key);
-  if (client && accountId) void inTurn(key, () => sendOwn(key, client, accountId));
+  void flushOwnTags(loginOf(key));
 }
 
-/** Waits until a login's unsent changes were tried once more. */
+/** The login's own list has joined the tags that were started without it. */
+export function endBegun(key: string): void {
+  if (entryOf(key)?.begun) setEntry(key, { begun: false });
+}
+
+/** Gives up what is only kept here for a login whose server keeps no tags: the browser's list has it now. */
+export function dropLocalOwnTags(key: string): void {
+  finish(key, entryOf(key)?.pending ?? [], { stored: null, unsaved: false, begun: false, knownAt: Date.now() });
+}
+
+/** Tries a login's unsent changes once more, and waits for the answer. */
 export async function flushOwnTags(loginId: string): Promise<void> {
   const key = ownTagsKey(loginId);
   const client = clients.get(key);
   const accountId = accountIds.get(key);
   if (client && accountId && isUnsent(entryOf(key))) await inTurn(key, () => sendOwn(key, client, accountId));
 }
+
+/** The logins with changes the server hasn't got. */
+export const loginsWithUnsent = (): string[] =>
+  Object.entries(useSharedTagsStore.getState().entries).filter(([key, entry]) => isOwn(key) && isUnsent(entry)).map(([key]) => loginOf(key));
 
 async function read(key: string, client: SharedTagsClient, accountId: string): Promise<void> {
   if (!isOwn(key) && !groupConfirmed.has(key)) {
@@ -408,7 +543,8 @@ async function read(key: string, client: SharedTagsClient, accountId: string): P
   }
 
   if (isOwn(key)) {
-    if (!ownTagsAllowed()) return;
+    const policy = tagPolicy(loginOf(key));
+    if (!policy.allowed || !policy.settled) return;
     await inTurn(key, async () => {
       if (await readOwn(key, client, accountId)) await sendOwn(key, client, accountId);
       else if (isUnsent(entryOf(key))) scheduleUnsentRetry(key);
@@ -452,6 +588,17 @@ function startWatching(): void {
         const status = entryOf(key)?.status;
         if (status !== 'ready' && status !== 'unavailable') continue;
         const waiting = pushTimers.get(key);
+        if (isOwn(key)) {
+          if (waiting) continue;
+          const wait = Math.max(PUSH_DEBOUNCE_MS, (lastPushRead.get(key) ?? 0) + OWN_PUSH_READ_MS - Date.now());
+          pushTimers.set(key, setTimeout(() => {
+            pushTimers.delete(key);
+            if (!mayAskMetadata(known, accountId)) return;
+            lastPushRead.set(key, Date.now());
+            void loadSharedTags(key, accountId, known, { force: true });
+          }, wait));
+          continue;
+        }
         if (waiting) clearTimeout(waiting);
         pushTimers.set(key, setTimeout(() => {
           pushTimers.delete(key);
@@ -499,7 +646,7 @@ export function loadSharedTags(
   key: string,
   accountId: string,
   client: SharedTagsClient,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; server?: string } = {},
 ): Promise<void> {
   const running = inflight.get(key);
   if (running && clients.get(key) === client) return running;
@@ -511,14 +658,14 @@ export function loadSharedTags(
     ownStates.delete(key);
     lastRead.delete(key);
     if (isOwn(key)) {
-      // Its own tags start from what the browser keeps, as long as it is still the same account.
-      if (!entryOf(key)) takeOwnTagsFromBrowser(loginOf(key));
-      if (accountIds.get(key) !== accountId) {
-        accountIds.set(key, accountId);
-        setEntry(key, { ...NEW_ENTRY, unsaved: false });
-      } else {
-        setEntry(key, { status: 'loading', loadedAt: 0, readFailedAt: null });
-      }
+      const server = options.server ?? '';
+      const was = ownerOf(key);
+      // The same address can be another account by now, or on another server: nothing of that one shows here.
+      if (was.server !== server || !['', accountId].includes(was.accountId)) forgetTagsOf(loginOf(key), key);
+      accountIds.set(key, accountId);
+      servers.set(key, server);
+      takeOwnTagsFromBrowser(loginOf(key));
+      setEntry(key, { status: 'loading', loadedAt: 0, readFailedAt: null });
     } else {
       useSharedTagsStore.setState((state) => {
         const entries = { ...state.entries };
@@ -610,14 +757,14 @@ export async function saveSharedTags(
 }
 
 /** A login that is gone (null: everyone): its tags leave the lists, and nothing asks for them again. */
-export function forgetTagsOf(login: string | null): void {
+export function forgetTagsOf(login: string | null, only?: string): void {
   const known = new Set([...clients.keys(), ...Object.keys(useSharedTagsStore.getState().entries)]);
-  const keys = [...known].filter((key) => login === null || key.startsWith(sharedTagsKey(login, '')));
+  const keys = [...known].filter((key) => (only ? key === only : login === null || key.startsWith(sharedTagsKey(login, ''))));
   if (keys.length === 0) return;
   for (const key of keys) {
     clearTimeout(pushTimers.get(key));
     clearTimeout(retryTimers.get(key)?.timer);
-    for (const kept of [clients, inflight, turns, accountIds, groupConfirmed, ownStates, pushTimers, retryTimers, lastRead]) kept.delete(key);
+    for (const kept of [clients, inflight, turns, accountIds, groupConfirmed, ownStates, pushTimers, retryTimers, retryDelays, ...OWN_MAPS]) kept.delete(key);
   }
   useSharedTagsStore.setState((state) => ({
     entries: Object.fromEntries(Object.entries(state.entries).filter(([key]) => !keys.includes(key))),
@@ -644,7 +791,8 @@ export function resetSharedTags(): void {
   accountIds.clear();
   groupConfirmed.clear();
   ownStates.clear();
-  lastRead.clear();
+  retryDelays.clear();
+  for (const kept of OWN_MAPS) kept.clear();
   for (const timer of pushTimers.values()) clearTimeout(timer);
   pushTimers.clear();
   for (const { timer } of retryTimers.values()) clearTimeout(timer);

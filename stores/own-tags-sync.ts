@@ -7,7 +7,6 @@
 
 import { getCachedConfig } from '@/hooks/use-config';
 import { IS_LITE } from '@/lib/lite';
-import { readOwnTags } from '@/lib/own-tags-storage';
 import { settingsHooks } from '@/lib/plugin-hooks';
 import {
   applySharedTagChanges,
@@ -20,25 +19,30 @@ import {
 } from '@/lib/shared-tags';
 import { onBeforeSignOut, onFullSignOut } from '@/lib/sign-out-cleanup';
 import { useAccountStore } from '@/stores/account-store';
+import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { useAuthStore } from '@/stores/auth-store';
-import { activeLogin, adminTags, changeBrowserList, changeOwnTags, entryFor, loadOwnTags, noRoom, nowInSeconds, ownTags } from '@/stores/own-tags';
-import { ownTagsAllowed, sameSettingValue } from '@/stores/policy-keywords';
+import {
+  activeLogin, changeBrowserList, changeOwnTags, entryFor, hasBrowserList, isImpersonated, listForAccount, listsAreSynced, loadOwnTags, nowInSeconds, ownTags,
+} from '@/stores/own-tags';
+import { sameSettingValue } from '@/stores/policy-keywords';
 import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_KEYWORDS, type KeywordDefinition } from '@/stores/settings-keywords';
 import { isSettingsLoadSettled, onSettingsLoadSettled, readSettingsOwner } from '@/stores/settings-owner';
 import { builtInDefault } from '@/stores/settings-state';
 import { useSettingsStore } from '@/stores/settings-store';
-import { storageIsAnothers } from '@/stores/settings-sync';
 import {
   changeOwnEntry,
+  dropLocalOwnTags,
+  endBegun,
   flushOwnTags,
   forgetTagsOf,
-  noteOwnTagsRefused,
-  onOwnTagsGivenUp,
+  loginsWithUnsent,
   ownTagsKey,
+  tellNoRoom,
   useSharedTagsStore,
   type SharedTagsEntry,
 } from '@/stores/shared-tags-store';
+import { tagPolicy } from '@/stores/tag-policy';
 
 // ─── This browser's list moves into an account ────────────────
 
@@ -50,13 +54,9 @@ import {
  */
 function listOwner(): string | undefined {
   const active = activeLogin();
-  const config = getCachedConfig();
-  if (!active || (!IS_LITE && !config)) return undefined;
+  if (!active || (!IS_LITE && !getCachedConfig())) return undefined;
+  if (listsAreSynced()) return isSettingsLoadSettled(active) && hasBrowserList(active) ? active : undefined;
   const owner = readSettingsOwner();
-  if (!IS_LITE && config?.settingsSyncEnabled === true && !useSettingsStore.getState().settingsSyncDisabled) {
-    if (!isSettingsLoadSettled(active) || storageIsAnothers()) return undefined;
-    return owner === null || owner === active ? active : undefined;
-  }
   return owner && useAccountStore.getState().accounts.some((account) => account.id === owner) ? owner : active;
 }
 
@@ -84,32 +84,46 @@ function thatFit(stored: StoredSharedTags, pending: SharedTagChange[], shown: Ke
  * some gets the tags it doesn't know, and keeps its own names and colors.
  */
 export function moveBrowserList(): void {
-  const settings = useSettingsStore.getState();
-  const policy = usePolicyStore.getState();
   const login = listOwner();
-  if (!login || !policy.loaded || !ownTagsAllowed(policy) || !settings.explicitSettings.includes('emailKeywords')) return;
-  if (noRoom.has(login) || useAccountStore.getState().getAccountById(login)?.impersonated) return;
-  const list = settings.emailKeywords;
-  const moved = settings.emailKeywordsMoved;
-  const waiting = list.filter((tag) => !Object.hasOwn(moved, tag.id.toLowerCase()));
-  // Nobody made these: the stock tags, or the admin's.
-  if (waiting.length === 0 || sameSettingValue(list, DEFAULT_KEYWORDS) || sameSettingValue(list, adminTags(policy.policy))) return;
+  if (!login || isImpersonated(login)) return;
+  const { allowed, settled, adminTags } = tagPolicy(login);
+  if (!allowed || !settled) return;
   loadOwnTags(login);
-  const entry = entryFor(login);
-  if (!wasRead(entry)) return;
-
   const key = ownTagsKey(login);
+  const entry = entryFor(login);
+  const settings = useSettingsStore.getState();
+  const list = settings.emailKeywords;
+  if (entry?.status === 'unsupported') {
+    // Made while another login was active: its own list is here now.
+    if (!entry.unsaved) return;
+    const known = new Set(list.map((tag) => tag.id.toLowerCase()));
+    const missing = entry.tags.filter((tag) => !known.has(tag.id.toLowerCase()));
+    if (missing.length > 0) changeBrowserList([...list, ...missing], login);
+    dropLocalOwnTags(key);
+    return;
+  }
+  const moved = settings.emailKeywordsMoved;
+  // Nobody made these: the stock tags, or the admin's. An account that was started with one tag gets them all the same.
+  const isMade = settings.explicitSettings.includes('emailKeywords') && !sameSettingValue(list, DEFAULT_KEYWORDS) && !sameSettingValue(list, adminTags);
+  if (!isMade && !entry?.begun) return;
+  const waiting = listForAccount(login, list).filter((tag) => moved[tag.id.toLowerCase()] !== true);
+  if (!wasRead(entry)) return;
+  if (waiting.length === 0) {
+    endBegun(key);
+    return;
+  }
+
   if (!entry.stored) {
     // The list is in another account already. This one shows it until its first change.
-    if (Object.keys(moved).length > 0) return;
-    const stored = storedFromList(list);
+    if (Object.values(moved).includes(true)) return;
+    const stored = storedFromList(waiting);
     try {
       planSharedTagsSave(stored, []);
     } catch {
       // Too many for an account: they stay in this browser.
       return;
     }
-    changeOwnEntry(key, [], stored);
+    changeOwnEntry(key, [], { stored, begun: false });
     return;
   }
   const known = new Set(entry.tags.map((tag) => tag.id.toLowerCase()));
@@ -121,19 +135,14 @@ export function moveBrowserList(): void {
     if (entry.unsaved || entry.pending.length > 0) return;
     const ids = waiting.map((tag) => [tag.id.toLowerCase(), true] as const);
     useSettingsStore.getState().updateSetting('emailKeywordsMoved', { ...moved, ...Object.fromEntries(ids) });
+    endBegun(key);
     return;
   }
   const changes = thatFit(entry.stored, entry.pending, entry.tags, missing);
-  if (changes.length === 0) {
-    // They stay in this browser, and move once there is room.
-    if (!toldNoRoom.has(login)) noteOwnTagsRefused(login);
-    toldNoRoom.add(login);
-    return;
-  }
-  changeOwnEntry(key, changes);
+  if (changes.length > 0) changeOwnEntry(key, changes);
+  // The others stay in this browser, and move once there is room.
+  else tellNoRoom(key, missing.map((tag) => `list:${tag.id.toLowerCase()}`));
 }
-
-const toldNoRoom = new Set<string>();
 
 /** After a settings file was read in: the tags of its list the active account doesn't have come back, deleted ones too. */
 export function restoreImportedTags(): void {
@@ -162,13 +171,31 @@ function tellPlugins(): void {
   if (changed) void settingsHooks.onKeywordChange.emit({ keywords: tags.map((tag) => ({ id: tag.id, name: tag.label, color: tag.color })) });
 }
 
+/** What waited for the organisation's word, a sign-in or the settings goes on. */
+function goOn(): void {
+  const active = activeLogin();
+  if (active) loadOwnTags(active);
+  for (const login of loginsWithUnsent()) {
+    loadOwnTags(login);
+    void flushOwnTags(login);
+  }
+  moveBrowserList();
+}
+
 /** Everything that follows from other stores: the list that moves, the plugins, a sign-out. Called by OwnTagSync; the result ends it. */
 export function startOwnTags(): () => void {
   tellPlugins();
   const stops = [
     useSettingsStore.subscribe(tellPlugins),
-    usePolicyStore.subscribe(tellPlugins),
-    useAuthStore.subscribe(tellPlugins),
+    usePolicyStore.subscribe(() => {
+      tellPlugins();
+      goOn();
+    }),
+    useAccountSubjects.subscribe(goOn),
+    useAuthStore.subscribe((state, before) => {
+      tellPlugins();
+      if (state.connectedAccountsRevision !== before.connectedAccountsRevision || state.client !== before.client) goOn();
+    }),
     useSharedTagsStore.subscribe((state, before) => {
       tellPlugins();
       // Each answer of the server can be the one the list waited for.
@@ -177,16 +204,12 @@ export function startOwnTags(): () => void {
       if (login && state.entries[key] !== before.entries[key]) queueMicrotask(moveBrowserList);
     }),
     onSettingsLoadSettled(moveBrowserList),
-    onOwnTagsGivenUp((login, tags) => {
-      noRoom.add(login);
-      if (login === activeLogin()) changeBrowserList(tags);
-    }),
   ];
   return () => { for (const stop of stops) stop(); };
 }
 
 onBeforeSignOut(async (accountId) => {
-  await Promise.all((accountId === 'all' ? Object.keys(readOwnTags()) : [accountId]).map(flushOwnTags));
+  await Promise.all((accountId === 'all' ? loginsWithUnsent() : [accountId]).map(flushOwnTags));
 });
 
 onFullSignOut(() => {

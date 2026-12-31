@@ -2,20 +2,34 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MAX_METADATA_ENTRY_BYTES, MetadataChangedError, MetadataPatchError, MetadataTooLargeError, metadataValueBytes,
 } from '@/lib/jmap/bulwark-metadata';
-import { OWN_TAGS_KEY, readOwnTags } from '@/lib/own-tags-storage';
+import { moveBeside } from '@/lib/offline/beside-store';
+import { SET_ASIDE_PREFIX } from '@/lib/offline/state';
+import { OWN_TAGS_KEY, joinOwnTags, readOwnTags } from '@/lib/own-tags-storage';
+import { emitPushStateChange } from '@/lib/push-events';
 import { saveTagEdit } from '@/lib/rename-tag';
 import { forgetSignedOutCopies } from '@/lib/login-leftovers';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_KEYWORDS, type KeywordDefinition } from '@/stores/settings-keywords';
+import { noteSettingsSyncOffered, setShownSettingsOwner, settleSettingsLoad } from '@/stores/settings-owner';
 import { DEFAULT_SETTINGS } from '@/stores/settings-state';
 import { useSettingsStore } from '@/stores/settings-store';
-import { forgetTagsOf, onOwnTagsRefused, resetSharedTags, takeOwnTagsFromBrowser } from '@/stores/shared-tags-store';
+import { flushOwnTags, forgetTagsOf, onOwnTagsRefused, resetSharedTags, takeOwnTagsFromBrowser } from '@/stores/shared-tags-store';
 import { addOwnTag, changeOwnTags, loadOwnTags, ownTags, removeOwnTag, updateOwnTag } from '../own-tags';
 import { moveBrowserList, startOwnTags } from '../own-tags-sync';
 
-vi.mock('@/hooks/use-config', async (original) => ({ ...await original<object>(), getCachedConfig: () => ({ settingsSyncEnabled: false }) }));
+const config = vi.hoisted(() => ({ settingsSyncEnabled: false }));
+vi.mock('@/hooks/use-config', async (original) => ({ ...await original<object>(), getCachedConfig: () => config }));
+
+/** With settings sync each login has a browser list of its own; `shown` says whose settings are here. */
+function settingsSync(on: boolean, shown: string | null = null) {
+  config.settingsSyncEnabled = on;
+  noteSettingsSyncOffered(on);
+  setShownSettingsOwner(shown);
+  if (shown) settleSettingsLoad(shown, 'copy');
+}
 
 type Entry = Record<string, unknown>;
 type Namespace = { tags: Record<string, Entry>; deleted?: Record<string, number> } | null;
@@ -28,6 +42,10 @@ class FakeAccount {
   advertised = true;
   /** Runs once between a read and the write that follows it. */
   beforeWrite: (() => void) | null = null;
+  /** The server takes the next write, and its answer is lost. */
+  loseAnswer = false;
+  /** What this server lets the entry take, below our own limit. */
+  limit = MAX_METADATA_ENTRY_BYTES;
   writes: Array<Array<{ path: string[]; value: unknown }>> = [];
   constructor(readonly id: string) {}
 
@@ -41,7 +59,7 @@ class FakeAccount {
       if (value === null) delete parent[path.at(-1)!];
       else parent[path.at(-1)!] = value;
     }
-    if (metadataValueBytes(next) > MAX_METADATA_ENTRY_BYTES) throw new MetadataTooLargeError('exceeds the maximum');
+    if (metadataValueBytes(next) > this.limit) throw new MetadataTooLargeError('exceeds the maximum');
     this.namespace = structuredClone(next) as Namespace;
     this.state += 1;
   }
@@ -64,6 +82,10 @@ class FakeAccount {
       if (options?.since && this.reads.get(options.since) !== this.state) throw new MetadataChangedError();
       this.writes.push(patches);
       this.write(patches);
+      if (this.loseAnswer) {
+        this.loseAnswer = false;
+        throw new TypeError('Failed to fetch');
+      }
       return { newState: `s${this.state}` };
     }),
   };
@@ -118,7 +140,9 @@ beforeEach(() => {
   anna = new FakeAccount('a');
   ben = new FakeAccount('a');
   useSettingsStore.setState({ ...DEFAULT_SETTINGS });
-  usePolicyStore.setState({ loaded: true });
+  usePolicyStore.setState({ loaded: true, partial: false, missing: false, subjectPending: false });
+  useAccountStore.setState({ accounts: [ANNA, BEN].map((id) => ({ id, username: id, serverUrl: 'https://mail.example.org' })) as AccountEntry[] });
+  settingsSync(false);
   signIn(ANNA);
   stop = startOwnTags();
 });
@@ -215,6 +239,16 @@ describe('several accounts', () => {
     expect(serverNames(anna)).toEqual(['Clients']);
     signIn(BEN);
     expect(names()).toEqual(['Clients', 'Invoices']);
+  });
+
+  it('is out of memory once its storage was set aside', async () => {
+    anna.namespace = { tags: { secret: { label: 'Secret', color: 'red' } } };
+    await start();
+    // The new one isn't connected yet when what was here is set aside.
+    useAuthStore.setState({ client: null, getClientForAccount: (() => undefined) as never });
+    await moveBeside(ANNA, `${SET_ASIDE_PREFIX}x`);
+    expect(readOwnTags()[ANNA]).toBeUndefined();
+    expect(names()).toEqual(DEFAULT_KEYWORDS.map((tag) => tag.label));
   });
 
   it('starts over when the address belongs to another account now', async () => {
@@ -357,7 +391,7 @@ describe('changes', () => {
     window.dispatchEvent(new Event('online'));
     await settled();
     expect(serverNames(anna)).toEqual(['Clients', 'Invoices', 'New']);
-    expect(readOwnTags()[ANNA].pending).toEqual([]);
+    expect(readOwnTags()[ANNA][0].pending).toEqual([]);
   });
 
   it('that don\'t fit are turned down, and nothing else is lost', async () => {
@@ -437,5 +471,449 @@ describe('signing out', () => {
     await start();
     purgeSignedOutData();
     expect(settings().emailKeywords).toEqual([CLIENTS]);
+  });
+});
+
+// ─── What a second reader found ───────────────────────────────
+
+const server = (tags: Record<string, Entry>, deleted: Record<string, number> = {}): Namespace => ({ tags, deleted });
+const put = (id: string, label: string, color: string): Entry => ({ label, color, position: 1000 });
+const inSeconds = (offset = 0) => Math.floor(Date.now() / 1000) + offset;
+const heard = () => window.dispatchEvent(new StorageEvent('storage', { key: OWN_TAGS_KEY, storageArea: localStorage }));
+
+/** Another tab of this browser: its own copy of every store, on the same storage and the same account. */
+async function openTab() {
+  vi.resetModules();
+  const [auth, policy, accounts, owner, own, shared, settingsStore] = await Promise.all([
+    import('@/stores/auth-store'), import('@/stores/policy-store'), import('@/stores/account-store'), import('@/stores/settings-owner'),
+    import('../own-tags'), import('@/stores/shared-tags-store'), import('@/stores/settings-store'),
+  ]);
+  settingsStore.useSettingsStore.setState({ ...DEFAULT_SETTINGS });
+  policy.usePolicyStore.setState({ loaded: true });
+  owner.noteSettingsSyncOffered(false);
+  accounts.useAccountStore.setState({ accounts: useAccountStore.getState().accounts });
+  auth.useAuthStore.setState({ activeAccountId: ANNA, client: anna.client as never, getClientForAccount: (() => anna.client) as never });
+  own.loadOwnTags(ANNA);
+  await settled();
+  return { ...own, shown: () => own.ownTags().map((tag) => tag.label), close: () => shared.resetSharedTags() };
+}
+
+describe('two tabs of one browser', () => {
+  beforeEach(async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red'), b: { ...put('b', 'B', 'red'), position: 2000 } });
+    await start();
+  });
+
+  it('keep what each did without a connection, and send all of it once', async () => {
+    const other = await openTab();
+    anna.offline = true;
+    addOwnTag({ id: 'one', label: 'One', color: 'blue' });
+    other.addOwnTag({ id: 'two', label: 'Two', color: 'blue' });
+    removeOwnTag('a');
+    other.removeOwnTag('b');
+    await settled();
+    heard();
+    expect(names().sort()).toEqual(['One', 'Two']);
+    expect(other.shown().sort()).toEqual(['One', 'Two']);
+    anna.offline = false;
+    window.dispatchEvent(new Event('online'));
+    await settled();
+    expect(serverNames(anna).sort()).toEqual(['One', 'Two']);
+    heard();
+    expect(readOwnTags()[ANNA][0].pending).toEqual([]);
+    expect(names().sort()).toEqual(['One', 'Two']);
+    other.close();
+  });
+
+  it('put a change back that the other one wrote over, and nothing that was sent', async () => {
+    anna.offline = true;
+    addOwnTag({ id: 'mine', label: 'Mine', color: 'blue' });
+    await settled();
+    // The other tab hadn't seen it yet when it wrote its own.
+    const all = readOwnTags();
+    const theirs = { id: 'theirs', value: { label: 'Theirs', color: 'blue' }, at: inSeconds(), key: 'zz-other' };
+    localStorage.setItem(OWN_TAGS_KEY, JSON.stringify({ [ANNA]: [{ ...all[ANNA][0], pending: [theirs] }] }));
+    heard();
+    expect(readOwnTags()[ANNA][0].pending.map((change) => change.id)).toEqual(['mine', 'theirs']);
+    const old = localStorage.getItem(OWN_TAGS_KEY)!;
+    anna.offline = false;
+    window.dispatchEvent(new Event('online'));
+    await settled();
+    removeOwnTag('mine');
+    await settled();
+    // And one that still held the state from before writes it again.
+    localStorage.setItem(OWN_TAGS_KEY, old);
+    heard();
+    await flushOwnTags(ANNA);
+    expect(serverNames(anna).sort()).toEqual(['A', 'B', 'Theirs']);
+  });
+
+  it('send what came in while a request was on its way', async () => {
+    let answer!: () => void;
+    const waits = new Promise<void>((resolve) => { answer = resolve; });
+    anna.client.patchBulwarkMetadata.mockImplementationOnce(async (_id, _key, patches) => { await waits; anna.write(patches); return { newState: 'x' }; });
+    addOwnTag({ id: 'one', label: 'One', color: 'blue' });
+    await settled();
+    const record = readOwnTags()[ANNA][0];
+    localStorage.setItem(OWN_TAGS_KEY, JSON.stringify({ [ANNA]: [{ ...record, pending: [...record.pending, { id: 'two', value: { label: 'Two', color: 'blue' }, at: inSeconds(), key: 'zz' }] }] }));
+    heard();
+    answer();
+    await settled();
+    expect(serverNames(anna)).toEqual(['A', 'B', 'One', 'Two']);
+  });
+});
+
+describe('a change made before the organisation\'s word is there', () => {
+  it('waits and shows, and doesn\'t go into this browser\'s list', async () => {
+    usePolicyStore.setState({ loaded: false });
+    anna.namespace = server({ clients: put('clients', 'Clients', 'teal') });
+    useSettingsStore.setState({ emailKeywordsMoved: { red: true } });
+    addOwnTag(INVOICES);
+    await settled();
+    expect(names()).toContain('Invoices');
+    expect(settings().emailKeywords).toEqual(DEFAULT_KEYWORDS);
+    expect(settings().emailKeywordsMoved).toEqual({ red: true });
+    expect(anna.client.getBulwarkMetadata).not.toHaveBeenCalled();
+    usePolicyStore.setState({ loaded: true });
+    await settled();
+    expect(serverNames(anna)).toEqual(['Clients', 'Invoices']);
+    expect(names()).toEqual(['Clients', 'Invoices']);
+  });
+
+  it.each([['the public part', { partial: true }], ['no scope for this login yet', { subjectPending: true }]])('reads and writes nothing with %s', async (_name, state) => {
+    browserList([CLIENTS]);
+    const { rawPolicy } = usePolicyStore.getState();
+    usePolicyStore.setState({ ...state, rawPolicy: { ...rawPolicy, scopes: [{ id: 's' }] } as never });
+    await start();
+    expect(anna.client.getBulwarkMetadata).not.toHaveBeenCalled();
+    usePolicyStore.setState({ partial: false, subjectPending: false, rawPolicy });
+    await settled();
+    expect(serverNames(anna)).toEqual(['Clients']);
+  });
+
+  it('starts when a scope turns own tags on after all', async () => {
+    const { policy } = usePolicyStore.getState();
+    usePolicyStore.setState({ policy: { ...policy, features: { ...policy.features, customKeywordsEnabled: false } } });
+    anna.namespace = server({ clients: put('clients', 'Clients', 'teal') });
+    await start();
+    expect(anna.client.getBulwarkMetadata).not.toHaveBeenCalled();
+    usePolicyStore.setState({ policy });
+    await settled();
+    expect(names()).toEqual(['Clients']);
+  });
+});
+
+describe('a change that comes late', () => {
+  beforeEach(async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red') });
+    await start();
+  });
+  const connectAgain = async () => {
+    window.dispatchEvent(new Event('online'));
+    await settled();
+  };
+
+  it('a new tag whose answer was lost isn\'t written over what somebody made of it', async () => {
+    anna.loseAnswer = true;
+    addOwnTag(CLIENTS);
+    await settled();
+    anna.write([{ path: ['tags', 'clients', 'label'], value: 'Important' }, { path: ['tags', 'clients', 'color'], value: 'blue' }]);
+    await connectAgain();
+    expect(anna.namespace!.tags.clients).toMatchObject({ label: 'Important', color: 'blue' });
+    expect(readOwnTags()[ANNA][0].pending).toEqual([]);
+  });
+
+  it('nor does it come back when it was deleted since', async () => {
+    anna.loseAnswer = true;
+    addOwnTag(CLIENTS);
+    await settled();
+    anna.write([{ path: ['tags', 'clients'], value: null }, { path: ['deleted', 'clients'], value: inSeconds(5) }]);
+    await connectAgain();
+    expect(serverNames(anna)).toEqual(['A']);
+    expect(names()).toEqual(['A']);
+  });
+
+  it('a delete doesn\'t take a tag that was made again later', async () => {
+    anna.loseAnswer = true;
+    removeOwnTag('a');
+    await settled();
+    anna.write([{ path: ['tags', 'a'], value: { ...put('a', 'Again', 'blue'), made: inSeconds(5) } }, { path: ['deleted', 'a'], value: null }]);
+    await connectAgain();
+    expect(serverNames(anna)).toEqual(['Again']);
+  });
+
+  it('a tag made again says when, so a late delete elsewhere can tell', async () => {
+    removeOwnTag('a');
+    await settled();
+    addOwnTag({ id: 'a', label: 'Again', color: 'blue' });
+    await settled();
+    expect(anna.namespace).toMatchObject({ tags: { a: { label: 'Again', made: expect.any(Number) } }, deleted: {} });
+  });
+
+  it('a tag the person makes again now counts, also with a clock that is behind', async () => {
+    anna.write([{ path: ['tags', 'a'], value: null }, { path: ['deleted', 'a'], value: inSeconds(3600) }]);
+    reload();
+    await start();
+    addOwnTag({ id: 'a', label: 'Mine', color: 'blue' });
+    await settled();
+    await flushOwnTags(ANNA);
+    expect(serverNames(anna)).toEqual(['Mine']);
+  });
+
+  it('what a lock brings back doesn\'t bring a deleted tag back', async () => {
+    anna.offline = true;
+    addOwnTag(CLIENTS);
+    await settled();
+    const sealed = localStorage.getItem(OWN_TAGS_KEY)!;
+    // The page goes on without it, and the tag was made and deleted elsewhere.
+    localStorage.removeItem(OWN_TAGS_KEY);
+    resetSharedTags();
+    anna.offline = false;
+    anna.namespace = server({ a: put('a', 'A', 'red') }, { clients: inSeconds(5) });
+    await start();
+    localStorage.setItem(OWN_TAGS_KEY, joinOwnTags(sealed, localStorage.getItem(OWN_TAGS_KEY)!));
+    takeOwnTagsFromBrowser();
+    expect(names()).toEqual(['A']);
+    await flushOwnTags(ANNA);
+    expect(serverNames(anna)).toEqual(['A']);
+  });
+
+  it('a plugin\'s tag that the account has already keeps the name and color it has there', async () => {
+    resetSharedTags();
+    localStorage.clear();
+    anna.namespace = server({ crm: { ...put('crm', 'My customers', 'pink'), addedBy: 'crm' } });
+    addOwnTag({ id: 'crm', label: 'CRM', color: 'gray', addedBy: 'crm' });
+    await settled();
+    expect(anna.namespace!.tags.crm).toMatchObject({ label: 'My customers', color: 'pink' });
+    expect(names()).toEqual(['My customers']);
+  });
+});
+
+describe('the notes about deleted tags', () => {
+  it('of two browsers are both there when the entry had none yet', async () => {
+    anna.namespace = { tags: { a: put('a', 'A', 'red'), b: put('b', 'B', 'red') } };
+    await start();
+    anna.beforeWrite = () => anna.write([{ path: ['tags', 'b'], value: null }, { path: ['deleted'], value: { b: 5 } }]);
+    removeOwnTag('a');
+    await settled();
+    expect(anna.namespace).toEqual({ tags: {}, deleted: { a: expect.any(Number), b: 5 } });
+  });
+
+  it('have their place in every entry that is written', async () => {
+    // Unsent changes of an account that has nothing any more.
+    anna.namespace = server({ a: put('a', 'A', 'red') });
+    await start();
+    anna.offline = true;
+    addOwnTag(CLIENTS);
+    await settled();
+    forgetTagsOf(ANNA);
+    forgetSignedOutCopies(ANNA);
+    anna.offline = false;
+    anna.namespace = null;
+    await start();
+    expect(anna.namespace).toMatchObject({ tags: { clients: { label: 'Clients' } }, deleted: {} });
+  });
+});
+
+describe('a server without room', () => {
+  const told = vi.fn();
+  let end: () => void;
+  beforeEach(() => { told.mockClear(); end = onOwnTagsRefused(told); });
+  afterEach(() => end());
+  /** A minute of the page being open: every timer and every push. */
+  const aWhile = async () => { for (let i = 0; i < 20; i++) { moveBrowserList(); await flushOwnTags(ANNA); await settled(); } };
+
+  it('is asked once for a list that wants to move, and says so once, over reloads too', async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red') });
+    anna.limit = 90;
+    browserList([CLIENTS]);
+    await start();
+    await aWhile();
+    expect(anna.client.patchBulwarkMetadata).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(names()).toEqual(['A', 'Clients']);
+    reload();
+    await start();
+    await aWhile();
+    expect(anna.client.patchBulwarkMetadata).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it('is asked again once the person made room', async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red') });
+    anna.limit = 90;
+    await start();
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(serverNames(anna)).toEqual(['A']);
+    anna.limit = 130;
+    removeOwnTag('a');
+    await settled();
+    expect(serverNames(anna)).toEqual(['Clients']);
+  });
+
+  it('takes a delete all the same, without the note that needs room', async () => {
+    anna.namespace = { tags: { a: { label: 'A' }, b: { label: 'B' } } };
+    anna.limit = metadataValueBytes(anna.namespace);
+    await start();
+    removeOwnTag('a');
+    await settled();
+    expect(anna.namespace).toEqual({ tags: { b: { label: 'B' } } });
+    expect(names()).toEqual(['B']);
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('that takes no first list loses nothing, also of a login that isn\'t active', async () => {
+    ben.limit = 20;
+    await start(BEN);
+    addOwnTag(CLIENTS, BEN);
+    await settled();
+    expect(names(BEN)).toContain('Clients');
+    expect(told).toHaveBeenCalledTimes(1);
+    reload();
+    await start(BEN);
+    expect(names(BEN)).toContain('Clients');
+    expect(ben.client.patchBulwarkMetadata).toHaveBeenCalledTimes(1);
+    ben.limit = MAX_METADATA_ENTRY_BYTES;
+    addOwnTag(INVOICES, BEN);
+    await settled();
+    expect(serverNames(ben)).toEqual(expect.arrayContaining(['Clients', 'Invoices']));
+  });
+});
+
+describe('the same address', () => {
+  const SECRET = { secret: put('secret', 'Secret', 'red') };
+
+  it('on another server of the host is another account, even with the same JMAP id', async () => {
+    anna.namespace = server(SECRET);
+    await start();
+    const second = new FakeAccount('a');
+    Object.assign(second.client, { getServerUrl: () => 'https://mail.example.org/b' });
+    anna = second;
+    signIn(ANNA);
+    await start();
+    expect(names()).toEqual(DEFAULT_KEYWORDS.map((tag) => tag.label));
+    expect(second.namespace).toBeNull();
+  });
+
+  it('keeps its account in a tab when another tab writes for another one', async () => {
+    anna.namespace = server(SECRET);
+    await start();
+    const record = readOwnTags()[ANNA][0];
+    const other = { ...record, accountId: 'b', server: 'https://mail.example.org/b', knownAt: Date.now() + 1000, stored: { entries: { x: { label: 'Other' } }, extra: {}, patchable: true } };
+    localStorage.setItem(OWN_TAGS_KEY, JSON.stringify({ [ANNA]: [other] }));
+    heard();
+    expect(names()).toEqual(['Secret']);
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(anna.client.patchBulwarkMetadata.mock.calls.at(-1)![0]).toBe('a');
+    // Neither account's record is written over.
+    expect(readOwnTags()[ANNA].map((kept) => kept.accountId).sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('whose this browser\'s list is', () => {
+  it('with settings sync it is the active login\'s: another one never shows or gets it', async () => {
+    settingsSync(true, ANNA);
+    browserList([CLIENTS]);
+    await start(ANNA);
+    await start(BEN);
+    expect(names(BEN)).toEqual(DEFAULT_KEYWORDS.map((tag) => tag.label));
+    addOwnTag(INVOICES, BEN);
+    await settled();
+    expect(serverNames(ben)).toEqual(['Invoices']);
+
+    // Ben's own list comes with Ben's settings, and joins what was started.
+    settingsSync(true, BEN);
+    browserList([{ id: 'support', label: 'Support', color: 'red' }]);
+    signIn(BEN);
+    moveBrowserList();
+    await settled();
+    expect(serverNames(ben)).toEqual(['Invoices', 'Support']);
+    expect(serverNames(anna)).toEqual(['Clients']);
+  });
+
+  it('a tag for a login whose server keeps none isn\'t put into the active one\'s list', async () => {
+    settingsSync(true, ANNA);
+    ben.advertised = false;
+    await start(ANNA);
+    addOwnTag(INVOICES, BEN);
+    await settled();
+    expect(names(BEN)).toContain('Invoices');
+    expect(names(ANNA)).not.toContain('Invoices');
+    settingsSync(true, BEN);
+    signIn(BEN);
+    await start(BEN);
+    expect(names()).toContain('Invoices');
+    expect(settings().emailKeywords).toContainEqual(expect.objectContaining({ id: 'invoices' }));
+  });
+
+  it('without sync a tag made for an account that keeps none is marked from the start', async () => {
+    ben.advertised = false;
+    signIn(BEN);
+    await start(BEN);
+    addOwnTag({ id: 'ben-private', label: 'Private', color: 'red' });
+    signIn(ANNA);
+    await start(ANNA);
+    expect(serverNames(anna)).not.toContain('Private');
+    addOwnTag(CLIENTS);
+    await settled();
+    expect(serverNames(anna)).toContain('Clients');
+    expect(serverNames(anna)).not.toContain('Private');
+    signIn(BEN);
+    expect(names()).toContain('Private');
+  });
+
+  it('an admin in somebody else\'s account neither shows nor writes their own list, and leaves nothing here', async () => {
+    browserList([CLIENTS]);
+    useAccountStore.setState((state) => ({ accounts: state.accounts.map((account) => (account.id === BEN ? { ...account, impersonated: true } : account)) }));
+    signIn(BEN);
+    await start(BEN);
+    expect(names()).toEqual(DEFAULT_KEYWORDS.map((tag) => tag.label));
+    addOwnTag(INVOICES);
+    await settled();
+    expect(serverNames(ben)).toEqual([...DEFAULT_KEYWORDS.map((tag) => tag.label), 'Invoices']);
+    expect(localStorage.getItem(OWN_TAGS_KEY)).toBeNull();
+    expect(settings().emailKeywords).toEqual([CLIENTS]);
+  });
+});
+
+describe('the organisation\'s word per login', () => {
+  it('a login whose domain has no own tags is neither read nor shown them, while the active one is', async () => {
+    const { rawPolicy } = usePolicyStore.getState();
+    const scopes = [{ id: 'corp', match: { domains: ['corp.example'] }, policy: { features: { customKeywordsEnabled: false }, defaults: { emailKeywords: [INVOICES] } } }];
+    usePolicyStore.setState({ rawPolicy: { ...rawPolicy, scopes } as never });
+    Object.assign(ben.client, { getUsername: () => 'ben@corp.example' });
+    ben.namespace = server({ clients: put('clients', 'Clients', 'teal') });
+    anna.namespace = server({ clients: put('clients', 'Clients', 'teal') });
+    await start(ANNA);
+    await start(BEN);
+    expect(names(ANNA)).toEqual(['Clients']);
+    expect(names(BEN)).toEqual(['Invoices']);
+    expect(ben.client.getBulwarkMetadata).not.toHaveBeenCalled();
+    expect(addOwnTag(INVOICES, BEN)).toBe(false);
+    usePolicyStore.setState({ rawPolicy });
+  });
+});
+
+describe('mail coming in', () => {
+  const push = (state: string) => emitPushStateChange({ '@type': 'StateChange', changed: { a: { Mailbox: state } } }, anna.client as never, 'active');
+
+  it('makes the tags be read once a minute, and a lone change after 5 seconds', async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red') });
+    await start();
+    vi.useFakeTimers();
+    const reads = () => anna.client.getBulwarkMetadata.mock.calls.length - 1;
+    for (let i = 0; i < 30; i++) {
+      push(`m${i}`);
+      await vi.advanceTimersByTimeAsync(2_000);
+    }
+    expect(reads()).toBe(1);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(reads()).toBe(2);
+    anna.write([{ path: ['tags', 'b'], value: put('b', 'B', 'red') }]);
+    push('change');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(names()).toEqual(['A', 'B']);
   });
 });

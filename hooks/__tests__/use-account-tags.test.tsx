@@ -1,10 +1,11 @@
 import { act, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TagBadge } from '@/components/email/tag-badge';
 import { TagPicker } from '@/components/email/tag-picker';
 import { TagScopeContext, tagScopeOf, type TagScope } from '../use-account-tags';
 import { useAuthStore } from '@/stores/auth-store';
 import { KEYWORD_PALETTE } from '@/stores/settings-keywords';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { resetSharedTags, sharedTagsKey, useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -32,7 +33,7 @@ function badge(tagId: string, scope?: TagScope | null) {
 beforeEach(() => {
   resetSharedTags();
   // No signed-in client: the entries below stay what the test sets.
-  useAuthStore.setState({ client: null, activeAccountId: null, getClientForAccount: (() => undefined) as never });
+  useAuthStore.setState({ client: null, activeAccountId: 'login-1', getClientForAccount: (() => undefined) as never });
   useSettingsStore.setState({ emailKeywords: [{ id: 'urgent', label: 'My urgent', color: 'blue' }], nestedTags: false });
 });
 afterEach(() => resetSharedTags());
@@ -74,6 +75,21 @@ describe('tag names and colours per account', () => {
     expect(screen.getByText('Team urgent')).toBeInTheDocument();
     expect(screen.getByText('Sales urgent')).toBeInTheDocument();
     expect(screen.getByText('My urgent')).toBeInTheDocument();
+  });
+});
+
+describe('a mailbox a person shared, reached through another login', () => {
+  it('reads that login\'s own tags, which it shows', async () => {
+    const read = vi.fn(async () => ({ tags: { tags: { urgent: { label: 'Of the other login', color: 'red' } }, deleted: {} } }));
+    const client = {
+      getAccountId: () => 'own', advertisesBulwarkMetadata: () => true, supportsBulwarkMetadata: () => true,
+      getPrincipalTypes: async () => ({ boss: 'individual' }), getBulwarkMetadata: read, discoverKeywords: vi.fn(),
+    };
+    usePolicyStore.setState({ loaded: true, partial: false });
+    useAuthStore.setState({ activeAccountId: 'login-1', getClientForAccount: ((id: string) => (id === 'login-2' ? client : undefined)) as never });
+    badge('urgent', { loginId: 'login-2', accountId: 'boss' });
+    expect(await screen.findByText('Of the other login')).toBeInTheDocument();
+    expect(read).toHaveBeenCalledWith('own');
   });
 });
 

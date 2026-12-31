@@ -118,7 +118,10 @@ function importedValue(key: string, value: unknown): unknown {
   // Per-account map (accountId -> identityId); ignore any legacy
   // global/non-record value rather than corrupting the map.
   if (key === 'preferredIdentityIds' && !isRecord(value)) return SKIP;
-  if (key === 'proofreadingPlugins' || key === 'proofreadingNoticeSeen' || key === 'emailKeywordsMoved') return booleanRecord(value);
+  if (key === 'proofreadingPlugins' || key === 'proofreadingNoticeSeen') return booleanRecord(value);
+  if (key === 'emailKeywordsMoved') {
+    return isRecord(value) ? Object.fromEntries(Object.entries(value).filter(([id, mark]) => id !== '__proto__' && (mark === true || (typeof mark === 'string' && mark !== '')))) : SKIP;
+  }
   if (key === 'writingLanguage' && !isWritingLanguage(value)) return SKIP;
   if ((key === 'hiddenSharedMailAccounts' || key === 'sharedMailAccountOrder' || key === 'unifiedExcludedSharedAccounts' || key === 'replyOnlyIdentities' || key === 'signatureSources') && !isRecord(value)) return SKIP;
   if (key === 'calendarVisibility') return isRecord(value) ? sanitizeLoginChoices(value) : SKIP;

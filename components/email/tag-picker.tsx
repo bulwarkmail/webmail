@@ -6,7 +6,7 @@ import { Check, Minus, Plus, Search } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { isComposingKey } from "@/lib/composing-key";
 import { addOwnTag, clientForLogin } from "@/stores/own-tags";
-import { ownTagsAllowed } from "@/stores/policy-keywords";
+import { tagPolicy } from "@/stores/tag-policy";
 import { useSettingsStore } from "@/stores/settings-store";
 import { KEYWORD_PALETTE_ROWS } from "@/stores/settings-keywords";
 import { SharedTagsSaveDeferredError, saveSharedTags, sharedTagsKey } from "@/stores/shared-tags-store";
@@ -80,7 +80,7 @@ export function TagPicker({
   // With own tags turned off (customKeywordsEnabled) the user's list is the
   // admin's, so there is none outside a group account either.
   const { locked: sharedLocked } = useRestriction("sharedTags");
-  const ownTagsEnabled = usePolicyStore(ownTagsAllowed);
+  const ownTagsEnabled = usePolicyStore((policy) => tagPolicy(effectiveScope?.loginId, policy).allowed);
   const inboxRights = useInboxRights(effectiveScope, shared);
   const mayCreate = shared ? !sharedLocked && maySetSharedTags(inboxRights) : ownTagsEnabled;
   const [creating, setCreating] = useState(false);

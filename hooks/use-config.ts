@@ -12,6 +12,7 @@ import { setStalwartSpamHeaders, setTrustedAuthservIds } from '@/lib/trusted-aut
 import { setServerRefusesHiddenFreeBusy } from '@/lib/jmap/free-busy';
 import { setPluginFrameLabel } from '@/lib/plugin-sandbox/frame-origin';
 import { configureErrorReporting, type ClientSettings } from '@/lib/error-reporting/client';
+import { noteSettingsSyncOffered } from '@/stores/settings-owner';
 
 export interface ConfigData {
   appName: string;
@@ -175,6 +176,7 @@ export async function fetchConfig(): Promise<ConfigData> {
   configPromise = (IS_LITE ? fetchLiteConfig() : fetchServerConfig())
     .then((data) => {
       configCache = data;
+      noteSettingsSyncOffered(data.settingsSyncEnabled === true);
       setNoThirdPartyTraffic(data.noThirdPartyTraffic === true);
       setCustomFaviconUpstream(data.customFaviconUpstream === true);
       setTrustedAuthservIds(data.trustedAuthservIds);

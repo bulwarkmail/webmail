@@ -25,11 +25,16 @@ describe('own work joined from two sessions', () => {
   });
 
   it('takes each login\'s later tags with the unsent changes of both, and brings no deleted tag back', () => {
-    const tags = (entries: object, pending: object[]) => ({ accountId: 'a', stored: { entries, extra: {}, patchable: true }, pending });
-    const joined = JSON.parse(joinOwnWork('account-tags',
-      JSON.stringify({ 'a@x': tags({ x: {}, y: {} }, [{ id: 'z', value: null }]), 'b@x': tags({ b: {} }, []) }),
-      JSON.stringify({ 'a@x': tags({ y: {} }, [{ id: 'y', value: null }]) })));
-    expect(joined).toEqual({ 'a@x': tags({ y: {} }, [{ id: 'z', value: null }, { id: 'y', value: null }]), 'b@x': tags({ b: {} }, []) });
+    const tags = (knownAt: number, entries: object, extra: object, pending: object[], done: string[] = []) =>
+      ({ accountId: 'a', server: 's', knownAt, stored: { entries, extra, patchable: true }, pending, done, told: [] });
+    const make = (id: string, at: number, key: string) => ({ id, value: { label: id }, at, key });
+    // Sealed with two tags on their way. One was sent and deleted elsewhere since, the other never arrived.
+    const sealed = { 'a@x': [tags(1, { a: {} }, { deleted: {} }, [make('gone', 100, 'k1'), make('mine', 100, 'k2')])], 'b@x': [tags(1, { b: {} }, {}, [])] };
+    const since = { 'a@x': [tags(2, { a: {} }, { deleted: { gone: 200 } }, [make('new', 300, 'k3')])] };
+    const joined = JSON.parse(joinOwnWork('account-tags', JSON.stringify(sealed), JSON.stringify(since)));
+    expect(joined['a@x'][0].pending.map((change: { id: string }) => change.id)).toEqual(['mine', 'new']);
+    expect(joined['a@x'][0].stored.extra.deleted).toEqual({ gone: 200 });
+    expect(joined['b@x']).toEqual(sealed['b@x']);
   });
 
   it('takes a plugin\'s later value, with what only the older one has, and doesn\'t mix lists whose order may mean something', () => {

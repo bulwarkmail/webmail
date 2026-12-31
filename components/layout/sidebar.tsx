@@ -23,7 +23,7 @@ import {
   type KeywordNode,
 } from "@/lib/keyword-nesting";
 import { Mailbox } from "@/lib/jmap/types";
-import { useOwnTags } from "@/hooks/use-account-tags";
+import { useOwnTags, useOwnTagsReady } from "@/hooks/use-account-tags";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { SIDEBAR_HEAD_BUTTON, SIDEBAR_ROW_DROP, sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
 import { SidebarHeading } from "@/components/layout/sidebar/sidebar-parts";
@@ -291,10 +291,10 @@ function SidebarImpl({
   const [collapsedCustomFolders, setCollapsedCustomFolders] = usePersistedState('sidebarCollapsedCustomFolders', () => new Set<string>(), stringSetFormat);
   const ownTags = useOwnTags();
   // The rest of OwnTagSync waits until the first mail is drawn; the tags are on screen before.
-  const policyLoaded = usePolicyStore((s) => s.loaded);
+  const ownTagsReady = useOwnTagsReady(activeAccountId);
   useEffect(() => {
-    if (activeAccountId && client && policyLoaded) loadOwnTags(activeAccountId);
-  }, [activeAccountId, client, policyLoaded]);
+    if (activeAccountId && client && ownTagsReady) loadOwnTags(activeAccountId);
+  }, [activeAccountId, client, ownTagsReady]);
   const nestedTags = useSettingsStore(s => s.nestedTags);
   const tagsAboveShared = usePolicyStore(s => s.isFeatureEnabled('tagsAboveSharedEnabled'));
   // A tag picked in a group account's shared tags (see SharedAccountTags).

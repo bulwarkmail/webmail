@@ -1,10 +1,9 @@
-// The tags an admin sets (`defaults.emailKeywords`, #1612), and whether people
-// have their own. Apart from settings-policy, which brings all settings along:
-// everything that shows a tag needs this.
+// The tags an admin sets (`defaults.emailKeywords`, #1612). Apart from
+// settings-policy, which brings all settings along: everything that shows a tag
+// needs this.
 
 import { isRecord } from '@/lib/is-record';
 import { MAX_KEYWORD_LABEL_LENGTH, isValidKeywordDefinitionId } from '@/lib/keyword-nesting';
-import { usePolicyStore } from './policy-store';
 import { KEYWORD_PALETTE, type KeywordDefinition } from './settings-keywords';
 
 /** The most tags a `defaults.emailKeywords` list may hold. */
@@ -30,11 +29,6 @@ export function policyKeywordList(value: unknown): KeywordDefinition[] | null {
     out.push({ id, label: label.trim(), color });
   }
   return out;
-}
-
-/** Whether people have tags of their own; else everyone sees the admin's list. */
-export function ownTagsAllowed(state = usePolicyStore.getState()): boolean {
-  return state.isFeatureEnabled('customKeywordsEnabled') && !state.isSettingLocked('emailKeywords');
 }
 
 /** Same tag: id, name and colour. */

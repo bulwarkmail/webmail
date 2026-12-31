@@ -20,7 +20,7 @@ import { personalTagId, saveTagEdit } from "@/lib/rename-tag";
 import { useAuthStore } from "@/stores/auth-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { getKeywordVisibility, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, type KeywordDefinition, type KeywordVisibility } from "@/stores/settings-keywords";
-import { ownTagsAllowed } from "@/stores/policy-keywords";
+import { tagPolicy } from "@/stores/tag-policy";
 import { updateOwnTag } from "@/stores/own-tags";
 import { toast } from "@/stores/toast-store";
 import { SidebarSectionHeader } from "@/components/layout/sidebar/section-header";
@@ -65,7 +65,7 @@ export function SidebarTagsSection({
   const tMailbox = useTranslations("mailbox_context_menu");
   // A tag's id, or null for the heading.
   const menu = useContextMenu<string | null>();
-  const locked = !usePolicyStore(ownTagsAllowed);
+  const locked = !usePolicyStore((policy) => tagPolicy(null, policy).allowed);
   const { offline } = useConnectionState();
   const client = useAuthStore((s) => s.client);
   const ownTags = useOwnTags();

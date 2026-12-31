@@ -7,7 +7,9 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { clientForLogin, loadOwnTags, ownTagsFrom } from "@/stores/own-tags";
+import { useAccountSubjects } from "@/lib/org/account-subjects";
 import { usePolicyStore } from "@/stores/policy-store";
+import { tagPolicy } from "@/stores/tag-policy";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { KeywordDefinition } from "@/stores/settings-keywords";
 import {
@@ -119,12 +121,10 @@ export function useInboxRights(scope: TagScope | null, enabled: boolean): Partia
   return accountId ? fromStore ?? fetched : undefined;
 }
 
-/** Starts loading a scope's tags (once per sign-in). */
+/** Starts loading a scope's tags (once per sign-in): a mailbox without tags of its own shows the login's. */
 export function ensureSharedTags(scope: TagScope): void {
-  if (scope.accountId === null) {
-    loadOwnTags(scope.loginId);
-    return;
-  }
+  loadOwnTags(scope.loginId);
+  if (scope.accountId === null) return;
   const client = clientForLogin(scope.loginId);
   if (client) void loadSharedTags(sharedTagsKey(scope.loginId, scope.accountId), scope.accountId, client);
 }
@@ -157,7 +157,23 @@ export function useOwnTags(loginId?: string | null): KeywordDefinition[] {
   const login = loginId ?? active;
   const entry = useSharedTagsStore((state) => (login ? state.entries[ownTagsKey(login)] : undefined));
   const browserList = useSettingsStore((state) => state.emailKeywords);
-  return usePolicyStore((policy) => ownTagsFrom(policy, entry, browserList));
+  useTagPolicyInputs(login);
+  return usePolicyStore((policy) => ownTagsFrom(login, tagPolicy(login, policy), entry, browserList));
+}
+
+/** Draws again when what the organisation says about a login that isn't active is worked out. */
+function useTagPolicyInputs(login: string | null | undefined): void {
+  useAccountSubjects((state) => (login ? state.subjects[login] : undefined));
+  useAccountSubjects((state) => (login ? state.settled[login] : undefined));
+}
+
+/** Whether a login's own tags may be read now: it is known that the organisation lets it. */
+export function useOwnTagsReady(loginId: string | null | undefined): boolean {
+  useTagPolicyInputs(loginId);
+  return usePolicyStore((policy) => {
+    const { allowed, settled } = tagPolicy(loginId, policy);
+    return allowed && settled;
+  });
 }
 
 /**
@@ -179,9 +195,10 @@ export function useAccountTags(scope?: TagScope | null): AccountTags {
   const loginId = effective?.loginId;
   const accountId = effective?.accountId;
 
+  const isReady = useOwnTagsReady(loginId);
   useEffect(() => {
     if (loginId && accountId !== undefined) ensureSharedTags({ loginId, accountId });
-  }, [loginId, accountId]);
+  }, [loginId, accountId, isReady]);
 
   return useMemo(() => {
     if (!key) return { definitions: personal, shared: false, status: "personal" };

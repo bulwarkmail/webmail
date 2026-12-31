@@ -14,7 +14,7 @@ import {
   type KeywordVisibility,
 } from '@/stores/settings-keywords';
 import { changeOwnTags, ownTags } from '@/stores/own-tags';
-import { ownTagsAllowed } from '@/stores/policy-keywords';
+import { tagPolicy } from '@/stores/tag-policy';
 import { keywordPointer } from '../jmap/patch-pointer';
 import { DEFAULT_KEYWORD_SCAN_LIMIT } from '../jmap/email-list';
 import { isServerSetKeyword } from '../jmap/server-keywords';
@@ -281,7 +281,7 @@ function assertKeywordIdArray(value: unknown, method: string): string[] {
 
 /** Changes the active login's own tags for a plugin. The change is worked out on the list being replaced. */
 function changePluginTags(method: string, change: (tags: KeywordDefinition[]) => KeywordDefinition[]): void {
-  if (!ownTagsAllowed()) throw new Error(`${method}: the administrator sets the tags`);
+  if (!tagPolicy().allowed) throw new Error(`${method}: the administrator sets the tags`);
   if (!changeOwnTags(change)) throw new Error(`${method}: the account has no room for more tags`);
 }
 
