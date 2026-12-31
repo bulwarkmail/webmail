@@ -174,7 +174,7 @@ export function NavigationRail({
   // Every signed-in account's inbox, as the favicon and the tab title count
   // it (mail-6), unless Notifications says to count the open one only.
   const inboxUnread = useAllInboxesUnread();
-  const overdueTasks = useOverdueTaskCount();
+  const overdueTasks = useOverdueTaskCount(appsShown.tasks);
   const isStalwartAdmin = useStalwartAdmin();
   // In the Pro shell the console's tab keeps its entry here, for a password admin too.
   const adminTabOpen = useProTabStore((s) => !!onNavigate && s.tabs.some((tab) => tab.kind === 'admin'));

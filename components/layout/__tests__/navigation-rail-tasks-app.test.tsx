@@ -38,6 +38,7 @@ beforeEach(() => {
   });
   useSettingsStore.setState({ enableCalendarTasks: true, showTasksApp: true });
   usePolicyStore.setState({ isFeatureEnabled: () => true } as never);
+  useTaskStore.setState({ tasks: [], fetchTasks: vi.fn().mockResolvedValue(undefined) } as never);
 });
 
 describe.each([
@@ -124,5 +125,12 @@ describe('the overdue badge (#2754)', () => {
     expect(badge()).toBeNull();
     expect(tasksLink()?.querySelector('[data-testid="rail-unread-dot"]')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'tasks, 1 overdue' })).toBeTruthy();
+  });
+
+  it('fetches tasks when the Tasks entry is shown so the badge populates after sign-in', () => {
+    const fetchTasks = vi.fn().mockResolvedValue(undefined);
+    useTaskStore.setState({ tasks: [], fetchTasks } as never);
+    render(<NavigationRail orientation="vertical" collapsed={false} />);
+    expect(fetchTasks).toHaveBeenCalledTimes(1);
   });
 });
