@@ -135,6 +135,8 @@ interface MailShortcutsOptions {
   isMobile: boolean;
   isScheduledView: boolean;
   isUnifiedView: boolean;
+  /** The reader is on screen in the list's place. */
+  messageCoversList: boolean;
   /** This view takes the keys that work from any tab, and the palette's commands (useMailDuty). */
   onDuty: boolean;
   /** This view's element: its own search field, with several views on the page. */
@@ -176,7 +178,7 @@ interface MailShortcutsOptions {
 export function useMailShortcuts({
     activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, conversationThread = null, ask,
     cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
-    isMobile, isScheduledView, isUnifiedView, onDuty, rootRef, mailboxes, viewMailboxes, mvShell, openFailure,
+    isMobile, isScheduledView, isUnifiedView, messageCoversList, onDuty, rootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
     selectedMailbox, selectedRowEmails, setCursorOnly, setMobileSearchOpen, setOpenFailure,
     setShowShortcutsModal, setSidebarOpen, showComposer, showCrossStarred, sidebarOpen, stepFrom,
@@ -206,9 +208,11 @@ export function useMailShortcuts({
     handleDeleteRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow, handleMoveRow, toggleStarWithUndo, markReadRow,
     setTagRow, handleEditAsNew, handleMarkFolderRead, handleRenameFolder, handleDeleteFolder,
   } = later;
-  // On a phone (or a narrow Pro pane), keyboard actions target only what is
-  // visible on screen: the open conversation, the open single message, or in
-  // the list any ticked rows - never a hidden selection behind them.
+  // Keyboard actions target only what is visible on screen. Where the reader
+  // takes the list's place (a phone, the focused layout, Mountain View, full
+  // screen), that is the message in it, as its toolbar does; the rows ticked
+  // behind it stay ticked and count again back in the list (#1231).
+  const shortcutsTargetSelection = selectedEmailKeys.size > 0 && !messageCoversList;
   const phoneConversation = isMobile && activeView === 'viewer' ? conversationThread : null;
   const phoneListOnly = isMobile && activeView === 'list';
   const visibleEmail = phoneConversation ? phoneConversation.latestEmail : (phoneListOnly ? null : selectedEmail);
@@ -452,12 +456,13 @@ export function useMailShortcuts({
           return;
         }
         const ids = messages.map(e => e.id);
+        const keys = new Set(messages.map(emailKeyFor));
         const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
         try {
           if (isInJunk) {
-            if (await batchUndoSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+            if (await batchUndoSpam(client, ids, keys)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
           } else {
-            if (await batchMarkAsSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+            if (await batchMarkAsSpam(client, ids, keys)) toastWithUndo(t('email_viewer.spam.toast_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
           }
         } catch (error) {
           console.error("Failed to batch toggle spam:", error);
@@ -552,8 +557,9 @@ export function useMailShortcuts({
       if (isScheduledView) return;
       selectAllEmails();
     },
+    // Escape, which also closes the open message: the first one goes back to the list as it was.
     onDeselectAll: () => {
-      clearSelection();
+      if (!messageCoversList) clearSelection();
     },
     // Shift + ↓/↑ (and Shift + j/k): grow or shrink the ticked range from the
     // open message without opening each row on the way. (#992)
@@ -600,8 +606,8 @@ export function useMailShortcuts({
     onToggleThreadExpansion: () => {
       // The reading pane shows the conversation; the list never unfolds it.
       if (isScheduledView || !client || paneConversationView) return;
-      if (!selectedEmail?.threadId) return;
-      const threadKey = threadKeyFor(selectedEmail);
+      if (!visibleEmail?.threadId) return;
+      const threadKey = threadKeyFor(visibleEmail);
       const store = emailStore.getState();
       const wasExpanded = store.expandedThreadIds.has(threadKey);
       store.toggleThreadExpansion(threadKey);
@@ -617,14 +623,10 @@ export function useMailShortcuts({
       }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [activeEmails, activeView, conversationThread, selectedEmail, selectedRowEmails, visibleEmail, visibleRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, viewMailboxes, isScheduledView, mvShell, cursorOnly, cursorList, keysMoveCursor, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading]);
+  }), [activeEmails, activeView, conversationThread, selectedEmail, selectedRowEmails, visibleEmail, visibleRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, viewMailboxes, isScheduledView, mvShell, cursorOnly, cursorList, keysMoveCursor, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading, messageCoversList, shortcutsTargetSelection]);
 
   // Initialize keyboard shortcuts
-  // Mountain View keeps the ticked rows while a message is read (#1231). The
-  // shortcuts then act on the message on screen, as its toolbar does, and
-  // reach the selection again back in the list.
   const openEmailInWindow = useOpenEmailInWindow();
-  const shortcutsTargetSelection = selectedEmailKeys.size > 0 && !phoneConversation && !(mvShell && !cursorOnly && selectedEmail);
   const singleKeyShortcuts = useSettingsStore((s) => s.singleKeyShortcuts);
   // Under Pro this page stays mounted behind other tabs. Its mail shortcuts
   // are only for when it is in front: e on the Calendar tab archived the mail
@@ -841,10 +843,10 @@ export function useMailShortcuts({
 
   // The desktop app's menu bar: the same handlers as the keys, and what's enabled
   // from what's on screen (lib/desktop/commands.ts).
-  const desktopTarget = !showComposer && (!!visibleEmail || selectedEmailKeys.size > 0);
+  const desktopTarget = !showComposer && (!!visibleEmail || shortcutsTargetSelection);
   // With several selected, a menu line acts on all of them or isn't offered: Reply to one
   // of seven, or Move for the open one only, would act on mail nobody picked.
-  const desktopMulti = selectedEmailKeys.size > 1 && !phoneConversation;
+  const desktopMulti = selectedEmailKeys.size > 1 && shortcutsTargetSelection;
   const desktopSingle = !showComposer && !!visibleEmail && !desktopMulti;
   // Message > Star on a selection does what the selection view's Star does: stars all of
   // them, or takes the star off when every one has it, and says which (desktop-p3-14).
@@ -946,8 +948,8 @@ export function useMailShortcuts({
     'message.reply': desktopSingle,
     'message.replyAll': desktopSingle,
     'message.forward': desktopSingle,
-    'message.markRead': desktopTarget && !(visibleEmail && (phoneConversation || selectedEmailKeys.size === 0) && visibleRowEmails.every((e) => e.keywords?.$seen)),
-    'message.markUnread': desktopTarget && !(visibleEmail && (phoneConversation || selectedEmailKeys.size === 0) && visibleRowEmails.every((e) => !e.keywords?.$seen)),
+    'message.markRead': desktopTarget && !(visibleEmail && !shortcutsTargetSelection && visibleRowEmails.every((e) => e.keywords?.$seen)),
+    'message.markUnread': desktopTarget && !(visibleEmail && !shortcutsTargetSelection && visibleRowEmails.every((e) => !e.keywords?.$seen)),
     // Checked: the shell says "Remove star".
     'message.star': desktopMulti
       ? { enabled: desktopTarget && !isScheduledView, checked: selectionAllStarred }

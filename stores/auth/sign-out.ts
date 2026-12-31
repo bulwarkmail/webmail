@@ -21,7 +21,7 @@ import { forgetLoginLeftovers, forgetSignedOutTemplates } from '@/lib/login-left
 import { useSearchHistoryStore } from '@/stores/search-history-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { authHooks } from '@/lib/plugin-hooks';
-import { forgetStoreOwners, readEvicted, useOfflineStore } from '@/lib/offline/state';
+import { forgetStoreOwners, readEnabled, readEvicted, storeHasWaiting } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet, LogoutOptions, LogoutReason } from './types';
 import { closingSlots, clearReleasedSlots, clearSlotCredentials, clearAllCredentials, shouldEndProviderSession, pickEndSessionSlot } from './slot-credentials';
 import { clients } from './connected-clients';
@@ -94,10 +94,10 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   }
   // A dropped account's data outlives anyone else's sign-out. The account that
   // signed out takes its own along when it leaves the registry.
-  purgeSignedOutData({ keepLocalStore: options.keepLocalStore || Object.keys(readEvicted()).length > 0 });
-  // An address with nothing kept for it has no reason to stay.
-  const { enabled } = useOfflineStore.getState();
-  forgetStoreOwners((account) => !enabled.includes(account));
+  purgeSignedOutData({ keepLocalStore: options.keepLocalStore || storeHasWaiting() });
+  // An address with nothing kept for it, and not listed for a sign-in, has no reason to stay.
+  const enabled = readEnabled();
+  forgetStoreOwners((account) => !enabled.includes(account) && !useAccountStore.getState().getAccountById(account));
   if (keptCalendarView) setCalendarViewAside(keptCalendarView);
   // Other tabs still hold the accounts' mail in memory.
   broadcastSignOut();

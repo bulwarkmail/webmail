@@ -1091,6 +1091,7 @@ describe('cross account undo', () => {
       });
       source.importRawEmail.mockResolvedValueOnce('back-2').mockResolvedValueOnce('back-3');
       const refresh = useEmailStore.getState().refreshCurrentMailbox;
+      useAuthStore.setState({ client: source as unknown as IJMAPClient });
 
       await expect(useEmailStore.getState().undoMove(
         {} as IJMAPClient,
@@ -1102,7 +1103,7 @@ describe('cross account undo', () => {
         [{ ...point('e2', 'srv-inbox-A'), id: 'back-2' }],
         [{ ...point('e3', 'srv-other-A'), id: 'back-3' }],
       ]);
-      expect(refresh).toHaveBeenCalled();
+      expect(refresh).toHaveBeenCalledWith(source);
     });
 
     it('does not take an id of another account for the moved message', async () => {

@@ -171,8 +171,12 @@
       "other_account": "Logowanie zostało przyjęte, ale serwer poczty nie potwierdza, że to to samo konto.",
       "name_in_use": "Ten adres należał do innego konta, które nadal jest w tej przeglądarce. Najpierw usuń stąd tamto konto, a potem zaloguj się ponownie.",
       "not_waiting": "Na to konto zalogowano się na innej karcie lub zostało tam usunięte. Otwórz ponownie stronę logowania.",
-      "account_limit": "Lista kont jest pełna. Najpierw usuń stąd jedno konto, a potem zaloguj się ponownie."
+      "account_limit": "Lista kont jest pełna. Najpierw usuń stąd jedno konto, a potem zaloguj się ponownie.",
+      "store_not_cleared": "Nie udało się odłożyć na bok danych przechowywanych na tym urządzeniu pod tą nazwą. Zamknij pozostałe karty Bulwarka i spróbuj ponownie.",
+      "browser_storage_full": "Pamięć przeglądarki dla Bulwarka jest pełna, dlatego nie udało się odłożyć na bok danych przechowywanych tu pod tą nazwą. Wyloguj konto, którego już tu nie potrzebujesz, i spróbuj ponownie albo usuń dane tej witryny w ustawieniach przeglądarki. Spowoduje to też usunięcie przechowywanych tu niewysłanych wiadomości."
     },
+    "remove_unsent": "Razem z tym kontem usuniemy: {items}.",
+    "remove_unsent_unknown": "To konto może mieć tu niewysłane wiadomości lub niezapisane zmiany. Zostaną usunięte.",
     "sign_in_as_new": "Zaloguj się jako nowe konto",
     "show_password": "Pokaż hasło",
     "hide_password": "Ukryj hasło",
@@ -208,10 +212,10 @@
     "demo_tagline": "Wypróbuj w pełni funkcjonalnego klienta poczty. Konto nie jest wymagane.",
     "demo_no_signup": "Bez rejestracji - eksploruj swobodnie z przykładowymi danymi",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Otworzyć aplikację mobilną Bulwark?",
+      "description": "Ta strona logowania została otwarta przez aplikację na tym urządzeniu. Twoje logowanie dla {username} zostanie przekazane aplikacji, która zarejestrowała link Bulwark. Kontynuuj tylko wtedy, gdy rozpoczęto to w aplikacji mobilnej Bulwark.",
+      "confirm": "Przekaż do aplikacji",
+      "cancel": "Zostań w poczcie w przeglądarce"
     },
     "web_app": {
       "entry_title": "Wpisz kod z przeglądarki",
@@ -371,9 +375,9 @@
     "unified_all_unread": "Wszystkie nieprzeczytane",
     "unified_all_starred": "Wszystkie oznaczone gwiazdką",
     "unified_all_mail": "Cała poczta",
-    "remove_account": "Remove account",
+    "remove_account": "Usuń konto",
     "remove_account_title": "Usunąć konto?",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "Usunąć {account} z tego urządzenia? Możesz dodać je później ponownie.",
     "labels": "Etykiety",
     "create_label": "Utwórz etykietę",
     "mv_tasks": "Zadania",
@@ -562,7 +566,7 @@
     },
     "permanent_delete_confirm_title": "Trwale usunąć tę wiadomość?",
     "permanent_delete_confirm_message": "Ta wiadomość zostanie trwale usunięta. Tej operacji nie można cofnąć.",
-    "permanent_delete_confirm_batch_message": "{count, plural, one {1 wiadomość zostanie trwale usunięta} other {# wiadomości zostanie trwale usuniętych}}. Tej operacji nie można cofnąć.",
+    "permanent_delete_confirm_batch_message": "{count, plural, one {1 wiadomość zostanie trwale usunięta} few {# wiadomości zostaną trwale usunięte} many {# wiadomości zostanie trwale usuniętych} other {# wiadomości zostanie trwale usuniętych}}. Tej operacji nie można cofnąć.",
     "empty_folder": {
       "button": "Opróżnij folder",
       "confirm_title": "Opróżnij folder",
@@ -677,7 +681,7 @@
     "forward": "Przekaż dalej",
     "delete": "Usuń",
     "archive": "Archiwizuj",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "Nie znaleziono folderu Archiwum — nie można zarchiwizować wiadomości",
     "star": "Oznacz gwiazdką",
     "unstar": "Usuń gwiazdkę",
     "mark_unread": "Oznacz jako nieprzeczytane",
@@ -1217,13 +1221,13 @@
     "leave_line": "{count, plural, one {Opuści {folder} i zostanie w swoim drugim folderze.} few {# wiadomości opuści {folder} i zostanie w swoich innych folderach.} many {# wiadomości opuści {folder} i zostanie w swoich innych folderach.} other {# wiadomości opuści {folder} i zostanie w swoich innych folderach.}}",
     "leave_title": "Usunąć z {folder}?",
     "remove": "Usuń",
-    "delete_conversations_title": "{count, plural, one {Usunąć tę rozmowę?} other {Usunąć # rozmów?}}",
+    "delete_conversations_title": "{count, plural, one {Usunąć tę rozmowę?} few {Usunąć # rozmowy?} many {Usunąć # rozmów?} other {Usunąć # rozmów?}}",
     "delete_conversations_message": "{count, plural, one {Jej wiadomości trafią do kosza.} other {Ich wiadomości trafią do kosza.}}",
-    "delete_conversations_confirm_message": "Czy na pewno chcesz usunąć {count, plural, one {1 rozmowę} other {# rozmów}}?",
-    "delete_conversations_forever_title": "{count, plural, one {Usunąć tę rozmowę na stałe?} other {Usunąć te # rozmów na stałe?}}",
-    "delete_mixed_forever_leave": "{forever, plural, one {# wiadomość zostanie usunięta na stałe} other {# wiadomości zostanie usuniętych na stałe}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} other {# opuszczą {folder} i zostaną w innych folderach}}.",
-    "delete_mixed_trash_leave": "{trash, plural, one {# wiadomość trafi do kosza} other {# wiadomości trafi do kosza}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} other {# opuszczą {folder} i zostaną w innych folderach}}.",
-    "delete_mixed_all": "{forever, plural, one {# wiadomość zostanie usunięta na stałe} other {# wiadomości zostanie usuniętych na stałe}}, {trash, plural, other {# trafi do kosza}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} other {# opuszczą {folder} i zostaną w innych folderach}}."
+    "delete_conversations_confirm_message": "Czy na pewno chcesz usunąć {count, plural, one {1 rozmowę} few {# rozmowy} many {# rozmów} other {# rozmów}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Usunąć tę rozmowę na stałe?} few {Usunąć te # rozmowy na stałe?} many {Usunąć te # rozmów na stałe?} other {Usunąć te # rozmów na stałe?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# wiadomość zostanie usunięta na stałe} few {# wiadomości zostaną usunięte na stałe} many {# wiadomości zostanie usuniętych na stałe} other {# wiadomości zostanie usuniętych na stałe}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} few {# opuszczą {folder} i zostaną w innych folderach} many {# opuści {folder} i zostanie w innych folderach} other {# opuści {folder} i zostanie w innych folderach}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# wiadomość trafi do kosza} few {# wiadomości trafią do kosza} many {# wiadomości trafi do kosza} other {# wiadomości trafi do kosza}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} few {# opuszczą {folder} i zostaną w innych folderach} many {# opuści {folder} i zostanie w innych folderach} other {# opuści {folder} i zostanie w innych folderach}}.",
+    "delete_mixed_all": "{forever, plural, one {# wiadomość zostanie usunięta na stałe} few {# wiadomości zostaną usunięte na stałe} many {# wiadomości zostanie usuniętych na stałe} other {# wiadomości zostanie usuniętych na stałe}}, {trash, plural, one {# trafi do kosza} few {# trafią do kosza} many {# trafi do kosza} other {# trafi do kosza}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} few {# opuszczą {folder} i zostaną w innych folderach} many {# opuści {folder} i zostanie w innych folderach} other {# opuści {folder} i zostanie w innych folderach}}."
   },
   "external_mail": {
     "sender_label": "Zewnętrzny",
@@ -1289,7 +1293,7 @@
     "send": "Wyślij",
     "cancel": "Anuluj",
     "attach": "Załącz",
-    "attach_photos": "Photos & Videos",
+    "attach_photos": "Zdjęcia i filmy",
     "attach_files": "Files",
     "attach_from_files": "Dołącz z Plików",
     "files_picker": {
@@ -1303,6 +1307,7 @@
     "saving": "Zapisywanie...",
     "draft_saved": "Szkic zapisany",
     "save_failed": "Nie udało się zapisać",
+    "plugin_save_failed": "Nie zapisano szkicu, ponieważ wtyczka nie mogła go przygotować.",
     "discard_signed_out": "Wersja robocza nie została usunięta: konto, w którym ją zapisano, nie jest już zalogowane. Pozostaje w wersjach roboczych tego konta.",
     "to_placeholder": "Adresy e-mail odbiorców",
     "cc_placeholder": "Odbiorcy DW",
@@ -1683,7 +1688,7 @@
     "filters_save_failed": "Nie udało się zapisać filtrów",
     "filters_deleted": "Reguła filtra usunięta",
     "templates_exported": "Szablony wyeksportowane",
-    "templates_imported": "{count, plural, one {# szablon zaimportowany} other {# szablonów zaimportowanych}}",
+    "templates_imported": "{count, plural, one {# szablon zaimportowany} few {# szablony zaimportowane} many {# szablonów zaimportowanych} other {# szablonów zaimportowanych}}",
     "templates_import_errors": "Niektóre szablony nie mogły zostać zaimportowane",
     "templates_import_empty": "Nie znaleziono szablonów w pliku",
     "export_email_error": "Nie udało się wyeksportować wiadomości",
@@ -1708,9 +1713,9 @@
     "tag_removed": "Etykieta usunięta",
     "tag_removed_count": "{count, plural, one {Usunięto etykietę z # wiadomości} few {Usunięto etykietę z # wiadomości} many {Usunięto etykietę z # wiadomości} other {Usunięto etykietę z # wiadomości}}",
     "new_mail_count": "{count, plural, one {# nowa wiadomość} few {# nowe wiadomości} many {# nowych wiadomości} other {# nowych wiadomości}}",
-    "deleted_mixed_forever_leave": "{forever, plural, one {# wiadomość usunięta na stałe} other {# wiadomości usuniętych na stałe}}, {leave, plural, other {# usunięto z {folder}}}",
-    "deleted_mixed_trash_leave": "{trash, plural, one {# wiadomość przeniesiona do kosza} other {# wiadomości przeniesionych do kosza}}, {leave, plural, other {# usunięto z {folder}}}",
-    "deleted_mixed_all": "{forever, plural, one {# wiadomość usunięta na stałe} other {# wiadomości usuniętych na stałe}}, {trash, plural, other {# do kosza}}, {leave, plural, other {# usunięto z {folder}}}"
+    "deleted_mixed_forever_leave": "{forever, plural, one {# wiadomość usunięta na stałe} few {# wiadomości usunięte na stałe} many {# wiadomości usuniętych na stałe} other {# wiadomości usuniętych na stałe}}, {leave, plural, one {# usunięto z {folder}} few {# usunięto z {folder}} many {# usunięto z {folder}} other {# usunięto z {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# wiadomość przeniesiona do kosza} few {# wiadomości przeniesione do kosza} many {# wiadomości przeniesionych do kosza} other {# wiadomości przeniesionych do kosza}}, {leave, plural, one {# usunięto z {folder}} few {# usunięto z {folder}} many {# usunięto z {folder}} other {# usunięto z {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# wiadomość usunięta na stałe} few {# wiadomości usunięte na stałe} many {# wiadomości usuniętych na stałe} other {# wiadomości usuniętych na stałe}}, {trash, plural, one {# do kosza} few {# do kosza} many {# do kosza} other {# do kosza}}, {leave, plural, one {# usunięto z {folder}} few {# usunięto z {folder}} many {# usunięto z {folder}} other {# usunięto z {folder}}}"
   },
   "org_notice": {
     "label": "Ogłoszenie",
@@ -2041,8 +2046,8 @@
         "label": "Wspólna skrzynka",
         "description": "Wyświetlaj połączone foldery (Odebrane, Wysłane itp.) aktywnego konta i jego udostępnionych folderów. Sekcja pojawia się tylko wtedy, gdy jest co połączyć: włączone jest łączenie wszystkich kont i połączono więcej niż jedno konto, poniżej uwzględniono skrzynkę grupową albo włączono Całą pocztę, Nieprzeczytane lub Oznaczone gwiazdką. Te trzy to osobne opcje, które pojawiają się dopiero wtedy, gdy włączy je administrator.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "Wszystkie konta",
+          "description": "Połącz wspólną skrzynkę ze wszystkich podłączonych kont zamiast ograniczać ją do aktywnego konta."
         },
         "include_group": {
           "label": "Uwzględnij skrzynki grupowe",
@@ -2054,8 +2059,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "Dotyczy konta {account}.",
+        "no_folders": "Brak dostępnych folderów."
       },
       "colorful_sidebar_icons": {
         "label": "Kolorowe ikony paska bocznego",
@@ -2063,7 +2068,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "Podświetl każdy wiersz wiadomości kolorem jej pierwszej etykiety. Wyłącz, aby wiersze pozostały neutralne; kropki i etykiety nadal pokazują kolor."
       },
       "show_folder_total_count": {
         "label": "Pokaż łączną liczbę wiadomości",
@@ -2187,11 +2192,11 @@
         "relax": "Relaks"
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Wszystkie konta",
+        "description": "Włącz lub wyłącz powiadomienia push dla wielu kont naraz. Jedna subskrypcja przeglądarki obsługuje je wszystkie.",
+        "select_all": "Zaznacz wszystkie podłączone konta",
+        "state_on": "powiadomienia włączone",
+        "state_off": "powiadomienia wyłączone"
       },
       "sound_selection": {
         "title": "Dźwięk",
@@ -2206,8 +2211,8 @@
         "enabled_desc": "Pokazuj powiadomienia po nadejściu nowych wiadomości e-mail",
         "sound": "Dźwięk nowej poczty",
         "sound_desc": "Odtwarzaj sygnał dźwiękowy po nadejściu nowych wiadomości e-mail",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Tylko Odebrane",
+        "inbox_only_desc": "Powiadamiaj tylko o wiadomościach trafiających do Odebranych; pomijaj wiadomości przenoszone przez filtr do innego folderu"
       },
       "calendar": {
         "title": "Powiadomienia kalendarza",
@@ -2232,7 +2237,7 @@
         "status_active": "Aktywne na tym urządzeniu",
         "status_busy": "Przetwarzanie…",
         "status_inactive": "Niewłączone na tym urządzeniu",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Powiadomienia Web Push nie są dostępne w Bulwark Lite — wymagają serwera Bulwark.",
         "status_demo": "Powiadomienia w tle nie są dostępne w wersji demonstracyjnej.",
         "title": "Powiadomienia, gdy {appName} jest zamknięty",
         "devices_title": "Zarejestrowane urządzenia",
@@ -2290,8 +2295,8 @@
         "preview_older": "Starsze:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "Region formatu daty",
+        "description": "Kolejność elementów w datach liczbowych (dzień, miesiąc, rok)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2310,9 +2315,9 @@
         "monday": "Poniedziałek"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "Strefa czasowa",
+        "description": "Pokazuj godziny w poczcie i kalendarzu w tej strefie czasowej zamiast strefy przeglądarki",
+        "auto": "Automatycznie ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2748,43 +2753,43 @@
         "add": "Dodaj konto"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "Kopia zapasowa listy kont",
+        "description": "Zapisz listę kont z tej przeglądarki na serwerze, zaszyfrowaną hasłem znanym tylko Tobie, i przywróć ją na innym urządzeniu. Hasła do skrzynek nie są zapisywane: do każdego przywróconego konta logujesz się samodzielnie.",
+        "description_passwords": "Zapisz listę kont z tej przeglądarki na serwerze, zaszyfrowaną hasłem znanym tylko Tobie, i przywróć ją na innym urządzeniu. Możesz dołączyć hasła do skrzynek, aby przywrócone konta logowały się same.",
+        "status_none": "Nie zapisano listy dla konta {account}.",
+        "status_saved": "Zapisano listę dla konta {account}.",
+        "save": "Zapisz listę",
+        "restore": "Przywróć listę",
+        "delete": "Usuń zapisaną listę",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "Usunąć zapisaną listę kont z serwera?",
         "delete_message": "Inne urządzenia nie będą już mogły przywrócić z niej kont.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
+        "password": "Hasło kopii zapasowej",
+        "password_hint": "Co najmniej 10 znaków. Nie da się go odzyskać: jeśli je zapomnisz, zapisz listę ponownie z nowym hasłem.",
+        "restore_hint": "Hasło wybrane podczas zapisywania listy.",
+        "confirm": "Potwierdź hasło",
+        "include_passwords": "Dołącz hasła skrzynek",
+        "include_passwords_hint": "Konta zalogowane tutaj hasłem zalogują się same po przywróceniu. Każdy, kto zna hasło kopii zapasowej, uzyska dostęp do każdej skrzynki z listy.",
+        "saved": "Zapisano listę ({count, plural, one {# konto} few {# konta} many {# kont} other {# kont}}).",
+        "restored": "Dodano kont: {added}. Zaktualizowano istniejących kont: {updated}. Otwórz każde nowe konto na liście kont, aby się zalogować.",
+        "restored_signed_in": "Dodano kont: {added}. Zaktualizowano istniejących kont: {updated}.",
+        "skipped": "{count, plural, one {Nie dodano # konta} few {Nie dodano # kont} many {Nie dodano # kont} other {Nie dodano # kont}}: osiągnięto limit kont.",
+        "saved_passwords": "Dołączono hasła dla {count, plural, one {# konta} few {# kont} many {# kont} other {# kont}}.",
+        "signed_in": "Zalogowano do {count, plural, one {# konta} few {# kont} many {# kont} other {# kont}} przy użyciu zapisanego hasła.",
+        "sign_in_failed": "{count, plural, one {Odrzucono # zapisane hasło} few {Odrzucono # zapisane hasła} many {Odrzucono # zapisanych haseł} other {Odrzucono # zapisanych haseł}}: zaloguj się na te konta z listy kont.",
+        "deleted": "Usunięto zapisaną listę.",
         "save_again": "Jeśli wcześniej zapisano listę, należy zapisać ją ponownie.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "prompt_title": "Przywrócić pozostałe konta?",
+        "prompt_description": "Dla konta {account} zapisano listę kont. Wpisz hasło kopii zapasowej, aby dodać je do tej przeglądarki, albo zrób to później w Ustawieniach.",
+        "prompt_not_now": "Nie teraz",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "Hasła nie są takie same.",
+          "password_length": "Użyj co najmniej 10 znaków.",
+          "unlock_failed": "Nieprawidłowe hasło lub lista została zapisana dla innego konta.",
+          "owner_signin_required": "Zaloguj się ponownie na to konto i spróbuj jeszcze raz.",
+          "https_required": "Wymagane jest bezpieczne połączenie (HTTPS).",
+          "storage_failed": "Serwer nie mógł odczytać ani zapisać listy. Spróbuj ponownie później."
         },
         "other_server": "{count, plural, one {Nie dodano # konta} few {Nie dodano # kont} many {Nie dodano # kont} other {Nie dodano # konta}}: w tej przeglądarce jest już konto z tą samą nazwą użytkownika na innym serwerze pod tym samym adresem. Najpierw usuń tamto konto, a potem przywróć listę ponownie."
       },
@@ -3204,7 +3209,7 @@
         "button": "Pokaż skróty"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "Odśwież dane w pamięci podręcznej",
         "description": "Ponownie wczytaj kontakty, kalendarze i foldery z serwera. Pozostajesz zalogowany.",
         "button": "Refresh",
         "confirm_title": "Odświeżyć dane w pamięci podręcznej?"
@@ -3589,7 +3594,7 @@
       "confirm_delete": "Usuń",
       "no_templates": "Brak szablonów",
       "manage": "Zarządzaj szablonami",
-      "count": "{count, plural, one {# szablon} other {# szablonów}}",
+      "count": "{count, plural, one {# szablon} few {# szablony} many {# szablonów} other {# szablonów}}",
       "export_import": "Eksport i import",
       "export_import_description": "Twórz kopie zapasowe szablonów lub przenoś je na inne urządzenie",
       "export": "Eksportuj",
@@ -4509,13 +4514,13 @@
     "trash_tree_rules": "Przenieść „{name}” ({contents}) do kosza i wyłączyć {ruleCount, plural, =1 {regułę filtra} other {reguły filtrów}} {rules}?",
     "disable_rules": "{ruleCount, plural, =1 {Zostanie wyłączona reguła filtra} other {Zostaną wyłączone reguły filtrów}} {rules}.",
     "readonly_rules": "{ruleCount, plural, =1 {Reguła filtra} other {Reguły filtrów}} {rules} {ruleCount, plural, =1 {pozostanie aktywna} other {pozostaną aktywne}}.",
-    "filters_unavailable": "Tutaj nie można sprawdzić filtrów.",
+    "filters_unavailable": "Nie można tu sprawdzić wszystkich filtrów.",
     "empty_tree": "Trwale usunąć zawartość kosza ({folders} i {messages})?",
     "quoted": "„{name}”",
     "folder_count": "{count, plural, one {# folder} few {# foldery} many {# folderów} other {# folderu}}",
     "tree_changed": "Zawartość folderu się zmieniła. Sprawdź ją i spróbuj ponownie.",
     "move_unknown": "Nie udało się potwierdzić przeniesienia. Sprawdź kosz.",
-    "delete_incomplete": "Usuwanie nie zostało zakończone. Sprawdź, które foldery pozostały.",
+    "delete_incomplete": "Część folderów mogła już zostać usunięta. Sprawdź, które pozostały.",
     "filters_off": "Niektóre filtry mogą być nadal wyłączone. Sprawdź filtry.",
     "folder_restored": "Przywrócono folder. Sprawdź, które reguły filtrów są nadal wyłączone.",
     "placeholder_folder_name": "Nazwa folderu",
@@ -4955,7 +4960,7 @@
       "calendar_uri": "Adres URL kalendarza",
       "scheduling_uri": "Adres URL planowania",
       "freebusy_uri": "Adres URL wolny/zajęty",
-      "section_contact": "Contact details",
+      "section_contact": "Dane kontaktowe",
       "section_work": "Work",
       "section_personal": "Personal",
       "email_default_label": "Email",
@@ -4976,13 +4981,13 @@
     "activity": {
       "recent_emails": "Recent Emails",
       "upcoming_events": "Upcoming Events",
-      "no_emails": "No recent emails",
-      "no_events": "No upcoming events",
-      "no_subject": "(No subject)",
-      "no_title": "(No title)",
+      "no_emails": "Brak ostatnich wiadomości",
+      "no_events": "Brak nadchodzących wydarzeń",
+      "no_subject": "(Brak tematu)",
+      "no_title": "(Brak tytułu)",
       "load_failed": "Failed to load",
-      "unknown_sender": "Unknown sender",
-      "all_day": "All day"
+      "unknown_sender": "Nieznany nadawca",
+      "all_day": "Cały dzień"
     },
     "form": {
       "create_title": "Nowy kontakt",
@@ -5118,7 +5123,7 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address.",
+      "no_member_emails": "Ta grupa nie ma członków z adresem e-mail.",
       "contacts_kept": "Kontakty w niej pozostaną."
     },
     "import": {
@@ -5126,14 +5131,14 @@
       "file_types": "pliki .vcf lub .vcard",
       "no_contacts": "Nie znaleziono kontaktów w pliku",
       "parse_error": "Nie udało się przetworzyć pliku vCard",
-      "found": "{count, plural, one {Znaleziono 1 kontakt} other {Znaleziono # kontaktów}}",
+      "found": "{count, plural, one {Znaleziono 1 kontakt} few {Znaleziono # kontakty} many {Znaleziono # kontaktów} other {Znaleziono # kontaktów}}",
       "duplicate": "Duplikat",
       "select_all": "Zaznacz wszystko",
       "deselect_all": "Odznacz wszystko",
-      "selected": "{count, plural, one {1 zaznaczony} other {# zaznaczonych}}",
+      "selected": "{count, plural, one {1 zaznaczony} few {# zaznaczone} many {# zaznaczonych} other {# zaznaczonych}}",
       "import_button": "Importuj",
       "importing": "Importowanie...",
-      "success": "{count, plural, one {Zaimportowano 1 kontakt} other {Zaimportowano # kontaktów}}",
+      "success": "{count, plural, one {Zaimportowano 1 kontakt} few {Zaimportowano # kontakty} many {Zaimportowano # kontaktów} other {Zaimportowano # kontaktów}}",
       "not_imported": "{count, plural, one {Nie udało się zaimportować 1 kontaktu} few {Nie udało się zaimportować # kontaktów} many {Nie udało się zaimportować # kontaktów} other {Nie udało się zaimportować # kontaktu}}",
       "not_loaded": "Nie udało się wczytać kontaktów, więc nie wiadomo, które już istnieją. Spróbuj ponownie.",
       "not_all_read": "Nie udało się odczytać wszystkich książek adresowych, więc być może nie wszystkie duplikaty są tu oznaczone.",
@@ -5143,14 +5148,14 @@
     },
     "export": {
       "title": "Eksportuj kontakty",
-      "success": "{count, plural, one {Wyeksportowano 1 kontakt} other {Wyeksportowano # kontaktów}}",
+      "success": "{count, plural, one {Wyeksportowano 1 kontakt} few {Wyeksportowano # kontakty} many {Wyeksportowano # kontaktów} other {Wyeksportowano # kontaktów}}",
       "exporting": "Eksportowanie..."
     },
     "bulk": {
-      "selected": "{count, plural, one {1 zaznaczony} other {# zaznaczonych}}",
+      "selected": "{count, plural, one {1 zaznaczony} few {# zaznaczone} many {# zaznaczonych} other {# zaznaczonych}}",
       "select_all": "Zaznacz wszystko",
-      "delete_confirm": "Usunąć {count, plural, one {1 kontakt} other {# kontaktów}}?",
-      "deleted": "{count, plural, one {Usunięto 1 kontakt} other {Usunięto # kontaktów}}",
+      "delete_confirm": "Usunąć {count, plural, one {1 kontakt} few {# kontakty} many {# kontaktów} other {# kontaktów}}?",
+      "deleted": "{count, plural, one {Usunięto 1 kontakt} few {Usunięto # kontakty} many {Usunięto # kontaktów} other {Usunięto # kontaktów}}",
       "add_to_group": "Dodaj do grupy",
       "choose_group": "Wybierz grupę",
       "new_group": "Nowa grupa…",
@@ -5508,8 +5513,8 @@
       "title": "Przypomnienie",
       "none": "Brak przypomnienia",
       "at_time": "W czasie wydarzenia",
-      "minutes_before": "{count, plural, one {# minutę przed} other {# minut przed}}",
-      "hours_before": "{count, plural, one {# godzinę przed} other {# godzin przed}}",
+      "minutes_before": "{count, plural, one {# minutę przed} few {# minuty przed} many {# minut przed} other {# minut przed}}",
+      "hours_before": "{count, plural, one {# godzinę przed} few {# godziny przed} many {# godzin przed} other {# godzin przed}}",
       "days_before": "{count, plural, one {# dzień przed} other {# dni przed}}",
       "weeks_before": "{count, plural, one {# tydzień przed} few {# tygodnie przed} many {# tygodni przed} other {# tygodnia przed}}",
       "unit_minutes_before": "minut przed",
@@ -5615,8 +5620,8 @@
       "notInvited": "Stąd nie wysłano zaproszenia, więc i odwołania, do: {names}.",
       "noAddress": "Brak prawidłowego adresu e-mail dla: {names}.",
       "over": "Spotkanie się zakończyło, więc do nikogo nie napisano.",
-      "tooMany": "Zaproszenia można wysłać najwyżej do {limit} osób na godzinę. Spróbuj ponownie później.",
-      "tooManyGuests": "Zaproszenia można wysłać najwyżej do {limit} osób na godzinę, a to spotkanie ma ich więcej.",
+      "tooMany": "Zaproszenia można wysłać najwyżej do {limit, plural, =1 {# osoby} other {# osób}} na godzinę. Spróbuj ponownie później.",
+      "tooManyGuests": "Zaproszenia można wysłać najwyżej do {limit, plural, =1 {# osoby} other {# osób}} na godzinę, a to spotkanie ma ich więcej.",
       "notYours": "Nie ma wśród Twoich adresów nadawcy: {names}.",
       "organizerChanged": "Nie można zmienić organizatora wydarzenia.",
       "told": "Wiadomość dotarła już do: {names}.",
@@ -6042,7 +6047,7 @@
     "clear_all": "Wyczyść wszystko",
     "toggle_filters": "Filtry",
     "advanced_filters_tooltip": "Zaawansowane filtry wyszukiwania",
-    "results_found": "{count, plural, =0 {Nie znaleziono wyników} one {Znaleziono # wynik} other {Znaleziono # wyników}}",
+    "results_found": "{count, plural, =0 {Nie znaleziono wyników} one {Znaleziono # wynik} few {Znaleziono # wyniki} many {Znaleziono # wyników} other {Znaleziono # wyników}}",
     "results_found_more": "Znaleziono {count}+ wyników",
     "suggestions_recent": "Ostatnie wyszukiwania",
     "suggestions_people": "Osoby",
@@ -6119,7 +6124,7 @@
     "file": "Plik",
     "symlink": "Dowiązanie symboliczne",
     "uploading": "Przesyłanie...",
-    "upload_success": "{count, plural, one {Przesłano 1 plik} other {Przesłano # plików}}",
+    "upload_success": "{count, plural, one {Przesłano 1 plik} few {Przesłano # pliki} many {Przesłano # plików} other {Przesłano # plików}}",
     "upload_error": "Nie udało się przesłać pliku",
     "upload_failed": "{count, plural, one {Nie udało się przesłać 1 pliku} few {Nie udało się przesłać # plików} many {Nie udało się przesłać # plików} other {Nie udało się przesłać # pliku}}",
     "error_over_quota": "Osiągnięto limit plików lub folderów. Usuń niektóre i spróbuj ponownie.",
@@ -6195,7 +6200,7 @@
     "cut": "Wytnij",
     "copy": "Kopiuj",
     "paste": "Wklej",
-    "move_success": "{count, plural, one {Przeniesiono 1 element} other {Przeniesiono # elementów}}",
+    "move_success": "{count, plural, one {Przeniesiono 1 element} few {Przeniesiono # elementy} many {Przeniesiono # elementów} other {Przeniesiono # elementów}}",
     "move_error": "Nie udało się przenieść",
     "move_to": "Przenieś do…",
     "move_to_title": "Przenieś do",
@@ -6216,8 +6221,8 @@
     "duplicate_error": "Nie udało się zduplikować",
     "share": "Share",
     "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "shared_with_me": "Udostępnione dla mnie",
+    "shared_by": "Udostępnione przez {name}",
     "shared_files_from": "Pliki od {name}",
     "create_file_success": "Plik utworzono",
     "create_file_error": "Nie udało się utworzyć pliku",
@@ -6989,6 +6994,19 @@
     "reload": "Odśwież"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# niewysłana wiadomość} few {# niewysłane wiadomości} many {# niewysłanych wiadomości} other {# niewysłanej wiadomości}}",
+      "changes": "{count, plural, one {# zmiana niezapisana na serwerze} few {# zmiany niezapisane na serwerze} many {# zmian niezapisanych na serwerze} other {# zmiany niezapisanej na serwerze}}"
+    },
+    "set_aside": {
+      "text": "Przechowywane na tym urządzeniu w zamknięciu, z wcześniejszego konta o tej nazwie: {items}.",
+      "text_unknown": "Na tym urządzeniu mogą być przechowywane w zamknięciu niewysłane wiadomości lub niezapisane zmiany wcześniejszego konta o tej nazwie.",
+      "delete": "Usuń",
+      "delete_note": "Nie są wyświetlane ani wysyłane. Usunięcia nie można cofnąć.",
+      "checking": "Bulwark jeszcze sprawdza coś, co jest przechowywane na tym urządzeniu dla tego konta. Pomoże zamknięcie jego pozostałych kart.",
+      "own": "Twoje wcześniejsze niewysłane wiadomości i zmiany są przechowywane na tym urządzeniu. Wrócą, gdy nic innego nie będzie czekać na wysłanie.",
+      "since": "Od {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Czytaj i pisz pocztę na tym urządzeniu bez połączenia.",
@@ -7093,11 +7111,11 @@
     "confirm_accounts": "Wszystkie konta zostaną wylogowane",
     "confirm_button": "Usuń wszystko",
     "note_unknown": "Twoja organizacja usunęła dane tego konta z tego urządzenia. Mogły też zostać usunięte niewysłane wiadomości.",
-    "refused_waiting": "Niewysłane wiadomości czekające na nowe hasło: {count}. Pozostaną do {date}.",
+    "refused_waiting": "{count, plural, one {# niewysłana wiadomość czeka} few {# niewysłane wiadomości czekają} many {# niewysłanych wiadomości czeka} other {# niewysłanych wiadomości czeka}} na nowe hasło do {date}.",
     "refused_waiting_unknown": "Niewysłane wiadomości mogą czekać na nowe hasło. Pozostaną do {date}.",
     "confirm_unsent_unknown": "Tutaj mogą czekać niewysłane wiadomości. Zostaną utracone.",
     "confirm_templates": "Szablony e-maili zapisane na tym urządzeniu",
-    "session_waiting": "Niewysłane wiadomości czekające na następne logowanie: {count}. Pozostaną do {date}.",
+    "session_waiting": "{count, plural, one {# niewysłana wiadomość czeka} few {# niewysłane wiadomości czekają} many {# niewysłanych wiadomości czeka} other {# niewysłanych wiadomości czeka}} na następne logowanie do {date}.",
     "session_waiting_unknown": "Niewysłane wiadomości mogą czekać na następne logowanie. Pozostaną do {date}.",
     "needs_sign_in": "Wymaga zalogowania",
     "switcher_waiting": "Niewysłane wiadomości: {count}. Zostaną usunięte z tego urządzenia {date}.",
@@ -7760,7 +7778,7 @@
     "account_error": "Nie udało się przeszukać {account}",
     "recent_searches": "Ostatnie wyszukiwania",
     "recurring": "Cykliczne",
-    "no_subject": "(no subject)",
+    "no_subject": "(brak tematu)",
     "flat_by_date": "Płasko według daty",
     "grouped": "Pogrupowane",
     "load_more": "Wczytaj więcej",

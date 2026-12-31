@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -108,6 +108,7 @@ beforeEach(() => {
     getEmail: vi.fn(async (id: string) => ({ ...onServer([sentReply, middle, latest, other].find((e) => e.id === id)!), bodyValues: {} })),
     moveToTrash: vi.fn(async (id: string) => { serverFolders.set(id, { trash: true }); }),
     deleteEmail: vi.fn().mockResolvedValue(undefined),
+    getEmailPlace: vi.fn(async (id: string) => Object.fromEntries(Object.keys(serverFolders.get(id)!).map((folder) => [folder, folder]))),
     restoreEmails: vi.fn(async (points: { id: string; mailboxIds: Record<string, boolean> }[]) => {
       for (const point of points) serverFolders.set(point.id, point.mailboxIds);
     }),
@@ -220,5 +221,71 @@ describe('Delete in a conversation message\'s menu (#2124)', () => {
     serverFolders.set('m1', { trash: true });
     render(<MailApp />);
     await waitFor(() => expect(reader()).toHaveTextContent('m2: m0,m2'), { timeout: 5000 });
+  });
+
+  it('leaves a conversation message where it is when it leaves Trash during confirmation, and the next Delete moves it to Trash', async () => {
+    const trashMiddle = { ...middle, mailboxIds: { trash: true } } as Email;
+    const trashLatest = { ...latest, mailboxIds: { trash: true } } as Email;
+    serverFolders.set('m1', { trash: true });
+    serverFolders.set('m2', { trash: true });
+    useEmailStore.setState({
+      emails: [trashLatest, trashMiddle, other],
+      selectedEmail: { ...trashLatest, bodyValues: {} },
+      selectedMailbox: 'trash',
+    } as never);
+    render(<MailApp />);
+    await waitFor(() => expect(reader()).toHaveTextContent('m2: m0,m1,m2'), { timeout: 5000 });
+
+    fireEvent.click(screen.getByText('delete m1'));
+    await screen.findByText('remove_questions.delete_forever_title');
+
+    // Moved back to Inbox while "Delete forever?" is open.
+    const inboxMiddle = { ...middle, mailboxIds: { inbox: true } } as Email;
+    serverFolders.set('m1', { inbox: true });
+    act(() => { useEmailStore.setState({ emails: [trashLatest, inboxMiddle, other] } as never); });
+
+    fireEvent.click(await screen.findByText('reader_actions.delete_forever', { selector: 'button' }));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['pwaWindows.message_moved']));
+    expect(client.moveToTrash).not.toHaveBeenCalled();
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(reader()).toHaveTextContent('m2: m0,m1,m2');
+
+    // The conversation shows it in the Inbox now.
+    fireEvent.click(screen.getByText('delete m1'));
+    await waitFor(() => expect(client.moveToTrash).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('remove_questions.delete_forever_title')).toBeNull();
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(calls(client.moveToTrash)[0].slice(0, 2)).toEqual(['m1', 'trash']);
+    expect(useToastStore.getState().toasts.some((t) => t.title === 'mail_list_extra.moved_to_trash')).toBe(true);
+  });
+
+  it('does not permanently destroy a Junk+Inbox conversation message whose Inbox copy vanishes during a non-forever confirmation', async () => {
+    const junkFolders = [...folders, mailbox('junk', 'junk')];
+    const dualMiddle = { ...middle, mailboxIds: { junk: true, inbox: true } } as Email;
+    serverFolders.set('m1', { junk: true, inbox: true });
+    client.removeEmailsFromMailbox = vi.fn().mockResolvedValue(undefined);
+    (client.getMailboxes as ReturnType<typeof vi.fn>).mockResolvedValue(junkFolders);
+    useSettingsStore.setState({ permanentlyDeleteJunk: true, confirmDelete: true } as never);
+    useEmailStore.setState({
+      mailboxes: junkFolders,
+      emails: [latest, dualMiddle, other],
+      selectedMailbox: 'junk',
+    } as never);
+    render(<MailApp />);
+    await waitFor(() => expect(reader()).toHaveTextContent('m2: m0,m1,m2'), { timeout: 5000 });
+
+    fireEvent.click(screen.getByText('delete m1'));
+    // Confirmation asks to remove from Junk, NOT delete forever.
+    await screen.findByText('leave_title');
+    expect(screen.queryByText('remove_questions.delete_forever_title')).toBeNull();
+
+    // Inbox copy is removed while confirmation is open: message is now only in Junk.
+    const junkOnly = { ...middle, mailboxIds: { junk: true } } as Email;
+    serverFolders.set('m1', { junk: true });
+    act(() => { useEmailStore.setState({ emails: [latest, junkOnly, other] } as never); });
+
+    fireEvent.click(await screen.findByText('remove', { selector: 'button' }));
+    await waitFor(() => expect(client.moveToTrash).toHaveBeenCalledTimes(1));
+    expect(client.deleteEmail).not.toHaveBeenCalled();
   });
 });

@@ -1702,4 +1702,60 @@ describe('CalendarInvitationBanner', () => {
       expect(screen.queryByTestId('invitation-add-replier')).toBeNull();
     });
   });
+
+  describe('switching between unstamped invitations that share an email id across accounts', () => {
+    it('re-parses and resets RSVP state when origin changes on the same email id', async () => {
+      Object.assign(mocks.clientMock, { getServerUrl: () => 'https://mail.example' });
+      Object.assign(mocks.authState, { activeAccountId: 'login-a' });
+      onTestFinished(() => { delete (mocks.authState as { activeAccountId?: string }).activeAccountId; });
+      const ownOrigin = mailOrigin('https://mail.example', 'mail-account', 'mail-account');
+      const sharedOrigin = mailOrigin('https://mail.example', 'mail-account', 'team');
+      const ownEmail = markOrigin(makeEmail({
+        id: 'same-id',
+        attachments: [{ partId: '1', blobId: 'blob-own', size: 256, type: 'text/calendar', name: 'invite.ics' }],
+      }), ownOrigin);
+      const sharedEmail = markOrigin(makeEmail({
+        id: 'same-id',
+        attachments: [{ partId: '1', blobId: 'blob-shared', size: 256, type: 'text/calendar', name: 'invite.ics' }],
+      }), sharedOrigin);
+
+      mocks.clientMock.parseCalendarEvents
+        .mockResolvedValueOnce([{ uid: 'uid-own', title: 'Own Meeting', start: '2026-04-01T10:00:00Z', participants: {} }])
+        .mockResolvedValueOnce([{ uid: 'uid-shared', title: 'Team Meeting', start: '2026-04-02T14:00:00Z', participants: {} }]);
+
+      const { rerender } = render(<CalendarInvitationBanner email={ownEmail} />);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Own Meeting' })).toBeInTheDocument());
+
+      rerender(<CalendarInvitationBanner email={sharedEmail} />);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Team Meeting' })).toBeInTheDocument());
+      expect(mocks.clientMock.parseCalendarEvents).toHaveBeenCalledTimes(2);
+      expect(mocks.clientMock.parseCalendarEvents).toHaveBeenLastCalledWith('team', 'blob-shared');
+    });
+
+    it('re-parses when switching from active login to another browsed login with the same unstamped email id', async () => {
+      const firstEmail = makeEmail({
+        id: 'same-id',
+        attachments: [{ partId: '1', blobId: 'blob-a', size: 256, type: 'text/calendar', name: 'invite.ics' }],
+      });
+      const secondEmail = makeEmail({
+        id: 'same-id',
+        attachments: [{ partId: '1', blobId: 'blob-b', size: 256, type: 'text/calendar', name: 'invite.ics' }],
+      });
+
+      mocks.clientMock.parseCalendarEvents.mockResolvedValue([
+        { uid: 'uid-a', title: 'Account A Meeting', start: '2026-04-01T10:00:00Z', participants: {} },
+      ]);
+      mocks.sourceClientMock.parseCalendarEvents.mockResolvedValue([
+        { uid: 'uid-b', title: 'Account B Meeting', start: '2026-04-02T14:00:00Z', participants: {} },
+      ]);
+
+      const { rerender } = render(<CalendarInvitationBanner email={firstEmail} />);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Account A Meeting' })).toBeInTheDocument());
+
+      mocks.emailState.viewingAccountId = 'login-b';
+      rerender(<CalendarInvitationBanner email={secondEmail} />);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Account B Meeting' })).toBeInTheDocument());
+      expect(mocks.sourceClientMock.parseCalendarEvents).toHaveBeenCalledWith('source-mail-account', 'blob-b');
+    });
+  });
 });

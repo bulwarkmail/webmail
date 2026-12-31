@@ -48,7 +48,7 @@ import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "@/components/email/move-target-list";
 import { useChooseMoveFolder } from "@/components/email/move-to-dialog";
 import { pointAnchorRect } from "@/components/ui/anchored-popover";
-import { getEmailTagIds } from "@/lib/thread-utils";
+import { emailKeyFor, getEmailTagIds } from "@/lib/thread-utils";
 import { cn } from "@/lib/cn";
 import { PluginActions, PluginMenuSection } from "@/components/plugins/plugin-actions";
 import { useUnreadFirstSection } from "@/hooks/use-unread-first-section";
@@ -392,12 +392,13 @@ export function MvListToolbar({
         return;
       }
       const ids = messages.map((email) => email.id);
+      const keys = new Set(messages.map(emailKeyFor));
       const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
       try {
         if (isInJunk) {
-          if (await batchUndoSpam(client, ids)) toastWithUndo(tSpam("toast_not_spam_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+          if (await batchUndoSpam(client, ids, keys)) toastWithUndo(tSpam("toast_not_spam_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
         } else {
-          if (await batchMarkAsSpam(client, ids)) toastWithUndo(tSpam("toast_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
+          if (await batchMarkAsSpam(client, ids, keys)) toastWithUndo(tSpam("toast_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));
         }
       } catch {
         toast.error(isInJunk ? tSpam("error_not_spam") : tSpam("error"));

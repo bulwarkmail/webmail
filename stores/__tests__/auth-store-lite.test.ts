@@ -623,7 +623,7 @@ describe('auth-store in the static Lite build', () => {
   it('keeps an account that signs in again under a new name only when its mailbox is the same, and drops the tokens otherwise', async () => {
     const { revoked } = stalwartFetch({ revocation: true });
     const id = registerAccount('oauth');
-    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, mailboxOwner: 'm1' });
+    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, mailboxOwner: 'm1', sessionName: 'alice@example.com' });
     const before = useAccountStore.getState().getAccountById(id);
     vi.spyOn(JMAPClient.prototype, 'getSessionUsername').mockReturnValue('alice.new@example.com');
     const mailbox = (owner: string) => vi.spyOn(JMAPClient.prototype, 'getSessionSnapshot').mockReturnValue({
@@ -640,6 +640,7 @@ describe('auth-store in the static Lite build', () => {
     expect([0, 1].map((slot) => readLiteRefreshToken(slot))).toEqual([null, null]);
 
     mailbox('m1');
+    vi.spyOn(JMAPClient.prototype, 'getIdentities').mockResolvedValue([{ id: 'i', name: 'Alice', email: 'alice.new@example.com' }, { id: 'j', name: 'Alice', email: 'alice@example.com' }] as never);
     expect(await signIn()).toBe(true);
     const account = useAccountStore.getState().getAccountById(id)!;
     expect(account).toMatchObject({ username: 'alice.new@example.com', authMode: 'oauth' });

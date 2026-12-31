@@ -17,6 +17,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { AccountStorage } from './account-storage';
 import { OutboxList } from './outbox-list';
+import { SetAsideNote } from './set-aside-note';
 import { KeyProtectionNotes } from './key-protection-notes';
 import { WipeDeviceSection } from './wipe-device-section';
 
@@ -81,6 +82,7 @@ export function OfflineSettings() {
             {enabledCount > 0 && safariMayDelete() && (
               <p className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-foreground" data-testid="offline-safari-hint">{tStorage('safari_hint')}</p>
             )}
+            {accounts.map((account) => <SetAsideNote key={account} account={account} />)}
             {accounts.map((account, index) => (
               <AccountStorage
                 key={account}

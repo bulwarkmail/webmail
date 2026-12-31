@@ -244,12 +244,16 @@ export function ContactImportDialog({
 
   /** A new look counts only together with the duplicates found in it. */
   const takeLook = (found: ContactsBeforeImport | null, target = book, previous = duplicates) => {
-    const dupes = importDuplicates(found?.contacts ?? existingContacts, parsed, target);
+    const pool = found?.contacts ?? existingContacts;
+    const poolIds = new Set(pool.map((c) => c.id));
+    const dupes = importDuplicates(pool, parsed, target);
     setLooked(found);
     setSelected((current) => {
       const next = new Set(current);
       for (const idx of previous.keys()) if (!dupes.has(idx)) next.add(idx);
-      for (const idx of dupes.keys()) if (!previous.has(idx)) next.delete(idx);
+      for (const [idx, match] of dupes) {
+        if (!previous.has(idx) && !(dupeMode === "update" && onUpdateExisting && poolIds.has(match))) next.delete(idx);
+      }
       return next;
     });
     setDuplicates(dupes);
@@ -274,7 +278,8 @@ export function ContactImportDialog({
     setIsImporting(true);
     setError(null);
     const target = addressBooks.length > 0 && bookId ? bookId : undefined;
-    const isOffline = () => (looked ? looked.isOffline(target) : isOfflineNow());
+    let latestLook = looked;
+    const isOffline = () => (latestLook ? latestLook.isOffline(target) : isOfflineNow());
     try {
       // Where the cards go it has to be known what is there already: an account that didn't
       // answer, or a try before this one that broke off, may have some of them.
@@ -283,6 +288,7 @@ export function ContactImportDialog({
       if (loadExisting && looked && (lost.current || !looked.answered(target))) {
         lookSeq.current += 1;
         const again = await loadExisting();
+        latestLook = again;
         found = takeLook(again);
         existingPool = again.contacts;
         if (!again.answered(target)) {
@@ -291,11 +297,16 @@ export function ContactImportDialog({
         }
         if (again.complete) lost.current = false;
       }
-      const isThere = (idx: number) => !!found?.has(idx) && !duplicates.has(idx);
-      const already = chosen.filter(({ idx }) => isThere(idx)).length;
-      const toImportEntries = chosen.filter(({ idx }) => !updatesExisting(idx) && !isThere(idx));
-      const importingIndexes = new Set(toImportEntries.map(({ idx }) => idx));
       const activeDupes = found ?? duplicates;
+      const activeExistingIds = found ? new Set(existingPool.map((c) => c.id)) : existingIds;
+      const willUpdate = (idx: number) => {
+        const match = activeDupes.get(idx);
+        return dupeMode === "update" && !!onUpdateExisting && match !== undefined && activeExistingIds.has(match);
+      };
+      const isThere = (idx: number) => !willUpdate(idx) && !!found?.has(idx) && !duplicates.has(idx);
+      const already = chosen.filter(({ idx }) => isThere(idx)).length;
+      const toImportEntries = chosen.filter(({ idx }) => !willUpdate(idx) && !isThere(idx));
+      const importingIndexes = new Set(toImportEntries.map(({ idx }) => idx));
       const cardsById = new Map<string, ContactCard>();
       for (const card of parsed) cardsById.set(card.id, card);
       for (const card of existingPool) cardsById.set(card.id, card);
@@ -309,8 +320,8 @@ export function ContactImportDialog({
       }
       const toImport = toImportEntries.map(({ card }) => remapImportedGroupMembers(card, memberMap));
       const toUpdate = chosen
-        .filter(({ idx }) => updatesExisting(idx))
-        .map(({ card, idx }) => ({ existingId: duplicates.get(idx)!, card: remapImportedGroupMembers(card, memberMap) }));
+        .filter(({ idx }) => willUpdate(idx))
+        .map(({ card, idx }) => ({ existingId: activeDupes.get(idx)!, card: remapImportedGroupMembers(card, memberMap) }));
       let left: NotImported | undefined;
       const count = already + (toImport.length > 0 ? await onImport(toImport, target, (l) => { left = l; }) : 0)
         + (toUpdate.length > 0 && onUpdateExisting ? await onUpdateExisting(toUpdate) : 0);

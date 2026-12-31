@@ -136,6 +136,13 @@ describe('the reader lists what is inside an encrypted message', () => {
     const mixed = message('multipart/mixed', [part('asc', 'application/octet-stream', 'note.asc'), part('pdf', 'application/pdf', 'report.pdf')]);
     expect((await readerLists(mixed, OPENED)).after).toEqual(['note.asc', 'report.pdf']);
   });
+
+  it('keeps an outer file beside decrypted attachments when a third part sits next to the encrypted wrapper', async () => {
+    const extra = message('multipart/encrypted', [...PGP_PARTS, PDF]);
+    const listed = (await readerLists(extra, { ...OPENED, attachments: [VCF] })).after;
+    expect(listed).toContain('report.pdf');
+    expect(listed).toContain('contacts.vcf');
+  });
 });
 
 describe('EmailViewer', () => {
@@ -177,6 +184,7 @@ describe('the conversation lists what is inside an encrypted message', () => {
     const { container } = show(message('multipart/encrypted', [...PGP_PARTS, PDF]));
     await screen.findByText('Decrypted');
     expect(row(container)).toContain('report');
+    expect(row(container)).toContain('contacts');
   }, 30_000);
 
   it('lists the decrypted inline pictures when mail shows as plain text', async () => {

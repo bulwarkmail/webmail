@@ -74,4 +74,9 @@ export const DRAFT_MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 402,
+    name: 'which message an old version elsewhere is',
+    sql: 'ALTER TABLE draft_elsewhere ADD COLUMN blob_id TEXT;',
+  },
 ];

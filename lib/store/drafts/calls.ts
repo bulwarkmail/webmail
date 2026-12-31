@@ -4,7 +4,7 @@ import type { AreaCall, StoreContext } from '../area';
 import { upsertEmail, type EmailObject } from '../mail/records';
 import { savePatch, EMAIL_TYPE } from '../outbox/email-set';
 import type { ConflictSummary } from '../outbox/items';
-import { applyPatch, destroyConflicts, stateOf, type RecordState } from '../outbox/patches';
+import { applyPatch, blobOf, destroyConflicts, removalBaseOf, wasDraft, type RecordState } from '../outbox/patches';
 import type { DraftCreate } from './local-email';
 import { destroyForDraft, ghostsOf, isPlainDraft, listedDrafts, pendingForFlush, replaceLocalRow, replacesOf, resolveStandIns, versionOf, type DraftError, type DraftRow, type DraftStatus, type DraftVersion } from './pending';
 
@@ -32,6 +32,8 @@ export interface DraftElsewhere {
   login: string;
   jmap: string | null;
   recordId: string;
+  /** Which message it was. Without it, it stays. */
+  blobId: string | null;
 }
 
 /** What the outbox view shows of a draft that's only on this device. */
@@ -162,7 +164,8 @@ function created(ctx: StoreContext, params: CreatedParams): { conflicts: string[
     if (Number(row.seq) !== params.seq) {
       const after = JSON.parse(row.create_json) as RecordState;
       const patch = JSON.stringify({ keywords: after.keywords, mailboxIds: after.mailboxIds });
-      savePatch(ctx.db, { jmap: row.jmap, record_id: params.serverId, op: 'update', patch, base: null, server: null, subject: row.subject }, now);
+      const base = params.email ? JSON.stringify(blobOf(params.email)) : null;
+      savePatch(ctx.db, { jmap: row.jmap, record_id: params.serverId, op: 'update', patch, base, server: null, subject: row.subject }, now);
       const kept = ctx.db.get<{ json: string; gen: number }>('SELECT json, gen FROM email WHERE jmap = ? AND id = ?', [row.jmap, params.serverId]);
       if (kept) upsertEmail(ctx.db, row.jmap, applyPatch(JSON.parse(kept.json) as EmailObject, JSON.parse(patch)), Number(kept.gen));
     }
@@ -174,13 +177,16 @@ function created(ctx: StoreContext, params: CreatedParams): { conflicts: string[
     }
     for (const target of replacesOf(row)) {
       const server = params.server[replacedKey(target.jmap, target.id)];
-      // Not read on this run (added on the way). With what it looked like known,
-      // the queue checks it again. Without that, it stays: a spare copy.
-      if (server === undefined && !target.base) continue;
-      // A message this device didn't keep: what the server says now is all there is to go by.
-      const unchanged = server === undefined || (server !== null && (target.base ? !destroyConflicts(target.base, server) : isPlainDraft(ctx.db, target.jmap, server)));
+      // Nothing here says that it was this draft: it stays, a spare copy at worst.
+      if (!target.base || !wasDraft(target.base)) continue;
+      const kept = target.base.mailboxIds !== undefined;
+      // A message this device didn't keep: only its blob says that it's the one meant.
+      if (server && !kept && blobOf(server).blobId !== target.base.blobId) continue;
+      // Not read on this run (added on the way): the queue checks it again.
+      const unchanged = server === undefined
+        || (server !== null && !destroyConflicts(target.base, server) && (kept || isPlainDraft(ctx.db, target.jmap, server)));
       if (unchanged) {
-        const state = JSON.stringify(target.base ?? stateOf(server as EmailObject));
+        const state = JSON.stringify(server && !kept ? removalBaseOf(server) : target.base);
         savePatch(ctx.db, { jmap: target.jmap, record_id: target.id, op: 'destroy', patch: '{}', base: state, server: state, subject: target.subject }, now);
         continue;
       }
@@ -209,14 +215,19 @@ function ghostsLooked(ctx: StoreContext, params: { jmap: string; messageIds: str
 }
 
 /** An old version in another login, to be removed through it once the new one here is up. */
-function noteElsewhere(ctx: StoreContext, params: { localId: string; login: string; jmap?: string; id: string }): void {
+function noteElsewhere(ctx: StoreContext, params: { localId: string; login: string; jmap?: string; id: string; blobId?: string }): void {
   const waiting = ctx.db.get('SELECT 1 AS x FROM draft_pending WHERE local_id = ?', [params.localId]);
-  ctx.db.run('INSERT INTO draft_elsewhere (local_id, login, jmap, record_id) VALUES (?, ?, ?, ?)', [waiting ? params.localId : null, params.login, params.jmap ?? null, params.id]);
+  ctx.db.run('INSERT INTO draft_elsewhere (local_id, login, jmap, record_id, blob_id) VALUES (?, ?, ?, ?, ?)', [waiting ? params.localId : null, params.login, params.jmap ?? null, params.id, params.blobId ?? null]);
 }
 
 function elsewhereReady(ctx: StoreContext): DraftElsewhere[] {
-  return ctx.db.all<{ id: number; login: string; jmap: string | null; record_id: string }>('SELECT id, login, jmap, record_id FROM draft_elsewhere WHERE local_id IS NULL')
-    .map((row) => ({ id: Number(row.id), login: row.login, jmap: row.jmap, recordId: row.record_id }));
+  return ctx.db.all<{ id: number; login: string; jmap: string | null; record_id: string; blob_id: string | null }>('SELECT id, login, jmap, record_id, blob_id FROM draft_elsewhere WHERE local_id IS NULL')
+    .map((row) => ({ id: Number(row.id), login: row.login, jmap: row.jmap, recordId: row.record_id, blobId: row.blob_id }));
+}
+
+/** That login has another owner now: nothing is removed through it any more. */
+function forgetElsewhere(ctx: StoreContext, params: { login: string }): void {
+  ctx.db.run('DELETE FROM draft_elsewhere WHERE login = ?', [params.login]);
 }
 
 function elsewhereDone(ctx: StoreContext, params: { id: number }): void {
@@ -242,6 +253,7 @@ export const DRAFT_CALLS: Readonly<Record<string, AreaCall>> = {
   'drafts.noteElsewhere': noteElsewhere,
   'drafts.elsewhereReady': elsewhereReady,
   'drafts.elsewhereDone': elsewhereDone,
+  'drafts.forgetElsewhere': forgetElsewhere,
   'drafts.discard': discard,
   'drafts.resolveStandIns': (ctx, params: { ids: string[] }) => resolveStandIns(ctx.db, params.ids),
 };

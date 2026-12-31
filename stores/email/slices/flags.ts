@@ -253,7 +253,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         // The rows that are the message in the list as it is now.
         setHere((state) => readRowPatch(state, context ? context.matcherFor(state) : isTarget, emailId, read, processingKey));
         void emailHooks.onEmailReadStateChange.emit({ emailIds: [emailId], read });
-        refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
+        refillAfterKeywordChange(get, [KEYWORD_SEEN]);
       } catch (error) {
         setHere((state) => ({
           processingReadStatus: withoutProcessing(state, processingKey),
@@ -310,7 +310,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           };
         });
         void emailHooks.onEmailStarToggle.emit(hookPayload);
-        refillAfterKeywordChange(get, client, [KEYWORD_FLAGGED]);
+        refillAfterKeywordChange(get, [KEYWORD_FLAGGED]);
       } catch (error) {
         setHere({
           error: error instanceof Error ? error.message : "Failed to update star"
@@ -437,7 +437,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           const cache = withCachedKeyword(current.threadEmailsCache, isRead, KEYWORD_SEEN, true);
           return { threadEmailsCache: withCachedKeyword(cache, (e) => e.id === emailId && isRead(e), keyword, true) };
         });
-        if (changedReadState) refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
+        if (changedReadState) refillAfterKeywordChange(get, [KEYWORD_SEEN]);
       } catch (error) {
         console.warn('Replied message not updated in the list:', error);
       }
@@ -518,7 +518,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         return { threadEmailsCache: keys.reduce((cache, key) => withCachedKeyword(cache, target, key, changes[key]), state.threadEmailsCache) };
       });
       void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], ...keywordChangeLists(changes) });
-      refillAfterKeywordChange(get, client, keys.filter(k => !!previous[k] !== !!changes[k]));
+      refillAfterKeywordChange(get, keys.filter(k => !!previous[k] !== !!changes[k]));
       return true;
     },
 
@@ -606,7 +606,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           error: failure ? (failure instanceof Error ? failure.message : "Failed to update emails") : null,
         });
         if (changedIds.size > 0) void emailHooks.onEmailReadStateChange.emit({ emailIds: [...changedIds], read });
-        refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
+        refillAfterKeywordChange(get, [KEYWORD_SEEN]);
       } catch (error) {
         if (currentStoreEpoch() !== epoch) return false;
         set({
@@ -673,7 +673,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       if (written.size > 0) {
         void emailHooks.onEmailKeywordChange.emit({ emailIds: [...new Set(writtenEmails.map(e => e.id))], ...tagChange });
         void get().fetchTagCounts(client);
-        refillAfterKeywordChange(get, client, changedKeys);
+        refillAfterKeywordChange(get, changedKeys);
       }
 
       const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
@@ -721,7 +721,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           retainedInViewIds: retained,
         };
       });
-      if (written.length > 0) refillAfterKeywordChange(get, client, [KEYWORD_FLAGGED]);
+      if (written.length > 0) refillAfterKeywordChange(get, [KEYWORD_FLAGGED]);
 
       const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failed) throw failed.reason;

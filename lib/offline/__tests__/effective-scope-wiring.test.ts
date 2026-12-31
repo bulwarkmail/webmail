@@ -27,7 +27,10 @@ import {
   type OfflineNotice,
 } from '../offline-mode';
 import { offlineActive, offlineAllowed } from '../availability';
-import { clearEvicted, markEvicted, OFFLINE_HEALTH_KEY, useOfflineStore, writeEnabled, writeHealth } from '../state';
+import { clearEvicted, markEvicted, OFFLINE_HEALTH_KEY, useOfflineStore, writeChoice, writeEnabled, writeHealth } from '../state';
+
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
 
 const NOW = Date.now();
 const iso = (daysAgo: number) => new Date(NOW - daysAgo * 86_400_000).toISOString();
@@ -69,7 +72,8 @@ beforeEach(() => {
   setStoreBackend(store);
   notices.length = 0;
   setOfflineNotifier((notice) => notices.push(notice));
-  useOfflineStore.setState({ enabled: [], choices: {}, health: {}, outbox: [], conflicts: [], areaConflicts: [], usage: {}, storageFull: {}, progress: {}, persist: 'unknown', browserOffline: false, downServers: [], startedOffline: false });
+  writeEnabled([]);
+  useOfflineStore.setState({ choices: {}, health: {}, outbox: [], conflicts: [], areaConflicts: [], usage: {}, storageFull: {}, progress: {}, persist: 'unknown', browserOffline: false, downServers: [], startedOffline: false });
   useAccountStore.setState({ accounts: [{ id: 'acc', label: 'alice', serverUrl: 'https://mail.example.org', username: 'alice@example.org' } as never] });
   useAuthStore.setState({ activeAccountId: 'acc', client: null, getClientForAccount: (() => null) as never, getAllConnectedClients: (() => new Map()) as never });
   setDevices({});
@@ -113,7 +117,7 @@ describe('OfflineEnabled from the desktop app\'s OS policy', () => {
 
 describe('at page load, before the subject is known', () => {
   function loading(): void {
-    useOfflineStore.setState({ enabled: ['acc'] });
+    writeEnabled(['acc']);
     usePolicyStore.setState({ rawPolicy: forbiddenExceptGroup, loaded: true, source: 'server', partial: false, subjectPending: false, subject: null } as never);
     usePolicyStore.setState({ policy: usePolicyStore.getState().resolveFor(null) } as never);
     useAuthStore.setState({ activeAccountId: 'acc', isLoading: true, client: null });
@@ -149,7 +153,7 @@ describe('at page load, before the subject is known', () => {
 
   it('pushes no scope either: a wider one would cost a re-list on every reload', async () => {
     usePolicyStore.setState({ rawPolicy: { ...forbiddenExceptGroup, organisation: {}, scopes: [] }, loaded: true, source: 'server', partial: false, subject: null } as never);
-    useOfflineStore.setState({ enabled: ['acc'] });
+    writeEnabled(['acc']);
     useAuthStore.setState({ activeAccountId: 'acc', isLoading: true, client: null });
     const setScope = vi.spyOn(store, 'setScope');
     enforcePolicy();
@@ -160,14 +164,14 @@ describe('at page load, before the subject is known', () => {
 
 describe('the public part of the policy', () => {
   it('is not the organisation\'s word: no scope goes out, and no desktop default', async () => {
-    useOfflineStore.setState({ enabled: ['acc'] });
+    writeEnabled(['acc']);
     usePolicyStore.setState({ partial: true } as never);
     const setScope = vi.spyOn(store, 'setScope');
     enforcePolicy();
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(setScope).not.toHaveBeenCalled();
 
-    useOfflineStore.setState({ enabled: [] });
+    writeEnabled([]);
     (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1 };
     enforcePolicy();
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -181,7 +185,7 @@ describe('an account dropped by the app', () => {
     useAuthStore.setState({ activeAccountId: 'other', isLoading: false, client: null });
     useAccountStore.setState({ accounts: [{ id: 'other', label: 'other', serverUrl: 'https://mail.example.org', username: 'other@example.org' } as never] });
     usePolicyStore.getState().setPolicySubject({ email: 'other@example.org', groups: ['team@example.org'] });
-    useOfflineStore.setState({ enabled: ['gone', 'other'] });
+    writeEnabled(['gone', 'other']);
     markEvicted('gone');
     enforcePolicy();
     await vi.waitFor(() => expect(store.removed).toContain('gone'));
@@ -323,8 +327,8 @@ describe('what a browser clearing the store would lose', () => {
 
 describe('what would be lost', () => {
   it('counts changes per account when a store can\'t answer, and local drafts', async () => {
+    writeEnabled(['acc', 'b']);
     useOfflineStore.setState({
-      enabled: ['acc', 'b'],
       changesBy: { acc: 2, b: 7 },
       outbox: [],
       localDrafts: [{ account: 'acc', localId: 'd', status: 'waiting' } as never],
@@ -339,7 +343,7 @@ describe('turning the last account off', () => {
   it('keeps the off of another account still signed in', async () => {
     (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1 };
     useAuthStore.setState({ activeAccountId: 'acc', getAllConnectedClients: (() => new Map([['acc', {}], ['other', {}]])) as never });
-    useOfflineStore.setState({ choices: { other: { on: false } } });
+    writeChoice('other', { on: false });
     writeEnabled(['acc']);
     await disableOffline('acc');
     expect(useOfflineStore.getState().choices).toEqual({ acc: { on: false }, other: { on: false } });
@@ -440,7 +444,7 @@ describe('the desktop app', () => {
     asDesktop();
     const demo = new DemoJMAPClient('work');
     useAuthStore.setState({ getClientForAccount: (() => demo) as never, getAllConnectedClients: (() => new Map([['acc', demo]])) as never });
-    useOfflineStore.setState({ enabled: ['acc'] });
+    writeEnabled(['acc']);
     let stop: () => void = () => {};
     expect(() => { stop = startOfflineMode(); }).not.toThrow();
     stop();

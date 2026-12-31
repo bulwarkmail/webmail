@@ -89,9 +89,10 @@ describe('on/off settings from the environment', () => {
   it('writes one line at start about each switch that is not plainly written', () => {
     const env = {
       OAUTH_ONLY: '"true"', DEMO_MODE: '1', SHARED_STORE_EXPORT: 'true', SUB_ADDRESSING_ENABLED: '0', COOKIE_SECURE: 'auto',
+      STALWART_FREE_BUSY_SHARING: '"true"',
       STALWART_FEATURES: 'true', BULWARK_TELEMETRY: 'off', BULWARK_UPDATE_CHECK: 'false', BULWARK_TELEMETRY_ERRORS: 'daily', SETTINGS_SYNC_ENABLED: '',
     };
     reportEnvSwitches(['OAUTH_ONLY', 'DEMO_MODE', 'STALWART_FEATURES', 'SETTINGS_SYNC_ENABLED'], env);
-    expect(warnings.map((line) => line.split(/[ =]/)[0]).sort()).toEqual(['COOKIE_SECURE', 'DEMO_MODE', 'OAUTH_ONLY', 'SHARED_STORE_EXPORT', 'SUB_ADDRESSING_ENABLED']);
+    expect(warnings.map((line) => line.split(/[ =]/)[0]).sort()).toEqual(['COOKIE_SECURE', 'DEMO_MODE', 'OAUTH_ONLY', 'SHARED_STORE_EXPORT', 'STALWART_FREE_BUSY_SHARING', 'SUB_ADDRESSING_ENABLED']);
   });
 });

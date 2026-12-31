@@ -89,6 +89,18 @@ export default [
     },
   },
   {
+    files: ["app/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "proxy.ts"],
+    ignores: ["**/__tests__/**", "**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": ["error",
+        ...["[callee.object.name=/cookie|jar/i]", "[callee.object.property.name='cookies']", "[callee.object.type='AwaitExpression']"].map((on) => ({
+          selector: `CallExpression[callee.property.name='delete']${on}`,
+          message: "Delete a cookie with deleteCookie (lib/oauth/cookie-config.ts), with the options it is set with.",
+        })),
+      ],
+    },
+  },
+  {
     // lib/jmap/core is the JMAP client without the app around it, kept so it
     // can be published on its own: it imports only from itself and npm
     // packages, and whatever it needs from the app comes in as a hook

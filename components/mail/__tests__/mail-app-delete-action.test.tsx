@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -10,6 +10,7 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 
 // Settings > Message list > "Delete action" decides what Delete does with the
 // open message: move it to Trash, move it there read, or destroy it.
@@ -81,6 +82,8 @@ beforeEach(() => {
     moveToTrash: vi.fn().mockResolvedValue(undefined),
     moveEmail: vi.fn().mockResolvedValue(undefined),
     deleteEmail: vi.fn().mockResolvedValue(undefined),
+    // Still in the Inbox.
+    getEmailPlace: vi.fn().mockResolvedValue({ inbox: 'inbox' }),
   };
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
@@ -159,5 +162,39 @@ describe('Undo after a delete to Trash', () => {
     fireEvent.click(await screen.findByText('reader_actions.delete_forever', { selector: 'button' }));
     await waitFor(() => expect(useToastStore.getState().toasts.some(t => t.title === 'notifications.email_deleted')).toBe(true));
     expect(useToastStore.getState().toasts.find(t => t.title === 'notifications.email_deleted')!.action).toBeUndefined();
+  });
+
+  it('leaves an unlisted open message where it is when it leaves Trash during confirmation', async () => {
+    const origin = mailOrigin('https://mail.example.org', 'acc', 'acc');
+    client.getServerUrl = () => 'https://mail.example.org';
+    const inTrash = markOrigin({
+      ...unread,
+      bodyValues: {},
+      mailboxIds: { trash: true },
+    } as Email, origin);
+    useSettingsStore.setState({ deleteAction: 'trash', mailLayout: 'focus', returnToListAfterAction: true } as never);
+    useEmailStore.setState({
+      emails: [],
+      selectedEmail: inTrash,
+      selectedMailbox: 'trash',
+    } as never);
+    client.restoreEmails = vi.fn().mockResolvedValue(undefined);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub delete', {}, { timeout: 5000 }));
+    await screen.findByRole('alertdialog');
+
+    // Moved out of Trash into Inbox while the confirmation is open.
+    const movedToInbox = markOrigin({
+      ...unread,
+      bodyValues: {},
+      mailboxIds: { inbox: true },
+    } as Email, origin);
+    act(() => { useEmailStore.setState({ selectedEmail: movedToInbox } as never); });
+
+    fireEvent.click(await screen.findByText('reader_actions.delete_forever', { selector: 'button' }));
+    await waitFor(() => expect(useToastStore.getState().toasts.map(t => t.title)).toEqual(['pwaWindows.message_moved']));
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(client.moveToTrash).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().selectedEmail).toMatchObject({ id: 'm1', mailboxIds: { inbox: true } });
   });
 });

@@ -312,7 +312,7 @@ export function resetHandoffStoreForTests(): void {
 // attempt, so guessing is hopeless either way; these keep one client from
 // filling the store or hammering the redeem route.
 const createBudget = createFailureBudget({ name: 'handoff-create', clientMax: 10, globalMax: Infinity });
-const redeemBudget = createFailureBudget({ name: 'handoff-redeem', clientMax: 10, globalMax: Infinity });
+const redeemBudget = createFailureBudget({ name: 'handoff-redeem', clientMax: 10, widerMax: [40, 80], globalMax: Infinity });
 const desktopParkBudget = createFailureBudget({ name: 'desktop-handoff-park', clientMax: 10, globalMax: Infinity });
 
 /** Count one parked sign-in for `client`; false when it is over its limit. */
