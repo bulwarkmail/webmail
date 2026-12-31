@@ -47,6 +47,8 @@ vi.mock('@/lib/security/url-guard', async (original) => ({
 }));
 
 vi.mock('@/lib/stalwart/auth-context', () => ({
+  makeRoomForTokens: () => {},
+  dividedContext: () => null,
   clearStalwartAuthContextInStore: vi.fn(),
   readStalwartAuthContextFromStore: () => null,
 }));

@@ -6,6 +6,7 @@ import {
   refreshTokenCookieName,
   refreshTokenServerCookieName,
   accessTokenCookieName,
+  cachedAccessTokenExpiry,
   decodeCachedAccessToken,
 } from '@/lib/oauth/tokens';
 import {
@@ -54,7 +55,7 @@ import {
   tokenSignedInAt,
   writeSignInStamp,
 } from '@/lib/auth/session-age';
-import { clearStalwartAuthContextInStore, readStalwartAuthContextFromStore, wopiSignInOf } from '@/lib/stalwart/auth-context';
+import { clearStalwartAuthContextInStore, makeRoomForTokens, readStalwartAuthContextFromStore, wopiSignInOf } from '@/lib/stalwart/auth-context';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
@@ -87,6 +88,9 @@ function getSlot(request: NextRequest): number {
 // Sign-out waits for this route, so an unresponsive revocation endpoint must
 // not hold it up for long.
 const REVOCATION_TIMEOUT_MS = 3000;
+
+/** What a provider answers to a renewal when waiting doesn't help: the grant is gone, or the user has to sign in there again (OpenID Connect Core section 3.1.2.6). */
+const NEEDS_NEW_SIGN_IN: ReadonlySet<string> = new Set(['invalid_grant', 'interaction_required', 'login_required', 'consent_required']);
 
 async function revokeRefreshToken(token: string, serverId: string | null, metadata: OAuthMetadata | null, upstream: CustomUpstream | null): Promise<void> {
   const revocationEndpoint = metadata?.revocation_endpoint;
@@ -237,6 +241,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       deleteCookie(cookieStore, serverCookieName);
     }
     if (customUpstream) writeCustomUpstream(cookieStore, slot, customUpstream, remember);
+    makeRoomForTokens(cookieStore, slot, [tokens.refresh_token, cachedAccessToken, serverId, aside]);
 
     return response;
   } catch (error) {
@@ -368,8 +373,12 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
       logger.error('Token refresh failed', { status, ...(error ? { error } : {}) });
       // Drop the refresh token only when the server definitively rejected it
       // (invalid/expired/revoked grant). A 5xx or 429 is an outage - keeping
-      // the cookie lets the session resume once the server is back.
-      if (status === 400 || status === 401 || status === 403) {
+      // the cookie lets the session resume once the server is back. So does
+      // any refusal that doesn't ask for a new sign-in while the last access
+      // token hasn't expired: a provider that takes no early renewal (#552)
+      // takes a later one.
+      const early = !NEEDS_NEW_SIGN_IN.has(error ?? '') && cachedAccessTokenExpiry(cookieStore.get(accessTokenCookieName(slot))?.value) * 1000 > Date.now();
+      if (!early && (status === 400 || status === 401 || status === 403)) {
         deleteCookie(cookieStore, cookieName);
         deleteCookie(cookieStore, refreshTokenServerCookieName(slot));
         deleteCookie(cookieStore, accessTokenCookieName(slot));
