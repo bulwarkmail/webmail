@@ -9292,6 +9292,7 @@
       "oauth_client_id": "ID клієнта OAuth",
       "oauth_issuer": "URL видавця OAuth",
       "oauth_secret": "Секрет клієнта OAuth",
+      "oauth_secret_again": "Клієнт або його провайдер змінився. Введіть секрет ще раз.",
       "oauth_secret_needed": "Спільний секрет для цього сервера не використовується. Укажіть його власний, якщо клієнт не публічний.",
       "button_label": "Напис на кнопці входу",
       "button_placeholder": "Увійти через Google",

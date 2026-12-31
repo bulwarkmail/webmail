@@ -9290,6 +9290,7 @@
       "oauth_client_id": "ID klienta OAuth",
       "oauth_issuer": "URL vydavatele OAuth",
       "oauth_secret": "Tajný klíč klienta OAuth",
+      "oauth_secret_again": "Klient nebo jeho poskytovatel se změnil. Zadejte tajný klíč znovu.",
       "oauth_secret_needed": "Globální tajný klíč se pro tento server nepoužívá. Zadejte jeho vlastní, pokud klient není veřejný.",
       "button_label": "Popisek tlačítka přihlášení",
       "button_placeholder": "Přihlásit se přes Google",

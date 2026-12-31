@@ -4,6 +4,7 @@
 import { isDesktopTrustedServer } from '@/lib/desktop/trusted-servers';
 import { parseHttpUrl, trimUrl } from '@/lib/http-url';
 import { isTokenAuthMethod, type SecretMethod } from '@/lib/oauth/client-auth';
+import { oauthClientOf } from './jmap-server-rows';
 
 
 export interface JmapServerOAuthConfig {
@@ -215,13 +216,14 @@ export function redactJmapServersForAdmin(servers: JmapServerEntry[]): JmapServe
  * Complete a dashboard-submitted server list with the client secrets already
  * stored. The dashboard never holds the secret, so an entry that still has an
  * OAuth block but names no `clientSecret` keeps the stored one; an explicit
- * empty string clears it, and dropping the OAuth block drops the secret with
- * it. The path of a secret's file comes from the stored entry alone, whatever
- * was sent. Operates on the raw request value so the caller can still validate it.
+ * empty string clears it, and dropping the OAuth block or naming another
+ * client or provider drops the secret with it. The path of a secret's file
+ * comes from the stored entry alone, whatever was sent. Operates on the raw
+ * request value so the caller can still validate it.
  */
 export function withStoredClientSecrets(incoming: unknown, stored: JmapServerEntry[]): unknown {
   if (!Array.isArray(incoming)) return incoming;
-  const storedOAuth = new Map(stored.map((entry) => [entry.id, entry.oauth]));
+  const storedById = new Map(stored.map((entry) => [entry.id, entry]));
   return incoming.map((item) => {
     if (!item || typeof item !== 'object') return item;
     const e = item as Record<string, unknown>;
@@ -230,7 +232,9 @@ export function withStoredClientSecrets(incoming: unknown, stored: JmapServerEnt
     const { hasClientSecret: _flag, clientSecretFile: _sent, ...oauth } = o;
     void _flag;
     void _sent;
-    const { clientSecret, clientSecretFile } = storedOAuth.get(e.id.trim()) ?? {};
+    const before = storedById.get(e.id.trim());
+    if (!before || oauthClientOf({ ...before.oauth, url: before.url }) !== oauthClientOf({ ...oauth, url: e.url })) return { ...e, oauth };
+    const { clientSecret, clientSecretFile } = before.oauth ?? {};
     if (oauth.clientSecret === undefined && clientSecret) oauth.clientSecret = clientSecret;
     if (clientSecretFile) oauth.clientSecretFile = clientSecretFile;
     return { ...e, oauth };

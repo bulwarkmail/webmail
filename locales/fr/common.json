@@ -9294,6 +9294,7 @@
       "oauth_client_id": "ID client OAuth",
       "oauth_issuer": "URL de l'émetteur OAuth",
       "oauth_secret": "Secret client OAuth",
+      "oauth_secret_again": "Le client ou son fournisseur a changé. Saisissez à nouveau le secret.",
       "oauth_secret_needed": "Le secret global n'est pas utilisé pour ce serveur. Saisissez le sien, sauf si le client est public.",
       "button_label": "Libellé du bouton de connexion",
       "button_placeholder": "Se connecter avec Google",

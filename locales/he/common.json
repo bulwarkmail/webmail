@@ -9289,6 +9289,7 @@
       "oauth_client_id": "מזהה לקוח OAuth",
       "oauth_issuer": "כתובת URL של מנפיק OAuth",
       "oauth_secret": "סוד לקוח OAuth",
+      "oauth_secret_again": "הלקוח או הספק שלו השתנה. יש להזין את הסוד שוב.",
       "oauth_secret_needed": "הסוד הכללי אינו משמש לשרת הזה. יש להזין את הסוד שלו, אלא אם הלקוח ציבורי.",
       "button_label": "תווית כפתור הכניסה",
       "button_placeholder": "כניסה באמצעות Google",

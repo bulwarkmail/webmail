@@ -9290,6 +9290,7 @@
       "oauth_client_id": "ID de client OAuth",
       "oauth_issuer": "URL de l'emissor OAuth",
       "oauth_secret": "Secret de client OAuth",
+      "oauth_secret_again": "El client o el seu proveïdor ha canviat. Torneu a introduir el secret.",
       "oauth_secret_needed": "El secret global no s'utilitza per a aquest servidor. Introduïu el seu, tret que el client sigui públic.",
       "button_label": "Text del botó d'inici de sessió",
       "button_placeholder": "Inicia la sessió amb Google",

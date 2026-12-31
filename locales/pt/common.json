@@ -9293,6 +9293,7 @@
       "oauth_client_id": "ID de cliente OAuth",
       "oauth_issuer": "URL do emissor OAuth",
       "oauth_secret": "Segredo de cliente OAuth",
+      "oauth_secret_again": "O cliente ou o provedor dele mudou. Insira o segredo novamente.",
       "oauth_secret_needed": "O segredo global não é usado para este servidor. Insira o dele, a menos que o cliente seja público.",
       "button_label": "Rótulo do botão de login",
       "button_placeholder": "Entrar com o Google",

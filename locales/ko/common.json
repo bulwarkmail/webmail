@@ -9288,6 +9288,7 @@
       "oauth_client_id": "OAuth 클라이언트 ID",
       "oauth_issuer": "OAuth 발급자 URL",
       "oauth_secret": "OAuth 클라이언트 시크릿",
+      "oauth_secret_again": "클라이언트 또는 해당 공급자가 변경되었습니다. 시크릿을 다시 입력하세요.",
       "oauth_secret_needed": "이 서버에는 전역 시크릿을 사용하지 않습니다. 공개 클라이언트가 아니라면 이 서버의 시크릿을 입력하세요.",
       "button_label": "로그인 버튼 레이블",
       "button_placeholder": "Google로 로그인",

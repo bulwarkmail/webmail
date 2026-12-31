@@ -9295,6 +9295,7 @@
       "oauth_client_id": "OAuth-klient-ID",
       "oauth_issuer": "OAuth-utfärdarens URL",
       "oauth_secret": "OAuth-klienthemlighet",
+      "oauth_secret_again": "Klienten eller dess leverantör har ändrats. Ange hemligheten igen.",
       "oauth_secret_needed": "Den globala hemligheten används inte för den här servern. Ange serverns egen, om klienten inte är offentlig.",
       "button_label": "Text på inloggningsknappen",
       "button_placeholder": "Logga in med Google",

@@ -9291,6 +9291,7 @@
       "oauth_client_id": "OAuth-Client-ID",
       "oauth_issuer": "OAuth-Issuer-URL",
       "oauth_secret": "OAuth-Client-Secret",
+      "oauth_secret_again": "Der Client oder sein Anbieter hat sich geändert. Geben Sie das Secret erneut ein.",
       "oauth_secret_needed": "Das globale Secret gilt für diesen Server nicht. Geben Sie sein eigenes ein, außer der Client ist öffentlich.",
       "button_label": "Beschriftung der Anmeldeschaltfläche",
       "button_placeholder": "Mit Google anmelden",
