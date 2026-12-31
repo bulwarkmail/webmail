@@ -218,7 +218,7 @@ describe('POST /api/auth/session (GHSA-wxcm-j4jc-9fxq)', () => {
       `${SERVER}/.well-known/jmap`,
       expect.objectContaining({ headers: { Authorization: basic('alice@example.org', 'alice-secret') } }),
     );
-    expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(cookieSet.mock.calls.filter(([, value]) => value)).toHaveLength(1);
     expect(setStalwartAuthContextInStore).toHaveBeenCalledWith(
       expect.anything(), 0, expect.objectContaining({ username: 'alice@example.org', serverUrl: SERVER }),
     );
@@ -249,7 +249,7 @@ describe('POST /api/auth/session (GHSA-wxcm-j4jc-9fxq)', () => {
       `${SERVER}/.well-known/jmap`,
       expect.objectContaining({ headers: { Authorization: basic('alice@example.org', 'alice-secret') } }),
     );
-    expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(cookieSet.mock.calls.filter(([, value]) => value)).toHaveLength(1);
   });
 
   it('records the account a bare Bearer claim resolves to, so per-user data is not keyed on the claim', async () => {

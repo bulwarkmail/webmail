@@ -1,5 +1,6 @@
 import type { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
+import { deleteCookie } from '@/lib/oauth/cookie-config';
 import { revokeImpersonationCredential } from './app-password';
 import { IMPERSONATION_GRANT_COOKIE, openImpersonationGrant } from './grant-cookie';
 import { readImpersonationConfig } from './master-config';
@@ -13,7 +14,7 @@ export async function revokeImpersonationGrant(
   cookieStore: Awaited<ReturnType<typeof cookies>>,
 ): Promise<void> {
   const grant = openImpersonationGrant(cookieStore.get(IMPERSONATION_GRANT_COOKIE)?.value);
-  cookieStore.delete(IMPERSONATION_GRANT_COOKIE);
+  deleteCookie(cookieStore, IMPERSONATION_GRANT_COOKIE);
   const config = readImpersonationConfig();
   if (!grant || !config) return;
   try {

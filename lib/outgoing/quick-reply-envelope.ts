@@ -1,5 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email, Identity } from '@/lib/jmap/types';
+import { DraftPreparationError, prepareDraftSave } from '@/lib/plugin-draft-save';
 import type { RescuedDraft } from '@/lib/popout/channel';
 import { noteDraftsDeleted } from '@/lib/compose/deleted-drafts';
 import { computeReplyThreadingHeaders } from '@/lib/email-threading';
@@ -89,6 +90,7 @@ interface QuickReplyDraftInput {
   replyPrefix: string;
   /** The identity a plugin picked for the quick reply, see quickReplyEnvelope. */
   pluginIdentityId?: string | null;
+  composerId?: string;
   /** Self-sent addresses scoped to the mailbox holding `email` (#2194). */
   selfSentEmails?: string[];
 }
@@ -141,25 +143,28 @@ function noteSaved(client: IJMAPClient, saved: Map<string, { accountId?: string;
  * Resolves to the draft's id.
  */
 export async function saveQuickReplyDraft({ client, draftId, ...input }: QuickReplyDraftInput & { client: IJMAPClient; draftId?: string }): Promise<string> {
-  const draft = quickReplyDraft(input);
+  const { inReplyTo, references, ...original } = quickReplyDraft(input);
   const saved = savedIn.get(client) ?? new Map<string, { accountId?: string; blobId?: string }>();
   savedIn.set(client, saved);
+  // Which version this one replaces isn't a plugin's to say.
   const replaces = draftId && saved.has(draftId) ? draftId : undefined;
-  const accountId = client.resolveSendAccountId ? await client.resolveSendAccountId(draft.fromEmail) : undefined;
+  const draft = await prepareDraftSave(client, { ...original, draftId: replaces }, input.composerId);
+  if (!draft) throw new DraftPreparationError();
+  const { accountId } = draft;
   const id = await client.createDraft(
     draft.to,
     draft.subject,
     draft.body,
-    undefined,
-    undefined,
+    draft.cc,
+    draft.bcc,
     draft.identityId,
     draft.fromEmail,
     replaces,
-    undefined,
+    draft.attachments,
     draft.fromName,
-    undefined,
-    draft.inReplyTo,
-    draft.references,
+    draft.htmlBody,
+    inReplyTo,
+    references,
     ...(accountId || replaces ? [{ accountId, ...(replaces ? { previousDraftAccountId: saved.get(replaces)?.accountId, previousDraftBlobId: saved.get(replaces)?.blobId } : {}) }] : []),
   );
   if (replaces) saved.delete(replaces);

@@ -83,7 +83,7 @@ export async function readLocalDrafts(account?: string): Promise<LocalDraftRow[]
   return settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
 }
 
-/** An old version in another login: removed through it once the draft here is on the server. `blobId`: which one it was. */
+/** An old version in another login: removed through it once the draft here is on the server, if `blobId` still says it's that one. */
 export function noteDraftReplacedElsewhere(account: string, localId: string, version: { login: string; jmap?: string; id: string; blobId?: string }): Promise<void> {
   return getStore().area(account, 'drafts.noteElsewhere', { localId, ...version });
 }

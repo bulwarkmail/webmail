@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import type { Email, Identity } from "@/lib/jmap/types";
 import type { ComposerMetadata } from "@/lib/plugin-sandbox/composer-registry";
 import { quickReplyEnvelope, quickReplyRecipients, removeQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
+import { DraftPreparationError, hasDraftHooks } from "@/lib/plugin-draft-save";
+import { toast } from "@/stores/toast-store";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { loginClientOf } from "@/lib/login-client";
 import { deliveryAddresses } from "@/lib/reply-identity";
@@ -63,6 +65,14 @@ export interface QuickReplyExtras {
   signal?: AbortSignal;
 }
 
+export interface QuickReplyDraftExtras {
+  composerId?: string;
+  identityId?: string;
+  email?: Email;
+  login?: string;
+  draftId?: string;
+}
+
 interface QuickReplyInput {
   email: Email | null | undefined;
   /** A separate reply in the full editor arrived while the box was open. */
@@ -82,7 +92,7 @@ interface QuickReplyInput {
    * send failed after the reader moved on (`email` and `login`: the message it answers, when it is
    * not the one shown). `draftId`: the draft it takes the place of.
    */
-  onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }) => Promise<string | void>;
+  onSaveQuickReplyDraft?: (body: string, extra?: QuickReplyDraftExtras) => Promise<string | void>;
   /**
    * This window is closing with text in the box: hands it to another window
    * that saves it as a reply draft. False when none can, and the browser asks.
@@ -245,6 +255,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
   // none of them is in the first screen's catalog, and the reader draws
   // before the rest of the catalog has arrived.
   const unsentLabels: UnsentQuickReplyLabels = {
+    get pluginSaveFailed() { return tComposer('plugin_save_failed'); },
     get savedToDrafts() { return t('quick_reply_saved_to_drafts'); },
     get copyInDrafts() { return t('quick_reply_copy_in_drafts'); },
     get open() { return tDock('open_draft'); },
@@ -252,8 +263,8 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     get copied() { return tNotifications('copied_to_clipboard'); },
     get copyFailed() { return tNotifications('copy_failed'); },
   };
-  const shownRef = useRef({ email, identity, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels });
-  shownRef.current = { email, identity, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels };
+  const shownRef = useRef({ email, identity, composerId: quickReplyComposerId, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels });
+  shownRef.current = { email, identity, composerId: quickReplyComposerId, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels };
   const draftOf = (now: typeof shownRef.current) => {
     const { email: sentFor, save, openDraft, pluginIdentityId } = now;
     const login = now.identity?.login;
@@ -262,7 +273,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       client,
       save: async (text: string, replaces?: string) => {
         if (!save || !sentFor || !login) return null;
-        const draftId = await save(text, { email: sentFor, login, ...(pluginIdentityId ? { identityId: pluginIdentityId } : {}), ...(replaces ? { draftId: replaces } : {}) });
+        const draftId = await save(text, { email: sentFor, login, ...(hasDraftHooks() ? { composerId: now.composerId } : {}), ...(pluginIdentityId ? { identityId: pluginIdentityId } : {}), ...(replaces ? { draftId: replaces } : {}) });
         return draftId || null;
       },
       ...(openDraft && login ? { openDraft: (draftId: string) => openDraft(draftId, login, {
@@ -301,12 +312,15 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       const here = hereRef.current?.key === kept.key ? hereRef.current : null;
       const id = await saveKept(kept, text, (draftId) => {
         if (here?.login) return here.draft.save(text, draftId);
-        const extra = { ...(identityId ? { identityId } : {}), ...(draftId ? { draftId } : {}) };
+        const extra = { ...(hasDraftHooks() ? { composerId: quickReplyComposerId } : {}), ...(identityId ? { identityId } : {}), ...(draftId ? { draftId } : {}) };
         return Object.keys(extra).length > 0 ? save(text, extra) : save(text);
+      }).catch(error => {
+        if (error instanceof DraftPreparationError) toast.error(tComposer('plugin_save_failed'));
+        throw error;
       });
       if (here?.login && !id) throw new Error('The quick reply was not saved');
     });
-  }, [hasQuickReplyDraft]);
+  }, [hasQuickReplyDraft, quickReplyComposerId, tComposer]);
   // A window closing or loading again with text in the box. A save started now
   // is dropped with the page, so another window makes it, or the browser asks.
   // The desktop app waits for the save above by itself.
@@ -320,7 +334,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
       if (!text.trim() || sending || kept.text === text) return;
       if (!useAuthStore.getState().isAuthenticated || isAppLockedNow() || getDesktopBridge()?.lifecycle) return;
       const extra = identityId || kept.id ? { ...(identityId ? { identityId } : {}), ...(kept.id ? { draftId: kept.id } : {}) } : undefined;
-      if (handOverRef.current?.(text, extra)) kept.text = text;
+      if (!hasDraftHooks() && handOverRef.current?.(text, extra)) kept.text = text;
       else event.preventDefault();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
@@ -364,7 +378,9 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
         ...(draft.openDraft && (unsent || !goneRef.current) ? { openDraft: draft.openDraft } : {}),
       });
       // A sign-out right after waits for it.
-      const stop = registerComposeFlush(async () => { await saving; });
+      const stop = registerComposeFlush(async () => {
+        if (await saving === 'copy') throw new Error('The quick reply was not saved');
+      });
       void saving.finally(stop);
     };
   }, [quickReplyKey]);

@@ -171,8 +171,12 @@
       "other_account": "L'accesso è stato accettato, ma il server di posta non conferma che si tratti dello stesso account.",
       "name_in_use": "Questo indirizzo apparteneva a un altro account ancora presente in questo browser. Rimuovi prima quell'account da qui, poi accedi di nuovo.",
       "not_waiting": "L'accesso a questo account è stato effettuato in un'altra scheda, oppure l'account è stato rimosso lì. Riapri la pagina di accesso.",
-      "account_limit": "L'elenco degli account è pieno. Rimuovi prima un account da qui, poi accedi di nuovo."
+      "account_limit": "L'elenco degli account è pieno. Rimuovi prima un account da qui, poi accedi di nuovo.",
+      "store_not_cleared": "Non è stato possibile mettere da parte i dati conservati su questo dispositivo con questo nome. Chiudi le altre schede di Bulwark e riprova.",
+      "browser_storage_full": "Lo spazio di archiviazione del browser per Bulwark è pieno, quindi non è stato possibile mettere da parte i dati conservati qui con questo nome. Esci da un account che non ti serve più qui e riprova, oppure elimina i dati di questo sito nelle impostazioni del browser. Vengono eliminati anche i messaggi non inviati conservati qui."
     },
+    "remove_unsent": "Con questo account verranno eliminati: {items}.",
+    "remove_unsent_unknown": "Questo account potrebbe avere qui messaggi non inviati o modifiche non salvate. Verranno eliminati.",
     "sign_in_as_new": "Accedi come nuovo account",
     "show_password": "Mostra password",
     "hide_password": "Nascondi password",
@@ -1303,6 +1307,7 @@
     "saving": "Salvataggio...",
     "draft_saved": "Bozza salvata",
     "save_failed": "Salvataggio non riuscito",
+    "plugin_save_failed": "La bozza non è stata salvata perché un plugin non è riuscito a prepararla.",
     "discard_signed_out": "La bozza non è stata eliminata: l'account in cui è stata salvata non è più connesso. Rimane nelle bozze di quell'account.",
     "to_placeholder": "Indirizzi email dei destinatari",
     "cc_placeholder": "Destinatari in copia",
@@ -6991,6 +6996,19 @@
     "reload": "Ricarica"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# messaggio non inviato} other {# messaggi non inviati}}",
+      "changes": "{count, plural, one {# modifica che non è stata salvata sul server} other {# modifiche che non sono state salvate sul server}}"
+    },
+    "set_aside": {
+      "text": "Conservati chiusi su questo dispositivo, da un account precedente con questo nome: {items}.",
+      "text_unknown": "Su questo dispositivo potrebbero essere conservati chiusi messaggi non inviati o modifiche non salvate di un account precedente con questo nome.",
+      "delete": "Elimina",
+      "delete_note": "Non vengono mostrati né inviati. L'eliminazione non può essere annullata.",
+      "checking": "Bulwark sta ancora controllando qualcosa conservato su questo dispositivo per questo account. Chiudere le altre schede aiuta.",
+      "own": "I tuoi messaggi e le tue modifiche precedenti non inviati sono conservati su questo dispositivo. Torneranno quando non ci sarà altro in attesa di invio.",
+      "since": "Dal {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Leggi e scrivi la posta su questo dispositivo senza connessione.",

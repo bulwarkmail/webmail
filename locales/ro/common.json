@@ -171,8 +171,12 @@
       "other_account": "Autentificarea a fost acceptată, dar serverul de e-mail nu confirmă că este același cont.",
       "name_in_use": "Această adresă a aparținut altui cont care se află încă în acest browser. Eliminați mai întâi acel cont de aici, apoi autentificați-vă din nou.",
       "not_waiting": "Acest cont a fost autentificat sau eliminat în altă filă. Deschideți din nou pagina de autentificare.",
-      "account_limit": "Lista de conturi este plină. Eliminați mai întâi un cont de aici, apoi autentificați-vă din nou."
+      "account_limit": "Lista de conturi este plină. Eliminați mai întâi un cont de aici, apoi autentificați-vă din nou.",
+      "store_not_cleared": "Datele păstrate pe acest dispozitiv sub acest nume nu au putut fi puse deoparte. Închideți celelalte file Bulwark și încercați din nou.",
+      "browser_storage_full": "Spațiul de stocare al browserului pentru Bulwark este plin, așa că datele păstrate aici sub acest nume nu au putut fi puse deoparte. Deconectați un cont de care nu mai aveți nevoie aici și încercați din nou sau ștergeți datele acestui site din setările browserului. Astfel se șterg și mesajele netrimise păstrate aici."
     },
+    "remove_unsent": "Împreună cu acest cont se șterg: {items}.",
+    "remove_unsent_unknown": "Este posibil ca acest cont să aibă aici mesaje netrimise sau modificări nesalvate. Acestea vor fi șterse.",
     "sign_in_as_new": "Autentificare ca un cont nou",
     "show_password": "Afișează parola",
     "hide_password": "Ascunde parola",
@@ -1305,6 +1309,7 @@
     "add_link": "Adăugați un link",
     "draft_saved": "Ciorna a fost salvată",
     "save_failed": "Nu s-a putut salva",
+    "plugin_save_failed": "Ciorna nu a fost salvată deoarece un modul nu a putut să o pregătească.",
     "discard_signed_out": "Ciorna nu a fost ștearsă: contul în care a fost salvată nu mai este conectat. Rămâne în ciornele acelui cont.",
     "to_placeholder": "Adresele de e-mail ale destinatarilor",
     "cc_placeholder": "Destinatari în Cc",
@@ -6989,6 +6994,19 @@
     "reload": "Reîncarcă"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# mesaj netrimis} few {# mesaje netrimise} other {# de mesaje netrimise}}",
+      "changes": "{count, plural, one {# modificare care nu a fost salvată pe server} few {# modificări care nu au fost salvate pe server} other {# de modificări care nu au fost salvate pe server}}"
+    },
+    "set_aside": {
+      "text": "Păstrate închise pe acest dispozitiv, de la un cont anterior cu acest nume: {items}.",
+      "text_unknown": "Este posibil ca pe acest dispozitiv să fie păstrate închise mesaje netrimise sau modificări nesalvate ale unui cont anterior cu acest nume.",
+      "delete": "Șterge",
+      "delete_note": "Nu sunt afișate și nici trimise. Ștergerea nu poate fi anulată.",
+      "checking": "Bulwark încă verifică ceva păstrat pe acest dispozitiv pentru acest cont. Ajută să închideți celelalte file ale sale.",
+      "own": "Mesajele și modificările dvs. anterioare netrimise sunt păstrate pe acest dispozitiv. Revin când nimic altceva nu mai așteaptă să fie trimis.",
+      "since": "Din {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Citiți și scrieți e-mailuri pe acest dispozitiv fără conexiune.",

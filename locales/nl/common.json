@@ -171,8 +171,12 @@
       "other_account": "De aanmelding is geaccepteerd, maar de mailserver bevestigt niet dat dit hetzelfde account is.",
       "name_in_use": "Dit adres hoorde bij een ander account dat nog in deze browser staat. Verwijder dat account hier eerst en meld je daarna opnieuw aan.",
       "not_waiting": "Dit account is in een ander tabblad aangemeld of verwijderd. Open de aanmeldpagina opnieuw.",
-      "account_limit": "De accountlijst is vol. Verwijder hier eerst een account en meld je daarna opnieuw aan."
+      "account_limit": "De accountlijst is vol. Verwijder hier eerst een account en meld je daarna opnieuw aan.",
+      "store_not_cleared": "Gegevens die op dit apparaat onder deze naam worden bewaard, konden niet apart worden gezet. Sluit de andere tabbladen van Bulwark en probeer het opnieuw.",
+      "browser_storage_full": "De opslag van de browser voor Bulwark is vol, dus konden gegevens die hier onder deze naam worden bewaard niet apart worden gezet. Meld een account af dat je hier niet meer nodig hebt en probeer het opnieuw, of verwijder de gegevens van deze site in de browserinstellingen. Daarmee verwijder je ook niet-verzonden berichten die hier worden bewaard."
     },
+    "remove_unsent": "Wordt samen met dit account verwijderd: {items}.",
+    "remove_unsent_unknown": "Dit account heeft hier mogelijk niet-verzonden berichten of niet-opgeslagen wijzigingen. Ze worden verwijderd.",
     "sign_in_as_new": "Aanmelden als nieuw account",
     "show_password": "Wachtwoord tonen",
     "hide_password": "Wachtwoord verbergen",
@@ -1303,6 +1307,7 @@
     "saving": "Opslaan...",
     "draft_saved": "Concept opgeslagen",
     "save_failed": "Opslaan mislukt",
+    "plugin_save_failed": "Het concept is niet opgeslagen omdat een plug-in het niet kon voorbereiden.",
     "discard_signed_out": "Het concept is niet verwijderd: het account waarin het is opgeslagen, is niet meer aangemeld. Het blijft in de concepten van dat account.",
     "to_placeholder": "E-mailadressen van ontvangers",
     "cc_placeholder": "CC-ontvangers",
@@ -6989,6 +6994,19 @@
     "reload": "Opnieuw laden"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# niet-verzonden bericht} other {# niet-verzonden berichten}}",
+      "changes": "{count, plural, one {# wijziging die niet op de server is opgeslagen} other {# wijzigingen die niet op de server zijn opgeslagen}}"
+    },
+    "set_aside": {
+      "text": "Gesloten bewaard op dit apparaat, van een eerder account met deze naam: {items}.",
+      "text_unknown": "Mogelijk worden op dit apparaat niet-verzonden berichten of niet-opgeslagen wijzigingen van een eerder account met deze naam gesloten bewaard.",
+      "delete": "Verwijderen",
+      "delete_note": "Ze worden niet getoond en niet verzonden. Verwijderen kan niet ongedaan worden gemaakt.",
+      "checking": "Bulwark controleert nog iets dat op dit apparaat voor dit account wordt bewaard. Het helpt om de andere tabbladen te sluiten.",
+      "own": "Je eerdere niet-verzonden berichten en wijzigingen worden op dit apparaat bewaard. Ze komen terug zodra er niets anders meer op verzending wacht.",
+      "since": "Sinds {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "E-mail op dit apparaat lezen en schrijven zonder verbinding.",

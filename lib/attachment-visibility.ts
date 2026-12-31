@@ -13,7 +13,7 @@
  * composer's forward path already handles it.
  */
 
-import type { Email } from '@/lib/jmap/types';
+import type { Email, EmailBodyPart } from '@/lib/jmap/types';
 
 /**
  * The exact pattern the viewers rewrite to blob URLs (rewriteCidReferences),
@@ -208,4 +208,22 @@ export function isEncryptedWrapper(email: Pick<Email, 'bodyStructure' | 'attachm
   if (ownBody.some((part) => email.bodyValues?.[part.partId]?.value.trim() !== '')) return false;
   const types = parts.map((part) => mediaType(part.type)).sort();
   return types.length === 2 && types[0] === 'application/octet-stream' && types[1] === 'application/pgp-encrypted';
+}
+
+/** Whether the message itself is encrypted (or opaquely signed), by its structure or its Content-Type header. */
+export function isEncryptedMessage(email: Pick<Email, 'bodyStructure' | 'headers'>): boolean {
+  const header = email.headers?.['content-type'] ?? email.headers?.['Content-Type'];
+  return [email.bodyStructure?.type, Array.isArray(header) ? header[0] : header]
+    .some((type) => mediaType(type) === 'multipart/encrypted' || isPkcs7Mime(type));
+}
+
+/** Whether a PGP/MIME encrypted part is anywhere in the message, as below a mailing list's multipart. */
+export function holdsPgpEncryptedPart(email: Pick<Email, 'bodyStructure' | 'attachments'>): boolean {
+  const open: { type?: string; subParts?: EmailBodyPart[] }[] = [...(email.attachments ?? [])];
+  if (email.bodyStructure) open.push(email.bodyStructure);
+  for (let part = open.pop(); part; part = open.pop()) {
+    if (['multipart/encrypted', 'application/pgp-encrypted'].includes(mediaType(part.type))) return true;
+    for (const sub of part.subParts ?? []) open.push(sub);
+  }
+  return false;
 }

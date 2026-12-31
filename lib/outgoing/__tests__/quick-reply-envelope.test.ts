@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { quickReplyEnvelope, removeQuickReplyDraft, saveQuickReplyDraft } from '../quick-reply-envelope';
+import { getSendGuardSource, rememberDeclaredHooks, forgetDeclaredHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
+import { emailHooks } from '@/lib/plugin-hooks';
 import type { Email, Identity } from '@/lib/jmap/types';
 import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 
@@ -92,6 +94,74 @@ describe('quick reply addressing', () => {
 });
 
 describe('saving a quick reply as a draft before an automatic sign-out', () => {
+  it('waits for a declared handler to return after its frame stops', async () => {
+    const before = getSendGuardSource();
+    const plugin = { id: 'prepare', version: '1', bundleHash: 'abc', permissions: ['email:send'], managed: true, enabled: false, error: 'auto-disabled', status: 'error' };
+    rememberDeclaredHooks(plugin, 'abc', ['onPrepareDraftSave']);
+    setSendGuardSource({ snapshot: () => ({ plugins: [plugin as never], forced: () => false }), subscribe: () => () => {} });
+    try {
+      const createDraft = vi.fn().mockResolvedValue('d1');
+      await expect(saveQuickReplyDraft({ client: { createDraft } as never, email: message, identities: [me], body: 'On it.', replyPrefix: 'Re:' })).rejects.toThrow();
+      expect(createDraft).not.toHaveBeenCalled();
+    } finally {
+      setSendGuardSource(before);
+      forgetDeclaredHooks(plugin.id);
+    }
+  });
+
+  it('holds a reply until the updated plugin declares its hooks', async () => {
+    const before = getSendGuardSource();
+    const plugin = { id: 'prepare', version: '2', bundleHash: 'def', permissions: ['email:send'], managed: true, enabled: true, status: 'enabled' };
+    rememberDeclaredHooks({ id: plugin.id, version: '1' }, 'abc', ['onPrepareDraftSave']);
+    setSendGuardSource({ snapshot: () => ({ plugins: [plugin as never], forced: () => false }), subscribe: () => () => {} });
+    try {
+      const createDraft = vi.fn().mockResolvedValue('d1');
+      const input = { client: { createDraft } as never, email: message, identities: [me], body: 'On it.', replyPrefix: 'Re:' };
+      await expect(saveQuickReplyDraft(input)).rejects.toThrow();
+      expect(createDraft).not.toHaveBeenCalled();
+      rememberDeclaredHooks(plugin, 'def', []);
+      await expect(saveQuickReplyDraft(input)).resolves.toBe('d1');
+    } finally {
+      setSendGuardSource(before);
+      forgetDeclaredHooks(plugin.id);
+    }
+  });
+
+  it('copies prepared reply parts to the shared mailbox before saving', async () => {
+    const createDraft = vi.fn().mockResolvedValue('d1');
+    const copyBlobs = vi.fn().mockRejectedValueOnce(new Error('Busy')).mockResolvedValue({ part: 'shared-part' });
+    const client = { createDraft, copyBlobs, getAccountId: () => 'own', resolveSendAccountId: async () => 'group' };
+    const part = { blobId: 'part', name: 'file.p7m', type: 'application/pkcs7-mime', size: 23 };
+    const hook = emailHooks.onPrepareDraftSave.register('prepare', draft => ({ ...draft, attachments: [part] }));
+    const input = { client: client as never, email: message, identities: [team], body: 'On it.', replyPrefix: 'Re:' };
+    try {
+      await expect(saveQuickReplyDraft(input)).rejects.toThrow();
+      expect(createDraft).not.toHaveBeenCalled();
+      await saveQuickReplyDraft(input);
+      expect(copyBlobs).toHaveBeenCalledWith('own', ['part'], 'group');
+      expect(createDraft.mock.calls[0][8]).toEqual([{ ...part, blobId: 'shared-part' }]);
+      expect(createDraft.mock.calls[0][13]).toEqual({ accountId: 'group' });
+    } finally {
+      hook.dispose();
+    }
+  });
+
+  it('waits for the prepared reply and keeps the threading headers', async () => {
+    const createDraft = vi.fn().mockResolvedValue('d1');
+    const input = { client: { createDraft } as never, email: message, identities: [me], body: 'On it.', replyPrefix: 'Re:' };
+    const prepare = vi.fn().mockReturnValueOnce(undefined).mockImplementation(draft => ({ ...draft, body: 'Ready' }));
+    const hook = emailHooks.onPrepareDraftSave.register('prepare', prepare);
+    try {
+      await expect(saveQuickReplyDraft(input)).rejects.toThrow();
+      expect(createDraft).not.toHaveBeenCalled();
+      await saveQuickReplyDraft(input);
+      expect(createDraft.mock.calls[0][2]).toBe('Ready');
+      expect(createDraft.mock.calls[0][11]).toEqual(['abc@example.org']);
+    } finally {
+      hook.dispose();
+    }
+  });
+
   it('saves the typed text as a threaded reply draft', async () => {
     const createDraft = vi.fn().mockResolvedValue('d1');
     const savedId = await saveQuickReplyDraft({ client: { createDraft } as never, email: message, identities: [me, team], body: 'On it.', replyPrefix: 'Re:' });

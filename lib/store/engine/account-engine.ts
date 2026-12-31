@@ -87,6 +87,8 @@ export class AccountEngine {
     this.now = options.now ?? Date.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.calls.set('store.usage', () => this.usage());
+    this.calls.set('store.keepUnsent', () => this.keepUnsent());
+    this.calls.set('store.renewCopies', () => this.renewCopies());
     migrate(this.db, [...CORE_MIGRATIONS, ...options.areas.flatMap((area) => area.migrations)]);
     metaSet(this.db, 'session', JSON.stringify(options.session));
     const storedScope = metaGet(this.db, SCOPE_KEY);
@@ -163,6 +165,38 @@ export class AccountEngine {
   }
 
   /** Free pages stay in the file for the next writes, so they don't count as used. */
+  /**
+   * The next sync lists everything again. Messages never change, so a pass keeps the ones it has by
+   * id: those go. The other areas read their records anew, over what is here.
+   */
+  private async renewCopies(): Promise<void> {
+    const ctx = { ...this.syncContext(), stopped: () => this.closed };
+    const mail = this.areas.find((area) => area.name === 'mail');
+    for (const { jmap } of this.db.all<{ jmap: string }>('SELECT DISTINCT jmap FROM sync_state')) await mail?.forgetAccount?.(ctx, jmap);
+    this.db.run('DELETE FROM sync_state');
+  }
+
+  /**
+   * Takes out everything but messages and drafts the server hasn't got, and their files. An area
+   * with edits waiting (calendar, contacts) stays as it is: they are written against its records.
+   */
+  private async keepUnsent(): Promise<void> {
+    const ctx = { ...this.syncContext(), stopped: () => this.closed };
+    const done: StoreArea[] = [];
+    for (const area of this.areas) if (!(await this.calls.get(`${area.name}.pending`)?.(ctx, undefined as never))) done.push(area);
+    for (const { jmap } of this.db.all<{ jmap: string }>('SELECT jmap FROM sync_state UNION SELECT jmap FROM object')) {
+      for (const area of done) await area.forgetAccount?.(ctx, jmap);
+      this.db.transaction(() => {
+        this.db.run('DELETE FROM object WHERE jmap = ?', [jmap]);
+        this.db.run('DELETE FROM sync_state WHERE jmap = ?', [jmap]);
+      });
+    }
+    this.db.transaction(() => {
+      this.db.run('DELETE FROM outbox_patch');
+      this.db.run('DELETE FROM conflict');
+    });
+  }
+
   private usage(): StoreUsage {
     const pages = Number(this.db.get<{ page_count: number }>('PRAGMA page_count')?.page_count ?? 0);
     const free = Number(this.db.get<{ freelist_count: number }>('PRAGMA freelist_count')?.freelist_count ?? 0);
