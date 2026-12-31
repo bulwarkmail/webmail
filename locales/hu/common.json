@@ -5795,6 +5795,7 @@
       "default": "Alapértelmezett",
       "row_actions": "{name} – műveletek",
       "confirm_delete": "Törlöd a \"{name}\" naptárat? Az összes esemény eltávolításra kerül.",
+      "calendar_has_events": "Ebben a naptárban {count} esemény van.",
       "confirm_clear": "Törlöd az összes eseményt a \"{name}\" naptárból? Ez nem vonható vissza.",
       "set_default": "Beállítás alapértelmezettként",
       "default_updated": "Alapértelmezett naptár frissítve",

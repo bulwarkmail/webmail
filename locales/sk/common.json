@@ -5798,6 +5798,7 @@
       "default": "Predvolený",
       "row_actions": "Akcie pre {name}",
       "confirm_delete": "Odstrániť \"{name}\"? Všetky udalosti v tomto kalendári budú odstránené.",
+      "calendar_has_events": "{count, plural, one {V tomto kalendári je # udalosť.} few {V tomto kalendári sú # udalosti.} many {V tomto kalendári je # udalosti.} other {V tomto kalendári je # udalostí.}}",
       "confirm_clear": "Vymazať všetky udalosti z \"{name}\"? Túto akciu nie je možné vrátiť.",
       "set_default": "Nastaviť ako predvolený",
       "default_updated": "Predvolený kalendár aktualizovaný",

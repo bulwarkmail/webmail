@@ -5801,6 +5801,7 @@
       "default": "Default",
       "row_actions": "Actions for {name}",
       "confirm_delete": "Delete \"{name}\"? All events in this calendar will be removed.",
+      "calendar_has_events": "{count, plural, one {This calendar has # event.} other {This calendar has # events.}}",
       "confirm_clear": "Clear all events from \"{name}\"? This cannot be undone.",
       "set_default": "Set as default",
       "default_updated": "Default calendar updated",

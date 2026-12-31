@@ -5779,6 +5779,7 @@
       "error_delete": "カレンダーの削除に失敗しました",
       "copy_url": "ほかのアプリ用のアドレスをコピー",
       "url_copied": "アドレスをコピーしました",
+      "calendar_has_events": "このカレンダーには{count}件のイベントがあります。",
       "confirm_clear": "\"{name}\"のすべてのイベントを削除しますか？この操作は元に戻せません。",
       "set_default": "デフォルトに設定",
       "default_updated": "デフォルトのカレンダーを更新しました",

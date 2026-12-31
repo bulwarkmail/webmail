@@ -141,6 +141,8 @@ describe('clearCalendarEvents', () => {
       batchDeleteCalendarEvents: async () => ({ destroyed: ['e1', 'series'], notDestroyed: {}, failure: new Error('Disk is full') }),
     } as unknown as IJMAPClient;
 
+    // What the question before it says.
+    expect(await useCalendarStore.getState().countCalendarEvents(client, 'ei:b')).toBe(3);
     await expect(useCalendarStore.getState().clearCalendarEvents(client, 'ei:b')).rejects.toMatchObject({ message: 'Disk is full', removed: 2 });
     expect(useCalendarStore.getState().events.map((e) => e.id)).toEqual(['ei:e2', 'e1']);
   });

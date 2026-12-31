@@ -150,6 +150,8 @@ export interface CalendarStore {
   shareCalendar: (client: IJMAPClient, calendarId: string, principalId: string, rights: CalendarRights | null) => Promise<void>;
   createCalendar: (client: IJMAPClient, calendar: Partial<Calendar>, options?: CreateCalendarOptions, targetAccountId?: string) => Promise<Calendar | null>;
   removeCalendar: (client: IJMAPClient, calendarId: string) => Promise<void>;
+  /** How many events clearCalendarEvents would remove; a series counts once. */
+  countCalendarEvents: (client: IJMAPClient, calendarId: string) => Promise<number>;
   clearCalendarEvents: (client: IJMAPClient, calendarId: string) => Promise<number>;
   setSelectedDate: (date: Date) => void;
   /** The view picked by the user, kept as their calendar view. */

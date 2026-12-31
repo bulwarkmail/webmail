@@ -7,7 +7,7 @@ import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state"
 import { sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
 import { SidebarHeading, SidebarItem } from "@/components/layout/sidebar/sidebar-parts";
 import { useTranslations } from "next-intl";
-import { Check, EyeOff, Pencil, RefreshCw, Star, Trash2, Cake, User, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, TrashX, Share, CursorText } from "@/components/icons";
+import { Check, EyeOff, Pencil, RefreshCw, Star, Trash2, Cake, User, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, Share, CursorText } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/date-format";
 import type { Calendar } from "@/lib/jmap/types";
@@ -45,8 +45,7 @@ interface CalendarSidebarPanelProps {
   onResetColor?: (calendar: Calendar) => void;
   onShareCalendar?: (calendar: Calendar) => void;
   onCreateEvent?: (calendar: Calendar) => void;
-  /** Called once the user has said yes in the calendar's row, as for onDeleteCalendar. */
-  onClearCalendar?: (calendar: Calendar) => void;
+  /** Called once the user has said yes in the calendar's row. */
   onDeleteCalendar?: (calendar: Calendar) => void;
   onCreateCalendar?: () => void;
   onSubscribe?: () => void;
@@ -75,7 +74,6 @@ export function CalendarSidebarPanel({
   onResetColor,
   onShareCalendar,
   onCreateEvent,
-  onClearCalendar,
   onDeleteCalendar,
   onCreateCalendar,
   onSubscribe,
@@ -247,20 +245,9 @@ export function CalendarSidebarPanel({
     }
   };
 
-  // Clearing, deleting and unsubscribing ask in the calendar's own row (R3).
+  // Deleting and unsubscribing ask in the calendar's own row (R3).
   const ask = useAskForAccount();
   const tConfirm = useTranslations('confirm_dialog');
-  const handleClear = async (cal: Calendar) => {
-    const ok = await ask.confirm({
-      at: cal.id,
-      title: tMgmt('clear_events'),
-      message: tMgmt('confirm_clear', { name: shownName.calendar(cal) }),
-      messageOnly: true,
-      confirmText: tMgmt('clear_events'),
-      variant: 'destructive',
-    });
-    if (ok) onClearCalendar?.(cal);
-  };
   const handleDelete = async (cal: Calendar) => {
     const ok = await ask.confirm({
       at: cal.id,
@@ -491,9 +478,9 @@ export function CalendarSidebarPanel({
     const canResetColor = !!onResetColor && hasColorOverride;
     // Unsubscribing takes a shared calendar out of the sidebar while unsubscribed ones are hidden (#1731).
     const canUnsubscribe = !!client && hideUnsubscribedCalendars && !!cal.isShared;
-    const canClear = onClearCalendar && !isBirthday && cal.myRights?.mayDelete !== false;
+    // Clearing a calendar's events is only in Settings > Calendar (#2779).
     const canDelete = onDeleteCalendar && !isBirthday && !cal.isDefault && !cal.isShared;
-    const showSeparator = (canCreate || canRename || canShare || canSetDefault || canChangeColor || canResetColor || canUnsubscribe) && (canClear || canDelete);
+    const showSeparator = (canCreate || canRename || canShare || canSetDefault || canChangeColor || canResetColor || canUnsubscribe) && canDelete;
     const color = cal.color || "#3b82f6";
 
     return (
@@ -557,15 +544,6 @@ export function CalendarSidebarPanel({
           />
         )}
         {showSeparator && <ContextMenuSeparator />}
-        {canClear && (
-          <ContextMenuItem
-            icon={TrashX}
-            label={tUx('clear_all_events')}
-            destructive
-            testId="calendar-clear-all"
-            onClick={() => { closeContextMenu(); void handleClear(cal); }}
-          />
-        )}
         {canDelete && (
           <ContextMenuItem
             icon={Trash2}

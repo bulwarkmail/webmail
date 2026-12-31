@@ -22,7 +22,7 @@ export function useCalendarData() {
     isLoading, isLoadingEvents, supportsCalendar, error, eventsLoadError,
     fetchCalendars, fetchEvents, createEvent, updateEvent, deleteEvent, rsvpEvent,
     setSelectedDate, setViewMode: storeSetViewMode, showViewMode, toggleCalendarVisibility, updateCalendar, shareCalendar,
-    removeCalendar, clearCalendarEvents,
+    removeCalendar,
     refreshAllSubscriptions, icalSubscriptions, isSubscriptionCalendar,
   } = useCalendarStore();
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled('calendarEnabled'));
@@ -53,7 +53,7 @@ export function useCalendarData() {
     events, selectedDate, viewMode, isLoading, isLoadingEvents, supportsCalendar, error,
     eventsLoadError, fetchCalendars, fetchEvents, createEvent, updateEvent, deleteEvent, rsvpEvent,
     setSelectedDate, storeSetViewMode, showViewMode, toggleCalendarVisibility, updateCalendar,
-    shareCalendar, removeCalendar, clearCalendarEvents, refreshAllSubscriptions, icalSubscriptions,
+    shareCalendar, removeCalendar, refreshAllSubscriptions, icalSubscriptions,
     isSubscriptionCalendar, calendarEnabled, firstDayOfWeek, timeFormat, showWeekNumbers,
     enableCalendarTasks, showTasksOnCalendar, calendarHoverPreview, showBirthdayCalendar,
     birthdayAddressBooks, birthdayCalendarColor, updateSetting, sharedCalendarColors, calendars, selectedCalendarIds,

@@ -7,6 +7,7 @@ import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useFilterStore } from '@/stores/filter-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { toast } from '@/stores/toast-store';
 import { FolderSettings } from '../folder-settings';
 import { CalendarManagementSettings } from '../calendar-management-settings';
 import { FilterSettings } from '../filter-settings';
@@ -106,11 +107,13 @@ describe('deleting a calendar and clearing its events', () => {
   } as unknown as Calendar;
   let removeCalendar: ReturnType<typeof vi.fn>;
   let clearCalendarEvents: ReturnType<typeof vi.fn>;
+  let countCalendarEvents: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     removeCalendar = vi.fn(async () => {});
     clearCalendarEvents = vi.fn(async () => 3);
+    countCalendarEvents = vi.fn(async () => 3);
     useAuthStore.setState({ client: { getAccountId: () => 'acct-1' }, serverUrl: null, username: null } as never);
-    useCalendarStore.setState({ calendars: [work], icalSubscriptions: [], removeCalendar, clearCalendarEvents } as never);
+    useCalendarStore.setState({ calendars: [work], icalSubscriptions: [], removeCalendar, clearCalendarEvents, countCalendarEvents } as never);
   });
 
   it('asks in the row before deleting', async () => {
@@ -123,13 +126,31 @@ describe('deleting a calendar and clearing its events', () => {
     await waitFor(() => expect(removeCalendar).toHaveBeenCalledWith(expect.anything(), 'work'));
   });
 
-  it('asks in the row before clearing the events', async () => {
+  const clear = () => {
     render(<CalendarManagementSettings />);
     fireEvent.click(screen.getByRole('button', { name: 'row_actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'clear_all_events' }));
-    expect(question().getByText('confirm_clear')).toBeTruthy();
+  };
+
+  it('says how many events there are and asks in the row before clearing them (#2779)', async () => {
+    clear();
+    await waitFor(() => expect(question().getByText('calendar_has_events confirm_clear')).toBeTruthy());
+    expect(clearCalendarEvents).not.toHaveBeenCalled();
     fireEvent.click(question().getByRole('button', { name: 'clear_events' }));
     await waitFor(() => expect(clearCalendarEvents).toHaveBeenCalledWith(expect.anything(), 'work'));
+  });
+
+  it('asks without the number when it could not be read', async () => {
+    countCalendarEvents.mockRejectedValue(new Error('offline'));
+    clear();
+    await waitFor(() => expect(question().getByText('confirm_clear')).toBeTruthy());
+  });
+
+  it('asks nothing about an empty calendar', async () => {
+    countCalendarEvents.mockResolvedValue(0);
+    clear();
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith('events_cleared'));
+    expect(screen.queryByText(/confirm_clear/)).toBeNull();
   });
 });
 
