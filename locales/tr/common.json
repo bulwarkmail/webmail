@@ -2546,6 +2546,10 @@
         "label": "Konuşmanın tamamını göster",
         "description": "İletiyi, konuşmasındaki diğer iletilerle birlikte açar. Kapalıyken yalnızca açtığınız ileti gösterilir."
       },
+      "desktop_clicks": {
+        "label": "İletileri masaüstü e-posta programındaki gibi seç",
+        "description": "Ctrl, ⌘ veya Shift ile tıklama açık iletiyi de seçer. Düz tıklama seçimi temizler."
+      },
       "external_content": {
         "label": "Harici İçerik",
         "description": "Görsel ve harici içerikle nasıl başa çıkılacağı",

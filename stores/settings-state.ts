@@ -135,8 +135,8 @@ export type StartApp = typeof START_APPS[number];
 export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
   // The columns fit this screen.
   'proInterface', 'tableColumns', 'themeOverrides', 'themeLayerId', 'ownLayout',
-  // What only a theme sets (lib/theme-layout.ts).
-  'cardLines', 'desktopClicks', 'listHeader', 'listHeaderActions', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'railSettingsWithApps', 'paneSizes', 'emptyPane', 'attachmentsBelow', 'iconStyle',
+  // What only a theme sets (lib/theme-layout.ts). desktopClicks is a setting of its own (Settings > Reading).
+  'cardLines', 'listHeader', 'listHeaderActions', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'railSettingsWithApps', 'paneSizes', 'emptyPane', 'attachmentsBelow', 'iconStyle',
   // Trusts headers another account on the server can forge (Lite only).
   'stalwartSpamHeaders',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'composeFullArea', 'composerSendFooter', 'keySet',
@@ -439,6 +439,7 @@ export interface SettingsState extends AccessibilitySettings {
   proInterface: boolean;
   // Parts of the layout that have no switch in Settings: a theme's layout block turns them on (lib/theme-layout.ts).
   cardLines: CardLines;
+  // Also a switch under Settings > Reading, so it can be on without the theme that sets it.
   desktopClicks: boolean; // As in a desktop mail program: a click opens a row alone, unticks the others and unfolds no conversation
   listHeader: boolean; // Folder name, counts, quick filter and display menu above the list
   listHeaderActions: boolean; // Select and refresh actions beside quick filter and display options in the list header

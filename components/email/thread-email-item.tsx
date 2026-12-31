@@ -16,7 +16,7 @@ import { useBrandLogo } from "@/hooks/use-brand-domain";
 import { Paperclip, Star, Circle, CheckSquare, Square, Reply, Forward, CalendarClock } from "@/components/icons";
 import { useEmailDrag } from "@/hooks/use-email-drag";
 import { useLongPress } from "@/hooks/use-long-press";
-import { isModifiedClick, pickFromOpen, pickRowsOnClick } from "@/components/email/list-row-parts";
+import { isModifiedClick, pickFromOpen, pickRowsOnClick, useDesktopClicks } from "@/components/email/list-row-parts";
 import { useEmailStore } from "@/stores/email-store";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { useShallow } from "zustand/react/shallow";
@@ -97,7 +97,7 @@ export function ThreadEmailItem({
   const isMobile = useUIStore((state) => state.isMobile);
   const { table, cardLines } = useListRowShape();
   const tableColumns = useSettingsStore((state) => state.tableColumns);
-  const desktopClicks = useSettingsStore((state) => state.desktopClicks);
+  const desktopClicks = useDesktopClicks();
 
   const { onTouchStart, onTouchEnd, onTouchMove, onTouchCancel, isPressed } = useLongPress(
     useCallback((pos) => {
@@ -122,8 +122,8 @@ export function ThreadEmailItem({
 
   const handleClick = (e: React.MouseEvent) => {
     if (pickRowsOnClick(e, {
-      toggle: () => { pickFromOpen(emailStore.getState); toggleEmailSelection(email); },
-      range: () => { pickFromOpen(emailStore.getState); selectRangeEmails(email, true); },
+      toggle: () => { pickFromOpen(emailStore.getState, true); toggleEmailSelection(email); },
+      range: () => { pickFromOpen(emailStore.getState, true); selectRangeEmails(email, true); },
     })) {
       return;
     } else if (selectedEmailKeys.size > 0 && !desktopClicks) {

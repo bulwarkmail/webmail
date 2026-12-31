@@ -35,7 +35,7 @@ import { useWeekDays, useAllDayLayout } from "./use-week-layout";
 import { groupTasksByDueDay, taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { eventOrganizer, getParticipantList, isDeclinedByUser } from "@/lib/calendar-participants";
 import { findMeetingLink, primaryLocationName } from "@/lib/event-links";
-import { descriptionAsText } from "@/lib/calendar-description";
+import { descriptionBesideLink } from "@/lib/calendar-join-line";
 import {
   PRINT_LANE_MM,
   PRINT_PAGE_HEIGHT_MM,
@@ -705,7 +705,7 @@ export function EventPrintSheet({
 
   const location = primaryLocationName(event);
   const meeting = findMeetingLink(event);
-  const description = descriptionAsText(event);
+  const description = descriptionBesideLink(event, meeting?.uri);
   const participants = getParticipantList(event, { resolveName: resolveContactName });
   const organizer = eventOrganizer(event);
   const organizerName = organizer ? (organizer.name || resolveContactName(organizer.email) || "") : "";

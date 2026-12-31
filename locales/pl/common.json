@@ -2545,6 +2545,10 @@
         "label": "Pokazuj całą rozmowę",
         "description": "Otwiera wiadomość razem z pozostałymi wiadomościami z rozmowy. Po wyłączeniu widoczna jest tylko otwarta wiadomość."
       },
+      "desktop_clicks": {
+        "label": "Zaznaczanie wiadomości jak w programie pocztowym na komputerze",
+        "description": "Kliknięcie z Ctrl, ⌘ lub Shift obejmuje też otwartą wiadomość. Zwykłe kliknięcie usuwa zaznaczenie."
+      },
       "external_content": {
         "label": "Treści zewnętrzne",
         "description": "Jak obsługiwać obrazy i treści zewnętrzne",

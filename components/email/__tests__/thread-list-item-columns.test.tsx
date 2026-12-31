@@ -167,5 +167,56 @@ describe('message list rows under the bottom reading pane (#262)', () => {
       expect(open).toHaveBeenCalledTimes(1);
       useEmailStore.setState({ selectedEmail: null, emails: [] });
     });
+
+    // The list's rows, as EmailList hands them to the store.
+    const listThree = (expanded = false) => {
+      const members = ['m1', 'm2', 'm3'].map((id, i) => makeEmail({ id, receivedAt: `2024-01-1${i + 1}T10:00:00Z` }));
+      const other = makeEmail({ id: 'other', threadId: 'other' });
+      const emails = [...members, other];
+      useEmailStore.setState({ emails, selectedEmail: members[2], selectedEmailKeys: new Set() });
+      useEmailStore.getState().setListRows([
+        { key: 'm3', members: ['m3', 'm2', 'm1'] },
+        ...(expanded ? ['m3', 'm2', 'm1'].map((id) => ({ key: id, members: [id] })) : []),
+        { key: 'other', members: ['other'] },
+      ], emails);
+      return { members, other };
+    };
+    const picked = () => [...useEmailStore.getState().selectedEmailKeys].sort();
+    const clearList = () => {
+      useEmailStore.getState().setListRows(null, null);
+      useEmailStore.setState({ selectedEmail: null, emails: [], selectedEmailKeys: new Set() });
+    };
+
+    it('Ctrl and Shift take all of the open conversation with them', () => {
+      for (const modifier of [{ ctrlKey: true }, { shiftKey: true }]) {
+        const { other } = listThree();
+        const { unmount } = renderEmails([other]);
+        fireEvent.click(screen.getByTestId('email-list-item'), modifier);
+        expect(picked()).toEqual(['m1', 'm2', 'm3', 'other']);
+        unmount();
+        clearList();
+      }
+    });
+
+    it('take only the open message when the click is on an unfolded one', () => {
+      const { members } = listThree(true);
+      const { container } = renderEmails(members, true);
+      fireEvent.click(container.querySelector('[data-row-key="m1"]')!, { ctrlKey: true });
+      expect(picked()).toEqual(['m1', 'm3']);
+      clearList();
+    });
+
+    it('leave a phone ticking by tap', () => {
+      useUIStore.setState({ isMobile: true, isCompact: false, isDesktop: false });
+      const open = vi.fn();
+      const other = makeEmail({ id: 'other', threadId: 'other' });
+      useEmailStore.setState({ emails: [other, makeEmail()], selectedEmail: null, selectedEmailKeys: new Set(['other']) });
+      const [thread] = groupEmailsByThread([makeEmail()]);
+      render(<ThreadListItem thread={thread} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={open} />);
+      fireEvent.click(screen.getByTestId('email-list-item'));
+      expect(picked()).toEqual(['email-1', 'other']);
+      expect(open).not.toHaveBeenCalled();
+      clearList();
+    });
   });
 });

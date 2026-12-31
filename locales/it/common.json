@@ -2547,6 +2547,10 @@
         "label": "Mostra tutta la conversazione",
         "description": "Apre un messaggio insieme agli altri messaggi della conversazione. Se disattivato, viene mostrato solo il messaggio aperto."
       },
+      "desktop_clicks": {
+        "label": "Seleziona i messaggi come in un programma di posta per computer",
+        "description": "Ctrl, ⌘ o Maiusc + clic include il messaggio aperto. Un clic semplice annulla la selezione."
+      },
       "external_content": {
         "label": "Contenuti esterni",
         "description": "Come gestire immagini e contenuti esterni",

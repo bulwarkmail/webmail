@@ -2547,6 +2547,10 @@
         "label": "顯示整個對話",
         "description": "開啟郵件時一併顯示同一對話中的其他郵件。關閉後，只顯示你開啟的郵件。"
       },
+      "desktop_clicks": {
+        "label": "像桌面郵件程式那樣選取郵件",
+        "description": "按住 Ctrl、⌘ 或 Shift 點按時，會一併選取已開啟的郵件。一般點按會取消選取。"
+      },
       "external_content": {
         "label": "外部內容",
         "description": "選擇如何處理圖片與外部內容",
