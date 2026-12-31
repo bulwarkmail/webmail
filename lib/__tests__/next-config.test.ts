@@ -52,6 +52,14 @@ describe('build id', () => {
   });
 });
 
+// Next serves /_next/image to everyone unless this is set. If a page is to
+// use next/image one day, look at what the route may then fetch first.
+describe('image optimizer', () => {
+  it.each(['', '1'])('is off (lite: "%s")', async (lite) => {
+    expect((await loadConfig({ NEXT_PUBLIC_BULWARK_LITE: lite, NEXT_PUBLIC_LOCALE_PREFIX: 'always' })).images).toEqual({ unoptimized: true });
+  });
+});
+
 describe('webpack build worker', () => {
   // Next turns the workers off for a config with a webpack hook unless the
   // option is set, and the Docker build then runs out of heap (#1510).

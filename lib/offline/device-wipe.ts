@@ -52,8 +52,9 @@ import { shellControls } from '@/lib/app-lock/shell';
 import { forgetAppLockAtSignOut } from '@/lib/app-lock/sign-out';
 import { isAppLockedNow, readAppLockFile } from '@/lib/app-lock/state';
 import { ownerOfRow } from '@/lib/app-lock/own-work';
-import { clearSealed, VAULT_DB, XWING_DB } from '@/lib/app-lock/vault';
+import { clearSealed, dropSealed, VAULT_DB, XWING_DB } from '@/lib/app-lock/vault';
 import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
+import { forgetHeldAnswersOf } from '@/lib/outgoing/held-answers';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { PUSH_STATE_CACHE } from '@/lib/push-preferences';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
@@ -106,7 +107,7 @@ import { deleteDatabase as deleteAnyway } from '@/lib/idb';
 // Offline mode itself only when a wipe runs: the check that runs on every start
 // (startDeviceWipe) doesn't need it, and it's a big module.
 const offlineMode = () => import('./offline-mode');
-import { clearEvicted, forgetStoreOwners, isEvicted, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
+import { clearEvicted, forgetStoreOwners, isEvicted, readEnabled, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
 import { runWipeCleaners, WipeIncompleteError } from './wipe-registry';
 import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
@@ -392,6 +393,29 @@ function accountSteps(account: string): WipeSteps {
 }
 
 /**
+ * What this browser kept under an account's id besides its store, when that has another owner. By
+ * now it is under the id `id` of what was set aside (./beside-store.ts), but for what the desktop
+ * app keeps by the account, and what the app lock sealed (lib/app-lock/own-work.ts): nobody but
+ * the lock can read whose key is in a row, so rows stay under the account. The ones from before
+ * `movedAt` go; until it is known whose they are, all of them stay. The drive on this computer
+ * isn't wiped: what it hasn't uploaded is copied out by the shell, as at a sign-out.
+ */
+export async function clearLeftovers(id: string, account: string, movedAt = Date.now()): Promise<void> {
+  const { cleaners: _wipesTheDrive, templates: _setAside, import: _byAccount, pluginAccounts: _too, sealed: _byTime, ...steps } = accountSteps(id);
+  const { import: localImport, pluginAccounts } = accountSteps(account);
+  const { run, failed } = stepRunner();
+  await run({
+    ...steps,
+    import: localImport,
+    pluginAccounts,
+    sealed: () => dropSealed((row, at) => ownerOfRow(row) === account && at < movedAt),
+    drive: async () => (await import('@/lib/files-sync/lifecycle')).leaveDrive(account),
+    heldAnswers: () => forgetHeldAnswersOf(id),
+  });
+  if (failed.length > 0) throw new Error(`Not cleared: ${failed.join(', ')}`);
+}
+
+/**
  * The templates kept per account, unsent ones too, and with nobody staying the
  * browser's own list. The stores hold them in memory and would write them back.
  */
@@ -523,6 +547,7 @@ function sharedSteps(account: string | null, leaving?: LeavingLogin, nobodyStays
     companyCalendars: () => { void deleteAnyway('bulwark-company-calendars'); },
     handoffs: clearHandoffs,
     sessionHandoffs: clearSessionHandoffs,
+    setAside: async () => (await offlineMode()).deleteSetAside(account),
     rescuedDrafts: clearRescuedDrafts,
     // Sealed like what accountSteps leaves the others: their templates, starred folders and plugin values.
     allSealed: () => clearSealed((row) => !nobodyStays && ownerOfRow(row) !== null && ownerOfRow(row) !== account),
@@ -685,7 +710,7 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   }
 
   const shown = useOfflineStore.getState();
-  const keepsMail = shown.enabled.includes(account) || shown.outbox.some((row) => row.account === account) || shown.localDrafts.some((row) => row.account === account);
+  const keepsMail = readEnabled().includes(account) || shown.outbox.some((row) => row.account === account) || shown.localDrafts.some((row) => row.account === account);
   if (!ownOnly && !retry) (await offlineMode()).confirmLoss(account);
   const { run, failed } = stepRunner(retry ? earlier?.failed : undefined);
   if (retry || !ownOnly || keepsMail) {
@@ -811,7 +836,7 @@ async function eraseDevice(reason: WipeReason, atStart?: boolean): Promise<void>
 /** What each row's instance hears when it's done, and the count for the next sign-in. */
 async function queueDeviceConfirmations(reason: WipeReason): Promise<void> {
   const records = await listDeviceRecords().catch(() => [] as DeviceRecord[]);
-  const accounts = [...new Set([...useOfflineStore.getState().enabled, ...records.map((record) => record.account)])];
+  const accounts = [...new Set([...readEnabled(), ...records.map((record) => record.account)])];
   const counts = new Map(await Promise.all(accounts.map(async (account) => [account, await (await offlineMode()).unsentForWipe(account)] as const)));
   const queued = readWipeConfirmations();
   for (const record of records) {
@@ -858,7 +883,7 @@ function hasInstance(): boolean {
 
 function wantsRow(account: { id: string; awaitingSignIn?: boolean; impersonated?: boolean }): boolean {
   if (account.awaitingSignIn || account.impersonated) return false;
-  return getDesktopBridge()?.mode === 'instance' || useOfflineStore.getState().enabled.includes(account.id);
+  return getDesktopBridge()?.mode === 'instance' || readEnabled().includes(account.id);
 }
 
 const lastCheckIn = new Map<string, number>();
@@ -888,7 +913,7 @@ async function checkInRecord(record: DeviceRecord, now: number): Promise<void> {
   // Signed out here with nothing kept: the row has nothing left to look after.
   if (answer === 'clear') {
     const known = useAccountStore.getState().accounts.some((entry) => entry.id === record.account);
-    if (!known && !useOfflineStore.getState().enabled.includes(record.account)) await dropRows(record.account);
+    if (!known && !readEnabled().includes(record.account)) await dropRows(record.account);
   }
 }
 

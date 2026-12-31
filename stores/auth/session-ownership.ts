@@ -1,7 +1,8 @@
 import { JMAPClient } from '@/lib/jmap/client';
-import { PRINCIPALS_OWNER_CAPABILITY, type JmapSession } from '@/lib/jmap/core/protocol';
+import { PRINCIPALS_OWNER_CAPABILITY, WEB_PUSH_VAPID_CAPABILITY, type JmapSession } from '@/lib/jmap/core/protocol';
 import { NAME_IN_USE, useAccountStore, type AccountEntry } from '@/stores/account-store';
-import { accountIdFor, generateAccountId } from '@/lib/account-utils';
+import { toAsciiEmail } from '@/lib/idn';
+import { accountIdFor, accountNamed, generateAccountId } from '@/lib/account-utils';
 import { sortIdentities } from '@/lib/identity-order';
 import { clearSlotCredentials } from './slot-credentials';
 import { requireAccountSignIn } from './account-eviction';
@@ -143,11 +144,25 @@ export function mailboxOwner(client: JMAPClient): string | undefined {
   return mailbox?.isPersonal && owner?.accountIdForPrincipal === id && typeof owner?.principalId === 'string' ? owner.principalId : undefined;
 }
 
+/** What the entry keeps of a session that is the account's, to know it by the next time. */
+export function sessionMarks(client: JMAPClient): Pick<AccountEntry, 'mailboxOwner' | 'serverPushKey' | 'sessionName'> {
+  const pushKey = serverPushKey(client);
+  const sessionName = client.getSessionUsername();
+  return { mailboxOwner: mailboxOwner(client), ...(pushKey ? { serverPushKey: pushKey } : {}), ...(sessionName ? { sessionName } : {}) };
+}
+
+function serverPushKey(client: JMAPClient): string | undefined {
+  const session = client.getSessionSnapshot?.() as JmapSession | null | undefined;
+  const vapid = session?.capabilities?.[WEB_PUSH_VAPID_CAPABILITY] as { applicationServerKey?: unknown } | undefined;
+  return typeof vapid?.applicationServerKey === 'string' ? vapid.applicationServerKey : undefined;
+}
+
 /**
- * Whether a session none of whose names are the account's is still its own,
+ * Whether a session none of whose names are the account's can be its own,
  * renamed on the server: its mailbox has the same owner there. Ids say nothing
  * across servers, and nothing when the session is another listed account's by
- * name or by the same id.
+ * name or by the same id. Enough for a sign-in that was kept and goes on; a
+ * new one also needs {@link confirmsName}.
  */
 export function isRenamedAccount(client: JMAPClient, account: AccountEntry, connectedCandidates: string[]): boolean {
   const owner = mailboxOwner(client);
@@ -160,44 +175,126 @@ export function isRenamedAccount(client: JMAPClient, account: AccountEntry, conn
       || connected.some((id) => listedNames(other).has(id))));
 }
 
-/** The server names another owner than the account's. Both have to be known. */
+/**
+ * Whether the server still has the account's name for the one that signed in,
+ * as an address beside its new one. What was typed says nothing. Stalwart
+ * makes an identity only for an address the admin gave the account. Those of
+ * its groups are among them, and it can add sub-addresses of its own itself:
+ * neither names one account alone.
+ */
+async function confirmsName(client: JMAPClient, account: AccountEntry): Promise<boolean> {
+  const session = client.getSessionSnapshot?.() as JmapSession | null | undefined;
+  const own = session?.primaryAccounts?.['urn:ietf:params:jmap:mail'];
+  const others = lowered(Object.entries(session?.accounts ?? {}).flatMap(([id, { name }]) => (id !== own && name ? [toAsciiEmail(name)] : [])));
+  const addresses = (await client.getIdentities().catch(() => [])).map(({ email }) => toAsciiEmail(email))
+    .filter((address) => !address.includes('+') && !others.includes(address.toLowerCase()));
+  const names = signedInNames(account);
+  return addresses.some((address) => names.includes(generateAccountId(address, account.serverUrl).toLowerCase()));
+}
+
+/** What the account signed in as, and what the server called it then. An address it sends from isn't among them. */
+const signedInNames = (account: AccountEntry) => lowered([ownName(account), ...buildServerIdentifiers(account.sessionName, undefined, account.serverUrl)]);
+
+const isNamedAs = (client: JMAPClient, account: AccountEntry) =>
+  lowered(buildServerIdentifiers(client.getSessionUsername(), undefined, account.serverUrl)).some((id) => signedInNames(account).includes(id));
+
+/** The account's own mailbox under a new name, for a new sign-in: by its owner, and by a name the server confirms. */
+const isRenamedSignIn = async (client: JMAPClient, account: AccountEntry, connectedCandidates: string[]) =>
+  !isOthersSignIn(client, account) && isRenamedAccount(client, account, connectedCandidates) && await confirmsName(client, account);
+
+const differs = (now: string | undefined, before: string | undefined) => !!now && !!before && now !== before;
+
+/**
+ * The session's mailbox has another owner than the account's. What isn't
+ * known, on either side, says nothing. No session gets past this at the start
+ * or at a switch.
+ */
 export function hasOtherOwner(client: JMAPClient, account: AccountEntry): boolean {
-  const owner = mailboxOwner(client);
-  return !!owner && !!account.mailboxOwner && owner !== account.mailboxOwner;
+  return differs(mailboxOwner(client), account.mailboxOwner);
+}
+
+/**
+ * The same for a new sign-in, where an owner id of a server with another key
+ * is another owner too. A sign-in that was kept goes on with a replaced key.
+ */
+export function isOthersSignIn(client: JMAPClient, account: AccountEntry): boolean {
+  return hasOtherOwner(client, account) || differs(serverPushKey(client), account.serverPushKey);
 }
 
 /**
  * Whether a session signed in to under another name than the account's is the
  * account's all the same: the server calls it what it called the account, or
  * it is the account's mailbox under a new name. An address among its
- * identities is no proof, several accounts can send from one.
+ * identities alone is no proof, several accounts can send from one.
  */
 async function isAccountsSession(client: JMAPClient, account: AccountEntry): Promise<boolean> {
   // A name it had can be somebody else's by now.
-  if (hasOtherOwner(client, account)) return false;
-  const sessionName = client.getSessionUsername();
-  // The first identifier is the session's name at the last sign-in (buildServerIdentifiers).
-  const names = lowered([ownName(account), ...(account.serverIdentifiers?.slice(0, 1) ?? [])]);
-  if (sessionName && names.includes(generateAccountId(sessionName, account.serverUrl).toLowerCase())) return true;
-  return isRenamedAccount(client, account, await connectedAccountCandidates(client, account.serverUrl));
+  if (isOthersSignIn(client, account)) return false;
+  if (isNamedAs(client, account)) return true;
+  return isRenamedSignIn(client, account, await connectedAccountCandidates(client, account.serverUrl));
 }
 
 /**
  * The id a sign-in as `username` goes to when it asked for no account. An
  * account renamed on the server still has the id made from its old name: only
- * its own mailbox gets in there under that name. `written`: the slot the
- * sign-in's tokens are in already, which they leave when it is refused.
+ * its own mailbox gets in there under that name. Under its new name, somebody
+ * the server names another owner for becomes an account of their own beside
+ * it. `written`: the slot the sign-in's tokens are in already, which they
+ * leave when it is refused.
  */
 export async function accountIdForSignIn(client: JMAPClient, username: string, serverUrl: string, written?: number): Promise<string> {
   const { accounts, getAccountById } = useAccountStore.getState();
   const id = accountIdFor(accounts, username, serverUrl);
   const holder = getAccountById(id);
-  if (holder && holder.username !== username && !(await isAccountsSession(client, holder))) {
+  const typedId = generateAccountId(username, serverUrl);
+  const othersName = !!holder && id !== typedId && isOthersSignIn(client, holder);
+  if (othersName && !getAccountById(typedId)) return typedId;
+  if (othersName || (holder && holder.username !== username && !(await isAccountsSession(client, holder)))) {
     client.disconnect();
     if (written !== undefined && !slotHolder(written)) void clearSlotCredentials(written);
     throw new Error(NAME_IN_USE);
   }
   return id;
+}
+
+/** What the server calls the session, in the form an account's id has. */
+const sessionIdOf = (client: JMAPClient, serverUrl: string): string | undefined => lowered(buildServerIdentifiers(client.getSessionUsername(), undefined, serverUrl))[0];
+
+/** The login names on record for an account. A row from before `sessionName` was kept has it first among its identifiers. */
+const loginNames = (account: AccountEntry) => lowered([
+  ...buildServerIdentifiers(account.sessionName, undefined, account.serverUrl),
+  ...(account.sessionName ? [] : account.serverIdentifiers?.slice(0, 1) ?? []),
+]);
+
+/** Nothing was ever recorded to know the account by, and the server says who owns the session: then an address has to do. */
+const hasOnlyAddress = (client: JMAPClient, account: AccountEntry) =>
+  !!mailboxOwner(client) && !(account.sessionName || account.serverIdentifiers?.length || account.mailboxOwner);
+
+/** Whether an account listed under the session's first address is the session's own. */
+function isHoldersSession(client: JMAPClient, holder: AccountEntry): boolean {
+  const session = sessionIdOf(client, holder.serverUrl);
+  if (session === ownName(holder).toLowerCase()) return true;
+  if (isOthersSignIn(client, holder)) return false;
+  const owner = mailboxOwner(client);
+  if (owner && owner === holder.mailboxOwner) return true;
+  return (!!session && loginNames(holder).includes(session)) || hasOnlyAddress(client, holder);
+}
+
+/**
+ * The name of an account signed in to on a provider's page: its first address, as people know it.
+ * Several can send from one. Where it is another account's here, or the session has an account of
+ * its own already, it goes by what the server calls the session.
+ */
+export function providerUsername(client: JMAPClient, firstAddress: string | undefined, serverUrl: string): string {
+  // Without an address the mailbox's name, which several logins can share as well.
+  const address = firstAddress || client.getUsername();
+  const sessionName = client.getSessionUsername();
+  if (!sessionName || address.toLowerCase() === sessionName.toLowerCase()) return address;
+  const { accounts, getAccountById } = useAccountStore.getState();
+  const holder = accountNamed(accounts, address, serverUrl) ?? getAccountById(generateAccountId(address, serverUrl));
+  if (holder && isHoldersSession(client, holder)) return address;
+  const own = accountNamed(accounts, sessionName, serverUrl);
+  return holder || (own && !isOthersSignIn(client, own)) ? sessionName : address;
 }
 
 /** The name a target signed in to without typing one goes on with: `named`, what the session calls it, once it was renamed. */
@@ -219,8 +316,7 @@ export async function isOtherAccountsSession(client: JMAPClient, entry: AccountE
   const { accounts, getAccountById, updateAccount } = useAccountStore.getState();
   const account = getAccountById(entry.id) ?? entry;
   const { serverUrl } = account;
-  if (account.id !== ownName(account) && hasOtherOwner(client, account)) return true;
-  const owner = mailboxOwner(client);
+  if (hasOtherOwner(client, account)) return true;
   const own = listedNames(account);
   own.add(generateAccountId(account.email, serverUrl).toLowerCase());
   // A support session signs in as `target%master`, and the server names the target.
@@ -228,7 +324,7 @@ export async function isOtherAccountsSession(client: JMAPClient, entry: AccountE
 
   const sessionName = client.getSessionUsername();
   if (sessionName && own.has(generateAccountId(sessionName, serverUrl).toLowerCase())) {
-    updateAccount(account.id, { mailboxOwner: owner });
+    updateAccount(account.id, sessionMarks(client));
     return false;
   }
 
@@ -239,7 +335,7 @@ export async function isOtherAccountsSession(client: JMAPClient, entry: AccountE
     if (account.serverIdentifiers?.length) return true;
     if (accounts.some((other) => other.id !== account.id && known.some((id) => listedNames(other).has(id)))) return true;
   }
-  updateAccount(account.id, { serverIdentifiers: connected, mailboxOwner: owner });
+  updateAccount(account.id, { serverIdentifiers: connected, ...sessionMarks(client) });
   return false;
 }
 
@@ -434,6 +530,29 @@ export function slotTakenFrom(target: AccountEntry | undefined, slot: number): b
   return !!otherSlotOwner(slot, target.id) || targetGoneFromStoredList(target);
 }
 
+/** `otherName`: signed in to under another name than the target's. */
+async function isTargetsSession(client: JMAPClient, target: AccountEntry, otherName = false): Promise<boolean> {
+  if (otherName || target.id !== ownName(target)) return isAccountsSession(client, target);
+  const candidates = await connectedAccountCandidates(client, target.serverUrl);
+  const accepted = new Set([target.id, ...(target.serverIdentifiers ?? []), generateAccountId(target.email, target.serverUrl)]);
+  // Before the owner is asked: the row's id is made from its own name, so there
+  // can't be a second row for whoever has that name now. What is kept here of
+  // another owner is set aside (lib/offline/state.ts checkStoreOwner). Any other
+  // name, the session's last one too, can be somebody else's by now.
+  if (sessionIdOf(client, target.serverUrl) === ownName(target).toLowerCase()) return true;
+  if (isOthersSignIn(client, target)) return false;
+  if (isNamedAs(client, target)) return true;
+  const session = sessionIdOf(client, target.serverUrl);
+  if (session && loginNames(target).includes(session)) return true;
+  // Several accounts can send from one address, so alone it isn't enough.
+  // A password was typed under the target's own name, and the server took it.
+  const owner = mailboxOwner(client) ?? target.mailboxOwner;
+  const typed = client.getTypedUsername?.();
+  const underItsName = !!typed && generateAccountId(typed, target.serverUrl) === ownName(target) && (!session || !owner);
+  const addressCounts = underItsName || hasOnlyAddress(client, target);
+  return (addressCounts && candidates.some((id) => accepted.has(id))) || isRenamedSignIn(client, target, candidates);
+}
+
 /**
  * A targeted sign-in must not revive a removed entry or reveal another login's
  * mail. `ownSlot`: it writes to a slot of its own instead of the target's, and
@@ -441,11 +560,7 @@ export function slotTakenFrom(target: AccountEntry | undefined, slot: number): b
  */
 export async function verifySignInTarget(get: AuthGet, client: JMAPClient, target: AccountEntry | undefined, { ownSlot = false } = {}): Promise<void> {
   if (!target) return;
-  const candidates = await connectedAccountCandidates(client, target.serverUrl);
-  const accepted = new Set([target.id, ...(target.serverIdentifiers ?? []), generateAccountId(target.email, target.serverUrl)]);
-  const itsOwn = ownSlot || target.id !== ownName(target)
-    ? await isAccountsSession(client, target)
-    : candidates.some((id) => accepted.has(id)) || isRenamedAccount(client, target, candidates);
+  const itsOwn = await isTargetsSession(client, target, ownSlot);
   const current = useAccountStore.getState().getAccountById(target.id);
   const gone = !current?.awaitingSignIn || current.cookieSlot !== target.cookieSlot || current.serverUrl !== target.serverUrl
     || targetGenerations.get(target) !== (signInGenerations.get(target.id) ?? 0)
@@ -473,8 +588,9 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
  * already.
  */
 export async function verifyJoinedSignIn(get: AuthGet, client: JMAPClient, joined: AccountEntry, written: boolean): Promise<void> {
+  const itsOwn = !isOthersSignIn(client, joined) && await isTargetsSession(client, joined);
   const gone = signedInMeanwhile(joined)?.cookieSlot !== joined.cookieSlot;
-  if (!gone && !hasOtherOwner(client, joined)) return;
+  if (!gone && itsOwn) return;
   client.disconnect();
   if (written) {
     const other = otherSlotOwner(joined.cookieSlot, joined.id);

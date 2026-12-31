@@ -1,6 +1,7 @@
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { replaceWindowLocation } from '@/lib/browser-navigation';
+import { isStoreInTheWay } from '@/lib/offline/state';
 import { flushComposers } from '@/lib/compose-flush-registry';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { authHooks } from '@/lib/plugin-hooks';
@@ -128,7 +129,7 @@ export async function takeUpNewSignIn(set: AuthSet, get: AuthGet, { id }: Accoun
     // Signed out, or connected by a switch to it meanwhile.
     if (!current || current.awaitingSignIn || clients.has(id)) return;
     if (read.credential) {
-      await connectSlotClient(set, get, current, read.credential);
+      await connectSlotClient(set, get, current, read.credential, { newSignIn: true });
       updateAccount(id, { isConnected: true, hasError: false, errorMessage: undefined });
       set((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
       return;
@@ -136,6 +137,11 @@ export async function takeUpNewSignIn(set: AuthSet, get: AuthGet, { id }: Accoun
     refused = read.answer.status < 500 && read.answer.status !== 429;
   } catch (error) {
     debug.error(`Could not connect ${id} with its new sign-in:`, error);
+    // The slot has a sign-in that didn't get through: a start would take it for one that had.
+    if (isStoreInTheWay(error)) {
+      await requireAccountSignIn(id, get().client);
+      return notifySignInAgain();
+    }
   }
   if (clients.has(id)) return;
   if (get().activeAccountId !== id) forgetLoginRows(set, id, get().client);

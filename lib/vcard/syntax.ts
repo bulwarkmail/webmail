@@ -186,7 +186,20 @@ const isQuotedPrintableHeader = (header: string) =>
 
 export function decodeQuotedPrintable(input: string, charset?: string): string {
   const cleaned = input.replace(/=\r?\n/g, "");
+  const label = (charset || "utf-8").toLowerCase();
+  let decoder: TextDecoder;
+  try {
+    decoder = new TextDecoder(label);
+  } catch {
+    decoder = new TextDecoder("utf-8");
+  }
+  let out = "";
   const bytes: number[] = [];
+  const flush = () => {
+    if (bytes.length === 0) return;
+    out += decoder.decode(new Uint8Array(bytes));
+    bytes.length = 0;
+  };
   let i = 0;
   while (i < cleaned.length) {
     const ch = cleaned[i];
@@ -198,15 +211,20 @@ export function decodeQuotedPrintable(input: string, charset?: string): string {
         continue;
       }
     }
-    bytes.push(cleaned.charCodeAt(i) & 0xff);
-    i += 1;
+    const cp = cleaned.codePointAt(i)!;
+    if (cp < 0x80) {
+      bytes.push(cp);
+      i += 1;
+    } else {
+      // Literal non-ASCII characters are already Unicode from file decoding;
+      // clamping them to a byte would corrupt UTF-8 and multi-byte text.
+      flush();
+      out += String.fromCodePoint(cp);
+      i += cp > 0xffff ? 2 : 1;
+    }
   }
-  const label = (charset || "utf-8").toLowerCase();
-  try {
-    return new TextDecoder(label).decode(new Uint8Array(bytes));
-  } catch {
-    return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
-  }
+  flush();
+  return out;
 }
 
 // One pass, so an escaped backslash can't pair up with the next character.

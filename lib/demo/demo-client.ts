@@ -165,6 +165,7 @@ export class DemoJMAPClient implements IJMAPClient {
   updateBasicAuth(): void { /* no-op */ }
   getAccountId(): string { return this.data.accountId; }
   getUsername(): string { return this.data.username; }
+  getTypedUsername(): string { return ''; }
 
   // ── Capabilities ──────────────────────────────────────────────
 

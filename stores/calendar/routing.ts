@@ -52,15 +52,19 @@ export class OtherAccountCalendarError extends Error {
  * event is in, and answers that all is well.
  */
 export function isInOtherAccount(
-  event: Pick<CalendarEvent, 'accountId' | 'localAccountId'>,
+  event: Pick<CalendarEvent, 'accountId' | 'localAccountId' | 'isShared'>,
   calendarIds: Record<string, boolean> | null | undefined,
   calendars: Calendar[],
+  defaultLocalAccountId?: string | null,
 ): boolean {
+  const eventLogin = event.localAccountId ?? defaultLocalAccountId ?? undefined;
   return Object.entries(calendarIds ?? {}).some(([id, included]) => {
     const calendar = included ? calendars.find((c) => c.id === id) : undefined;
     if (!calendar) return false;
-    if (event.localAccountId && calendar.localAccountId && event.localAccountId !== calendar.localAccountId) return true;
-    return event.accountId ? !!calendar.accountId && calendar.accountId !== event.accountId : !!calendar.isShared;
+    const calLogin = calendar.localAccountId ?? defaultLocalAccountId ?? undefined;
+    if (eventLogin && calLogin && eventLogin !== calLogin) return true;
+    if (event.accountId && calendar.accountId) return calendar.accountId !== event.accountId;
+    return Boolean(event.isShared) !== Boolean(calendar.isShared);
   });
 }
 

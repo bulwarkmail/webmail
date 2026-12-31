@@ -4,15 +4,19 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // A slot that holds another account's sign-in on the same mail server must not
 // open that account's mail under the name of the one the slot is listed for.
 
-const server = vi.hoisted(() => ({ mailbox: {} as Record<string, string>, personal: true, namesOwner: true }));
+const server = vi.hoisted(() => ({ mailbox: {} as Record<string, string>, personal: true, namesOwner: true, pushKey: 'key-1' as string | undefined, aliases: [] as string[] }));
 
 vi.mock('@/lib/jmap/client', async () => {
   const { JMAPClient } = await import('./helpers/login-client');
   class Client extends JMAPClient {
     getAccountId() { return server.mailbox[this.username] ?? super.getAccountId(); }
+    async getIdentities() {
+      return [...await super.getIdentities(), ...server.aliases.map((email) => ({ id: `id-${email}`, email, name: email, mayDelete: true }))];
+    }
     getSessionSnapshot() {
       const id = this.getAccountId();
-      return { primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { [id]: { isPersonal: server.personal, accountCapabilities: server.namesOwner ? { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: id, principalId: id } } : {} } } };
+      const capabilities = server.pushKey ? { 'urn:ietf:params:jmap:webpush-vapid': { applicationServerKey: server.pushKey } } : {};
+      return { capabilities, primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { [id]: { isPersonal: server.personal, accountCapabilities: server.namesOwner ? { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: id, principalId: id } } : {} } } };
     }
   }
   return { JMAPClient: Client };
@@ -57,6 +61,8 @@ beforeEach(() => {
   server.mailbox = {};
   server.personal = true;
   server.namesOwner = true;
+  server.pushKey = 'key-1';
+  server.aliases = [];
   slots.at = undefined;
   useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null, error: null });
 });
@@ -135,6 +141,56 @@ it.each([
   expect(entry(account.id)).toMatchObject({ isConnected: false, awaitingSignIn: true });
 });
 
+it.each([
+  ['has the same push key', 'key-1'],
+  ['names no push key', undefined],
+  ['has another push key', 'key-2'],
+])('goes on with a renamed account when the server %s, and keeps the key it has now', async (_case, pushKey) => {
+  slots.holds = ['alice.new@x.test'];
+  server.mailbox = { 'alice.new@x.test': 'm1' };
+  server.pushKey = pushKey;
+  await start([{ ...renamed, serverPushKey: 'key-1' }]);
+  expect(clients.has(account.id)).toBe(true);
+  expect(entry(account.id)).toMatchObject({ isConnected: true, serverPushKey: pushKey ?? 'key-1', sessionName: 'alice.new@x.test' });
+});
+
+it('asks for a new sign-in under the same name when the owner is another one', async () => {
+  const kept = { ...account, mailboxOwner: 'm1', serverPushKey: 'key-1' };
+  slots.holds = ['alice@x.test'];
+  server.mailbox = { 'alice@x.test': 'm2', 'bob@x.test': 'm3' };
+  await start([kept]);
+  expect(clients.has(account.id)).toBe(false);
+  expect(entry(account.id)).toMatchObject({ mailboxOwner: 'm1', serverPushKey: 'key-1', awaitingSignIn: true });
+
+  useAccountStore.setState({ accounts: [{ ...bob, cookieSlot: 0 }, { ...kept, cookieSlot: 1 }], activeAccountId: bob.id, defaultAccountId: bob.id });
+  clients.set(account.id, new JMAPClient(account.serverUrl, 'alice@x.test', 'x'));
+  useAuthStore.setState({ activeAccountId: bob.id, isAuthenticated: true });
+  await useAuthStore.getState().switchAccount(account.id);
+  expect(useAuthStore.getState().activeAccountId).toBe(bob.id);
+  expect(clients.has(account.id)).toBe(false);
+});
+
+it('goes on with accounts from before owners and push keys were recorded, and records them', async () => {
+  slots.holds = ['alice@x.test', 'bob@x.test'];
+  server.mailbox = { 'alice@x.test': 'm1', 'bob@x.test': 'm2' };
+  await start([account, { ...bob, awaitingSignIn: false, cookieSlot: 1 }]);
+  await vi.waitFor(() => expect(entry(bob.id)?.isConnected).toBe(true));
+  expect([account.id, bob.id].map((id) => entry(id))).toMatchObject([
+    { isConnected: true, mailboxOwner: 'm1', serverPushKey: 'key-1' }, { isConnected: true, mailboxOwner: 'm2', serverPushKey: 'key-1' },
+  ]);
+});
+
+it('knows an account renamed while it went on by its new name at the next sign-in', async () => {
+  slots.holds = ['alice.new@x.test'];
+  server.mailbox = { 'alice.new@x.test': 'm1' };
+  await start([renamed]);
+  useAccountStore.getState().updateAccount(account.id, { awaitingSignIn: true });
+  const waiting = entry(account.id)!;
+  trackSignInTarget(waiting);
+  const client = new JMAPClient(account.serverUrl, 'alice.new@x.test', 'x');
+  await expect(verifySignInTarget(useAuthStore.getState, client, waiting)).resolves.toBeUndefined();
+});
+
 describe('isRenamedAccount', () => {
   const client = (serverUrl: string) => new JMAPClient(serverUrl, 'alice.new@x.test', 'x');
 
@@ -146,7 +202,7 @@ describe('isRenamedAccount', () => {
   });
 });
 
-it('lets a renamed account that waits for a sign-in in with its own mailbox only', async () => {
+it('lets a renamed account that waits for a sign-in in with its own mailbox and its earlier name only', async () => {
   const waiting = { ...renamed, awaitingSignIn: true };
   useAccountStore.setState({ accounts: [waiting] });
   trackSignInTarget(waiting);
@@ -154,6 +210,8 @@ it('lets a renamed account that waits for a sign-in in with its own mailbox only
     server.mailbox = { 'alice.new@x.test': mailbox };
     return verifySignInTarget(useAuthStore.getState, new JMAPClient(account.serverUrl, 'alice.new@x.test', 'x'), waiting);
   };
+  await expect(signIn('m1')).rejects.toThrow('OTHER_ACCOUNT');
+  server.aliases = ['alice@x.test'];
   await expect(signIn('m1')).resolves.toBeUndefined();
   await expect(signIn('m2')).rejects.toThrow('OTHER_ACCOUNT');
 });
@@ -167,4 +225,17 @@ it('switches to an account renamed while it sat connected', async () => {
   useAuthStore.setState({ activeAccountId: bob.id, isAuthenticated: true });
   await useAuthStore.getState().switchAccount(alice.id);
   expect(useAuthStore.getState()).toMatchObject({ activeAccountId: alice.id, error: null });
+  expect(entry(alice.id)?.serverPushKey).toBe('key-1');
+});
+
+it('switches to a renamed account at a server with another push key, and keeps that', async () => {
+  server.mailbox = { 'alice.new@x.test': 'm1', 'bob@x.test': 'm2' };
+  server.pushKey = 'key-2';
+  const alice = { ...renamed, cookieSlot: 1, isDefault: false, serverPushKey: 'key-1' };
+  useAccountStore.setState({ accounts: [{ ...bob, cookieSlot: 0 }, alice], activeAccountId: bob.id, defaultAccountId: bob.id });
+  clients.set(alice.id, new JMAPClient(account.serverUrl, 'alice.new@x.test', 'x'));
+  useAuthStore.setState({ activeAccountId: bob.id, isAuthenticated: true });
+  await useAuthStore.getState().switchAccount(alice.id);
+  expect(useAuthStore.getState().activeAccountId).toBe(alice.id);
+  expect(entry(alice.id)?.serverPushKey).toBe('key-2');
 });

@@ -308,6 +308,24 @@ describe("parseVCard", () => {
     expect(components.find((c) => c.kind === "given")?.value).toBe("Café");
   });
 
+  it("keeps literal non-ASCII characters mixed with =XX escapes in QUOTED-PRINTABLE values", () => {
+    const vcf = [
+      "BEGIN:VCARD",
+      "VERSION:2.1",
+      "FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Jürgen=20M=C3=BCller",
+      "NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:10€=0AПривет=20🎉",
+      "ORG;CHARSET=WINDOWS-1252;ENCODING=QUOTED-PRINTABLE:10€=20Caf=E9",
+      "EMAIL:j@example.org",
+      "END:VCARD",
+    ].join("\r\n");
+
+    const result = parseVCard(vcf);
+    expect(result).toHaveLength(1);
+    expect(result[0].name?.full).toBe("Jürgen Müller");
+    expect(result[0].notes?.n0?.note).toBe("10€\nПривет 🎉");
+    expect(result[0].organizations?.o0?.name).toBe("10€ Café");
+  });
+
   it("parses GENDER, LOGO, SOUND, LABEL, CALURI, CALADRURI, FBURL, SOURCE", () => {
     const vcf = [
       "BEGIN:VCARD",

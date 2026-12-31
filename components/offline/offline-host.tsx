@@ -5,6 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useWaitingText } from '@/hooks/use-waiting-text';
+import { waitForFullCatalog } from '@/i18n/catalog-ready';
 import { addSignOutGate } from '@/lib/sign-out-cleanup';
 import { reloadToNewBuild } from '@/lib/app-update';
 import { buildSettingsPath } from '@/lib/deep-links';
@@ -22,6 +24,9 @@ export function OfflineHost() {
   const t = useTranslations('offline');
   const tRef = useRef(t);
   tRef.current = t;
+  const waitingText = useWaitingText();
+  const waitingTextRef = useRef(waitingText);
+  waitingTextRef.current = waitingText;
   const tConflicts = useTranslations('offlineConflicts');
   const tConflictsRef = useRef(tConflicts);
   tConflictsRef.current = tConflicts;
@@ -87,6 +92,17 @@ export function OfflineHost() {
           break;
         case 'legacy-stranded':
           toast.warning(tConflictsRef.current('legacy_stranded'), { duration: 0 });
+          break;
+        case 'set-aside':
+          // It comes right after a sign-in, when a page can still have only its first screen's words.
+          void waitForFullCatalog().then(() => {
+            const { current: tNow } = tRef;
+            const text = notice.state !== 'kept' ? tNow(`set_aside.${notice.state}`) : notice.waiting ? tNow('set_aside.text', { items: waitingTextRef.current(notice.waiting) }) : tNow('set_aside.text_unknown');
+            toast[notice.state === 'kept' ? 'warning' : 'info'](text, {
+              duration: 0,
+              action: { ...openStorage, label: tStorageRef.current('open_settings') },
+            });
+          });
           break;
         case 'store-reset':
           toast.warning(tConflictsRef.current('store_reset'), {

@@ -16,7 +16,7 @@
 import type { TellingReason } from '@/lib/jmap/not-told';
 import { applyPatchObject, mergePatchObjects } from '@/lib/jmap/patch-object';
 import { valueAtPointer } from '@/lib/jmap/patch-pointer';
-import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
+import { isStandInId, newStandInId, type RealRecord } from '@/lib/jmap/stand-in-ids';
 import { stableJson } from '@/lib/stable-json';
 import type { StoreContext } from '../area';
 import type { StorageAdapter } from '../storage';
@@ -77,11 +77,11 @@ export function resolveId(db: StorageAdapter, jmap: string, id: string): string 
   return db.get<{ server_id: string }>('SELECT server_id FROM calendar_id_map WHERE jmap = ? AND local_id = ?', [jmap, id])?.server_id ?? id;
 }
 
-/** For the page's client: the real id, or null while it's still only on this device. */
-export function resolveStandIns(db: StorageAdapter, ids: readonly string[]): Record<string, string | null> {
-  const out: Record<string, string | null> = {};
+/** For the page's client: what each became and in which account, or null while it's still only on this device. */
+export function resolveStandIns(db: StorageAdapter, ids: readonly string[]): Record<string, RealRecord | null> {
+  const out: Record<string, RealRecord | null> = {};
   for (const id of ids) {
-    out[id] = db.get<{ server_id: string }>('SELECT server_id FROM calendar_id_map WHERE local_id = ?', [id])?.server_id ?? null;
+    out[id] = db.get<RealRecord>('SELECT jmap, server_id AS id FROM calendar_id_map WHERE local_id = ?', [id]) ?? null;
   }
   return out;
 }

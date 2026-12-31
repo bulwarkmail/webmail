@@ -21,6 +21,7 @@ import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { usesPagedList } from "@/lib/accessibility-settings";
 import { READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection, clampUnreadSectionPosition } from "@/lib/unread-first";
 import { mailboxesInView, resolveActionClient, viewedClient } from "@/stores/email/routing";
+import { refreshListOnScreen } from "@/stores/email/reload-list";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -171,14 +172,14 @@ export function applyUnreadSection(get: StoreGet, set: StoreSet, mailboxId: stri
  * first page while more waited on the server. The same for a keyword a
  * plugin's list filter tests: a message marked done leaves an "Open" list.
  */
-export function refillAfterKeywordChange(get: StoreGet, client: IJMAPClient, changed: Iterable<string>): void {
+export function refillAfterKeywordChange(get: StoreGet, changed: Iterable<string>): void {
   const s = get();
   if (s.isUnifiedView || s.isScheduledView || s.selectedKeyword || s.searchQuery || !isFilterEmpty(s.searchFilters)) return;
   const sortKeywords = orderKeywords(s.listOrder);
   const mailbox = listFilters().length > 0 ? mailboxesInView(get()).find((mb) => mb.id === s.selectedMailbox) : undefined;
   const filtered = mailbox ? activeListFilterKeywords(pluginFilterFolder(get, mailbox)) : null;
   if (![...changed].some((keyword) => sortKeywords.includes(keyword) || !!filtered?.has(keyword.toLowerCase()))) return;
-  void s.refreshCurrentMailbox(client);
+  void refreshListOnScreen(get);
 }
 
 /**

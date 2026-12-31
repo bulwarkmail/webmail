@@ -171,8 +171,12 @@
       "other_account": "La connexion a été acceptée, mais le serveur de messagerie ne confirme pas qu'il s'agit du même compte.",
       "name_in_use": "Cette adresse appartenait à un autre compte encore présent dans ce navigateur. Retirez d'abord ce compte ici, puis reconnectez-vous.",
       "not_waiting": "Ce compte a été connecté ou retiré dans un autre onglet. Rouvrez la page de connexion.",
-      "account_limit": "La liste des comptes est pleine. Retirez d'abord un compte ici, puis reconnectez-vous."
+      "account_limit": "La liste des comptes est pleine. Retirez d'abord un compte ici, puis reconnectez-vous.",
+      "store_not_cleared": "Les données conservées sur cet appareil sous ce nom n'ont pas pu être mises de côté. Fermez les autres onglets de Bulwark et réessayez.",
+      "browser_storage_full": "Le stockage du navigateur pour Bulwark est plein, les données conservées ici sous ce nom n'ont donc pas pu être mises de côté. Déconnectez un compte dont vous n'avez plus besoin ici et réessayez, ou supprimez les données de ce site dans les paramètres du navigateur. Cela supprime aussi les messages non envoyés conservés ici."
     },
+    "remove_unsent": "Seront supprimés avec ce compte : {items}.",
+    "remove_unsent_unknown": "Ce compte a peut-être ici des messages non envoyés ou des modifications non enregistrées. Ils seront supprimés.",
     "sign_in_as_new": "Se connecter comme nouveau compte",
     "show_password": "Afficher le mot de passe",
     "hide_password": "Masquer le mot de passe",
@@ -208,10 +212,10 @@
     "demo_tagline": "Découvrez un client de messagerie complet. Aucun compte requis.",
     "demo_no_signup": "Aucune inscription - explorez librement avec des données d'exemple",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Ouvrir l'application mobile Bulwark ?",
+      "description": "Cette page de connexion a été ouverte par une application sur cet appareil. Votre connexion pour {username} sera transmise à l'application ayant enregistré le lien Bulwark. Ne continuez que si vous avez lancé cette action depuis l'application mobile Bulwark.",
+      "confirm": "Transmettre à l'application",
+      "cancel": "Rester dans le webmail"
     },
     "web_app": {
       "entry_title": "Saisissez le code affiché dans votre navigateur",
@@ -371,9 +375,9 @@
     "unified_all_unread": "Tous les non lus",
     "unified_all_starred": "Tous les favoris",
     "unified_all_mail": "Tout le courrier",
-    "remove_account": "Remove account",
+    "remove_account": "Retirer le compte",
     "remove_account_title": "Retirer le compte ?",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "Retirer {account} de cet appareil ? Vous pourrez le rajouter plus tard.",
     "labels": "Libellés",
     "create_label": "Créer un libellé",
     "mv_tasks": "Tâches",
@@ -562,7 +566,7 @@
     },
     "permanent_delete_confirm_title": "Supprimer définitivement cet e-mail ?",
     "permanent_delete_confirm_message": "Cet e-mail sera définitivement supprimé. Cette action est irréversible.",
-    "permanent_delete_confirm_batch_message": "Ces {count, plural, one {1 e-mail} other {# e-mails}} seront définitivement supprimés. Cette action est irréversible.",
+    "permanent_delete_confirm_batch_message": "{count, plural, one {Cet e-mail sera définitivement supprimé.} other {Ces # e-mails seront définitivement supprimés.}} Cette action est irréversible.",
     "empty_folder": {
       "button": "Vider le dossier",
       "confirm_title": "Vider le dossier",
@@ -677,7 +681,7 @@
     "forward": "Transférer",
     "delete": "Supprimer",
     "archive": "Archiver",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "Dossier Archives introuvable : impossible d'archiver l'e-mail",
     "star": "Marquer comme favori",
     "unstar": "Retirer des favoris",
     "mark_unread": "Marquer comme non lu",
@@ -903,7 +907,7 @@
       "refresh_info_organizer": "Un participant a demandé les derniers détails de l'événement.",
       "declined_counter_info": "L'organisateur a refusé une contre-proposition.",
       "authentication_failed_info": "Les contrôles d'authentification de cette invitation ont échoué. Traitez les actions de calendrier avec prudence.",
-      "authentication_missing_info": "Il n'est pas certain de savoir qui a envoyé ce message. Demandez à l'expéditeur si quelque chose semble inhabituel.",
+      "authentication_missing_info": "L'identité de l'expéditeur n'est pas confirmée. Si quelque chose vous paraît inhabituel, vérifiez auprès de lui.",
       "sender_mismatch_info": "Cette invitation a été envoyée depuis {sender}, alors que l'organisateur indiqué dans les données du calendrier est {organizer}.",
       "sender_mismatch_unverified_info": "Cette invitation a été envoyée depuis {sender}, alors que l'organisateur indiqué dans les données du calendrier est {organizer}, et le message n'a pas pu être vérifié.",
       "attendee_mismatch_info": "Cette réponse a été envoyée depuis {sender}, alors que le participant qui répond dans les données du calendrier est {attendee}.",
@@ -1125,7 +1129,7 @@
     "newer_info": "Ce message contient une version plus récente de cet événement. Votre calendrier a encore l'ancienne.",
     "newer_changes": "Ce qui change",
     "newer_confirm_title": "Mettre à jour sans expéditeur confirmé ?",
-    "newer_confirm": "Il n'est pas certain de savoir qui a envoyé ce message. Votre calendrier en reprendrait l'heure, le lieu et le texte.",
+    "newer_confirm": "L'identité de l'expéditeur n'est pas confirmée. Votre calendrier reprendrait l'heure, le lieu et le texte de ce message.",
     "day_gone": "Ce jour n'est plus dans votre calendrier.",
     "other_days_info": "Votre calendrier ne contient que d'autres jours de cette série.",
     "other_day_info": "Votre calendrier ne contient que d'autres jours de cette série. Supprimez-les pour ajouter ce que ce message apporte.",
@@ -1139,7 +1143,7 @@
     "answer_not_found": "Cet événement n'est pas dans votre calendrier.",
     "answer_failed": "Impossible de vérifier si votre calendrier a cette réponse.",
     "check_again": "Vérifier à nouveau",
-    "answer_confirm": "Il n'est pas certain de savoir qui a envoyé ce message. Votre calendrier en reprendrait cette réponse.",
+    "answer_confirm": "L'identité de l'expéditeur n'est pas confirmée. Cette réponse serait enregistrée dans votre calendrier.",
     "mail_gone": "Ce message n'est plus sur le serveur."
   },
   "reader_actions": {
@@ -1289,7 +1293,7 @@
     "send": "Envoyer",
     "cancel": "Annuler",
     "attach": "Joindre",
-    "attach_photos": "Photos & Videos",
+    "attach_photos": "Photos et vidéos",
     "attach_files": "Files",
     "attach_from_files": "Joindre depuis Fichiers",
     "files_picker": {
@@ -1303,6 +1307,7 @@
     "saving": "Enregistrement...",
     "draft_saved": "Brouillon enregistré",
     "save_failed": "Échec de l'enregistrement",
+    "plugin_save_failed": "Le brouillon n’a pas été enregistré car une extension n’a pas pu le préparer.",
     "discard_signed_out": "Le brouillon n'a pas été supprimé : le compte dans lequel il a été enregistré n'est plus connecté. Il reste dans les brouillons de ce compte.",
     "to_placeholder": "Adresses email des destinataires",
     "cc_placeholder": "Destinataires en copie",
@@ -2045,8 +2050,8 @@
         "label": "Boîte aux lettres unifiée",
         "description": "Afficher les dossiers combinés (Réception, Envoyés, etc.) du compte actif et de ses dossiers partagés. La section n’apparaît que s’il y a quelque chose à combiner : la fusion de tous les comptes est activée avec plus d’un compte connecté, une boîte de groupe est incluse ci-dessous, ou Tout le courrier, Non lus ou Favoris est activé. Ces trois options sont distinctes et n’apparaissent qu’une fois activées par votre administrateur.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "Tous les comptes",
+          "description": "Fusionner la boîte unifiée pour tous les comptes connectés au lieu de la limiter au compte actif."
         },
         "include_group": {
           "label": "Inclure les boîtes de groupe",
@@ -2058,8 +2063,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "S'applique à {account}.",
+        "no_folders": "Aucun dossier disponible."
       },
       "colorful_sidebar_icons": {
         "label": "Icônes colorées dans la barre latérale",
@@ -2191,11 +2196,11 @@
         "relax": "Détente"
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Tous les comptes",
+        "description": "Activer ou désactiver les notifications push pour plusieurs comptes à la fois. Un seul abonnement de navigateur sert pour tous.",
+        "select_all": "Sélectionner tous les comptes connectés",
+        "state_on": "notifications activées",
+        "state_off": "notifications désactivées"
       },
       "sound_selection": {
         "title": "Son",
@@ -2210,8 +2215,8 @@
         "enabled_desc": "Afficher des notifications à l'arrivée de nouveaux e-mails",
         "sound": "Son pour les nouveaux messages",
         "sound_desc": "Jouer un son à l'arrivée de nouveaux e-mails",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Boîte de réception uniquement",
+        "inbox_only_desc": "Notifier uniquement pour les messages arrivant dans la boîte de réception ; ignorer ceux déplacés dans un autre dossier par un filtre"
       },
       "calendar": {
         "title": "Notifications de calendrier",
@@ -2236,7 +2241,7 @@
         "status_active": "Actif sur cet appareil",
         "status_busy": "Traitement en cours…",
         "status_inactive": "Non activé sur cet appareil",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Web Push n'est pas disponible dans Bulwark Lite ; le serveur Bulwark est requis.",
         "status_demo": "Les notifications en arrière-plan ne sont pas disponibles dans la démo.",
         "title": "Notifications quand {appName} est fermé",
         "devices_title": "Appareils enregistrés",
@@ -4513,13 +4518,13 @@
     "trash_tree_rules": "Déplacer « {name} » ({contents}) dans la corbeille et désactiver {ruleCount, plural, =1 {la règle de filtrage} other {les règles de filtrage}} {rules} ?",
     "disable_rules": "{ruleCount, plural, =1 {La règle de filtrage} other {Les règles de filtrage}} {rules} {ruleCount, plural, =1 {sera désactivée} other {seront désactivées}}.",
     "readonly_rules": "{ruleCount, plural, =1 {La règle de filtrage} other {Les règles de filtrage}} {rules} {ruleCount, plural, =1 {restera active} other {resteront actives}}.",
-    "filters_unavailable": "Impossible de vérifier les filtres ici.",
+    "filters_unavailable": "Impossible de vérifier tous les filtres ici.",
     "empty_tree": "Supprimer définitivement {folders} et {messages} de la corbeille ?",
     "quoted": "« {name} »",
     "folder_count": "{count, plural, one {# dossier} other {# dossiers}}",
     "tree_changed": "Le contenu du dossier a changé. Vérifiez-le et réessayez.",
     "move_unknown": "Impossible de confirmer le déplacement. Vérifiez la corbeille.",
-    "delete_incomplete": "Suppression incomplète. Vérifiez les dossiers restants.",
+    "delete_incomplete": "Certains dossiers ont peut-être déjà été supprimés. Vérifiez ce qui reste.",
     "filters_off": "Certains filtres sont peut-être encore désactivés. Vérifiez les filtres.",
     "folder_restored": "Dossier restauré. Vérifiez quelles règles de filtrage restent désactivées.",
     "placeholder_folder_name": "Nom du dossier",
@@ -4985,7 +4990,7 @@
       "no_subject": "(Aucun objet)",
       "no_title": "(Aucun titre)",
       "load_failed": "Échec du chargement",
-      "unknown_sender": "Unknown sender",
+      "unknown_sender": "Expéditeur inconnu",
       "all_day": "Toute la journée"
     },
     "form": {
@@ -5122,7 +5127,7 @@
       "send_email_to": "À",
       "send_email_cc": "Cc",
       "send_email_bcc": "Cci",
-      "no_member_emails": "This group has no members with an email address.",
+      "no_member_emails": "Ce groupe n'a aucun membre avec une adresse e-mail.",
       "contacts_kept": "Les contacts qu'il contient sont conservés."
     },
     "import": {
@@ -5645,8 +5650,8 @@
       "notInvited": "Pas d'invitation envoyée d'ici, donc pas d'annulation non plus : {names}.",
       "noAddress": "Pas d'adresse e-mail valide pour {names}.",
       "over": "La réunion est terminée, personne n'a donc été prévenu.",
-      "tooMany": "Les invitations sont limitées à {limit} personnes par heure. Réessayez plus tard.",
-      "tooManyGuests": "Les invitations sont limitées à {limit} personnes par heure, et cette réunion en compte davantage.",
+      "tooMany": "Les invitations sont limitées à {limit, plural, =1 {# personne} other {# personnes}} par heure. Réessayez plus tard.",
+      "tooManyGuests": "Les invitations sont limitées à {limit, plural, =1 {# personne} other {# personnes}} par heure, et cette réunion en compte davantage.",
       "notYours": "Absent de vos adresses d'expéditeur : {names}.",
       "organizerChanged": "L'organisateur d'un événement ne peut pas être modifié.",
       "told": "Le message a déjà été envoyé à {names}.",
@@ -6220,8 +6225,8 @@
     "duplicate_error": "Échec de la duplication",
     "share": "Share",
     "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "shared_with_me": "Partagés avec moi",
+    "shared_by": "Partagé par {name}",
     "shared_files_from": "Fichiers de {name}",
     "create_file_success": "Fichier créé",
     "create_file_error": "Échec de la création du fichier",
@@ -6993,6 +6998,19 @@
     "reload": "Recharger"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# message non envoyé} other {# messages non envoyés}}",
+      "changes": "{count, plural, one {# modification qui n'a pas été enregistrée sur le serveur} other {# modifications qui n'ont pas été enregistrées sur le serveur}}"
+    },
+    "set_aside": {
+      "text": "Conservés fermés sur cet appareil, d'un ancien compte portant ce nom : {items}.",
+      "text_unknown": "Des messages non envoyés ou des modifications non enregistrées d'un ancien compte portant ce nom sont peut-être conservés fermés sur cet appareil.",
+      "delete": "Supprimer",
+      "delete_note": "Ils ne sont ni affichés ni envoyés. La suppression est définitive.",
+      "checking": "Bulwark vérifie encore quelque chose conservé sur cet appareil pour ce compte. Fermer ses autres onglets peut aider.",
+      "own": "Vos messages et modifications précédents non envoyés sont conservés sur cet appareil. Ils reviendront dès que plus rien d'autre n'attendra d'être envoyé.",
+      "since": "Depuis le {date}"
+    },
     "settings": {
       "title": "Hors ligne",
       "description": "Lire et écrire des e-mails sur cet appareil sans connexion.",
@@ -7097,11 +7115,11 @@
     "confirm_accounts": "Tous les comptes sont déconnectés",
     "confirm_button": "Tout supprimer",
     "note_unknown": "Votre organisation a supprimé les données de ce compte sur cet appareil. Des messages non envoyés ont peut-être aussi été supprimés.",
-    "refused_waiting": "Messages non envoyés qui attendent votre nouveau mot de passe : {count}. Ils restent jusqu'au {date}.",
+    "refused_waiting": "{count, plural, one {# message non envoyé attend} other {# messages non envoyés attendent}} votre nouveau mot de passe jusqu'au {date}.",
     "refused_waiting_unknown": "Des messages non envoyés attendent peut-être votre nouveau mot de passe. Ils restent jusqu'au {date}.",
     "confirm_unsent_unknown": "Des messages non envoyés attendent peut-être ici. Ils seront perdus.",
     "confirm_templates": "Modèles d'e-mail enregistrés sur cet appareil",
-    "session_waiting": "Messages non envoyés qui attendent votre prochaine connexion : {count}. Ils restent jusqu'au {date}.",
+    "session_waiting": "{count, plural, one {# message non envoyé attend} other {# messages non envoyés attendent}} votre prochaine connexion jusqu'au {date}.",
     "session_waiting_unknown": "Des messages non envoyés attendent peut-être votre prochaine connexion. Ils restent jusqu'au {date}.",
     "needs_sign_in": "Connexion requise",
     "switcher_waiting": "Messages non envoyés : {count}. Supprimés de cet appareil le {date}.",
@@ -7764,7 +7782,7 @@
     "account_error": "Impossible de rechercher dans {account}",
     "recent_searches": "Recherches récentes",
     "recurring": "Récurrent",
-    "no_subject": "(no subject)",
+    "no_subject": "(sans objet)",
     "flat_by_date": "À plat par date",
     "grouped": "Groupé",
     "load_more": "Charger plus",
@@ -10505,6 +10523,9 @@
       "website_url": "URL du site web de l'entreprise",
       "username_placeholder": "Texte d'exemple du champ e-mail de connexion",
       "forgot_password_url": "URL pour mot de passe oublié",
+      "welcome_title": "Titre de bienvenue",
+      "welcome_text": "Texte de bienvenue",
+      "welcome_text_description": "Affiché avec le titre dans la carte de connexion, ou à côté de celle-ci avec la disposition divisée sur un écran large. Une ligne vide commence un nouveau paragraphe. Le **gras**, l’*italique* et les [liens](https://example.com) fonctionnent.",
       "accessibility_statement_url": "URL de la déclaration d'accessibilité",
       "accessibility_feedback_url": "Signaler un obstacle (URL ou e-mail)",
       "feedback_placeholder": "{url} ou {email}",

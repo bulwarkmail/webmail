@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { encryptSession, decryptSession, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
 import { asideSessionCookieName, sessionCookieName } from '@/lib/auth/session-cookie';
-import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearEarlierTokens, dropAsideSession, takeBackSession } from '@/lib/oauth/provider-sign-in-cookies';
 import { JmapAuthVerificationError, resolveJmapIdentity } from '@/lib/auth/verify-jmap-auth';
 import {
@@ -95,7 +95,7 @@ async function checkSessionAge(
   const maxHours = await maxSessionHoursOf({ ...credentials, authHeader: sessionAuthHeader(credentials) }, request);
   if (isPastMaxAge(signedInAt, maxHours)) {
     await revokeWopiTokens(cookieStore, slot, [{ username: credentials.username, signedInAt }]);
-    cookieStore.delete(sessionCookieName(slot));
+    deleteCookie(cookieStore, sessionCookieName(slot));
     clearStalwartAuthContextInStore(cookieStore, slot);
     return { maxHours };
   }
@@ -344,7 +344,7 @@ async function readRememberedSession(
 
   const credentials = decryptSession(token);
   if (!credentials || holdsMasterPassword(credentials)) {
-    cookieStore.delete(cookieName);
+    deleteCookie(cookieStore, cookieName);
     clearStalwartAuthContextInStore(cookieStore, slot);
     return { error: NextResponse.json({ error: 'Invalid session' }, { status: 401 }) };
   }
@@ -427,9 +427,10 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
     await endAdminSessionOfLogins(request, slots, 'webmail_sign_out');
 
     if (all) {
-      // Delete all session cookies across every slot.
-      for (let i = 0; i < MAX_ACCOUNT_SLOTS; i++) {
-        cookieStore.delete(sessionCookieName(i));
+      // Only the slots the browser sent cookies for: a Set-Cookie header for
+      // each of all slots would be too large for some proxies.
+      for (const i of slots) {
+        if (cookieStore.get(sessionCookieName(i))) deleteCookie(cookieStore, sessionCookieName(i));
         dropAsideSession(cookieStore, i);
         clearStalwartAuthContextInStore(cookieStore, i);
       }
@@ -440,7 +441,7 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
       await clearPairReauthInStore(cookieStore);
     } else {
       const slot = getSlot(request);
-      cookieStore.delete(sessionCookieName(slot));
+      deleteCookie(cookieStore, sessionCookieName(slot));
       dropAsideSession(cookieStore, slot);
       clearStalwartAuthContextInStore(cookieStore, slot);
       if (slot === 0) {

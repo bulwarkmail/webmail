@@ -257,9 +257,9 @@ describe('an old version in another login', () => {
 
   it('stays until the new version is on the server, then goes through its own login', async () => {
     const other = clients();
-    server.addEmail({ id: 'R', subject: 'Elsewhere', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    server.addEmail({ id: 'R', blobId: 'raw-R', subject: 'Elsewhere', mailboxIds: { drafts: true }, keywords: { $draft: true } });
     const id = await saveOffline('New');
-    await noteDraftReplacedElsewhere('acc', id, { login: 'other', jmap: JMAP_ACCOUNT, id: 'R' });
+    await noteDraftReplacedElsewhere('acc', id, { login: 'other', jmap: JMAP_ACCOUNT, id: 'R', blobId: 'raw-R' });
     expect(other.deleteEmail).not.toHaveBeenCalled();
     server.refuseCreate = { type: 'overQuota' };
     await flushQueue('acc', fakeClient() as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
@@ -272,18 +272,27 @@ describe('an old version in another login', () => {
 
   it('stays when it\'s no longer a draft there', async () => {
     const other = clients();
-    server.addEmail({ id: 'R', subject: 'Sent elsewhere', mailboxIds: { drafts: true }, keywords: {} });
+    server.addEmail({ id: 'R', blobId: 'raw-R', subject: 'Sent elsewhere', mailboxIds: { drafts: true }, keywords: {} });
     const id = await saveOffline('New');
-    await noteDraftReplacedElsewhere('acc', id, { login: 'other', jmap: JMAP_ACCOUNT, id: 'R' });
+    await noteDraftReplacedElsewhere('acc', id, { login: 'other', jmap: JMAP_ACCOUNT, id: 'R', blobId: 'raw-R' });
+    await flushQueue('acc', fakeClient() as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
+    expect(other.deleteEmail).not.toHaveBeenCalled();
+  });
+
+  it.each([['raw-old'], [undefined]])('stays when nothing says it\'s the draft that was replaced: blob %s', async (blobId) => {
+    const other = clients();
+    server.addEmail({ id: 'R', blobId: 'raw-R', subject: 'Another', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    const id = await saveOffline('New');
+    await noteDraftReplacedElsewhere('acc', id, { login: 'other', jmap: JMAP_ACCOUNT, id: 'R', blobId });
     await flushQueue('acc', fakeClient() as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
     expect(other.deleteEmail).not.toHaveBeenCalled();
   });
 
   it('carries over to the next save, and waits for that login to be there', async () => {
     useAuthStore.setState({ getClientForAccount: (() => undefined) as never });
-    server.addEmail({ id: 'R', subject: 'Elsewhere', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    server.addEmail({ id: 'R', blobId: 'raw-R', subject: 'Elsewhere', mailboxIds: { drafts: true }, keywords: { $draft: true } });
     const first = await saveOffline('First');
-    await noteDraftReplacedElsewhere('acc', first, { login: 'other', jmap: JMAP_ACCOUNT, id: 'R' });
+    await noteDraftReplacedElsewhere('acc', first, { login: 'other', jmap: JMAP_ACCOUNT, id: 'R', blobId: 'raw-R' });
     const second = await saveOffline('Second');
     await store.answer('acc', [['Email/set', { accountId: JMAP_ACCOUNT, destroy: [first], replacedBy: second }, 'd']]);
     await flushQueue('acc', fakeClient() as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });

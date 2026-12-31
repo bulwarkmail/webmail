@@ -133,6 +133,22 @@ export function withRowKeywords(
   };
 }
 
+/** The list, the open message and the loaded conversations with each message in the folders `now` gives for it, if any. */
+export function withFolders(
+  state: ListState & { threadEmailsCache: Map<string, Email[]> },
+  now: (email: Email) => Record<string, boolean> | undefined,
+): ListState & { threadEmailsCache: Map<string, Email[]> } {
+  const moved = (email: Email) => {
+    const mailboxIds = now(email);
+    return mailboxIds ? { ...email, mailboxIds } : email;
+  };
+  return {
+    emails: state.emails.map(moved),
+    selectedEmail: state.selectedEmail && moved(state.selectedEmail),
+    threadEmailsCache: new Map([...state.threadEmailsCache].map(([key, members]) => [key, members.some(now) ? members.map(moved) : members])),
+  };
+}
+
 /** A retag that sets one keyword to `value`. */
 export function setKeyword(keyword: string, value: boolean): (keywords: Keywords | undefined) => Keywords {
   return (keywords) => ({ ...keywords, [keyword]: value });

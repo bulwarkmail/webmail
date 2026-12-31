@@ -10,6 +10,7 @@ import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
 import { applyBatchMailboxCounterUpdate, arrivalCounts, countOut, knownMessages, patchViewedFolders, shiftCounts } from "@/stores/email/counters";
 import { canRemoveFromFolder, moveRowsToMailbox, moveSourceMailboxId, movedEmailState, otherAccountFolder, removalFolder, resolveMoveDestination } from "@/stores/email/moves";
+import { refreshListOnScreen } from "@/stores/email/reload-list";
 import { receiptPoint, restoreBatchesFor } from "@/stores/email/restore-points";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { ruleKeys } from "@/stores/email/row-where";
@@ -150,7 +151,7 @@ function withoutTransferredRows(state: EmailStore, movedRows: Set<string>): Part
  * Re-reads the folder lists and counters of every login a transfer touched,
  * in the background so the move feels instant: the counters catch up.
  */
-function refreshTouchedLogins(logins: Iterable<string>, get: StoreGet): void {
+export function refreshTouchedLogins(logins: Iterable<string>, get: StoreGet): void {
   const activeAccountId = useAuthStore.getState().activeAccountId;
   for (const login of new Set(logins)) {
     const c = useAuthStore.getState().getClientForAccount(login);
@@ -161,6 +162,22 @@ function refreshTouchedLogins(logins: Iterable<string>, get: StoreGet): void {
       void get().fetchAccountMailboxes(c, login);
     }
   }
+}
+
+/**
+ * After an action through `acted`: reads the list on screen again (refreshListOnScreen),
+ * its login's folders while that login is still on screen, and the folder counts of the
+ * other logins among `acted`.
+ */
+export async function refreshOnScreen(get: StoreGet, acted: Iterable<IJMAPClient | undefined>): Promise<void> {
+  const before = useAuthStore.getState().client;
+  await refreshListOnScreen(get);
+  const auth = useAuthStore.getState();
+  // A login switched to meanwhile has read its own folders.
+  const read = auth.client === before ? before : null;
+  if (read) void get().fetchMailboxes(read);
+  const clients = new Set(acted);
+  refreshTouchedLogins([...auth.getAllConnectedClients()].filter(([, client]) => client !== read && clients.has(client)).map(([login]) => login), get);
 }
 
 /** The error a transfer with failures reports: the one reason, or how many failed and the first reason. */
@@ -782,13 +799,12 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       return true;
     },
 
-    restoreEmails: async (client, batches): Promise<void> => {
+    restoreEmails: async (_client, batches): Promise<void> => {
       for (const batch of batches) {
         if (batch.points.length > 0) await batch.client.restoreEmails(batch.points, batch.accountId);
       }
       // Back in the list the user is looking at, and the folder counts with it.
-      await get().refreshCurrentMailbox(client);
-      void get().fetchMailboxes(client);
+      await refreshOnScreen(get, batches.map((batch) => batch.client));
     },
 
     undoMove: async (client, batches, receipts): Promise<void> => {
@@ -863,8 +879,10 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           }
         }
       }
-      await get().refreshCurrentMailbox(client);
-      void get().fetchMailboxes(client);
+      await refreshOnScreen(get, [
+        ...batches.map((batch) => batch.client),
+        ...receipts.flatMap(({ sourceLogin, destLogin }) => [sourceLogin, destLogin]).map((login) => auth.getClientForAccount(login)),
+      ]);
       if (failures.length > 0) throw failures[0];
       if (unknown > 0) throw new Error(`${unknown} message(s) could not be put back`);
     },

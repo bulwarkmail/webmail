@@ -333,6 +333,21 @@ describe('an account on renewed tokens that another tab signs in to with its pas
       await useAuthStore.getState().switchAccount(id);
       expect(useAuthStore.getState()).toMatchObject({ activeAccountId: id, isAuthenticated: true, client: { password: 'fake-password' } });
     });
+
+    it('waits for a sign-in here when what is kept for it could not be moved out of the way', async () => {
+      const { id } = await inBackground(true);
+      session = PASSWORD_SESSION;
+      const offline = await import('@/lib/offline/state');
+      const check = vi.spyOn(offline, 'checkStoreOwner').mockRejectedValue(new Error(offline.STORE_NOT_CLEARED));
+
+      expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+      expect(check).toHaveBeenCalled();
+      check.mockRestore();
+      expect(clients.has(id)).toBe(false);
+      expect(useAccountStore.getState().getAccountById(id)).toMatchObject({ awaitingSignIn: true });
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    });
   });
 
   describe('when this tab wrote its own view of the list since', () => {

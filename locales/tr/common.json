@@ -171,8 +171,12 @@
       "other_account": "Oturum açma kabul edildi, ancak e-posta sunucusu bunun aynı hesap olduğunu doğrulamıyor.",
       "name_in_use": "Bu adres, hâlâ bu tarayıcıda bulunan başka bir hesaba aitti. Önce o hesabı buradan kaldırın, ardından yeniden oturum açın.",
       "not_waiting": "Bu hesapta başka bir sekmede oturum açıldı veya hesap orada kaldırıldı. Oturum açma sayfasını yeniden açın.",
-      "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın."
+      "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın.",
+      "store_not_cleared": "Bu cihazda bu adla saklanan veriler kenara ayrılamadı. Bulwark'ın diğer sekmelerini kapatıp tekrar deneyin.",
+      "browser_storage_full": "Tarayıcının Bulwark için ayırdığı depolama alanı dolu, bu yüzden burada bu adla saklanan veriler kenara ayrılamadı. Burada artık ihtiyacınız olmayan bir hesaptan çıkış yapıp tekrar deneyin ya da tarayıcı ayarlarından bu sitenin verilerini silin. Bu, burada saklanan gönderilmemiş iletileri de siler."
     },
+    "remove_unsent": "Bu hesapla birlikte silinecekler: {items}.",
+    "remove_unsent_unknown": "Bu hesabın burada gönderilmemiş iletileri veya kaydedilmemiş değişiklikleri olabilir. Bunlar silinir.",
     "sign_in_as_new": "Yeni hesap olarak oturum aç",
     "show_password": "Şifreyi göster",
     "hide_password": "Şifreyi gizle",
@@ -208,10 +212,10 @@
     "demo_tagline": "Tam özellikli bir e-posta istemcisini deneyimleyin. Hesap gerekmez.",
     "demo_no_signup": "Kayıt gerekmez - örnek verilerle özgürce keşfedin",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Bulwark mobil uygulaması açılsın mı?",
+      "description": "Bu giriş sayfası bu cihazdaki bir uygulama tarafından açıldı. {username} için girişiniz, Bulwark bağlantısını kaydeden uygulamaya devredilecek. Yalnızca bunu Bulwark mobil uygulamasından başlattıysanız devam edin.",
+      "confirm": "Uygulamaya devret",
+      "cancel": "Web postasında kal"
     },
     "web_app": {
       "entry_title": "Tarayıcınızdaki kodu girin",
@@ -371,9 +375,9 @@
     "unified_all_unread": "Tüm okunmamışlar",
     "unified_all_starred": "Tüm yıldızlılar",
     "unified_all_mail": "Tüm postalar",
-    "remove_account": "Remove account",
+    "remove_account": "Hesabı kaldır",
     "remove_account_title": "Hesap kaldırılsın mı?",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "{account} bu cihazdan kaldırılsın mı? Daha sonra yeniden ekleyebilirsiniz.",
     "labels": "Etiketler",
     "create_label": "Yeni etiket oluştur",
     "mv_tasks": "Görevler",
@@ -677,7 +681,7 @@
     "forward": "İlet",
     "delete": "Sil",
     "archive": "Arşivle",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "Arşiv klasörü bulunamadı; e-posta arşivlenemiyor",
     "star": "Yıldızla",
     "unstar": "Yıldızı Kaldır",
     "mark_unread": "Okunmadı olarak işaretle",
@@ -1212,9 +1216,9 @@
     "delete_forever_message": "Geri alamazsınız.",
     "delete_forever_batch_message": "{count, plural, one {Geri alamazsınız.} other {Geri alamazsınız.}}",
     "delete_conversation_forever_title": "Bu sohbet kalıcı olarak silinsin mi?",
-    "delete_conversation_forever_message": "{count, plural, other {# iletisini geri alamazsınız.}}",
+    "delete_conversation_forever_message": "{count, plural, one {İletisini geri alamazsınız.} other {# iletisini geri alamazsınız.}}",
     "delete_mixed_message": "{forever, plural, other {# ileti kalıcı olarak silinecek}}, {trash, plural, other {# ileti çöp kutusuna taşınacak}}.",
-    "leave_line": "{count, plural, other {# ileti {folder} klasöründen çıkar ve diğer klasöründe kalır.}}",
+    "leave_line": "{count, plural, one {{folder} klasöründen çıkar ve diğer klasöründe kalır.} other {# ileti {folder} klasöründen çıkar ve diğer klasörlerinde kalır.}}",
     "leave_title": "{folder} klasöründen kaldırılsın mı?",
     "remove": "Kaldır",
     "delete_conversations_title": "{count, plural, one {Bu konuşma silinsin mi?} other {# konuşma silinsin mi?}}",
@@ -1289,7 +1293,7 @@
     "send": "Gönder",
     "cancel": "İptal",
     "attach": "Ekle",
-    "attach_photos": "Photos & Videos",
+    "attach_photos": "Fotoğraflar ve Videolar",
     "attach_files": "Files",
     "attach_from_files": "Dosyalar'dan ekle",
     "files_picker": {
@@ -1305,6 +1309,7 @@
     "add_link": "Bağlantı ekle",
     "draft_saved": "Taslak kaydedildi",
     "save_failed": "Kaydedilemedi",
+    "plugin_save_failed": "Bir eklenti taslağı hazırlayamadığı için taslak kaydedilmedi.",
     "discard_signed_out": "Taslak silinmedi: kaydedildiği hesabın oturumu artık açık değil. O hesabın taslaklarında kalıyor.",
     "to_placeholder": "Alıcı e-posta adresleri",
     "cc_placeholder": "Cc alıcıları",
@@ -1653,10 +1658,10 @@
     "server_said": "Sunucunun yanıtı: {reason}",
     "delete_refused": "Sunucu bir neden belirtmeden silmeyi reddetti.",
     "delete_trash_missing": "Hesaplardan birinde Çöp Kutusu klasörü yok.",
-    "spam_own_copies": "{count, plural, other {İstenmeyen olarak bildirilmedi: bu iletileri siz gönderdiniz.}}",
-    "row_only_drafts": "{count, plural, other {Değiştirilmedi: bunlar taslak. Değiştirmek için Taslaklar'ı açın.}}",
-    "archive_own_copies": "{count, plural, other {Arşivlenmedi: bu iletileri siz gönderdiniz, Gönderilenler'de kalıyorlar.}}",
-    "left_folder": "{count, plural, other {# ileti {folder} klasöründen çıkarıldı. Diğer klasöründe kalıyor.}}",
+    "spam_own_copies": "{count, plural, one {İstenmeyen olarak bildirilmedi: bu iletiyi siz gönderdiniz.} other {İstenmeyen olarak bildirilmedi: bu iletileri siz gönderdiniz.}}",
+    "row_only_drafts": "{count, plural, one {Değiştirilmedi: bu bir taslak. Değiştirmek için Taslaklar'ı açın.} other {Değiştirilmedi: bunlar taslak. Değiştirmek için Taslaklar'ı açın.}}",
+    "archive_own_copies": "{count, plural, one {Arşivlenmedi: bu iletiyi siz gönderdiniz, Gönderilenler'de kalıyor.} other {Arşivlenmedi: bu iletileri siz gönderdiniz, Gönderilenler'de kalıyorlar.}}",
+    "left_folder": "{count, plural, one {{folder} klasöründen çıkarıldı. Diğer klasöründe kalıyor.} other {# ileti {folder} klasöründen çıkarıldı. Diğer klasörlerinde kalıyorlar.}}",
     "plugin_stopped_action": "Bir eklenti bunu durdurdu.",
     "error_loading": "E-postalar yüklenemedi",
     "accounts_not_loaded": "{accounts} hesabındaki e-postalar yüklenemedi.",
@@ -2042,8 +2047,8 @@
         "label": "Birleşik Posta Kutusu",
         "description": "Etkin hesabın ve paylaşılan klasörlerinin birleşik klasörlerini (Gelen Kutusu, Gönderilenler vb.) göster. Bölüm yalnızca birleştirilecek bir şey olduğunda görünür: tüm hesapları birleştirme açıksa ve birden fazla hesap bağlıysa, aşağıda bir grup gelen kutusu dahil edilmişse ya da Tüm postalar, Okunmamış veya Yıldızlı açıksa. Bu üçü ayrı seçeneklerdir ve yalnızca yöneticiniz açtıktan sonra görünür.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "Tüm hesaplar genelinde",
+          "description": "Birleştirilmiş posta kutusunu yalnızca etkin hesapla sınırlamak yerine bağlı tüm hesapları birleştirin."
         },
         "include_group": {
           "label": "Grup gelen kutularını dahil et",
@@ -2055,8 +2060,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "{account} için geçerlidir.",
+        "no_folders": "Kullanılabilir klasör yok."
       },
       "colorful_sidebar_icons": {
         "label": "Renkli Kenar Çubuğu Simgeleri",
@@ -2064,7 +2069,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "Her ileti satırını ilk etiketinin rengiyle renklendirin. Satırları düz tutmak için kapatın; etiket noktaları ve rozetleri rengi göstermeye devam eder."
       },
       "show_folder_total_count": {
         "label": "Toplam mesaj sayısını göster",
@@ -2188,11 +2193,11 @@
         "relax": "Rahatla"
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Tüm hesaplar",
+        "description": "Anlık bildirimleri aynı anda birden çok hesap için açın veya kapatın. Tek bir tarayıcı aboneliği hepsini kapsar.",
+        "select_all": "Bağlı tüm hesapları seç",
+        "state_on": "bildirimler açık",
+        "state_off": "bildirimler kapalı"
       },
       "sound_selection": {
         "title": "Ses",
@@ -2207,8 +2212,8 @@
         "enabled_desc": "Yeni e-postalar geldiğinde bildirim göster",
         "sound": "Yeni posta sesi",
         "sound_desc": "Yeni e-postalar geldiğinde sesli uyarı çal",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Yalnızca Gelen Kutusu",
+        "inbox_only_desc": "Yalnızca Gelen Kutusu'na düşen e-postalar için bildir; bir filtrenin başka klasöre taşıdığı e-postaları atla"
       },
       "calendar": {
         "title": "Takvim Bildirimleri",
@@ -2233,7 +2238,7 @@
         "status_active": "Bu cihazda etkin",
         "status_busy": "Çalışıyor…",
         "status_inactive": "Bu cihazda etkinleştirilmedi",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Web Push, Bulwark Lite sürümünde kullanılamaz; Bulwark sunucusu gerekir.",
         "status_demo": "Arka plan bildirimleri demoda kullanılamaz.",
         "title": "{appName} kapalıyken bildirimler",
         "devices_title": "Kayıtlı cihazlar",
@@ -2291,8 +2296,8 @@
         "preview_older": "Daha eski:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "Tarih biçimi bölgesi",
+        "description": "Sayısal tarihlerin sıralanma biçimi (gün, ay, yıl)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2311,9 +2316,9 @@
         "monday": "Pazartesi"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "Saat dilimi",
+        "description": "E-posta ve takvim saatlerini tarayıcınızın bildirdiği saat dilimi yerine bu saat diliminde gösterin",
+        "auto": "Otomatik ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2749,43 +2754,43 @@
         "add": "Hesap ekle"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "Hesap listesi yedeği",
+        "description": "Bu tarayıcıdaki hesap listesini yalnızca sizin bildiğiniz bir şifreyle şifrelenmiş olarak sunucuda saklayın ve başka bir cihazda geri getirin. Posta kutusu şifreleri kaydedilmez: geri yüklenen her hesaba kendiniz giriş yaparsınız.",
+        "description_passwords": "Bu tarayıcıdaki hesap listesini yalnızca sizin bildiğiniz bir şifreyle şifrelenmiş olarak sunucuda saklayın ve başka bir cihazda geri getirin. Geri yüklenen hesapların kendiliğinden giriş yapması için posta kutusu şifrelerini dahil edebilirsiniz.",
+        "status_none": "{account} için kaydedilmiş bir liste yok.",
+        "status_saved": "{account} için kaydedilmiş bir liste var.",
+        "save": "Listeyi kaydet",
+        "restore": "Listeyi geri yükle",
+        "delete": "Kaydedilmiş listeyi sil",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "Kaydedilmiş hesap listesi sunucudan silinsin mi?",
         "delete_message": "Diğer cihazlar artık hesapları buradan geri yükleyemez.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
+        "password": "Yedek şifresi",
+        "password_hint": "En az 10 karakter. Kurtarılamaz: unutursanız listeyi yeni bir şifreyle yeniden kaydedin.",
+        "restore_hint": "Liste kaydedilirken seçilen şifre.",
+        "confirm": "Şifreyi onayla",
+        "include_passwords": "Posta kutusu şifrelerini dahil et",
+        "include_passwords_hint": "Burada şifreyle giriş yapılmış hesaplar geri yüklemeden sonra kendiliğinden giriş yapar. Yedek şifresini bilen herkes listedeki tüm posta kutularına erişebilir.",
+        "saved": "Liste kaydedildi ({count, plural, one {# hesap} other {# hesap}}).",
+        "restored": "Eklenen hesap: {added}. Zaten burada olup güncellenen hesap: {updated}. Giriş yapmak için hesap listesinden her yeni hesabı açın.",
+        "restored_signed_in": "Eklenen hesap: {added}. Zaten burada olup güncellenen hesap: {updated}.",
+        "skipped": "{count, plural, one {# hesap eklenmedi} other {# hesap eklenmedi}}: hesap sınırına ulaşıldı.",
+        "saved_passwords": "{count, plural, one {# hesap} other {# hesap}} için şifreler dahil edildi.",
+        "signed_in": "Kaydedilmiş şifreyle {count, plural, one {# hesaba} other {# hesaba}} giriş yapıldı.",
+        "sign_in_failed": "{count, plural, one {# kayıtlı şifre reddedildi} other {# kayıtlı şifre reddedildi}}: bu hesaplara hesap listesinden giriş yapın.",
+        "deleted": "Kaydedilmiş liste silindi.",
         "save_again": "Daha önce bir liste kaydettiyseniz yeniden kaydedin.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "prompt_title": "Diğer hesaplarınız geri yüklensin mi?",
+        "prompt_description": "{account} için kaydedilmiş bir hesap listesi var. Bu tarayıcıya eklemek için yedek şifresini girin veya bunu daha sonra Ayarlar'dan yapın.",
+        "prompt_not_now": "Şimdi değil",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "Şifreler eşleşmiyor.",
+          "password_length": "En az 10 karakter kullanın.",
+          "unlock_failed": "Yanlış şifre veya liste başka bir hesap için kaydedilmiş.",
+          "owner_signin_required": "Bu hesaba yeniden giriş yapın ve tekrar deneyin.",
+          "https_required": "Bunun için güvenli (HTTPS) bir bağlantı gerekir.",
+          "storage_failed": "Sunucu listeyi okuyamadı veya kaydedemedi. Daha sonra yeniden deneyin."
         },
         "other_server": "{count, plural, one {# hesap} other {# hesap}} eklenmedi: bu tarayıcıda aynı adresteki başka bir sunucuda aynı kullanıcı adına sahip bir hesap zaten var. Önce o hesabı kaldırın, ardından listeyi yeniden geri yükleyin."
       },
@@ -3205,7 +3210,7 @@
         "button": "Kısayolları Görüntüle"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "Önbelleğe alınmış verileri yenile",
         "description": "Kişileri, takvimleri ve klasörleri sunucudan yeniden yükleyin. Oturumunuz açık kalır.",
         "button": "Refresh",
         "confirm_title": "Önbellekteki veriler yenilensin mi?"
@@ -4513,13 +4518,13 @@
     "trash_tree_rules": "“{name}” ({contents}) çöp kutusuna taşınıp {rules} {ruleCount, plural, =1 {filtre kuralı} other {filtre kuralları}} kapatılsın mı?",
     "disable_rules": "{rules} {ruleCount, plural, =1 {filtre kuralı} other {filtre kuralları}} kapatılır.",
     "readonly_rules": "{rules} {ruleCount, plural, =1 {filtre kuralı} other {filtre kuralları}} etkin kalır.",
-    "filters_unavailable": "Filtreler burada denetlenemiyor.",
+    "filters_unavailable": "Burada bazı filtreler denetlenemiyor.",
     "empty_tree": "Çöp kutusunun içeriği ({folders} ve {messages}) kalıcı olarak silinsin mi?",
     "quoted": "“{name}”",
     "folder_count": "{count, plural, one {# klasör} other {# klasör}}",
     "tree_changed": "Klasör içeriği değişti. Kontrol edip tekrar deneyin.",
     "move_unknown": "Taşıma doğrulanamadı. Çöp kutusunu kontrol edin.",
-    "delete_incomplete": "Silme tamamlanmadı. Kalan klasörleri kontrol edin.",
+    "delete_incomplete": "Bazı klasörler zaten silinmiş olabilir. Hangi klasörlerin kaldığını kontrol edin.",
     "filters_off": "Bazı filtreler hâlâ kapalı olabilir. Filtreleri kontrol edin.",
     "folder_restored": "Klasör geri yüklendi. Hangi filtre kurallarının hâlâ kapalı olduğunu kontrol edin.",
     "hide_folder": "Kenar çubuğundan gizle",
@@ -5119,7 +5124,7 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address.",
+      "no_member_emails": "Bu grupta e-posta adresi olan üye yok.",
       "contacts_kept": "İçindeki kişiler korunur."
     },
     "import": {
@@ -5633,7 +5638,7 @@
     },
     "telling": {
       "unreachable": "Gönderim için kullanılan posta sunucusuna ulaşılamıyor.",
-      "refused": "Posta sunucusu {names} için reddetti.",
+      "refused": "E-posta sunucusu şu alıcıları reddetti: {names}.",
       "unknownSender": "Takvim sunucusu davetleri kendisinin gönderip göndermediğini bildirmedi, bu yüzden davet gönderilmedi.",
       "uncertain": "İletinin ulaşıp ulaşmadığı kesin değil: {names}.",
       "not_yet": "Diğerleri bu değişikliği henüz bilmiyor. Gönderilebildiği anda haberdar edilecekler.",
@@ -6582,8 +6587,8 @@
     "duplicate_error": "Çoğaltılamadı",
     "share": "Share",
     "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "shared_with_me": "Benimle paylaşılanlar",
+    "shared_by": "Paylaşan: {name}",
     "shared_files_from": "{name} tarafından paylaşılan dosyalar",
     "create_file_success": "Dosya oluşturuldu",
     "create_file_error": "Dosya oluşturulamadı",
@@ -6990,6 +6995,19 @@
     "reload": "Yeniden yükle"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# gönderilmemiş ileti} other {# gönderilmemiş ileti}}",
+      "changes": "{count, plural, one {sunucuya kaydedilmemiş # değişiklik} other {sunucuya kaydedilmemiş # değişiklik}}"
+    },
+    "set_aside": {
+      "text": "Daha önce bu adı taşıyan bir hesaptan bu cihazda kapalı olarak saklananlar: {items}.",
+      "text_unknown": "Daha önce bu adı taşıyan bir hesabın gönderilmemiş iletileri veya kaydedilmemiş değişiklikleri bu cihazda kapalı olarak saklanıyor olabilir.",
+      "delete": "Sil",
+      "delete_note": "Gösterilmez ve gönderilmezler. Silme işlemi geri alınamaz.",
+      "checking": "Bulwark bu hesap için bu cihazda saklanan bir şeyi hâlâ denetliyor. Diğer sekmelerini kapatmak yardımcı olur.",
+      "own": "Önceki gönderilmemiş iletileriniz ve değişiklikleriniz bu cihazda saklanıyor. Gönderilmeyi bekleyen başka bir şey kalmadığında geri gelirler.",
+      "since": "{date} tarihinden beri"
+    },
     "settings": {
       "title": "Çevrimdışı",
       "description": "Bu cihazda bağlantı olmadan e-posta okuyun ve yazın.",
@@ -7094,11 +7112,11 @@
     "confirm_accounts": "Tüm hesapların oturumu kapatılır",
     "confirm_button": "Her şeyi kaldır",
     "note_unknown": "Kuruluşunuz bu hesabın verilerini bu cihazdan kaldırdı. Gönderilmemiş iletiler de silinmiş olabilir.",
-    "refused_waiting": "Yeni parolanızı bekleyen gönderilmemiş iletiler: {count}. {date} tarihine kadar kalır.",
+    "refused_waiting": "{count, plural, one {1 gönderilmemiş ileti {date} tarihine kadar yeni şifrenizi bekliyor.} other {# gönderilmemiş ileti {date} tarihine kadar yeni şifrenizi bekliyor.}}",
     "refused_waiting_unknown": "Gönderilmemiş iletiler yeni parolanızı bekliyor olabilir. {date} tarihine kadar kalır.",
     "confirm_unsent_unknown": "Burada gönderilmemiş iletiler bekliyor olabilir. Kaybolacaklar.",
     "confirm_templates": "Bu cihazda kayıtlı e-posta şablonları",
-    "session_waiting": "Bir sonraki oturum açmanızı bekleyen gönderilmemiş iletiler: {count}. {date} tarihine kadar kalır.",
+    "session_waiting": "{count, plural, one {1 gönderilmemiş ileti {date} tarihine kadar yeniden giriş yapmanızı bekliyor.} other {# gönderilmemiş ileti {date} tarihine kadar yeniden giriş yapmanızı bekliyor.}}",
     "session_waiting_unknown": "Gönderilmemiş iletiler bir sonraki oturum açmanızı bekliyor olabilir. {date} tarihine kadar kalır.",
     "needs_sign_in": "Oturum açılması gerekiyor",
     "switcher_waiting": "Gönderilmemiş iletiler: {count}. {date} tarihinde bu cihazdan silinecek.",
@@ -7761,7 +7779,7 @@
     "account_error": "{account} içinde arama yapılamadı",
     "recent_searches": "Son aramalar",
     "recurring": "Yinelenen",
-    "no_subject": "(no subject)",
+    "no_subject": "(konu yok)",
     "flat_by_date": "Tarihe göre düz",
     "grouped": "Gruplandırılmış",
     "load_more": "Daha fazla yükle",
@@ -10502,6 +10520,9 @@
       "website_url": "Şirket web sitesi URL’si",
       "username_placeholder": "Giriş e-postası yer tutucusu",
       "forgot_password_url": "Şifremi unuttum URL’si",
+      "welcome_title": "Karşılama başlığı",
+      "welcome_text": "Karşılama metni",
+      "welcome_text_description": "Başlıkla birlikte oturum açma kartında, geniş ekranda bölünmüş düzen kullanılırken ise kartın yanında gösterilir. Boş bir satır yeni bir paragraf başlatır. **Kalın**, *italik* ve [bağlantılar](https://example.com) kullanılabilir.",
       "accessibility_statement_url": "Erişilebilirlik beyanı URL’si",
       "accessibility_feedback_url": "Engel bildir (URL veya e-posta)",
       "feedback_placeholder": "{url} veya {email}",

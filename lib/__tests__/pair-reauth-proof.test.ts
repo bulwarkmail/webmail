@@ -18,7 +18,7 @@ vi.mock('@/lib/logger', () => ({
 const jar = new Map<string, string>();
 const cookieStore = {
   get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-  set: (name: string, value: string, _options?: Record<string, unknown>) => { jar.set(name, value); },
+  set: (name: string, value: string, options?: Record<string, unknown>) => { if (options?.maxAge === 0) jar.delete(name); else jar.set(name, value); },
   delete: (arg: string | { name: string }) => { jar.delete(typeof arg === 'string' ? arg : arg.name); },
   getAll: () => [...jar].map(([name, value]) => ({ name, value })),
 };

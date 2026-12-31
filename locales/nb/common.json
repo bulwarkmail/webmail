@@ -171,8 +171,12 @@
       "other_account": "Påloggingen ble godtatt, men e-postserveren bekrefter ikke at det er den samme kontoen.",
       "name_in_use": "Denne adressen tilhørte en annen konto som fortsatt er i denne nettleseren. Fjern først den kontoen her, og logg deretter på igjen.",
       "not_waiting": "Denne kontoen ble logget på eller fjernet i en annen fane. Åpne påloggingssiden på nytt.",
-      "account_limit": "Kontolisten er full. Fjern først en konto her, og logg deretter på igjen."
+      "account_limit": "Kontolisten er full. Fjern først en konto her, og logg deretter på igjen.",
+      "store_not_cleared": "Data som er lagret på denne enheten under dette navnet, kunne ikke legges til side. Lukk de andre fanene til Bulwark og prøv igjen.",
+      "browser_storage_full": "Nettleserens lagring for Bulwark er full, så data som er lagret her under dette navnet, kunne ikke legges til side. Logg ut av en konto du ikke lenger trenger her, og prøv igjen, eller slett dataene til dette nettstedet i nettleserinnstillingene. Det sletter også usendte meldinger som er lagret her."
     },
+    "remove_unsent": "Slettes sammen med denne kontoen: {items}.",
+    "remove_unsent_unknown": "Denne kontoen kan ha usendte meldinger eller ulagrede endringer her. De blir slettet.",
     "sign_in_as_new": "Logg på som ny konto",
     "show_password": "Vis passord",
     "hide_password": "Skjul passord",
@@ -1305,6 +1309,7 @@
     "add_link": "Legg til lenke",
     "draft_saved": "Utkastet er lagret",
     "save_failed": "Kunne ikke lagre utkastet",
+    "plugin_save_failed": "Kladden ble ikke lagret fordi et programtillegg ikke kunne klargjøre den.",
     "discard_signed_out": "Utkastet ble ikke slettet: kontoen det ble lagret i, er ikke lenger logget på. Det blir liggende i utkastene til den kontoen.",
     "to_placeholder": "E-postadresser til mottakere",
     "cc_placeholder": "Kopimottakere",
@@ -3306,7 +3311,7 @@
       },
       "attachment_template": {
         "label": "Filnavn for vedlegg",
-        "description": "Malen som brukes når du laster ned eller drar ut et vedlegg. Hvis du utelater «{filename}» og «{ext}», beholdes den opprinnelige filtypen."
+        "description": "Malen som brukes når du laster ned eller drar ut et vedlegg. Hvis du utelater '{filename}' og '{ext}', beholdes den opprinnelige filtypen."
       },
       "bundle_template": {
         "label": "ZIP-filnavn for flere e-poster",
@@ -4509,13 +4514,13 @@
     "trash_tree_rules": "Flytte «{name}» ({contents}) til papirkurven og slå av {ruleCount, plural, =1 {filterregelen} other {filterreglene}} {rules}?",
     "disable_rules": "{ruleCount, plural, =1 {Filterregelen} other {Filterreglene}} {rules} slås av.",
     "readonly_rules": "{ruleCount, plural, =1 {Filterregelen} other {Filterreglene}} {rules} {ruleCount, plural, =1 {forblir aktiv} other {forblir aktive}}.",
-    "filters_unavailable": "Filtrene kan ikke kontrolleres her.",
+    "filters_unavailable": "Ikke alle filtre kan kontrolleres her.",
     "empty_tree": "Slette {folders} og {messages} permanent fra papirkurven?",
     "quoted": "«{name}»",
     "folder_count": "{count, plural, one {# mappe} other {# mapper}}",
     "tree_changed": "Innholdet i mappen er endret. Sjekk det og prøv igjen.",
     "move_unknown": "Kunne ikke bekrefte flyttingen. Sjekk papirkurven.",
-    "delete_incomplete": "Slettingen ble ikke fullført. Sjekk hvilke mapper som er igjen.",
+    "delete_incomplete": "Noen mapper kan allerede være slettet. Sjekk hvilke som er igjen.",
     "filters_off": "Noen filtre kan fortsatt være slått av. Sjekk filtrene.",
     "folder_restored": "Mappen er gjenopprettet. Sjekk hvilke filterregler som fortsatt er slått av.",
     "hide_folder": "Skjul fra sidepanelet",
@@ -5638,8 +5643,8 @@
       "notInvited": "{names} fikk ingen invitasjon herfra og derfor heller ingen avlysning.",
       "noAddress": "Det finnes ingen gyldig e-postadresse for {names}.",
       "over": "Møtet er over, så ingen fikk beskjed.",
-      "tooMany": "Invitasjoner går til høyst {limit} personer i timen. Prøv igjen senere.",
-      "tooManyGuests": "Invitasjoner går til høyst {limit} personer i timen, og dette møtet har flere.",
+      "tooMany": "Invitasjoner går til høyst {limit, plural, =1 {# person} other {# personer}} i timen. Prøv igjen senere.",
+      "tooManyGuests": "Invitasjoner går til høyst {limit, plural, =1 {# person} other {# personer}} i timen, og dette møtet har flere.",
       "notYours": "Ikke blant avsenderadressene dine: {names}.",
       "organizerChanged": "Arrangøren av en hendelse kan ikke endres.",
       "told": "{names} har allerede fått meldingen.",
@@ -6986,6 +6991,19 @@
     "reload": "Last inn på nytt"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# usendt melding} other {# usendte meldinger}}",
+      "changes": "{count, plural, one {# endring som ikke ble lagret på serveren} other {# endringer som ikke ble lagret på serveren}}"
+    },
+    "set_aside": {
+      "text": "Ligger lukket på denne enheten fra en tidligere konto med dette navnet: {items}.",
+      "text_unknown": "Det kan ligge usendte meldinger eller ulagrede endringer fra en tidligere konto med dette navnet lukket på denne enheten.",
+      "delete": "Slett",
+      "delete_note": "De verken vises eller sendes. Slettingen kan ikke angres.",
+      "checking": "Bulwark kontrollerer fortsatt noe som er lagret på denne enheten for denne kontoen. Det hjelper å lukke de andre fanene.",
+      "own": "De tidligere usendte meldingene og endringene dine er lagret på denne enheten. De kommer tilbake når ikke noe annet venter på å bli sendt.",
+      "since": "Siden {date}"
+    },
     "settings": {
       "title": "Frakoblet",
       "description": "Les og skriv e-post på denne enheten uten tilkobling.",
@@ -7090,11 +7108,11 @@
     "confirm_accounts": "Alle kontoer logges av",
     "confirm_button": "Fjern alt",
     "note_unknown": "Organisasjonen din har fjernet dataene til denne kontoen fra denne enheten. Usendte meldinger kan også være slettet.",
-    "refused_waiting": "Usendte meldinger som venter på det nye passordet: {count}. De blir til {date}.",
+    "refused_waiting": "{count, plural, one {# usendt melding venter} other {# usendte meldinger venter}} på det nye passordet til {date}.",
     "refused_waiting_unknown": "Usendte meldinger venter kanskje på det nye passordet. De blir til {date}.",
     "confirm_unsent_unknown": "Det venter kanskje usendte meldinger her. De går tapt.",
     "confirm_templates": "E-postmaler lagret på denne enheten",
-    "session_waiting": "Usendte meldinger som venter på neste pålogging: {count}. De blir til {date}.",
+    "session_waiting": "{count, plural, one {# usendt melding venter} other {# usendte meldinger venter}} på neste pålogging til {date}.",
     "session_waiting_unknown": "Usendte meldinger venter kanskje på neste pålogging. De blir til {date}.",
     "needs_sign_in": "Krever pålogging",
     "switcher_waiting": "Usendte meldinger: {count}. Slettes fra denne enheten {date}.",
@@ -10498,6 +10516,9 @@
       "website_url": "URL til firmaets nettsted",
       "username_placeholder": "Plassholder for e-postadressen ved pålogging",
       "forgot_password_url": "URL for glemt passord",
+      "welcome_title": "Velkomsttittel",
+      "welcome_text": "Velkomsttekst",
+      "welcome_text_description": "Vises sammen med tittelen i påloggingskortet, eller ved siden av det med delt oppsett på en bred skjerm. En tom linje starter et nytt avsnitt. **Fet**, *kursiv* og [lenker](https://example.com) virker.",
       "accessibility_statement_url": "URL til tilgjengelighetserklæringen",
       "accessibility_feedback_url": "Meld fra om en barriere (URL eller e-postadresse)",
       "feedback_placeholder": "{url} eller {email}",

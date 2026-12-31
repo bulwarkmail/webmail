@@ -192,14 +192,14 @@ describe('POST /api/auth/session (GHSA-qvr9-m8cq-7wvg session fixation)', () => 
     const { status, body } = await postSession(SAME_ORIGIN_FETCH);
     expect(status).toBe(200);
     expect(body.ok).toBe(true);
-    expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(cookieSet.mock.calls.filter(([, value]) => value)).toHaveLength(1);
     expect(setStalwartAuthContextInStore).toHaveBeenCalledTimes(1);
   });
 
   it('still serves native clients that send no browser headers', async () => {
     const { status } = await postSession({ host: HOST, 'content-type': 'application/json' });
     expect(status).toBe(200);
-    expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(cookieSet.mock.calls.filter(([, value]) => value)).toHaveLength(1);
   });
 });
 

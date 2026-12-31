@@ -539,6 +539,26 @@ export function buildFallbackExcludePatch(
 }
 
 /**
+ * `patch` alone as the occurrence's override, without start or duration (for
+ * mayRSVP-only calendars). An override the occurrence has already (a moved or
+ * retitled meeting) is patched field by field, so it keeps what it holds.
+ */
+export function buildMinimalOverridePatch(
+  instance: OccurrenceOverrideContext,
+  patch: Partial<CalendarEvent>,
+): Partial<CalendarEvent> | null {
+  const key = resolveOverrideKey(instance);
+  if (!key) return null;
+  const fields = overrideEntryFields(patch);
+  if (instance.recurrenceOverrides && key in instance.recurrenceOverrides) {
+    return Object.fromEntries(
+      Object.entries(fields).map(([field, value]) => [`recurrenceOverrides/${key}/${field}`, value]),
+    ) as Partial<CalendarEvent>;
+  }
+  return overrideEntryPatch(instance, key, fields);
+}
+
+/**
  * What a new override copies from its occurrence, unless the change sets it
  * itself. Stalwart stores an override as a VEVENT holding only the override's
  * own properties, so without these the occurrence loses its title, place,

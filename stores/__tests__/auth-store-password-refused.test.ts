@@ -17,7 +17,7 @@ const BOB = 'bob@example.test@mail.example.test';
 const LOGIN_REFUSED = 'bulwark:login-refused';
 
 let passwords: Record<string, string>;
-/** What an account is called at the mail server when it was renamed there, by the name it signs in with. */
+/** What an account is called at the mail server when it was renamed there, by the name it signs in with, which it keeps as an address. */
 let renamed: Record<string, string>;
 /** The remembered sign-in of each cookie slot. */
 let slots: Map<number, { serverUrl: string; username: string; password: string }>;
@@ -67,7 +67,7 @@ function mailServer(url: string, init?: RequestInit): Response {
   const { methodCalls = [] } = JSON.parse(String(init?.body ?? '{}')) as { methodCalls?: [string, Record<string, unknown>, string][] };
   return json({
     sessionState: 's',
-    methodResponses: methodCalls.map(([name, , id]) => [name, name === 'Identity/get' ? { list: [{ id: 'i', name: renamed[user] ?? user, email: renamed[user] ?? user }], state: 's' } : { list: [], ids: [], state: 's', queryState: 's' }, id]),
+    methodResponses: methodCalls.map(([name, , id]) => [name, name === 'Identity/get' ? { list: [renamed[user] ?? user, ...Object.keys(renamed).filter((old) => renamed[old] === (renamed[user] ?? user))].map((email, i) => ({ id: `i${i}`, name: email, email })), state: 's' } : { list: [], ids: [], state: 's', queryState: 's' }, id]),
   });
 }
 
@@ -380,6 +380,35 @@ it('signs nobody out when the password was changed in another tab', async () => 
   await expect(first.client(ALICE).ping()).resolves.toBeUndefined();
   for (const tab of [first, second]) expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
   expect(messages).toEqual([]);
+}, 60_000);
+
+it('keeps another tab\'s renamed sign-in in the slot when an unsaved draft holds the old tab open', async () => {
+  const NEW_NAME = 'alice-new@example.test';
+  const [first, second] = [await openTab(), await openTab()];
+  await second.auth().switchAccount(ALICE);
+  const oldClient = second.client(ALICE);
+  const flush = vi.spyOn(await import('@/lib/compose-flush-registry'), 'flushComposers').mockResolvedValue({ failed: 1, timedOut: false } as never);
+
+  // Alice is renamed on the mail server; the first tab signs in under the new name.
+  delete passwords['alice@example.test'];
+  passwords[NEW_NAME] = 'old';
+  renamed = { 'alice@example.test': NEW_NAME };
+  await first.requireAccountSignIn(ALICE);
+  expect(await first.auth().login(SERVER, NEW_NAME, 'old', undefined, true, ALICE)).toBe(true);
+  const slot = first.account(ALICE)!.cookieSlot;
+  await vi.waitFor(() => expect(flush).toHaveBeenCalled(), { timeout: 15_000 });
+
+  // Now the second tab's old client hits the server under the old username and is refused.
+  await oldClient.ping().catch(() => {});
+  await vi.waitFor(() => expect(messages).toEqual(['alice@example.test']), { timeout: 15_000 });
+
+  // The unsaved draft stays on screen and the first tab's valid sign-in stays intact.
+  expect(second.auth()).toMatchObject({ isAuthenticated: true, activeAccountId: ALICE });
+  expect(second.account(ALICE)?.awaitingSignIn).toBeFalsy();
+  expect(slots.get(slot)).toMatchObject({ username: NEW_NAME, password: 'old' });
+  expect(JSON.parse(localStorage.getItem('account-sign-ins') ?? '[]')).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: ALICE, username: NEW_NAME })]),
+  );
 }, 60_000);
 
 it('gives a pop-out the password changed in the main window, before it was refused', async () => {
