@@ -5977,6 +5977,10 @@
   "ux_pim_event": {
     "time_zone": "Ζώνη ώρας",
     "time_zone_line": "Ζώνη ώρας: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "{times} ο χρόνος σας",
     "zone_times": "{times} {zone} ({local} ο χρόνος σας)",
     "zone_only": "{times} {zone}",

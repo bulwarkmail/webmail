@@ -5972,6 +5972,10 @@
   "ux_pim_event": {
     "time_zone": "Ajavöönd",
     "time_zone_line": "Ajavöönd: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "{times} teie aja järgi",
     "zone_times": "{times} {zone} ({local} teie aja järgi)",
     "zone_only": "{times} {zone}",

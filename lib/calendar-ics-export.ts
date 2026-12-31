@@ -5,7 +5,8 @@ import { exportFileStem } from "@/lib/export-filename";
 import { normalizeAllDayDuration } from "@/lib/calendar-utils";
 import { parseDurationParts } from "@/lib/calendar-duration";
 import { applyOverridePatch } from "@/lib/recurrence-instances";
-import { fromWallClock, isValidTimeZone, parseLocalDateTime } from "@/lib/timezone-core";
+import { fromWallClock, getWallClock, isValidTimeZone, parseLocalDateTime } from "@/lib/timezone-core";
+import { endInstant } from "@/lib/calendar-zoned-time";
 import { seriesOccursAt } from "@/lib/recurrence-expansion";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
@@ -46,6 +47,26 @@ function allDayEnd(start: string, duration: string): string {
   const end = new Date(`${start.substring(0, 10)}T00:00:00Z`);
   end.setUTCDate(end.getUTCDate() + days);
   return end.toISOString();
+}
+
+/**
+ * The end of a timed event that ends in another zone than it starts in
+ * (endTimeZone, a flight), as the clock there reads it: "20261210T220000".
+ * Null without one, or when its start isn't known as an instant.
+ */
+function zonedEnd(event: CalendarEvent): string | null {
+  if (event.showWithoutTime || !event.endTimeZone || !isValidTimeZone(event.endTimeZone)) return null;
+  if (!event.timeZone || !isValidTimeZone(event.timeZone)) return null;
+  let end = event.utcEnd ? new Date(event.utcEnd) : null;
+  if (!end || Number.isNaN(end.getTime())) {
+    const wall = event.start ? parseLocalDateTime(event.start) : null;
+    if (!wall) return null;
+    end = endInstant(fromWallClock(wall, event.timeZone), event.duration, event.timeZone);
+  }
+  if (Number.isNaN(end.getTime())) return null;
+  const w = getWallClock(end, event.endTimeZone);
+  const pad = (n: number, len = 2) => String(n).padStart(len, "0");
+  return `${pad(w.year, 4)}${pad(w.month)}${pad(w.day)}T${pad(w.hour)}${pad(w.minute)}${pad(w.second)}`;
 }
 
 function formatNow(): string {
@@ -205,8 +226,12 @@ function pushEvent(lines: string[], event: CalendarEvent, replaces?: { series: C
   if (event.start) {
     pushDateProp(lines, "DTSTART", event.start, event.showWithoutTime, event.timeZone);
   }
+  const endInZone = zonedEnd(event);
   if (event.showWithoutTime && event.start && event.duration) {
     pushDateProp(lines, "DTEND", allDayEnd(event.start, event.duration), true);
+  } else if (endInZone) {
+    // Where it ends, on that zone's clock (RFC 5545 allows DTEND its own TZID).
+    lines.push(`DTEND;TZID=${icsParamValue(event.endTimeZone!)}:${endInZone}`);
   } else if (event.utcEnd) {
     pushDateProp(lines, "DTEND", event.utcEnd, event.showWithoutTime, event.timeZone);
   } else if (event.duration) {

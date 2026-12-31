@@ -5974,6 +5974,10 @@
   "ux_pim_event": {
     "time_zone": "時區",
     "time_zone_line": "時區：{zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "你的時間 {times}",
     "zone_times": "{times} {zone}（你的時間 {local}）",
     "zone_only": "{times} {zone}",

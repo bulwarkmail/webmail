@@ -45,6 +45,7 @@ export const RECURRENCE_BASE_PROPERTIES = [
   'recurrenceOverrides',
   'showWithoutTime',
   'timeZone',
+  'endTimeZone',
   'duration',
   'title',
   'locations',
@@ -430,6 +431,11 @@ export function hydrateRecurrenceInstances(
     const overrideKey = resolveOverrideKey(instance);
     const override = overrideKey ? base.recurrenceOverrides?.[overrideKey] : undefined;
     fillReplyStub(hydrated, base, override);
+    // The zone the end is in comes from the series, unless the occurrence has its own.
+    if (hydrated.endTimeZone === undefined && base.endTimeZone && !hydrated.showWithoutTime
+      && !(override && 'endTimeZone' in override)) {
+      hydrated.endTimeZone = base.endTimeZone;
+    }
     if (override && override.duration == null && base.duration && hydrated.duration !== base.duration) {
       hydrated.duration = base.duration;
       if (!hydrated.showWithoutTime && hydrated.utcStart && parseDurationParts(base.duration)) {

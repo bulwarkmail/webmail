@@ -5973,6 +5973,10 @@
   "ux_pim_event": {
     "time_zone": "시간대",
     "time_zone_line": "시간대: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "내 시간 {times}",
     "zone_times": "{times} {zone} (내 시간 {local})",
     "zone_only": "{times} {zone}",

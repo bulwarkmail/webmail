@@ -63,6 +63,7 @@ export const CALENDAR_EVENT_PROPERTIES = [
   'start',
   'duration',
   'timeZone',
+  'endTimeZone',
   'showWithoutTime',
   'utcStart',
   'utcEnd',

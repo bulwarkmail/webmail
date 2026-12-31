@@ -5977,6 +5977,10 @@
   "ux_pim_event": {
     "time_zone": "Múi giờ",
     "time_zone_line": "Múi giờ: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "{times} theo giờ của bạn",
     "zone_times": "{times} {zone} ({local} theo giờ của bạn)",
     "zone_only": "{times} {zone}",

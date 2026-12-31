@@ -16,7 +16,7 @@ import type { useEventFields, useEventCalendar } from "@/components/calendar/use
 export function useEventPlugins(
   { event, onPreviewChange }: ReturnType<typeof editorProps>,
   { t, isEdit, mode }: ReturnType<typeof useEventDisplay>,
-  { title, description, location, virtualLocation, startDate, startTime, endDate, endTime,
+  { title, description, location, virtualLocation, startDate, startTime, zoneEnd: { endDate, endTime },
     allDay, fieldZone, keywordsStr, privacy }: ReturnType<typeof useEventFields>,
   { calendarId }: ReturnType<typeof useEventCalendar>,
   { recurrence }: ReturnType<typeof useRecurrenceField>,

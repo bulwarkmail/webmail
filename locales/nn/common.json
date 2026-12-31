@@ -5973,6 +5973,10 @@
   "ux_pim_event": {
     "time_zone": "Tidssone",
     "time_zone_line": "Tidssone: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "{times} din tid",
     "zone_times": "{times} {zone} ({local} din tid)",
     "zone_only": "{times} {zone}",

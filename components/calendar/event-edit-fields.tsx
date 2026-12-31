@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   Paperclip,
   Globe,
+  X,
   Calendar as CalendarIcon,
 } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
@@ -64,9 +65,10 @@ const linkClass = "text-sm text-blue-600 underline-offset-2 hover:underline focu
 function EventTimeFields({ form }: { form: EventForm }) {
   const { t, labelFor, tEvent, timeFormat } = form.display;
   const {
-    userTimeZone, setTimeZone, showZonePicker, setShowZonePicker, startDate, startTime, endDate,
+    userTimeZone, handleTimeZoneChange, showZonePicker, setShowZonePicker, startDate, startTime, endDate,
     endTime, allDay, handleAllDayChange, fieldZone, formYourTimes, handleStartDateChange,
-    handleStartTimeChange, endDateShown, handleEndDateChange, handleEndTimeChange,
+    handleStartTimeChange, endDateShown, handleEndDateChange, handleEndTimeChange, endZone, endFieldZone,
+    showEndZonePicker, setShowEndZonePicker, handleEndTimeZoneChange,
   } = form.when;
   const {
     recurrence, customRule, showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave,
@@ -135,6 +137,33 @@ function EventTimeFields({ form }: { form: EventForm }) {
             {timeZoneCity(fieldZone)}
           </button>
         )}
+        {/* The zone the event ends in, when it is another (a flight). */}
+        {fieldZone && !showEndZonePicker && (endZone ? (
+          <span className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => setShowEndZonePicker(true)}
+              aria-label={tEvent("end_time_zone_line", { zone: timeZoneCity(endZone) })}
+              data-testid="event-end-time-zone"
+              className="flex min-h-8 items-center gap-1 rounded-sm text-foreground"
+            >
+              <Globe className="h-4 w-4" aria-hidden="true" />
+              {timeZoneCity(endZone)}
+            </button>
+            <IconButton label={tEvent("use_start_time_zone")} onClick={() => handleEndTimeZoneChange(null)} data-testid="event-end-time-zone-clear" className="text-muted-foreground">
+              <X />
+            </IconButton>
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowEndZonePicker(true)}
+            data-testid="event-end-time-zone-add"
+            className="flex min-h-8 items-center rounded-sm underline-offset-2 hover:text-foreground hover:underline focus-visible:underline"
+          >
+            {tEvent("different_end_time_zone")}
+          </button>
+        ))}
         <span className="flex min-h-8 min-w-0 items-center gap-1">
           <Repeat className="h-4 w-4 shrink-0" aria-hidden="true" />
           <label htmlFor={labelFor("recurrence")} className="sr-only">{t("recurrence.title")}</label>
@@ -153,20 +182,45 @@ function EventTimeFields({ form }: { form: EventForm }) {
           )}
         </span>
       </div>
-      {fieldZone && fieldZone !== userTimeZone && formYourTimes && !showZonePicker && (
+      {fieldZone && formYourTimes && !showZonePicker && !showEndZonePicker && (
         <p className="text-xs text-muted-foreground">{tEvent("your_time", { times: formYourTimes })}</p>
       )}
       {fieldZone && showZonePicker && (
         // Settings' picker (pim-p2-5): cities with offsets, common zones first, searchable.
         <TimeZonePicker
           value={fieldZone}
-          onChange={setTimeZone}
+          onChange={handleTimeZoneChange}
           withAuto={false}
           label={tEvent("time_zone")}
           className="mt-2 w-full"
           fullWidthMenu
           defaultOpen
         />
+      )}
+      {endFieldZone && showEndZonePicker && (
+        // The end's zone starts as the start's, until one is picked.
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <TimeZonePicker
+            value={endFieldZone}
+            onChange={handleEndTimeZoneChange}
+            withAuto={false}
+            label={tEvent("end_time_zone")}
+            className="min-w-0 flex-1 basis-56"
+            fullWidthMenu
+            defaultOpen
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => handleEndTimeZoneChange(null)}
+            data-testid="event-end-time-zone-picker-clear"
+            className="text-muted-foreground"
+          >
+            <X aria-hidden="true" />
+            {tEvent("use_start_time_zone")}
+          </Button>
+        </div>
       )}
       {showRecurrenceEditor && (
         <RecurrenceEditor
@@ -200,7 +254,7 @@ function EventTimeFields({ form }: { form: EventForm }) {
 }
 
 function meetingHasEnded({ when, repeat, props }: EventForm): boolean {
-  const { startDate, startTime, endDate, endTime, allDay, fieldZone } = when;
+  const { startDate, startTime, zoneEnd: { endDate, endTime }, allDay, fieldZone } = when;
   const now = displayToZoneWall(displayNow(), fieldZone);
   const end = new Date(formEnd(endDate, endTime, allDay));
   if (!(end < now)) return false;

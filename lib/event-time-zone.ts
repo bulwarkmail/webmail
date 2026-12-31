@@ -8,6 +8,7 @@ import {
   fromWallClock,
   getEffectiveTimeZone,
   getTimeZoneOffsetMs,
+  getWallClock,
   toDisplayDate,
   toZonedDisplayDate,
   type WallClock,
@@ -39,6 +40,35 @@ export function eventFormTimeZone(
   if (event.timeZone === null) return null;
   if (!event.timeZone) return userZone;
   return canonicalTimeZone(event.timeZone) ?? userZone;
+}
+
+/**
+ * The zone the editor shows an event's end in, when it is not the start's
+ * (JSCalendar endTimeZone: a flight from New York to London), spelled as
+ * Intl spells it. None for an event without one, one whose end zone is its
+ * start zone (`startZone`, eventFormTimeZone's), an all-day or floating
+ * event, and a zone Intl doesn't know. A new event has none.
+ */
+export function eventFormEndTimeZone(
+  event: Pick<CalendarEvent, "endTimeZone" | "showWithoutTime"> | null | undefined,
+  startZone: string | null,
+): string | null {
+  if (!event?.endTimeZone || event.showWithoutTime || !startZone) return null;
+  const zone = canonicalTimeZone(event.endTimeZone);
+  return zone && zone !== startZone ? zone : null;
+}
+
+/**
+ * The clock fields `w` read in `from` as the clock in `to` reads them at
+ * that instant: an end on London's clock as New York's (22:00 there is 17:00
+ * here). Unchanged without both zones, for the same zone, and for a date
+ * still being typed (a year below 1000, where no zone's clock is known).
+ */
+export function wallInZone(w: WallClock, from: string | null, to: string | null): WallClock {
+  if (!from || !to || from === to) return w;
+  if (!(w.year >= 1000) || [w.month, w.day, w.hour, w.minute].some((n) => Number.isNaN(n))) return w;
+  const instant = fromWallClock(w, from);
+  return Number.isNaN(instant.getTime()) ? w : getWallClock(instant, to);
 }
 
 /** A Date whose local fields read the wall clock `display` (a display date) has in `zone`. */
@@ -108,7 +138,9 @@ export function sameClock(a: string, b: string, instant: Date): boolean {
 export interface ZonedTimes {
   /** The event's zone, by its city: "New York". */
   zone: string;
-  /** Start and end on the event's own clock: display-style Dates (read their local fields). */
+  /** The zone the event ends in, by its city, when it is not the start's (endTimeZone): "London". */
+  endZone?: string;
+  /** Start and end on the event's own clocks: display-style Dates (read their local fields). */
   start: Date;
   end: Date;
   /** The event's own clock is on another day than the user's at the start. */
@@ -118,12 +150,15 @@ export interface ZonedTimes {
 /**
  * When a timed event is on its own clock, for a line under the user's times
  * ("10:00–11:00 New York"): only when its zone's clock reads differently
- * from the user's at the event's start. `start` and `end` are the display
- * dates the views work with. Null for all-day and floating events, and for
- * an event in the user's zone or one with the same clock.
+ * from the user's at the event's start. An event that ends in another zone
+ * (endTimeZone) has its end on that zone's clock ("10:00 New York – 22:00
+ * London"), and the line whenever either clock differs from the user's.
+ * `start` and `end` are the display dates the views work with. Null for
+ * all-day and floating events, and for an event in the user's zone or one
+ * with the same clock.
  */
 export function eventZonedTimes(
-  event: Pick<CalendarEvent, "timeZone" | "showWithoutTime">,
+  event: Pick<CalendarEvent, "timeZone" | "showWithoutTime" | "endTimeZone">,
   start: Date,
   end: Date,
   userZone: string = getEffectiveTimeZone(),
@@ -132,16 +167,28 @@ export function eventZonedTimes(
   const zone = canonicalTimeZone(event.timeZone);
   if (!zone) return null;
   const instant = fromDisplayDate(start);
-  if (Number.isNaN(instant.getTime()) || sameClock(zone, userZone, instant)) return null;
+  if (Number.isNaN(instant.getTime())) return null;
+  const endZone = eventFormEndTimeZone(event, zone);
+  const endAt = fromDisplayDate(end);
+  if (sameClock(zone, userZone, instant) && (!endZone || sameClock(endZone, userZone, endAt))) return null;
   const zonedStart = toZonedDisplayDate(instant, zone);
-  const zonedEnd = toZonedDisplayDate(fromDisplayDate(end), zone);
-  return { zone: timeZoneCity(zone), start: zonedStart, end: zonedEnd, otherDay: !isSameDay(zonedStart, start) };
+  const zonedEnd = toZonedDisplayDate(endAt, endZone ?? zone);
+  return {
+    zone: timeZoneCity(zone),
+    ...(endZone ? { endZone: timeZoneCity(endZone) } : {}),
+    start: zonedStart,
+    end: zonedEnd,
+    otherDay: !isSameDay(zonedStart, start),
+  };
 }
 
 /**
  * The times of eventZonedTimes as text: on the event's clock ("10:00–11:00",
  * with the weekday when its day differs from the user's, or both ends when
- * it spans days) and on the user's (`start`, `end`, display dates).
+ * it spans days) and on the user's (`start`, `end`, display dates). `zone`
+ * is the city that follows `times`: for an event that ends in another zone,
+ * the end's, the start's city then being part of `times` ("10:00 New York –
+ * 22:00", "London").
  */
 export function zonedTimesText(
   zoned: ZonedTimes,
@@ -149,12 +196,20 @@ export function zonedTimesText(
   end: Date,
   timeFormat: string,
   locale: string,
-): { times: string; local: string } {
+): { times: string; local: string; zone: string } {
   const time = (d: Date) => format(d, timeFormat);
   const weekday = dateFormatter(locale, { weekday: "short" });
   const day = (d: Date) => weekday.format(d);
   const span = (from: Date, to: Date, withDay: boolean) => (isSameDay(from, to)
     ? `${withDay ? `${day(from)} ` : ""}${time(from)}–${time(to)}`
     : `${day(from)} ${time(from)} – ${day(to)} ${time(to)}`);
-  return { times: span(zoned.start, zoned.end, zoned.otherDay), local: span(start, end, false) };
+  const local = span(start, end, false);
+  if (zoned.endZone) {
+    // Each end on its own clock, with the days when they differ.
+    const withDay = zoned.otherDay || !isSameDay(zoned.start, zoned.end);
+    const from = `${withDay ? `${day(zoned.start)} ` : ""}${time(zoned.start)}`;
+    const to = `${withDay ? `${day(zoned.end)} ` : ""}${time(zoned.end)}`;
+    return { times: `${from} ${zoned.zone} – ${to}`, local, zone: zoned.endZone };
+  }
+  return { times: span(zoned.start, zoned.end, zoned.otherDay), local, zone: zoned.zone };
 }

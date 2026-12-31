@@ -5976,6 +5976,10 @@
   "ux_pim_event": {
     "time_zone": "Zeitzone",
     "time_zone_line": "Zeitzone: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "{times} Ihre Zeit",
     "zone_times": "{times} {zone} ({local} Ihre Zeit)",
     "zone_only": "{times} {zone}",

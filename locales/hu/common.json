@@ -5971,6 +5971,10 @@
   "ux_pim_event": {
     "time_zone": "Időzóna",
     "time_zone_line": "Időzóna: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "{times} az Ön ideje szerint",
     "zone_times": "{times} {zone} ({local} az Ön ideje szerint)",
     "zone_only": "{times} {zone}",
