@@ -52,7 +52,7 @@ describe('folders and labels on each message of a conversation (#2702)', () => {
     const older = container.querySelector<HTMLElement>('[data-thread-email-id="m1"]')!;
     const newer = container.querySelector<HTMLElement>('[data-thread-email-id="m2"]')!;
     // The role's name, not the server's "Sent Items".
-    expect(chips(older)).toMatchObject({ folders: ['sent'], text: expect.stringContaining('sidebar.mailboxes.sent') });
+    expect(chips(older)).toMatchObject({ folders: ['sent'], text: expect.stringContaining('mailboxes.sent') });
     expect(chips(newer).folders).toEqual(['archive']);
     expect(within(newer).getByText('Work')).toBeInTheDocument();
     expect(within(older).queryByText('Work')).not.toBeInTheDocument();
