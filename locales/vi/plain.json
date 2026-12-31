@@ -670,6 +670,7 @@
       "description": "Tạo lịch mới, đổi tên và đổi màu lịch. Bạn cũng có thể nhấp chuột phải vào lịch trên thanh bên để đổi màu.",
       "description_touch": "Tạo lịch mới, đổi tên và đổi màu lịch.",
       "confirm_delete": "Xóa \"{name}\"? Tất cả cuộc hẹn trong lịch này cũng sẽ bị xóa.",
+      "calendar_has_events": "{count, plural, one {Lịch này có # cuộc hẹn.} other {Lịch này có # cuộc hẹn.}}",
       "confirm_clear": "Xóa tất cả cuộc hẹn trong \"{name}\"? Bạn không thể hoàn tác.",
       "kind_hint": "Thiết lập này quyết định những ứng dụng nào trên các thiết bị khác sẽ hiển thị lịch này. Bạn không thể thay đổi về sau.",
       "default_alerts_hint": "Các cuộc hẹn mới trong lịch này sẽ dùng những lời nhắc này, trừ khi bạn thay đổi trong từng cuộc hẹn. Thay đổi tại đây không ảnh hưởng đến các cuộc hẹn hiện có. Máy chủ thư gửi lời nhắc qua email."
