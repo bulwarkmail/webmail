@@ -178,6 +178,8 @@
     "remove_unsent": "Amb aquest compte se suprimiran: {items}.",
     "remove_unsent_unknown": "És possible que aquest compte tingui aquí missatges no enviats o canvis no desats. Se suprimiran.",
     "sign_in_as_new": "Inicia la sessió com a compte nou",
+    "sign_out_unfinished": "La sessió no s'ha acabat de tancar i pot ser que encara estigui oberta en aquest navegador. També es tanca si suprimiu les dades d'aquest lloc al navegador.",
+    "sign_out_again": "Torna a tancar la sessió",
     "show_password": "Mostra la contrasenya",
     "hide_password": "Amaga la contrasenya",
     "totp_toggle": "Tinc un codi de la meva aplicació d'autenticació",

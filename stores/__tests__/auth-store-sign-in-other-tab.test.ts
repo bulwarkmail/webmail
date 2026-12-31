@@ -403,7 +403,7 @@ describe('an account on renewed tokens that another tab signs in to with its pas
   it('still ends here when the renewal is refused and no other tab signed in to it', async () => {
     const id = await signedInOnTokens();
     await useAuthStore.getState().refreshAccessToken({ accountId: id });
-    await vi.waitFor(() => expect(requests).toContain('DELETE /api/auth/token?slot=0'));
+    await vi.waitFor(() => expect(requests).toContain('DELETE /api/auth/token?all=true'));
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 });
@@ -518,7 +518,7 @@ describe('an account signed out here after another tab signed it out and gave it
     await useAuthStore.getState().logout();
     await useAuthStore.getState().logout();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(deletes()).toEqual([...BOTH(0), ...BOTH(1)].sort());
+    expect(deletes()).toEqual(['DELETE /api/auth/session?all=true', 'DELETE /api/auth/token?all=true']);
   });
 
   it('ends its sign-in in the slot it moved to', async () => {
@@ -633,7 +633,6 @@ describe('an account this tab drops after another tab signed it in again to the 
 
 describe('the slots other tabs signed in to', () => {
   const tId = `${T}@mail.example.com`;
-  const BOTH = (slot: number) => [`DELETE /api/auth/session?slot=${slot}`, `DELETE /api/auth/token?slot=${slot}`];
 
   it('are cleared when the last account here is dropped, also the one it moved to', async () => {
     const auth = useAuthStore.getState();
@@ -646,7 +645,7 @@ describe('the slots other tabs signed in to', () => {
 
     await auth.logout({ endProviderSession: false, keepLocalData: true });
 
-    expect(requests.filter((r) => r.startsWith('DELETE')).sort()).toEqual([...BOTH(0), ...BOTH(1)].sort());
+    expect(requests.filter((r) => r.startsWith('DELETE')).sort()).toEqual(['DELETE /api/auth/session?all=true', 'DELETE /api/auth/token?all=true']);
   });
 
   it('are not given to an account added here', async () => {

@@ -29,8 +29,12 @@ export function idTokenCookieName(slot: number): string {
  * request, the id tokens of several signed-in accounts would push the Cookie
  * header past the server's size limit.
  */
+export function idTokenCookiePath(basePath: string | undefined): string {
+  return `${basePath ?? ''}/api/auth/token`;
+}
+
 function idTokenCookieOptions(basePath: string | undefined, remember: boolean) {
-  return { ...getSignInCookieOptions(remember), path: `${basePath ?? ''}/api/auth/token` };
+  return { ...getSignInCookieOptions(remember), path: idTokenCookiePath(basePath) };
 }
 
 interface CookieWriter {

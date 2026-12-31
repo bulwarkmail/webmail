@@ -14,7 +14,7 @@ import { logger } from '@/lib/logger';
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
-const PAIR_REAUTH_COOKIE = 'pair_reauth';
+export const PAIR_REAUTH_COOKIE = 'pair_reauth';
 const PAIR_REAUTH_TTL_MS = 5 * 60 * 1000; // matches the grant's lifetime
 
 export interface PairReauthProof {

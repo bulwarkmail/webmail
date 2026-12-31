@@ -12,6 +12,7 @@ import { forgetSlotSignIn, slotHolders, slotSignIns, writeSlotSignIn, type SlotH
 import { mainWindowStorage } from '@/lib/popout/window-role';
 import { mailServerKey } from '@/lib/offline/state';
 import { tellSignedIn } from '@/lib/auth/login-news';
+import { settleSignIn } from '@/lib/auth/unfinished-sign-out';
 
 /** Where the account store keeps its list (stores/account-store.ts). */
 const ACCOUNT_LIST_KEY = 'account-registry';
@@ -392,12 +393,13 @@ export function storedAsAwaitingSignIn(accountId: string): boolean {
  * The account has just signed in, to the slot its entry names, or changed its
  * password there. The entry has the new `signInId` already. The other tabs
  * hear of it once `kept`, the write that keeps the sign-in, is done: they
- * read it from there.
+ * read it from there. `earlierGone`, for a new sign-in: see settleSignIn.
  */
-export function noteSlotSignIn(accountId: string, kept?: Promise<unknown> | null): void {
+export function noteSlotSignIn(accountId: string, { kept, earlierGone }: { kept?: Promise<unknown> | null; earlierGone?: boolean | Promise<boolean> } = {}): void {
   const account = useAccountStore.getState().getAccountById(accountId);
   if (!account) return;
   const { id, username, serverUrl, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId } = account;
+  if (earlierGone !== undefined) void settleSignIn(cookieSlot, earlierGone);
   writeSlotSignIn({ id, username, serverUrl, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId });
   void Promise.resolve(kept).then(() => tellSignedIn(accountId));
 }

@@ -178,6 +178,8 @@
     "remove_unsent": "Com esta conta serão excluídas: {items}.",
     "remove_unsent_unknown": "Esta conta pode ter aqui mensagens não enviadas ou alterações não guardadas. Serão excluídas.",
     "sign_in_as_new": "Iniciar sessão como nova conta",
+    "sign_out_unfinished": "A saída não foi concluída, por isso este navegador ainda pode ter a sessão iniciada. Apagar os dados deste site no navegador também a termina.",
+    "sign_out_again": "Sair novamente",
     "show_password": "Mostrar senha",
     "hide_password": "Ocultar senha",
     "totp_toggle": "Tenho um código do meu aplicativo autenticador",

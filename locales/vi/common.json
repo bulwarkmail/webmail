@@ -178,6 +178,8 @@
     "remove_unsent": "Sẽ bị xóa cùng với tài khoản này: {items}.",
     "remove_unsent_unknown": "Tài khoản này có thể có thư chưa gửi hoặc thay đổi chưa lưu ở đây. Chúng sẽ bị xóa.",
     "sign_in_as_new": "Đăng nhập bằng tài khoản mới",
+    "sign_out_unfinished": "Việc đăng xuất chưa hoàn tất nên trình duyệt này có thể vẫn đang đăng nhập. Xóa dữ liệu của trang này trong trình duyệt cũng kết thúc phiên đó.",
+    "sign_out_again": "Đăng xuất lại",
     "show_password": "Hiển thị mật khẩu",
     "hide_password": "Ẩn mật khẩu",
     "totp_toggle": "Tôi có mã từ ứng dụng xác thực",

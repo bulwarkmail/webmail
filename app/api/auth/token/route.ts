@@ -24,11 +24,14 @@ import { callbackIssuerAccepted, type OAuthMetadata } from '@/lib/oauth/discover
 import { answerFields, loggableError } from '@/lib/oauth/answer-summary';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deletionsThatFit } from '@/lib/oauth/set-cookie-budget';
 import {
   buildEndSessionUrl,
   clearIdToken,
   getPostLogoutRedirectUri,
+  ID_TOKEN_COOKIE,
   idTokenCookieName,
+  idTokenCookiePath,
   isEndSessionEnabled,
   isRevokeOnSignOutEnabled,
   storeIdToken,
@@ -46,6 +49,7 @@ import {
   maxSessionHoursFor,
   readIdTokenStamp,
   readSignInStamp,
+  signInStampCookieName,
   SESSION_TOO_OLD,
   tokenSignedInAt,
   writeSignInStamp,
@@ -58,6 +62,7 @@ import { revokeWopiTokens } from '@/lib/wopi/revocation';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 import {
   clearCustomUpstream,
+  customUpstreamCookieName,
   readCustomUpstream,
   resolveCustomUpstream,
   writeCustomUpstream,
@@ -469,7 +474,7 @@ async function signOutSlot(
   // cookies can't say which one that was, nothing is sent anywhere and the
   // cookies are just cleared.
   const idToken = cookieStore.get(idTokenCookieName(slot))?.value;
-  const withoutRefreshToken = refreshToken ? null : await endSessionServer(cookieStore, slot, idToken);
+  const withoutRefreshToken = refreshToken || !endSession ? null : await endSessionServer(cookieStore, slot, idToken);
   const bound = refreshToken ? await refreshTokenServer(cookieStore, slot, refreshToken) : withoutRefreshToken;
   const serverId = bound?.serverId ?? null;
   const upstream = bound?.upstream ?? null;
@@ -517,11 +522,23 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
       // caller names the slot whose provider should be signed out, if any.
       const endSessionSlot = parseSlot(params.get('end_session_slot'));
       const slots = Array.from({ length: MAX_ACCOUNT_SLOTS }, (_, i) => i);
+      // One answer holds only so many deletions. The refresh tokens go first,
+      // each revoked in the request that deletes it; the rest is left as it
+      // is for the request `more` asks the page for.
+      const { names, more } = deletionsThatFit(
+        cookieStore,
+        [refreshTokenCookieName, accessTokenCookieName, idTokenCookieName, refreshTokenServerCookieName, customUpstreamCookieName, signInStampCookieName],
+        { pathOf: (name) => (name.startsWith(ID_TOKEN_COOKIE) ? idTokenCookiePath(basePath) : '/') },
+      );
+      const part = {
+        get: (name: string) => cookieStore.get(name),
+        set: (name: string, value: string, options?: object) => { if (names.has(name)) cookieStore.set(name, value, options); },
+      } as unknown as CookieStore;
       const urls = await Promise.all(
-        slots.map((i) => signOutSlot(cookieStore, i, basePath, i === endSessionSlot, boundHost)),
+        slots.map((i) => signOutSlot(part, i, basePath, i === endSessionSlot, boundHost, names.has(refreshTokenCookieName(i)))),
       );
       const endSessionUrl = endSessionSlot === null ? null : urls[endSessionSlot];
-      return NextResponse.json({ ok: true, ...(endSessionUrl && { end_session_url: endSessionUrl }) });
+      return NextResponse.json({ ok: true, ...(more && { more }), ...(endSessionUrl && { end_session_url: endSessionUrl }) });
     }
 
     const endSessionUrl = await signOutSlot(cookieStore, getSlot(request), basePath, params.get('end_session') === 'true', boundHost, params.get('revoke') !== 'false');

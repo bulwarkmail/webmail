@@ -178,6 +178,8 @@
     "remove_unsent": "Wordt samen met dit account verwijderd: {items}.",
     "remove_unsent_unknown": "Dit account heeft hier mogelijk niet-verzonden berichten of niet-opgeslagen wijzigingen. Ze worden verwijderd.",
     "sign_in_as_new": "Aanmelden als nieuw account",
+    "sign_out_unfinished": "Het afmelden is niet voltooid, dus deze browser is mogelijk nog aangemeld. Dat eindigt ook als u de gegevens van deze site in de browser verwijdert.",
+    "sign_out_again": "Opnieuw afmelden",
     "show_password": "Wachtwoord tonen",
     "hide_password": "Wachtwoord verbergen",
     "totp_toggle": "Ik heb een code uit mijn authenticator-app",

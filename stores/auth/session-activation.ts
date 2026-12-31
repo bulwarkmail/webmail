@@ -16,6 +16,7 @@ import { toAsciiEmail } from '@/lib/idn';
 import { generateUUID } from '@/lib/uuid';
 import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
+import { freshLoginDone } from '@/lib/app-lock/sign-out';
 import { clearSlotCredentials, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
 import { clients, holdClient } from './connected-clients';
 import { requireAccountSignIn } from './account-eviction';
@@ -306,7 +307,7 @@ export async function activateSession(
 
   // The server-side helpers the mail view calls next need the context, so it
   // is waited for. It never throws.
-  const [identities] = await Promise.all([
+  const [identities, contextStored] = await Promise.all([
     session.identities instanceof Promise
       ? session.identities.then((raw) => orderIdentities(raw, username, accountId))
       : session.identities,
@@ -402,16 +403,17 @@ export async function activateSession(
 
   // The context above left the slot's remembered session to that write. It
   // failed: what is there is an earlier account's, for a reload to open.
-  void sessionWrite?.then((kept) => {
-    if (kept || clients.get(accountId) !== client) return;
+  const earlierGone = sessionWrite?.then((kept) => {
+    if (kept || clients.get(accountId) !== client) return kept;
     return syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true });
-  });
+  }) ?? contextStored;
   if (replacedClient !== client) replacedClient?.disconnect();
 
   if (token) {
     scheduleRefresh(token.expiresIn, () => get().refreshAccessToken({ accountId }), accountId);
   }
   void resumeSettingsSync(set, { id: accountId, username, serverUrl });
+  if (providerSession) freshLoginDone();
   notifySignedIn(get());
-  noteSlotSignIn(accountId, sessionWrite);
+  noteSlotSignIn(accountId, { kept: sessionWrite, earlierGone });
 }

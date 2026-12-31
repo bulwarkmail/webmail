@@ -178,6 +178,8 @@
     "remove_unsent": "Deleted together with this account: {items}.",
     "remove_unsent_unknown": "This account may have unsent messages or unsaved changes here. They will be deleted.",
     "sign_in_as_new": "Sign in as a new account",
+    "sign_out_unfinished": "Signing out didn't finish, so this browser may still be signed in. Deleting this site's data in the browser ends that too.",
+    "sign_out_again": "Sign out again",
     "show_password": "Show password",
     "hide_password": "Hide password",
     "totp_toggle": "I have a code from my authenticator app",

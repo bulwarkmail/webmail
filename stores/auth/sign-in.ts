@@ -12,6 +12,7 @@ import { toAsciiEmail } from '@/lib/idn';
 import { generateUUID } from '@/lib/uuid';
 import { LoginCancelledError, endsLiteLogin, nameLiteRefreshToken, retireLiteRefreshToken } from '@/lib/auth/lite-tokens';
 import { readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
+import { releaseHeldSlots } from '@/lib/auth/unfinished-sign-out';
 import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, readParkedRemember, readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { TokenLoginAnswer, TooManyAttemptsError, signInRetryAt, classifyLoginError, precheckCredentials, signInFailureKey } from './login-errors';
@@ -184,6 +185,7 @@ function refuseSlotPastLast(slot: number): void {
  * its client held: that one stays as it is.
  */
 function failedSignIn(get: AuthGet, error: string | null, reason: unknown): Partial<AuthState> {
+  releaseHeldSlots();
   const { activeAccountId, client } = get();
   const failure = { isLoading: false, error, signInRetryAt: signInRetryAt(reason) ?? null };
   if (activeAccountId && client && clients.get(activeAccountId) === client) return failure;
@@ -716,7 +718,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       // Without a remembered session the next reload would drop the account
       // again, like any sign-in made without "Remember me" (unless the admin
       // keeps those until the browser closes).
-      const [kept] = await Promise.all([
+      const [kept, contextStored] = await Promise.all([
         rememberMe || IS_LITE || keepsUntickedSignInNow() ? persistSession(cookieSlot, { serverUrl, username, password }, rememberMe) : null,
         syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, {
           newSignIn: true,
@@ -724,7 +726,9 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         }),
       ]);
       // An earlier account's session is still in the slot, for a reload to open.
-      if (kept === false) await syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true });
+      const earlierGone = kept === false
+        ? await syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true })
+        : kept ?? contextStored;
       // As every sign-in ends: an account gone or a slot taken meanwhile
       // keeps nothing of this one.
       try {
@@ -741,7 +745,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         rememberMe, lastLoginAt: Date.now(), signedInAt: signedInAtForSlot(cookieSlot),
         signInId: generateUUID(),
       });
-      noteSlotSignIn(accountId);
+      noteSlotSignIn(accountId, { earlierGone });
       void syncAccountDisplayName(accountId, client);
       set((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
       return true;

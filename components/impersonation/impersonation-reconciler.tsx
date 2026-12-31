@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { noteSignedIn } from '@/lib/auth/unfinished-sign-out';
 import { replaceWindowLocation } from '@/lib/browser-navigation';
 import { IMPERSONATION_MARKER_COOKIE } from '@/lib/impersonation/marker-cookie';
 import { dropPersistedAccountState, sendAccountRegistry } from '@/lib/impersonation/return-client';
@@ -49,6 +50,8 @@ export function ImpersonationReconciler() {
     if (params.get('impersonated') !== '1') return;
     if (!takeMarkerCookie()) return;
 
+    // The handoff signed in to slot 0: an unfinished sign-out has nothing to clear there.
+    noteSignedIn(0);
     sendAccountRegistry();
     dropPersistedAccountState();
     // The page's sign-in check runs on this same load, after this effect.

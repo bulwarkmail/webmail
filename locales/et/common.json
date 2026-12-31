@@ -178,6 +178,8 @@
     "remove_unsent": "Koos selle kontoga kustutatakse: {items}.",
     "remove_unsent_unknown": "Sellel kontol võib siin olla saatmata kirju või salvestamata muudatusi. Need kustutatakse.",
     "sign_in_as_new": "Logi sisse uue kontona",
+    "sign_out_unfinished": "Väljalogimine jäi pooleli, seega võib see brauser olla endiselt sisse logitud. Selle lõpetab ka selle saidi andmete kustutamine brauseris.",
+    "sign_out_again": "Logi uuesti välja",
     "show_password": "Näita parooli",
     "hide_password": "Peida parool",
     "totp_toggle": "Mul on kood autentimisrakendusest",

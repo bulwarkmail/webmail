@@ -178,6 +178,8 @@
     "remove_unsent": "将随此账户一起删除:{items}。",
     "remove_unsent_unknown": "此账户在这里可能有未发送的邮件或未保存的更改。这些内容将被删除。",
     "sign_in_as_new": "作为新账户登录",
+    "sign_out_unfinished": "退出登录未完成，此浏览器可能仍处于登录状态。在浏览器中删除此网站的数据也可以结束登录。",
+    "sign_out_again": "再次退出登录",
     "show_password": "显示密码",
     "hide_password": "隐藏密码",
     "totp_toggle": "我有身份验证器应用中的验证码",

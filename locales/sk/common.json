@@ -178,6 +178,8 @@
     "remove_unsent": "S týmto účtom sa odstráni: {items}.",
     "remove_unsent_unknown": "Tento účet tu môže mať neodoslané správy alebo neuložené zmeny. Odstránia sa.",
     "sign_in_as_new": "Prihlásiť sa ako nový účet",
+    "sign_out_unfinished": "Odhlásenie sa nedokončilo, takže tento prehliadač môže byť stále prihlásený. Ukončíte to aj vymazaním údajov tejto stránky v prehliadači.",
+    "sign_out_again": "Odhlásiť sa znova",
     "show_password": "Zobraziť heslo",
     "hide_password": "Skryť heslo",
     "totp_toggle": "Mám kód z overovacej aplikácie",

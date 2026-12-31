@@ -178,6 +178,8 @@
     "remove_unsent": "Zusammen mit diesem Konto gelöscht: {items}.",
     "remove_unsent_unknown": "Möglicherweise hat dieses Konto hier ungesendete Nachrichten oder nicht gespeicherte Änderungen. Sie werden gelöscht.",
     "sign_in_as_new": "Als neues Konto anmelden",
+    "sign_out_unfinished": "Die Abmeldung wurde nicht abgeschlossen, dieser Browser ist möglicherweise noch angemeldet. Sie beenden das auch, indem Sie die Daten dieser Website im Browser löschen.",
+    "sign_out_again": "Erneut abmelden",
     "show_password": "Passwort anzeigen",
     "hide_password": "Passwort verbergen",
     "totp_toggle": "Ich habe einen Code aus meiner Authenticator-App",

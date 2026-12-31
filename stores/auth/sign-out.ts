@@ -8,6 +8,7 @@ import {
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { IS_LITE } from '@/lib/lite';
 import { flushComposers } from '@/lib/compose-flush-registry';
 import { replaceWindowLocation, getPathPrefix, getLocaleFromPath } from '@/lib/browser-navigation';
 import { clearDesktopCertificateChoices, clearDesktopCrashFiles, clearKeystoreGrants } from '@/lib/desktop/keystore-grants';
@@ -289,15 +290,17 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       // once signed out, the pages' auth guards head for the login page and
       // would cut the cleanup short. Awaiting it also means the provider's
       // logout URL is known before navigating, and nothing is left to
-      // resume the session when the browser comes back. Nor may another
-      // tab's sign-in that this list doesn't know of: every tab signs out.
+      // resume the session when the browser comes back. With nobody left
+      // signed in, that is every slot the browser has cookies for, also one
+      // this list doesn't know of: every tab signs out.
       const endingSlot = released[0] ?? slot;
-      const otherSlots = new Set([slot, ...released, ...droppedAccounts.map((dropped) => dropped.cookieSlot), ...recordedSlots()]);
-      otherSlots.delete(endingSlot);
-      const [endSessionUrl] = wasDemoMode ? [null] : await Promise.all([
-        clearSlotCredentials(endingSlot, { endSession: endProviderSession && state.authMode === 'oauth' }),
-        ...[...otherSlots].map((other) => clearSlotCredentials(other)),
-      ]);
+      let endSessionUrl: string | null = null;
+      if (IS_LITE && !wasDemoMode) {
+        const slots = new Set([slot, ...released, ...droppedAccounts.map((dropped) => dropped.cookieSlot), ...recordedSlots()]);
+        await Promise.all([...slots].map((each) => clearSlotCredentials(each)));
+      } else if (!wasDemoMode) {
+        endSessionUrl = await clearAllCredentials(endProviderSession && state.authMode === 'oauth' ? endingSlot : null);
+      }
 
       performFullLogout(set, { keepLocalStore: keepLocalData, activeAccountId: accountId });
 

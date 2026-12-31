@@ -178,6 +178,8 @@
     "remove_unsent": "Tas bort tillsammans med det här kontot: {items}.",
     "remove_unsent_unknown": "Det här kontot kan ha oskickade meddelanden eller osparade ändringar här. De tas bort.",
     "sign_in_as_new": "Logga in som nytt konto",
+    "sign_out_unfinished": "Utloggningen slutfördes inte, så den här webbläsaren kan fortfarande vara inloggad. Det avslutas också om du raderar den här webbplatsens data i webbläsaren.",
+    "sign_out_again": "Logga ut igen",
     "show_password": "Visa lösenord",
     "hide_password": "Dölj lösenord",
     "totp_toggle": "Jag har en kod från min autentiseringsapp",

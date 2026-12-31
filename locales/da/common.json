@@ -178,6 +178,8 @@
     "remove_unsent": "Slettes sammen med denne konto: {items}.",
     "remove_unsent_unknown": "Denne konto kan have usendte beskeder eller ikke-gemte ændringer her. De slettes.",
     "sign_in_as_new": "Log ind som ny konto",
+    "sign_out_unfinished": "Du blev ikke logget helt ud, så denne browser kan stadig være logget ind. Det slutter også, hvis du sletter dette websteds data i browseren.",
+    "sign_out_again": "Log ud igen",
     "show_password": "Vis adgangskode",
     "hide_password": "Skjul adgangskode",
     "totp_toggle": "Jeg har en kode fra min godkendelsesapp",

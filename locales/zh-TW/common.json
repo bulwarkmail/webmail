@@ -178,6 +178,8 @@
     "remove_unsent": "將隨此帳戶一起刪除:{items}。",
     "remove_unsent_unknown": "此帳戶在這裡可能有未寄出的郵件或未儲存的變更。這些內容將被刪除。",
     "sign_in_as_new": "以新帳號登入",
+    "sign_out_unfinished": "登出未完成，此瀏覽器可能仍處於登入狀態。在瀏覽器中刪除此網站的資料也可以結束登入。",
+    "sign_out_again": "再次登出",
     "show_password": "顯示密碼",
     "hide_password": "隱藏密碼",
     "totp_toggle": "我有驗證器應用程式的驗證碼",
