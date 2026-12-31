@@ -1,4 +1,5 @@
 import { sanitizeDisplayName, splitMailbox } from '@/lib/rfc5322-mailbox';
+import { foldCase } from '@/lib/lower-case-same-length';
 
 /** One compose-autocomplete suggestion: a person, or a contact group. */
 export type RecipientSuggestion = { name: string; email: string; group?: { id: string; memberCount: number } };
@@ -7,16 +8,17 @@ export type RecipientSuggestion = { name: string; email: string; group?: { id: s
 export const MAX_SUGGESTIONS = 10;
 
 /**
- * How well `query` (lowercase) matches any of `texts`: 0 at the start of a
+ * How well `query` matches any of `texts`: 0 at the start of a
  * word ("an" in "Anna" or "an@x"), 1 inside a word ("an" in "Daniel"),
  * -1 not at all. Word starts come first in the suggestions.
  */
 export function matchRank(query: string, ...texts: (string | undefined)[]): number {
+  const wanted = foldCase(query);
   let rank = -1;
   for (const text of texts) {
     if (!text) continue;
-    const lower = text.toLowerCase();
-    for (let at = lower.indexOf(query); at !== -1; at = lower.indexOf(query, at + 1)) {
+    const lower = foldCase(text);
+    for (let at = lower.indexOf(wanted); at !== -1; at = lower.indexOf(wanted, at + 1)) {
       if (at === 0 || !/[\p{L}\p{N}]/u.test(lower[at - 1])) return 0;
       rank = 1;
     }
