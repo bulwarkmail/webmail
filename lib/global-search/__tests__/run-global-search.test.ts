@@ -80,6 +80,16 @@ describe('runGlobalSearch', () => {
     expect(final.hits.contacts.find((h) => h.id === 'c1')?.source).toBe('remote');
   });
 
+  it('keeps the hits of a login that could only be searched in part, with an error row', async () => {
+    const files = provider('files', { remote: async () => ({ hits: [hit('files', 'a', 'f1')], hasMore: false, error: new Error('boom') }) });
+    const final = await runGlobalSearch({
+      parsed: parseSearchQuery('x'), accounts: [account('a')], providers: [files],
+      localLimit: 5, remoteLimit: 5, signal: new AbortController().signal, onUpdate: () => {},
+    });
+    expect(final.hits.files.map((h) => h.id)).toEqual(['f1']);
+    expect(final.status.files.errors).toEqual([{ localAccountId: 'a', accountLabel: 'A', message: 'boom' }]);
+  });
+
   it('turns a failing login into an error row and keeps the others', async () => {
     const mail = provider('mail', {
       remote: async (_p, acc) => {
