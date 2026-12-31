@@ -1,12 +1,16 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { MIN_PIN_LENGTH, pinIsObvious, pinLongEnough } from "@/lib/app-lock/crypto";
 import { pinMinLength } from "@/lib/app-lock/policy";
+import { preloadSealing } from "@/lib/app-lock/sealing-code";
 
-/** The new PIN, twice. Says what's wrong only once there's something to say. */
+/**
+ * The new PIN, twice. Says what's wrong only once there's something to say. A new lock seals with
+ * X-Wing from its first moment, and a PIN change needs that code: it loads while the PIN is typed.
+ */
 export function NewPinFields({ pin, repeat, onPin, onRepeat }: {
   pin: string;
   repeat: string;
@@ -21,6 +25,7 @@ export function NewPinFields({ pin, repeat, onPin, onRepeat }: {
   const tooShort = pin.length > 0 && !pinLongEnough(pin, minimum);
   const obvious = pinLongEnough(pin, minimum) && pinIsObvious(pin);
   const mismatch = repeat.length > 0 && repeat !== pin;
+  useEffect(() => { void preloadSealing(); }, []);
   return (
     <div className="space-y-3">
       <div className="space-y-1">
