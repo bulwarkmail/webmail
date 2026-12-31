@@ -16,7 +16,7 @@ import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCoun
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { ruleKeys } from "@/stores/email/row-where";
-import { accountFolders, isAggregateListView, listRowSource, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceElsewhere, sourceRowMatcher } from "@/stores/email/routing";
+import { accountFolders, isAggregateListView, isNamedBy, listRowSource, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceElsewhere, sourceRowMatcher } from "@/stores/email/routing";
 import { listedOrOpen, messageMatcher, messagesMatcher, setKeyword, singleEmailMatcher, withCachedKeyword, withCachedKeywords, withRowKeywords } from "@/stores/email/row-patches";
 import { NOT_IN_LIST, groupByOwner, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -586,7 +586,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         const outcomes = await Promise.allSettled(writes.map(({ write }) => write()));
         const { changedIds, changedKeys, failure } = settleReadWrites(writes, outcomes);
         const isSelected = messagesMatcher(selectedEmails);
-        const changed = (email: Email) => (targetIds ? changedIds.has(email.id) : changedKeys.has(emailKeyFor(email)) && isSelected(email));
+        const changed = (email: Email) => (target ? changedIds.has(email.id) && isNamedBy(get, target, email) : changedKeys.has(emailKeyFor(email)) && isSelected(email));
         if (failure && (targetIds ? changedIds.size : changedKeys.size) === 0) throw failure;
 
         // After an account switch the stores hold another account's mail: the

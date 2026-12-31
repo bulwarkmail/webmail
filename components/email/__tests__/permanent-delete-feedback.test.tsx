@@ -123,7 +123,33 @@ for (const surface of ['mountain', 'default', 'context']) describe(surface + ' p
       expect(current.emails).toBe(expected.emails); expect(current.selectedEmailKeys).toBe(expected.selectedEmailKeys);
       expect(current.selectedEmail).toBe(expected.selectedEmail); expect(current.selectedMailbox).toBe(expected.selectedMailbox);
       expect(current.isLoading).toBe(expected.isLoading); expect(current.error).toBe(expected.error);
-      expect(toast.error).not.toHaveBeenCalled();
+      // Signed out or switched since: nothing of that login is on screen any more.
+      if (kind === 'reset') expect(toast.error).not.toHaveBeenCalled();
+      else expect(toast.error).toHaveBeenCalledWith('notifications.error_deleting', expect.stringContaining('Old delete failed'));
     }
   });
+});
+
+// The next folder is opened while the delete is on its way, and fails to load.
+it.each([
+  ['part of them stayed', { destroyed: ['ok'], notDestroyed: { no: { type: 'forbidden', description: 'Synthetic refusal' } } }, 'error'],
+  ['all are gone', { destroyed: ['ok', 'no'] }, 'success'],
+] as const)('says once what became of the messages, with an unrelated error in the folder opened since: %s', async (_what, answer, type) => {
+  let respond!: (answer: object) => void;
+  result = new Promise<object>((resolve) => { respond = resolve; });
+  // The counts can't be read again afterwards either.
+  vi.spyOn(useAuthStore.getState().client!, 'getMailboxes').mockRejectedValue(new Error('No counts'));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await clickDelete('default');
+  await waitFor(() => expect(calls).toHaveLength(1));
+  await act(async () => {
+    useEmailStore.getState().selectMailbox('new-folder');
+    useEmailStore.setState({ emails: [], error: 'New folder failed to load' });
+    respond(answer);
+  });
+  await waitFor(() => expect(toast.error.mock.calls.length + toast.success.mock.calls.length).toBeGreaterThan(0));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+  expect([toast.error.mock.calls.length, toast.success.mock.calls.length]).toEqual(type === 'error' ? [1, 0] : [0, 1]);
+  if (type === 'error') expect(toast.error.mock.calls[0][0]).toBe('notifications.some_not_deleted');
+  expect(useEmailStore.getState().error).toBe('New folder failed to load');
 });

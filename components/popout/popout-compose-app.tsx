@@ -359,6 +359,7 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
       pendingUndoSend: keepHere ? null : withLogin,
       releasesAt: keepHere?.sendAt,
       heldSubmissionId: keepHere?.submissionId,
+      heldSubmissionAccountId: keepHere?.submissionAccountId,
       ...(keepHere && original && keyword ? {
         sourceEmailId: original, sourceEmailSource: source, keyword,
         submissionAccountId: keepHere.submissionAccountId,

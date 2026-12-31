@@ -385,7 +385,7 @@ export function useOutgoingMail({
                     return;
                   } else if (error instanceof RescheduleDroppedError) {
                     takeHeldSend(undoClient, pending);
-                    if (emailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
+                    if (stillPending()) clearPendingUndoSend();
                   } else {
                     pauseHeldSend(undoClient, pending, false);
                   }
@@ -458,8 +458,8 @@ export function useOutgoingMail({
     // Not scheduled mail: Scheduled leaves it out, and asks again once the
     // server let it go (compose-p3-9). Not undone with the effect: clearing
     // the pending undo above re-runs this effect before the release.
-    if (isUndoWindow) {
-      emailStore.getState().noteUndoHold(client, pending.submissionId, pending.sendAt);
+    if (isUndoWindow && undoClient) {
+      emailStore.getState().noteUndoHold(undoClient, pending.submissionId, pending.sendAt, pending.submissionAccountId);
     }
 
     return () => clearTimeout(timer);

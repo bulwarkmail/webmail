@@ -108,6 +108,17 @@ describe('Mail in the command palette', () => {
     act(() => useMailTransferStore.setState({ request: null, visible: false }));
   });
 
+  it('offers Import mail without a folder while one of another login is open', async () => {
+    useEmailStore.setState({ viewingAccountId: 'login-b', accountMailboxes: { 'login-b': folders } });
+    let groups: CommandGroup[] = [];
+    render(<><MailApp /><Palette onGroups={(g) => { groups = g; }} /></>);
+    await waitFor(() => expect(groups.find((g) => g.label === 'sidebar.mail')).toBeDefined());
+    act(() => groups.find((g) => g.label === 'sidebar.mail')!.commands.find((c) => c.id === 'import')!.run());
+    expect(useMailTransferStore.getState().request).toMatchObject({ kind: 'import' });
+    expect(useMailTransferStore.getState().request).not.toHaveProperty('mailboxId', 'inbox');
+    act(() => useMailTransferStore.setState({ request: null, visible: false }));
+  });
+
   it("says whose a shared folder is and where a subfolder is, so two Inboxes don't look the same", async () => {
     const shared = { ...folder('support:inbox', 'inbox'), isShared: true, accountName: 'Support', accountId: 'support', originalId: 'inbox' } as Mailbox;
     const archive = folder('archive', 'archive', 'Archive');

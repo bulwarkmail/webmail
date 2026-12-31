@@ -14,7 +14,8 @@ import { refreshListOnScreen } from "@/stores/email/reload-list";
 import { receiptPoint, restoreBatchesFor } from "@/stores/email/restore-points";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { ruleKeys } from "@/stores/email/row-where";
-import { MoveFolderUnavailableError, inAccountFolder, isAggregateListView, listRowSource, mailboxesInView, moveFoldersFor, resolveActionClient, resolveDestLocalAccountId, resolveEmailActionContext, resolveSourceActionContext, resolveViewAccountId, sourceActionFolders, isInAccountOf, messageRef, sourceElsewhere, withOwnSource, readSource, loginClient } from "@/stores/email/routing";
+import { loginOf } from "@/stores/email/scheduled";
+import { MoveFolderUnavailableError, accountFolders, inAccountFolder, isAggregateListView, isNamedBy, listRowSource, mailboxesInView, moveFoldersFor, resolveActionClient, resolveDestLocalAccountId, resolveEmailActionContext, resolveSourceActionContext, resolveViewAccountId, sourceActionFolders, isInAccountOf, messageRef, sourceElsewhere, withOwnSource, readSource, loginClient } from "@/stores/email/routing";
 import { dropFromSelection, listedOrOpen, messageMatcher, messagesMatcher, nextSelectedAfterRemoval, singleEmailMatcher } from "@/stores/email/row-patches";
 import { NOT_IN_LIST, batchFailureMessage, notFoundFailures, resolveSelectionRows } from "@/stores/email/source-batches";
 import type { BatchActionTarget, CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -924,10 +925,13 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           }
         }
       }
-      const hookMailboxes = mailboxesInView(get());
+      // A targeted call's messages can be of another login than the one on screen.
+      const own = target?.client.getAccountId();
+      const hookMailboxes = target ? accountFolders(get(), loginOf(target.client) ?? '', target.accountId ?? own ?? '', own) : mailboxesInView(get());
+      const moving = target ? emails.filter(e => isNamedBy(get, target, e)) : selectedEmails;
       const move = {
         emailIds: [...new Set(emailIdsArray)],
-        fromMailboxId: moveSourceMailboxId(get, targetIds ? emails.filter(e => targetIds.has(e.id)) : selectedEmails, hookMailboxes),
+        fromMailboxId: moving.length > 0 ? moveSourceMailboxId(get, moving, hookMailboxes) : null,
         toMailboxId,
       };
       // Where the messages are and go to is settled before a plugin is asked, and so is the
@@ -955,7 +959,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           await write();
 
           // Update local state - remove from current view since they moved
-          const moved = (e: Email) => (targetIds ? targetIds.has(e.id) : selectedEmailKeys.has(emailKeyFor(e)));
+          const moved = (e: Email) => (target ? isNamedBy(get, target, e) : selectedEmailKeys.has(emailKeyFor(e)));
           // The list as it is now, and only the list the move started in: a
           // refresh may have landed, or another folder opened, while the move was out.
           setHere({

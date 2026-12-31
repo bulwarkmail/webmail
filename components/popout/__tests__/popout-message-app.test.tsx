@@ -6,6 +6,7 @@ import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-ch
 import { openPopoutChannel } from '@/lib/popout/channel';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
 import { useAccountStore } from '@/stores/account-store';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 
@@ -88,6 +89,18 @@ afterEach(() => {
   useEmailStore.setState(original.email);
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
+});
+
+it('loads the folders of its own login, with another one active', async () => {
+  const own = makeClientDouble({ getSomeEmails: async () => [EMAIL], getAllMailboxesWithState: async () => ({ mailboxes: [{ id: 'work', name: 'Work' }], states: {} }) });
+  useAuthStore.setState({
+    client: makeClientDouble(), getClientForAccount: ((id: string) => (id === 'login-b' ? own : undefined)) as never,
+    getAllConnectedClients: () => new Map([['login-b', own]]) as never,
+  });
+  useEmailStore.setState({ mailboxes: [], fetchMailboxes: original.email.fetchMailboxes });
+  render(<PopoutMessageApp id="m/1" />);
+  await settle();
+  expect(useEmailStore.getState().mailboxes.map(({ id }) => id)).toEqual(['work']);
 });
 
 describe('a message opened from a bulwark:// link', () => {

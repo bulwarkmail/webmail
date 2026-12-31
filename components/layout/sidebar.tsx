@@ -708,7 +708,7 @@ function SidebarImpl({
     ? (mailboxId: string) => {
         const client = useAuthStore.getState().client;
         if (!client) return;
-        useEmailStore.getState().setMailboxSubscribed(client, mailboxId, false)
+        useEmailStore.getState().setMailboxSubscribed(client, mailboxId, false, { ofActiveLogin: true })
           .then(() => toast.info(t("folder_hidden")))
           .catch(() => toast.error(t("folder_hide_failed")));
       }
@@ -875,7 +875,7 @@ function SidebarImpl({
   useLayoutEffect(() => {
     if (!namingRequest) return;
     if (isCollapsed) setRailOpen(true);
-    if (namingRequest.kind === 'rename' && namingRequest.section) return;
+    if (namingRequest.kind === 'rename' && (namingRequest.section || namingRequest.targetLoginId)) return;
     setFoldersExpanded(true);
     const open = (ids: string[]) => (prev: Set<string>) => (ids.some((id) => prev.has(id)) ? new Set([...prev].filter((id) => !ids.includes(id))) : prev);
     if (useMultiAccount && activeAccountId) setCollapsedAccountGroups(open([activeAccountId]));
