@@ -10,19 +10,19 @@
  * over, and the answer got lost) leaves a ghost behind when it's replaced.
  */
 
-import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
+import { isStandInId, newStandInId, type RealRecord } from '@/lib/jmap/stand-in-ids';
 import type { MethodContext, RecordOverlay, StoreContext } from '../area';
 import { listObjects } from '../engine/core-schema';
 import { deleteEmail, storeBody, upsertEmail, type EmailObject } from '../mail/records';
 import { localEmail, nextSeq, pendingRow, queueDestroy, queueUpdate, savePatch, EMAIL_TYPE } from '../outbox/email-set';
-import { applyPatch, normalizePatch, patchProblem, stateOf, type Patch, type RecordState } from '../outbox/patches';
+import { applyPatch, blobOf, normalizePatch, patchProblem, removalBaseOf, wasDraft, type Patch, type RecordState, type RemovalBase } from '../outbox/patches';
 import type { StorageAdapter } from '../storage';
 import { localEmailFrom, type DraftCreate } from './local-email';
 
 export interface ReplacedDraft {
   jmap: string;
   id: string;
-  base: RecordState | null;
+  base: RemovalBase | null;
   subject: string | null;
 }
 
@@ -132,11 +132,11 @@ export function createLocalDraft(ctx: MethodContext, jmap: string, create: Draft
 }
 
 /** A flag or a move on a draft that only exists here: it goes into the create. */
-export function updateLocalDraft(ctx: Pick<StoreContext, 'db' | 'now'>, jmap: string, id: string, rawPatch: Patch): SetError | null {
+export function updateLocalDraft(ctx: Pick<StoreContext, 'db' | 'now'>, id: string, rawPatch: Patch): SetError | null {
   const row = rowOf(ctx.db, id);
   if (!row) {
-    const real = mappedId(ctx.db, id);
-    return real ? queueUpdate(ctx.db, jmap, real, rawPatch, ctx.now()) : { type: 'notFound' };
+    const real = mapped(ctx.db, id);
+    return real ? queueUpdate(ctx.db, real.jmap, real.id, rawPatch, ctx.now()) : { type: 'notFound' };
   }
   const problem = patchProblem(rawPatch);
   if (problem) return problem;
@@ -150,17 +150,26 @@ export function updateLocalDraft(ctx: Pick<StoreContext, 'db' | 'now'>, jmap: st
 }
 
 /** What `id` is now on the server, for a stand-in that made it there. */
-function mappedId(db: StorageAdapter, id: string): string | null {
-  return db.get<{ server_id: string }>('SELECT server_id FROM draft_id_map WHERE local_id = ?', [id])?.server_id ?? null;
+function mapped(db: StorageAdapter, id: string): RealRecord | null {
+  return db.get<RealRecord>('SELECT jmap, server_id AS id FROM draft_id_map WHERE local_id = ?', [id]) ?? null;
 }
 
-export function resolveStandIns(db: StorageAdapter, ids: readonly string[]): Record<string, string | null> {
-  return Object.fromEntries(ids.map((id) => [id, mappedId(db, id)]));
+export function resolveStandIns(db: StorageAdapter, ids: readonly string[]): Record<string, RealRecord | null> {
+  return Object.fromEntries(ids.map((id) => [id, mapped(db, id)]));
 }
 
 function queueRemoval(db: StorageAdapter, target: ReplacedDraft, now: number): void {
-  const state = target.base ? JSON.stringify(target.base) : null;
-  savePatch(db, { jmap: target.jmap, record_id: target.id, op: 'destroy', patch: '{}', base: state, server: state, subject: target.subject }, now);
+  // Nothing says that it was this draft: it stays, a spare copy at worst.
+  if (!target.base || !wasDraft(target.base)) return;
+  savePatch(db, {
+    jmap: target.jmap,
+    record_id: target.id,
+    op: 'destroy',
+    patch: '{}',
+    base: JSON.stringify(target.base),
+    server: target.base.mailboxIds ? JSON.stringify(target.base) : null,
+    subject: target.subject,
+  }, now);
 }
 
 /**
@@ -194,10 +203,24 @@ function dropPending(ctx: Pick<StoreContext, 'db' | 'now'>, row: DraftRow, into:
 }
 
 /**
+ * The version a request says it replaces, as destroyForDraft takes it. A
+ * stand-in's blob is the stand-in too: it counts for the message it became.
+ */
+export function replacedVersion(db: StorageAdapter, jmap: string, id: string, blobId: unknown): { blobId: string } | 'known' | undefined {
+  if (typeof blobId !== 'string') return undefined;
+  if (!isStandInId(blobId)) return { blobId };
+  const real = mapped(db, blobId);
+  return real?.jmap === jmap && real.id === id ? 'known' : undefined;
+}
+
+/**
  * Email/set destroy of a stand-in, or of any message when a new version on the
  * device replaces it. False when it's an ordinary delete for the outbox to queue.
+ * `version` is the blob of the draft the user was editing, or 'known' for one
+ * this store put on the server itself. Any other message under that id stays,
+ * and so does every one when nothing is said: accounts number theirs alike.
  */
-export function destroyForDraft(ctx: Pick<StoreContext, 'db' | 'now'>, jmap: string, id: string, replacedBy: string | undefined): boolean {
+export function destroyForDraft(ctx: Pick<StoreContext, 'db' | 'now'>, jmap: string, id: string, replacedBy: string | undefined, version?: { blobId: string } | 'known'): boolean {
   const { db } = ctx;
   const into = replacedBy ? rowOf(db, replacedBy) ?? null : null;
   if (isStandInId(id)) {
@@ -206,22 +229,33 @@ export function destroyForDraft(ctx: Pick<StoreContext, 'db' | 'now'>, jmap: str
       dropPending(ctx, row, into);
       return true;
     }
-    const real = mappedId(db, id);
+    const real = mapped(db, id);
     if (!real) return true; // Gone already: that's the same result.
-    if (into) return destroyForDraft(ctx, jmap, real, replacedBy);
-    queueDestroy(db, jmap, real, ctx.now());
+    if (into) return destroyForDraft(ctx, real.jmap, real.id, replacedBy, 'known');
+    queueDestroy(db, real.jmap, real.id, ctx.now());
     return true;
   }
   if (!into) return false;
+  if (!version) return true;
   // The version on the server stays there until the new one has arrived.
   const local = localEmail(db, jmap, id);
+  if (local && !isVersion(local.email, version)) return true;
   const waiting = pendingRow(db, jmap, id);
-  const base = local ? stateOf(local.email) : waiting?.base ? JSON.parse(waiting.base) as RecordState : null;
+  const base: RemovalBase | null = local
+    ? { ...removalBaseOf(local.email), ...(version === 'known' ? {} : version) }
+    : version !== 'known' ? { ...version, draft: true } : waiting?.base ? JSON.parse(waiting.base) as RemovalBase : null;
   const entry: ReplacedDraft = { jmap, id, base, subject: typeof local?.email.subject === 'string' ? local.email.subject : waiting?.subject ?? null };
   db.run('UPDATE draft_pending SET replaces = ? WHERE local_id = ?', [JSON.stringify([...replacesOf(into), entry]), into.local_id]);
   db.run('DELETE FROM outbox_patch WHERE jmap = ? AND type = ? AND record_id = ?', [jmap, EMAIL_TYPE, id]);
   deleteEmail(db, jmap, id);
   return true;
+}
+
+/** A copy kept without its blob may be that version: the server is asked before it goes. */
+function isVersion(email: EmailObject, version: { blobId: string } | 'known'): boolean {
+  if (!(email.keywords as Record<string, boolean> | undefined)?.$draft) return false;
+  const kept = blobOf(email).blobId;
+  return version === 'known' || !kept || kept === version.blobId;
 }
 
 /** A plain draft: only in the Drafts folder, with the keyword. Anything else someone did something with. */

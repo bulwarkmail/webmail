@@ -15,11 +15,10 @@ const deleted: string[] = [];
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string | { name: string }) => {
-      const key = typeof name === 'string' ? name : name.name;
-      deleted.push(key);
-      jar.delete(key);
+    set: (name: string, value: string, options?: { maxAge?: number }) => {
+      if (options?.maxAge !== 0) return void jar.set(name, value);
+      deleted.push(name);
+      jar.delete(name);
     },
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
     has: (name: string) => jar.has(name),
@@ -50,6 +49,7 @@ describe.each(['GET', 'PUT'] as const)('%s /api/auth/session', (method) => {
 
   it('clears a cookie that does not open, with its context', async () => {
     jar.set('jmap_session_1', 'not-a-sealed-session');
+    jar.set('jmap_stalwart_ctx_1', 'its-context');
     expect(await call(method)).toEqual({ status: 401, body: { error: 'Invalid session' } });
     expect(deleted).toContain('jmap_session_1');
     expect(deleted).toContain('jmap_stalwart_ctx_1');
@@ -60,6 +60,7 @@ describe.each(['GET', 'PUT'] as const)('%s /api/auth/session', (method) => {
     vi.stubEnv('BULWARK_STALWART_MASTER_USER', 'master');
     vi.stubEnv('BULWARK_STALWART_MASTER_PASSWORD', 'master-secret');
     jar.set('jmap_session_1', encryptSession('https://mail.example.org', 'alice@example.org', 'master-secret'));
+    jar.set('jmap_stalwart_ctx_1', 'its-context');
     expect(await call(method)).toEqual({ status: 401, body: { error: 'Invalid session' } });
     expect(deleted).toContain('jmap_session_1');
     expect(deleted).toContain('jmap_stalwart_ctx_1');

@@ -178,6 +178,82 @@ describe('ContextMenuSubMenu', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('waits for the tap click instead of opening on emulated mouse events after touch', async () => {
+    const onPick = vi.fn();
+    render(<Menu withSub onPick={onPick} />);
+    fireEvent.click(screen.getByText('More'), { detail: 1, clientX: 10, clientY: 10 });
+    await screen.findByText('Move to');
+    vi.useFakeTimers();
+    const trigger = screen.getByTestId('move');
+
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    fireEvent.mouseEnter(trigger.parentElement!);
+    fireEvent.mouseMove(trigger);
+    expect(screen.queryByText('Spam')).toBeNull();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(onPick).not.toHaveBeenCalled();
+
+    fireEvent.click(trigger);
+    expect(screen.getByText('Spam')).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(onPick).not.toHaveBeenCalled();
+
+    fireEvent.click(item('Spam'));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledWith('spam');
+  });
+
+  it('opens on mouse hover again after the touch guard expires', async () => {
+    render(<Menu withSub />);
+    fireEvent.click(screen.getByText('More'), { detail: 1, clientX: 10, clientY: 10 });
+    await screen.findByText('Move to');
+    vi.useFakeTimers();
+    const trigger = screen.getByTestId('move');
+
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    fireEvent.mouseEnter(trigger.parentElement!);
+    expect(screen.queryByText('Spam')).toBeNull();
+
+    act(() => { vi.advanceTimersByTime(800); });
+    fireEvent.mouseEnter(trigger.parentElement!);
+    expect(screen.getByText('Spam')).toBeInTheDocument();
+  });
+
+  it('ignores emulated mouse events after touch on a nested submenu too', async () => {
+    const onPick = vi.fn();
+    function NestedMenu() {
+      const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<string>();
+      const pick = (what: string) => { closeContextMenu(); onPick(what); };
+      return (
+        <>
+          <button type="button" onClick={(e) => openContextMenu(e, 'row')}>More</button>
+          <ContextMenu ref={menuRef} isOpen={contextMenu.isOpen} position={contextMenu.position} onClose={closeContextMenu}>
+            <ContextMenuSubMenu label="More actions" testId="outer">
+              <ContextMenuSubMenu label="Move to" testId="inner">
+                <ContextMenuItem label="Inbox" onClick={() => pick('inbox')} />
+              </ContextMenuSubMenu>
+            </ContextMenuSubMenu>
+          </ContextMenu>
+        </>
+      );
+    }
+    render(<NestedMenu />);
+    fireEvent.click(screen.getByText('More'), { detail: 1, clientX: 10, clientY: 10 });
+    const outer = await screen.findByTestId('outer');
+    fireEvent.click(outer);
+    const inner = screen.getByTestId('inner');
+
+    fireEvent.pointerDown(inner, { pointerType: 'touch' });
+    fireEvent.mouseEnter(inner.parentElement!);
+    fireEvent.mouseMove(inner);
+    expect(screen.queryByText('Inbox')).toBeNull();
+    expect(inner).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(inner);
+    expect(screen.getByText('Inbox')).toBeInTheDocument();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it('closes when a mouse hovers another entry of its menu', async () => {
     render(<Menu withSub />);
     fireEvent.click(screen.getByText('More'), { detail: 1, clientX: 10, clientY: 10 });

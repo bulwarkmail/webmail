@@ -223,3 +223,11 @@ describe('saving adminGroups', () => {
     expect(configManager.get('adminGroupsClaim')).toBe('realm_access.roles');
   });
 });
+
+describe('saving the login welcome', () => {
+  it('refuses a title or text that is not a string', async () => {
+    for (const key of ['loginWelcomeTitle', 'loginWelcomeText']) {
+      expect((await patch({ [key]: 42 })).status).toBe(400);
+    }
+  });
+});

@@ -171,8 +171,12 @@
       "other_account": "Die Anmeldung wurde akzeptiert, aber der Mailserver bestätigt nicht, dass es dasselbe Konto ist.",
       "name_in_use": "Diese Adresse gehörte zu einem anderen Konto, das noch in diesem Browser ist. Entfernen Sie hier zuerst dieses Konto und melden Sie sich dann erneut an.",
       "not_waiting": "Dieses Konto wurde in einem anderen Tab angemeldet oder entfernt. Öffnen Sie die Anmeldeseite neu.",
-      "account_limit": "Die Kontoliste ist voll. Entfernen Sie hier zuerst ein Konto und melden Sie sich dann erneut an."
+      "account_limit": "Die Kontoliste ist voll. Entfernen Sie hier zuerst ein Konto und melden Sie sich dann erneut an.",
+      "store_not_cleared": "Daten, die auf diesem Gerät unter diesem Namen liegen, konnten nicht beiseitegelegt werden. Schließen Sie die anderen Tabs von Bulwark und versuchen Sie es erneut.",
+      "browser_storage_full": "Der Speicher des Browsers für Bulwark ist voll. Deshalb konnten Daten, die hier unter diesem Namen liegen, nicht beiseitegelegt werden. Melden Sie ein Konto ab, das Sie hier nicht mehr brauchen, und versuchen Sie es erneut, oder löschen Sie die Daten dieser Website in den Browsereinstellungen. Dabei werden auch ungesendete Nachrichten gelöscht, die hier liegen."
     },
+    "remove_unsent": "Zusammen mit diesem Konto gelöscht: {items}.",
+    "remove_unsent_unknown": "Möglicherweise hat dieses Konto hier ungesendete Nachrichten oder nicht gespeicherte Änderungen. Sie werden gelöscht.",
     "sign_in_as_new": "Als neues Konto anmelden",
     "show_password": "Passwort anzeigen",
     "hide_password": "Passwort verbergen",
@@ -1303,6 +1307,7 @@
     "saving": "Wird gespeichert...",
     "draft_saved": "Entwurf gespeichert",
     "save_failed": "Speichern fehlgeschlagen",
+    "plugin_save_failed": "Der Entwurf wurde nicht gespeichert, weil ein Plugin ihn nicht vorbereiten konnte.",
     "discard_signed_out": "Der Entwurf wurde nicht gelöscht: Das Konto, in dem er gespeichert ist, ist nicht mehr angemeldet. Er bleibt in dessen Entwürfen.",
     "to_placeholder": "E-Mail-Adressen der Empfänger",
     "cc_placeholder": "CC-Empfänger",
@@ -6990,6 +6995,19 @@
     "reload": "Neu laden"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# ungesendete Nachricht} other {# ungesendete Nachrichten}}",
+      "changes": "{count, plural, one {# Änderung, die nicht auf dem Server gespeichert wurde} other {# Änderungen, die nicht auf dem Server gespeichert wurden}}"
+    },
+    "set_aside": {
+      "text": "Auf diesem Gerät verschlossen aufbewahrt, von einem früheren Konto mit diesem Namen: {items}.",
+      "text_unknown": "Möglicherweise liegen ungesendete Nachrichten oder nicht gespeicherte Änderungen eines früheren Kontos mit diesem Namen verschlossen auf diesem Gerät.",
+      "delete": "Löschen",
+      "delete_note": "Davon wird nichts angezeigt oder gesendet. Das Löschen lässt sich nicht rückgängig machen.",
+      "checking": "Bulwark prüft noch etwas, das auf diesem Gerät für dieses Konto aufbewahrt ist. Es hilft, die anderen Tabs von Bulwark zu schließen.",
+      "own": "Ihre ungesendeten Nachrichten und Änderungen von vorher sind auf diesem Gerät aufbewahrt. Sie kommen zurück, sobald sonst nichts mehr auf das Senden wartet.",
+      "since": "Seit {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "E-Mails auf diesem Gerät ohne Verbindung lesen und schreiben.",
@@ -10502,6 +10520,9 @@
       "website_url": "URL der Firmenwebsite",
       "username_placeholder": "Platzhalter für die E-Mail-Adresse bei der Anmeldung",
       "forgot_password_url": "URL für „Passwort vergessen“",
+      "welcome_title": "Begrüßungstitel",
+      "welcome_text": "Begrüßungstext",
+      "welcome_text_description": "Wird mit dem Titel in der Anmeldekarte angezeigt oder beim geteilten Layout auf einem breiten Bildschirm daneben. Eine Leerzeile beginnt einen neuen Absatz. **Fett**, *kursiv* und [Links](https://example.com) funktionieren.",
       "accessibility_statement_url": "URL der Erklärung zur Barrierefreiheit",
       "accessibility_feedback_url": "Barriere melden (URL oder E-Mail-Adresse)",
       "feedback_placeholder": "{url} oder {email}",

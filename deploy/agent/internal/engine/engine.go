@@ -196,19 +196,131 @@ func (e *Engine) changed() {
 	}
 }
 
-func (e *Engine) save(f func(*state.State)) {
-	if err := e.State.Update(f); err != nil {
-		// The journal could not be written; the run goes on, and the next
-		// write tries again. Reconcile repairs what a lost journal misses.
+func (e *Engine) save(f func(*state.State)) error {
+	err := e.State.Update(f)
+	if err != nil {
+		// The journal could not be written; callers that need the marker on
+		// disk before acting abort on this error.
 		fmt.Fprintf(os.Stderr, "bulwark: write state: %v\n", err)
 	}
 	e.changed()
+	return err
 }
 
-func (e *Engine) journal(j *state.Journal, step string) {
+func (e *Engine) journal(j *state.Journal, step string) error {
 	j.Step = step
+	j.RestorePhase = ""
 	cp := *j
-	e.save(func(s *state.State) { s.Journal = &cp })
+	return e.save(func(s *state.State) { s.Journal = &cp })
+}
+
+func (e *Engine) journalPhase(j *state.Journal, step, phase string) error {
+	j.Step = step
+	j.RestorePhase = phase
+	cp := *j
+	return e.save(func(s *state.State) { s.Journal = &cp })
+}
+
+// pauseRestore records a failed restore that cannot safely restart the
+// webmail yet. The journal stays in state.json so Reconcile does not start
+// the webmail, new jobs are refused, and restarting bulwark-agent retries
+// recovery once the operator fixes the cause (for example freeing disk space).
+func (e *Engine) pauseRestore(rl *runlog.Log, run control.Run, err error, note string) control.Run {
+	c := codes.Of(err)
+	if c == codes.Internal {
+		c = codes.RestoreFailed
+	}
+	run.Result = control.ResultFailed
+	run.Reason = &c
+	run.FinishedAt = e.Clock.Now().UTC()
+	run.Note = note
+	rl.Printf("failed: %v", err)
+	if note != "" {
+		rl.Printf("%s", note)
+	}
+	_ = e.save(func(s *state.State) {
+		r := run
+		s.Last = &r
+	})
+	AppendHistoryTo(e.Paths, run)
+	return run
+}
+
+// stopWriter stops name and checks that it is no longer running or restarting.
+func (e *Engine) stopWriter(ctx context.Context, name string, timeout time.Duration, rl *runlog.Log) error {
+	c, err := e.Docker.Inspect(ctx, name)
+	if err != nil {
+		return codes.Wrap(codes.DockerFailed, fmt.Errorf("inspect %s: %w", name, err))
+	}
+	if !c.Exists || (!c.Running && !c.Restarting) {
+		return nil
+	}
+	rl.Printf("stopping %s", name)
+	if err := e.Docker.Stop(ctx, name, timeout); err != nil {
+		return codes.Wrap(codes.DockerFailed, fmt.Errorf("stop %s: %w", name, err))
+	}
+	c, err = e.Docker.Inspect(ctx, name)
+	if err != nil {
+		return codes.Wrap(codes.DockerFailed, fmt.Errorf("inspect %s after stop: %w", name, err))
+	}
+	if c.Running || c.Restarting {
+		return codes.Wrap(codes.DockerFailed, fmt.Errorf("%s is still running after stop (%s)", name, c.Status))
+	}
+	return nil
+}
+
+// stopWebmailWriters ensures neither webmail slot can write to any volume.
+func (e *Engine) stopWebmailWriters(ctx context.Context, j *state.Journal, rl *runlog.Log) error {
+	slots := []string{SlotA, SlotB}
+	if j != nil && j.From != nil {
+		// Stop the non-serving slot first (broken update container gets the short timeout).
+		slots = []string{Other(j.From.Slot), j.From.Slot}
+	}
+	for _, slot := range slots {
+		timeout := e.Cfg.StopTimeout
+		if j != nil && j.Action == "update" && j.To != nil && slot == j.To.Slot && (j.From == nil || j.From.Slot != slot) {
+			timeout = brokenStopTimeout
+		}
+		if err := e.stopWriter(ctx, Container(slot), timeout, rl); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func plainReason(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	if c := string(codes.Of(err)); c != "" {
+		msg = strings.TrimPrefix(msg, c+": ")
+	}
+	return msg
+}
+
+func restoreFailureNote(err error, keptRunning bool) string {
+	msg := plainReason(err)
+	if keptRunning {
+		return fmt.Sprintf("%s; the existing data was not changed and the webmail kept running", msg)
+	}
+	return fmt.Sprintf("%s; the existing data was not changed and the webmail is running again with it", msg)
+}
+
+func pausedRestoreNote(err error, backupID string) string {
+	msg := plainReason(err)
+	if codes.Of(err) == codes.DiskFull {
+		return fmt.Sprintf("%s; the existing data was not touched and the webmail stays stopped until you free disk space and run `systemctl restart bulwark-agent` to finish restoring backup %s", msg, backupID)
+	}
+	return fmt.Sprintf("%s; the existing data was not changed and the webmail stays stopped. Fix the error and run `systemctl restart bulwark-agent` to finish restoring backup %s", msg, backupID)
+}
+
+func pausedBetweenNote(err error) string {
+	return fmt.Sprintf("%s; the data is between two states, don't start the webmail by hand, fix the error and run `systemctl restart bulwark-agent`", plainReason(err))
+}
+
+func pausedDiscardNote(err error) string {
+	return fmt.Sprintf("%s; the backup is in place, only the old copy couldn't be removed. Fix the error and run `systemctl restart bulwark-agent`", plainReason(err))
 }
 
 // Spec is the container for img in slot.
@@ -429,6 +541,17 @@ func (e *Engine) afterPull(ctx context.Context, j *state.Journal, run control.Ru
 		e.journal(j, state.StepBackup)
 		if _, err := e.Backups.Create(ctx, j.BackupID, cur.Ref(), cur.Version, cur.Digest, e.Install, now, rl.Printf); err != nil {
 			return e.finish(rl, run, control.ResultFailed, err, nil)
+		}
+		if plan, err := e.Backups.CheckRestore(ctx, j.BackupID, cur.Ref(), e.Install); err != nil {
+			if codes.Of(err) == codes.DiskFull || errors.Is(err, backup.ErrUnreadableArchive) {
+				run.Note = restoreFailureNote(err, true)
+				return e.finish(rl, run, control.ResultFailed, err, nil)
+			}
+			rl.Printf("warning: could not check rollback space for backup %s: %v", j.BackupID, err)
+		} else {
+			for _, w := range plan.Warnings {
+				rl.Printf("warning: %s", w)
+			}
 		}
 		e.journal(j, state.StepStatic)
 		if err := e.ArchiveStatic(ctx, cur.Ref()); err != nil {
@@ -728,6 +851,246 @@ func (e *Engine) rollbackAfterSwitch(ctx context.Context, j *state.Journal, run 
 	return e.restoreAndRollBack(ctx, j, run, rl, reason)
 }
 
+// safeRestoreWebmail executes or recovers the atomic two-phase restore of
+// backupID across every volume of e.Install.
+//
+// When mustComplete is false (manual `backup restore` and `rollback
+// --restore-data`), live data is valid before the swap, so any failure or
+// crash before PhaseCommit leaves or restores 100% of the original live data
+// and returns committed=false, paused=nil, err!=nil so the caller restarts
+// j.From. Only if UndoAll itself fails does it pause with the webmail stopped.
+//
+// When mustComplete is true (automatic failed-update rollback), the failed
+// new version may already have written live data, so a failure before commit
+// leaves the live data untouched and pauses with the webmail stopped until
+// the operator fixes the issue (e.g. frees space) and restarts the agent.
+func (e *Engine) safeRestoreWebmail(ctx context.Context, j *state.Journal, run *control.Run, rl *runlog.Log, backupID, helperImg string, mustComplete bool) (committed bool, paused *control.Run, err error) {
+	if j.Restored != nil {
+		run.DataRestored = j.Restored
+		if j.RestoreDir != "" {
+			if err := e.stopWebmailWriters(ctx, j, rl); err != nil {
+				r := e.pauseRestore(rl, *run, err, pausedDiscardNote(err))
+				return false, &r, err
+			}
+			if err := e.Backups.DiscardAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); err != nil {
+				r := e.pauseRestore(rl, *run, err, pausedDiscardNote(err))
+				return false, &r, err
+			}
+			j.RestoreDir = ""
+		}
+		rl.Printf("backup %s was already restored before the agent stopped, the data stays", j.Restored.Backup)
+		return true, nil, nil
+	}
+
+	if cerr := e.Docker.CleanupHelpers(ctx); cerr != nil {
+		rl.Printf("warning: clean up helper containers: %v", cerr)
+	}
+
+	// Recover an interrupted two-phase restore from its on-disk restore phase.
+	switch j.RestorePhase {
+	case state.PhaseCommit:
+		if err := e.stopWebmailWriters(ctx, j, rl); err != nil {
+			r := e.pauseRestore(rl, *run, err, pausedDiscardNote(err))
+			return false, &r, err
+		}
+		if j.RestoreDir != "" {
+			if err := e.Backups.DiscardAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); err != nil {
+				r := e.pauseRestore(rl, *run, err, pausedDiscardNote(err))
+				return false, &r, err
+			}
+			j.RestoreDir = ""
+		}
+		if mustComplete && j.Restored == nil {
+			until := e.Clock.Now().UTC()
+			from := until
+			if m, gerr := e.Backups.Get(backupID); gerr == nil {
+				from = m.At
+			}
+			j.Restored = &control.DataRestored{Backup: backupID, From: from, Until: until}
+			run.DataRestored = j.Restored
+		}
+		return true, nil, nil
+
+	case state.PhaseSwap:
+		if err := e.stopWebmailWriters(ctx, j, rl); err != nil {
+			r := e.pauseRestore(rl, *run, err, pausedBetweenNote(err))
+			return false, &r, err
+		}
+		if j.RestoreDir != "" {
+			if !mustComplete {
+				if uerr := e.Backups.UndoAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+					r := e.pauseRestore(rl, *run, uerr, pausedBetweenNote(uerr))
+					return false, &r, uerr
+				}
+				j.RestoreDir = ""
+				j.RestorePhase = ""
+				return false, nil, codes.Wrap(codes.Interrupted, errors.New("the restore was interrupted during swap and was undone"))
+			}
+			m, merr := e.Backups.Get(backupID)
+			if merr == nil {
+				if serr := e.Backups.SwapAll(ctx, m, helperImg, j.RestoreDir, rl.Printf); serr == nil {
+					if jerr := e.journalPhase(j, state.StepRestore, state.PhaseCommit); jerr != nil {
+						if uerr := e.Backups.UndoAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+							r := e.pauseRestore(rl, *run, jerr, pausedBetweenNote(fmt.Errorf("%v (undo failed: %v)", jerr, uerr)))
+							return false, &r, jerr
+						}
+						j.RestoreDir = ""
+						_ = e.journal(j, state.StepRollback)
+						r := e.pauseRestore(rl, *run, jerr, pausedRestoreNote(jerr, backupID))
+						return false, &r, jerr
+					}
+					if derr := e.Backups.DiscardAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); derr != nil {
+						r := e.pauseRestore(rl, *run, derr, pausedDiscardNote(derr))
+						return false, &r, derr
+					}
+					j.RestoreDir = ""
+					j.Restored = &control.DataRestored{Backup: backupID, From: m.At, Until: e.Clock.Now().UTC()}
+					run.DataRestored = j.Restored
+					return true, nil, nil
+				}
+			}
+			if uerr := e.Backups.UndoAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+				r := e.pauseRestore(rl, *run, uerr, pausedBetweenNote(uerr))
+				return false, &r, uerr
+			}
+			j.RestoreDir = ""
+			_ = e.journal(j, state.StepRollback)
+		}
+
+	case state.PhaseStage:
+		if err := e.stopWebmailWriters(ctx, j, rl); err != nil {
+			r := e.pauseRestore(rl, *run, err, pausedRestoreNote(err, backupID))
+			return false, &r, err
+		}
+		if j.RestoreDir != "" {
+			if derr := e.Backups.DiscardAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); derr != nil {
+				r := e.pauseRestore(rl, *run, derr, pausedRestoreNote(derr, backupID))
+				return false, &r, derr
+			}
+			j.RestoreDir = ""
+		}
+		if !mustComplete {
+			j.RestorePhase = ""
+			return false, nil, codes.Wrap(codes.Interrupted, errors.New("the restore was interrupted while unpacking; temporary files were removed"))
+		}
+		_ = e.journal(j, state.StepRollback)
+	}
+
+	// Fresh two-phase restore: verify archive, fingerprint and free space
+	// BEFORE stopping a running webmail (or before staging on update rollback).
+	if mustComplete {
+		if err := e.stopWebmailWriters(ctx, j, rl); err != nil {
+			r := e.pauseRestore(rl, *run, err, pausedRestoreNote(err, backupID))
+			return false, &r, err
+		}
+	}
+
+	plan, err := e.Backups.CheckRestore(ctx, backupID, helperImg, e.Install)
+	if err != nil {
+		if mustComplete {
+			_ = e.journal(j, state.StepRollback)
+			r := e.pauseRestore(rl, *run, err, pausedRestoreNote(err, backupID))
+			return false, &r, err
+		}
+		return false, nil, err
+	}
+
+	if !mustComplete {
+		if jerr := e.journal(j, state.StepStopOld); jerr != nil {
+			return false, nil, codes.Wrap(codes.RestoreFailed, fmt.Errorf("write journal before stop: %w", jerr))
+		}
+		rl.Printf("stopping webmail, it is down until the restore finishes")
+		if err := e.stopWebmailWriters(ctx, j, rl); err != nil {
+			return false, nil, err
+		}
+	}
+
+	// Stage all volumes beside the live data (live data untouched).
+	j.RestoreDir = docker.NewRestoreDir()
+	if jerr := e.journalPhase(j, state.StepRestore, state.PhaseStage); jerr != nil {
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		err := codes.Wrap(codes.RestoreFailed, fmt.Errorf("write journal before staging: %w", jerr))
+		if mustComplete {
+			r := e.pauseRestore(rl, *run, err, pausedRestoreNote(err, backupID))
+			return false, &r, err
+		}
+		return false, nil, err
+	}
+	if err := e.Backups.StageAll(ctx, plan, helperImg, j.RestoreDir, rl.Printf); err != nil {
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		if mustComplete {
+			_ = e.journal(j, state.StepRollback)
+			r := e.pauseRestore(rl, *run, err, pausedRestoreNote(err, backupID))
+			return false, &r, err
+		}
+		return false, nil, err
+	}
+
+	// Write the swap marker to disk (fsync) BEFORE the very first rename.
+	if jerr := e.journalPhase(j, state.StepRestore, state.PhaseSwap); jerr != nil {
+		_ = e.Backups.DiscardAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf)
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		err := codes.Wrap(codes.RestoreFailed, fmt.Errorf("write journal before swap: %w", jerr))
+		if mustComplete {
+			_ = e.journal(j, state.StepRollback)
+			r := e.pauseRestore(rl, *run, err, pausedRestoreNote(err, backupID))
+			return false, &r, err
+		}
+		return false, nil, err
+	}
+	if err := e.Backups.SwapAll(ctx, plan.Manifest, helperImg, j.RestoreDir, rl.Printf); err != nil {
+		if uerr := e.Backups.UndoAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+			rl.Printf("undo after failed swap also failed: %v", uerr)
+			r := e.pauseRestore(rl, *run, err, pausedBetweenNote(fmt.Errorf("%v (undo failed: %v)", err, uerr)))
+			return false, &r, err
+		}
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		if mustComplete {
+			_ = e.journal(j, state.StepRollback)
+			r := e.pauseRestore(rl, *run, err, pausedRestoreNote(err, backupID))
+			return false, &r, err
+		}
+		return false, nil, err
+	}
+
+	// Commit point: every volume is swapped and synced on disk. Keep j.Restored
+	// unset until DiscardAll removes the old copy, so an older 1.26.3 guard
+	// rolling back here would clean up the restore directory too.
+	if jerr := e.journalPhase(j, state.StepRestore, state.PhaseCommit); jerr != nil {
+		if uerr := e.Backups.UndoAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+			r := e.pauseRestore(rl, *run, jerr, pausedBetweenNote(fmt.Errorf("%v (undo failed: %v)", jerr, uerr)))
+			return false, &r, jerr
+		}
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		err := codes.Wrap(codes.RestoreFailed, fmt.Errorf("write commit marker: %w", jerr))
+		if mustComplete {
+			_ = e.journal(j, state.StepRollback)
+			r := e.pauseRestore(rl, *run, err, pausedRestoreNote(err, backupID))
+			return false, &r, err
+		}
+		return false, nil, err
+	}
+
+	// All volumes committed; remove saved old data and restore /data mtime.
+	if derr := e.Backups.DiscardAll(ctx, e.Install, helperImg, j.RestoreDir, rl.Printf); derr != nil {
+		r := e.pauseRestore(rl, *run, derr, pausedDiscardNote(derr))
+		return false, &r, derr
+	}
+	j.RestoreDir = ""
+	if mustComplete {
+		j.Restored = &control.DataRestored{Backup: backupID, From: plan.Manifest.At, Until: e.Clock.Now().UTC()}
+		run.DataRestored = j.Restored
+		rl.Printf("the data is back as it was at %s; changes saved between %s and %s are lost",
+			run.DataRestored.From.Format(time.RFC3339), run.DataRestored.From.Format(time.RFC3339), run.DataRestored.Until.Format(time.RFC3339))
+	}
+	return true, nil, nil
+}
+
 // restoreAndRollBack goes back to j.From with the data of the backup taken
 // before the update, since the new version may have written it in a newer
 // format. It runs after j.To had the traffic, and before that when j.To
@@ -735,9 +1098,13 @@ func (e *Engine) rollbackAfterSwitch(ctx context.Context, j *state.Journal, run 
 // webmail is down until j.From is ready again, and everything saved since
 // the backup is lost; the run records from when to when.
 func (e *Engine) restoreAndRollBack(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, reason error) control.Run {
-	j.Reason = string(codes.Of(reason))
+	if j.Reason == "" {
+		j.Reason = string(codes.Of(reason))
+	}
 	rl.Printf("rolling back: %v", reason)
-	e.journal(j, state.StepRollback)
+	if j.Step != state.StepRestore {
+		e.journal(j, state.StepRollback)
+	}
 	name := Container(j.To.Slot)
 	key := SkipKey(j.To.Image)
 	skip := func(s *state.State) {
@@ -753,41 +1120,18 @@ func (e *Engine) restoreAndRollBack(ctx context.Context, j *state.Journal, run c
 			s.Current = nil
 		})
 	}
-	// The new container failed; nothing in it is worth waiting for.
-	if err := e.Docker.Stop(ctx, name, brokenStopTimeout); err != nil {
-		rl.Printf("warning: stop %s: %v", name, err)
-	}
-	var restoreErr error
-	if j.Restored != nil {
-		// The agent stopped after the restore; the data in the volumes
-		// is the backup's plus whatever the old version wrote since.
-		run.DataRestored = j.Restored
-		rl.Printf("backup %s was already restored before the agent stopped, the data stays", j.Restored.Backup)
-	} else if j.BackupID != "" {
-		// Before the switch the old version still serves and holds the
-		// files open; it stops so the restore writes into quiet volumes.
-		old := Container(j.From.Slot)
-		if c, err := e.Docker.Inspect(ctx, old); err == nil && c.Exists && (c.Running || c.Restarting) {
-			rl.Printf("stopping %s to restore the data, the webmail is down until it is ready again", old)
-			if err := e.Docker.Stop(ctx, old, e.Cfg.StopTimeout); err != nil {
-				rl.Printf("warning: stop %s: %v", old, err)
-			}
+	if j.BackupID != "" {
+		committed, paused, _ := e.safeRestoreWebmail(ctx, j, &run, rl, j.BackupID, j.From.Ref(), true)
+		if paused != nil {
+			return *paused
 		}
-		until := e.Clock.Now().UTC()
-		e.journal(j, state.StepRestore)
-		restoreErr = e.Backups.Restore(ctx, j.BackupID, j.From.Ref(), e.Install, rl.Printf)
-		if restoreErr != nil {
-			rl.Printf("restore failed: %v", restoreErr)
-		} else {
-			from := until
-			if m, err := e.Backups.Get(j.BackupID); err == nil {
-				from = m.At
-			}
-			run.DataRestored = &control.DataRestored{Backup: j.BackupID, From: from, Until: until}
-			j.Restored = run.DataRestored
+		if committed {
 			e.journal(j, state.StepRollback)
-			rl.Printf("the data is back as it was at %s; changes saved between %s and %s are lost",
-				from.Format(time.RFC3339), from.Format(time.RFC3339), until.Format(time.RFC3339))
+		}
+	} else {
+		// No backup was taken; stop the failed target before restarting j.From.
+		if err := e.Docker.Stop(ctx, name, brokenStopTimeout); err != nil {
+			rl.Printf("warning: stop %s: %v", name, err)
 		}
 	}
 	e.ensureRunning(ctx, j.From, rl)
@@ -806,11 +1150,7 @@ func (e *Engine) restoreAndRollBack(ctx context.Context, j *state.Journal, run c
 		rl.Printf("warning: remove %s: %v", name, err)
 	}
 	from := *j.From
-	result, why := control.ResultRolledBack, reason
-	if restoreErr != nil {
-		result, why = control.ResultFailed, restoreErr
-	}
-	return e.finish(rl, run, result, why, func(s *state.State) {
+	return e.finish(rl, run, control.ResultRolledBack, reason, func(s *state.State) {
 		skip(s)
 		s.Current = &from
 	})
@@ -900,16 +1240,26 @@ func (e *Engine) rollbackFrom(ctx context.Context, j *state.Journal, run control
 		step = state.StepStopOld
 	}
 	if j.Restore != "" && (step == state.StepStopOld || step == state.StepRestore) {
-		e.journal(j, state.StepStopOld)
-		rl.Printf("stopping %s to restore the data, the webmail is down until the previous version is ready", Container(j.From.Slot))
-		if err := e.Docker.Stop(ctx, Container(j.From.Slot), e.Cfg.StopTimeout); err != nil {
-			rl.Printf("warning: stop: %v", err)
+		committed, paused, err := e.safeRestoreWebmail(ctx, j, &run, rl, j.Restore, j.To.Ref(), false)
+		if paused != nil {
+			return *paused
 		}
-		e.journal(j, state.StepRestore)
-		if err := e.Backups.Restore(ctx, j.Restore, j.To.Ref(), e.Install, rl.Printf); err != nil {
-			return e.abort(ctx, j, run, rl, err, false)
+		if err != nil {
+			keptRunning := j.Step == state.StepPull || j.Step == state.StepPrepare
+			run.Note = restoreFailureNote(err, keptRunning)
+			if !keptRunning {
+				e.ensureRunning(ctx, j.From, rl)
+				if e.Proxy.Port() != Port(j.From.Slot) {
+					if serr := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); serr != nil {
+						rl.Printf("switching Caddy back failed: %v", serr)
+					}
+				}
+			}
+			return e.finish(rl, run, control.ResultFailed, err, nil)
 		}
+		_ = committed
 	}
+	j.RestoreDir = ""
 	return e.startAndSwitch(ctx, j, run, rl, false)
 }
 
@@ -931,7 +1281,8 @@ func (e *Engine) Restart(ctx context.Context, rl *runlog.Log) control.Run {
 }
 
 // RestoreBackup writes a backup back into the volumes. The webmail is
-// down while it runs.
+// down while it runs, and live data is not modified until every volume
+// has been unpacked and verified.
 func (e *Engine) RestoreBackup(ctx context.Context, id string, rl *runlog.Log) control.Run {
 	st := e.State.Get()
 	now := e.Clock.Now().UTC()
@@ -940,6 +1291,7 @@ func (e *Engine) RestoreBackup(ctx context.Context, id string, rl *runlog.Log) c
 		return e.finish(rl, run, control.ResultFailed, codes.Wrap(codes.NotInstalled, errors.New("nothing is installed")), nil)
 	}
 	if _, err := e.Backups.Get(id); err != nil {
+		run.Note = restoreFailureNote(err, true)
 		return e.finish(rl, run, control.ResultFailed, err, nil)
 	}
 	cur := *st.Current
@@ -951,21 +1303,38 @@ func (e *Engine) RestoreBackup(ctx context.Context, id string, rl *runlog.Log) c
 func (e *Engine) restoreFrom(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, step string) control.Run {
 	name := Container(j.From.Slot)
 	if step == state.StepStopOld || step == state.StepRestore {
-		e.journal(j, state.StepStopOld)
-		rl.Printf("stopping %s, the webmail is down until the restore finishes", name)
-		if err := e.Docker.Stop(ctx, name, e.Cfg.StopTimeout); err != nil {
-			rl.Printf("warning: stop: %v", err)
+		_, paused, err := e.safeRestoreWebmail(ctx, j, &run, rl, j.Restore, j.From.Ref(), false)
+		if paused != nil {
+			return *paused
 		}
-		e.journal(j, state.StepRestore)
-		if err := e.Backups.Restore(ctx, j.Restore, j.From.Ref(), e.Install, rl.Printf); err != nil {
-			e.ensureRunning(ctx, j.From, rl)
+		if err != nil {
+			keptRunning := j.Step == state.StepPrepare
+			run.Note = restoreFailureNote(err, keptRunning)
+			if !keptRunning {
+				e.ensureRunning(ctx, j.From, rl)
+				if e.Proxy.Port() != Port(j.From.Slot) {
+					if serr := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); serr != nil {
+						rl.Printf("switching Caddy back failed: %v", serr)
+					}
+				}
+				if werr := e.waitReady(ctx, name, Port(j.From.Slot), rl); werr != nil && ctx.Err() == nil {
+					rl.Printf("warning: %s did not report ready after restarting with old data: %v", name, werr)
+				}
+			}
 			return e.finish(rl, run, control.ResultFailed, err, nil)
 		}
 	}
+	j.RestoreDir = ""
 	e.journal(j, state.StepStart)
 	e.ensureRunning(ctx, j.From, rl)
 	e.journal(j, state.StepReady)
 	if err := e.waitReady(ctx, name, Port(j.From.Slot), rl); err != nil {
+		if ctx.Err() != nil {
+			// Agent shutting down while waiting for the already-restored
+			// container: leave the journal at StepReady for the next start.
+			rl.Printf("agent stopped while waiting for %s to become ready; recovery will finish on restart", name)
+			return run
+		}
 		return e.finish(rl, run, control.ResultFailed, err, nil)
 	}
 	return e.complete(ctx, j, run, rl)
@@ -996,19 +1365,29 @@ func (e *Engine) Recover(ctx context.Context, rl *runlog.Log) *control.Run {
 	if j.Action == "update" {
 		run.Action = control.RunUpdate
 	}
-	rl.Printf("the agent stopped during this run at step %q, recovering", j.Step)
-	interrupted := codes.Wrap(codes.Interrupted, fmt.Errorf("the agent stopped at step %s", j.Step))
+	rl.Printf("the agent stopped during this run at step %q, recovering", j.StepLabel())
+	interrupted := codes.Wrap(codes.Interrupted, fmt.Errorf("the agent stopped at step %s", j.StepLabel()))
 	var r control.Run
 	switch j.Action {
 	case "update", "restart":
 		r = e.recoverSwap(ctx, j, run, rl, interrupted)
 	case "rollback":
-		switch {
-		case stepIndex(j.Step) <= stepIndex(state.StepPull):
+		switch j.Step {
+		case state.StepPrepare, state.StepPull:
+			if j.From != nil {
+				e.ensureRunning(ctx, j.From, rl)
+			}
+			run.Note = restoreFailureNote(interrupted, true)
 			r = e.finish(rl, run, control.ResultFailed, interrupted, nil)
-		case j.Step == state.StepStopOld || j.Step == state.StepRestore:
-			r = e.rollbackFrom(ctx, j, run, rl, state.StepStopOld)
-		case j.Step == state.StepStart || j.Step == state.StepReady:
+		case state.StepStopOld:
+			if j.From != nil {
+				e.ensureRunning(ctx, j.From, rl)
+			}
+			run.Note = restoreFailureNote(interrupted, false)
+			r = e.finish(rl, run, control.ResultFailed, interrupted, nil)
+		case state.StepRestore:
+			r = e.rollbackFrom(ctx, j, run, rl, j.Step)
+		case state.StepStart, state.StepReady:
 			r = e.startAndSwitch(ctx, j, run, rl, false)
 		default:
 			r = e.recoverSwap(ctx, j, run, rl, interrupted)
@@ -1016,7 +1395,19 @@ func (e *Engine) Recover(ctx context.Context, rl *runlog.Log) *control.Run {
 	case "restore":
 		switch j.Step {
 		case state.StepPrepare:
+			if j.From != nil {
+				e.ensureRunning(ctx, j.From, rl)
+			}
+			run.Note = restoreFailureNote(interrupted, true)
 			r = e.finish(rl, run, control.ResultFailed, interrupted, nil)
+		case state.StepStopOld:
+			if j.From != nil {
+				e.ensureRunning(ctx, j.From, rl)
+			}
+			run.Note = restoreFailureNote(interrupted, false)
+			r = e.finish(rl, run, control.ResultFailed, interrupted, nil)
+		case state.StepRestore:
+			r = e.restoreFrom(ctx, j, run, rl, j.Step)
 		case state.StepStart, state.StepReady:
 			r = e.restoreFrom(ctx, j, run, rl, state.StepStart)
 		default:

@@ -34,9 +34,9 @@ describe('local counters under a flood of other keys', () => {
   afterEach(() => resetLocalStoreForTests());
 
   it('keeps the admin sign-in ceiling when 50,000 other clients show up', async () => {
-    // Use up the ceiling: 50 wrong passwords, each from another address (5 per address are allowed).
+    // Use up the ceiling: 50 wrong passwords, each from another /48 (5 per /64, 20 per /48 are allowed).
     for (let i = 0; i < 50; i++) {
-      expect((await checkRateLimit(`2001:db8:a:${i.toString(16)}::1`)).allowed).toBe(true);
+      expect((await checkRateLimit(`2001:db8:${(0x100 + i).toString(16)}:1::1`)).allowed).toBe(true);
     }
     expect((await checkRateLimit('2001:db8:b:1::1')).allowed).toBe(false);
 
@@ -119,7 +119,7 @@ describe('sign-in budgets under a flood of clients', () => {
     const budget = createFailureBudget({ name: 'flood-test', clientMax: 5, globalMax: 30 });
     const now = Date.now();
     let granted = 0;
-    for (let i = 0; i < 12_000; i++) if (await budget.reserve(`2001:db8:d:${i.toString(16)}::1`, now)) granted++;
+    for (let i = 0; i < 12_000; i++) if (await budget.reserve(`2001:db8:${(0x1000 + i).toString(16)}:1::1`, now)) granted++;
     expect(granted).toBe(30);
     expect(await budget.reserve('2001:db8:e:1::1', now)).toBeNull();
   }, 60_000);

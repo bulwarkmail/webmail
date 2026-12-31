@@ -171,8 +171,12 @@
       "other_account": "Prihlásenie bolo prijaté, ale poštový server nepotvrdil, že ide o rovnaký účet.",
       "name_in_use": "Táto adresa patrila inému účtu, ktorý je stále v tomto prehliadači. Najprv tu tento účet odstráňte a potom sa znova prihláste.",
       "not_waiting": "Tento účet bol prihlásený alebo odstránený na inej karte. Otvorte prihlasovaciu stránku znova.",
-      "account_limit": "Zoznam účtov je plný. Najprv tu niektorý účet odstráňte a potom sa znova prihláste."
+      "account_limit": "Zoznam účtov je plný. Najprv tu niektorý účet odstráňte a potom sa znova prihláste.",
+      "store_not_cleared": "Údaje uložené v tomto zariadení pod týmto názvom sa nepodarilo odložiť nabok. Zatvorte ostatné karty Bulwarku a skúste to znova.",
+      "browser_storage_full": "Úložisko prehliadača pre Bulwark je plné, preto sa údaje uložené tu pod týmto názvom nepodarilo odložiť nabok. Odhláste účet, ktorý tu už nepotrebujete, a skúste to znova, alebo vymažte údaje tejto stránky v nastaveniach prehliadača. Tým sa vymažú aj neodoslané správy uložené tu."
     },
+    "remove_unsent": "S týmto účtom sa odstráni: {items}.",
+    "remove_unsent_unknown": "Tento účet tu môže mať neodoslané správy alebo neuložené zmeny. Odstránia sa.",
     "sign_in_as_new": "Prihlásiť sa ako nový účet",
     "show_password": "Zobraziť heslo",
     "hide_password": "Skryť heslo",
@@ -1305,6 +1309,7 @@
     "add_link": "Pridať odkaz",
     "draft_saved": "Koncept bol uložený",
     "save_failed": "Uloženie zlyhalo",
+    "plugin_save_failed": "Koncept sa neuložil, pretože ho doplnok nedokázal pripraviť.",
     "discard_signed_out": "Koncept nebol odstránený: účet, v ktorom bol uložený, už nie je prihlásený. Zostáva v konceptoch tohto účtu.",
     "to_placeholder": "E-mailové adresy príjemcov",
     "cc_placeholder": "Príjemcovia kópie",
@@ -6988,6 +6993,19 @@
     "reload": "Načítať znova"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# neodoslaná správa} few {# neodoslané správy} many {# neodoslanej správy} other {# neodoslaných správ}}",
+      "changes": "{count, plural, one {# zmena neuložená na serveri} few {# zmeny neuložené na serveri} many {# zmeny neuloženej na serveri} other {# zmien neuložených na serveri}}"
+    },
+    "set_aside": {
+      "text": "V tomto zariadení je uzavreto uložené z predchádzajúceho účtu s týmto názvom: {items}.",
+      "text_unknown": "V tomto zariadení môžu byť uzavreto uložené neodoslané správy alebo neuložené zmeny predchádzajúceho účtu s týmto názvom.",
+      "delete": "Odstrániť",
+      "delete_note": "Nezobrazujú sa ani neodosielajú. Odstránenie sa nedá vrátiť späť.",
+      "checking": "Bulwark ešte overuje niečo, čo je v tomto zariadení uložené pre tento účet. Pomôže zatvoriť jeho ostatné karty.",
+      "own": "Vaše predchádzajúce neodoslané správy a zmeny sú uložené v tomto zariadení. Vrátia sa, keď na odoslanie nebude čakať nič iné.",
+      "since": "Od {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Čítajte a píšte poštu na tomto zariadení bez pripojenia.",
@@ -10500,6 +10518,9 @@
       "website_url": "URL webu firmy",
       "username_placeholder": "Zástupný text poľa e-mailu pri prihlásení",
       "forgot_password_url": "URL pre „Zabudli ste heslo?“",
+      "welcome_title": "Uvítací nadpis",
+      "welcome_text": "Uvítací text",
+      "welcome_text_description": "Zobrazuje sa s nadpisom v prihlasovacej karte alebo vedľa nej pri rozdelenom rozložení na širokej obrazovke. Prázdny riadok začína nový odsek. Funguje **tučné písmo**, *kurzíva* aj [odkazy](https://example.com).",
       "accessibility_statement_url": "URL vyhlásenia o prístupnosti",
       "accessibility_feedback_url": "Nahlásiť bariéru (URL alebo e-mail)",
       "feedback_placeholder": "{url} alebo {email}",

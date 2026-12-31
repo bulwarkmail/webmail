@@ -4,6 +4,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
 import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
 import { IS_LITE } from '@/lib/lite';
+import { STORAGE_FULL, STORE_NOT_CLEARED } from '@/lib/offline/state';
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 
 /** What a failed sign-in or restore means: which message the login page shows, and whether it was an outage. */
@@ -19,6 +20,8 @@ const ERROR_PATTERNS: Array<{ key: string; matches: string[] }> = [
   { key: 'name_in_use', matches: ['NAME_IN_USE'] },
   { key: 'not_waiting', matches: ['NOT_WAITING'] },
   { key: 'account_limit', matches: ['Maximum of'] },
+  { key: 'store_not_cleared', matches: [STORE_NOT_CLEARED] },
+  { key: 'browser_storage_full', matches: [STORAGE_FULL] },
   { key: 'invalid_credentials', matches: ['Invalid username or password', '401', 'Unauthorized'] },
   { key: 'connection_failed', matches: ['network', 'Failed to fetch', 'NetworkError', 'ECONNREFUSED', 'Load failed', 'cancelled'] },
   { key: 'server_error', matches: ['500', '502', '503', '504', 'Internal Server Error', 'Service Unavailable'] },
@@ -60,7 +63,7 @@ export function classifyLoginError(error: unknown): string {
 }
 
 /** Failures every sign-in path names the same way. */
-const SHARED_KEYS = ['too_many_attempts', 'server_too_old', 'other_account', 'name_in_use', 'not_waiting', 'account_limit'];
+const SHARED_KEYS = ['too_many_attempts', 'server_too_old', 'other_account', 'name_in_use', 'not_waiting', 'account_limit', 'store_not_cleared', 'browser_storage_full'];
 
 /** The error a redirect or hand-off sign-in keeps: its own message, except for the {@link SHARED_KEYS}. */
 export function signInFailureKey(error: unknown): string {

@@ -3,7 +3,9 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
@@ -207,5 +209,193 @@ func TestWebmailSpecWithoutMailProxy(t *testing.T) {
 	spec := r.e.Spec(SlotA, img)
 	if spec.Network != layout.MailProxyNetwork || !slices.Contains(spec.Env, "LEGACY_PROXY_URL=http://legacy-proxy:8080") {
 		t.Fatalf("with the mail proxy: %+v", spec)
+	}
+}
+
+// Mail proxy automatic failed-update rollback when disk fills after start must
+// not wipe proxy.db, must remove unpacked files, pause with DiskFull + GB
+// needed, and finish cleanly once space is freed and the agent restarts.
+func TestMailProxyAutoRollbackFullDiskPausesAndResumes(t *testing.T) {
+	r := proxyRig(t)
+	r.docker.onRun = func(spec docker.RunSpec) {
+		if spec.Name == layout.ContainerMailProxy && digestOf(spec.Image) == dMigrateBroken {
+			r.docker.mu.Lock()
+			r.docker.volFS[layout.MailProxyVolume] = docker.FSInfo{ID: "fs-proxy", Free: 1024, BlockSize: 4096}
+			r.docker.mu.Unlock()
+		}
+	}
+	run := r.updateProxy(dMigrateBroken, "1.3.0")
+	if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DiskFull {
+		t.Fatalf("got %+v, want failed (disk-full)", run)
+	}
+	if !strings.Contains(run.Note, "GB") {
+		t.Fatalf("note missing GB: %q", run.Note)
+	}
+	if got := r.docker.volumes[layout.MailProxyVolume]["proxy.db"]; got != "migrated" {
+		t.Fatalf("proxy.db was wiped: %q", got)
+	}
+	if r.docker.stagedCount() != 0 {
+		t.Fatalf("unpacked proxy dir not removed")
+	}
+	if r.docker.running(layout.ContainerMailProxy) {
+		t.Fatal("mail proxy running while rollback paused")
+	}
+	p := r.e.State.Get().MailProxy
+	if p.Journal == nil || p.Last == nil || *p.Last.Reason != codes.DiskFull {
+		t.Fatalf("mailProxy state = %+v", p)
+	}
+
+	// Free space and restart agent -> rollback finishes cleanly.
+	r.docker.volFS[layout.MailProxyVolume] = docker.FSInfo{ID: "fs-proxy", Free: 10 << 30, BlockSize: 4096}
+	r.e = r.engine()
+	r.setUpProxy()
+	l := r.log("mail-proxy-recover")
+	defer l.Close()
+	rec := r.e.RecoverProxy(context.Background(), l)
+	if rec == nil || rec.Result != control.ResultRolledBack {
+		t.Fatalf("recovered = %+v", rec)
+	}
+	r.assertProxy("1.2.0", dOld, "logins")
+}
+
+// Point 4 (mail proxy): CheckRestore runs right after backup; DiskFull aborts
+// before starting the new proxy and restarts the old one, while other errors
+// only log a warning.
+func TestMailProxyUpdateChecksRollbackSpaceBeforeStartingTarget(t *testing.T) {
+	t.Run("disk-full-stops-before-starting-target", func(t *testing.T) {
+		r := proxyRig(t)
+		r.docker.volFS[layout.MailProxyVolume] = docker.FSInfo{ID: "fs-proxy", Free: 1024, BlockSize: 4096}
+		startedTarget := false
+		r.docker.onRun = func(spec docker.RunSpec) {
+			if digestOf(spec.Image) == dNew {
+				startedTarget = true
+			}
+		}
+		run := r.updateProxy(dNew, "1.2.1")
+		if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DiskFull {
+			t.Fatalf("got %+v, want failed (disk-full)", run)
+		}
+		if startedTarget {
+			t.Fatal("started target mail proxy despite insufficient rollback space")
+		}
+		if slices.Contains(r.e.State.Get().MailProxy.Skipped, "1.2.1") {
+			t.Fatal("disk-full must not skip target mail proxy")
+		}
+		r.assertProxy("1.2.0", dOld, "logins")
+	})
+
+	t.Run("other-check-error-only-warns", func(t *testing.T) {
+		r := proxyRig(t)
+		r.docker.volFSErr = map[string]error{layout.MailProxyVolume: errors.New("stat failed")}
+		run := r.updateProxy(dNew, "1.2.1")
+		if run.Result != control.ResultOK {
+			t.Fatalf("non-disk-full check error blocked mail proxy update: %+v", run)
+		}
+		r.assertProxy("1.2.1", dNew, "new-format")
+	})
+}
+
+func TestMailProxyPausedNotesTellTheTruth(t *testing.T) {
+	t.Run("failed-undo-between-two-states", func(t *testing.T) {
+		r := proxyRig(t)
+		r.updateProxy(dNew, "1.2.1")
+		r.docker.onSwap = func(volume, dirName string) error { return errors.New("swap io") }
+		r.docker.onUndo = func(volume, dirName string) error { return errors.New("undo io") }
+		run := r.e.RollbackProxy(context.Background(), true, r.log("mail-proxy-rollback"))
+		if run.Result != control.ResultFailed {
+			t.Fatalf("got %+v", run)
+		}
+		if !strings.Contains(run.Note, "between two states") || !strings.Contains(run.Note, "don't start the mail proxy by hand") {
+			t.Fatalf("unexpected note: %q", run.Note)
+		}
+		if strings.Contains(run.Note, "not changed") {
+			t.Fatalf("note falsely claimed data was not changed: %q", run.Note)
+		}
+	})
+
+	t.Run("failed-discard-after-commit", func(t *testing.T) {
+		r := proxyRig(t)
+		r.updateProxy(dNew, "1.2.1")
+		r.docker.onDiscard = func(volume, dirName string) error { return errors.New("rm busy") }
+		run := r.e.RollbackProxy(context.Background(), true, r.log("mail-proxy-rollback"))
+		if run.Result != control.ResultFailed {
+			t.Fatalf("got %+v", run)
+		}
+		if !strings.Contains(run.Note, "backup is in place, only the old copy couldn't be removed") {
+			t.Fatalf("unexpected note: %q", run.Note)
+		}
+		if strings.Contains(run.Note, "not changed") {
+			t.Fatalf("note falsely claimed data was not changed: %q", run.Note)
+		}
+	})
+}
+
+func TestMailProxyRollbackRestoreDataFullDiskKeepsRunning(t *testing.T) {
+	r := proxyRig(t)
+	if run := r.updateProxy(dNew, "1.2.1"); run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	r.docker.volFS[layout.MailProxyVolume] = docker.FSInfo{ID: "fs-proxy", Free: 1024, BlockSize: 4096}
+	l := r.log("mail-proxy-rollback")
+	defer l.Close()
+	run := r.e.RollbackProxy(context.Background(), true, l)
+	if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.DiskFull {
+		t.Fatalf("got %+v", run)
+	}
+	if !strings.Contains(run.Note, "GB") || !strings.Contains(run.Note, "kept running") {
+		t.Fatalf("note = %q", run.Note)
+	}
+	r.assertProxy("1.2.1", dNew, "new-format")
+}
+
+func TestMailProxyRollbackCrashRecovery(t *testing.T) {
+	for _, phase := range []string{state.PhaseStage, state.PhaseSwap, state.PhaseCommit} {
+		t.Run(phase, func(t *testing.T) {
+			r := proxyRig(t)
+			if run := r.updateProxy(dNew, "1.2.1"); run.Result != control.ResultOK {
+				t.Fatalf("%+v", run)
+			}
+			crashed := false
+			r.e.Changed = func() {
+				if p := r.e.State.Get().MailProxy; p != nil && p.Journal != nil && p.Journal.RestorePhase == phase {
+					if p.Journal.Step != proxyStepWatch {
+						t.Errorf("mailProxy journal step = %q, want %q for 1.26.3 guard compatibility", p.Journal.Step, proxyStepWatch)
+					}
+					r.e.Changed = nil
+					panic("crash")
+				}
+			}
+			func() {
+				defer func() {
+					if recover() != nil {
+						crashed = true
+					}
+				}()
+				r.e.RollbackProxy(context.Background(), true, r.log("mail-proxy-rollback"))
+			}()
+			if !crashed {
+				t.Fatalf("never reached %s", phase)
+			}
+			r.e = r.engine()
+			r.setUpProxy()
+			rec := r.e.RecoverProxy(context.Background(), r.log("mail-proxy-recover"))
+			if rec == nil {
+				t.Fatal("no recovery")
+			}
+			if phase == state.PhaseCommit {
+				if rec.Result != control.ResultOK {
+					t.Fatalf("commit recovery = %+v", rec)
+				}
+				r.assertProxy("1.2.0", dOld, "logins")
+			} else {
+				if rec.Result != control.ResultFailed || *rec.Reason != codes.Interrupted {
+					t.Fatalf("%s recovery = %+v", phase, rec)
+				}
+				r.assertProxy("1.2.1", dNew, "new-format")
+			}
+			if r.docker.stagedCount() != 0 {
+				t.Fatalf("leftover staged dirs after %s recovery", phase)
+			}
+		})
 	}
 }

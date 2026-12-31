@@ -5,7 +5,7 @@ import { isPastMaxAge, limitsEnforcedSince, readSignInStamp } from '@/lib/auth/s
 import { sessionCookieName, stalwartAuthContextCookieName } from '@/lib/auth/session-cookie';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { revokeWopiTokens, type WopiSignIn } from '@/lib/wopi/revocation';
-import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 
 export { stalwartAuthContextCookieName };
 
@@ -178,5 +178,6 @@ export async function setStalwartAuthContext(slot: number, context: StalwartAuth
 }
 
 export function clearStalwartAuthContextInStore(cookieStore: CookieStore, slot: number): void {
-  cookieStore.delete(stalwartAuthContextCookieName(slot));
+  const name = stalwartAuthContextCookieName(slot);
+  if (cookieStore.get(name)) deleteCookie(cookieStore, name);
 }

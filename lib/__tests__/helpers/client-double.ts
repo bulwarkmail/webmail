@@ -29,6 +29,7 @@ const SYNC_DEFAULTS: { [K in SyncKey]: () => ReturnType<IJMAPClient[K]> } = {
   updateBasicAuth: () => undefined,
   getAccountId: () => 'me',
   getUsername: () => 'me@example.com',
+  getTypedUsername: () => 'me@example.com',
   getClientKind: () => 'server',
   hasClientFeature: () => false,
   getBasicPassword: () => null,

@@ -171,8 +171,12 @@
       "other_account": "S'ha acceptat l'inici de sessió, però el servidor de correu no confirma que sigui el mateix compte.",
       "name_in_use": "Aquesta adreça era d'un altre compte que encara és en aquest navegador. Primer elimineu aquell compte d'aquí i torneu a iniciar la sessió.",
       "not_waiting": "S'ha iniciat la sessió en aquest compte o s'ha eliminat en una altra pestanya. Torneu a obrir la pàgina d'inici de sessió.",
-      "account_limit": "La llista de comptes és plena. Primer elimineu un compte d'aquí i torneu a iniciar la sessió."
+      "account_limit": "La llista de comptes és plena. Primer elimineu un compte d'aquí i torneu a iniciar la sessió.",
+      "store_not_cleared": "Les dades desades en aquest dispositiu amb aquest nom no s'han pogut apartar. Tanqueu les altres pestanyes de Bulwark i proveu-ho de nou.",
+      "browser_storage_full": "L'emmagatzematge del navegador per a Bulwark és ple i les dades desades aquí amb aquest nom no s'han pogut apartar. Tanqueu la sessió d'un compte que ja no necessiteu aquí i proveu-ho de nou, o suprimiu les dades d'aquest lloc a la configuració del navegador. Això també suprimeix els missatges no enviats desats aquí."
     },
+    "remove_unsent": "Amb aquest compte se suprimiran: {items}.",
+    "remove_unsent_unknown": "És possible que aquest compte tingui aquí missatges no enviats o canvis no desats. Se suprimiran.",
     "sign_in_as_new": "Inicia la sessió com a compte nou",
     "show_password": "Mostra la contrasenya",
     "hide_password": "Amaga la contrasenya",
@@ -1305,6 +1309,7 @@
     "add_link": "Afegeix un enllaç",
     "draft_saved": "S'ha desat l'esborrany",
     "save_failed": "No s'ha pogut desar",
+    "plugin_save_failed": "No s'ha desat l'esborrany perquè un connector no l'ha pogut preparar.",
     "discard_signed_out": "No s'ha suprimit l'esborrany: el compte on es va desar ja no té la sessió iniciada. Es queda als esborranys d'aquell compte.",
     "to_placeholder": "Adreces electròniques dels destinataris",
     "cc_placeholder": "Destinataris amb CC",
@@ -6989,6 +6994,19 @@
     "reload": "Torna a carregar"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# missatge sense enviar} other {# missatges sense enviar}}",
+      "changes": "{count, plural, one {# canvi que no s'ha desat al servidor} other {# canvis que no s'han desat al servidor}}"
+    },
+    "set_aside": {
+      "text": "Es conserven tancats en aquest dispositiu, d'un compte anterior amb aquest nom: {items}.",
+      "text_unknown": "És possible que en aquest dispositiu es conservin tancats missatges no enviats o canvis no desats d'un compte anterior amb aquest nom.",
+      "delete": "Suprimeix",
+      "delete_note": "No es mostren ni s'envien. La supressió no es pot desfer.",
+      "checking": "Bulwark encara comprova una cosa desada en aquest dispositiu per a aquest compte. Tancar les seves altres pestanyes hi ajuda.",
+      "own": "Els vostres missatges i canvis anteriors no enviats estan desats en aquest dispositiu. Tornaran quan no hi hagi res més pendent d'enviar.",
+      "since": "Des del {date}"
+    },
     "settings": {
       "title": "Sense connexió",
       "description": "Llegiu i escriviu correu en aquest dispositiu sense connexió.",
@@ -10501,6 +10519,9 @@
       "website_url": "URL del lloc web de l'empresa",
       "username_placeholder": "Text d'exemple del correu a l'inici de sessió",
       "forgot_password_url": "URL de «Heu oblidat la contrasenya?»",
+      "welcome_title": "Títol de benvinguda",
+      "welcome_text": "Text de benvinguda",
+      "welcome_text_description": "Es mostra amb el títol a la targeta d’inici de sessió, o al seu costat amb la disposició dividida en una pantalla ampla. Una línia en blanc comença un paràgraf nou. La **negreta**, la *cursiva* i els [enllaços](https://example.com) funcionen.",
       "accessibility_statement_url": "URL de la declaració d'accessibilitat",
       "accessibility_feedback_url": "Informa d'una barrera (URL o correu electrònic)",
       "feedback_placeholder": "{url} o {email}",

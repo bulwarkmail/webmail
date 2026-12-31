@@ -249,7 +249,7 @@ export async function DELETE(request: NextRequest) {
     const actor = (await currentAdminActor()) ?? null;
     let signedOut: boolean;
     try {
-      signedOut = await clearAdminSessionCookie();
+      signedOut = await clearAdminSessionCookie(request);
     } catch (error) {
       if (!isStoreUnavailableError(error)) throw error;
       // Nothing was signed out, and the cookie stays for the next try, which
