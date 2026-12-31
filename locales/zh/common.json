@@ -2520,6 +2520,11 @@
         "preview": "尽可能预览",
         "download": "立即下载"
       },
+      "attachment_preview_in": {
+        "label": "预览打开方式",
+        "window": "覆盖整个窗口",
+        "mail_area": "在邮件区域中"
+      },
       "emails_per_page": {
         "10": "10 封邮件",
         "25": "25 封邮件",

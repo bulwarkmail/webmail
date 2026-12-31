@@ -2523,6 +2523,11 @@
         "preview": "Anteprima quando possibile",
         "download": "Scarica immediatamente"
       },
+      "attachment_preview_in": {
+        "label": "Apri le anteprime",
+        "window": "Sull'intera finestra",
+        "mail_area": "Nell'area della posta"
+      },
       "emails_per_page": {
         "10": "10 messaggi",
         "25": "25 messaggi",

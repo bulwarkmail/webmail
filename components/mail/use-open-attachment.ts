@@ -14,7 +14,7 @@ import type { EmailBlobContext } from "@/stores/email/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 
-/** An attachment shown over the page. */
+/** An attachment shown over the page or in the mail area. */
 export interface PreviewedAttachment {
   blobId: string;
   name: string;
@@ -36,6 +36,17 @@ export interface OpenAttachmentOptions {
   linksOff?: boolean;
   /** A menu entry that names a place, for a PDF, an image or a document. */
   place?: Pick<OpenDocumentOptions, "place" | "tab">;
+}
+
+/**
+ * Whether the open preview is in the mail area, as "Open previews" says where the area is
+ * wide enough. A file that is open stays where it is when the setting or the width changes.
+ */
+export function usePreviewInArea(open: boolean, fits = true): boolean {
+  const wanted = useSettingsStore((state) => state.attachmentPreviewIn === "mail-area") && fits;
+  const [inArea, setInArea] = useState(wanted);
+  if (!open && inArea !== wanted) setInArea(wanted);
+  return open && inArea;
 }
 
 /**

@@ -2522,6 +2522,11 @@
         "preview": "Mümkünse önizle",
         "download": "Anında indir"
       },
+      "attachment_preview_in": {
+        "label": "Önizlemeleri açma yeri",
+        "window": "Tüm pencerenin üzerinde",
+        "mail_area": "Posta alanında"
+      },
       "emails_per_page": {
         "10": "10 e-posta",
         "25": "25 e-posta",

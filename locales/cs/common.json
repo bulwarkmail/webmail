@@ -2521,6 +2521,11 @@
         "preview": "Náhled, pokud je to možné",
         "download": "Okamžitě stáhnout"
       },
+      "attachment_preview_in": {
+        "label": "Otevírat náhledy",
+        "window": "Přes celé okno",
+        "mail_area": "V oblasti pošty"
+      },
       "emails_per_page": {
         "10": "10 zpráv",
         "25": "25 zpráv",

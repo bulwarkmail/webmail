@@ -2521,6 +2521,11 @@
         "preview": "Podgląd, gdy to możliwe",
         "download": "Pobierz natychmiast"
       },
+      "attachment_preview_in": {
+        "label": "Otwieraj podgląd",
+        "window": "Na całym oknie",
+        "mail_area": "W obszarze poczty"
+      },
       "emails_per_page": {
         "10": "10 wiadomości",
         "25": "25 wiadomości",

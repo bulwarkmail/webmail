@@ -234,7 +234,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
   // Back closes the preview instead of leaving Files.
   useCloseOnBack({ onBack: onClose, active: layer !== "pane" || nested === true });
-  const closeFromBackdrop = useBackdropClose(layer === "pane" ? noClose : onClose);
+  const closeFromBackdrop = useBackdropClose(layer === "pane" || layer === "area" ? noClose : onClose);
 
   const fileType = resolvedFileType;
   // The browser's own tab for it has no watermark, prints, and has its links on.
@@ -465,7 +465,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
     { id: "zoom-in", label: t("zoom_in"), icon: ZoomIn, onClick: () => pdf.zoom(1) },
     { id: "search", label: tCommon("search"), icon: Search, onClick: () => pdf.openSearch(), apart: true },
   ] : [];
-  const inPane = layer === "pane";
+  const inPane = layer === "pane" || layer === "area";
   // In a tab the file has the whole of it; over the page it is a sheet on the dimmed page.
   const sheet = inPane ? "h-full w-full overflow-auto bg-background p-6" : "max-h-full w-full max-w-4xl overflow-auto rounded-lg bg-background p-6";
   const note = inPane ? "w-full max-w-lg p-8" : "w-full max-w-lg rounded-lg bg-background p-8";

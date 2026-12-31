@@ -2521,6 +2521,11 @@
         "preview": "可能ならプレビューを開く",
         "download": "すぐにダウンロード"
       },
+      "attachment_preview_in": {
+        "label": "プレビューを開く場所",
+        "window": "ウィンドウ全体",
+        "mail_area": "メールの領域内"
+      },
       "emails_per_page": {
         "10": "10件",
         "25": "25件",

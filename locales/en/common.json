@@ -2516,6 +2516,11 @@
         "preview": "Preview when possible",
         "download": "Download immediately"
       },
+      "attachment_preview_in": {
+        "label": "Open previews",
+        "window": "Over the whole window",
+        "mail_area": "In the mail area"
+      },
       "emails_per_page": {
         "10": "10 emails",
         "25": "25 emails",

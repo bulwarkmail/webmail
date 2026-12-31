@@ -2522,6 +2522,11 @@
         "preview": "Førehandsvis når det er mogleg",
         "download": "Last ned med éin gong"
       },
+      "attachment_preview_in": {
+        "label": "Opne førehandsvisingar",
+        "window": "Over heile vindauget",
+        "mail_area": "I e-postområdet"
+      },
       "emails_per_page": {
         "10": "10 e-postar",
         "25": "25 e-postar",

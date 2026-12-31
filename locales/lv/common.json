@@ -2520,6 +2520,11 @@
         "preview": "Priekšskatīt, ja iespējams",
         "download": "Lejupielādēt nekavējoties"
       },
+      "attachment_preview_in": {
+        "label": "Atvērt priekšskatījumus",
+        "window": "Pāri visam logam",
+        "mail_area": "Pasta apgabalā"
+      },
       "emails_per_page": {
         "10": "10 vēstules",
         "25": "25 vēstules",

@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight, Download, MoreVertical, Puzzle, X } from "@/components/icons";
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, MoreVertical, Puzzle, X } from "@/components/icons";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { ToolbarButton } from "@/components/ui/toolbar";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -13,6 +13,7 @@ import { coverWindowRow } from "@/lib/desktop/window-row";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { cn } from "@/lib/cn";
+import { isAppShortcutBlocked } from "@/lib/keyboard";
 
 export interface PreviewNeighbours {
   /** The previous and next previewable file of the folder, if any. */
@@ -86,7 +87,7 @@ interface PreviewShellProps {
 }
 
 /** `pane`: in a tab or window of its own, which has the name and the close. No dialog. */
-export type PreviewLayer = "page" | "over-dialogs" | "pane";
+export type PreviewLayer = "page" | "over-dialogs" | "pane" | "area";
 
 // Over plugin dialogs: the z-index of a plugin dialog and its popover
 // (plugin-dialog-host.tsx). PluginFileViewerHost comes after PluginDialogHost
@@ -94,7 +95,7 @@ export type PreviewLayer = "page" | "over-dialogs" | "pane";
 // higher: what sits at z-[100001] stays over the preview, the lock screen, the
 // session timeout dialog and a confirm or prompt the plugin opens on top.
 const OVER_DIALOGS_Z = 100000;
-const LAYER_CLASS: Record<Exclude<PreviewLayer, "pane">, string> = { page: "z-50", "over-dialogs": "z-[100000]" };
+const LAYER_CLASS: Record<Exclude<PreviewLayer, "pane" | "area">, string> = { page: "z-50", "over-dialogs": "z-[100000]" };
 
 const NO_ACTIONS: PreviewAction[] = [];
 
@@ -110,15 +111,17 @@ const FOLD_NEIGHBOURS = 3;
  */
 export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIONS, tools, viewActions = NO_ACTIONS, search, onKey, neighbours, source, layer = "page", nested = false, children }: PreviewShellProps) {
   useCornerInUse();
-  useEffect(() => (layer === "pane" ? undefined : coverWindowRow()), [layer]);
   const inPane = layer === "pane";
+  const inArea = layer === "area";
+  const modal = !inPane && !inArea;
+  useEffect(() => (modal ? coverWindowRow() : undefined), [modal]);
   const t = useTranslations("files");
   const tViewer = useTranslations("email_viewer");
   const sourceId = useId();
   const closeFromBackdrop = useBackdropClose(onClose);
   // Tab stays in the preview and the focus goes back to the file that was
   // opened when it closes. Escape is the listener below.
-  const shellRef = useFocusTrap({ isActive: !inPane, restoreFocus: true });
+  const shellRef = useFocusTrap({ isActive: modal, restoreFocus: true });
   // Its own close goes to the bar's start when the window's close is at its end.
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(bar);
@@ -127,7 +130,10 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
   const more = useContextMenu<null>();
   const ownsKeyboard = useOwnsKeyboard();
   const inFront = useIsTabInFront();
-  const keysHere = !inPane || (ownsKeyboard && inFront);
+  const keysHere = modal || (ownsKeyboard && inFront);
+  useEffect(() => {
+    if (inArea) shellRef.current?.focus({ preventScroll: true });
+  }, [inArea, shellRef]);
 
   // A single entry in a menu of its own saves nothing.
   const inMenu = menuActions.length > 1 ? menuActions : NO_ACTIONS;
@@ -178,7 +184,7 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
   }, [onKey, keysHere, shellRef]);
 
   useEffect(() => {
-    if (inPane) return;
+    if (inPane || !keysHere) return;
     // A dialog opened from the preview (Import to a mail folder…) sits on top:
     // the keys are its own.
     const inDialogAbove = (e: KeyboardEvent) => {
@@ -186,8 +192,11 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
       return !!above && !!shellRef.current && !shellRef.current.contains(above);
     };
     const keyInMenu = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest('[role="menu"]');
+    const elsewhere = (e: KeyboardEvent) => inArea && e.target instanceof Element && e.target !== document.body && !shellRef.current?.contains(e.target);
     const onEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // From a tab or a folder too, but not from the search or an open menu beside the file.
+        if (elsewhere(e) && isAppShortcutBlocked(e)) return;
         // The dialog or menu closes first; the preview stays.
         if (inDialogAbove(e) || keyInMenu(e)) return;
         e.stopPropagation();
@@ -198,7 +207,7 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
     // The arrows after the content's own keys: a zoomed image pans with them
     // and takes the key (preventDefault), the frame goes to the next file.
     const onArrow = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || !neighbours || e.ctrlKey || e.metaKey || e.altKey || inDialogAbove(e) || keyInMenu(e)) return;
+      if (e.defaultPrevented || elsewhere(e) || !neighbours || e.ctrlKey || e.metaKey || e.altKey || inDialogAbove(e) || keyInMenu(e)) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest("input, textarea, [contenteditable=true]")) return;
       const rtl = document.dir === "rtl";
@@ -218,7 +227,7 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
       window.removeEventListener("keydown", onEscape, { capture: true });
       window.removeEventListener("keydown", onArrow);
     };
-  }, [inPane, onClose, neighbours, shellRef]);
+  }, [inPane, inArea, keysHere, onClose, neighbours, shellRef]);
 
   const line = <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />;
   const buttons = search ?? (
@@ -276,6 +285,30 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
     );
   }
 
+  if (inArea) {
+    return (
+      <div
+        ref={shellRef}
+        role="region"
+        aria-label={name}
+        tabIndex={-1}
+        data-pane="preview"
+        className="relative flex h-full min-h-0 flex-col bg-muted outline-none"
+      >
+        <div ref={barRef} data-app-bar="" className="box-content flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-3">
+          <ToolbarButton label={t("close_preview")} onClick={onClose}>
+            <ArrowLeft />
+          </ToolbarButton>
+          {neighbourButtons}
+          <h3 className={cn("flex-1 truncate ps-1 text-sm font-medium", search ? "min-w-0" : "min-w-24")} title={name}>{name}</h3>
+          {buttons}
+        </div>
+        {children}
+        {moreMenu}
+      </div>
+    );
+  }
+
   return (
     <div
       ref={shellRef}
@@ -283,7 +316,7 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
       aria-modal="true"
       aria-label={name}
       aria-describedby={source ? sourceId : undefined}
-      className={`fixed inset-0 ${LAYER_CLASS[layer]} flex flex-col bg-black/80`}
+      className={`fixed inset-0 ${LAYER_CLASS[layer === "over-dialogs" ? layer : "page"]} flex flex-col bg-black/80`}
       onClick={closeFromBackdrop}
     >
       {/* Full-screen under `viewport-fit=cover`: the bar pads itself out of

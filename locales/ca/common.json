@@ -2524,6 +2524,11 @@
         "preview": "Previsualitza quan sigui possible",
         "download": "Baixa immediatament"
       },
+      "attachment_preview_in": {
+        "label": "Obre les previsualitzacions",
+        "window": "Sobre tota la finestra",
+        "mail_area": "A l'àrea del correu"
+      },
       "emails_per_page": {
         "10": "10 correus",
         "25": "25 correus",

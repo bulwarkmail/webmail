@@ -62,6 +62,9 @@ export type FirstDayOfWeek = 0 | 1 | 6; // 0 = Sunday, 1 = Monday, 6 = Saturday
 type TimeZoneSetting = 'auto' | (string & {});
 type ExternalContentPolicy = 'ask' | 'block' | 'allow';
 type MailAttachmentAction = 'preview' | 'download';
+/** Where an attachment's preview opens: over the whole window, or in the mail area with the folders beside it. */
+export const ATTACHMENT_PREVIEW_IN = ['window', 'mail-area'] as const;
+export type AttachmentPreviewIn = typeof ATTACHMENT_PREVIEW_IN[number];
 export type ToolbarPosition = 'top' | 'below-subject' | 'header';
 export type ArchiveMode = 'single' | 'year' | 'month';
 export type MailLayout = 'split' | 'focus' | 'horizontal' | 'wide';
@@ -281,6 +284,7 @@ export interface SettingsState extends AccessibilitySettings {
   plainTextFont: PlainTextFont; // Font for text/plain email bodies in the reader
   printTheme: string; // A plugin print style ('<pluginId>/<id>') or 'standard' (Settings > Appearance > Printing)
   mailAttachmentAction: MailAttachmentAction;
+  attachmentPreviewIn: AttachmentPreviewIn; // A phone always uses the whole window
   emailAlwaysLightMode: boolean; // Always render email content in light mode
   archiveMode: ArchiveMode; // How to organize archived emails: single folder, by year, or by year+month
   hoverActions: HoverEntry[]; // Quick actions shown on hover in mail list, and where the team and plugin buttons go
@@ -771,6 +775,7 @@ export const DEFAULT_SETTINGS = {
   plainTextFont: 'sans' as PlainTextFont,
   printTheme: 'standard',
   mailAttachmentAction: 'preview' as MailAttachmentAction,
+  attachmentPreviewIn: 'window' as AttachmentPreviewIn,
   emailAlwaysLightMode: false,
   archiveMode: 'single' as ArchiveMode,
   hoverActions: ['delete', 'star', 'markRead', 'archive'] as HoverEntry[],
