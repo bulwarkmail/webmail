@@ -4,7 +4,7 @@ import { loggableError, readRefusal } from '@/lib/oauth/answer-summary';
 import { oauthRequest, type OAuthRequest } from '@/lib/oauth/client-auth';
 import type { OAuthMetadata } from '@/lib/oauth/discovery';
 import { openPhoneRefreshToken, sealPhoneRefreshToken, type SealedRefresh } from '@/lib/auth/pair-bundle';
-import { clientSecretMethod, DEFAULT_CLIENT_ID, getClientSecret, getRequiredConfig, getTokenMetadata } from '@/lib/oauth/token-exchange';
+import { clientSecretMethod, DEFAULT_CLIENT_ID, defaultClientOptions, getClientSecret, getRequiredConfig, getTokenMetadata } from '@/lib/oauth/token-exchange';
 import { fetchProviderEndpoint, type ProviderRequestInit } from '@/lib/oauth/provider-fetch';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
@@ -73,6 +73,16 @@ async function forExtraAccountOnly(sealed: SealedRefresh): Promise<boolean> {
   try {
     return await phoneSignInRefused({ serverUrl: getRequiredConfig(null, { fallbackClientId: DEFAULT_CLIENT_ID }).serverUrl });
   } catch {
+    return false;
+  }
+}
+
+/** Whether the grant's client is the one configured for its server now, the default client included. */
+async function hasConfiguredClient({ serverId, clientId }: SealedRefresh): Promise<boolean> {
+  try {
+    return getRequiredConfig(serverId, await defaultClientOptions(serverId)).clientId === clientId;
+  } catch {
+    // No OAuth configured for it (any more).
     return false;
   }
 }
@@ -157,8 +167,12 @@ export async function POST(request: NextRequest) {
   if (!upstream.ok) {
     const refusal = await readRefusal(upstream, upstreamRequest);
     // 400/401/403: the grant is dead (expired, revoked, password changed) and
-    // the app signs the account out. Anything else is an outage it waits out.
-    const dead = upstream.status === 400 || upstream.status === 401 || upstream.status === 403;
+    // the app signs the account out. Anything else is an outage it waits out,
+    // and so is `invalid_client` for the client configured now: the admin fixes
+    // it, and the grant is still good then. A grant of another client, or at a
+    // server the user typed, needs a new sign-in.
+    const fixable = refusal.error === 'invalid_client' && trusted !== null && await hasConfiguredClient(sealed);
+    const dead = !fixable && [400, 401, 403].includes(upstream.status);
     logger.warn('Pair token proxy: refresh rejected', { ...refusal });
     return oauthError(dead ? 'invalid_grant' : 'temporarily_unavailable', dead ? 400 : 503);
   }
