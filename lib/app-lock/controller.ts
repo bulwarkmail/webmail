@@ -82,6 +82,7 @@ import {
 import { preloadSealing, waitForSealing, whenSealingLoaded } from './sealing-code';
 import { isVaultBusy } from './vault-lock';
 import { createListeners } from '@/lib/listeners';
+import { pageLoads } from '@/lib/page-loads';
 
 export type AppLockPhase =
   /** Off, or on and unlocked. */
@@ -101,7 +102,6 @@ const LOCK_FLUSH_MS = 15_000;
 const STORE_CLOSE_MS = 5_000;
 const OWNER_WAIT_MS = 5_000;
 const HOLDER_WAIT_MS = 1_500;
-const RELOAD_PROBE_MS = 2_000;
 /** How long a start without the lock file holds the page for the look at the vault. */
 const VAULT_LOOK_MS = 1_500;
 /** Locked on a page that couldn't reload: how often it tries again. Only the server may have been down. */
@@ -613,25 +613,8 @@ export function setReloadForTests(run: (() => void) | null): void {
   reloadSeam = run;
 }
 
-/**
- * Whether a reload would land on a page. The service worker answers this as it would answer
- * the reload (public/sw.js), from its copy of the shell when offline, so a lock with no
- * network still clears memory. Only a page with neither stays where it is.
- */
-async function pageReachable(): Promise<boolean> {
-  try {
-    const response = await fetch(window.location.href, {
-      method: 'GET',
-      cache: 'no-store',
-      headers: { 'x-bulwark-reload-probe': '1' },
-      signal: AbortSignal.timeout(RELOAD_PROBE_MS),
-    });
-    void response.body?.cancel().catch(() => {});
-    return response.status < 500;
-  } catch {
-    return false;
-  }
-}
+/** A lock with no network still clears memory when the device has a copy of the page. Only one with neither stays where it is. */
+const pageReachable = () => pageLoads(window.location.href);
 
 /** Off the screen now, out of memory as soon as a reload can land somewhere. */
 function stayUntilReachable(): void {

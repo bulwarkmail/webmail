@@ -33,6 +33,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useThemeStore } from "@/stores/theme-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePluginActions } from "@/components/plugins/plugin-actions";
+import { useOpenSettings } from "@/hooks/use-open-settings";
 import { usePluginPages, pluginPageHref } from "@/hooks/use-plugin-pages";
 import { runAction } from "@/lib/plugin-sandbox/actions";
 import { isComposingKey } from "@/lib/composing-key";
@@ -142,6 +143,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
   const tGlobalSearch = useTranslations("global_search");
   const tDocuments = useTranslations("documents");
   const router = useRouter();
+  const openSettings = useOpenSettings();
   const pathname = usePathname();
   const listId = useId();
   const optionId = (index: number) => `${listId}-option-${index}`;
@@ -239,7 +241,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
     for (const page of pluginPages) {
       apps.push(app(`go-page:${page.pluginId}:${page.id}`, lazyNamedIconComponent(page.icon, Puzzle), page.title, pluginPageHref(page), page.pluginName));
     }
-    apps.push(app("go-settings", Settings, tSidebar("settings"), "/settings"));
+    apps.push({ ...app("go-settings", Settings, tSidebar("settings"), "/settings"), run: () => { if (!navigateInApp("/settings")) openSettings(); } });
     // "c" and "/" compose and search only in Mail; another app may give the
     // same keys its own meaning (Calendar: new event, search events), listed
     // with its own commands.
@@ -306,7 +308,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
       });
     }
     return list;
-  }, [client, supportsCalendar, isFeatureEnabled, tasksAppShown, colorModeLocked, resolvedTheme, pluginActions, pluginPages, registeredGroups, accounts, activeAccountId, router, pathname, proShell, t, tSidebar, onShowShortcuts, touch, appContext, keySet]);
+  }, [client, supportsCalendar, isFeatureEnabled, tasksAppShown, colorModeLocked, resolvedTheme, pluginActions, pluginPages, registeredGroups, accounts, activeAccountId, router, openSettings, pathname, proShell, t, tSidebar, onShowShortcuts, touch, appContext, keySet]);
 
   const needle = query.trim();
   const visible = needle

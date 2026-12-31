@@ -368,7 +368,7 @@ async function respondWithDocument(request) {
     // Settings with no copy of it kept: a last-resort notice for an address
     // typed by hand, with dark mode and a link back to mail (#2522).
     const path = appPagePath(url);
-    if (path === "/settings" || (path && path.startsWith("/settings/"))) return offlineSettingsNotice();
+    if (request.mode === "navigate" && path && /^\/settings(\/|$)/.test(path)) return offlineSettingsNotice();
     throw error;
   }
 }

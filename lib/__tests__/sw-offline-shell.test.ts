@@ -131,6 +131,9 @@ describe('the offline app shell', () => {
       expect(deepSettings!.status).toBe(200);
       expect(await deepSettings!.text()).toContain('Back to mail');
       await expect(worker.request({ url: `${ORIGIN}/mail`, mode: 'navigate' })).rejects.toThrow('Failed to fetch');
+      // The app asks whether Settings would load, and the notice isn't Settings.
+      const probe = new Headers({ 'x-bulwark-reload-probe': '1' });
+      await expect(worker.request({ url: `${ORIGIN}/settings`, mode: 'cors', headers: probe })).rejects.toThrow('Failed to fetch');
     });
 
     it('keeps pop-out pages, and starts a message it never saw from the page kept for it', async () => {
