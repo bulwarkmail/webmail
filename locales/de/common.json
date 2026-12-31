@@ -7814,6 +7814,7 @@
     "message_list": "Nachrichtenliste",
     "reading_pane": "Lesebereich",
     "name_unread": "{name}, {count} ungelesen",
+    "name_overdue": "{name}, {count} overdue",
     "name_count": "{name}, {count}",
     "app_signed_out": "Bei {name} abgemeldet",
     "app_offline": "Keine Verbindung zu {name}",

@@ -7808,6 +7808,7 @@
     "message_list": "Захидлын жагсаалт",
     "reading_pane": "Унших хэсэг",
     "name_unread": "{name}, {count} уншаагүй",
+    "name_overdue": "{name}, {count} overdue",
     "name_count": "{name}, {count}",
     "app_signed_out": "{name}-с гарсан",
     "app_offline": "{name}-тэй холболт алга",

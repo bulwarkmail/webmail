@@ -7815,6 +7815,7 @@
     "message_list": "Danh sách thư",
     "reading_pane": "Ngăn đọc",
     "name_unread": "{name}, {count} chưa đọc",
+    "name_overdue": "{name}, {count} overdue",
     "name_count": "{name}, {count}",
     "app_signed_out": "Đã đăng xuất khỏi {name}",
     "app_offline": "Không có kết nối với {name}",

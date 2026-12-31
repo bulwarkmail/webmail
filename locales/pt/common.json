@@ -7816,6 +7816,7 @@
     "message_list": "Lista de mensagens",
     "reading_pane": "Painel de leitura",
     "name_unread": "{name}, {count} não lidas",
+    "name_overdue": "{name}, {count} overdue",
     "name_count": "{name}, {count}",
     "app_signed_out": "Sessão encerrada em {name}",
     "app_offline": "Sem conexão com {name}",
