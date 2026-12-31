@@ -401,7 +401,7 @@ export function setStalwartAuthContextInStore(
   const { signedInAt: _given, ...credential } = context;
   const signedInAt = signedInAtFor(cookieStore, slot, credential);
   const name = stalwartAuthContextCookieName(slot);
-  const large = headerBytes(cookieStore) > NGINX_HEADER_BYTES;
+  const large = otherSignIns(cookieStore, slot).length > 0 && headerBytes(cookieStore) > NGINX_HEADER_BYTES;
   const sealed = encryptPayload({ ...credential, ...(signedInAt !== undefined ? { signedInAt } : {}) }, 'session-context');
   const fits = cookieBytes(name, sealed) <= BROWSER_COOKIE_BYTES;
   const token = bearerToken(context.authHeader);
