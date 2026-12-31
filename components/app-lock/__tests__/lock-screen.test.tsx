@@ -29,6 +29,11 @@ const cancelHello = vi.hoisted(() => vi.fn());
 const enableHello = vi.hoisted(() => vi.fn());
 const disableHello = vi.hoisted(() => vi.fn());
 const changeAppLockPin = vi.hoisted(() => vi.fn());
+const preloadSealing = vi.hoisted(() => vi.fn(async () => null));
+vi.mock('@/lib/app-lock/sealing-code', async (original) => ({
+  ...(await original<typeof import('@/lib/app-lock/sealing-code')>()),
+  preloadSealing,
+}));
 vi.mock('@/lib/app-lock/controller', async (original) => ({
   ...(await original<typeof import('@/lib/app-lock/controller')>()),
   unlockWithPin,
@@ -61,6 +66,7 @@ beforeEach(async () => {
   unlockWithPin.mockReset();
   forgetEverything.mockReset();
   for (const mock of [unlockWithHello, cancelHello, enableHello, disableHello, changeAppLockPin]) mock.mockReset();
+  preloadSealing.mockClear();
   helloState.mockReset();
   // A browser, or a shell without Hello: what the tests above expect.
   helloState.mockResolvedValue({ shown: false, on: false });
@@ -348,6 +354,14 @@ describe('the PIN hint', () => {
 });
 
 describe('the settings', () => {
+  it('load the sealing code as soon as a new PIN is asked for, not when the lock is on', async () => {
+    render(<AppLockSettings />);
+    expect(preloadSealing).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('app-lock-switch'));
+    await screen.findByTestId('app-lock-new-pin');
+    expect(preloadSealing).toHaveBeenCalled();
+  });
+
   it('say why a PIN change was refused when the sealing code could not load, and keep the dialog open', async () => {
     const { SealingCodeMissingError } = await import('@/lib/app-lock/vault');
     changeAppLockPin.mockRejectedValue(new SealingCodeMissingError());
