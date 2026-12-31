@@ -260,8 +260,14 @@ describe('beginnings of words', () => {
     const filter = buildJMAPFilter('anna budg', { ...DEFAULT_SEARCH_FILTERS, subject: 'proj', quick: { text: 'q3 num', where: ['body'] } }, 'inbox');
     const typed = { operator: 'AND', conditions: [{ text: 'anna budg' }, { subject: 'proj' }, { body: 'q3 num' }, { inMailbox: 'inbox' }] };
     const server = (stalwart: boolean) => ({ hasAccountCapability: () => stalwart });
-    expect(filterForServer(server(false), filter, 'a')).toEqual(typed);
-    expect(filterForServer(server(true), filter, 'a')).toEqual(filter);
+    expect(filterForServer(server(false), filter)).toEqual(typed);
+    expect(filterForServer(server(true), filter)).toEqual(filter);
+  });
+
+  it('finds beginnings in an account another user shares, where Stalwart leaves its capability out', () => {
+    const filter = buildJMAPFilter('budg', DEFAULT_SEARCH_FILTERS);
+    const session = { hasAccountCapability: (_capability: string, accountId = 'own') => accountId === 'own' };
+    expect(filterForServer(session, filter)).toEqual(filter);
   });
 
   it('changes no filter but its own when going back to the words as typed', () => {

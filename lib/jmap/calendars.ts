@@ -989,7 +989,7 @@ export class CalendarSteps {
       userTimeZone && timeZone ? moveLocalDateTime(value, userTimeZone, timeZone) : value,
       timeZone,
     );
-    const range = rangeOf(filterForServer(this.c.api, filter as Record<string, unknown>, accountId));
+    const range = rangeOf(filterForServer(this.c.api, filter as Record<string, unknown>));
     const after = range.after ? bound(range.after) : undefined;
     const before = range.before ? bound(range.before) : undefined;
     const queryArgs: Record<string, unknown> = { accountId, filter: range.withBounds(after, before) };

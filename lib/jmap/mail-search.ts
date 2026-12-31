@@ -46,7 +46,7 @@ export class MailSearchSteps {
     position: number,
     options: SearchRequestOptions,
   ): Promise<SearchEmailsResult> {
-    const filter = filterForServer(this.c.api, asked, accountId || this.c.accountId);
+    const filter = filterForServer(this.c.api, asked);
     const server = (at: number) => this.#serverSearch(filter, accountId, limit, at, options);
     const hooks = getOfflineHooks();
     const searchLocal = hooks?.searchLocal;

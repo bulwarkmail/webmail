@@ -69,11 +69,15 @@ export function asTyped<T extends Filter>(filter: T): T {
   return { ...filter, conditions: conditions.map(asTyped) };
 }
 
-/** Other servers may take the `*` for a character, or find parts of words anyway: they get the words as typed. */
+/**
+ * Other servers may take the `*` for a character, or find parts of words
+ * anyway: they get the words as typed. The user's own account says which
+ * server it is; Stalwart leaves the capability out of an account another user
+ * shares.
+ */
 export function filterForServer<T extends Filter>(
-  api: { hasAccountCapability(capability: string, accountId?: string): boolean },
+  api: { hasAccountCapability(capability: string): boolean },
   filter: T,
-  accountId: string,
 ): T {
-  return api.hasAccountCapability('urn:stalwart:jmap', accountId) ? filter : asTyped(filter);
+  return api.hasAccountCapability('urn:stalwart:jmap') ? filter : asTyped(filter);
 }

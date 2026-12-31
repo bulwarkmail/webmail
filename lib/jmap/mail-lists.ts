@@ -289,7 +289,7 @@ export class MailListSteps {
           operator: "AND",
           conditions: [
             ...(Object.keys(simple).length > 0 ? [simple] : []),
-            filterForServer(this.c.api, extraFilter, targetAccountId),
+            filterForServer(this.c.api, extraFilter),
           ],
         }
       : simple;
