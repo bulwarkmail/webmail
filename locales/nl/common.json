@@ -2163,6 +2163,7 @@
       "parent_field": "Bovenliggend label",
       "no_parent": "Geen bovenliggend label",
       "too_long": "Dit labelpad is te lang (maximaal {max} tekens)",
+      "too_many": "Er zijn te veel labels. Verwijder er een paar voordat u meer toevoegt.",
       "has_children_locked": "Er vallen andere labels onder dit label, dus de naam en het bovenliggende label liggen vast. Verplaats of verwijder ze eerst.",
       "has_children_delete": "Verwijder eerst de labels die hieronder vallen",
       "visibility_field": "Zichtbaarheid in de zijbalk",
@@ -2173,7 +2174,7 @@
       },
       "unrecognized": {
         "title": "Labels op uw berichten zoeken die hier ontbreken",
-        "description": "Deze browser bewaart de namen en kleuren van uw labels. De labels zelf staan op uw berichten. Zoek in uw e-mail naar labels die hier ontbreken en voeg ze opnieuw toe.",
+        "description": "Zoek in uw e-mail naar labels die hier ontbreken en voeg ze opnieuw toe.",
         "scan": "Zoeken naar labels",
         "rescan": "Opnieuw zoeken",
         "scanning": "Bezig met zoeken… {scanned} van {total} e-mails",

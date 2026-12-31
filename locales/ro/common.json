@@ -2166,6 +2166,7 @@
       "parent_field": "Etichetă părinte",
       "no_parent": "Fără etichetă părinte",
       "too_long": "Această cale de etichetă este prea lungă (cel mult {max} caractere)",
+      "too_many": "Există prea multe etichete. Ștergeți câteva înainte de a adăuga altele.",
       "has_children_locked": "Alte etichete sunt imbricate sub aceasta, așa că numele și eticheta părinte sunt blocate. Mutați-le sau eliminați-le mai întâi.",
       "has_children_delete": "Eliminați mai întâi etichetele imbricate sub aceasta",
       "visibility_field": "Vizibilitate în bara laterală",
@@ -2176,7 +2177,7 @@
       },
       "unrecognized": {
         "title": "Găsiți etichetele de pe mesaje care lipsesc aici",
-        "description": "Acest browser păstrează numele și culorile etichetelor. Etichetele în sine sunt salvate pe mesaje. Căutați în e-mailuri etichetele care lipsesc aici și adăugați-le din nou.",
+        "description": "Căutați în e-mailuri etichetele care lipsesc aici și adăugați-le din nou.",
         "scan": "Căutați etichete",
         "rescan": "Scanați din nou",
         "scanning": "Se scanează… {scanned} din {total} e-mailuri",

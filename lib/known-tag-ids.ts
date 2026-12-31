@@ -1,35 +1,43 @@
-import { useSettingsStore } from '@/stores/settings-store';
+import { activeLogin, ownTags } from '@/stores/own-tags';
 import type { KeywordDefinition } from '@/stores/settings-keywords';
-import { useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
+import { ownTagsKey, sharedTagsKey, useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
 
 /**
- * The ids of every defined tag: the user's own, then the shared definitions
- * of the group accounts loaded so far. Keywords are case-insensitive
- * (RFC 8621 §4.1.1), so ids that differ only in case are one tag; the first
- * spelling is kept. Hidden tags count too. Tags found on messages that
- * nobody defined are not included.
+ * The ids of every tag defined for a login: its own, then the shared ones of
+ * the group accounts reached through it, as far as they are loaded. Never
+ * another login's: the ids go to this one's server in searches. Keywords are
+ * case-insensitive (RFC 8621 §4.1.1), so ids that differ only in case are one
+ * tag; the first spelling is kept. Hidden tags count too. Tags found on
+ * messages that nobody defined are not included.
  */
 export function collectTagIds(
-  personal: ReadonlyArray<Pick<KeywordDefinition, 'id'>>,
-  sharedEntries: Readonly<Record<string, Pick<SharedTagsEntry, 'tags'>>>,
+  own: ReadonlyArray<Pick<KeywordDefinition, 'id'>>,
+  login: string | null,
+  entries: Readonly<Record<string, Pick<SharedTagsEntry, 'tags'>>>,
 ): string[] {
-  const seen = new Set<string>();
-  const ids: string[] = [];
-  const add = (id: string | undefined) => {
-    if (!id) return;
-    const folded = id.toLowerCase();
-    if (seen.has(folded)) return;
-    seen.add(folded);
-    ids.push(id);
-  };
-  for (const tag of personal) add(tag.id);
-  for (const entry of Object.values(sharedEntries)) {
-    for (const tag of entry.tags) add(tag.id);
+  const groups = login === null ? [] : Object.entries(entries)
+    .filter(([key]) => key.startsWith(sharedTagsKey(login, '')) && key !== ownTagsKey(login))
+    .flatMap(([, entry]) => entry.tags);
+  const byFolded = new Map<string, string>();
+  for (const { id } of [...own, ...groups]) {
+    if (id && !byFolded.has(id.toLowerCase())) byFolded.set(id.toLowerCase(), id);
   }
-  return ids;
+  return [...byFolded.values()];
 }
 
-/** collectTagIds over what the settings and shared tags stores hold now. */
-export function knownTagIds(): string[] {
-  return collectTagIds(useSettingsStore.getState().emailKeywords ?? [], useSharedTagsStore.getState().entries);
+/** collectTagIds over what the stores hold now, for a login (the active one when left out). */
+export function knownTagIds(loginId?: string | null): string[] {
+  const login = loginId ?? activeLogin();
+  return collectTagIds(ownTags(login), login, useSharedTagsStore.getState().entries);
+}
+
+/**
+ * The tags picked in the quick filter that count for one login: only its own.
+ * Undefined when none is left, which stands for every tag it has.
+ */
+export function pickedTagsOf(ids: string[] | undefined, loginId: string | null | undefined): string[] | undefined {
+  if (!ids) return undefined;
+  const known = new Set(knownTagIds(loginId).map((id) => id.toLowerCase()));
+  const left = ids.filter((id) => known.has(id.toLowerCase()));
+  return left.length === 0 ? undefined : left.length === ids.length ? ids : left;
 }

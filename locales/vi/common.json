@@ -2168,6 +2168,7 @@
       "parent_field": "Nhãn cha",
       "no_parent": "Không có nhãn cha",
       "too_long": "Đường dẫn nhãn quá dài (tối đa {max} ký tự)",
+      "too_many": "Có quá nhiều thẻ. Xóa một số trước khi thêm nhiều hơn.",
       "has_children_locked": "Nhãn này đang có nhãn con nên tên và nhãn cha bị khóa. Hãy di chuyển hoặc xóa các nhãn con trước.",
       "has_children_delete": "Trước tiên, hãy xóa các nhãn lồng bên dưới nhãn này",
       "visibility_field": "Hiển thị trên thanh bên",
@@ -2178,7 +2179,7 @@
       },
       "unrecognized": {
         "title": "Tìm các thẻ trên thư còn thiếu ở đây",
-        "description": "Trình duyệt này lưu tên và màu thẻ. Bản thân các thẻ được lưu trên thư. Hãy tìm các thẻ còn thiếu trong thư của bạn rồi thêm lại vào đây.",
+        "description": "Hãy tìm các thẻ còn thiếu trong thư của bạn rồi thêm lại vào đây.",
         "scan": "Quét tìm nhãn",
         "rescan": "Quét lại",
         "scanning": "Đang quét… {scanned}/{total} thư",

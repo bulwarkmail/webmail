@@ -2167,6 +2167,7 @@
       "parent_field": "Étiquette parente",
       "no_parent": "Aucune étiquette parente",
       "too_long": "Ce chemin d'étiquette est trop long ({max} caractères au maximum)",
+      "too_many": "Il y a trop d'étiquettes. Supprimez-en quelques-unes avant d'en ajouter d'autres.",
       "has_children_locked": "D'autres étiquettes sont imbriquées sous celle-ci, son nom et son étiquette parente sont donc verrouillés. Déplacez-les ou supprimez-les d'abord.",
       "has_children_delete": "Retirez d'abord les étiquettes imbriquées sous celle-ci",
       "visibility_field": "Visibilité dans la barre latérale",
@@ -2177,7 +2178,7 @@
       },
       "unrecognized": {
         "title": "Trouver les étiquettes de vos messages qui manquent ici",
-        "description": "Ce navigateur garde les noms et les couleurs de vos étiquettes. Les étiquettes elles-mêmes sont enregistrées sur vos messages. Cherchez dans votre messagerie les étiquettes qui manquent ici et ajoutez-les à nouveau.",
+        "description": "Cherchez dans votre messagerie les étiquettes qui manquent ici et ajoutez-les à nouveau.",
         "scan": "Rechercher des étiquettes",
         "rescan": "Analyser à nouveau",
         "scanning": "Analyse en cours… {scanned} e-mails sur {total}",

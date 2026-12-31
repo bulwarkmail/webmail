@@ -2164,6 +2164,7 @@
       "parent_field": "Üst etiket",
       "no_parent": "Üst etiket yok",
       "too_long": "Bu etiket yolu çok uzun (en fazla {max} karakter)",
+      "too_many": "Çok fazla etiket var. Yenilerini eklemeden önce bazılarını silin.",
       "has_children_locked": "Bunun altında başka etiketler var, bu nedenle adı ve üst etiketi kilitli. Önce onları taşıyın veya kaldırın.",
       "has_children_delete": "Önce bunun altındaki etiketleri kaldırın",
       "visibility_field": "Kenar çubuğunda görünürlük",
@@ -2174,7 +2175,7 @@
       },
       "unrecognized": {
         "title": "İletilerinizde olup burada eksik olan etiketleri bul",
-        "description": "Bu tarayıcı etiketlerinizin adlarını ve renklerini saklar. Etiketlerin kendisi iletilerinizde saklanır. Postanızda burada eksik olan etiketleri arayın ve yeniden ekleyin.",
+        "description": "Postanızda burada eksik olan etiketleri arayın ve yeniden ekleyin.",
         "scan": "Etiketleri tara",
         "rescan": "Yeniden tara",
         "scanning": "Taranıyor… {total} e-postadan {scanned} tanesi",

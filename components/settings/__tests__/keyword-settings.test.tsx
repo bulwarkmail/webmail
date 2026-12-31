@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { KeywordSettings } from '../keyword-settings';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
 import { useAuthStore } from '@/stores/auth-store';
@@ -485,6 +486,7 @@ describe('KeywordSettings names in other scripts', () => {
   });
 
   it('still moves the mail when a tag is renamed to another slug', async () => {
+    usePolicyStore.setState({ loaded: true });
     migrateKeyword.mockResolvedValue({ refused: 0 });
     useSettingsStore.setState({ emailKeywords: [{ id: 'from-plugin', label: 'invoices', color: 'blue' }] });
     render(<KeywordSettings />);

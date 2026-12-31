@@ -2162,6 +2162,7 @@
       "parent_field": "Vecāktags",
       "no_parent": "Nav vecāktaga",
       "too_long": "Šis taga ceļš ir pārāk garš (ne vairāk kā {max} rakstzīmes)",
+      "too_many": "Tagu ir par daudz. Pirms pievienojat jaunus, izdzēsiet dažus.",
       "has_children_locked": "Zem šī taga ir ligzdoti citi tagi, tāpēc tā nosaukums un vecāktags ir bloķēti. Vispirms pārvietojiet vai noņemiet tos.",
       "has_children_delete": "Vispirms noņemiet zem šī ligzdotos tagus",
       "visibility_field": "Redzamība sānjoslā",
@@ -2172,7 +2173,7 @@
       },
       "unrecognized": {
         "title": "Atrast vēstulēs tagus, kuru šeit trūkst",
-        "description": "Šis pārlūks glabā jūsu tagu nosaukumus un krāsas. Paši tagi ir saglabāti vēstulēs. Meklējiet pastā tagus, kuru šeit trūkst, un pievienojiet tos vēlreiz.",
+        "description": "Meklējiet pastā tagus, kuru šeit trūkst, un pievienojiet tos vēlreiz.",
         "scan": "Meklēt tagus",
         "rescan": "Meklēt vēlreiz",
         "scanning": "Notiek meklēšana… {scanned} no {total} vēstulēm",

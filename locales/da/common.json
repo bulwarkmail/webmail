@@ -2163,6 +2163,7 @@
       "parent_field": "Overordnet tag",
       "no_parent": "Intet overordnet tag",
       "too_long": "Denne tagsti er for lang (højst {max} tegn)",
+      "too_many": "Der er for mange tags. Slet nogle, før du tilføjer flere.",
       "has_children_locked": "Andre tags er indlejret under dette, så dets navn og overordnede tag er låst. Flyt eller fjern dem først.",
       "has_children_delete": "Fjern først de tags, der er indlejret under dette",
       "visibility_field": "Synlighed i sidepanel",
@@ -2173,7 +2174,7 @@
       },
       "unrecognized": {
         "title": "Find tags på dine beskeder, som mangler her",
-        "description": "Denne browser gemmer navne og farver på dine tags. Selve taggene er gemt på dine beskeder. Søg i din post efter tags, der mangler her, og tilføj dem igen.",
+        "description": "Søg i din post efter tags, der mangler her, og tilføj dem igen.",
         "scan": "Søg efter tags",
         "rescan": "Scan igen",
         "scanning": "Scanner… {scanned} af {total} e-mails",

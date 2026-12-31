@@ -2166,6 +2166,7 @@
       "parent_field": "Etiqueta principal",
       "no_parent": "Sense etiqueta principal",
       "too_long": "Aquest camí d'etiqueta és massa llarg (com a màxim {max} caràcters)",
+      "too_many": "Hi ha massa etiquetes. Suprimiu-ne algunes abans d'afegir-ne més.",
       "has_children_locked": "Hi ha altres etiquetes imbricades sota aquesta, per això el seu nom i la seva etiqueta principal estan bloquejats. Mou-les o elimina-les primer.",
       "has_children_delete": "Elimina primer les etiquetes imbricades sota aquesta",
       "visibility_field": "Visibilitat a la barra lateral",
@@ -2176,7 +2177,7 @@
       },
       "unrecognized": {
         "title": "Cerca etiquetes dels missatges que falten aquí",
-        "description": "Aquest navegador desa els noms i els colors de les etiquetes. Les etiquetes es desen als missatges. Cerqueu al correu les etiquetes que falten aquí i torneu-les a afegir.",
+        "description": "Cerqueu al correu les etiquetes que falten aquí i torneu-les a afegir.",
         "scan": "Cerca etiquetes",
         "rescan": "Torna a cercar",
         "scanning": "S'està analitzant… {scanned} de {total} correus",

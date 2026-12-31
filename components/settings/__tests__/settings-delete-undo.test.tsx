@@ -4,6 +4,7 @@ import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useFilterStore } from '@/stores/filter-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
 import { FilterSettings } from '../filter-settings';
@@ -56,6 +57,19 @@ describe('deleting a tag', () => {
 
     undo().onClick();
     expect(useSettingsStore.getState().emailKeywords.map((k) => k.id)).toEqual(DEFAULT_KEYWORDS.map((k) => k.id));
+  });
+
+  it('says nothing of a delete or a new order that didn\'t happen', () => {
+    useSettingsStore.setState({ emailKeywords: [...DEFAULT_KEYWORDS], nestedTags: false });
+    render(<KeywordSettings />);
+    // The admin took the tags over while the page was open.
+    const { isSettingLocked } = usePolicyStore.getState();
+    act(() => usePolicyStore.setState({ isSettingLocked: (key) => key === 'emailKeywords' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'delete_tag' })[1]);
+    fireEvent.click(screen.getByTestId('tags-sort-az'));
+    expect(useSettingsStore.getState().emailKeywords).toHaveLength(DEFAULT_KEYWORDS.length);
+    expect(toast.success).not.toHaveBeenCalled();
+    act(() => usePolicyStore.setState({ isSettingLocked }));
   });
 });
 

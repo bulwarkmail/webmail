@@ -55,6 +55,14 @@ export class MetadataPatchError extends Error {
   }
 }
 
+/** The account changed since the read a write was tied to. */
+export class MetadataChangedError extends Error {
+  constructor(message = 'The mailbox changed since it was read') {
+    super(message);
+    this.name = 'MetadataChangedError';
+  }
+}
+
 /** `tags`, `template.<id>`: lowercase, digits, dashes, dot-separated. */
 export function isValidMetadataKey(key: string): boolean {
   return key.length <= 120 && KEY_RE.test(key);

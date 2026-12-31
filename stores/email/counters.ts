@@ -3,7 +3,7 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import { emailInMailbox } from "@/lib/move-targets";
 import { useAuthStore } from "@/stores/auth-store";
 import { originSource } from "@/stores/email/routing";
-import { useSettingsStore } from "@/stores/settings-store";
+import { ownTags } from "@/stores/own-tags";
 
 type MailboxLists = { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> };
 
@@ -253,7 +253,7 @@ export function applyTagCountReadDelta(
   tagCounts: Record<string, { total: number; unread: number }>,
   changes: Array<{ keywords?: Record<string, boolean>; delta: number }>,
 ): Record<string, { total: number; unread: number }> {
-  const keywordIds = useSettingsStore.getState().emailKeywords.map(k => k.id);
+  const keywordIds = ownTags().map(k => k.id);
   if (keywordIds.length === 0) return tagCounts;
 
   let next: Record<string, { total: number; unread: number }> | null = null;

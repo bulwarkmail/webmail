@@ -32,9 +32,11 @@ export function loadAggregatePage(
   const { crossView, unifiedRole, searchQuery, searchFilters } = view;
   const hasFilters = !isFilterEmpty(searchFilters);
   const teamFilter = unifiedTeamFilterFor();
+  const filterFor = ({ clientAccountId }: UnifiedAccountClient, mailboxId?: string) =>
+    buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds(clientAccountId), getEffectiveTimeZone());
   if (crossView) {
     if (hasFilters) {
-      return advancedSearchCrossViewEmails(accounts, crossView, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone()), emailsPerPage, position);
+      return advancedSearchCrossViewEmails(accounts, crossView, filterFor, emailsPerPage, position);
     }
     if (searchQuery) {
       return searchCrossViewEmails(accounts, crossView, searchQuery, emailsPerPage, position);
@@ -46,7 +48,7 @@ export function loadAggregatePage(
     return advancedSearchUnifiedEmails(
       accounts,
       role,
-      (mailboxId) => buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds(), getEffectiveTimeZone()),
+      (mailboxId, account) => filterFor(account, mailboxId),
       emailsPerPage,
       position,
     );

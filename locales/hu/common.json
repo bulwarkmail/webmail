@@ -2162,6 +2162,7 @@
       "parent_field": "Szülőcímke",
       "no_parent": "Nincs szülőcímke",
       "too_long": "Ez a címkeútvonal túl hosszú (legfeljebb {max} karakter)",
+      "too_many": "Túl sok a címke. Töröljön néhányat, mielőtt újakat ad hozzá.",
       "has_children_locked": "Más címkék vannak beágyazva ez alá, ezért a neve és a szülőcímkéje zárolva van. Előbb helyezze át vagy távolítsa el őket.",
       "has_children_delete": "Előbb távolítsa el az ez alá beágyazott címkéket",
       "visibility_field": "Láthatóság az oldalsávon",
@@ -2172,7 +2173,7 @@
       },
       "unrecognized": {
         "title": "Az üzeneteken lévő, innen hiányzó címkék keresése",
-        "description": "Ez a böngésző tárolja a címkék nevét és színét. Maguk a címkék az üzeneteken vannak. Keresse meg a leveleiben az innen hiányzó címkéket, és adja hozzá őket újra.",
+        "description": "Keresse meg a leveleiben az innen hiányzó címkéket, és adja hozzá őket újra.",
         "scan": "Címkék keresése",
         "rescan": "Keresés újra",
         "scanning": "Keresés… {total} e-mailből {scanned}",

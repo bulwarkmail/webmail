@@ -12,7 +12,7 @@ import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { cn } from "@/lib/cn";
 import { isComposingKey } from "@/lib/composing-key";
 import { QUICK_FILTER_FIELDS, isQuickFilterOn, type QuickFilter } from "@/lib/jmap/search-utils";
-import { knownTagIds } from "@/lib/known-tag-ids";
+import { pickedTagsOf } from "@/lib/known-tag-ids";
 import { useAuthStore } from "@/stores/auth-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -62,7 +62,6 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const quick = useEmailStore((s) => s.searchFilters.quick) ?? null;
   const shown = useEmailStore((s) => (isQuickFilterOn(s.searchFilters.quick) && !s.isLoading ? { count: s.totalEmails || s.emails.length } : null)?.count);
-  const { definitions: tags } = useAccountTags(null);
   const [text, setText] = useState(quick?.text ?? "");
   const typing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -71,6 +70,8 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
   // A list over several accounts asks several servers, each of which would get everybody's contacts.
   const oneLogin = useEmailStore((s) => !s.isUnifiedView && !s.crossView);
   const login = useEmailStore((s) => s.viewingAccountId) ?? activeAccountId;
+  const scope = login && login !== activeAccountId ? { loginId: login, accountId: null } : null;
+  const { definitions: tags } = useAccountTags(scope);
   const ofContacts = !!quick?.contacts && quick.contactsLogin === login;
   useEffect(() => { setText(kept); }, [kept]);
   useEffect(() => () => { if (typing.current) clearTimeout(typing.current); }, []);
@@ -87,17 +88,17 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
   };
   const toggle = (key: "unread" | "starred" | "attachment") => apply({ [key]: quick?.[key] ? undefined : true });
   const picked = quick?.tags;
-  // All of them stand for "has a tag".
-  const pickedIds = picked && picked.ids.length < knownTagIds().length ? picked.ids : [];
+  // As the server is asked (stores/email/asked-filters.ts).
+  const pickedIds = (oneLogin ? pickedTagsOf(picked?.ids, login) : picked?.ids) ?? [];
   const pickTag = (id: string) => {
     const ids = pickedIds.includes(id) ? pickedIds.filter((other) => other !== id) : [...pickedIds, id];
-    apply({ tags: { ids: ids.length > 0 ? ids : knownTagIds(), match: picked?.match ?? "any" } });
+    apply({ tags: { ids: ids.length > 0 ? ids : undefined, match: picked?.match ?? "any" } });
   };
   const toggles = [
     { part: "unread", icon: Mail, on: !!quick?.unread, run: () => toggle("unread") },
     { part: "starred", icon: Star, on: !!quick?.starred, run: () => toggle("starred") },
     ...(oneLogin ? [{ part: "contact" as const, icon: User, on: ofContacts, run: () => apply(ofContacts || !login ? { contacts: undefined } : { contacts: contactAddresses(login), contactsLogin: login }) }] : []),
-    { part: "tags", icon: Tag, on: !!picked, run: () => apply({ tags: picked ? undefined : { ids: knownTagIds(), match: "any" } }) },
+    { part: "tags", icon: Tag, on: !!picked, run: () => apply({ tags: picked ? undefined : { match: "any" } }) },
     { part: "attachment", icon: Paperclip, on: !!quick?.attachment, run: () => toggle("attachment") },
   ] as const;
   const menu = useContextMenu<null>();
@@ -190,7 +191,7 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
           </select>
           {tags.map((tag) => (
             <button key={tag.id} type="button" aria-pressed={pickedIds.includes(tag.id)} onClick={() => pickTag(tag.id)} className={cn("rounded-md opacity-60 hover:opacity-100", pickedIds.includes(tag.id) && "opacity-100 outline outline-1 outline-primary")}>
-              <TagBadge tagId={tag.id} variant="badge" scope={null} />
+              <TagBadge tagId={tag.id} variant="badge" scope={scope} />
             </button>
           ))}
         </div>

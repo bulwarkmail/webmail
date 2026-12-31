@@ -181,7 +181,7 @@ export function useReaderToolbarOverflow({
   showToolbarLabels,
   isLoading,
   canMoveAnywhere,
-  emailKeywords,
+  accountTags,
   currentColor,
   isInJunkFolder,
   isFocusedMailLayout,
@@ -204,7 +204,7 @@ export function useReaderToolbarOverflow({
   showToolbarLabels: boolean;
   isLoading: boolean;
   canMoveAnywhere: boolean;
-  emailKeywords: readonly unknown[];
+  accountTags: readonly unknown[];
   currentColor: string | null;
   isInJunkFolder: boolean;
   isFocusedMailLayout: boolean;
@@ -324,7 +324,7 @@ export function useReaderToolbarOverflow({
     fontSize,
     isLoading,
     canMoveAnywhere,
-    emailKeywords.length,
+    accountTags.length,
     currentColor,
     isInJunkFolder,
     isFocusedMailLayout,

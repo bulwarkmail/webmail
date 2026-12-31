@@ -21,7 +21,7 @@ import { frontMailView } from '@/stores/email/front-view';
 import { hasOldRows } from '@/stores/email/list-requests';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
-import { useSettingsStore } from '@/stores/settings-store';
+import { ownTags } from '@/stores/own-tags';
 import { emailSummary } from '@/lib/plugin-projection';
 
 /** Mail queries a plugin may make per minute (an assistant's answer makes a handful). */
@@ -211,7 +211,7 @@ export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
   return {
     view,
     folder: mailbox ? { id: mailbox.id, name: mailbox.name, role: mailbox.role ?? null, ...(accountOf(mailbox) ? { accountId: accountOf(mailbox) } : {}) } : null,
-    ...(tagId ? { tag: { id: tagId, label: useSettingsStore.getState().emailKeywords.find((k) => k.id === tagId)?.label ?? tagId } } : {}),
+    ...(tagId ? { tag: { id: tagId, label: ownTags().find((k) => k.id === tagId)?.label ?? tagId } } : {}),
     search,
     total: Math.max(state.totalEmails || 0, state.emails.length),
     hasMore: state.hasMoreEmails === true,

@@ -99,7 +99,7 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
     const result = await fetchTagEmails(
       built, `$label:${selectedKeyword}`, emailsPerPage, 0, getMessageListOrderFor(null),
       hasFilters
-        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone())
+        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(get().viewingAccountId), getEffectiveTimeZone())
         : searchQuery
           ? textFilter(searchQuery)
           : undefined,
@@ -115,13 +115,13 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
       // search ran, so a change in a group account reaches the list (#1082).
       const built = tagViewAccounts(get, client);
       const result = await advancedSearchAcrossAccounts(
-        built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone()), emailsPerPage, 0,
+        built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(get().viewingAccountId), getEffectiveTimeZone()), emailsPerPage, 0,
         acrossAccountsSearchOptions(searchMailboxId),
       );
       return { ...query, page: result, unifiedErrors: result.errors };
     }
     const scopeMailbox = mailboxes.find(mb => mb.id === searchMailboxId);
-    const filter = buildJMAPFilter(searchQuery, searchFilters, scopeMailbox?.originalId || searchMailboxId, knownTagIds(), getEffectiveTimeZone());
+    const filter = buildJMAPFilter(searchQuery, searchFilters, scopeMailbox?.originalId || searchMailboxId, knownTagIds(get().viewingAccountId), getEffectiveTimeZone());
     const scopeAccountId = scopeMailbox?.isShared ? scopeMailbox.accountId : undefined;
     const page = await effectiveClient.advancedSearchEmails(filter, scopeAccountId, emailsPerPage, 0);
     return { ...query, page: { ...page, emails: withHitSource(get, client, scopeAccountId, page.emails) } };

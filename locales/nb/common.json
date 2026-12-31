@@ -2163,6 +2163,7 @@
       "parent_field": "Overordnet etikett",
       "no_parent": "Ingen overordnet",
       "too_long": "Denne etikettstien er for lang (høyst {max} tegn)",
+      "too_many": "Det er for mange etiketter. Slett noen før du legger til flere.",
       "has_children_locked": "Andre etiketter er nestet under denne, så navnet og den overordnede etiketten er låst. Flytt eller fjern dem først.",
       "has_children_delete": "Fjern etikettene som er nestet under denne først",
       "visibility_field": "Synlighet i sidefeltet",
@@ -2173,7 +2174,7 @@
       },
       "unrecognized": {
         "title": "Finn etiketter på meldingene som mangler her",
-        "description": "Denne nettleseren lagrer navn og farger på etikettene dine. Selve etikettene er lagret på meldingene. Søk i e-posten etter etiketter som mangler her, og legg dem til igjen.",
+        "description": "Søk i e-posten etter etiketter som mangler her, og legg dem til igjen.",
         "scan": "Søk etter etiketter",
         "rescan": "Søk på nytt",
         "scanning": "Søker... {scanned} av {total} meldinger",

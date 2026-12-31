@@ -2165,6 +2165,7 @@
       "parent_field": "上層標籤",
       "no_parent": "無上層標籤",
       "too_long": "此標籤路徑過長（最多 {max} 個字元）",
+      "too_many": "標籤太多。請先刪除一些再新增。",
       "has_children_locked": "此標籤下有其他巢狀標籤，因此無法變更名稱與上層標籤。請先移動或移除這些子標籤。",
       "has_children_delete": "請先移除此標籤下的巢狀標籤",
       "visibility_field": "側邊欄顯示",
@@ -2175,7 +2176,7 @@
       },
       "unrecognized": {
         "title": "尋找郵件上有但這裡缺少的標籤",
-        "description": "此瀏覽器會儲存標籤的名稱與顏色。標籤本身儲存在郵件上。在郵件中尋找這裡缺少的標籤，再將它們加回來。",
+        "description": "在郵件中尋找這裡缺少的標籤，再將它們加回來。",
         "scan": "掃描標籤",
         "rescan": "重新掃描",
         "scanning": "正在掃描… {total} 封郵件中的 {scanned} 封",

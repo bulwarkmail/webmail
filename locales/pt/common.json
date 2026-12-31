@@ -2166,6 +2166,7 @@
       "parent_field": "Etiqueta principal",
       "no_parent": "Sem etiqueta principal",
       "too_long": "Este caminho de etiqueta é longo demais (no máximo {max} caracteres)",
+      "too_many": "Há etiquetas demais. Exclua algumas antes de adicionar outras.",
       "has_children_locked": "Há outras etiquetas aninhadas sob esta, então o nome e a etiqueta principal dela estão bloqueados. Mova-as ou remova-as primeiro.",
       "has_children_delete": "Remova primeiro as etiquetas aninhadas sob esta",
       "visibility_field": "Visibilidade na barra lateral",
@@ -2176,7 +2177,7 @@
       },
       "unrecognized": {
         "title": "Encontrar etiquetas das mensagens que ainda não estão listadas aqui",
-        "description": "Este navegador guarda os nomes e as cores das suas etiquetas. As etiquetas em si ficam salvas nas mensagens. Procure nos seus e-mails as etiquetas que faltam aqui e adicione-as novamente.",
+        "description": "Procure nos seus e-mails as etiquetas que faltam aqui e adicione-as novamente.",
         "scan": "Procurar etiquetas",
         "rescan": "Analisar novamente",
         "scanning": "Analisando… {scanned} de {total} mensagens",

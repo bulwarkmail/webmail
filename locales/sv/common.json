@@ -2171,6 +2171,7 @@
       "parent_field": "Överordnad etikett",
       "no_parent": "Ingen överordnad",
       "too_long": "Den här etikettsökvägen är för lång (högst {max} tecken)",
+      "too_many": "Det finns för många etiketter. Ta bort några innan du lägger till fler.",
       "has_children_locked": "Andra etiketter är kapslade under den här, så namn och överordnad är låsta. Flytta eller ta bort dem först.",
       "has_children_delete": "Ta bort etiketterna som är kapslade under den här först",
       "visibility_field": "Synlighet i sidofältet",
@@ -2181,7 +2182,7 @@
       },
       "unrecognized": {
         "title": "Hitta etiketter på dina meddelanden som saknas här",
-        "description": "Den här webbläsaren sparar namn och färger för dina etiketter. Etiketterna i sig sparas på dina meddelanden. Sök i din e-post efter etiketter som saknas här och lägg till dem igen.",
+        "description": "Sök i din e-post efter etiketter som saknas här och lägg till dem igen.",
         "scan": "Sök efter etiketter",
         "rescan": "Sök igen",
         "scanning": "Söker… {scanned} av {total} meddelanden",

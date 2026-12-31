@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Loader2, Pencil, Plus, Trash2, X, Share } from "@/components/icons";
 import { TagBadge } from "@/components/email/tag-badge";
-import { useAccountTags, useInboxRights, maySetSharedTags, TagScopeContext, clientForLogin, type TagScope } from "@/hooks/use-account-tags";
+import { useAccountTags, useInboxRights, maySetSharedTags, TagScopeContext, type TagScope } from "@/hooks/use-account-tags";
 import { useRestriction } from "@/hooks/use-restriction";
 import { MetadataTooLargeError } from "@/lib/jmap/bulwark-metadata";
 import { isComposingKey } from "@/lib/composing-key";
@@ -13,6 +13,7 @@ import { MAX_SHARED_TAG_LABEL, groupAccountTags, knownSharedTagColor, type Share
 import { cn } from "@/lib/cn";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { clientForLogin } from "@/stores/own-tags";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { KeywordDefinition } from "@/stores/settings-keywords";
 import { SharedTagsSaveDeferredError, saveSharedTags, sharedTagsKey, useSharedTagsStore } from "@/stores/shared-tags-store";
@@ -120,7 +121,7 @@ const ICON_BUTTON = "grid h-11 w-11 place-items-center rounded-md text-muted-for
  * instead of the editor when the server keeps no metadata or couldn't be
  * read.
  */
-function SharedAccountTagEditor({ scope, name }: { scope: TagScope; name: string }) {
+function SharedAccountTagEditor({ scope, name }: { scope: TagScope & { accountId: string }; name: string }) {
   const t = useTranslations("shared_tags");
   const key = sharedTagsKey(scope.loginId, scope.accountId);
   const { status } = useAccountTags(scope);

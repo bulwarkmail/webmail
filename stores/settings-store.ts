@@ -16,9 +16,9 @@ import {
   type SettingsState,
   type SidebarApp,
 } from './settings-state';
-import type { KeywordDefinition } from './settings-keywords';
 import { migrateSettings, normalizeStoredSettings } from './settings-migrations';
-import { adminPolicyPatch, adminPolicyReleasePatch, emailKeywordsChosenPatch, sameSettingValue } from './settings-policy';
+import { sameSettingValue } from './policy-keywords';
+import { adminPolicyPatch, adminPolicyReleasePatch, emailKeywordsChosenPatch } from './settings-policy';
 import { settingForPlugins } from '@/lib/hover-actions';
 import { ACCESSIBILITY_DOM_KEYS, applyAccessibility, applyDensity, applyInterfaceLayout } from './settings-dom';
 import { cacheLayer, followThemeLayer, layered, normalizeOwnLayout, overridePatch, ownSettings, relayered, withThemeLayer, withoutOverrides } from './settings-layer';
@@ -40,7 +40,7 @@ import { createSettingsBlobActions } from './settings-blob';
  * Imports, resets and server loads have their own hooks (onSettingsImport,
  * onSettingsReset, onSettingsSync) and do not fire per-key ones.
  */
-const BOOKKEEPING_SETTING_KEYS = new Set<string>(['onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked']);
+const BOOKKEEPING_SETTING_KEYS = new Set<string>(['onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'emailKeywordsMoved']);
 
 /**
  * Turning proofreading off, overall or for one plugin, stops text going to a
@@ -104,12 +104,6 @@ function normalizeTrustedSender(email: string): string | null {
   if (value.startsWith('@')) return trustedSenderDomain(value) ? value : null;
   return value || null;
 }
-
-// The colour goes out as stored: a palette key, or a custom #rrggbb picked in settings.
-function toKeywordViews(keywords: KeywordDefinition[]): { id: string; name: string; color: string }[] {
-  return keywords.map((k) => ({ id: k.id, name: k.label, color: k.color }));
-}
-
 
 export const useSettingsStore = create<SettingsState>()(
   persist(
@@ -285,38 +279,10 @@ export const useSettingsStore = create<SettingsState>()(
         return get().trustedSenders.some(entry => entry === emailAddress || trustsDomainOf(entry, emailAddress));
       },
 
-      // Keyword methods. Each edit makes the list the user's own, so an
-      // admin default no longer replaces it (#1612).
-      addKeyword: (keyword: KeywordDefinition) => {
-        const current = get().emailKeywords;
-        if (current.some(k => k.id === keyword.id)) return;
-        set((state) => ({ emailKeywords: [...current, keyword], ...emailKeywordsChosenPatch(state) }));
-      },
-
-      updateKeyword: (id: string, updates: Partial<Omit<KeywordDefinition, 'id'>>) => {
-        set((state) => ({
-          emailKeywords: state.emailKeywords.map(k =>
-            k.id === id ? { ...k, ...updates } : k
-          ),
-          ...emailKeywordsChosenPatch(state),
-        }));
-      },
-
-      renameKeyword: (oldId: string, newKeyword: KeywordDefinition) => {
-        set((state) => ({
-          emailKeywords: state.emailKeywords.map(k =>
-            k.id === oldId ? newKeyword : k
-          ),
-          ...emailKeywordsChosenPatch(state),
-        }));
-      },
-
-      removeKeyword: (id: string) => {
-        set((state) => ({ emailKeywords: state.emailKeywords.filter(k => k.id !== id), ...emailKeywordsChosenPatch(state) }));
-      },
-
-      reorderKeywords: (keywords: KeywordDefinition[]) => {
-        set((state) => ({ emailKeywords: keywords, ...emailKeywordsChosenPatch(state) }));
+      // An edit makes the list the user's own, so an admin default no
+      // longer replaces it (#1612).
+      setEmailKeywords: (keywords, moved) => {
+        set((state) => ({ emailKeywords: keywords, ...(moved ? { emailKeywordsMoved: moved } : {}), ...emailKeywordsChosenPatch(state) }));
       },
 
       // Sidebar Apps methods
@@ -367,15 +333,6 @@ export const useSettingsStore = create<SettingsState>()(
     }
   )
 );
-
-// Tag definitions change from the settings editor, from plugins (host-api
-// writes the store directly) and from imports and server loads. Watching the
-// list catches every path once instead of hooking each writer.
-useSettingsStore.subscribe((state, prev) => {
-  if (state.emailKeywords === prev.emailKeywords) return;
-  if (JSON.stringify(state.emailKeywords) === JSON.stringify(prev.emailKeywords)) return;
-  void settingsHooks.onKeywordChange.emit({ keywords: toKeywordViews(state.emailKeywords) });
-});
 
 // Initialize settings on load
 if (typeof window !== 'undefined') {
