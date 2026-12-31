@@ -16,7 +16,7 @@ vi.mock('@/components/tour/tour-provider', () => ({
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => ({ enabled: false }), canWopiOpen: () => false }));
-vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => () => false }));
+vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => (address: string) => address }));
 vi.mock('../structured-mail/booking-calendar-actions', () => ({
   BookingCalendarActions: ({ booking, email }: { booking: { kind: string; reference?: string }; email: { id: string } }) => (
     <span data-testid="calendar-actions-marker">{`${booking.kind}:${booking.reference}:${email.id}`}</span>

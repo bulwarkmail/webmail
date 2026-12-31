@@ -307,6 +307,18 @@ describe('conflicts', () => {
     expect((await local('a')).keywords).toEqual({ $flagged: true });
   });
 
+  it('holds back a delete of a message this device never read, and one whose id is another message now', async () => {
+    t.server.addEmail({ id: 'new', blobId: 'b-new', subject: 'New', mailboxIds: { inbox: true }, keywords: {} });
+    await set({ destroy: ['new', 'a'] });
+    t.server.updateEmail('a', { blobId: 'b-other' });
+    await flush();
+    expect([...t.server.emails.keys()]).toEqual(expect.arrayContaining(['new', 'a']));
+    expect((await read()).conflicts.map((entry) => entry.summary)).toEqual([
+      expect.objectContaining({ op: 'destroy', reason: 'changed' }),
+      expect.objectContaining({ op: 'destroy', reason: 'changed' }),
+    ]);
+  });
+
   it('shows a refused delete', async () => {
     await set({ destroy: ['a'] });
     t.server.refuse.set('a', { type: 'forbidden' });
@@ -420,6 +432,16 @@ describe('when the server can\'t be reached during a flush', () => {
     expect(await pending()).toHaveLength(1);
   });
 
+  it('deletes a message that was changed and then deleted while the change was on its way', async () => {
+    await update({ a: { 'keywords/$seen': true } });
+    const rows = await pending();
+    await set({ destroy: ['a'] });
+    await flushPatches(io(), rows, async (batch) => { await t.engine.areaCall('outbox.patchResults', { outcomes: batch }); });
+    await flush();
+    expect(t.server.emails.has('a')).toBe(false);
+    expect((await read()).conflicts).toEqual([]);
+  });
+
   it('keeps a change made while the flush ran, and doesn\'t compare it with the state the flush caused', async () => {
     await update({ a: { 'keywords/$seen': true } });
     const rows = await pending();
@@ -427,7 +449,8 @@ describe('when the server can\'t be reached during a flush', () => {
     await flushPatches(io(), rows, async (batch) => { await t.engine.areaCall('outbox.patchResults', { outcomes: batch }); });
     const left = await pending();
     expect(left).toHaveLength(1);
-    expect(left[0].base).toBeNull();
+    // Which message it was is all that still holds.
+    expect(left[0].base).toEqual({ blobId: 'b1' });
     await flush();
     expect((t.server.emails.get('a') as FakeEmail).keywords).toEqual({ $seen: true, $flagged: true });
     expect((await read()).conflicts).toEqual([]);
@@ -585,6 +608,12 @@ describe('looking a send up before it goes again', () => {
     const s = server();
     inDrafts(s);
     expect(await decideRetry(io(s), args())).toEqual({ action: 'submit', emailId: 'copy' });
+  });
+
+  it('a scheduled one in Drafts without a submission may have been canceled: the user decides', async () => {
+    const s = server();
+    inDrafts(s);
+    expect(await decideRetry(io(s), args({ scheduled: true }))).toEqual({ action: 'undecided', why: 'maybe-canceled' });
   });
 
   it('both arrived: done', async () => {

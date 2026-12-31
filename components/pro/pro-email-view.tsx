@@ -10,9 +10,9 @@ import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
+import { originSource, resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
-import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave, MessageMovedError } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
@@ -22,7 +22,8 @@ import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useOpenAttachment } from "@/components/mail/use-open-attachment";
 import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
-import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
+import { composerDataFromDraft } from "@/lib/draft-composer-data";
+import type { QuickReplyDraftExtras } from "@/hooks/use-quick-reply";
 import { deliveryAddresses } from "@/lib/reply-identity";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
@@ -37,14 +38,13 @@ import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
 import { buildForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { emailKeyFor, tagChanges } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
 import { withStar } from "@/lib/flag-colors";
 import { emailInMailbox } from "@/lib/move-targets";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { cn } from "@/lib/cn";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
-import { messagePriorityFromHeaders } from '@/lib/message-priority';
-import { labelSourceHeaders, reopenedLabelChoice } from '@/lib/outgoing/classification';
-import { draftSignatureAtEnd } from '@/lib/compose/draft-signature';
+import { labelSourceHeaders } from '@/lib/outgoing/classification';
 import { useArchiveActionEnabled } from '@/lib/archive-gate';
 import { confirmMailRemoval } from '@/lib/mail-removal-confirm';
 import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
@@ -162,6 +162,9 @@ interface ProEmailViewProps {
  */
 export function stampProSource(email: Email, source: EmailBlobContext, loginId: string | undefined): Email {
   if (email.sourceClientAccountId && email.sourceAccountId) return email;
+  // Where it was read, when it says so.
+  const from = originSource(email, loginId);
+  if (from) return { ...email, sourceClientAccountId: from.login, sourceAccountId: from.account };
   const activeLogin = useAuthStore.getState().activeAccountId ?? undefined;
   const login = loginId ?? source.clientAccountId ?? activeLogin;
   const account = source.accountId ?? source.client?.getAccountId?.();
@@ -231,7 +234,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const tNotifications = useTranslations('notifications');
   const tRemove = useTranslations('remove_questions');
   const tActions = useTranslations('reader_actions');
-  const { ask, fallback: askFallback } = useMailAskOwner();
+  const { ask, fallback: askFallback } = useMailAskOwner({ ownMessage: true });
   const askConfirm = ask.confirm;
   const archiveActionEnabled = useArchiveActionEnabled();
 
@@ -656,7 +659,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = forGood || (destroying && deleteDestroysIn(email, sourceFolders));
     // The folder it leaves instead, as the store decides it (folderToLeave).
-    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState, useEmailStore.getState()), () => false);
+    const view = currentLeaveView(useEmailStore.getState, useEmailStore.getState());
+    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, view, () => false);
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
@@ -674,11 +678,19 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const restore = permanent ? null : restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
-      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email })) {
+      // Asked about deleting it for good, the store finds out whether it is still there; if not, it stays.
+      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : permanent, emailKeyFor(email), { ...actionSource, email }, view, permanent && !forGood ? {} : undefined)) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
         leave(shownKey);
       }
     } catch (err) {
+      if (err instanceof MessageMovedError) {
+        // The next Delete goes by where it is now.
+        const { mailboxIds } = err;
+        setShown((prev) => (prev && prev.key === shownKey ? { ...prev, email: { ...prev.email, mailboxIds } } : prev));
+        toast.info(t('pwaWindows.message_moved'));
+        return;
+      }
       console.error('Delete failed:', err);
       toast.error(tNotifications('error_deleting'));
     }
@@ -888,7 +900,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     // Only Thunderbird's keys have these.
     onDeleteForever: () => void handleDelete(true),
     onPageOrUnread: (direction: 1 | -1) => { scrollVisibleReaderPane(direction, viewRef.current ?? document); },
-    onViewSource: () => { if (email) useSourceRequestStore.setState({ key: emailKeyFor(email) }); },
+    onViewSource: () => { if (email) useSourceRequestStore.setState({ key: actionKeyFor(email) }); },
     onSaveAs: canSave ? () => void saveMessage() : undefined,
     onTag: (place: number | null) => {
       const tagId = place === null ? null : tags[place - 1]?.id;
@@ -925,7 +937,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   ), [activeAccountId, identities]);
 
   // Before an automatic sign-out, or as its message is left: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }): Promise<string | void> => {
+  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: QuickReplyDraftExtras): Promise<string | void> => {
     // A reply left or not gone out names the message it answers (`email`) and that one's
     // login, which by then need not be the active one.
     const answered = extra?.email ?? email;
@@ -935,7 +947,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const sharedEmail = sharedMailboxEmailOf(useEmailStore.getState(), answered, extra?.email ? { clientAccountId: login } : writeSource);
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'),
-      pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
+      pluginIdentityId: extra?.identityId, draftId: extra?.draftId, composerId: extra?.composerId,
       selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     });
   }, [client, email, writeSource, identitiesOf, localAccountId, t]);
@@ -961,57 +973,34 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     }));
   }, [email, writeSource, identitiesOf, localAccountId, activeAccountId, t]);
 
-  const handleEditDraft = useCallback(() => {
+  const handleEditDraft = useCallback(async () => {
     if (!email) return;
 
-    const { body, bodyText, plainTextMode } = getDraftComposerBody(email);
-
-    // Preserve the identity the draft was composed with — match name + address
-    // against the same list the composer renders, this login's identities
-    // first (see findDraftIdentityIdForLogin).
-    const composerIdentities = multiAccountIdentities.enabled
-      ? multiAccountIdentities.allIdentities
-      : identities;
-    const matchedIdentityId = findDraftIdentityIdForLogin(composerIdentities, email.from?.[0], localAccountId);
-
-    // Drafts saved before #1189 stored an empty subject as the composer's
-    // "(No Subject)" placeholder; reopen those with an empty field.
-    const draftSubject = email.subject && email.subject !== t('email_composer.no_subject') ? email.subject : '';
+    // Where it was read, also when this view names no login: the message says, else the
+    // login of the list it came from, or the active one when it was read through its client.
+    const from = originSource(email, localAccountId);
+    const draftLogin = from?.login ?? localAccountId ?? writeSource.clientAccountId ?? (client && client === activeClient ? activeAccountId ?? undefined : undefined);
+    const draftAccount = from?.account || shown?.accountId || writeSource.accountId || (draftLogin ? sourceClient?.getAccountId?.() : undefined);
+    // Which message the composer replaces, sends or discards isn't up to a plugin.
+    const draft = emailHooks.onBeforeEditDraft.size
+      ? { ...await emailHooks.onBeforeEditDraft.transform(email), id: email.id, blobId: email.blobId }
+      : email;
+    if (shownRef.current?.key !== shownKey) return;
+    const initialData = composerDataFromDraft(draft, {
+      accountId: draftAccount,
+      localAccountId: draftLogin,
+      identities: multiAccountIdentities.enabled ? multiAccountIdentities.allIdentities : identities,
+      noSubject: t('email_composer.no_subject'),
+    });
     const addresses = (list: Email['to']) => (list ?? []).map((a) => a.email).filter(Boolean);
     openComposeTab({
       mode: 'compose',
-      title: email.subject || t('email_composer.new_message'),
-      initialData: {
-        to: email.to?.map((a) => a.email).filter(Boolean).join(', ') || '',
-        cc: email.cc?.map((a) => a.email).filter(Boolean).join(', ') || '',
-        bcc: email.bcc?.map((a) => a.email).filter(Boolean).join(', ') || '',
-        subject: draftSubject,
-        body,
-        // Re-open in the format the draft was written in, as the classic
-        // view does: without it the composer's setting decided.
-        plainTextMode,
-        signatureAtEnd: draftSignatureAtEnd(email.headers),
-        showCc: (email.cc?.length || 0) > 0,
-        showBcc: (email.bcc?.length || 0) > 0,
-        selectedIdentityId: matchedIdentityId,
-        subAddressTag: '',
-        mode: 'compose',
-        draftId: email.id,
-        // A draft in a shared or group folder is removed there when the
-        // composer replaces, sends or discards it, through the login this
-        // view names (see ComposerDraftData).
-        draftAccountId: shown?.accountId,
-        draftLocalAccountId: localAccountId,
-        composerLogin: localAccountId,
-        // The draft's already-uploaded parts - the classic path carries them
-        // since #849; without this the Pro draft tab still opened the
-        // composer without its files and the next save stripped them.
-        attachments: email.attachments,
-        priority: messagePriorityFromHeaders(email.headers),
-        classification: reopenedLabelChoice(email.headers, localAccountId),
-      },
-    }, { to: addresses(email.to), cc: addresses(email.cc), subject: draftSubject, body: bodyText }, () => leave(shownKey));
-  }, [email, shown?.accountId, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);
+      title: draft.subject || t('email_composer.new_message'),
+      initialData,
+    }, {
+      to: addresses(draft.to), cc: addresses(draft.cc), subject: initialData.subject, body: getDraftComposerBody(draft).bodyText,
+    }, () => leave(shownKey));
+  }, [email, shown?.accountId, client, sourceClient, activeClient, activeAccountId, writeSource, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);
 
   return (
     <div ref={viewRef} aria-busy={(isLoading && !!shown) || undefined} className={cn("relative flex h-full flex-col bg-background", className)}>
@@ -1048,7 +1037,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onForward={handleForward}
           onReplyWithAttachments={handleReplyWithAttachments}
           onForwardAsAttachment={handleForwardAsAttachment}
-          onDelete={handleDelete}
+          // The toolbar hands over its click event, which must not count as "for good".
+          onDelete={() => handleDelete()}
           onArchive={archiveActionEnabled ? handleArchive : undefined}
           onMarkAsSpam={() => void handleSpam()}
           onUndoSpam={() => void handleSpam()}

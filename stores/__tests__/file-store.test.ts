@@ -4,7 +4,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
 import { jmapError } from '@/lib/jmap/core/errors';
 import { failedItem, fileErrorKind } from '@/lib/file-errors';
-import { TRASH_LOCATION, parseTrashBatchName, trashBatchName } from '@/lib/files-trash';
+import { TRASH_LOCATION, parseTrashBatchName, trashBatchName, subtreeIds } from '@/lib/files-trash';
 import type { FolderHandle } from '@/lib/attachments/save-to-folder';
 import { MIGRATED_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
 import { setDownloadGuard } from '@/lib/download-guard';
@@ -1335,6 +1335,50 @@ describe('the trash', () => {
       expect(useFileStore.getState().trashCount).toBe(0);
     });
 
+    // Stalwart 1.4 refuses a folder as long as anything in it has a role, and deletes the others of the same request.
+    const keeping = (server: Awaited<ReturnType<typeof open>>, role: string) => {
+      const destroy = server.destroyFileNodes.bind(server);
+      server.destroyFileNodes = vi.fn(async (ids: string[]) => {
+        const refused = ids.filter(id => subtreeIds(server._nodes(), [id]).has(role));
+        const result = await destroy(ids.filter(id => !refused.includes(id)));
+        if (refused.length > 0) throw jmapError('A Directory with a role cannot be destroyed, renamed, moved or replaced.', { type: 'forbidden' });
+        return result;
+      });
+    };
+    const emptied = () => useFileStore.getState().emptyTrash().then(() => null, (error: unknown) => error);
+
+    it('empties the trash around a folder the server keeps, and names it', async () => {
+      const server = await open([file('a', 'a.txt', null), file('b', 'b.txt', null), dir('r', 'Rolle', null), dir('plain', 'Plain', null)]);
+      await useFileStore.getState().trashResources(['a.txt', 'Rolle']);
+      await useFileStore.getState().trashResources(['b.txt', 'Plain']);
+      keeping(server, 'r');
+      expect(failedItem(await emptied())).toBe('Rolle');
+      expect(server._nodes().filter(n => ['a', 'b', 'r', 'plain'].includes(n.id)).map(n => n.id)).toEqual(['r']);
+      expect(useFileStore.getState().trashCount).toBe(1);
+    });
+
+    it('is content when only the trash folder itself stays', async () => {
+      const server = await open([file('a', 'a.txt', null)]);
+      await useFileStore.getState().trashResources(['a.txt']);
+      keeping(server, server._nodes().find(n => n.name === '.Trash')!.id);
+      expect(await emptied()).toBeNull();
+      expect(server._nodes().map(n => n.name)).toEqual(['.Trash']);
+    });
+
+    it('leaves an item that was restored elsewhere while the trash was being emptied', async () => {
+      const server = await open([file('a', 'a.txt', null), dir('r', 'Rolle', null)]);
+      await useFileStore.getState().trashResources(['a.txt', 'Rolle']);
+      keeping(server, 'r');
+      const destroy = server.destroyFileNodes;
+      server.destroyFileNodes = vi.fn(async (ids: string[]) => {
+        server.destroyFileNodes = destroy;
+        await server.updateFileNode('a', { parentId: null });
+        return destroy(ids);
+      });
+      expect(failedItem(await emptied())).toBe('Rolle');
+      expect(server._nodes().find(n => n.id === 'a')).toMatchObject({ parentId: null });
+    });
+
     it('trashes a folder from the tree and steps out of it', async () => {
       const server = await open([dir('docs', 'Documents', null), dir('sub', 'Sub', 'docs')], 'docs');
       await useFileStore.getState().navigate('sub', 'Sub');
@@ -1537,6 +1581,16 @@ describe('upload name conflicts', () => {
       expect(named[0].blobId).not.toBe('b-r');
     });
 
+    // macOS hands "ü" over as u and the two dots; the server has it as one character, or a WebDAV client stored it the other way.
+    it.each([['M\u00fcller.txt', 'Mu\u0308ller.txt'], ['Mu\u0308ller.txt', 'M\u00fcller.txt']])('Replace finds a name with an umlaut in the other form', async (there, picked) => {
+      const client = await start([file('r', there, null)]);
+      const { asked, resolveConflicts } = answering('replace');
+      await useFileStore.getState().uploadFiles([upload(picked)], { resolveConflicts });
+      expect(asked).toHaveLength(1);
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledWith('r', expect.stringMatching(/^blob/));
+      expect(client._nodes()).toHaveLength(1);
+    });
+
     it('Replace adds a second picked file of the same name beside the first', async () => {
       const client = await start([file('r', 'report.txt', null)]);
       const { resolveConflicts } = answering('replace');
@@ -1591,6 +1645,14 @@ describe('upload name conflicts', () => {
       expect(nodes.find(n => n.id === 'a')!.blobId).toMatch(/^blob/);
       expect(nodes.find(n => n.id === 'b')!.blobId).toMatch(/^blob/);
       expect(nodes.filter(n => n.parentId === 'sub').map(n => n.name).sort()).toEqual(['b.txt', 'c.txt']);
+    });
+
+    it('merges folders and files with an umlaut in the other form', async () => {
+      const client = await start([dir('docs', 'B\u00fccher', null), dir('sub', 'K\u00f6ln', 'docs'), file('b', 'M\u00fcller.txt', 'sub')]);
+      const { resolveConflicts } = answering('replace');
+      await useFileStore.getState().uploadFolder([upload('Mu\u0308ller.txt', 'Bu\u0308cher/Ko\u0308ln/Mu\u0308ller.txt')], { resolveConflicts });
+      expect(client._nodes()).toHaveLength(3);
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledWith('b', expect.stringMatching(/^blob/));
     });
 
     it('Keep both makes a second folder', async () => {
@@ -1700,6 +1762,19 @@ describe('plugin hooks', () => {
         expect(names()).not.toContain('no.txt');
         expect(after).toHaveBeenCalledOnce();
         expect(after.mock.calls[0][0]).toMatchObject({ name: 'yes.txt', type: 'file', mimeType: 'text/plain', path: '/Docs' });
+      });
+
+      it('is told the type a file name stands for when the browser gave none', async () => {
+        const client = await openDocs();
+        const before = vi.fn(() => true);
+        const after = vi.fn();
+        fileHooks.onBeforeFileUpload.register('test', before);
+        fileHooks.onAfterFileUpload.register('test', after);
+        vi.mocked(client.uploadBlob).mockImplementationOnce(async (file: File) => ({ blobId: 'b-dwg', size: file.size, type: '' }));
+        await useFileStore.getState().uploadFiles([new File(['AC1032'], 'plan.dwg')]);
+        await flush();
+        expect(before).toHaveBeenCalledWith({ name: 'plan.dwg', size: 6, type: 'image/vnd.dwg', path: '/Docs' });
+        expect(after.mock.calls[0][0]).toMatchObject({ name: 'plan.dwg', mimeType: 'image/vnd.dwg' });
       });
 
       it('uploads nothing when every file is refused', async () => {

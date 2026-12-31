@@ -31,6 +31,7 @@ import { cn } from "@/lib/cn";
 import { resolveAttendees } from "./participant-availability";
 import { suggestTimes, visibleCalendarOwners, type NotCheckedReason, type SuggestionOutcome } from "./find-a-time";
 import { FreeBusyShareButton } from "./free-busy-share-button";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 export interface SchedulingAttendee {
   name: string;
@@ -185,13 +186,13 @@ export const SchedulingTimeline = forwardRef<HTMLDivElement, SchedulingTimelineP
 
   const outcome = loaded?.key === loadKey ? loaded.outcome : null;
   const rows = outcome?.kind === "ok" ? outcome.rows : null;
-  const own = client?.getUsername()?.trim().toLowerCase() ?? "";
+  const own = calendarAddressKey(client?.getUsername());
   // Until the day's answers are in: the same people, without busy time.
   const shownRows: Array<Omit<ScheduleRow, "state"> & { state: RowState | null }> = rows ?? [
     { email: "", name: "", you: true, optional: false, state: null },
     ...attendees
-      .filter((a) => a.email.trim().toLowerCase() !== own)
-      .map((a) => ({ email: a.email.trim().toLowerCase(), name: a.name, you: false, optional: !!a.optional, state: null })),
+      .filter((a) => calendarAddressKey(a.email) !== own)
+      .map((a) => ({ email: calendarAddressKey(a.email), name: a.name, you: false, optional: !!a.optional, state: null })),
   ];
   const rowSpans = useMemo(
     () => rows?.map((r) => (r.state.kind === "known" ? busySpans(r.state.periods, day, zone, savedWindow) : null)) ?? null,

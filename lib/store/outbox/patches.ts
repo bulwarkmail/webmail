@@ -14,6 +14,13 @@ export interface RecordState {
   mailboxIds?: Record<string, boolean>;
 }
 
+/** What a record was when its removal was asked for. Without the maps, only which message it was is known. */
+export interface RemovalBase extends RecordState {
+  blobId?: string;
+  /** It was a draft: once it's something else, as after a send elsewhere, it stays. */
+  draft?: true;
+}
+
 const MAPS = ['keywords', 'mailboxIds'] as const;
 type MapName = (typeof MAPS)[number];
 
@@ -119,8 +126,8 @@ function has(map: Record<string, boolean> | undefined, key: string): boolean {
  * after a move on another device would leave the message in both places.
  * Keywords stand alone.
  */
-export function patchConflicts(patch: Patch, base: RecordState | null, serverRecord: object): boolean {
-  if (!base) return false;
+export function patchConflicts(patch: Patch, base: RemovalBase | null, serverRecord: object): boolean {
+  if (!base || !hasMaps(base)) return false;
   const server = serverRecord as RecordState;
   const paths = Object.keys(patch).map((path) => parsePath(path));
   if (paths.some((parsed) => parsed?.map === 'mailboxIds')
@@ -141,14 +148,37 @@ export function patchConflicts(patch: Patch, base: RecordState | null, serverRec
   return false;
 }
 
-/** Deleting a record the server changed since: the user should see that. */
-export function destroyConflicts(base: RecordState | null, serverRecord: object): boolean {
-  if (!base) return false;
-  const server = serverRecord as RecordState;
-  return !sameMap(base.keywords, server.keywords) || !sameMap(base.mailboxIds, server.mailboxIds);
+const hasMaps = (base: RemovalBase): boolean => base.keywords !== undefined || base.mailboxIds !== undefined;
+
+/**
+ * Whether a removal has to be held back: the server changed the record since, or
+ * nothing here says that it's the message meant. An id alone doesn't, since
+ * accounts number their messages alike. The user should see that.
+ */
+export function destroyConflicts(base: RemovalBase | null, serverRecord: object): boolean {
+  if (!base || (!base.blobId && !hasMaps(base))) return true;
+  const server = serverRecord as RemovalBase;
+  if (base.blobId && base.blobId !== server.blobId) return true;
+  if (base.draft && !has(server.keywords, '$draft')) return true;
+  return hasMaps(base) && (!sameMap(base.keywords, server.keywords) || !sameMap(base.mailboxIds, server.mailboxIds));
+}
+
+/** Whether this says that it was a draft. One saved before that was asked for may be of any message. */
+export function wasDraft(base: RemovalBase): boolean {
+  return base.draft === true || has(base.keywords, '$draft');
 }
 
 export function stateOf(record: object): RecordState {
   const state = record as RecordState;
   return { keywords: state.keywords ?? {}, mailboxIds: state.mailboxIds ?? {} };
+}
+
+/** The blob a record had, unless its id stands in for one: then it was never read from the server. */
+export function blobOf(record: object): { blobId?: string } {
+  const { id, blobId } = record as { id?: string; blobId?: unknown };
+  return typeof blobId === 'string' && blobId !== id ? { blobId } : {};
+}
+
+export function removalBaseOf(record: object): RemovalBase {
+  return { ...stateOf(record), ...blobOf(record) };
 }

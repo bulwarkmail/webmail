@@ -16,7 +16,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { toast } from "@/stores/toast-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { isUndoWindow } from "@/lib/held-send";
-import { markAnsweredByInReplyTo, markOriginal, replyKeyword } from "@/lib/outgoing/held-sends";
+import { markAnsweredByDraft, markOriginal, replyKeyword } from "@/lib/outgoing/held-sends";
 import { announceUndoneHold, type HeldReplyNotice } from "@/lib/outgoing/popout-reply";
 import { secondsUntilSend, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
@@ -28,7 +28,7 @@ import { announceSent } from "@/lib/plugin-after-send";
 import { releaseHeldSend, takeHeldSend } from "@/lib/outgoing/held-registry";
 import { confirmUndo, onUndoConfirmed, undoFailureToast, UnconfirmedCancellation } from "@/lib/outgoing/undo";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
-import { WARNING_READ_MS, announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraftId, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
+import { WARNING_READ_MS, announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraft, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
 import { acknowledgeComposeHandoff, forgetComposePayload, receiveComposeHandoff, rememberComposePayload, rememberedComposePayload, watchHandoffCancel } from "@/lib/popout/compose-handoff";
 import type { ComposePopoutPayload } from "@/lib/popout/compose-payload";
 import { returnComposerToMain, type ReturnResult } from "@/lib/popout/return-to-main";
@@ -330,8 +330,8 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     const source = payload.sourceEmailSource ?? undefined;
     const flag = original && keyword
       ? () => markOriginal(client, original, keyword, source)
-      : (!original && data.inReplyTo?.length
-        ? () => markAnsweredByInReplyTo(sendClient, result, data.inReplyTo, data.localAccountId)
+      : (data.answers || data.inReplyTo?.length
+        ? () => markAnsweredByDraft(client, sendClient, result, data)
         : null);
 
     const accountId = data.localAccountId ?? useAuthStore.getState().activeAccountId;
@@ -363,6 +363,12 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
         sourceEmailId: original, sourceEmailSource: source, keyword,
         submissionAccountId: keepHere.submissionAccountId,
         sourceLogin: useAuthStore.getState().activeAccountId,
+      } : keepHere && data.answers ? {
+        // A reply draft names the message it answers itself.
+        sourceEmailId: data.answers.emailId, keyword: data.answers.keyword,
+        sourceEmailSource: { clientAccountId: data.answers.login, accountId: data.answers.accountId },
+        submissionAccountId: keepHere.submissionAccountId,
+        sourceLogin: data.answers.login ?? useAuthStore.getState().activeAccountId,
       } : {}),
     };
     // A main window that answers late, while the send is still held, took
@@ -398,10 +404,10 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     }
   }, [client, sendFromWindow]);
 
-  const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
+  const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string; blobId?: string }) => {
     if (!client) return;
     // Through the login the draft was saved with, and never another: the id names another message there.
-    await discardSavedDraft(draftId, draft, client, () => toast.error(t("email_composer.discard_signed_out")));
+    await discardSavedDraft(draftId, draft, () => toast.error(t("email_composer.discard_signed_out")), () => toast.info(t("email_viewer.quick_reply_copy_in_drafts")));
   }, [client, t]);
 
   // A send held for undo, kept in this window until it runs out, and what
@@ -507,10 +513,10 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     onUnloadState: (state: ComposerDraftData) => {
       if (handoffId) rememberComposePayload(handoffId, { ...payload, initialData: state, prefill: null });
     },
-    onDraftKept: (draftId: string, where: { accountId?: string; localAccountId?: string }) => {
+    onDraftKept: (draftId: string, where: { accountId?: string; localAccountId?: string; blobId?: string }) => {
       announceDraftKept({ draftId, ...where, localAccountId: where.localAccountId ?? useAuthStore.getState().activeAccountId ?? undefined });
     },
-    onDraftDiscarded: (draftId: string | null, where: { accountId?: string; localAccountId?: string }, state?: ComposerDraftData) => {
+    onDraftDiscarded: (draftId: string | null, where: { accountId?: string; localAccountId?: string; blobId?: string }, state?: ComposerDraftData) => {
       announceDraftKept({
         ...(draftId ? { draftId } : {}),
         ...where,
@@ -611,10 +617,10 @@ export function PopoutComposeApp() {
       }
       // Reloaded: the text may have gone to a main window on the way out, under
       // a new id. Saving under the old one would leave two drafts.
-      const draftId = reloaded && received.initialData ? await askRescuedDraftId(handoffId, RESCUE_ANSWER_MS) : null;
+      const saved = reloaded && received.initialData ? await askRescuedDraft(handoffId, RESCUE_ANSWER_MS) : null;
       if (cancelled) return;
-      setPayload(draftId && received.initialData
-        ? { ...received, initialData: { ...received.initialData, draftId, draftAccountId: undefined, unsaved: false } }
+      setPayload(saved && received.initialData
+        ? { ...received, initialData: { ...received.initialData, draftId: saved.draftId, draftLocalAccountId: saved.localAccountId, draftAccountId: saved.accountId, draftBlobId: saved.blobId, unsaved: false } }
         : received);
     });
     // The opening window takes the draft back. Gone first, so that closing

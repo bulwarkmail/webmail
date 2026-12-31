@@ -88,6 +88,8 @@ export function applyLiteConfig(raw: unknown, defaults?: { jmapServerUrl?: strin
     loginWebsiteUrl: str(input.loginWebsiteUrl, ''),
     loginUsernamePlaceholder: str(input.loginUsernamePlaceholder, ''),
     loginForgotPasswordUrl: httpUrlOrEmpty(input.loginForgotPasswordUrl),
+    loginWelcomeTitle: str(input.loginWelcomeTitle, ''),
+    loginWelcomeText: str(input.loginWelcomeText, ''),
     loginLogoMaxHeight: str(input.loginLogoMaxHeight, ''),
     loginLogoMaxWidth: str(input.loginLogoMaxWidth, ''),
     loginShowHeading: bool(input.loginShowHeading, true),

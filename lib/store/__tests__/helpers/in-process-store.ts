@@ -6,7 +6,7 @@
 
 import { DEFAULT_SCOPE, type StoreEvent, type StoreScope } from '../../area';
 import { STORE_AREAS } from '../../areas';
-import type { StoreBackend } from '../../client/api';
+import type { StoreBackend, StorePageHooks } from '../../client/api';
 import { AccountEngine } from '../../engine/account-engine';
 import type { JmapTransport, MethodCall, StoreSession } from '../../engine/transport';
 import type { StorageAdapter } from '../../storage';
@@ -45,6 +45,22 @@ export class InProcessStore implements StoreBackend {
   onEvent: ((event: StoreEvent) => void) | null = null;
 
   constructor(private readonly transport: JmapTransport = NO_SERVER, private readonly session: StoreSession = FAKE_SESSION) {}
+
+  private page: () => StorePageHooks | null = () => null;
+  private readonly opened = new Set<string>();
+
+  usePage(hooks: () => StorePageHooks | null): void {
+    this.page = hooks;
+  }
+
+  /** As the page does: each opening hands over the session of whoever is signed in, and the store keeps it. */
+  private open(account: string): AccountEngine {
+    const session = this.opened.has(account) ? null : this.page()?.inputs(account).session;
+    const engine = this.engine(account, session);
+    this.opened.add(account);
+    if (session) engine.setSession(session);
+    return engine;
+  }
 
   supported(): boolean {
     return this.isSupported;
@@ -88,7 +104,8 @@ export class InProcessStore implements StoreBackend {
 
   async area<T = unknown>(account: string, name: string, params?: unknown): Promise<T> {
     if (this.failArea?.(name)) throw new Error(`${name} failed`);
-    const result = await this.engine(account).areaCall(name, acrossWorker(params));
+    await this.held.get(account);
+    const result = await this.open(account).areaCall(name, acrossWorker(params));
     return (result === undefined ? undefined : acrossWorker(result)) as T;
   }
 
@@ -115,6 +132,44 @@ export class InProcessStore implements StoreBackend {
     this.dbs.get(account)?.close();
     this.engines.delete(account);
     this.dbs.delete(account);
+    this.opened.delete(account);
+  }
+
+  hasStore(id: string): boolean {
+    return this.engines.has(id);
+  }
+
+  async close(account: string): Promise<void> {
+    this.opened.delete(account);
+  }
+
+  /** Whether this window owns the stores: without it, another one would have to open them. */
+  owner = true;
+
+  async ownsStore(): Promise<boolean> {
+    return this.owner;
+  }
+
+  private readonly held = new Map<string, Promise<void>>();
+
+  async hold(account: string): Promise<() => void> {
+    let letGo = () => {};
+    this.held.set(account, new Promise<void>((resolve) => { letGo = resolve; }));
+    return () => {
+      this.held.delete(account);
+      letGo();
+    };
+  }
+
+  async moveKey(from: string, to: string): Promise<void> {
+    if (this.engines.has(to)) throw new Error('That id has a store');
+    const engine = this.engines.get(from);
+    const db = this.dbs.get(from);
+    if (engine) this.engines.set(to, engine);
+    if (db) this.dbs.set(to, db);
+    this.engines.delete(from);
+    this.dbs.delete(from);
+    this.opened.delete(from);
   }
 
   stop(): void {

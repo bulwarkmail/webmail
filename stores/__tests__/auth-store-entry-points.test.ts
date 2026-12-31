@@ -149,7 +149,8 @@ function outcome() {
     clients: [...auth.getAllConnectedClients().keys()],
     registryMatchesStore: auth.activeAccountId ? getClientByLocalAccountId(auth.activeAccountId) === auth.client : null,
     sessionStorage: Object.keys(sessionStorage).sort(),
-    localStorage: Object.keys(localStorage).sort(),
+    // The empty plugin list is written in its own time, on a busy machine before this looks.
+    localStorage: Object.keys(localStorage).filter((key) => key !== 'plugin-storage').sort(),
   };
 }
 

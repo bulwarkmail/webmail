@@ -9,6 +9,7 @@ import type { JmapErrorInfo } from './core/errors';
 import type { JmapResponse } from './core/protocol';
 import type { DeliveryStatus, Email, EmailAddress, EmailSubmission, Identity, RejectedRecipient } from './types';
 import type { MessagePriority } from '@/lib/message-priority';
+import { toAsciiEmail } from '@/lib/idn';
 import { splitMailbox } from '@/lib/rfc5322-mailbox';
 import { generateUUID } from '@/lib/uuid';
 
@@ -311,13 +312,19 @@ export function generateMessageId(fromEmail: string): string {
   return `${Date.now().toString(36)}.${generateUUID()}@${domain}`;
 }
 
+/** A recipient as the headers and the envelope carry it: name and address apart, the domain in ASCII form. */
+export function recipientMailbox(recipient: string): { name?: string; email: string } {
+  const mailbox = splitMailbox(recipient);
+  return { ...mailbox, email: toAsciiEmail(mailbox.email) };
+}
+
 export function normalizeEnvelopeRecipients(recipients?: Array<string | EmailAddress>): Array<{ email: string }> {
   // The JMAP envelope rcptTo/mailFrom take a bare addr-spec, not an RFC 5322
   // mailbox. `to`/`cc`/`bcc` may arrive as "Name <addr>"; strip the display
   // name or the submission validator rejects the whole envelope (#…).
   return (recipients || [])
     .map((recipient) => typeof recipient === 'string' ? splitMailbox(recipient).email : recipient.email)
-    .map((email) => email.trim())
+    .map((email) => toAsciiEmail(email.trim()))
     .filter(Boolean)
     .map((email) => ({ email }));
 }
@@ -339,6 +346,8 @@ export interface SubmissionSendOptions {
   headers?: Record<string, string>;
   /** The account the replaced draft (`draftId`) lives in; default the primary. */
   draftAccountId?: string;
+  /** The blob id that draft had when it was opened or saved; without it the draft stays. */
+  draftBlobId?: string;
   /**
    * Leave no copy in Sent: the copy made for the send is destroyed once it
    * has gone (a phishing report, which the user doesn't keep).
@@ -407,14 +416,14 @@ export type EnvelopeAddress = { email: string; parameters?: Record<string, strin
  */
 export function rescheduledEnvelope(
   fromEmail: string,
-  holdForSeconds: number | undefined,
+  holdForSeconds: number,
   original: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null } | undefined,
   recipients: Array<string | EmailAddress>,
 ): Record<string, unknown> | undefined {
   const mailFromParameters: Record<string, string | null> = Object.fromEntries(
     Object.entries(original?.mailFrom?.parameters ?? {}).filter(([key]) => !/^HOLD(?:FOR|UNTIL)$/i.test(key)),
   );
-  if (holdForSeconds) mailFromParameters.HOLDFOR = String(holdForSeconds);
+  if (holdForSeconds > 0) mailFromParameters.HOLDFOR = String(holdForSeconds);
   const rcptTo = original?.rcptTo?.length
     ? original.rcptTo.map((rcpt) => (rcpt.parameters && Object.keys(rcpt.parameters).length > 0
       ? { email: rcpt.email, parameters: rcpt.parameters }

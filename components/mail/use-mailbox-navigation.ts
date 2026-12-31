@@ -11,7 +11,8 @@ import { loginClientOf } from "@/lib/login-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { captureViewToken } from "@/stores/email/list-requests";
+import { beginFirstPage } from "@/stores/email/list-requests";
+import type { EmailStore } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
@@ -21,6 +22,7 @@ interface MailboxNavigationOptions {
   isMobile: boolean;
   setSidebarOpen: (open: boolean) => void;
   setActiveView: (view: 'list' | 'viewer') => void;
+  closePhoneConversation?: () => void;
   selectedMailbox: string;
   isUnifiedView: boolean;
   searchQuery: string;
@@ -37,21 +39,21 @@ interface MailboxNavigationOptions {
  * user chose otherwise.
  */
 export function useMailboxNavigation({
-  client, isMobile, setSidebarOpen, setActiveView, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
+  client, isMobile, setSidebarOpen, setActiveView, closePhoneConversation, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
   delayedSendSupported, buildPopulatedUnifiedAccounts,
 }: MailboxNavigationOptions) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations();
   const { switchAccount } = useAuthStore(useShallow((state) => ({ switchAccount: state.switchAccount })));
   const {
-    selectAccountMailbox, selectEmail, selectMailbox, selectKeyword, clearSelection, setScheduledView, exitUnifiedView,
+    selectAccountMailbox, selectEmail, selectMailbox, selectKeyword, clearSelection, setScheduledView, setViewingAccount, exitUnifiedView,
     setSearchQuery, clearSearchFilters, advancedSearch, searchEmails, fetchEmails, fetchScheduledEmails,
     fetchUnifiedEmails: fetchUnifiedEmailsAction, fetchCrossView: fetchCrossViewAction, refreshUnifiedCounts,
     refreshCrossCounts,
   } = useEmailStore(useShallow((state) => ({
     selectAccountMailbox: state.selectAccountMailbox, selectEmail: state.selectEmail,
     selectMailbox: state.selectMailbox, selectKeyword: state.selectKeyword, clearSelection: state.clearSelection,
-    setScheduledView: state.setScheduledView, exitUnifiedView: state.exitUnifiedView,
+    setScheduledView: state.setScheduledView, setViewingAccount: state.setViewingAccount, exitUnifiedView: state.exitUnifiedView,
     setSearchQuery: state.setSearchQuery, clearSearchFilters: state.clearSearchFilters,
     advancedSearch: state.advancedSearch, searchEmails: state.searchEmails, fetchEmails: state.fetchEmails,
     fetchScheduledEmails: state.fetchScheduledEmails, fetchUnifiedEmails: state.fetchUnifiedEmails,
@@ -62,6 +64,7 @@ export function useMailboxNavigation({
   // On a phone the folder drawer closes over the list it opened.
   const showListOnPhone = () => {
     if (!isMobile) return;
+    closePhoneConversation?.();
     setSidebarOpen(false);
     setActiveView("list");
   };
@@ -78,17 +81,20 @@ export function useMailboxNavigation({
   // A click on the folder already open always leaves the search and shows
   // the folder, as in Gmail, Outlook and Thunderbird (mail-p3-3); another
   // folder keeps the search unless the user chose to reset it.
-  const clearSearchIfFolderChangeResets = (sameFolder = false): boolean => {
+  // A link shows its folder: what was searched for before isn't what it names.
+  const clearSearchIfFolderChangeResets = (sameFolder = false, linked = false): boolean => {
+    const activeQuery = linked ? emailStore.getState().searchQuery : searchQuery;
+    const activeFilters = linked ? emailStore.getState().searchFilters : searchFilters;
     // The quick filter is about the folder it was set in, unless it is pinned.
-    const { quick, ...others } = searchFilters;
-    if (isQuickFilterOn(quick) && !searchQuery && isFilterEmpty(others)) {
+    const { quick, ...others } = activeFilters;
+    if (isQuickFilterOn(quick) && !activeQuery && isFilterEmpty(others)) {
       if (quick.pinned) return false;
       clearSearchFilters();
       return true;
     }
     // A plugin's list of messages has no folder to follow: another folder ends it (#954).
-    if (!sameFolder && !useSettingsStore.getState().clearSearchOnFolderChange && !isPluginMessageList(searchFilters)) return false;
-    if (isFilterEmpty(searchFilters) && !searchQuery) return false;
+    if (!sameFolder && !linked && !useSettingsStore.getState().clearSearchOnFolderChange && !isPluginMessageList(activeFilters)) return false;
+    if (isFilterEmpty(activeFilters) && !activeQuery) return false;
     setSearchQuery("");
     clearSearchFilters();
     return true;
@@ -141,23 +147,54 @@ export function useMailboxNavigation({
     await handleAccountMailboxSelect(null, mailboxId, useAuthStore.getState().client ?? undefined);
   };
 
-  const handleMailboxSelect = async (mailboxId: string) => {
-    const sameFolder = mailboxId === selectedMailbox;
+  /**
+   * Opens a merged view: asks every login for its folders, which can take a
+   * while, then runs `load`. The asking is part of the view's first page: the
+   * list says that it loads, and the rows still in it can't be used. Nothing is
+   * loaded when another folder, search or login took over meanwhile: this view
+   * would be put over it (#1102).
+   */
+  const openMergedView = async (view: Pick<EmailStore, 'unifiedRole' | 'crossView'>, load: (accounts: UnifiedAccountClient[]) => Promise<void>) => {
+    emailStore.setState({ isUnifiedView: true, ...view, isLoading: true });
+    const { isCurrentView, end } = beginFirstPage(emailStore.getState);
+    try {
+      const accounts = await buildPopulatedUnifiedAccounts();
+      if (isCurrentView()) await load(accounts);
+    } catch (error) {
+      if (isCurrentView()) emailStore.setState({ isLoading: false, listError: error instanceof Error ? error.message : String(error) });
+      throw error;
+    } finally {
+      end();
+    }
+  };
+
+  const openFolder = async (mailboxId: string, linked: boolean, activeClient?: IJMAPClient) => {
+    const active = activeClient ?? client;
+    const liveState = linked ? emailStore.getState() : null;
+    const currentMailbox = liveState ? liveState.selectedMailbox : selectedMailbox;
+    const currentUnified = liveState ? liveState.isUnifiedView : isUnifiedView;
+    const currentQuery = liveState ? liveState.searchQuery : searchQuery;
+    const currentFilters = liveState ? liveState.searchFilters : searchFilters;
+    const currentDelayedSendSupported = activeClient
+      ? (activeClient.hasScheduledMailbox?.() ?? activeClient.hasDelayedSend() ?? true)
+      : delayedSendSupported;
+    const sameFolder = mailboxId === currentMailbox;
     // A shared account's Scheduled row arrives as "__scheduled__:<accountId>";
     // the store only ever sees the plain virtual id plus the account scope.
     const scheduledSelection = parseScheduledMailboxId(mailboxId);
+    if (linked && (scheduledSelection.isScheduled || isUnifiedMailboxId(mailboxId) || isCrossViewId(mailboxId))) setViewingAccount(null);
     if (scheduledSelection.isScheduled) {
-      if (!delayedSendSupported) {
+      if (!currentDelayedSendSupported) {
         setScheduledView(false);
         return;
       }
-      if (isUnifiedView) exitUnifiedView();
+      if (currentUnified) exitUnifiedView();
       setScheduledView(true, scheduledSelection.accountId);
       selectMailbox(SCHEDULED_MAILBOX_ID);
       selectEmail(null);
       clearSelection();
       showListOnPhone();
-      if (client) await fetchScheduledEmails(client);
+      if (active) await fetchScheduledEmails(active);
       return;
     }
 
@@ -171,25 +208,21 @@ export function useMailboxNavigation({
 
       showListOnPhone();
 
-      const isSameView = captureViewToken(emailStore.getState);
-      const populated = await buildPopulatedUnifiedAccounts();
-      // Another folder was picked while the accounts loaded; entering this
-      // view now would put it over that folder (#1102).
-      if (!isSameView()) return;
-      const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
-      // Keep an active search across the switch and re-run it in this view
-      // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
-      if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
-        emailStore.setState({ isUnifiedView: true, unifiedRole: role, crossView: null });
-        if (!isFilterEmpty(searchFilters)) {
-          await advancedSearch(client);
+      await openMergedView({ unifiedRole: role, crossView: null }, async (populated) => {
+        const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
+        // Keep an active search across the switch and re-run it in this view
+        // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
+        if (active && !searchCleared && (!isFilterEmpty(currentFilters) || currentQuery)) {
+          if (!isFilterEmpty(currentFilters)) {
+            await advancedSearch(active);
+          } else {
+            await searchEmails(active, currentQuery);
+          }
         } else {
-          await searchEmails(client, searchQuery);
+          await fetchUnifiedEmailsAction(populated, role);
         }
-      } else {
-        await fetchUnifiedEmailsAction(populated, role);
-      }
-      refreshUnifiedCounts(populated);
+        refreshUnifiedCounts(populated);
+      });
       return;
     }
 
@@ -203,53 +236,57 @@ export function useMailboxNavigation({
 
       showListOnPhone();
 
-      const isSameView = captureViewToken(emailStore.getState);
-      const populated = await buildPopulatedUnifiedAccounts();
-      if (!isSameView()) return;
-      const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
-      // Keep an active search across the switch and re-run it in this view
-      // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
-      if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
-        emailStore.setState({ isUnifiedView: true, crossView: view, unifiedRole: null });
-        if (!isFilterEmpty(searchFilters)) {
-          await advancedSearch(client);
+      await openMergedView({ crossView: view, unifiedRole: null }, async (populated) => {
+        const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
+        // Keep an active search across the switch and re-run it in this view
+        // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
+        if (active && !searchCleared && (!isFilterEmpty(currentFilters) || currentQuery)) {
+          if (!isFilterEmpty(currentFilters)) {
+            await advancedSearch(active);
+          } else {
+            await searchEmails(active, currentQuery);
+          }
         } else {
-          await searchEmails(client, searchQuery);
+          await fetchCrossViewAction(populated, view);
         }
-      } else {
-        await fetchCrossViewAction(populated, view);
-      }
-      refreshCrossCounts(populated);
+        refreshCrossCounts(populated);
+      });
       return;
     }
 
-    if (isUnifiedView) {
+    if (currentUnified) {
       exitUnifiedView();
     }
     setScheduledView(false);
 
-    selectMailbox(mailboxId);
+    // In one step out of another login's folder: the rows on screen are that one's until the new list is in.
+    if (linked) selectAccountMailbox(null, mailboxId);
+    else selectMailbox(mailboxId);
     selectEmail(null); // Clear selected email when switching mailboxes
 
     // On mobile, close sidebar and go to list view
     showListOnPhone();
 
-    if (client) {
+    if (active) {
       // If there's an active search, re-run it in the new mailbox unless the
       // user opted to reset search on folder change. Advanced filters must go
       // through advancedSearch (which also includes the text query) — falling
       // back to fetchEmails would silently drop them while the UI still shows
       // them as active (#553).
-      const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
-      if (!searchCleared && !isFilterEmpty(searchFilters)) {
-        await advancedSearch(client);
-      } else if (!searchCleared && searchQuery) {
-        await searchEmails(client, searchQuery);
+      const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
+      if (!searchCleared && !isFilterEmpty(currentFilters)) {
+        await advancedSearch(active);
+      } else if (!searchCleared && currentQuery) {
+        await searchEmails(active, currentQuery);
       } else {
-        await fetchEmails(client, mailboxId);
+        await fetchEmails(active, mailboxId);
       }
     }
   };
+
+  const handleMailboxSelect = (mailboxId: string) => openFolder(mailboxId, false);
+  /** A link names a folder of the active login. A folder browsed of another one, and a search, are left for it. */
+  const handleLinkedFolderSelect = (mailboxId: string, activeClient?: IJMAPClient) => openFolder(mailboxId, true, activeClient);
 
   const handleTagSelect = async (keywordId: string | null, accountId: string | null = null) => {
     setScheduledView(false);
@@ -263,5 +300,5 @@ export function useMailboxNavigation({
     }
   };
 
-  return { handleMailboxSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone };
+  return { handleMailboxSelect, handleLinkedFolderSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone };
 }

@@ -55,6 +55,7 @@ import { ComposerBarCompactContext, ComposerBarLabelsFitContext, barLabelClasses
 import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-menu";
 import { RecipientChipInput } from "@/components/email/recipient-chip-input";
 import { useRecipientAutocomplete } from "@/components/email/use-recipient-autocomplete";
+import { withTypeFromName } from "@/lib/media-type";
 import type { MessagePriority } from "@/lib/message-priority";
 import { readSelection as readEditorSelection, replaceTextareaRange } from "@/lib/plugin-sandbox/composer-edit";
 import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
@@ -193,8 +194,10 @@ import {
   parseRecipient,
   parseRecipientList,
   formatRecipientList,
+  asciiRecipients,
   expandRecipients,
   invalidRecipientAddresses,
+  recipientsAsTyped,
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
@@ -223,7 +226,7 @@ import type { DesktopRecentFile } from "@/lib/desktop/types";
 import { RecentFilesMenuSection } from "@/components/email/recent-files-menu-section";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
-import { toUnicodeEmail } from "@/lib/idn";
+import { isSendableDomain, toAsciiEmail, toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
 import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
@@ -231,6 +234,7 @@ import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 import { blobToDataUri } from "@/lib/data-uri";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
@@ -285,6 +289,11 @@ export interface ComposerDraftData {
    */
   draftAccountId?: string;
   /**
+   * The blob id `draftId` had when it was opened or saved: what is removed as
+   * its old version has to be that draft (JMAPClient.isDraftVersion).
+   */
+  draftBlobId?: string;
+  /**
    * The connected account (login) `draftId` was saved through or opened
    * from; absent, the composing one. Email and account ids repeat across
    * servers - the same user on two servers is account `e` on both - so the
@@ -332,6 +341,8 @@ export interface ComposerDraftData {
    */
   inReplyTo?: string[];
   references?: string[];
+  /** The message that draft answers, when who opens it knows; flagged once the reply is sent. */
+  answers?: ReplyAnswer;
   /** Priority of a re-opened draft, read back from its headers (#970). */
   priority?: MessagePriority;
   /**
@@ -398,7 +409,7 @@ export interface EmailComposerProps {
    * ComposerDraftData.draftAccountId). `localAccountId`: the login it was
    * saved through, as for onSend.
    */
-  onDiscardDraft?: (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => void;
+  onDiscardDraft?: (draftId: string, draft?: { accountId?: string; localAccountId?: string; blobId?: string }) => void;
   onSaveState?: (data: ComposerDraftData) => void;
   /**
    * Whether the host is going away together with this composer, so what
@@ -463,7 +474,7 @@ export interface EmailComposerProps {
      * The window closes with its draft kept: another window says so, as
      * this one is gone before a toast here could be read.
      */
-    onDraftKept?: (draftId: string, where: { accountId?: string; localAccountId?: string }) => void;
+    onDraftKept?: (draftId: string, where: { accountId?: string; localAccountId?: string; blobId?: string }) => void;
     /**
      * The bin closed the window: another window says "Draft discarded" with Undo. `draftId` is
      * null before the first save; `state` is the composer as it was, for Undo to bring back.
@@ -1037,6 +1048,8 @@ function ComposerSession({
     const nextCc = getInitialCc();
     if (same(nextTo, auto.to) && same(nextCc, auto.cc)) return;
     autoRecipientsRef.current = { to: nextTo, cc: nextCc };
+    // A group confirmed while Send waits changes who must pass the checks.
+    if (sendAttemptRef.current) sendAttemptRef.current.userEdits += 1;
     // Not the user's change: an untouched reply stays untouched.
     initialValuesRef.current = {
       ...initialValuesRef.current,
@@ -1072,7 +1085,7 @@ function ComposerSession({
   priorityRef.current = priority;
   const draftVersion = useDraftVersion(initialData);
   const {
-    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, saveFailedRef,
+    draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveTimeoutRef, saveFailedRef,
     saveDraftRef, lastDraftIdRef, isSendingRef, saveCloseAttemptRef, draftId, setDraftId,
     draftAccountId, setDraftAccountId, saveStatus,
     setSaveStatus, savedOnDevice,
@@ -1341,15 +1354,14 @@ function ComposerSession({
   const loginFor = (localAccountId: string | null | undefined): string | undefined =>
     localAccountId ?? activeAccountId ?? undefined;
 
-  // Removes a draft version through the login it was saved with (the
-  // composing one when that is not known), never through another: the same
-  // id names another message on another server. Best effort, as createDraft
+  // Removes a draft version through the login it was saved with, never
+  // through another, and not at all when that is not known. Best effort, as createDraft
   // removes the previous version: a leftover copy in Drafts is the worst case.
-  const removeDraftVersion = async (id: string, localAccountId: string | undefined, accountId: string | undefined) => {
-    const owner = localAccountId ? useAuthStore.getState().getClientForAccount(localAccountId) : composerClientRef.current;
+  const removeDraftVersion = async (id: string, localAccountId: string | undefined, accountId: string | undefined, blobId: string | undefined) => {
+    const owner = localAccountId ? useAuthStore.getState().getClientForAccount(localAccountId) : undefined;
     if (!owner) return;
     try {
-      await owner.deleteEmail(id, accountId);
+      await owner.removeDraftVersion(id, accountId, blobId);
     } catch (err) {
       debug.warn('email', 'Failed to remove the replaced draft version:', err);
     }
@@ -1407,7 +1419,7 @@ function ComposerSession({
   // may only accept the identity's own address there (Stalwart does), which
   // then shows in the Return-Path. Unless one of the account's identities owns
   // the override address - the send goes through that one - say so (#1009).
-  const overrideAddress = fromOverrideEnabled ? fromOverrideEmail.trim().toLowerCase() : '';
+  const overrideAddress = fromOverrideEnabled ? toAsciiEmail(fromOverrideEmail.trim()).toLowerCase() : '';
   const overrideEnvelopeFallback = overrideAddress && currentIdentity?.email
     && !identities.some((identity) => identity.email.toLowerCase() === overrideAddress
       && stripCrossAccountIdentityPrefix(identity.id).localAccountId === currentIdentityParts.localAccountId)
@@ -1760,7 +1772,7 @@ function ComposerSession({
       const hasUnenriched = recipients.some((r) => !r.extra?.enriched);
       if (!hasUnenriched) return;
 
-        const newChips = await emailHooks.onRecipientChipsChange.transform(recipients);
+        const newChips = recipientsAsTyped(await emailHooks.onRecipientChipsChange.transform(asciiRecipients(recipients)), recipients);
         const fullyEnriched = newChips.map((chip) => ({
           ...chip,
           extra: { ...chip.extra, enriched: true },
@@ -1893,13 +1905,13 @@ function ComposerSession({
       .map((r) => r.email.trim().toLowerCase()),
   ), [to, cc, bcc, bccInput, currentIdentity]);
   const findMentionContacts = useCallback((query: string) =>
-    getAutocomplete(query).filter((s) => !s.group && s.email && !onMessage.has(s.email.trim().toLowerCase())),
+    getAutocomplete(query).filter((s) => !s.group && s.email && !onMessage.has(toAsciiEmail(s.email.trim()).toLowerCase())),
   [getAutocomplete, onMessage]);
   const addMentionedRecipient = useCallback((candidate: MentionCandidate) => {
     const field = candidate.addsTo === 'cc' ? 'cc' : 'to';
     const setter = field === 'cc' ? setCc : setTo;
     setter((prev) => {
-      const key = candidate.email.toLowerCase();
+      const key = toAsciiEmail(candidate.email).toLowerCase();
       if (expandRecipients(prev).some((r) => r.email.trim().toLowerCase() === key)) return prev;
       return [...prev, { name: candidate.name, email: candidate.email }];
     });
@@ -2089,6 +2101,7 @@ function ComposerSession({
     // A replacement may have finished before React rendered its new id.
     draftId: draftIdRef.current,
     draftAccountId: draftAccountIdRef.current,
+    ...(draftBlobIdRef.current ? { draftBlobId: draftBlobIdRef.current } : {}),
     draftLocalAccountId: draftLocalAccountIdRef.current,
     composerLogin: composerAccountIdRef.current ?? undefined,
     mode,
@@ -2111,6 +2124,7 @@ function ComposerSession({
     ...(mode === 'compose' && replyThreadingHeaders?.inReplyTo?.length
       ? { inReplyTo: replyThreadingHeaders.inReplyTo, references: replyThreadingHeaders.references }
       : {}),
+    ...(mode === 'compose' && initialData?.answers ? { answers: initialData.answers } : {}),
   });
 
   useEffect(() => {
@@ -2182,7 +2196,7 @@ function ComposerSession({
   // before sending. Else the identity's address, with its sub-address tag.
   const overrideActive = fromOverrideEnabled && fromOverrideEmail.trim().length > 0;
   const sender: { fromEmail?: string; fromName?: string; envelopeMailFrom?: string } = overrideActive
-    ? { fromEmail: fromOverrideEmail.trim(), fromName: fromOverrideName.trim() || undefined, envelopeMailFrom: fromOverrideEmail.trim() }
+    ? { fromEmail: toAsciiEmail(fromOverrideEmail.trim()), fromName: fromOverrideName.trim() || undefined, envelopeMailFrom: toAsciiEmail(fromOverrideEmail.trim()) }
     : {
         fromEmail: currentIdentity?.email
           ? subAddressTag
@@ -2362,9 +2376,10 @@ function ComposerSession({
   }, [validationErrors.to]);
 
   const handleImageUpload = useCallback(async (
-    file: File,
+    picked: File,
   ): Promise<{ src: string; cid: string } | null> => {
     if (!client) return null;
+    const file = withTypeFromName(picked);
     pickedRef.current = true;
     // Into the account the message is written from, or nowhere.
     const uploadClient = composerClientRef.current;
@@ -2530,6 +2545,7 @@ function ComposerSession({
     }
 
     if (!opts?.handedIn) pickedRef.current = true;
+    files = files.map(withTypeFromName);
     // Let plugins veto each upload before it's queued.
     const allowedFiles: File[] = [];
     for (const file of files) {
@@ -3054,9 +3070,9 @@ function ComposerSession({
   // The draft as plugins see it: onDraftChange, the frames above and below
   // the body, and clicks on plugin entries in the Send menu.
   const draftSnapshot = () => ({
-    to: withInput(to, toInput).map(r => formatRecipient(r.name, r.email)),
-    cc: withInput(cc, ccInput).map(r => formatRecipient(r.name, r.email)),
-    bcc: withInput(bcc, bccInput).map(r => formatRecipient(r.name, r.email)),
+    to: asciiRecipients(withInput(to, toInput)).map(r => formatRecipient(r.name, r.email)),
+    cc: asciiRecipients(withInput(cc, ccInput)).map(r => formatRecipient(r.name, r.email)),
+    bcc: asciiRecipients(withInput(bcc, bccInput)).map(r => formatRecipient(r.name, r.email)),
     subject,
     htmlBody: plainTextMode ? '' : body,
     textBody: plainTextMode ? body : htmlToPlainText(body),
@@ -3532,6 +3548,7 @@ function ComposerSession({
     setPlainSignatureAtEnd(false);
     draftIdRef.current = null;
     draftAccountIdRef.current = undefined;
+    draftBlobIdRef.current = undefined;
     draftLocalAccountIdRef.current = undefined;
     setDraftId(null);
     setDraftAccountId(undefined);
@@ -3584,7 +3601,7 @@ function ComposerSession({
       // The identity's automatic Bcc (Identity.bcc) is the user's own setup,
       // not a recipient they picked: checks see only the typed Bcc.
       bcc: expandRecipients(withInput(bcc, bccInput)).map(r => r.email),
-      fromEmail: (fromOverrideEnabled && fromOverrideEmail.trim()) || currentIdentity?.email || undefined,
+      fromEmail: (overrideActive && sender.fromEmail) || currentIdentity?.email || undefined,
       identityId: currentIdentity?.id,
       mode,
       plainText: plainTextMode,
@@ -3694,10 +3711,11 @@ function ComposerSession({
     // switched to another account's identity after the last save) is not
     // handed to the send, which removes it on the sending server - where
     // its id names another message, if any. It is removed through its
-    // own login once the message is out.
+    // own login once the message is out; where that isn't known, it stays.
     const draftLogin = draftLocalAccountIdRef.current;
     const draftAccountAtSend = draftAccountIdRef.current;
-    const draftElsewhere = !!finalDraftId && !!draftLogin && draftLogin !== loginFor(identityLocalAccountId);
+    const draftBlobAtSend = draftBlobIdRef.current;
+    const draftElsewhere = !!finalDraftId && draftLogin !== loginFor(identityLocalAccountId);
 
     // The host closes the composer while onSend is still running. The
     // unmount auto-save must not hand it this message back as an unsent
@@ -3714,6 +3732,7 @@ function ComposerSession({
     const outcome = await onSend?.(buildComposerMessage(outgoing, labelled, sealedOutgoing, {
       draftId: finalDraftId && !draftElsewhere ? finalDraftId : undefined,
       draftAccountId: finalDraftId && !draftElsewhere ? draftAccountAtSend : undefined,
+      ...(finalDraftId && !draftElsewhere && draftBlobAtSend ? { draftBlobId: draftBlobAtSend } : {}),
       fromEmail, fromName, identityId: rawId, envelopeMailFrom,
       // Always the login the message is written from, even after switching login.
       localAccountId: identityLocalAccountId ?? composerAccountIdRef.current ?? undefined,
@@ -3721,6 +3740,7 @@ function ComposerSession({
       ...(linkedSignatureImages && { linkedSignatureImages }),
       inReplyTo: threadingHeaders?.inReplyTo,
       references: threadingHeaders?.references,
+      ...(mode === 'compose' && initialData?.answers ? { answers: initialData.answers } : {}),
       requestReadReceipt, requestDsn: sendDsn || undefined, requireTls: requireTls || undefined,
       priority, delayedUntil: effectiveDelayedUntil, composerId: pluginComposerIdRef.current ?? undefined,
       keywords: outgoingKeywords, fileInMailboxId: fileInMailboxId || undefined,
@@ -3734,7 +3754,7 @@ function ComposerSession({
       return false;
     }
     // Not when nothing went: no host.
-    if (draftElsewhere && onSend) await removeDraftVersion(finalDraftId!, draftLogin, draftAccountAtSend);
+    if (draftElsewhere && onSend) await removeDraftVersion(finalDraftId!, draftLogin, draftAccountAtSend, draftBlobAtSend);
 
     trustReplyRecipients(outgoing);
     return true;
@@ -3863,7 +3883,7 @@ function ComposerSession({
         if (finalDraftId) {
           // Through the login the draft was saved with (see saveDraft) - not
           // the active account, where the id doesn't resolve (#461).
-          void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
+          void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current, draftBlobIdRef.current);
         }
       }
       const offlineSignedImages = delivery.handled && delivery.offlineSignedImages;
@@ -4008,6 +4028,7 @@ function ComposerSession({
       ...withInput(cc, ccInput),
       ...withInput(bcc, bccInput),
     ]);
+    if (overrideActive && !isSendableDomain(sender.fromEmail ?? '')) invalidRecipients.push(fromOverrideEmail.trim());
     if (invalidRecipients.length > 0) {
       toast.error(t('validation.invalid_recipients', { addresses: invalidRecipients.join(', ') }));
       return;
@@ -5008,7 +5029,9 @@ function ComposerSession({
                     value={fromOverrideEmail}
                     onChange={(e) => { markSenderEdited(); setFromOverrideEmail(e.target.value); }}
                     placeholder={t('from_override.email_placeholder')}
-                    type="email"
+                    type="text"
+                    inputMode="email"
+                    autoCapitalize="none"
                     className="h-7 text-sm flex-[2] min-w-32 font-mono"
                     aria-label={t('from_override.email_label')}
                   />
@@ -5203,7 +5226,7 @@ function ComposerSession({
                   onClick={() => setShowDockFrom((v) => !v)}
                   className={cn("text-xs h-7 px-2", dockFromShown && "bg-muted")}
                   aria-pressed={dockFromShown}
-                  title={currentIdentity?.email ? `${t('from')}: ${currentIdentity.email}` : t('from')}
+                  title={currentIdentity?.email ? `${t('from')}: ${toUnicodeEmail(currentIdentity.email)}` : t('from')}
                   data-testid="composer-dock-from"
                 >
                   {t('from')}

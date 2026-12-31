@@ -104,20 +104,34 @@ function isPrivateV6(ip: string): boolean {
 }
 
 /**
- * What a limit per client address counts by: an IPv4 address (also when it is
- * written as IPv6), or the /64 of an IPv6 one. A network hands out a /64
- * whole and every device in it can use any address of it, so single IPv6
- * addresses say as little about who is asking as ports do. Text that is no
- * address stays as it is.
+ * The keys a limit per client address counts by, narrowest first: an IPv4
+ * address (also when written as IPv6) or non-address text as a single key, and
+ * an IPv6 address by its /64, /56 and /48. A network hands out a /64 whole and
+ * a subscriber often holds a /56 or /48, so single IPv6 addresses say as little
+ * about who is asking as ports do.
  */
-export function addressLimitKey(ip: string): string {
+export function addressLimitSteps(ip: string): string[] {
   // Some proxies write an IPv6 client in brackets.
   const address = ip.startsWith('[') && ip.endsWith(']') ? ip.slice(1, -1) : ip;
-  if (isIP(address) !== 6) return ip;
+  if (isIP(address) !== 6) return [ip];
   const g = parseV6Groups(address);
-  if (!g) return ip;
-  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return v4FromGroups(g[6], g[7]);
-  return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;
+  if (!g) return [ip];
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return [v4FromGroups(g[6], g[7])];
+  const prefix = g.slice(0, 3).map((x) => x.toString(16)).join(':');
+  return [
+    `${prefix}:${g[3].toString(16)}::/64`,
+    `${prefix}:${(g[3] & 0xff00).toString(16)}::/56`,
+    `${prefix}::/48`,
+  ];
+}
+
+/**
+ * The narrowest key a limit per client address counts by: an IPv4 address (also
+ * when written as IPv6), or the /64 of an IPv6 one. Text that is no address
+ * stays as it is.
+ */
+export function addressLimitKey(ip: string): string {
+  return addressLimitSteps(ip)[0];
 }
 
 /**

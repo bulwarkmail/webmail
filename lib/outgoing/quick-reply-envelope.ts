@@ -1,5 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email, Identity } from '@/lib/jmap/types';
+import { DraftPreparationError, prepareDraftSave } from '@/lib/plugin-draft-save';
 import type { RescuedDraft } from '@/lib/popout/channel';
 import { noteDraftsDeleted } from '@/lib/compose/deleted-drafts';
 import { computeReplyThreadingHeaders } from '@/lib/email-threading';
@@ -89,6 +90,7 @@ interface QuickReplyDraftInput {
   replyPrefix: string;
   /** The identity a plugin picked for the quick reply, see quickReplyEnvelope. */
   pluginIdentityId?: string | null;
+  composerId?: string;
   /** Self-sent addresses scoped to the mailbox holding `email` (#2194). */
   selfSentEmails?: string[];
 }
@@ -113,9 +115,23 @@ function quickReplyDraft(input: QuickReplyDraftInput) {
 /**
  * The JMAP account each of these drafts was saved in, by the client that saved
  * it. Ids repeat across accounts, so a draft that is not in here is neither
- * replaced nor deleted.
+ * replaced nor deleted, nor is one whose id two of its accounts gave out. With
+ * its blob id, for another window to know it by.
  */
-const savedIn = new WeakMap<IJMAPClient, Map<string, string | undefined>>();
+const savedIn = new WeakMap<IJMAPClient, Map<string, { accountId?: string; blobId?: string }>>();
+const inTwoAccounts = new WeakMap<IJMAPClient, Set<string>>();
+
+function noteSaved(client: IJMAPClient, saved: Map<string, { accountId?: string; blobId?: string }>, id: string, place: { accountId?: string; blobId?: string }): void {
+  const accountOf = (at?: { accountId?: string }) => at?.accountId ?? client.getAccountId();
+  const twice = inTwoAccounts.get(client) ?? new Set<string>();
+  if (twice.has(id)) return;
+  if (saved.has(id) && accountOf(saved.get(id)) !== accountOf(place)) {
+    saved.delete(id);
+    inTwoAccounts.set(client, twice.add(id));
+  } else {
+    saved.set(id, place);
+  }
+}
 
 /**
  * Saves the text of a quick reply as a draft reply: before an automatic
@@ -127,41 +143,48 @@ const savedIn = new WeakMap<IJMAPClient, Map<string, string | undefined>>();
  * Resolves to the draft's id.
  */
 export async function saveQuickReplyDraft({ client, draftId, ...input }: QuickReplyDraftInput & { client: IJMAPClient; draftId?: string }): Promise<string> {
-  const draft = quickReplyDraft(input);
-  const saved = savedIn.get(client) ?? new Map<string, string | undefined>();
+  const { inReplyTo, references, ...original } = quickReplyDraft(input);
+  const saved = savedIn.get(client) ?? new Map<string, { accountId?: string; blobId?: string }>();
   savedIn.set(client, saved);
+  // Which version this one replaces isn't a plugin's to say.
   const replaces = draftId && saved.has(draftId) ? draftId : undefined;
-  const accountId = client.resolveSendAccountId ? await client.resolveSendAccountId(draft.fromEmail) : undefined;
+  const draft = await prepareDraftSave(client, { ...original, draftId: replaces }, input.composerId);
+  if (!draft) throw new DraftPreparationError();
+  const { accountId } = draft;
   const id = await client.createDraft(
     draft.to,
     draft.subject,
     draft.body,
-    undefined,
-    undefined,
+    draft.cc,
+    draft.bcc,
     draft.identityId,
     draft.fromEmail,
     replaces,
-    undefined,
+    draft.attachments,
     draft.fromName,
-    undefined,
-    draft.inReplyTo,
-    draft.references,
-    ...(accountId || replaces ? [{ accountId, ...(replaces ? { previousDraftAccountId: saved.get(replaces) } : {}) }] : []),
+    draft.htmlBody,
+    inReplyTo,
+    references,
+    ...(accountId || replaces ? [{ accountId, ...(replaces ? { previousDraftAccountId: saved.get(replaces)?.accountId, previousDraftBlobId: saved.get(replaces)?.blobId } : {}) }] : []),
   );
   if (replaces) saved.delete(replaces);
-  saved.set(id, accountId);
+  noteSaved(client, saved, id, { accountId, blobId: await client.draftBlobIdOf?.(id, accountId) });
   return id;
+}
+
+/** The JMAP account saveQuickReplyDraft saved this draft in (undefined: the login's own), and its blob id. Null when it isn't known. */
+export function quickReplyDraftPlace(client: IJMAPClient | null | undefined, draftId: string): { accountId?: string; blobId?: string } | null {
+  return (client && savedIn.get(client)?.get(draftId)) ?? null;
 }
 
 /** Deletes a draft saveQuickReplyDraft made, once its reply is out. Best effort: it stays when that fails. */
 export async function removeQuickReplyDraft(client: IJMAPClient, draftId: string): Promise<void> {
   const saved = savedIn.get(client);
   if (!saved?.has(draftId)) return;
-  const accountId = saved.get(draftId);
+  const { accountId, blobId } = saved.get(draftId)!;
   try {
-    await client.deleteEmail(draftId, accountId);
+    if (await client.removeDraftVersion(draftId, accountId, blobId)) noteDraftsDeleted({ ids: [draftId], accountId });
     saved.delete(draftId);
-    noteDraftsDeleted({ ids: [draftId], accountId });
   } catch (error) {
     console.error('Failed to delete the draft of a sent quick reply:', error);
   }
@@ -175,7 +198,7 @@ export function rescuedQuickReply({ login, client, draftId, ...input }: QuickRep
   const draft = quickReplyDraft(input);
   const saved = client && savedIn.get(client);
   const replaces = draftId && saved?.has(draftId) ? draftId : undefined;
-  const previousAccountId = replaces && saved?.get(replaces);
+  const previous = replaces ? saved?.get(replaces) : undefined;
   return {
     ...draft,
     quickReply: true,
@@ -183,11 +206,11 @@ export function rescuedQuickReply({ login, client, draftId, ...input }: QuickRep
     cc: [],
     bcc: [],
     attachments: [],
-    ...(replaces ? { draftId: replaces, options: { previousDraftAccountId: previousAccountId } } : {}),
+    ...(replaces ? { draftId: replaces, options: { previousDraftAccountId: previous?.accountId, previousDraftBlobId: previous?.blobId } } : {}),
     state: {
       to: draft.to.join(', '), cc: '', bcc: '', subject: draft.subject, body: draft.body, showCc: false, showBcc: false,
       selectedIdentityId: draft.identityId ?? null, subAddressTag: '', mode: 'compose', draftId: replaces ?? null, plainTextMode: true,
-      ...(replaces ? { draftAccountId: previousAccountId, draftLocalAccountId: login } : {}),
+      ...(replaces ? { draftAccountId: previous?.accountId, draftBlobId: previous?.blobId, draftLocalAccountId: login } : {}),
       composerLogin: login, inReplyTo: draft.inReplyTo, references: draft.references, unsaved: true,
     },
   };

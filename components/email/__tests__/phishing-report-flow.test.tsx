@@ -37,7 +37,10 @@ const hoisted = vi.hoisted(() => {
     emails: [] as Email[],
     mailboxes: [{ id: 'inbox', role: 'inbox' }, { id: 'sent-box', role: 'sent' }],
     selectedEmail: null as Email | null,
-    markAsSpam: vi.fn(async (..._args: unknown[]) => true),
+    markAsSpam: vi.fn(async (...args: unknown[]) => {
+      (args[3] as { onRecord?: (key: string) => void }).onRecord?.(`record of ${args[1]}`);
+      return true;
+    }),
     undoSpam: vi.fn(async (..._args: unknown[]) => true),
   };
   return { client, store };
@@ -53,7 +56,7 @@ vi.mock('@/stores/auth-store', () => {
 vi.mock('@/stores/email-store', () => ({
   useEmailStore: Object.assign(
     (sel?: (s: typeof hoisted.store) => unknown) => (sel ? sel(hoisted.store) : hoisted.store),
-    { getState: () => hoisted.store },
+    { getState: () => hoisted.store, getInitialState: () => hoisted.store, subscribe: () => () => {} },
   ),
 }));
 vi.mock('@/stores/email/routing', async (importOriginal) => ({
@@ -125,14 +128,24 @@ describe('Report phishing', () => {
     expect(hoisted.client.sendEmail).toHaveBeenCalledTimes(2);
     expect((hoisted.client.sendEmail.mock.calls as unknown[][]).map((c) => c[1])).toEqual(['Phishing: Parcel', 'Phishing: Invoice']);
     expect(hoisted.store.markAsSpam).toHaveBeenCalledTimes(2);
-    expect(hoisted.store.markAsSpam).toHaveBeenCalledWith(hoisted.client, 'e1', 'e1', { keywords: ['$phishing'], markRead: true });
+    expect(hoisted.store.markAsSpam).toHaveBeenCalledWith(hoisted.client, 'e1', 'e1', expect.objectContaining({ keywords: ['$phishing'], markRead: true }));
     const toast = useToastStore.getState().toasts.at(-1)!;
     expect(toast.type).toBe('success');
     expect(toast.title).toBe('done');
     await act(async () => { toast.action!.onClick(); });
-    expect(hoisted.store.undoSpam).toHaveBeenCalledWith(hoisted.client, 'e1', 'e1', { clearKeywords: ['$phishing'] });
+    expect(hoisted.store.undoSpam).toHaveBeenCalledWith(hoisted.client, 'e1', 'e1', { clearKeywords: ['$phishing'], record: 'record of e1' });
     expect(hoisted.store.undoSpam).toHaveBeenCalledTimes(2);
     expect(useToastStore.getState().toasts.at(-1)!.title).toBe('undone');
+  });
+
+  it('says so when nothing is known of where the message was', async () => {
+    hoisted.store.markAsSpam.mockResolvedValueOnce(true);
+    render(<PhishingReportHost />);
+    act(() => requestPhishingReport(useEmailStore.getState, [e1], 'inbox'));
+    await act(async () => { fireEvent.click(screen.getByTestId('phishing-report-confirm')); });
+    await act(async () => { useToastStore.getState().toasts.at(-1)!.action!.onClick(); });
+    expect(hoisted.store.undoSpam).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts.at(-1)!.title).toBe('undo_failed');
   });
 
   it('says so when the report went but the move to Junk failed', async () => {

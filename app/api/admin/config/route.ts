@@ -283,6 +283,12 @@ export async function PATCH(request: NextRequest) {
       updates.adminGroupsClaim = claim.trim();
     }
 
+    for (const key of ['loginWelcomeTitle', 'loginWelcomeText']) {
+      if (key in updates && typeof updates[key] !== 'string') {
+        return NextResponse.json({ error: `${key} must be a string` }, { status: 400 });
+      }
+    }
+
     // Normalize domainBranding: drop entries with an invalid/missing host or
     // duplicate hosts before persisting. Each entry's branding field strings
     // are passed through unchanged (URL/string content is the operator's

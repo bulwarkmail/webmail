@@ -171,9 +171,15 @@
       "other_account": "The sign-in was accepted, but the mail server does not confirm that this is the same account.",
       "name_in_use": "This address belonged to another account that is still in this browser. Remove that account here first, then sign in again.",
       "not_waiting": "This account was signed in or removed in another tab. Open the sign-in page again.",
-      "account_limit": "The account list is full. Remove an account here first, then sign in again."
+      "account_limit": "The account list is full. Remove an account here first, then sign in again.",
+      "store_not_cleared": "Data kept on this device for this name could not be set aside. Close Bulwark's other tabs and try again.",
+      "browser_storage_full": "The browser's storage for Bulwark is full, so data kept here for this name could not be set aside. Sign out of an account you no longer need here and try again, or delete this site's data in the browser settings. That also deletes unsent messages kept here."
     },
+    "remove_unsent": "Deleted together with this account: {items}.",
+    "remove_unsent_unknown": "This account may have unsent messages or unsaved changes here. They will be deleted.",
     "sign_in_as_new": "Sign in as a new account",
+    "sign_out_unfinished": "Signing out didn't finish, so this browser may still be signed in. Deleting this site's data in the browser ends that too.",
+    "sign_out_again": "Sign out again",
     "show_password": "Show password",
     "hide_password": "Hide password",
     "totp_toggle": "I have a code from my authenticator app",
@@ -1306,6 +1312,7 @@
     "add_link": "Add link",
     "draft_saved": "Draft saved",
     "save_failed": "Failed to save",
+    "plugin_save_failed": "A plugin couldn't prepare the draft, so it wasn't saved.",
     "discard_signed_out": "The draft was not deleted: the account it was saved in is no longer signed in. It stays in that account's Drafts.",
     "to_placeholder": "Recipient email addresses",
     "cc_placeholder": "Cc recipients",
@@ -5643,8 +5650,8 @@
       "notInvited": "{names} got no invitation from here, so no cancellation either.",
       "noAddress": "There is no valid email address for {names}.",
       "over": "The meeting is over, so nobody was written to.",
-      "tooMany": "Invitations go to at most {limit} people in an hour. Try again later.",
-      "tooManyGuests": "Invitations go to at most {limit} people in an hour, and this meeting has more.",
+      "tooMany": "The hourly limit on invitees is {limit}. Try again later.",
+      "tooManyGuests": "This meeting has more guests than the hourly limit of {limit}.",
       "notYours": "Not among your sender addresses: {names}.",
       "organizerChanged": "The organizer of an event can't be changed.",
       "told": "{names} already got the message.",
@@ -5670,6 +5677,7 @@
       "calendar_created": "Calendar created",
       "calendar_deleted": "Calendar deleted",
       "event_move_error": "Couldn't move event",
+      "event_move_other_account": "The calendar belongs to another account, so the event can't be moved there. Nothing was saved.",
       "event_resize_error": "Couldn't resize event",
       "alert_title": "Upcoming event",
       "alert_now": "Starting now",
@@ -6990,6 +6998,19 @@
     "reload": "Reload"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# unsent message} other {# unsent messages}}",
+      "changes": "{count, plural, one {# change that wasn't saved on the server} other {# changes that weren't saved on the server}}"
+    },
+    "set_aside": {
+      "text": "Kept closed on this device, from an earlier account with this name: {items}.",
+      "text_unknown": "Unsent messages or unsaved changes of an earlier account with this name may be kept closed on this device.",
+      "delete": "Delete",
+      "delete_note": "This is neither shown nor sent. Deleting it can't be undone.",
+      "checking": "Bulwark is still checking something kept on this device for this account. Closing its other tabs helps.",
+      "own": "Your unsent messages and changes from before are kept on this device. They come back once nothing else is waiting to be sent.",
+      "since": "Since {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Read and write mail on this device without a connection.",
@@ -10046,6 +10067,7 @@
       "attention_session_secret": "SESSION_SECRET is not set or using a default value. Sessions are insecure.",
       "attention_admin_password": "ADMIN_PASSWORD is still set in environment variables. Remove it now that the hash is stored securely.",
       "attention_node": "This server runs Node.js {version}, which has a serious security hole: a request from outside can crash it or run code on it. Update Node.js to 26.15.1 or later, or use Node.js 24, and restart Bulwark.",
+      "attention_mixed_build": "This server still runs {running}, although its folder has files of {installed}: the hidden .next folder was not replaced. Unpack {installed} into an empty folder and restart Bulwark.",
       "licence_attention": "Licence: {parts}. Nothing is switched off.",
       "licence_expired": "expired",
       "licence_ends_in": "{count, plural, one {ends in # day} other {ends in # days}}",
@@ -10501,6 +10523,9 @@
       "website_url": "Company website URL",
       "username_placeholder": "Login email placeholder",
       "forgot_password_url": "Forgot password URL",
+      "welcome_title": "Welcome title",
+      "welcome_text": "Welcome text",
+      "welcome_text_description": "Shown with the title in the sign-in card, or beside it in the split layout on a wide screen. An empty line starts a new paragraph. **Bold**, *italic* and [links](https://example.com) work.",
       "accessibility_statement_url": "Accessibility statement URL",
       "accessibility_feedback_url": "Report a barrier (URL or email)",
       "feedback_placeholder": "{url} or {email}",

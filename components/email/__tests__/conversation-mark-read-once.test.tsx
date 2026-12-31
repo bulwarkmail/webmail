@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { Email } from '@/lib/jmap/types';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 
 const { useMarkReadWhenShown } = await import('@/hooks/use-mark-read-when-shown');
 const { useSettingsStore } = await import('@/stores/settings-store');
@@ -24,6 +25,15 @@ describe('marking a shown message read', () => {
     // The user marks it unread while it is still shown.
     rerender({ email: message(false) });
     expect(onMarkAsRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts over with the next message', () => {
+    const onMarkAsRead = vi.fn();
+    const from = (account: string, seen = false) => markOrigin(message(seen), mailOrigin('https://mail.example', 'own', account));
+    const { rerender } = renderHook(({ email }) => useMarkReadWhenShown(email, true, onMarkAsRead), { initialProps: { email: from('own') } });
+    rerender({ email: from('own', true) });
+    rerender({ email: from('team') });
+    expect(onMarkAsRead).toHaveBeenCalledTimes(2);
   });
 
   it('marks nothing while the message is folded', () => {

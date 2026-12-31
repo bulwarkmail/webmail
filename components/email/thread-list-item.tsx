@@ -35,6 +35,7 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { CVD_CLASSES, cvdHue } from "@/lib/cvd-palette";
 import { useUIStore } from "@/stores/ui-store";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { hasOldRows } from "@/stores/email/list-requests";
 import { useEmailStore } from "@/stores/email-store";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
@@ -813,7 +814,10 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         // The row itself takes focus on click and from the keyboard; its actions
         // come from Shift+F10 there, so only a control inside it arms them.
         onFocus={(e) => { if (e.target !== e.currentTarget) armHoverActions(); }}
-        onPointerDown={(e) => { if (onPrefetch && isMousePressOnRow(e)) onPrefetch(); }}
+        onPointerDown={(e) => {
+          dragHandlers.onPointerDown?.();
+          if (onPrefetch && isMousePressOnRow(e)) onPrefetch();
+        }}
         data-email-id={email.id}
         data-subject={email.subject || ''}
         data-unread={isUnread ? 'true' : 'false'}
@@ -848,7 +852,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         }}
         onContextMenu={handleContextMenu}
         data-menu-row=""
-        style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y' : undefined }}
+        style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y pinch-zoom' : undefined }}
       >
         {showRowActionButton && onContextMenu && (
           <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />
@@ -1336,6 +1340,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
 
     // Toggle selection for all emails in this thread.
     const toggleThreadSelection = () => {
+      if (hasOldRows(emailStore.getState())) return;
       const { selectedEmailKeys } = emailStore.getState();
       const allSelected = thread.emails.every(em => selectedEmailKeys.has(emailKeyFor(em)));
       const newSelection = new Set(selectedEmailKeys);
@@ -1505,7 +1510,10 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           // The row itself takes focus on click and from the keyboard; its actions
           // come from Shift+F10 there, so only a control inside it arms them.
           onFocus={(e) => { if (e.target !== e.currentTarget) armHoverActions(); }}
-          onPointerDown={(e) => { if (onPrefetch && isMousePressOnRow(e)) onPrefetch(latestEmail); }}
+          onPointerDown={(e) => {
+            dragHandlers.onPointerDown?.();
+            if (onPrefetch && isMousePressOnRow(e)) onPrefetch(latestEmail);
+          }}
           {...rowA11yProps({
             rowKey: emailKeyFor(latestEmail),
             label: a11yLabel,
@@ -1539,7 +1547,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           }}
           onContextMenu={handleContextMenu}
           data-menu-row=""
-          style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y' : undefined }}
+          style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y pinch-zoom' : undefined }}
         >
           {showRowActionButton && onContextMenu && (
             <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />

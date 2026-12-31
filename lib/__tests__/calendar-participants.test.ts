@@ -605,6 +605,51 @@ describe('buildParticipantMap', () => {
     expect(Object.values(map)[0].roles).toEqual({ owner: true });
   });
 
+  it("leaves the organizer's roles as another program set them", () => {
+    const boss = { '@type': 'Participant', email: 'me@example.com', roles: { chair: true, attendee: true, owner: true }, participationStatus: 'accepted' };
+    const map = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }], { o: boss } as unknown as CalendarEvent['participants']);
+    expect(map.o.roles).toBe(boss.roles);
+  });
+
+  // Stalwart 1.4 mails all guests about any changed ATTENDEE line, RSVP and CN too (measured on 1.4.0).
+  describe('people another program wrote', () => {
+    const boss = { '@type': 'Participant', name: 'Me', calendarAddress: 'mailto:me@example.com', roles: { owner: true }, isOwner: true, participationStatus: 'accepted' };
+    const ben = { '@type': 'Participant', name: 'Ben', calendarAddress: 'mailto:Ben@example.org', participationStatus: 'declined', language: 'de' };
+    const save = (given: object, attendee: object = {}, options = {}) => buildParticipantMap(
+      { name: 'Me', email: 'me@example.com' }, [{ name: 'Ben', email: 'ben@example.org', ...attendee }],
+      { o: boss, b: given } as unknown as CalendarEvent['participants'], options,
+    );
+
+    it('stay as they are while the editor changes nothing about them', () => {
+      const map = save(ben);
+      expect(map.o).toBe(boss);
+      expect(map.b).toBe(ben);
+    });
+
+    it('stay when only the contacts know a name, a delegate answered, or the organizer has no answer', () => {
+      const { name: _name, ...nameless } = ben;
+      expect(save(nameless).b).toBe(nameless);
+      const delegated = { ...ben, sentBy: 'assistant@example.org' };
+      expect(save(delegated).b).toBe(delegated);
+      const { participationStatus: _status, ...quiet } = boss;
+      const map = buildParticipantMap({ name: 'Me', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }], { o: quiet } as unknown as CalendarEvent['participants']);
+      expect(map.o).toBe(quiet);
+    });
+
+    it('lose the required another program spelled out once they are optional', () => {
+      expect(save({ ...ben, roles: { required: true, attendee: true } }, { optional: true }).b.roles).toEqual({ attendee: true, optional: true });
+    });
+
+    it('are written anew once it does, or when the server would not mail them', () => {
+      expect(save(ben, { optional: true }).b.roles).toEqual({ attendee: true, optional: true });
+      expect(save(ben, { name: 'Benjamin' }).b.name).toBe('Benjamin');
+      expect(save(ben, {}, { askAgain: true }).b.participationStatus).toBe('needs-action');
+      expect(save({ ...ben, scheduleAgent: 'client' }).b.scheduleAgent).toBe('server');
+      const { calendarAddress: _address, ...older } = ben;
+      expect(save({ ...older, email: 'ben@example.org' }).b.calendarAddress).toBe('mailto:ben@example.org');
+    });
+  });
+
   it('deduplicates repeated attendee addresses case-insensitively', () => {
     const map = buildParticipantMap(
       { name: 'Alice', email: 'alice@example.com' },
@@ -641,7 +686,7 @@ describe('buildParticipantMap', () => {
 
     // The organizer, listed without an answer, stays accepted.
     expect(map.org).toMatchObject({ calendarAddress: 'mailto:alice@example.com', participationStatus: 'accepted' });
-    expect(map.b1).toMatchObject({ email: 'bob@example.com', participationStatus: 'declined' });
+    expect(map.b1).toMatchObject({ calendarAddress: 'mailto:BOB@Example.com', participationStatus: 'declined' });
     const carol = Object.entries(map).find(([, p]) => p.email === 'carol@example.com')!;
     expect(['org', 'b1']).not.toContain(carol[0]);
     expect(carol[1].participationStatus).toBe('needs-action');
@@ -984,5 +1029,31 @@ describe('participantLimitOf', () => {
     expect(participantLimitOf(jmapError('An event cannot have more than 20 participants.', { type: 'forbidden' }))).toBeNull();
     expect(participantLimitOf(new Error('An event cannot have more than 20 participants.'))).toBeNull();
     expect(participantLimitOf(undefined)).toBeNull();
+  });
+});
+
+describe('guests on an international domain', () => {
+  const guest = (email: string, more = {}) => ({
+    '@type': 'Participant', email, calendarAddress: `mailto:${email}`, roles: { attendee: true }, participationStatus: 'accepted',
+    scheduleAgent: 'server', kind: 'individual', ...more,
+  }) as unknown as CalendarParticipant;
+
+  it('are one person whichever way the domain is written, with their id and answer', () => {
+    const existing = { g1: guest('ann@bücher.de') };
+    const saved = buildParticipantMap({ name: '', email: 'me@example.org' }, [{ name: '', email: 'ann@xn--bcher-kva.de' }, { name: '', email: 'Ann@Bücher.de' }], existing);
+    expect(Object.keys(saved)).toHaveLength(2);
+    expect(saved.g1).toBe(existing.g1);
+  });
+
+  it('are written with the ASCII domain', () => {
+    const saved = Object.values(buildParticipantMap({ name: '', email: 'me@example.org' }, [{ name: '', email: 'ann@bücher.de' }]));
+    expect(saved[1]).toMatchObject({ email: 'ann@xn--bcher-kva.de', calendarAddress: 'mailto:ann@xn--bcher-kva.de' });
+  });
+
+  it("find the user's own answer and the organizer", () => {
+    const event = { organizerCalendarAddress: 'mailto:boss@bücher.de', participants: { b: guest('boss@xn--bcher-kva.de', { roles: {} }), g1: guest('ann@bücher.de') } } as unknown as CalendarEvent;
+    expect(getUserParticipantId(event, ['ann@xn--bcher-kva.de'])).toBe('g1');
+    expect(isOrganizer(event, ['boss@xn--bcher-kva.de'])).toBe(true);
+    expect(getParticipantList(event).map((p) => p.isOrganizer)).toEqual([true, false]);
   });
 });

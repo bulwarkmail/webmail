@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
@@ -29,7 +30,7 @@ vi.mock('@/components/error', () => ({
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 const { toastWarning } = vi.hoisted(() => ({ toastWarning: vi.fn() }));
-vi.mock('@/stores/toast-store', () => ({ toast: { error: () => {}, success: () => {}, warning: toastWarning } }));
+vi.mock('@/stores/toast-store', () => ({ toast: { error: () => {}, success: () => {}, info: () => {}, warning: toastWarning } }));
 
 const { emailState, authState } = vi.hoisted(() => ({
   emailState: {
@@ -147,15 +148,16 @@ describe('Pro compose tab - a draft that lives in a group account', () => {
 
   it('discards the draft in its account, through the login it was saved with', async () => {
     render(<ProComposeTabBody tabId="tab-1" data={TAB_DATA} />);
-    const onDiscardDraft = composerProps.current?.onDiscardDraft as (id: string, draft?: { accountId?: string; localAccountId?: string }) => Promise<void>;
+    const onDiscardDraft = composerProps.current?.onDiscardDraft as (id: string, draft?: { accountId?: string; localAccountId?: string; blobId?: string }) => Promise<void>;
+    Object.assign(secondLogin, draftMethods(secondLogin.deleteEmail));
 
-    await onDiscardDraft('eaaaaab', { accountId: 'c', localAccountId: 'local-2' });
+    await onDiscardDraft('eaaaaab', { accountId: 'c', localAccountId: 'local-2', blobId: 'b1' });
     expect(secondLogin.deleteEmail).toHaveBeenCalledWith('eaaaaab', 'c');
     expect(activeClient.deleteEmail).not.toHaveBeenCalled();
 
-    // An own draft of the active login, as before.
+    // Without its login nothing says where it is: it stays.
     await onDiscardDraft('draft-1');
-    expect(activeClient.deleteEmail).toHaveBeenCalledWith('draft-1', undefined);
+    expect(activeClient.deleteEmail).not.toHaveBeenCalled();
   });
 
   it('passes the draft account on to the send', async () => {

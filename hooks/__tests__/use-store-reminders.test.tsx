@@ -7,7 +7,7 @@ import { useMissedReminders, useReminderSource } from '@/lib/calendar-reminders/
 import { setAppLockCheck } from '@/lib/desktop/app-lock-state';
 import type { BulwarkDesktopBridge, DesktopOsNotification, DesktopOsNotifyResult } from '@/lib/desktop/types';
 import { calendarHooks, clearAllHooks } from '@/lib/plugin-hooks';
-import { useOfflineStore } from '@/lib/offline/state';
+import { writeEnabled } from '@/lib/offline/state';
 import { emitStoreEvent } from '@/lib/offline/store-events';
 import { CALENDAR_SESSION, FakeCalendarJmap } from '@/lib/store/__tests__/helpers/fake-calendar';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
@@ -66,7 +66,7 @@ beforeEach(() => {
   useReminderSource.setState({ driven: {} });
   useMissedReminders.getState().close();
   useCalendarNotificationStore.getState().clearAll();
-  useOfflineStore.setState({ enabled: [ACCOUNT] });
+  writeEnabled([ACCOUNT]);
   // The organisation's policy is in: without one a notification keeps the event's title to itself.
   usePolicyStore.setState({ loaded: true, source: 'server' });
   useAuthStore.setState({ isAuthenticated: true, client: null, activeAccountId: ACCOUNT });

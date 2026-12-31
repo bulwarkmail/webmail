@@ -2,6 +2,7 @@ import type { FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { EmailAddress, Mailbox } from '@/lib/jmap/types';
 import { shownSenderName } from '@/lib/sender-name';
+import { trashIds } from '@/lib/folder-trash';
 import { isPeriodBoundary } from '@/lib/sieve/period';
 import { isSpamBypassedStatus } from './quick-rules';
 import { retroProperties, ruleMatches, TEXT_COMPARATORS, toRetroMessage } from './retroactive';
@@ -134,19 +135,19 @@ function attachmentMatches(condition: FilterCondition, record: Record<string, un
 }
 
 function excludedMailboxes(mailboxes: Mailbox[], includeJunk = false): string[] {
+  const trash = trashIds(mailboxes);
   return mailboxes
-    .filter((m) => m.role && NOT_RECEIVED.has(m.role) && !(includeJunk && m.role === 'junk'))
+    .filter((m) => trash.has(m.id) || (m.role && NOT_RECEIVED.has(m.role) && !(includeJunk && m.role === 'junk')))
     .map((m) => m.originalId || m.id);
 }
 
-function scopeFilters(rule: FilterRule, mailboxes: Mailbox[], folderId?: string, includeJunk = false): Record<string, unknown>[] {
+function scopeFilters(rule: FilterRule, mailboxes: Mailbox[], excluded: string[], folderId?: string): Record<string, unknown>[] {
   const serverId = (m: Mailbox) => m.originalId || m.id;
   const parts: Record<string, unknown>[] = [];
   if (folderId) {
     const folder = mailboxes.find((m) => m.id === folderId);
     parts.push({ inMailbox: folder ? serverId(folder) : folderId });
   }
-  const excluded = excludedMailboxes(mailboxes, includeJunk);
   if (excluded.length > 0) parts.push({ operator: 'NOT', conditions: excluded.map((id) => ({ inMailbox: id })) });
   if (isPeriodBoundary(rule.activeFrom)) parts.push({ after: utcDate(new Date(rule.activeFrom)) });
   if (isPeriodBoundary(rule.activeUntil)) parts.push({ before: utcDate(new Date(Date.parse(rule.activeUntil) + 1000)) });
@@ -166,7 +167,8 @@ export function previewPlan(
     if (!plan) return null;
     planned.push(plan);
   }
-  const scope = scopeFilters(rule, mailboxes, folderId, options.includeJunk);
+  const excluded = excludedMailboxes(mailboxes, options.includeJunk);
+  const scope = scopeFilters(rule, mailboxes, excluded, folderId);
   const within = (parts: Record<string, unknown>[]) => allOf([...scope, ...parts].length > 0 ? [...scope, ...parts] : [{}]);
   const server = planned.filter((p): p is ServerCondition => p.kind === 'server');
   const client = planned.filter((p): p is ClientCondition => p.kind === 'client');
@@ -204,7 +206,7 @@ export function previewPlan(
   const properties = new Set(['from', 'subject', 'receivedAt', 'mailboxIds', 'keywords']);
   for (const p of retroProperties({ ...rule, conditions: clientConditions.filter((c) => c.field !== 'attachment') })) properties.add(p);
   if (clientConditions.some((c) => c.field === 'attachment')) properties.add('attachments');
-  return { probes, properties: [...properties], excluded: excludedMailboxes(mailboxes, options.includeJunk) };
+  return { probes, properties: [...properties], excluded };
 }
 
 function verifies(rule: FilterRule, plan: PreviewPlan, verify: Verify, record: Record<string, unknown>): boolean {

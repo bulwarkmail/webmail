@@ -154,7 +154,7 @@ describe('answerInvitation', () => {
   });
 
   it('treats an owner who isn\'t an attendee as the organiser', () => {
-    expect(attendeeOf({ id: 'p1', participant: organiser as never })).toEqual({ participant: null, isOrganizer: true });
-    expect(attendeeOf({ id: 'p2', participant: me as never }).isOrganizer).toBe(false);
+    expect(attendeeOf({ id: 'p1', participant: organiser as never }, parsed as never)).toEqual({ participant: null, isOrganizer: true });
+    expect(attendeeOf({ id: 'p2', participant: me as never }, parsed as never).isOrganizer).toBe(false);
   });
 });

@@ -288,6 +288,7 @@ describe('the other actions of a Pro tab while the Mail tab lists a namesake', (
   it('Delete forever in the own Trash destroys the own message only', async () => {
     active.getEmail.mockImplementation(async (_id: string, accountId?: string) =>
       accountId === GROUP ? message('TEAM customer order') : message('OWN old note', { mailboxIds: { b: true } }));
+    Object.assign(active, { getEmailPlace: vi.fn(async () => ({ b: 'trash' })) });
     await openTab({ client: active, clientAccountId: 'login-a' });
     await act(async () => { await viewer().onDelete(); });
     expect(accountsWritten(active, OWN)).toEqual([`deleteEmail:${OWN}`]);

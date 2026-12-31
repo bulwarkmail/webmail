@@ -11,7 +11,7 @@ import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { clientHostOf, JMAPClient } from '@/lib/jmap/client';
 import { createStore } from 'zustand/vanilla';
 import { bootEmailSnapshot, settleStartMailLink } from '@/stores/email/snapshot';
-import { forgetMailSnapshot, useOfflineStore } from '@/lib/offline/state';
+import { forgetMailSnapshot, writeEnabled } from '@/lib/offline/state';
 import type { Mailbox, Email, CollectionChanges } from '@/lib/jmap/types';
 import type { JmapResponse, StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -1744,7 +1744,7 @@ describe('snapshot account', () => {
     // The store restores the snapshot when its module loads.
     it('is restored for the account it was taken from', { timeout: 30_000 }, async () => {
       persistSession('alice@mail.example');
-      localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+      localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
       vi.resetModules();
       const fresh = await import('@/stores/email-store');
       expect(fresh.useEmailStore.getState().mailboxes).toHaveLength(1);
@@ -1752,6 +1752,12 @@ describe('snapshot account', () => {
 
     it('is ignored for another account', () => {
       persistSession('bob@mail.example');
+      localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+      expect(bootStore().getState().mailboxes).toHaveLength(0);
+    });
+
+    it('is ignored when it may hold the hits of a search with filters as the folder\'s rows', () => {
+      persistSession('alice@mail.example');
       localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
       expect(bootStore().getState().mailboxes).toHaveLength(0);
     });
@@ -1776,12 +1782,12 @@ describe('snapshot account', () => {
     afterEach(() => {
       vi.useRealTimers();
       useAuthStore.setState({ activeAccountId: null });
-      useOfflineStore.setState({ enabled: [] });
+      writeEnabled([]);
     });
 
     it('isn\'t written', async () => {
       const store = bootStore();
-      useOfflineStore.setState({ enabled: ['alice@mail.example'] });
+      writeEnabled(['alice@mail.example']);
       store.setState(STATE as never);
       await vi.advanceTimersByTimeAsync(1500);
       expect(localStorage.getItem('email-snapshot')).toBeNull();
@@ -1789,14 +1795,14 @@ describe('snapshot account', () => {
 
     it('is written for an account outside it', async () => {
       const store = bootStore();
-      useOfflineStore.setState({ enabled: ['bob@mail.example'] });
+      writeEnabled(['bob@mail.example']);
       store.setState(STATE as never);
       await vi.advanceTimersByTimeAsync(1500);
       expect(JSON.parse(localStorage.getItem('email-snapshot') ?? '{}').account).toBe('alice@mail.example');
     });
 
     it('goes only when that account\'s store can take over', () => {
-      localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', mailboxes: MAILBOXES }));
+      localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', mailboxes: MAILBOXES }));
       forgetMailSnapshot('bob@mail.example');
       expect(localStorage.getItem('email-snapshot')).not.toBeNull();
       forgetMailSnapshot('alice@mail.example');
@@ -1844,7 +1850,7 @@ describe('snapshot account', () => {
     function boot(path: string, snapshot: Record<string, unknown>) {
       window.history.replaceState(null, '', path);
       persistSession('alice@mail.example');
-      localStorage.setItem('email-snapshot', JSON.stringify({ v: 3, account: 'alice@mail.example', ...snapshot }));
+      localStorage.setItem('email-snapshot', JSON.stringify({ v: 4, account: 'alice@mail.example', ...snapshot }));
       return bootStore().getState();
     }
 

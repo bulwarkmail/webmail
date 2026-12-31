@@ -30,7 +30,7 @@ import {
 } from "@/lib/sieve/generator";
 import { statementOf } from "@/lib/sieve/own-blocks";
 import { includedScripts, scriptActions, type ScriptAction } from "@/lib/sieve/script-actions";
-import { parseScript } from "@/lib/sieve/parser";
+import { canAddVacationInclude, parseScript } from "@/lib/sieve/parser";
 import { cn } from "@/lib/cn";
 import { debug } from "@/lib/debug";
 import { formatDateTime } from "@/lib/date-format";
@@ -308,7 +308,6 @@ function AccountFilters({ managedAccountId }: { managedAccountId: string | null 
     includeVacation,
     vacationScriptName,
     vacationForward,
-    vacationAudience,
     serverRules,
     pluginSections,
     removePluginSection,
@@ -713,13 +712,15 @@ function AccountFilters({ managedAccountId }: { managedAccountId: string | null 
   // at a time, dropped when the dialog is closed before it went out.
   const dialogScript = useRef("");
   const dialogScriptId = useRef<string | null>(null);
+  const dialogScriptActive = useRef(false);
   // Whether the filters on screen are still those of the account it opened for.
   const dialogOnScreen = useRef<() => boolean>(() => true);
   const dialogSave = useRef<object | null>(null);
   // The raw editor's save was refused: the script is this one by now.
-  const [sieveConflict, setSieveConflict] = useState<{ script: string; id: string | null } | null>(null);
+  const [sieveConflict, setSieveConflict] = useState<{ script: string; id: string | null; active: boolean } | null>(null);
   const openSieveEditor = () => {
     dialogScriptId.current = activeScriptId;
+    dialogScriptActive.current = !!serverScript?.isActive;
     dialogScript.current = rawScript;
     dialogSave.current = null;
     dialogOnScreen.current = watchFilters();
@@ -864,15 +865,16 @@ function AccountFilters({ managedAccountId }: { managedAccountId: string | null 
       // The editor itself says so and offers the current script.
       const report = (error: unknown) => {
         if (error instanceof FiltersChangedError) {
-          const { rawScript, activeScriptId } = useFilterStore.getState();
-          setSieveConflict({ script: rawScript, id: activeScriptId });
+          const { rawScript, activeScriptId, serverScript } = useFilterStore.getState();
+          setSieveConflict({ script: rawScript, id: activeScriptId, active: !!serverScript?.isActive });
         } else reportSaveFailed(error);
       };
       // It replaces the whole script: only the one it was typed over, or the
       // one shown in the editor since.
       const fits = () => {
-        const { rawScript, activeScriptId } = useFilterStore.getState();
-        return rawScript === dialogScript.current && activeScriptId === dialogScriptId.current;
+        const { rawScript, activeScriptId, serverScript } = useFilterStore.getState();
+        return rawScript === dialogScript.current && activeScriptId === dialogScriptId.current &&
+          !!serverScript?.isActive === dialogScriptActive.current;
       };
       if (!(await readyForDialogSave(fits, report))) return;
       const save = dialogSave.current;
@@ -907,7 +909,7 @@ function AccountFilters({ managedAccountId }: { managedAccountId: string | null 
   const switchOn = async () => {
     if (!client) return;
     const stillThere = watchFilterReads();
-    if (isOpaque || !supportsInclude(sieveCapabilities)) {
+    if (!canAddVacationInclude(rawScript, parseScript(rawScript)) || !supportsInclude(sieveCapabilities)) {
       const stops = await checkReply(rawScript);
       if (stops === null || !stillThere()) return;
       if (stops && !await confirm({
@@ -920,7 +922,7 @@ function AccountFilters({ managedAccountId }: { managedAccountId: string | null 
     }
     if (!stillThere() || useFilterStore.getState().activeScriptId !== activeScriptId) return;
     try {
-      await saveFilters(client);
+      await useFilterStore.getState().activateScript(client);
       refreshReply();
     } catch (error) {
       reportSaveFailed(error);
@@ -1292,11 +1294,12 @@ function AccountFilters({ managedAccountId }: { managedAccountId: string | null 
             if (!sieveConflict) return;
             dialogScript.current = sieveConflict.script;
             dialogScriptId.current = sieveConflict.id;
+            dialogScriptActive.current = sieveConflict.active;
           }}
           checkReply={async (content) => {
             if (content.trim()) return checkReply(content);
             // Deleting an idle script leaves a separate active reply alone.
-            if (serverScript?.vacationActive && !serverRules && !vacationForward && !vacationAudience && !vacationSettings?.isEnabled) return false;
+            if (serverScript && !serverScript.isActive) return false;
             return checkResetReply();
           }}
           onSave={handleSaveSieve}

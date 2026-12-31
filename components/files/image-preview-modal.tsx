@@ -80,7 +80,7 @@ export function ImagePreviewModal({ name, onClose, onDownload, getImageUrl, file
           </div>
         )}
         {imageUrl && !error && (
-          <ZoomableImage src={imageUrl} alt={name} onBackgroundClick={closeFromBackdrop} />
+          <ZoomableImage src={imageUrl} alt={name} onBackgroundClick={closeFromBackdrop} onBroken={() => setError(true)} />
         )}
         {imageUrl && !error && <Watermark text={watermark} />}
       </div>

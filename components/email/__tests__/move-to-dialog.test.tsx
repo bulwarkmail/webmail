@@ -1,3 +1,4 @@
+import { Profiler } from 'react';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -137,5 +138,28 @@ describe('the Move dialog with two logins', () => {
     expect(screen.queryByTestId('move-dialog')).toBeNull();
     expect(screen.queryByText('Work')).toBeNull();
     expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain('not_connected');
+  });
+
+  it.each([['another folder', { selectedMailbox: 'projects' }], ['a tag', { selectedKeyword: 'work' }]])('closes when %s is opened behind it', (_what, open) => {
+    render(<MoveToDialogHost selectedMailbox="inbox" />);
+    act(() => { useMoveDialogStore.getState().open({ emails: [email], onMove: vi.fn() }); });
+    expect(useMoveDialogStore.getState().request).not.toBeNull();
+    act(() => { useEmailStore.setState(open); });
+    expect(useMoveDialogStore.getState().request).toBeNull();
+  });
+
+  it('draws nothing for another folder while it is closed', () => {
+    const onRender = vi.fn();
+    render(<Profiler id="host" onRender={onRender}><MoveToDialogHost selectedMailbox="inbox" /></Profiler>);
+    onRender.mockClear();
+    act(() => { useEmailStore.setState({ selectedMailbox: 'projects' }); });
+    expect(onRender).not.toHaveBeenCalled();
+  });
+
+  it("stays when it was asked for in a folder's own tab", () => {
+    render(<MoveToDialogHost selectedMailbox="inbox" />);
+    act(() => { useMoveDialogStore.getState().open({ emails: [email], onMove: vi.fn(), mailboxes: [], selectedMailbox: 'projects' }); });
+    act(() => { useEmailStore.setState({ selectedMailbox: 'archive' }); });
+    expect(useMoveDialogStore.getState().request).not.toBeNull();
   });
 });

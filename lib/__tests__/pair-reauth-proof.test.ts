@@ -18,7 +18,7 @@ vi.mock('@/lib/logger', () => ({
 const jar = new Map<string, string>();
 const cookieStore = {
   get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-  set: (name: string, value: string, _options?: Record<string, unknown>) => { jar.set(name, value); },
+  set: (name: string, value: string, options?: Record<string, unknown>) => { if (options?.maxAge === 0) jar.delete(name); else jar.set(name, value); },
   delete: (arg: string | { name: string }) => { jar.delete(typeof arg === 'string' ? arg : arg.name); },
   getAll: () => [...jar].map(([name, value]) => ({ name, value })),
 };
@@ -27,7 +27,7 @@ vi.mock('next/headers', () => ({ cookies: async () => cookieStore }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: { ensureLoaded: async () => {}, get: (_key: string, fallback: unknown) => fallback },
 }));
-vi.mock('@/lib/wopi/revocation', () => ({ revokeWopiTokens: async () => {} }));
+vi.mock('@/lib/wopi/revocation', () => ({ WOPI_BROWSER_COOKIE: 'bulwark_wopi', revokeWopiTokens: async () => {} }));
 vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
 
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';

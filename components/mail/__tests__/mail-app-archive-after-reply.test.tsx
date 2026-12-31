@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { handOffComposeTab, useProTabStore } from '@/stores/pro-tab-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -184,6 +185,27 @@ describe('Archive after replying', () => {
     expect(target.emailIds.sort()).toEqual(['m0', 'm1']);
     expect(target.userArchive).toBe(true);
     await waitFor(() => expect(toastTitled('mail_list_extra.archived')?.action).toBeTruthy());
+  });
+
+  it('goes by the message it answers when the reply comes from a tab', async () => {
+    setUp();
+    // Of the tab's message this page has the id and place only.
+    useProTabStore.setState({
+      tabs: [{ id: 'c1', kind: 'compose', labelKey: '', closeable: true, paneId: 'main', composeData: {
+        sessionId: 1, mode: 'reply', title: 'Re: A', initialData: { subject: 'Re: A', mode: 'reply' } as never,
+        sourceEmailId: 'm1', sourceEmailSource: { clientAccountId: 'login-a' },
+      } }], activeTabId: 'c1',
+    } as never);
+    handOffComposeTab('c1');
+    useEmailStore.setState({ emails: [], selectedEmail: { ...original, threadId: 't-open' } } as never);
+    render(<MailApp />);
+    await screen.findByTestId('composer', {}, { timeout: 5000 });
+    client.getThread = vi.fn(async (threadId: string) => ({ id: threadId, emailIds: ['m0', 'm1'] }));
+    serverMembers = [serverMembers[0]];
+    fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+    await waitFor(() => expect(batchArchive).toHaveBeenCalledTimes(1));
+    expect(batchArchive.mock.calls[0][1].emailIds).toEqual(['m1']);
+    expect((client.getThread as ReturnType<typeof vi.fn>).mock.calls.map(([id]) => id)).not.toContain('t-open');
   });
 
   it('archives nothing with the setting off', async () => {

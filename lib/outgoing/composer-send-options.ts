@@ -31,6 +31,8 @@ export interface ComposerSendExtras {
   localAccountId?: string;
   /** The account the draft lives in, when different from the login’s own. */
   draftAccountId?: string;
+  /** The blob id the draft had when it was opened (ComposerDraftData.draftBlobId). */
+  draftBlobId?: string;
   /** Keywords plugins set for the Sent copy (lib/outgoing/outgoing-keywords.ts). */
   keywords?: string[];
   /** The message this one answers, for the offline outbox. */
@@ -56,6 +58,7 @@ export function composerSendOptions(data: ComposerSendExtras): ComposerSendExtra
     labelHeaders: data.labelHeaders,
     localAccountId: data.localAccountId,
     draftAccountId: data.draftAccountId,
+    ...(data.draftBlobId ? { draftBlobId: data.draftBlobId } : {}),
     ...(data.keywords?.length ? { keywords: data.keywords } : {}),
     ...(data.answers ? { answers: data.answers } : {}),
   };

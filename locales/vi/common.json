@@ -171,9 +171,15 @@
       "other_account": "Đăng nhập đã được chấp nhận, nhưng máy chủ thư không xác nhận đây là cùng một tài khoản.",
       "name_in_use": "Địa chỉ này từng thuộc về một tài khoản khác vẫn còn trong trình duyệt này. Hãy xóa tài khoản đó khỏi đây trước, rồi đăng nhập lại.",
       "not_waiting": "Tài khoản này đã được đăng nhập hoặc bị xóa trong một thẻ khác. Hãy mở lại trang đăng nhập.",
-      "account_limit": "Danh sách tài khoản đã đầy. Hãy xóa một tài khoản khỏi đây trước, rồi đăng nhập lại."
+      "account_limit": "Danh sách tài khoản đã đầy. Hãy xóa một tài khoản khỏi đây trước, rồi đăng nhập lại.",
+      "store_not_cleared": "Không thể cất riêng dữ liệu được lưu trên thiết bị này dưới tên này. Hãy đóng các thẻ khác của Bulwark rồi thử lại.",
+      "browser_storage_full": "Bộ nhớ của trình duyệt dành cho Bulwark đã đầy nên không thể cất riêng dữ liệu được lưu ở đây dưới tên này. Hãy đăng xuất một tài khoản bạn không còn cần ở đây rồi thử lại, hoặc xóa dữ liệu của trang này trong cài đặt trình duyệt. Việc đó cũng xóa các thư chưa gửi được lưu ở đây."
     },
+    "remove_unsent": "Sẽ bị xóa cùng với tài khoản này: {items}.",
+    "remove_unsent_unknown": "Tài khoản này có thể có thư chưa gửi hoặc thay đổi chưa lưu ở đây. Chúng sẽ bị xóa.",
     "sign_in_as_new": "Đăng nhập bằng tài khoản mới",
+    "sign_out_unfinished": "Việc đăng xuất chưa hoàn tất nên trình duyệt này có thể vẫn đang đăng nhập. Xóa dữ liệu của trang này trong trình duyệt cũng kết thúc phiên đó.",
+    "sign_out_again": "Đăng xuất lại",
     "show_password": "Hiển thị mật khẩu",
     "hide_password": "Ẩn mật khẩu",
     "totp_toggle": "Tôi có mã từ ứng dụng xác thực",
@@ -1306,6 +1312,7 @@
     "add_link": "Thêm liên kết",
     "draft_saved": "Đã lưu bản nháp",
     "save_failed": "Lưu thất bại",
+    "plugin_save_failed": "Không thể lưu bản nháp vì một tiện ích chưa xử lý xong.",
     "discard_signed_out": "Không xóa bản nháp: tài khoản đã lưu bản nháp hiện không còn đăng nhập. Bản nháp vẫn nằm trong thư mục Bản nháp của tài khoản đó.",
     "to_placeholder": "Địa chỉ email người nhận",
     "cc_placeholder": "Người nhận CC",
@@ -3330,7 +3337,7 @@
       },
       "strip_diacritics": {
         "label": "Loại bỏ dấu",
-        "description": "Convert accented letters to their ASCII equivalents (ä → a, é → e). Useful for tools that mangle Unicode filenames."
+        "description": "Chuyển chữ có dấu sang chữ ASCII tương đương (ä → a, é → e). Hữu ích cho các công cụ xử lý kém tên tệp Unicode."
       },
       "collapse_separators": {
         "label": "Thu gọn các dấu phân cách lặp lại",
@@ -3464,7 +3471,7 @@
         "validate": "Xác thực",
         "cancel": "Hủy",
         "save": "Lưu",
-        "reply_off": "Khi script này đang bật, thư trả lời tự động sẽ không được gửi.",
+        "reply_off": "Khi tập lệnh này đang bật, thư trả lời tự động sẽ không được gửi.",
         "overwrite_title": "Thay thế các quy tắc trực quan của bạn?",
         "overwrite_message": "Tập lệnh này không còn giữ các quy tắc bạn đã tạo bằng giao diện trực quan. Lưu tập lệnh sẽ thay thế các quy tắc đó và không thể hoàn tác.",
         "show_current": "Hiện script hiện tại",
@@ -3475,9 +3482,9 @@
       "script_rule": "Viết dưới dạng script",
       "made_elsewhere": "Tạo trong ứng dụng khác",
       "show_script": "Hiện script",
-      "scripts_off": "Không có script lọc nào đang bật",
-      "scripts_off_where": "Hãy chọn một script trong Cài đặt > Bộ lọc.",
-      "scripts_off_pick": "Chọn script lọc",
+      "scripts_off": "Không có tập lệnh lọc nào đang bật",
+      "scripts_off_where": "Hãy chọn một tập lệnh trong Cài đặt > Bộ lọc.",
+      "scripts_off_pick": "Chọn tập lệnh lọc",
       "switch_on": "Bật",
       "reset_reply_off": "Thao tác này cũng tắt tính năng trả lời tự động.",
       "script_mode_title": "Bộ lọc của bạn là một script",
@@ -4515,13 +4522,13 @@
     "trash_tree_rules": "Chuyển “{name}” ({contents}) vào thùng rác và tắt {ruleCount, plural, =1 {quy tắc lọc} other {các quy tắc lọc}} {rules}?",
     "disable_rules": "{ruleCount, plural, =1 {Quy tắc lọc} other {Các quy tắc lọc}} {rules} sẽ bị tắt.",
     "readonly_rules": "{ruleCount, plural, =1 {Quy tắc lọc} other {Các quy tắc lọc}} {rules} vẫn hoạt động.",
-    "filters_unavailable": "Không thể kiểm tra bộ lọc tại đây.",
+    "filters_unavailable": "Không thể kiểm tra một số bộ lọc tại đây.",
     "empty_tree": "Xóa vĩnh viễn {folders} và {messages} khỏi thùng rác?",
     "quoted": "“{name}”",
     "folder_count": "{count, plural, other {# thư mục}}",
     "tree_changed": "Nội dung thư mục đã thay đổi. Hãy kiểm tra rồi thử lại.",
     "move_unknown": "Không thể xác nhận việc di chuyển. Hãy kiểm tra thùng rác.",
-    "delete_incomplete": "Chưa xóa xong. Hãy kiểm tra các thư mục còn lại.",
+    "delete_incomplete": "Một số thư mục có thể đã bị xóa. Hãy kiểm tra xem còn những thư mục nào.",
     "filters_off": "Một số bộ lọc có thể vẫn đang tắt. Hãy kiểm tra bộ lọc.",
     "folder_restored": "Đã khôi phục thư mục. Hãy kiểm tra các quy tắc lọc vẫn đang tắt.",
     "hide_folder": "Ẩn khỏi thanh bên",
@@ -5670,6 +5677,7 @@
       "calendar_created": "Đã tạo lịch",
       "calendar_deleted": "Đã xóa lịch",
       "event_move_error": "Không thể di chuyển sự kiện",
+      "event_move_other_account": "Lịch này thuộc về tài khoản khác nên không thể di chuyển sự kiện sang đó. Chưa có gì được lưu.",
       "event_resize_error": "Không thể thay đổi kích thước sự kiện",
       "alert_title": "Sự kiện sắp tới",
       "alert_now": "Bắt đầu ngay bây giờ",
@@ -6990,6 +6998,19 @@
     "reload": "Tải lại"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, other {# thư chưa gửi}}",
+      "changes": "{count, plural, other {# thay đổi chưa được lưu trên máy chủ}}"
+    },
+    "set_aside": {
+      "text": "Được giữ đóng kín trên thiết bị này, từ một tài khoản trước đây có tên này: {items}.",
+      "text_unknown": "Có thể thư chưa gửi hoặc thay đổi chưa lưu của một tài khoản trước đây có tên này đang được giữ đóng kín trên thiết bị này.",
+      "delete": "Xóa",
+      "delete_note": "Chúng không được hiển thị hay gửi đi. Không thể hoàn tác việc xóa.",
+      "checking": "Bulwark vẫn đang kiểm tra dữ liệu được lưu trên thiết bị này cho tài khoản này. Đóng các thẻ khác của Bulwark sẽ giúp ích.",
+      "own": "Các thư và thay đổi chưa gửi trước đây của bạn được lưu trên thiết bị này. Chúng sẽ trở lại khi không còn gì khác đang chờ gửi.",
+      "since": "Từ {date}"
+    },
     "settings": {
       "title": "Ngoại tuyến",
       "description": "Đọc và viết thư trên thiết bị này khi không có kết nối.",
@@ -8420,7 +8441,7 @@
       "offline": "Không khả dụng khi ngoại tuyến.",
       "load_failed": "Không thể tải danh bạ.",
       "loading": "Đang tải danh bạ…",
-      "change_aria": "Đổi ảnh",
+      "change_aria": "Thay đổi ảnh",
       "remove_aria": "Xóa ảnh"
     },
     "addresses": {
@@ -10046,6 +10067,7 @@
       "attention_session_secret": "SESSION_SECRET chưa được đặt hoặc đang dùng giá trị mặc định. Các phiên không an toàn.",
       "attention_admin_password": "ADMIN_PASSWORD vẫn được đặt trong biến môi trường. Hãy xóa nó vì mã băm đã được lưu trữ an toàn.",
       "attention_node": "Máy chủ này chạy Node.js {version}, phiên bản có lỗ hổng bảo mật nghiêm trọng: một yêu cầu từ bên ngoài có thể làm máy chủ ngừng hoạt động hoặc chạy mã trên đó. Hãy cập nhật Node.js lên 26.15.1 trở lên, hoặc dùng Node.js 24, rồi khởi động lại Bulwark.",
+      "attention_mixed_build": "Máy chủ này vẫn chạy {running} dù thư mục của nó có các tệp của {installed}: thư mục ẩn .next chưa được thay thế. Hãy giải nén {installed} vào một thư mục trống rồi khởi động lại Bulwark.",
       "licence_attention": "Giấy phép: {parts}. Không có gì bị tắt.",
       "licence_expired": "đã hết hạn",
       "licence_ends_in": "{count, plural, other {kết thúc sau # ngày}}",
@@ -10501,6 +10523,9 @@
       "website_url": "URL trang web công ty",
       "username_placeholder": "Văn bản giữ chỗ cho email đăng nhập",
       "forgot_password_url": "URL quên mật khẩu",
+      "welcome_title": "Tiêu đề chào mừng",
+      "welcome_text": "Nội dung chào mừng",
+      "welcome_text_description": "Hiển thị cùng tiêu đề trong thẻ đăng nhập, hoặc bên cạnh thẻ khi dùng bố cục chia đôi trên màn hình rộng. Một dòng trống sẽ bắt đầu đoạn mới. Có thể dùng **chữ đậm**, *chữ nghiêng* và [liên kết](https://example.com).",
       "accessibility_statement_url": "URL tuyên bố về hỗ trợ tiếp cận",
       "accessibility_feedback_url": "Báo cáo trở ngại khi sử dụng (URL hoặc email)",
       "feedback_placeholder": "{url} hoặc {email}",

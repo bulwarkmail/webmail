@@ -243,6 +243,19 @@ describe('before an import is repeated', () => {
     await useContactStore.getState().fetchContacts(client);
     expect((await before(client)).contacts.map((c) => c.id)).toEqual(['there']);
   });
+
+  it('clears the interrupted-import mark even when a concurrent fetchContacts joins the reload', async () => {
+    let finish!: (cards: ContactCard[]) => void;
+    const getAllContacts = vi.fn(() => new Promise<ContactCard[]>((resolve) => { finish = resolve; }));
+    const client = await interrupt(getAllContacts);
+    const pending = before(client);
+    const concurrent = useContactStore.getState().fetchContacts(client);
+    finish([{ ...incoming, id: 'there' }]);
+    const [now] = await Promise.all([pending, concurrent]);
+    expect(now.contacts.map((c) => c.id)).toEqual(['there']);
+    expect(now.answered('ab-1')).toBe(true);
+    expect(getAllContacts).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('mergeContacts', () => {

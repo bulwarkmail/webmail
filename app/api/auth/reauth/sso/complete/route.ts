@@ -13,7 +13,7 @@ import { JmapAuthVerificationError, verifyJmapIdentity } from '@/lib/auth/verify
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
-import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
+import { clearSsoPending, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
 import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
@@ -65,7 +65,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (pending === undefined) {
       return NextResponse.json({ error: 'No pending re-auth session' }, { status: 400 });
     }
-    cookieStore.delete(SSO_PENDING_COOKIE);
+    clearSsoPending(cookieStore);
     if (!pending) {
       return NextResponse.json({ error: 'Invalid re-auth session' }, { status: 400 });
     }
@@ -164,7 +164,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     logger.info('Pair step-up succeeded', { flow: 'oauth', method: 'sso' });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    cookieStore.delete(SSO_PENDING_COOKIE);
+    clearSsoPending(cookieStore);
     // The grant can't be kept without the shared store; the user tries again.
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
     logger.error('Reauth complete error', { error: loggableError(error) });

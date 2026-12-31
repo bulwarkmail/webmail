@@ -32,6 +32,13 @@ describe('ImagePreviewModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('says so when the picture cannot be shown', async () => {
+    const { img } = await renderViewer();
+    fireEvent.error(img);
+    expect(screen.queryByAltText('photo.jpg')).toBeNull();
+    expect(screen.getByText('preview_error')).toBeInTheDocument();
+  });
+
   it('stays open when the image itself is clicked', async () => {
     const { onClose, img } = await renderViewer();
     tap(img);

@@ -139,6 +139,7 @@ export const emailHooks = {
   onBeforeEmailSend: new HookBus(COMPOSE_SEND_TIMEOUT_MS, { failClosed: true, answer: subjectAnswer }),
   onAfterEmailSend: new HookBus(),
   onBeforeDraftAutoSave: new HookBus(undefined, { silentVeto: true }),
+  onPrepareDraftSave: new HookBus(undefined, { failClosed: true, silentVeto: true }),
   onDraftAutoSave: new HookBus(),
   onBeforeEditDraft: new HookBus(),
   onBeforeEmailDelete: new HookBus(),

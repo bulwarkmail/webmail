@@ -15,7 +15,7 @@ import type { StoreSession } from '@/lib/store/engine/transport';
 import type { LegacyImport } from '@/lib/store/outbox/calls';
 import type { OutboxError, OutboxStatus, OutboxSummary, PolicyFingerprint, SendItem } from '@/lib/store/outbox/items';
 import { LEGACY_CHOICE } from './scope';
-import { useOfflineStore, writeChoice } from './state';
+import { readEnabled, readStoredChoices, writeChoice } from './state';
 
 import { LEGACY_DB_NAME } from './legacy-db-name';
 import { promisify, deleteDatabase } from '@/lib/idb';
@@ -157,9 +157,9 @@ async function moveNow(): Promise<void> {
     if (!storeNamesHold(db, 'keys', 'queue', 'uploads', 'misc')) return;
     const keyRecord = await promisify(db.transaction('keys', 'readonly').objectStore('keys').get('aes')) as { key: CryptoKey } | undefined;
     const key = keyRecord?.key ?? null;
-    for (const account of useOfflineStore.getState().enabled) {
+    for (const account of readEnabled()) {
       // Keeps the window it had: a choice now, so a later default can't change it.
-      if (!useOfflineStore.getState().choices[account]) writeChoice(account, LEGACY_CHOICE);
+      if (!readStoredChoices()[account]) writeChoice(account, LEGACY_CHOICE);
       const part = await readAccount(db, key, account);
       const { session, ...content } = part;
       if (session) await getStore().ensureOpen(account, session);

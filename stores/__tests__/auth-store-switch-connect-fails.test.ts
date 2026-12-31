@@ -55,6 +55,23 @@ beforeEach(() => {
   }));
 });
 
+it.each([
+  ['a proxy says 404', () => new Response('404 page not found', { status: 404 }), false],
+  ['the web server says its session is over', () => new Response(JSON.stringify({ error: 'No session' }), { status: 401 }), true],
+])('switching to an account whose session is not there: %s', async (_label, answer, over) => {
+  expect(await useAuthStore.getState().login(SERVER, 'a@example.com', 'fake-password', undefined, true)).toBe(true);
+  const accountA = useAuthStore.getState().activeAccountId!;
+  const accountB = useAccountStore.getState().addAccount({
+    label: 'B', serverUrl: SERVER, username: 'b@example.com', authMode: 'basic', rememberMe: true,
+    displayName: 'B', email: 'b@example.com', lastLoginAt: 1, isConnected: false, hasError: false, isDefault: false,
+  });
+  const usual = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input, init) => (String(input).startsWith('/api/auth/session') && init?.method === 'PUT' ? answer() : usual(input, init)));
+  await useAuthStore.getState().switchAccount(accountB);
+  expect(useAuthStore.getState().activeAccountId).toBe(accountA);
+  expect(!!useAccountStore.getState().getAccountById(accountB)?.awaitingSignIn).toBe(over);
+});
+
 it.each(['oauth', 'basic'] as const)('stays on the current account when a %s account it switches to cannot connect', async (authMode) => {
   expect(await useAuthStore.getState().login(SERVER, 'a@example.com', 'fake-password', undefined, true)).toBe(true);
   const accountA = useAuthStore.getState().activeAccountId!;

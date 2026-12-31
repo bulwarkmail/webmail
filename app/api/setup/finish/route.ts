@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { writeFile } from 'node:fs/promises';
-import { SETUP_COOKIE } from '@/lib/setup/session';
+import { cookies } from 'next/headers';
+import { buildSessionCookieAttributes, SETUP_COOKIE } from '@/lib/setup/session';
+import { deleteCookie } from '@/lib/oauth/cookie-config';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { configManager } from '@/lib/admin/config-manager';
 import { setInitialAdminPassword } from '@/lib/admin/password';
@@ -117,9 +119,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const response = NextResponse.json({ ok: true, lockConfig, signedIn });
-    response.cookies.delete(SETUP_COOKIE);
-    return response;
+    deleteCookie(await cookies(), SETUP_COOKIE, buildSessionCookieAttributes(request));
+    return NextResponse.json({ ok: true, lockConfig, signedIn });
   } catch (error) {
     const refused = configWriteErrorResponse(error);
     if (refused) return refused;

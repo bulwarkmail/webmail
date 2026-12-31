@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createJSONStorage } from 'zustand/middleware';
+import { noteSignOut, unfinishedSlots } from '@/lib/auth/unfinished-sign-out';
 import * as browserNavigation from '@/lib/browser-navigation';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -109,6 +110,14 @@ describe('impersonation return, browser side', () => {
     // Outside a support session nothing is held back.
     useAccountStore.setState({ accounts: [admin], activeAccountId: admin.id, defaultAccountId: admin.id });
     expect(useAccountStore.getState().getNextCookieSlot()).toBe(1);
+  });
+
+  it('takes its slot out of an unfinished sign-out, whose clearing would end the account it returns to', async () => {
+    noteSignOut('all');
+    fetchMock.mockResolvedValue(Response.json({ ok: true, registry: null }));
+    await returnToOwnAccount();
+    expect(unfinishedSlots()).not.toContain(0);
+    expect(unfinishedSlots()).toContain(1);
   });
 
   it('signs out, as before, when there is nothing to return to', async () => {
