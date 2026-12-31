@@ -665,6 +665,14 @@ export function namespacedFolder(m: Mailbox): Mailbox {
 /** The store epoch (lib/store-epoch) each client was last on screen in. */
 const onScreenEpochs = new WeakMap<IJMAPClient, number>();
 
+let startingClient: IJMAPClient | null = null;
+
+/** The login of `client` becomes the active one in this same task: what its first load asks for now is for the screen. */
+export function noteStartingClient(client: IJMAPClient): void {
+  startingClient = client;
+  queueMicrotask(() => { if (startingClient === client) startingClient = null; });
+}
+
 let windowClient: IJMAPClient | null = null;
 
 /** A message window shows mail of `client`'s login, whichever login is active. Returns what to call when it no longer does. */
@@ -686,7 +694,7 @@ export function noteWindowClient(client: IJMAPClient): () => void {
  */
 export function isClientOnScreen(get: StoreGet, client: IJMAPClient, viewing = get().viewingAccountId): boolean {
   const auth = useAuthStore.getState();
-  if (client === auth.client || client === windowClient
+  if (client === auth.client || client === startingClient || client === windowClient
     || [viewing, auth.activeAccountId].some((login) => !!login && loginClient(login) === client)) {
     onScreenEpochs.set(client, currentStoreEpoch());
     return true;

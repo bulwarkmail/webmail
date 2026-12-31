@@ -366,7 +366,8 @@ export interface EmailStore {
   // Eager post-login bootstrap: fires mailboxes/quota/emails so the round-trips
   // overlap with Next's soft-nav + home-page hydration. Safe to call multiple
   // times; later calls are no-ops while a prior one is in flight.
-  prefetchInitialData: (client: IJMAPClient) => Promise<void>;
+  /** `becomesActive`: the caller makes the client's login the active one in the same task. */
+  prefetchInitialData: (client: IJMAPClient, options?: { becomesActive?: boolean }) => Promise<void>;
   loadMoreEmails: (client: IJMAPClient) => Promise<void>;
   /**
    * `ownerAccountId`: the JMAP account a link names for the message (#1351).
