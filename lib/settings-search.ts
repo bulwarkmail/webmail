@@ -58,6 +58,8 @@ export type SettingsSearchCondition =
   | 'desktopMac'
   /** In the desktop app where its own menu bar can be pinned (not macOS). */
   | 'desktopMenuBar'
+  /** A window wider than a phone's. */
+  | 'notPhone'
   /** Bulwark Lite. */
   | 'lite'
   /** In a browser, not the desktop app. */
@@ -290,6 +292,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.email_behavior.message_double_click.label', when: 'messagePopouts' },
     { label: 'settings.email_behavior.after_action.label' },
     { label: 'settings.email_behavior.show_conversation.label' },
+    { label: 'settings.email_behavior.desktop_clicks.label', when: 'notPhone' },
     { label: 'settings.reading_page.sections.display' },
     { label: 'settings.email_behavior.message_spacing.label' },
     { label: 'settings.reading_page.plain_text_font_link.label' },

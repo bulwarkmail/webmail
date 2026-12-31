@@ -13,7 +13,7 @@ import { captureVisibleAnchorRect, pointAnchorRect, type PopoverAnchorRect } fro
 import { loadSeries } from "@/components/calendar/load-series";
 import { useForwardInvitation } from "@/components/calendar/use-forward-invitation";
 import { answerTargetId } from "@/lib/calendar-pending-invitations";
-import { descriptionWithNote } from "@/lib/calendar-description";
+import { descriptionWithNoteAboveJoinLine } from "@/lib/calendar-join-line";
 import { getEventStartDate } from "@/lib/calendar-utils";
 import { displayNow } from "@/lib/timezone";
 import { accountAddress, buildCopyToCalendarData, copyTargetsFor } from "@/lib/calendar-targets";
@@ -87,7 +87,7 @@ export function useCalendarEventActions(
       return false;
     }
     const timestamp = format(displayNow(), "yyyy-MM-dd HH:mm");
-    const fields = descriptionWithNote(detailEvent, `--- ${timestamp} ---`, note);
+    const fields = descriptionWithNoteAboveJoinLine(detailEvent, `--- ${timestamp} ---`, note);
     try {
       // false: a plugin stopped it and said why.
       if (!(await updateEvent(client, detailEvent.id, fields))) return false;

@@ -51,7 +51,7 @@ vi.mock('@/lib/auth/crypto', () => ({
   encryptPayload: () => 'encrypted',
 }));
 
-const setStalwartAuthContext = vi.fn();
+const setStalwartAuthContext = vi.fn(async (..._args: unknown[]) => true);
 const setStalwartAuthContextInStore = vi.fn();
 vi.mock('@/lib/stalwart/auth-context', () => ({
   setStalwartAuthContext: (...args: unknown[]) => setStalwartAuthContext(...args),
@@ -373,6 +373,13 @@ describe('OAUTH_ONLY on the routes that take a password (GHSA-pgpj-r2xr-985r)', 
     });
     expect(status).toBe(200);
     expect(setStalwartAuthContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('stalwart-context says when the sign-in is too large to keep', async () => {
+    const bearer = { serverUrl: SERVER, username: 'mallory@example.org', authHeader: 'Bearer tok-mallory', slot: 0 };
+    expect((await postContext(bearer)).body.warning).toBeUndefined();
+    setStalwartAuthContext.mockResolvedValueOnce(false);
+    expect((await postContext(bearer)).body).toMatchObject({ ok: true, warning: expect.stringContaining('too large') });
   });
 
   it('stalwart-context takes Basic again when the password fallback is on', async () => {

@@ -32,7 +32,7 @@ import { CALENDARS_CAPABILITY, INVITATION_UPDATES_CAPABILITY, type JmapResponse,
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
 import { filterForServer } from "./word-starts";
-import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
+import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isExpansionFilterError, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
 import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
 import { isAbort } from "@/lib/error-message";
 
@@ -1107,7 +1107,7 @@ export class CalendarSteps {
       try {
         return await this.#queryCalendarEventIds(expandedArgs, limit);
       } catch (error) {
-        if (jmapErrorType(error) === 'expandDurationTooLarge' || isOccurrenceLimitError(error)) return null;
+        if (jmapErrorType(error) === 'expandDurationTooLarge' || isOccurrenceLimitError(error) || isExpansionFilterError(error)) return null;
         throw error;
       }
     }

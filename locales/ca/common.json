@@ -2548,6 +2548,10 @@
         "label": "Mostra tota la conversa",
         "description": "Obre un missatge amb la resta de missatges de la conversa. Si està desactivat, només es mostra el missatge que obriu."
       },
+      "desktop_clicks": {
+        "label": "Selecciona missatges com en un programa de correu d'escriptori",
+        "description": "Ctrl, ⌘ o Maj + clic inclou el missatge obert. Un clic normal esborra la selecció."
+      },
       "external_content": {
         "label": "Contingut extern",
         "description": "Com gestionar les imatges i el contingut extern",

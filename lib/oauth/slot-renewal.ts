@@ -25,6 +25,7 @@ import { loggableError, oauthErrorCode } from '@/lib/oauth/answer-summary';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { makeRoomForTokens } from '@/lib/stalwart/auth-context';
 
 /**
  * Renewing a slot's access token with the refresh token in its cookie. The
@@ -311,5 +312,6 @@ export function storeRenewedTokens(
   if (typeof tokens.id_token === 'string' && cookieStore.get(idTokenCookieName(slot))) {
     storeIdToken(cookieStore, slot, tokens.id_token, basePath, [tokens.refresh_token, cachedAccessToken], remember);
   }
+  makeRoomForTokens(cookieStore, slot, [tokens.refresh_token, cachedAccessToken]);
   return { accessToken: tokens.access_token, expiresIn };
 }

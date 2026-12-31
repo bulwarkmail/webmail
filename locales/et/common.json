@@ -2545,6 +2545,10 @@
         "label": "Näita kogu vestlust",
         "description": "Avab kirja koos vestluse teiste kirjadega. Kui see on välja lülitatud, näidatakse ainult avatud kirja."
       },
+      "desktop_clicks": {
+        "label": "Vali kirju nagu arvuti meiliprogrammis",
+        "description": "Ctrl-, ⌘- või Shift-klõps haarab kaasa ka avatud kirja. Tavaline klõps tühistab valiku."
+      },
       "external_content": {
         "label": "Väline sisu",
         "description": "Kuidas käsitleda pilte ja välist sisu",

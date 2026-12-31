@@ -145,6 +145,7 @@ export function useEventDisplay(
   const tDelegate = useTranslations("calendar_delegate");
   const tFind = useTranslations("find_time");
   const tSchedule = useTranslations("scheduling_assistant");
+  const tReminders = useTranslations("desktopReminders");
   const shownName = useCollectionNames();
   // The header's close goes to its start when the window's own close is at its end.
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
@@ -170,7 +171,7 @@ export function useEventDisplay(
   const [mode, setMode] = useState<"view" | "edit">(isEdit && !startInEditMode && !restore ? "view" : "edit");
 
   return {
-    t, paint, noThirdParty, labelFor, tCommon, tEvent, tDelegate, tFind, tSchedule, shownName,
+    t, paint, noThirdParty, labelFor, tCommon, tEvent, tDelegate, tFind, tSchedule, tReminders, shownName,
     setHeader, closeFirst, locale, timeFormat, defaultEventLength, timeDisplayFmt, mobileRootClass,
     isEdit, seed, formatEventDate, formatDateRangeLabel, mode, setMode,
   };
