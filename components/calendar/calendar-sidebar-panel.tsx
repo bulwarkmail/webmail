@@ -28,7 +28,7 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { InlineNameField } from "@/components/ui/inline-name-field";
 import { taskListsOf } from "@/components/calendar/task-list-view";
-import { isTaskOverdue } from "@/lib/calendar-tasks";
+import { filterTasksForList } from "@/lib/calendar-tasks";
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { readableTextOn } from "@/lib/color-transform";
 import { shareRecipientNames, useShareRecipientLabels } from "@/hooks/use-share-recipient-labels";
@@ -118,12 +118,11 @@ export function CalendarSidebarPanel({
   const tasks = useTaskStore((s) => s.tasks);
   const setViewMode = useCalendarStore((s) => s.setViewMode);
 
-  const pendingTaskCount = useMemo(() => tasks.filter(t => t.progress !== 'completed' && t.progress !== 'cancelled').length, [tasks]);
-  // The same rule as the task list's Overdue filter (pim-p2-12).
+  // What the Tasks view lists under each filter, without the lists unticked there.
   const taskTimeZone = useSettingsStore((s) => s.timeZone);
-  const overdueTaskCount = useMemo(
-    () => tasks.filter(task => isTaskOverdue(task, taskTimeZone)).length,
-    [tasks, taskTimeZone],
+  const [pendingTaskCount, overdueTaskCount] = useMemo(
+    () => (['pending', 'overdue'] as const).map((filter) => filterTasksForList(tasks, hiddenTaskListIds, filter, taskTimeZone).length),
+    [tasks, hiddenTaskListIds, taskTimeZone],
   );
 
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<Calendar>();
