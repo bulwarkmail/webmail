@@ -6467,7 +6467,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -6499,7 +6507,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -6547,7 +6563,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -14452,7 +14476,15 @@ exports[`JMAPClient requests, server mode error > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -14484,7 +14516,15 @@ exports[`JMAPClient requests, server mode error > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -14532,7 +14572,15 @@ exports[`JMAPClient requests, server mode error > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -24639,7 +24687,15 @@ exports[`JMAPClient requests, server mode firstok > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -24671,7 +24727,15 @@ exports[`JMAPClient requests, server mode firstok > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -24719,7 +24783,15 @@ exports[`JMAPClient requests, server mode firstok > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -32661,7 +32733,15 @@ exports[`JMAPClient requests, server mode http500 > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -32693,7 +32773,15 @@ exports[`JMAPClient requests, server mode http500 > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -32741,7 +32829,15 @@ exports[`JMAPClient requests, server mode http500 > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -40509,7 +40605,15 @@ exports[`JMAPClient requests, server mode missing > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -40541,7 +40645,15 @@ exports[`JMAPClient requests, server mode missing > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -40589,7 +40701,15 @@ exports[`JMAPClient requests, server mode missing > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -51152,7 +51272,15 @@ exports[`JMAPClient requests, server mode notset > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -51184,7 +51312,15 @@ exports[`JMAPClient requests, server mode notset > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -51271,7 +51407,15 @@ exports[`JMAPClient requests, server mode notset > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -62126,7 +62270,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -62158,7 +62310,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -62245,7 +62405,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -73497,7 +73665,15 @@ exports[`JMAPClient requests, server mode ok > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -73529,7 +73705,15 @@ exports[`JMAPClient requests, server mode ok > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -73616,7 +73800,15 @@ exports[`JMAPClient requests, server mode ok > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -84536,7 +84728,15 @@ exports[`JMAPClient requests, server mode seterror > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -84568,7 +84768,15 @@ exports[`JMAPClient requests, server mode seterror > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -84655,7 +84863,15 @@ exports[`JMAPClient requests, server mode seterror > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -95719,7 +95935,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -95751,7 +95975,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -95783,7 +96015,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -95815,7 +96055,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -95863,7 +96111,15 @@ exports[`JMAPClient requests, server mode throw > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -95953,7 +96209,15 @@ exports[`JMAPClient requests, server mode throw > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",

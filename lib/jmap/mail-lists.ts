@@ -18,6 +18,7 @@ import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type Ke
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, parseSpamAI, parseSpamLLM, parseSpamScore, spamHeaderOnReceipt } from "@/lib/email-headers";
 import { bodyTextState, hasSeveralBodyParts } from "@/lib/body-parts";
 import { addBodyMediaToAttachments, needsHtmlForPictures } from "./body-media-attachments";
+import { filterForServer } from "./word-starts";
 import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 
 /**
@@ -288,7 +289,7 @@ export class MailListSteps {
           operator: "AND",
           conditions: [
             ...(Object.keys(simple).length > 0 ? [simple] : []),
-            extraFilter,
+            filterForServer(this.c.api, extraFilter),
           ],
         }
       : simple;

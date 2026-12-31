@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { Mailbox } from '../jmap/types';
+import { wordStarts } from '../jmap/word-starts';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 
@@ -59,7 +60,7 @@ afterEach(() => {
 describe('api.email.query', () => {
   it('answers a page with the total, where it starts and whether more follow', async () => {
     const out = await query({ from: 'ada', limit: 2, position: 50 });
-    expect(asked()).toMatchObject({ mailboxId: undefined, accountId: undefined, limit: 2, position: 50, filter: { from: 'ada' } });
+    expect(asked()).toMatchObject({ mailboxId: undefined, accountId: undefined, limit: 2, position: 50, filter: wordStarts('ada', 'from') });
     expect(out).toMatchObject({ total: 137, position: 50, hasMore: true });
     expect(out.emails.map((m) => m.id)).toEqual(['m1', 'm2']);
     // Read state travels with each row.
@@ -100,7 +101,7 @@ describe('api.email.query', () => {
 
   it('filters by sender, recipient, subject, body and words', async () => {
     await query({ from: 'ada@example.org', to: 'bo', subject: 'offer', body: 'price', text: 'steel' });
-    expect(asked().filter).toEqual({ operator: 'AND', conditions: [{ text: 'steel' }, { from: 'ada@example.org' }, { to: 'bo' }, { subject: 'offer' }, { body: 'price' }] });
+    expect(asked().filter).toEqual({ operator: 'AND', conditions: [wordStarts('steel', 'text'), { from: 'ada@example.org' }, { to: 'bo' }, wordStarts('offer', 'subject'), wordStarts('price', 'body')] });
   });
 
   it('finds a recipient in To, Cc or Bcc', async () => {

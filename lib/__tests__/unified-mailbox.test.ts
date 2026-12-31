@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { customViewId } from '@/lib/jmap/types';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { wordStarts } from '@/lib/jmap/word-starts';
 import {
   advancedSearchAcrossAccounts,
   advancedSearchCrossViewEmails,
@@ -494,7 +495,7 @@ describe('the cross-account views', () => {
       const [filter] = advancedSearchEmails.mock.calls[0];
       expect(filter).toEqual({
         operator: 'AND',
-        conditions: [{ text: 'invoice' }, { notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['trash', 'junk'] }],
+        conditions: [wordStarts('invoice', 'text'), { notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['trash', 'junk'] }],
       });
       expect(result.emails.map((e) => e.sourceFolder)).toEqual(['sent']);
     });
@@ -510,7 +511,7 @@ describe('the cross-account views', () => {
         operator: 'AND',
         conditions: [
           { operator: 'AND', conditions: [{ inMailbox: 'inbox' }, { hasKeyword: '$flagged' }] },
-          { text: 'invoice' },
+          wordStarts('invoice', 'text'),
         ],
       });
     });
@@ -631,8 +632,8 @@ describe('searching across accounts', () => {
       const result = await searchAcrossAccounts([own, group], 'acesso', 50, 0);
 
       // Team notes are never searched, not even in "All folders".
-      expect(ownSearch).toHaveBeenCalledWith({ operator: 'AND', conditions: [{ text: 'acesso' }, NOT_A_NOTE] }, undefined, 50, 0);
-      expect(groupSearch).toHaveBeenCalledWith({ operator: 'AND', conditions: [{ text: 'acesso' }, NOT_A_NOTE] }, 'group', 50, 0);
+      expect(ownSearch).toHaveBeenCalledWith({ operator: 'AND', conditions: [wordStarts('acesso', 'text'), NOT_A_NOTE] }, undefined, 50, 0);
+      expect(groupSearch).toHaveBeenCalledWith({ operator: 'AND', conditions: [wordStarts('acesso', 'text'), NOT_A_NOTE] }, 'group', 50, 0);
       expect(result.emails.map((e) => e.id)).toEqual(['grp-1', 'own-1']);
       expect(result.total).toBe(8);
       expect(result.hasMore).toBe(true);
@@ -691,12 +692,12 @@ describe('searching across accounts', () => {
       await searchAcrossAccounts([own, group, bare], ' acesso ', 50, 0, { excludeTrashAndJunk: true });
 
       expect(ownAdvanced).toHaveBeenCalledWith(
-        { operator: 'AND', conditions: [{ text: 'acesso' }, NOT_A_NOTE, { inMailboxOtherThan: ['trash', 'junk'] }] }, undefined, 50, 0,
+        { operator: 'AND', conditions: [wordStarts('acesso', 'text'), NOT_A_NOTE, { inMailboxOtherThan: ['trash', 'junk'] }] }, undefined, 50, 0,
       );
       expect(groupAdvanced).toHaveBeenCalledWith(
-        { operator: 'AND', conditions: [{ text: 'acesso' }, NOT_A_NOTE, { inMailboxOtherThan: ['g-trash'] }] }, 'group', 50, 0,
+        { operator: 'AND', conditions: [wordStarts('acesso', 'text'), NOT_A_NOTE, { inMailboxOtherThan: ['g-trash'] }] }, 'group', 50, 0,
       );
-      expect(bareAdvanced).toHaveBeenCalledWith({ operator: 'AND', conditions: [{ text: 'acesso' }, NOT_A_NOTE] }, 'bare', 50, 0);
+      expect(bareAdvanced).toHaveBeenCalledWith({ operator: 'AND', conditions: [wordStarts('acesso', 'text'), NOT_A_NOTE] }, 'bare', 50, 0);
     });
 
     it('leaves the team notes folder out by its raw id in every scope', async () => {

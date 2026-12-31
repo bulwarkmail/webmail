@@ -4,6 +4,7 @@ import { runGlobalSearch } from '../run-global-search';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { SearchAccount } from '../types';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { wordStarts } from '@/lib/jmap/word-starts';
 import {
   connectCalendarClient,
   expandingQueryAnswer,
@@ -107,10 +108,10 @@ describe('mail provider', () => {
   it('excludes Trash and Junk by default and lifts the exclusion for is:anything', () => {
     const boxes = [mailbox('in', 'inbox'), mailbox('tr', 'trash'), mailbox('ju', 'junk')];
     const filter = mailFilterFor(parseSearchQuery('report'), entry(boxes) as never);
-    expect(filter).toEqual({ operator: 'AND', conditions: [{ text: 'report' }, { notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['tr', 'ju'] }] });
+    expect(filter).toEqual({ operator: 'AND', conditions: [wordStarts('report', 'text'), { notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['tr', 'ju'] }] });
     // is:anything lifts Trash and Junk, never the team notes.
     const anything = mailFilterFor(parseSearchQuery('report is:anything'), entry(boxes) as never);
-    expect(anything).toEqual({ operator: 'AND', conditions: [{ text: 'report' }, { notKeyword: '$bulwark-note' }] });
+    expect(anything).toEqual({ operator: 'AND', conditions: [wordStarts('report', 'text'), { notKeyword: '$bulwark-note' }] });
   });
 
   it('searches only the role folder for in:trash, using originalId on shared entries', () => {
@@ -192,7 +193,7 @@ describe('mail provider', () => {
     expect(filter).toEqual({
       operator: 'AND',
       conditions: [
-        { text: '"annual report"' }, { text: '2024' }, { text: '"draft"' },
+        { text: '"annual report"' }, wordStarts('2024', 'text'), { text: '"draft"' },
         { notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['tr', 'ju'] },
       ],
     });
@@ -228,7 +229,7 @@ describe('mail provider', () => {
       const boxes = [mailbox('in', 'inbox')];
       expect(mailFilterFor(parseSearchQuery('report is:untagged'), entry(boxes) as never)).toEqual({
         operator: 'AND',
-        conditions: [{ text: 'report' }, { notKeyword: '$label:work' }, { notKeyword: '$color:work' }, { notKeyword: '$bulwark-note' }],
+        conditions: [wordStarts('report', 'text'), { notKeyword: '$label:work' }, { notKeyword: '$color:work' }, { notKeyword: '$bulwark-note' }],
       });
       const email = (keywords: Record<string, boolean>) => ({ id: 'm1', subject: 'x', keywords, mailboxIds: {} }) as never;
       const untagged = parseSearchQuery('is:untagged');
@@ -262,7 +263,7 @@ describe('mail provider', () => {
     const result = await mailProvider.remote(parseSearchQuery('zebra'), account('login-a'), { limit: 25, signal });
     expect(buildUnifiedAccountClients).toHaveBeenCalledWith({ includeGroup: true, scopeToClientAccountId: 'login-a' });
     // The stub login has no trash/junk role folders: only the team notes are left out.
-    expect(advancedSearchEmails).toHaveBeenCalledWith({ operator: 'AND', conditions: [{ text: 'zebra' }, { notKeyword: '$bulwark-note' }] }, undefined, 25, 0, { palette: true });
+    expect(advancedSearchEmails).toHaveBeenCalledWith({ operator: 'AND', conditions: [wordStarts('zebra', 'text'), { notKeyword: '$bulwark-note' }] }, undefined, 25, 0, { palette: true });
     expect(result.hasMore).toBe(true);
     expect(result.hits[0]).toMatchObject({
       id: 'm9', localAccountId: 'login-a', jmapAccountId: 'jmap-a', source: 'remote', subtitle: 'Inbox',
@@ -328,7 +329,7 @@ describe('calendar provider', () => {
     for (const condition of filter.conditions ?? []) expect(Object.keys(condition)).toHaveLength(1);
     expect(calendarFilterFor(parseSearchQuery('"team sync" budget'))).toEqual({
       operator: 'AND',
-      conditions: [{ text: '"team sync"' }, { text: 'budget' }],
+      conditions: [{ text: '"team sync"' }, wordStarts('budget', 'text')],
     });
   });
 
@@ -467,7 +468,7 @@ describe('calendar provider', () => {
       { id: 'e9', title: 'Weekly sync', start: '2026-04-01T09:00:00', calendarIds: {}, accountId: 'jmap-a', recurrenceRules: [{}], recurrenceId: null },
     ]);
     const result = await calendarProvider.remote(parseSearchQuery('sync'), account('login-a', { queryAllCalendarEvents }), { limit: 10, signal });
-    expect(queryAllCalendarEvents).toHaveBeenCalledWith({ text: 'sync' }, [{ property: 'start', isAscending: false }], 10, { signal });
+    expect(queryAllCalendarEvents).toHaveBeenCalledWith(wordStarts('sync', 'text'), [{ property: 'start', isAscending: false }], 10, { signal });
     expect(result.hits[0]).toMatchObject({ id: 'e9', isRecurring: true, localAccountId: 'login-a' });
 
     await calendarProvider.remote(parseSearchQuery('"weekly sync" plan*'), account('login-a', { queryAllCalendarEvents }), { limit: 10, signal });
