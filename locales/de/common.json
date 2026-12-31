@@ -2536,6 +2536,10 @@
         "label": "Ganze Unterhaltung anzeigen",
         "description": "Öffnet eine Nachricht zusammen mit den anderen Nachrichten ihrer Unterhaltung. Wenn aus, wird nur die geöffnete Nachricht angezeigt."
       },
+      "desktop_clicks": {
+        "label": "Nachrichten auswählen wie in einem Mailprogramm am Computer",
+        "description": "Strg-, ⌘- oder Umschalt-Klick nimmt die geöffnete Nachricht mit. Ein einfacher Klick hebt die Auswahl auf."
+      },
       "external_content": {
         "label": "Externe Inhalte",
         "description": "Wie mit Bildern und externen Inhalten umgegangen werden soll",

@@ -2548,6 +2548,10 @@
         "label": "Afișează toată conversația",
         "description": "Deschide un mesaj împreună cu celelalte mesaje din conversație. Când este dezactivat, se afișează doar mesajul pe care îl deschizi."
       },
+      "desktop_clicks": {
+        "label": "Selectare mesaje ca într-un program de e-mail pentru calculator",
+        "description": "Ctrl, ⌘ sau Shift + clic include și mesajul deschis. Un clic simplu anulează selecția."
+      },
       "external_content": {
         "label": "Conținut extern",
         "description": "Cum se gestionează imaginile și conținutul extern",

@@ -2542,7 +2542,7 @@
       },
       "desktop_clicks": {
         "label": "Select messages like a desktop mail program",
-        "description": "A click opens that message on its own and clears the selection. Ctrl/Cmd-click adds to it, so the message you have open is included. A theme that sets this keeps its own choice until you change it here."
+        "description": "Ctrl, ⌘ or Shift + click includes the open message. A plain click clears the selection."
       },
       "external_content": {
         "label": "External content",

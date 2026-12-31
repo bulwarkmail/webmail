@@ -2550,6 +2550,10 @@
         "label": "Hiển thị toàn bộ cuộc trò chuyện",
         "description": "Mở thư cùng với các thư khác trong cuộc trò chuyện. Khi tắt, chỉ thư bạn mở được hiển thị."
       },
+      "desktop_clicks": {
+        "label": "Chọn thư như trong phần mềm thư trên máy tính",
+        "description": "Ctrl, ⌘ hoặc Shift + nhấp sẽ gồm cả thư đang mở. Nhấp bình thường sẽ bỏ chọn."
+      },
       "external_content": {
         "label": "Nội dung bên ngoài",
         "description": "Cách xử lý hình ảnh và nội dung bên ngoài",
