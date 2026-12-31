@@ -682,7 +682,7 @@ export function KeywordSettings() {
     const removed = before[index];
     if (!removed) return;
     const login = useAuthStore.getState().activeAccountId;
-    removeOwnTag(id, login);
+    if (!removeOwnTag(id, login)) return;
     toast.success(t("deleted"), {
       action: {
         label: tNotifications("rule_undo"),
@@ -703,7 +703,7 @@ export function KeywordSettings() {
   const handleSort = () => {
     const login = useAuthStore.getState().activeAccountId;
     const before = ownTags(login).map((k) => k.id);
-    changeOwnTags((now) => sortKeywordsByName(now, locale), login);
+    if (!changeOwnTags((now) => sortKeywordsByName(now, locale), login)) return;
     toast.success(t("sorted"), {
       action: {
         label: tNotifications("rule_undo"),
