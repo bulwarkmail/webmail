@@ -7817,6 +7817,7 @@
     "message_list": "قائمة الرسائل",
     "reading_pane": "جزء القراءة",
     "name_unread": "{name}، {count} غير مقروءة",
+    "name_overdue": "{name}، {count} متأخرة",
     "name_count": "{name}، {count}",
     "app_signed_out": "تم تسجيل الخروج من {name}",
     "app_offline": "لا يوجد اتصال بـ {name}",

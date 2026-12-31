@@ -7818,6 +7818,7 @@
     "message_list": "Üzenetlista",
     "reading_pane": "Olvasóablak",
     "name_unread": "{name}, {count} olvasatlan",
+    "name_overdue": "{name}, {count} lejárt",
     "name_count": "{name}, {count}",
     "app_signed_out": "Kijelentkezve: {name}",
     "app_offline": "Nincs kapcsolat: {name}",

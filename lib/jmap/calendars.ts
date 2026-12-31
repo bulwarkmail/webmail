@@ -33,7 +33,7 @@ import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
 import { filterForServer } from "./word-starts";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isExpansionFilterError, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
-import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
+import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, TASK_MARK_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, isTaskObject, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
 import { isAbort } from "@/lib/error-message";
 
 /** What Calendar/get can't say about a calendar: whether it holds only tasks, and whether it could take an event. */
@@ -1723,30 +1723,10 @@ export class CalendarSteps {
     debug.log('tasks', 'CalendarTask/fetch start', { accountId, calendarIds: calendarIds || 'all' });
 
     try {
-      const allObjects = await this.#withCalendarTimeZone((timeZone) => this.#fetchTaskObjects(accountId, calendarIds, timeZone));
+      const objects = await this.#withCalendarTimeZone((timeZone) => this.#fetchTaskObjects(accountId, calendarIds, timeZone));
+      const tasks = objects.map((obj) => normalizeCalendarTask({ ...obj, '@type': 'Task' as const } as CalendarTask));
 
-      const tasks: CalendarTask[] = [];
-      for (const obj of allObjects) {
-        const type = obj['@type'];
-        const isExplicitTask = typeof type === 'string' && type.toLowerCase() === 'task';
-        // CalDAV-created tasks (e.g. Thunderbird) may lack @type or have @type
-        // set to something other than 'Event'. Detect them by the presence of
-        // task-specific keys (due, progress, percentComplete), which RFC 8984 §5.2
-        // defines as Task-only - a VEVENT will never include them in the response.
-        // We check for key presence (even if null) because Stalwart may return null
-        // instead of the RFC defaults (e.g. progress default is "needs-action").
-        // @see https://www.rfc-editor.org/rfc/rfc8984#section-5.2
-        const hasTaskFields = ('due' in obj)
-          || ('progress' in obj)
-          || ('percentComplete' in obj);
-        const isCalDavTask = type !== 'Event' && hasTaskFields;
-
-        if (!isExplicitTask && !isCalDavTask) continue;
-
-        tasks.push(normalizeCalendarTask({ ...obj, '@type': 'Task' as const } as CalendarTask));
-      }
-
-      debug.log('tasks', 'CalendarTask/fetch complete,', tasks.length, 'tasks of', allObjects.length, 'objects');
+      debug.log('tasks', 'CalendarTask/fetch complete,', tasks.length, 'tasks');
       debug.groupEnd();
       return tasks;
     } catch (error) {
@@ -1762,8 +1742,9 @@ export class CalendarSteps {
     }
   }
   /**
-   * Every object of the account (or of `calendarIds`) with the task
-   * properties. Stalwart has no filter for tasks, so events come too.
+   * The tasks of the account (or of `calendarIds`) with the task properties.
+   * Stalwart has no filter for tasks, so every object is asked what it is
+   * first, and only the tasks are read in full.
    */
   async #fetchTaskObjects(
     accountId: string,
@@ -1797,8 +1778,10 @@ export class CalendarSteps {
       return [];
     }
 
-    // Fetch the objects in batches that respect the server's /get limit.
-    return this.#fetchCalendarEventsById(accountId, ids, CALENDAR_TASK_PROPERTIES, { timeZone });
+    // In batches that respect the server's /get limit.
+    const marks = await this.#fetchCalendarEventsById(accountId, ids, TASK_MARK_PROPERTIES, { timeZone });
+    const taskIds = marks.filter(isTaskObject).map((obj) => obj.id as string);
+    return taskIds.length === 0 ? [] : this.#fetchCalendarEventsById(accountId, taskIds, CALENDAR_TASK_PROPERTIES, { timeZone });
   }
   async createCalendarTask(task: Partial<CalendarTask>, targetAccountId?: string): Promise<CalendarTask> {
     let accountId = targetAccountId || this.c.api.getCalendarsAccountId();

@@ -44,7 +44,8 @@ describe('JMAP calendar task progress compatibility', () => {
       .mockResolvedValueOnce(jsonResponse({
         methodResponses: [['CalendarEvent/query', { ids: returnedTasks.map(({ id }) => id) }, '0']],
       }))
-      .mockResolvedValueOnce(jsonResponse({
+      // What the objects are, then the tasks in full.
+      .mockImplementation(async () => jsonResponse({
         methodResponses: [['CalendarEvent/get', { list: returnedTasks, notFound: [] }, '0']],
       }));
 
@@ -71,7 +72,8 @@ describe('JMAP calendar task progress compatibility', () => {
       .mockResolvedValueOnce(jsonResponse({
         methodResponses: [['CalendarEvent/query', { ids: returnedTasks.map(({ id }) => id) }, '0']],
       }))
-      .mockResolvedValueOnce(jsonResponse({
+      // What the objects are, then the tasks in full.
+      .mockImplementation(async () => jsonResponse({
         methodResponses: [['CalendarEvent/get', { list: returnedTasks, notFound: [] }, '0']],
       }));
 
@@ -112,7 +114,7 @@ describe('JMAP calendar task progress compatibility', () => {
     const recurring = { ...task('daily', 'needs-action'), due: '2026-11-16T09:00:00', recurrenceRule: { frequency: 'daily', count: 5 } };
     fetchSpy
       .mockResolvedValueOnce(jsonResponse({ methodResponses: [['CalendarEvent/query', { ids: ['daily'] }, '0']] }))
-      .mockResolvedValueOnce(jsonResponse({ methodResponses: [['CalendarEvent/get', { list: [recurring], notFound: [] }, '0']] }));
+      .mockImplementation(async () => jsonResponse({ methodResponses: [['CalendarEvent/get', { list: [recurring], notFound: [] }, '0']] }));
 
     const [read] = await client.getCalendarTasks();
 

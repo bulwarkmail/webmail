@@ -2,16 +2,13 @@
 
 import { useEffect, useMemo, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { parseISO, isBefore, isSameDay } from "date-fns";
+import { parseISO, isBefore } from "date-fns";
 import {
   displayNow,
   isDisplayToday,
   isDisplayTomorrow,
-  getEffectiveTimeZone,
-  resolveTimeZone,
-  toDisplayDate,
 } from "@/lib/timezone";
-import { taskDueDisplayDate } from "@/lib/calendar-tasks";
+import { filterTasksForList, taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { isComposingKey } from "@/lib/composing-key";
 import { Check, Flag, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
 import { cn } from "@/lib/cn";
@@ -23,7 +20,6 @@ import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { parseTaskDue } from "@/lib/task-due-parser";
-import { asListedTask } from "@/lib/calendar-tasks";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
 import { TaskContextMenu, type TaskDueChoice } from "./task-context-menu";
@@ -183,18 +179,6 @@ function getTaskPriorityIcon(priority: number) {
 
 type FormatDate = ReturnType<typeof useDisplayDateFormatter>["dateTime"];
 
-/** Done and cancelled tasks are never overdue (pim-p2-12); a task due today isn't yet. */
-export function isTaskOverdue(
-  task: Pick<CalendarTask, "due" | "progress" | "timeZone" | "showWithoutTime">,
-  displayZone = getEffectiveTimeZone(),
-): boolean {
-  if (!task.due || task.progress === "completed" || task.progress === "cancelled") return false;
-  const zone = resolveTimeZone(displayZone);
-  const dueDate = taskDueDisplayDate(task, zone);
-  const now = toDisplayDate(new Date(), zone);
-  return dueDate !== null && isBefore(dueDate, now) && !isSameDay(dueDate, now);
-}
-
 export function getDueDateLabel(due: string, showWithoutTime: boolean, t: ReturnType<typeof useTranslations>, timeFormat: string, formatDate: FormatDate, done = false, timeZone?: CalendarTask["timeZone"]): { label: string; className: string } {
   const dueDate = taskDueDisplayDate({ due, showWithoutTime, timeZone: timeZone ?? null });
   if (!dueDate) return { label: "", className: "text-muted-foreground" };
@@ -236,66 +220,6 @@ export function getDueDateLabel(due: string, showWithoutTime: boolean, t: Return
     label: formatted,
     className: "text-muted-foreground",
   };
-}
-
-/**
- * The tasks the list shows, in its order: filtered by task list and status.
- * "All" is all of them. The lists are the tasks view's own (pim-1), not the
- * grid's calendar selection, which never holds a task-only list: a task
- * leaves the list only when the user unticks its list.
- */
-export function filterTasksForList(
-  tasks: CalendarTask[],
-  hiddenTaskListIds: string[],
-  filter: TaskViewFilter,
-  displayZone = getEffectiveTimeZone(),
-): CalendarTask[] {
-  const hidden = new Set(hiddenTaskListIds);
-  // A series is listed as its first open occurrence.
-  let result = tasks.map(asListedTask).filter(task => {
-    const calIds = Object.keys(task.calendarIds ?? {});
-    return calIds.length === 0 || calIds.some(id => !hidden.has(id));
-  });
-
-  switch (filter) {
-    case "pending":
-      result = result.filter(task => {
-        // A personal task without an explicit progress value still needs action.
-        const progress = task.progress ?? "needs-action";
-        return progress === "needs-action" || progress === "in-process";
-      });
-      break;
-    case "completed":
-      result = result.filter(task => task.progress === "completed");
-      break;
-    case "overdue":
-      result = result.filter(task => isTaskOverdue(task, displayZone));
-      break;
-  }
-
-  // Sort: overdue first, then by due date (no due date last), then by priority
-  result.sort((a, b) => {
-    // Completed tasks at the bottom
-    if (a.progress === "completed" && b.progress !== "completed") return 1;
-    if (a.progress !== "completed" && b.progress === "completed") return -1;
-
-    // Tasks with due dates before those without
-    if (a.due && !b.due) return -1;
-    if (!a.due && b.due) return 1;
-    if (a.due && b.due) {
-      const dateCompare =
-        (taskDueDisplayDate(a, displayZone)?.getTime() ?? Infinity) -
-        (taskDueDisplayDate(b, displayZone)?.getTime() ?? Infinity);
-      if (!Number.isNaN(dateCompare) && dateCompare !== 0) return dateCompare;
-    }
-
-    // Higher priority first (lower number = higher priority, but 0 = no priority goes last)
-    const aPri = a.priority || 10;
-    const bPri = b.priority || 10;
-    return aPri - bPri;
-  });
-
-  return result;
 }
 
 export function TaskListView({

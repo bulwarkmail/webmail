@@ -7822,6 +7822,7 @@
     "message_list": "Seznam zpráv",
     "reading_pane": "Podokno čtení",
     "name_unread": "{name}, Nepřečteno: {count}",
+    "name_overdue": "{name}, Po termínu: {count}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Odhlášeno z {name}",
     "app_offline": "Žádné spojení s {name}",

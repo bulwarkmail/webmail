@@ -7821,6 +7821,7 @@
     "message_list": "郵件清單",
     "reading_pane": "閱讀窗格",
     "name_unread": "{name}，{count} 封未讀",
+    "name_overdue": "{name}，{count} 項逾期",
     "name_count": "{name}，{count}",
     "app_signed_out": "已登出 {name}",
     "app_offline": "無法連線至 {name}",

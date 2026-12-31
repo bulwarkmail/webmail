@@ -7822,6 +7822,7 @@
     "message_list": "Lista wiadomości",
     "reading_pane": "Okienko odczytu",
     "name_unread": "{name}, Nieprzeczytane: {count}",
+    "name_overdue": "{name}, Zaległe: {count}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Wylogowano z {name}",
     "app_offline": "Brak połączenia z {name}",

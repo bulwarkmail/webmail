@@ -7826,6 +7826,7 @@
     "message_list": "Liste des messages",
     "reading_pane": "Volet de lecture",
     "name_unread": "{name}, {count} non lus",
+    "name_overdue": "{name}, {count} en retard",
     "name_count": "{name}, {count}",
     "app_signed_out": "Déconnecté de {name}",
     "app_offline": "Pas de connexion à {name}",

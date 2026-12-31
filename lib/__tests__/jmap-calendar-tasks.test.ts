@@ -158,6 +158,30 @@ describe('JMAPClient task operations (#958)', () => {
     await expect(client.getCalendarTasks()).rejects.toThrow(/Store unavailable/);
   });
 
+  it('getCalendarTasks reads only the tasks in full, the events just far enough to tell them apart', async () => {
+    const stored: Record<string, unknown>[] = [
+      { id: 'e1', '@type': 'Event', title: 'Meeting' },
+      { id: 't1', '@type': 'Task', title: 'Pay rent' },
+      { id: 't2', due: '2026-01-05T00:00:00', title: 'From CalDAV, no type' },
+    ];
+    const gets: { ids: string[]; properties: string[] }[] = [];
+    vi.mocked(globalThis.fetch).mockImplementation(async (_url, init) => {
+      const [[method, args, tag]] = JSON.parse(init!.body as string).methodCalls;
+      if (method === 'CalendarEvent/query') return jsonResponse({ methodResponses: [[method, { ids: stored.map((o) => o.id) }, tag]] });
+      // An empty `ids` is the time zone check.
+      if (args.ids.length) gets.push(args);
+      const list = stored.filter((o) => args.ids.includes(o.id))
+        .map((o) => Object.fromEntries(Object.entries(o).filter(([key]) => args.properties.includes(key))));
+      return jsonResponse({ methodResponses: [[method, { list, notFound: [] }, tag]] });
+    });
+
+    const tasks = await client.getCalendarTasks();
+
+    expect(tasks.map((t) => t.title)).toEqual(['Pay rent', 'From CalDAV, no type']);
+    const full = gets.filter((get) => get.properties.includes('title'));
+    expect(full.flatMap((get) => get.ids)).toEqual(['t1', 't2']);
+  });
+
   it('createCalendarTask fails with the error type when the server refuses the whole call', async () => {
     vi.mocked(globalThis.fetch).mockImplementation(async () => jsonResponse({
       methodResponses: [['error', { type: 'invalidArguments', description: 'Invalid calendar id' }, '0']],

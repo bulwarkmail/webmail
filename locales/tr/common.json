@@ -7823,6 +7823,7 @@
     "message_list": "İleti listesi",
     "reading_pane": "Okuma bölmesi",
     "name_unread": "{name}, {count} okunmamış",
+    "name_overdue": "{name}, {count} gecikmiş",
     "name_count": "{name}, {count}",
     "app_signed_out": "{name} oturumu kapandı",
     "app_offline": "{name} ile bağlantı yok",

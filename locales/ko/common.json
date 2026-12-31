@@ -7820,6 +7820,7 @@
     "message_list": "메시지 목록",
     "reading_pane": "읽기 창",
     "name_unread": "{name}, 읽지 않음 {count}개",
+    "name_overdue": "{name}, 기한 지남 {count}개",
     "name_count": "{name}, {count}",
     "app_signed_out": "{name}에서 로그아웃됨",
     "app_offline": "{name}에 연결되지 않음",

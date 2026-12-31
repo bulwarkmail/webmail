@@ -7826,6 +7826,7 @@
     "message_list": "Seznam sporočil",
     "reading_pane": "Bralno okno",
     "name_unread": "{name}, neprebrano: {count}",
+    "name_overdue": "{name}, zapadlo: {count}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Odjavljeni iz {name}",
     "app_offline": "Ni povezave z {name}",

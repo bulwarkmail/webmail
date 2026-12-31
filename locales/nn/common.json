@@ -7820,6 +7820,7 @@
     "message_list": "Meldingsoversyn",
     "reading_pane": "Leseramme",
     "name_unread": "{name}, {count} ulese",
+    "name_overdue": "{name}, {count, plural, one {# forfalle} other {# forfalne}}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Logga ut av {name}",
     "app_offline": "Inga tilkopling til {name}",

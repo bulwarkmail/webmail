@@ -7821,6 +7821,7 @@
     "message_list": "רשימת הודעות",
     "reading_pane": "חלונית קריאה",
     "name_unread": "{name}, {count} שלא נקראו",
+    "name_overdue": "{name}, {count} באיחור",
     "name_count": "{name}, {count}",
     "app_signed_out": "התנתקת מ-{name}",
     "app_offline": "אין חיבור ל-{name}",

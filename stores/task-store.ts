@@ -63,6 +63,11 @@ interface TaskStore {
   filter: TaskViewFilter;
   showCompleted: boolean;
   isLoading: boolean;
+  /**
+   * How often the list was asked for since it was cleared. 0 means it was
+   * never read, which an empty list alone does not say.
+   */
+  loads: number;
   error: string | null;
   setFilter: (filter: TaskViewFilter) => void;
   setShowCompleted: (show: boolean) => void;
@@ -99,6 +104,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
   filter: 'all',
   showCompleted: false,
   isLoading: false,
+  loads: 0,
   error: null,
   accountClients: null,
   setAccountClients: (accounts, refetchWith) => {
@@ -106,7 +112,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     const same = before === accounts || (!!before && !!accounts && before.length === accounts.length
       && before.every((a, i) => a.localAccountId === accounts[i].localAccountId && a.client === accounts[i].client));
     if (same) return;
-    const loaded = get().tasks.length > 0 || get().isLoading;
+    const loaded = get().tasks.length > 0 || get().isLoading || get().loads > 0;
     // The ids change form: tasks of the old form must not stay.
     latestFetch += 1;
     set({ accountClients: accounts, tasks: [], isLoading: false });
@@ -127,7 +133,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     debug.log('tasks', 'TaskStore/fetchTasks start', { calendarIds: calendarIds || 'all' });
     const fetch = ++latestFetch;
     const stillCurrent = () => fetch === latestFetch;
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, loads: get().loads + 1, error: null });
     try {
       const accounts = get().accountClients;
       const tasks = accounts
@@ -310,7 +316,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
 
   clearTasks: () => {
     latestFetch += 1;
-    set({ tasks: [], error: null, isLoading: false });
+    set({ tasks: [], error: null, isLoading: false, loads: 0 });
   },
 }));
 

@@ -7819,6 +7819,7 @@
     "message_list": "Beskedliste",
     "reading_pane": "Læserude",
     "name_unread": "{name}, {count} ulæste",
+    "name_overdue": "{name}, {count, plural, one {# forfalden} other {# forfaldne}}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Logget ud af {name}",
     "app_offline": "Ingen forbindelse til {name}",
