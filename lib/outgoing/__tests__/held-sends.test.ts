@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { markAnsweredByInReplyTo, markOriginal, replyAnswer } from '../held-sends';
+import { markAnsweredByDraft, markAnsweredByInReplyTo, markOriginal, replyAnswer } from '../held-sends';
 import { holdSend, releaseHeldSend, resetHeldSends, takeHeldSend } from '../held-registry';
 import { composerSendOptions } from '../composer-send-options';
 import { useAuthStore } from '@/stores/auth-store';
@@ -96,6 +96,15 @@ describe('markAnsweredByInReplyTo for drafts created by another client (#985)', 
 
     expect(markEmailKeyword).toHaveBeenCalledTimes(1);
     expect(markEmailKeyword).toHaveBeenCalledWith(sendClient, 'parent-1', '$answered', { clientAccountId: 'acc-1' });
+  });
+
+  it('marks the message the draft was opened with, in its own account, without looking for it', async () => {
+    const sendClient = makeSendClient({ sentThreadId: 't-1', threadEmailIds: ['sent-1'] });
+    const reader = {} as IJMAPClient;
+    const result = { scheduled: false, emailId: 'sent-1', emailAccountId: 'shared' };
+    await markAnsweredByDraft(reader, sendClient, result, { answers: { emailId: 'm1', keyword: '$answered', login: 'login-a' }, inReplyTo: ['m1@example.org'] });
+    expect(markEmailKeyword).toHaveBeenCalledExactlyOnceWith(reader, 'm1', '$answered', { clientAccountId: 'login-a', accountId: undefined });
+    expect(sendClient.getThread).not.toHaveBeenCalled();
   });
 
   it('skips when multiple messages match inReplyTo (ambiguous)', async () => {

@@ -18,7 +18,7 @@ import { toastWithUndo, undoLabels } from '@/lib/email-action-toast';
 import { confirmUndone } from '@/lib/undo-deck';
 import { accountSupportsSieve } from '@/lib/filters/quick-rule-target';
 import { folderDelivery } from '@/lib/filters/folder-delivery';
-import { assertRemovable, assertSameTree, destroyFolders, FolderTreeChanged, folderTree, restoredIds, trashIds } from '@/lib/folder-trash';
+import { assertRemovable, assertSameTree, destroyFolders, FolderReceivedMail, FolderTreeChanged, folderTree, restoredIds, trashIds } from '@/lib/folder-trash';
 import type { EmailStore } from '@/stores/email/types';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { MailAsk } from '@/components/email/mail-ask';
@@ -34,6 +34,10 @@ function availableName(name: string, trash: Mailbox, folders: Mailbox[]) {
   return next;
 }
 
+function needsPermanentDelete(folder: Mailbox, trash: Mailbox | undefined, folders: readonly Mailbox[]) {
+  return !trash || !trash.myRights.mayCreateChild || !folder.myRights.mayRename || trashIds(folders).has(folder.id);
+}
+
 /** One question and one Undo for the folder row, Settings, Delete and a drop on Trash. */
 export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
   const store = useEmailStoreApi();
@@ -42,7 +46,7 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
   const undo = undoLabels(useTranslations('notifications'));
   const { offline } = useConnectionState();
 
-  return async (folder: Mailbox, at: string, login = useAuthStore.getState().activeAccountId): Promise<boolean> => {
+  return async function remove(folder: Mailbox, at: string, login = useAuthStore.getState().activeAccountId): Promise<boolean> {
     const epoch = currentStoreEpoch();
     const auth = useAuthStore.getState();
     const source = login ? loginClient(login) : auth.client;
@@ -93,12 +97,8 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       const trash = folders.find(m => m.role === 'trash');
       if (!root || root.name !== folder.name) throw new Error('Folder changed');
       const tree = folderTree(root, folders).map(m => ({ ...m }));
-      const permanent = !trash || trash.myRights.mayCreateChild === false || trashIds(folders).has(id);
+      const permanent = needsPermanentDelete(root, trash, folders);
       assertRemovable(tree, permanent);
-      if (!permanent && (!root.myRights.mayRename || !trash.myRights.mayCreateChild)) {
-        toast.error(t('settings.folders.move_error'));
-        return false;
-      }
       const parentId = root.parentId ?? null;
       const originalPath = mailboxSievePath(folders, root.id);
       const name = root.name;
@@ -139,11 +139,10 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       const bin = current.find(m => m.role === 'trash');
       if (!target || bin?.id !== trash?.id || (target.parentId ?? null) !== parentId
         || originalPath !== mailboxSievePath(current, id)
-        || permanent !== (!bin || bin.myRights.mayCreateChild === false || trashIds(current).has(id))) throw new FolderTreeChanged();
+        || permanent !== needsPermanentDelete(target, bin, current)) throw new FolderTreeChanged();
       const confirmedTree = folderTree(target, current);
       assertSameTree(tree, confirmedTree, permanent);
       assertRemovable(confirmedTree, permanent);
-      if (!permanent && (!target.myRights.mayRename || !bin?.myRights.mayCreateChild)) throw new Error('Rights changed');
       const nextName = bin && !permanent ? availableName(name, bin, current) : name;
       if (epoch !== currentStoreEpoch() || !connected()) return false;
       failure = 'notifications.filters_save_failed';
@@ -235,11 +234,13 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       }, name);
       return true;
     } catch (error) {
-      const reason = t(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : failure);
+      const newMail = error instanceof FolderReceivedMail;
+      const reason = t(error instanceof FolderTreeChanged && !newMail ? 'mailbox_context_menu.tree_changed' : failure);
       const separator = reason.endsWith('。') ? '' : reason.endsWith('.') || locale === 'th' ? ' '
         : /^(ja|zh)/.test(locale) ? '。' : '. ';
       toast.error(disabled ? reason + separator + t('mailbox_context_menu.filters_off') : reason);
       await refresh();
+      if (newMail && connected() && epoch === currentStoreEpoch()) return remove(folder, at, login);
       return false;
     }
   };

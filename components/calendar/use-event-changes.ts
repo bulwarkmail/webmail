@@ -11,7 +11,7 @@ import type { AnswerTarget } from "@/lib/calendar-delegate";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { isRecurringEvent, useScopeSeen } from "@/components/calendar/series-scope";
-import { looksLikeEmailAddress } from "@/lib/validation";
+import { guestAddress } from "@/lib/validation";
 import type { RecurrenceOption, useRecurrenceField } from "@/components/calendar/recurrence-field";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
 import type { useEventPermissions, useEventGuests, useEventFiles } from "@/components/calendar/use-event-guests";
@@ -29,6 +29,8 @@ interface EventFormFields {
   endTime: string;
   allDay: boolean;
   timeZone: string | null;
+  /** The end's own zone, when it is not the start's. */
+  endTimeZone: string | null;
   calendarId: string;
   recurrence: RecurrenceOption;
   customRule: CalendarRecurrenceRule | null;
@@ -64,7 +66,7 @@ export function useEventDiscard(
   { event, startInEditMode, restore, onClose, onDraftChange, onDiscard }: ReturnType<typeof editorProps>,
   { mode, setMode }: ReturnType<typeof useEventDisplay>,
   { title, setTitle, description, setDescription, location, setLocation, virtualLocation,
-    setVirtualLocation, timeZone, setTimeZone, setShowZonePicker, startDate, setStartDate,
+    setVirtualLocation, timeZone, setTimeZone, setShowZonePicker, endZone, setEndTimeZone, setShowEndZonePicker, startDate, setStartDate,
     startTime, setStartTime, endDate, setEndDate, endTime, setEndTime, allDay, setAllDay,
     freeBusyStatus, setFreeBusyStatus, showAsPickedRef, privacy, setPrivacy, status,
     setStatus, color, setColor, keywordsStr, setKeywordsStr, categoryDraft, setCategoryDraft }: ReturnType<typeof useEventFields>,
@@ -80,9 +82,10 @@ export function useEventDiscard(
   // What the form holds against what it opened with.
   const formState = useMemo<EventFormFields>(() => ({
     title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone,
+    endTimeZone: endZone,
     calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations, guestText,
     freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments,
-  }), [title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone,
+  }), [title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone, endZone,
     calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations, guestText,
     freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments]);
   const [initialForm] = useState(formState);
@@ -100,7 +103,7 @@ export function useEventDiscard(
   useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
 
   const repeats = !!event && isRecurringEvent(event);
-  const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || looksLikeEmailAddress(guestText.trim()));
+  const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || !!guestAddress(guestText));
   const scopeSeen = useScopeSeen(scoped);
   const series = {
     repeats,
@@ -116,7 +119,7 @@ export function useEventDiscard(
   const fillForm = useCallback((f: EventFormFields, editingRule = false, showAsPicked = false) => {
     setTitle(f.title); setDescription(f.description); setLocation(f.location); setVirtualLocation(f.virtualLocation);
     setStartDate(f.startDate); setStartTime(f.startTime); setEndDate(f.endDate); setEndTime(f.endTime); setAllDay(f.allDay);
-    setTimeZone(f.timeZone); setShowZonePicker(false);
+    setTimeZone(f.timeZone); setShowZonePicker(false); setEndTimeZone(f.endTimeZone ?? null); setShowEndZonePicker(false);
     setRemovedAttachments(f.removedAttachments); setPendingAttachments(f.pendingAttachments);
     setCalendarId(f.calendarId); restoreRecurrence({ recurrence: f.recurrence, customRule: f.customRule, editing: editingRule });
     setUseDefaultAlerts(f.useDefaultAlerts); setAlertRows(f.alertRows); setPreservedAlerts(f.preservedAlerts); setRefreshDefaults(false);
@@ -127,7 +130,7 @@ export function useEventDiscard(
     restoreRecurrence, setAlertRows, setAllDay, setAttendees, setCalendarId, setCategoryDraft, setColor,
     setDescription, setEndDate, setEndTime, setFreeBusyStatus, setGuestText, setKeywordsStr, setLocation,
     setPendingAttachments, setPreservedAlerts, setPrivacy, setRefreshDefaults,
-    setRemovedAttachments, setSendInvitations, setShowZonePicker,
+    setRemovedAttachments, setSendInvitations, setShowZonePicker, setEndTimeZone, setShowEndZonePicker,
     setStartDate, setStartTime, setStatus, setTimeZone, setTitle, setUseDefaultAlerts,
     setVirtualLocation, showAsPickedRef,
   ]);

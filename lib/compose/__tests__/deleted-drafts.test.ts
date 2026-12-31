@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/stores/auth-store';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draftWasDeleted, onDraftsDeleted, type DeletedDrafts } from '../deleted-drafts';
 import { discardSavedDraft } from '../discard-saved-draft';
@@ -40,18 +41,30 @@ describe('draftWasDeleted', () => {
 });
 
 describe('discardSavedDraft', () => {
+  const signedIn = (client: object) => {
+    useAuthStore.setState({ getClientForAccount: ((id: string) => (id === 'login-a' ? client : undefined)) as never });
+    return client as IJMAPClient;
+  };
+
   it('says the draft is gone once the server deleted it', async () => {
     const events = heard();
-    const client = { deleteEmail: vi.fn().mockResolvedValue(undefined) } as unknown as IJMAPClient;
-    await discardSavedDraft('d1', { accountId: 'acc' }, client, () => {});
-    expect(events).toEqual([{ ids: ['d1'], accountId: 'acc', localAccountId: undefined }]);
+    const client = signedIn({ removeDraftVersion: vi.fn().mockResolvedValue(true) });
+    await discardSavedDraft('d1', { accountId: 'acc', localAccountId: 'login-a', blobId: 'b1' }, () => {}, () => {});
+    expect(client.removeDraftVersion).toHaveBeenCalledWith('d1', 'acc', 'b1');
+    expect(events).toEqual([{ ids: ['d1'], accountId: 'acc', localAccountId: 'login-a' }]);
   });
 
-  it('says nothing when the delete failed: the draft is still there', async () => {
+  it.each([
+    ['the delete failed', 'login-a', () => Promise.reject(new Error('offline'))],
+    ['it is not that draft', 'login-a', () => Promise.resolve(false)],
+    ['its login is not known', undefined, () => Promise.resolve(true)],
+  ])('says that the draft is still there when %s', async (_why, localAccountId, answer) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const events = heard();
-    const client = { deleteEmail: vi.fn().mockRejectedValue(new Error('offline')) } as unknown as IJMAPClient;
-    await discardSavedDraft('d1', undefined, client, () => {});
+    const kept = vi.fn();
+    signedIn({ removeDraftVersion: vi.fn(answer) });
+    await discardSavedDraft('d1', { accountId: 'acc', localAccountId, blobId: 'b1' }, () => {}, kept);
     expect(events).toEqual([]);
+    expect(kept).toHaveBeenCalledOnce();
   });
 });

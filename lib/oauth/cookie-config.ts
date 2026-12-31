@@ -26,3 +26,23 @@ export function getSignInCookieOptions(remember: boolean) {
   const { maxAge, ...sessionOptions } = getCookieOptions();
   return remember ? { ...sessionOptions, maxAge } : sessionOptions;
 }
+
+interface CookieWriter {
+  set(name: string, value: string, options: Partial<ReturnType<typeof getCookieOptions>>): unknown;
+}
+
+/**
+ * Delete a cookie with the options it is set with. `options` is for a cookie
+ * that has others than getCookieOptions; its lifetime doesn't matter here.
+ * `Max-Age=0` is shorter than the date the store's own delete sends, which
+ * counts where one answer clears many (set-cookie-budget.ts). A route that
+ * writes through cookies() passes that store, not `response.cookies`: Next
+ * reads the response's own back when it joins the two, without a Max-Age of 0.
+ */
+export function deleteCookie(
+  cookieStore: CookieWriter,
+  name: string,
+  options: Partial<ReturnType<typeof getCookieOptions>> = getCookieOptions(),
+): void {
+  cookieStore.set(name, '', { ...options, maxAge: 0 });
+}

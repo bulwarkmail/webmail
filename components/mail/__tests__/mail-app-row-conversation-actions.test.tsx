@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
@@ -88,6 +89,7 @@ beforeEach(() => {
     moveToTrash: vi.fn().mockResolvedValue(undefined),
     batchMoveEmails: vi.fn().mockResolvedValue(undefined),
     batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
+    getEmailPlaces: vi.fn(placesAsShown),
     restoreEmails: vi.fn().mockResolvedValue(undefined),
   };
   useAuthStore.setState({

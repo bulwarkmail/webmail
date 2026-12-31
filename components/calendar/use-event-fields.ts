@@ -7,9 +7,9 @@ import { format, isSameDay } from "date-fns";
 import type { CalendarEvent, CalendarEventAlert } from "@/lib/jmap/types";
 import { alertsToRows, getCalendarDefaultAlerts, type AlertRow } from "@/lib/calendar-alerts";
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
-import { eventEndInstant, eventStartInstant, formatLocalDateTime } from "@/lib/calendar-event-time";
-import { displayNow, getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
-import { displayToZoneWall, eventFormTimeZone, wallFields, zoneWallToDisplay } from "@/lib/event-time-zone";
+import { eventEndInstant, eventStartInstant, formatLocalDateTime, shiftWallClock } from "@/lib/calendar-event-time";
+import { displayNow, getEffectiveTimeZone, getWallClock, type WallClock } from "@/lib/timezone";
+import { compareWall, displayToZoneWall, eventFormEndTimeZone, eventFormTimeZone, wallFields, wallInZone, zoneWallToDisplay } from "@/lib/event-time-zone";
 import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { useAccountStore } from "@/stores/account-store";
 import { useCalendarStore } from "@/stores/calendar-store";
@@ -19,6 +19,8 @@ import { shiftedEnd, defaultShowAs, endDateForTime, formatDateInput, formatTimeI
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { loadAccountCategories } from "@/lib/calendar-categories";
 import type { useEventFiles } from "@/components/calendar/use-event-guests";
+
+const DAY_MS = 86_400_000;
 
 export function useEventFields(
   { event, defaultDate, defaultEndDate, defaultAllDay, defaultTitle }: ReturnType<typeof editorProps>,
@@ -65,6 +67,11 @@ export function useEventFields(
   const userTimeZone = getEffectiveTimeZone();
   const [timeZone, setTimeZone] = useState<string | null>(() => eventFormTimeZone(seed, userTimeZone));
   const [showZonePicker, setShowZonePicker] = useState(false);
+  // The zone the end date and time are in when it is not the start's (a
+  // flight from New York to London, JSCalendar endTimeZone); none for the
+  // start's. A copy keeps it.
+  const [endTimeZone, setEndTimeZone] = useState<string | null>(() => eventFormEndTimeZone(seed, timeZone));
+  const [showEndZonePicker, setShowEndZonePicker] = useState(false);
   const [initial] = useState(() => {
     // Converting an instant through a display Date can shift it by an hour
     // when the user's clock falls in a gap on the device's clock.
@@ -73,7 +80,7 @@ export function useEventFields(
       const end = start && eventEndInstant(seed, start);
       if (start && end) {
         const from = formatLocalDateTime(getWallClock(start, timeZone));
-        const to = formatLocalDateTime(getWallClock(end, timeZone));
+        const to = formatLocalDateTime(getWallClock(end, endTimeZone ?? timeZone));
         return {
           startDate: from.slice(0, 10), startTime: from.slice(11, 16),
           endDate: to.slice(0, 10), endTime: to.slice(11, 16),
@@ -100,6 +107,13 @@ export function useEventFields(
   const showAsPickedRef = useRef(false);
   const handleAllDayChange = (next: boolean) => {
     setAllDay(next);
+    // An all-day event has no end zone, and one made timed again starts without.
+    if (next && endZone) {
+      const end = wallInZone(wallFields(endDate, endTime), endZone, timeZone);
+      setEndDate(formatLocalDateTime(end).slice(0, 10));
+      setEndTime(formatLocalDateTime(end).slice(11, 16));
+    }
+    if (next) { setEndTimeZone(null); setShowEndZonePicker(false); }
     if (!seed && !showAsPickedRef.current) setFreeBusyStatus(defaultShowAs(next));
   };
   const [privacy, setPrivacy] = useState<CalendarEvent["privacy"]>(seed?.privacy ?? "public");
@@ -113,28 +127,51 @@ export function useEventFields(
   const [categoryDraft, setCategoryDraft] = useState("");
   // The zone the fields are on: none for an all-day event.
   const fieldZone = allDay ? null : timeZone;
-  // The form's times on the user's clock, beside another zone's.
+  // The end's own zone, when it has one other than the start's: only for a
+  // timed event in a zone. A start moved to the end's zone leaves it none.
+  const endZone = fieldZone && endTimeZone && endTimeZone !== fieldZone ? endTimeZone : null;
+  // The zone the end fields are on.
+  const endFieldZone = endZone ?? fieldZone;
+  // The end on the start's clock, as the length, the save and everything
+  // that knows one zone count it: 22:00 in London is 17:00 in New York.
+  const zoneEnd = useMemo(() => {
+    if (!endZone) return { endDate, endTime };
+    const value = formatLocalDateTime(wallInZone(wallFields(endDate, endTime), endZone, fieldZone));
+    return { endDate: value.slice(0, 10), endTime: value.slice(11, 16) };
+  }, [endZone, fieldZone, endDate, endTime]);
+  // The form's times on the user's clock, beside another zone's: the start
+  // through its zone, the end through its own.
   const formYourTimes = useMemo(() => {
-    if (!fieldZone || fieldZone === userTimeZone) return null;
+    if (!fieldZone || (fieldZone === userTimeZone && (!endZone || endZone === userTimeZone))) return null;
     const from = zoneWallToDisplay(new Date(`${startDate}T${startTime || "00:00"}:00`), fieldZone);
-    const to = zoneWallToDisplay(new Date(`${endDate}T${endTime || "00:00"}:00`), fieldZone);
+    const to = zoneWallToDisplay(new Date(`${endDate}T${endTime || "00:00"}:00`), endFieldZone);
     if (isNaN(from.getTime()) || isNaN(to.getTime())) return null;
     const time = (d: Date) => format(d, timeDisplayFmt);
+    const weekday = (d: Date) => `${new Intl.DateTimeFormat(locale, { weekday: "short" }).format(d)} `;
     const onOtherDay = !isSameDay(from, new Date(`${startDate}T00:00:00`));
-    const day = onOtherDay ? `${new Intl.DateTimeFormat(locale, { weekday: "short" }).format(from)} ` : "";
+    const day = onOtherDay ? weekday(from) : "";
+    // An end on another zone's clock may fall on another day than the start on the user's.
+    if (endZone && !isSameDay(from, to)) return `${weekday(from)}${time(from)} – ${weekday(to)}${time(to)}`;
     return `${day}${time(from)}–${time(to)}`;
-  }, [fieldZone, userTimeZone, startDate, startTime, endDate, endTime, timeDisplayFmt, locale]);
+  }, [fieldZone, endZone, endFieldZone, userTimeZone, startDate, startTime, endDate, endTime, timeDisplayFmt, locale]);
+
+  /** Sets the end fields from the end on the start's clock. */
+  const setEndFromZoneEnd = (end: WallClock) => {
+    const value = formatLocalDateTime(wallInZone(end, fieldZone, endZone));
+    setEndDate(value.slice(0, 10));
+    if (!allDay) setEndTime(value.slice(11, 16));
+  };
 
   // Editing the start shifts the end with it, preserving the event's current
   // length (end - start) - so moving the start never leaves the end before it
-  // and never silently changes the duration.
+  // and never silently changes the duration. An end in another zone is
+  // counted on the start's clock, and shown on its own again.
   const shiftEndKeepingDuration = (nextStartDate: string, nextStartTime: string) => {
     const wall = (date: string, time: string) => wallFields(date, allDay ? "" : time);
-    const nextEnd = shiftedEnd(wall(startDate, startTime), wall(endDate, endTime), wall(nextStartDate, nextStartTime), fieldZone, seed?.duration);
-    if (!nextEnd) return;
-    const value = formatLocalDateTime(nextEnd);
-    setEndDate(value.slice(0, 10));
-    if (!allDay) setEndTime(value.slice(11, 16));
+    const nextEnd = shiftedEnd(
+      wall(startDate, startTime), wall(zoneEnd.endDate, zoneEnd.endTime), wall(nextStartDate, nextStartTime), fieldZone, seed?.duration,
+    );
+    if (nextEnd) setEndFromZoneEnd(nextEnd);
   };
   const handleStartDateChange = (v: string) => { setStartDate(v); shiftEndKeepingDuration(v, startTime); };
   const handleStartTimeChange = (v: string) => { setStartTime(v); shiftEndKeepingDuration(startDate, v); };
@@ -145,14 +182,58 @@ export function useEventFields(
   const handleEndDateChange = (v: string) => { setEndDate(v); setShowEndDate(true); };
   const handleEndTimeChange = (v: string) => {
     setEndTime(v);
+    if (endZone) {
+      // The clocks of two zones don't compare: an end before the start moves
+      // to the first day it is after it (New York 22:00 to London 10:00, or
+      // Sydney 11:00 to Los Angeles 06:00, whose end was on the day before),
+      // one after it stays on its day (New York 10:00 to London 22:00).
+      if (!startTime || !v) return;
+      const start = wallFields(startDate, startTime);
+      const end = wallFields(endDate, v);
+      const early = compareWall(start, wallInZone(end, endZone, fieldZone));
+      // Only what the clocks of two zones can be apart: a date further back was typed.
+      if (!(early > 0) || early > 2 * DAY_MS) return;
+      setEndDate(formatLocalDateTime(shiftWallClock(end, Math.ceil(early / DAY_MS), 0)).slice(0, 10));
+      setShowEndDate(true);
+      return;
+    }
     const next = endDateForTime(startDate, startTime, endDate, v);
     if (next !== endDate) { setEndDate(next); setShowEndDate(true); }
+  };
+
+  // The start's zone, from its picker: an end zone that is now the start's is
+  // none. The clocks stay as they are, but an end in a zone of its own that
+  // would then be before the start keeps the event's length.
+  const handleTimeZoneChange = (zone: string) => {
+    setTimeZone(zone);
+    if (zone === endTimeZone) return setEndTimeZone(null);
+    if (!endZone) return;
+    const start = wallFields(startDate, startTime);
+    const length = compareWall(wallFields(zoneEnd.endDate, zoneEnd.endTime), start);
+    if (!(length >= 0) || !(compareWall(wallInZone(wallFields(endDate, endTime), endZone, zone), start) < 0)) return;
+    const end = formatLocalDateTime(wallInZone(shiftWallClock(start, 0, length / 1000), zone, endZone));
+    setEndDate(end.slice(0, 10));
+    setEndTime(end.slice(11, 16));
+  };
+  // The end's zone, from its picker, or none (`null`, Use start time zone):
+  // the end stays the same moment, read on the new zone's clock. The
+  // start's zone is none.
+  const handleEndTimeZoneChange = (zone: string | null) => {
+    const next = zone && zone !== fieldZone ? zone : null;
+    if (!fieldZone) return;
+    const value = formatLocalDateTime(wallInZone(wallFields(endDate, endTime), endFieldZone, next ?? fieldZone));
+    setEndDate(value.slice(0, 10));
+    setEndTime(value.slice(11, 16));
+    setEndTimeZone(next);
+    if (!next) setShowEndZonePicker(false);
   };
 
   return {
     title, setTitle, eventDescription, description, setDescription, location, setLocation,
     virtualLocation, setVirtualLocation, userTimeZone, timeZone, setTimeZone, showZonePicker,
-    setShowZonePicker, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate,
+    setShowZonePicker, handleTimeZoneChange, endTimeZone, setEndTimeZone, showEndZonePicker,
+    setShowEndZonePicker, handleEndTimeZoneChange, endZone, endFieldZone, zoneEnd, startDate,
+    setStartDate, startTime, setStartTime, endDate, setEndDate,
     endTime, setEndTime, allDay, setAllDay, freeBusyStatus, setFreeBusyStatus, showAsPickedRef,
     handleAllDayChange, privacy, setPrivacy, status, setStatus, color, setColor, keywordsStr,
     setKeywordsStr, categoryDraft, setCategoryDraft, fieldZone,

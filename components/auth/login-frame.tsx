@@ -10,6 +10,8 @@ export interface LoginFrameProps {
   footer?: ReactNode;
   /** The footer holds only what a narrow window needs, so a wide one leaves it out. */
   footerNarrowOnly?: boolean;
+  /** On the backdrop beside the form, where the split layout leaves room for it. */
+  side?: ReactNode;
   /** The demo card is a little wider. */
   size?: "default" | "wide";
   cardClassName?: string;
@@ -21,7 +23,7 @@ export interface LoginFrameProps {
  * so the page and its loading skeleton (components/boot-skeleton/
  * login-skeleton.tsx) share this and come out the same on the first paint.
  */
-export function LoginFrame({ children, before, footer, footerNarrowOnly, size = "default", cardClassName }: LoginFrameProps) {
+export function LoginFrame({ children, before, footer, footerNarrowOnly, side, size = "default", cardClassName }: LoginFrameProps) {
   return (
     <div className="login-frame">
       <div aria-hidden="true" className="login-backdrop" />
@@ -31,6 +33,7 @@ export function LoginFrame({ children, before, footer, footerNarrowOnly, size = 
           <div className={cn("login-card", cardClassName)}>{children}</div>
           {footer ? <div className="login-footer" data-narrow-only={footerNarrowOnly ? "" : undefined}>{footer}</div> : null}
         </div>
+        {side}
       </div>
     </div>
   );

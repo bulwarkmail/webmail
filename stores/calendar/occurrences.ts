@@ -1,5 +1,6 @@
 import type { CalendarEventUpdateOptions, IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { debug } from '@/lib/debug';
 import { hasAnsweredAttendees } from '@/lib/calendar-participants';
 import { withOwnAlertIds } from '@/lib/calendar-alerts';
@@ -7,6 +8,7 @@ import {
   baseEventStoreId,
   buildFallbackExcludePatch,
   buildFallbackOverridePatch,
+  buildMinimalOverridePatch,
   buildOccurrencePatch,
   buildOccurrenceRsvpPatch,
   createsOverride,
@@ -272,11 +274,40 @@ export async function rsvpOccurrence(
   const patchFor = (options: OverridePatchOptions) => buildOccurrenceRsvpPatch(occurrence, participantId, status, options, sentBy);
   const patch = patchFor({ seriesKeys: true });
   if (!patch) throw new Error('Participant not found on this occurrence');
+  // In a calendar where the user may only answer (mayRSVP), the server takes
+  // the people and nothing else, not even an unchanged title or sequence
+  // (measured on 1.0.3, 1.3.2 and 1.4.0). A refusal with a scheduling reason
+  // (e.g. notSaved after the reply already went out) is not a property refusal
+  // and must not send the RSVP a second time.
+  const isBareRefusal = (error: unknown) => error instanceof SchedulingDeniedError && !error.details;
   if (target.isOccurrence) {
-    await updateOccurrence(client, occurrence, target.realId, (options) => patchFor(options) ?? {}, true, target.targetAccountId);
+    let sentExtra = false;
+    try {
+      await updateOccurrence(client, occurrence, target.realId, (options) => {
+        const built = patchFor(options) ?? {};
+        if (options.seriesKeys || Object.keys(buildOccurrencePatch(built)).some((k) => k !== 'participants')) sentExtra = true;
+        return built;
+      }, true, target.targetAccountId);
+    } catch (error) {
+      if (!isBareRefusal(error) || !sentExtra) throw error;
+      if (syntheticIdRejected.has(client)) {
+        const minimal = buildMinimalOverridePatch(occurrence, { participants: patch.participants });
+        if (!minimal || !occurrence.baseEventId) throw error;
+        await updateBaseEvent(client, occurrence.baseEventId, minimal, true, target.targetAccountId);
+      } else {
+        await updateOccurrence(client, occurrence, target.realId, () => ({ participants: patch.participants }), true, target.targetAccountId);
+      }
+    }
     return;
   }
-  await updateBrowserOccurrence(client, target, patch, true);
+  try {
+    await updateBrowserOccurrence(client, target, patch, true);
+  } catch (error) {
+    if (!isBareRefusal(error)) throw error;
+    const minimal = buildMinimalOverridePatch(occurrence, { participants: patch.participants });
+    if (!minimal) throw error;
+    await updateBaseEvent(client, target.realId, minimal, true, target.targetAccountId);
+  }
 }
 
 /**

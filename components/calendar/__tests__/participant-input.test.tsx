@@ -54,3 +54,31 @@ describe('ParticipantInput', () => {
     }
   });
 });
+
+describe('a guest on an international domain', () => {
+  it('is added once, with the ASCII domain, and reads as typed in the list', () => {
+    const onAdd = vi.fn();
+    const type = (value: string) => {
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, { target: { value } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    };
+    const props = { onAdd, onRemove: vi.fn() };
+    const { rerender } = render(<ParticipantInput participants={[]} {...props} />);
+    type('ann@bücher.de');
+    expect(onAdd).toHaveBeenCalledWith({ name: '', email: 'ann@xn--bcher-kva.de' });
+
+    const participants = [{ name: '', email: 'ann@xn--bcher-kva.de' }];
+    rerender(<ParticipantInput participants={participants} {...props} />);
+    expect(screen.getByTestId('participant-list')).toHaveTextContent('ann@bücher.de');
+    type('Ann@Bücher.de');
+    expect(onAdd).toHaveBeenCalledTimes(1);
+
+    type('bob@exa\u00admple.com');
+    expect(onAdd).toHaveBeenCalledTimes(1);
+
+    // Someone else's list, which the user can't change.
+    rerender(<ParticipantInput participants={participants} {...props} disabled />);
+    expect(screen.getByTestId('participant-list')).toHaveTextContent('ann@xn--bcher-kva.de');
+  });
+});

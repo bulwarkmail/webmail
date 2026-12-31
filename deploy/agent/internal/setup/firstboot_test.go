@@ -24,15 +24,17 @@ func TestParseFirstbootConfig(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	for in, want := range map[string]string{
-		`{"jmapUrl":"https://x.example.com","extra":1}`:         "unknown",
-		`{"jmapUrl":"ftp://mail.example.com"}`:                  `is not a JMAP server URL like https://mail.example.com`,
-		`{"hostname":"https://mail.example.com"}`:               `is a URL; give the hostname alone`,
-		`{"hostname":"mail"}`:                                   `needs a domain`,
-		`{"proxy":"nginx"}`:                                     `proxy is caddy or local`,
-		`{"channel":"nightly"}`:                                 `channel is stable, beta or off`,
-		`{"version":"latest"}`:                                  `is not a release version`,
-		`{"updateWait":-1}`:                                     `updateWait`,
-		`{"email":"not-an-address","hostname":"a.example.com"}`: `is not an email address`,
+		`{"jmapUrl":"https://x.example.com","extra":1}`:                            "unknown",
+		`{"jmapUrl":"ftp://mail.example.com"}`:                                     `is not a JMAP server URL like https://mail.example.com`,
+		`{"hostname":"https://mail.example.com"}`:                                  `is a URL; give the hostname alone`,
+		`{"hostname":"mail"}`:                                                      `needs a domain`,
+		`{"proxy":"nginx"}`:                                                        `proxy is caddy or local`,
+		`{"trustedProxies":["10.0.0.5"]}`:                                          "needs \"proxy\": \"local\"",
+		`{"proxy":"local","trustedProxies":["proxy"]}`:                             "is not an IP address or network",
+		`{"channel":"nightly"}`:                                                    `channel is stable, beta or off`,
+		`{"version":"latest"}`:                                                     `is not a release version`,
+		`{"updateWait":-1}`:                                                        `updateWait`,
+		`{"email":"not-an-address","hostname":"a.example.com"}`:                    `is not an email address`,
 		`{"jmapUrl":"https://mail.example.com","jmapUrl":"https://b.example.com"}`: "duplicate",
 	} {
 		if _, err := ParseFirstbootConfig([]byte(in)); err == nil || !strings.Contains(err.Error(), want) {
@@ -43,6 +45,19 @@ func TestParseFirstbootConfig(t *testing.T) {
 	_, err = ParseFirstbootConfig([]byte(`{"hostname":"mail","proxy":"nginx"}`))
 	if err == nil || !strings.Contains(err.Error(), "needs a domain") || !strings.Contains(err.Error(), "proxy is") {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestFirstbootTrustedProxies(t *testing.T) {
+	c, err := ParseFirstbootConfig([]byte(`{"jmapUrl":"https://mail.example.com","proxy":"local","trustedProxies":["10.0.0.5"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := MergeAnswers(&c, CloudInitInfo{})
+	o := (&firstboot{answers: a, st: &layout.FirstbootState{}}).setupOptions(context.Background())
+	got, err := Resolve(o, Answers{}, Need{Hostname: true}, nil)
+	if err != nil || !got.NoCaddy || strings.Join(got.TrustedProxies, " ") != "10.0.0.5" {
+		t.Fatalf("got %+v, %v", got, err)
 	}
 }
 

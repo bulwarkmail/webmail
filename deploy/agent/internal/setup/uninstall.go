@@ -336,7 +336,7 @@ func nameFirewallLeft(s sys, rec *SetupRecord, o *out) {
 	}
 	for _, r := range rules {
 		// With ufw on, the SSH rule keeps the port open.
-		if enabled || r == "80/tcp" || r == "443/tcp" {
+		if enabled || closedByUninstall(r) {
 			cmds = append(cmds, "`ufw delete allow "+r+"`")
 		}
 	}
@@ -364,10 +364,10 @@ func undoFirewall(ctx context.Context, s sys, rec *SetupRecord, o *out) {
 	rec.Firewall, rec.UFWEnabled = nil, false
 	for _, r := range rules {
 		// Keep the SSH rule while ufw stays on.
-		if !enabled && r != "80/tcp" && r != "443/tcp" {
+		if !enabled && !closedByUninstall(r) {
 			continue
 		}
-		if _, err := s.Run(ctx, "ufw", "delete", "allow", r); err != nil {
+		if _, err := s.Run(ctx, "ufw", append([]string{"delete", "allow"}, strings.Fields(r)...)...); err != nil {
 			rec.Firewall = append(rec.Firewall, r)
 			o.note("could not remove the firewall rule for %s; `ufw delete allow %s` removes it: %v", r, r, err)
 		}

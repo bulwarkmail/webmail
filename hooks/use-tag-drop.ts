@@ -3,6 +3,7 @@
 import { useCallback, useState, DragEvent } from "react";
 import { useEmailStore } from "@/stores/email-store";
 import { emailWriteSource } from "@/stores/email/routing";
+import { messageMatcher } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";
@@ -93,7 +94,7 @@ export function useTagDrop({ tagId, onSuccess, onError }: UseTagDropOptions): Us
         seen.add(key);
         // Read fresh state to avoid stale closures
         const emailState = emailStore.getState();
-        const listed = emailState.emails.find((em) => emailKeyFor(em) === key) ?? row;
+        const listed = emailState.emails.find(messageMatcher(row)) ?? row;
         if (listed.keywords?.[label]) {
           tagged.push(row.id);
           continue;

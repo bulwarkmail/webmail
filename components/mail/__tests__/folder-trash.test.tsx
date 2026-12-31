@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { DEFAULT_MAILBOX_RIGHTS, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { generateScript } from '@/lib/sieve/generator';
@@ -115,9 +116,10 @@ it('deletes only inside Trash, deepest first, without Undo', async () => {
   expect(useToastStore.getState().toasts.some(t => t.action)).toBe(false);
 });
 
-it.each(['flat', 'missing'])('asks before permanently deleting on a %s Trash account', async kind => {
+it.each(['flat', 'missing', 'unmovable'])('asks before permanently deleting on a %s folder/Trash account', async kind => {
   const folders = kind === 'missing' ? initial().filter(m => m.role !== 'trash')
-    : initial().map(m => m.role === 'trash' ? { ...m, myRights: { ...m.myRights, mayCreateChild: false } } : m);
+    : kind === 'flat' ? initial().map(m => m.role === 'trash' ? { ...m, myRights: { ...m.myRights, mayCreateChild: false } } : m)
+      : initial().map(m => m.id === 'travel' ? { ...m, myRights: { ...m.myRights, mayRename: false } } : m);
   const { client, remove, confirm } = setup(folders);
   confirm.mockResolvedValueOnce(false);
   await remove();
@@ -248,6 +250,22 @@ it.each([-1, 1])('only refuses permanent deletion when more mail arrived (%i)', 
   await remove();
   expect(client.deleteMailbox).toHaveBeenCalledTimes(delta > 0 ? 0 : 2);
   if (delta > 0) expect(useToastStore.getState().toasts.at(-1)?.title).toContain('tree_changed');
+});
+
+it('asks again if mail arrives in an empty parent after deleting its child', async () => {
+  const { client, remove, confirm, folders } = setup(initial().filter(m => m.role !== 'trash').map(m => ({ ...m, totalEmails: 0 })));
+  confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  client.deleteMailbox.mockImplementationOnce(async () => {
+    folders().pop();
+    folders().at(-1)!.totalEmails = 1;
+  }).mockRejectedValueOnce(jmapError('new mail', { type: 'mailboxHasEmail' }));
+  await remove();
+  expect(client.deleteMailbox.mock.calls.map(([id, , options]) => [id, options?.removeEmails]))
+    .toEqual([['tickets', undefined], ['travel', undefined]]);
+  expect(confirm).toHaveBeenCalledTimes(2);
+  const warning = useToastStore.getState().toasts.at(-1)?.title;
+  expect(warning).toContain('delete_incomplete');
+  expect(warning).toContain('filters_off');
 });
 
 it.each(['bin', 'tickets'])('rechecks the confirmed mail count in %s before emptying Trash', async id => {

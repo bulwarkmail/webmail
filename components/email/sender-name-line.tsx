@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { breakableAddress } from "@/components/ui/breakable-address";
+import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 
 /**
  * A conversation message's sender: the name, then the address in angle
@@ -25,11 +26,12 @@ export function SenderNameLine({ name, address, nameNode, addressNode, badge, cl
   badge?: ReactNode;
   className?: string;
 }) {
+  const formatAddress = useOwnDomainAddress();
   const showAddress = !!address && !!name && address !== name;
   return (
     <span
       className={cn("flex flex-wrap items-baseline gap-x-2 flex-[1_1_9rem] min-w-0 max-w-max", className)}
-      title={showAddress ? `${name} <${address}>` : undefined}
+      title={showAddress ? `${name} <${formatAddress(address)}>` : undefined}
       data-sender-line=""
     >
       {/* Asks for a few letters' room only, so the address stays on the line
@@ -40,7 +42,7 @@ export function SenderNameLine({ name, address, nameNode, addressNode, badge, cl
       </span>
       {showAddress && (
         <span className="min-w-0 max-w-full text-xs font-normal text-muted-foreground break-words leading-5" data-sender-address="">
-          &lt;{addressNode ?? breakableAddress(address)}&gt;
+          &lt;{addressNode ?? breakableAddress(formatAddress(address))}&gt;
         </span>
       )}
     </span>

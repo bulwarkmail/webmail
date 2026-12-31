@@ -25,7 +25,8 @@ import { blankContactKeywords, contactKeywordNames } from "@/lib/contacts/keywor
 import { OrganizationInput } from "./organization-input";
 import {
   PHONE_FEATURES, PHONE_LABEL, compact, contextOf, contextsToSave, entriesToSave,
-  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, phoneTypeOf, shownTitleKey, stringToPartialDate, titlesToSave, unitsToSave,
+  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, notesToSave, phoneTypeOf, shownNote, shownTitleKey, stringToPartialDate,
+  titlesToSave, unitsToSave,
   type AddressEntry, type AnniversaryEntry, type EmailEntry, type OnlineServiceEntry, type PersonalInfoEntry,
   type PhoneEntry, type PhotoEdit,
 } from "./contact-form-model";
@@ -313,7 +314,7 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
   const [categoryDraft, setCategoryDraft] = useState(held?.categoryDraft ?? "");
 
   const [note, setNote] = useState(
-    held?.note ?? (contact?.notes ? Object.values(contact.notes)[0]?.note || "" : "")
+    held?.note ?? shownNote(contact?.notes)
   );
 
   const [genderSex, setGenderSex] = useState(held?.genderSex ?? (contact?.speakToAs?.grammaticalGender || ""));
@@ -635,7 +636,7 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
     const data: Partial<ContactCard> = {
       name: nameValue,
       ...(kindValue ? { kind: kindValue } : {}),
-      // The form edits the first nickname, note and organization; others stay.
+      // The form edits the first nickname and organization and the first note with text; others stay.
       nicknames: firstEntryToSave(contact?.nicknames, "n0", nickname.trim() ? { name: nickname.trim() } : null),
       emails: Object.keys(emailsMap).length > 0 ? emailsMap : undefined,
       phones: Object.keys(phonesMap).length > 0 ? phonesMap : undefined,
@@ -646,7 +647,7 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
       anniversaries: Object.keys(anniversariesMap).length > 0 ? anniversariesMap : undefined,
       personalInfo: Object.keys(personalInfoMap).length > 0 ? personalInfoMap : undefined,
       keywords: Object.keys(keywordsMap).length > 0 ? keywordsMap : undefined,
-      notes: firstEntryToSave(contact?.notes, "n0", note.trim() ? { note: note.trim() } : null),
+      notes: notesToSave(contact?.notes, note.trim()),
       speakToAs: (genderSex.trim() || pronouns)
         ? { ...contact?.speakToAs, grammaticalGender: genderSex.trim() || undefined, pronouns }
         : undefined,

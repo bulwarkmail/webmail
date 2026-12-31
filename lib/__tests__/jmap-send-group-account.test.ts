@@ -22,7 +22,7 @@ const IDENTITIES: Record<string, Array<{ id: string; email: string }>> = {
   catchall: [{ id: 'k', email: '*@example.org' }],
 };
 
-function createClient(accounts: Record<string, string>): JMAPClient {
+function createClient(accounts: Record<string, string>, withoutSubmission: string[] = []): JMAPClient {
   const client = new JMAPClient('https://jmap.example.org', 'carol@example.org', 'pass');
   Object.assign(client, {
     apiUrl: 'https://jmap.example.org/api',
@@ -32,7 +32,10 @@ function createClient(accounts: Record<string, string>): JMAPClient {
     session: {
       primaryAccounts: { 'urn:ietf:params:jmap:mail': 'me', [SUBMISSION]: 'me' },
       accounts: Object.fromEntries(Object.keys(accounts).map((id) => [id, {
-        accountCapabilities: { 'urn:ietf:params:jmap:mail': {}, [SUBMISSION]: {} },
+        accountCapabilities: {
+          'urn:ietf:params:jmap:mail': {},
+          ...(withoutSubmission.includes(id) ? {} : { [SUBMISSION]: {} }),
+        },
       }])),
     },
   });
@@ -61,6 +64,7 @@ function mockServer(identities = IDENTITIES): Recorded {
         ] }, callId];
       }
       if (name === 'Identity/get') return [name, { list: identities[accountId] ?? [] }, callId];
+      if (name === 'Email/get') return [name, { list: (args.ids as string[]).map((id) => ({ id, blobId: 'as-opened', keywords: { $draft: true } })) }, callId];
       if (name === 'Email/set') {
         if (args.create) {
           rec.emailSetAccount = accountId;
@@ -194,8 +198,62 @@ describe('JMAPClient.sendEmail picks the account that owns the From identity (#1
     });
   });
 
+  // #2734: a Stalwart group principal shows up as a second account whose
+  // name is the group address but has no submission capability. It must not
+  // be picked as the sending account: the EmailSubmission would then be made
+  // in the own account with an identity id from the group account, which the
+  // server refuses with forbiddenFrom.
+  describe('a group account without the submission capability (#2734)', () => {
+    const SHARED_GROUP: Record<string, Array<{ id: string; email: string }>> = {
+      me: [
+        { id: 'own-info', email: 'info@example.com' },
+        { id: 'own-carol', email: 'carol@example.org' },
+      ],
+      grp: [
+        { id: 'grp-carol', email: 'carol@example.org' },
+        { id: 'grp-info', email: 'info@example.com' },
+      ],
+    };
+    const client = () => createClient({ me: 'carol@example.org', grp: 'info@example.com' }, ['grp']);
+
+    it('sends the group address through the own account and its matching identity', async () => {
+      const rec = mockServer(SHARED_GROUP);
+      await send(client(), 'info@example.com', 'own-info');
+      expectAccount(rec, 'me');
+      expect(rec.identityId).toBe('own-info');
+    });
+
+    it('picks the own account identity for the From when the composer names no identity', async () => {
+      const rec = mockServer(SHARED_GROUP);
+      await client().sendEmail(['rcpt@example.net'], 'Subject', 'body', undefined, undefined, undefined, 'info@example.com');
+      expectAccount(rec, 'me');
+      expect(rec.identityId).toBe('own-info');
+    });
+
+    it('does not resolve the non-submitting account as the sending account', async () => {
+      await expect(client().resolveSendAccountId('info@example.com')).resolves.toBe('me');
+    });
+
+    it('keeps an own-account alias on the own account', async () => {
+      const rec = mockServer({
+        ...SHARED_GROUP,
+        me: [{ id: 'own-sales', email: 'sales@example.org' }, { id: 'own-carol', email: 'carol@example.org' }],
+      });
+      await send(client(), 'sales@example.org', 'own-sales');
+      expectAccount(rec, 'me');
+      expect(rec.identityId).toBe('own-sales');
+    });
+
+    it('saves a draft for the group address in the own account drafts', async () => {
+      const rec = mockServer(SHARED_GROUP);
+      await client().createDraft(['rcpt@example.net'], 'Subject', 'body', undefined, undefined, 'own-info', 'info@example.com');
+      expect(rec.emailSetAccount).toBe('me');
+      expect(rec.createdMailbox).toBe('me-drafts');
+    });
+  });
+
   describe('drafts', () => {
-    const draft = (client: JMAPClient, fromEmail: string, draftId?: string, options?: { accountId?: string; previousDraftAccountId?: string }) =>
+    const draft = (client: JMAPClient, fromEmail: string, draftId?: string, options?: { accountId?: string; previousDraftAccountId?: string; previousDraftBlobId?: string }) =>
       client.createDraft(['rcpt@example.net'], 'Subject', 'body', undefined, undefined, 'b', fromEmail, draftId,
         undefined, undefined, undefined, undefined, undefined, options);
 
@@ -217,13 +275,13 @@ describe('JMAPClient.sendEmail picks the account that owns the From identity (#1
       const rec = mockServer();
       // Identity switched from carol to team: the new version goes to the
       // group, the old one is destroyed in carol's account.
-      await draft(createClient({ me: 'carol@example.org', grp: 'team' }), 'team@example.org', 'old-1', { previousDraftAccountId: 'me' });
+      await draft(createClient({ me: 'carol@example.org', grp: 'team' }), 'team@example.org', 'old-1', { previousDraftAccountId: 'me', previousDraftBlobId: 'as-opened' });
       expect(rec.emailSetAccount).toBe('grp');
       expect(rec.destroyAccount).toBe('me');
 
       vi.restoreAllMocks();
       const again = mockServer();
-      await draft(createClient({ me: 'carol@example.org', grp: 'team' }), 'team@example.org', 'old-2', { previousDraftAccountId: 'grp' });
+      await draft(createClient({ me: 'carol@example.org', grp: 'team' }), 'team@example.org', 'old-2', { previousDraftAccountId: 'grp', previousDraftBlobId: 'as-opened' });
       expect(again.destroyAccount).toBe('grp');
     });
   });

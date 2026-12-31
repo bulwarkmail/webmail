@@ -37,11 +37,12 @@ import { useChooseMoveFolder } from "./move-to-dialog";
 import { pointAnchorRect } from "@/components/ui/anchored-popover";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { useConnectionState } from "@/hooks/use-connection-state";
-import { emailKeyFor, getEmailTagIds } from "@/lib/thread-utils";
+import { getEmailTagIds } from "@/lib/thread-utils";
 import { TagPicker } from "./tag-picker";
 import { RulesContextList, RulesContextSubMenu } from "./rules-menu";
 import { useTeamActions } from "@/components/team-mailboxes/team-actions";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { isOfOpenFolder, messageRef } from "@/stores/email/routing";
 
 interface Position {
   x: number;
@@ -363,7 +364,7 @@ export function EmailContextMenu({
     ? restoreTargetForAll(emailStore.getState, batchEmails ?? [], mailboxes, selectedMailbox)
     : undefined;
   // In Archive: back to the Inbox in Archive's place (mail-p3-4).
-  const inboxTo = onMoveToMailbox ? archiveInboxTarget(mailboxes, selectedMailbox) : undefined;
+  const inboxTo = onMoveToMailbox && isOfOpenFolder(emailStore.getState(), email) ? archiveInboxTarget(mailboxes, selectedMailbox) : undefined;
 
   // One message: the shared action list (R6), the same the reader's ⋮ and
   // the phone panel show.
@@ -533,7 +534,7 @@ export function EmailContextMenu({
           checked={color === flagColor}
           testId={`ctx-flag-color-${color}`}
           onClick={() => handleAction(() => {
-            patchEmailKeywords(client, email.id, flagColorChanges(color), emailKeyFor(email)).catch((error) => {
+            patchEmailKeywords(client, email.id, flagColorChanges(color), ...messageRef(emailStore.getState, email)).catch((error) => {
               console.error("Failed to set the flag color:", error);
               toast.error(tNotifications("error_updating"));
             });

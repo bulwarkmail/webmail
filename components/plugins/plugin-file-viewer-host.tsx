@@ -7,7 +7,7 @@
 // plugin's file name can't reach. See lib/plugin-sandbox/host-api-file-viewer.ts.
 // It shows over the plugin's own dialogs, which stay open under it.
 
-import dynamic from 'next/dynamic';
+import { lazyComponent } from '@/lib/lazy-component';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
 import { saveBlobAs } from '@/lib/download-guard';
@@ -15,7 +15,7 @@ import { closePluginFile, currentFileView, registerFileViewerHost, subscribeFile
 import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
 
 // Loaded with the first file a plugin opens, not with the page.
-const FilePreviewModal = dynamic(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal), { ssr: false });
+const FilePreviewModal = lazyComponent(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal));
 
 export function PluginFileViewerHost() {
   const t = useTranslations('plugin_surfaces');

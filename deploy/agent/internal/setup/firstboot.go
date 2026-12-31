@@ -771,6 +771,10 @@ func (fb *firstboot) setupOptions(ctx context.Context) Options {
 		o.NoCaddy = true
 		set("--no-caddy")
 	}
+	if len(a.TrustedProxies) > 0 {
+		o.TrustedProxies = a.TrustedProxies
+		set("--trusted-proxy")
+	}
 	if a.Email != "" {
 		o.Email = a.Email
 		set("--email")

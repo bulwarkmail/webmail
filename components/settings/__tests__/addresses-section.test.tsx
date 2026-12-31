@@ -237,6 +237,17 @@ describe('name, reply-to and Bcc', () => {
     expect(updateIdentity).toHaveBeenCalledWith('work', { replyTo: [{ email: 'help@work.test' }] });
   });
 
+  it('stores a reply-to on an international domain in ASCII form and shows it as typed', async () => {
+    setIdentities([identity('work', 'sam@work.test', { bcc: [{ email: 'archive@xn--bcher-kva.de' }] })]);
+    render(<AddressesSection />);
+    expect(screen.getByTestId('address-bcc')).toHaveValue('archive@bücher.de');
+    const field = screen.getByTestId('address-reply-to');
+    fireEvent.change(field, { target: { value: 'help@bücher.de' } });
+    await act(async () => { fireEvent.blur(field); });
+    expect(updateIdentity).toHaveBeenCalledWith('work', { replyTo: [{ email: 'help@xn--bcher-kva.de' }] });
+    expect(field).toHaveValue('help@bücher.de');
+  });
+
   it('shows Bcc only with advanced settings on or when it is set', () => {
     const { unmount } = render(<AddressesSection />);
     expect(screen.queryByTestId('address-bcc')).toBeNull();

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { downloadFileBlob, getWopiFileNode, mayEditContent, updateFileNodeBlob, uploadFileBlob } from '@/lib/wopi/files';
+import { downloadFileBlob, getWopiFileNode, updateFileNodeBlob, uploadFileBlob } from '@/lib/wopi/files';
+import { mayEditContent } from '@/lib/jmap/filenode-rights';
 import { wopiContext } from '@/lib/wopi/request';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
@@ -70,7 +71,7 @@ export const GET = noStore(async function GET(
     if (payload.kind === 'attachment') {
       source = { blobId: payload.fileId, name: payload.name || 'attachment', type: payload.type || '' };
     } else {
-      const node = await getWopiFileNode(auth.ctx, payload.accountId, payload.fileId);
+      const node = await getWopiFileNode(auth.ctx, payload.accountId, payload.fileId, { rights: false });
       if (!node || !node.blobId) {
         return NextResponse.json({ error: 'File not found' }, { status: 404 });
       }

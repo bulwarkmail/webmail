@@ -16,6 +16,7 @@ import { toast } from '@/stores/toast-store';
 import { useConversationDrag } from '../use-email-file-drag';
 import { useEmailDrag } from '../use-email-drag';
 import { HOVER_PREFETCH_MAX_BYTES } from '../use-attachment-drag';
+import { DRAG_REST_MS } from '../use-drag-rest';
 
 const { startDrag, endDrag } = vi.hoisted(() => ({ startDrag: vi.fn(), endDrag: vi.fn() }));
 vi.mock('@/contexts/drag-drop-context', () => ({
@@ -124,8 +125,20 @@ async function text(blob: Blob) {
   return new TextDecoder().decode(await readBlob(blob));
 }
 
+/** Moves the pointer on and lets it stay there for `ms`. */
+function rest(enter: () => void, ms = DRAG_REST_MS) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  act(enter);
+  act(() => { vi.advanceTimersByTime(ms); });
+  vi.useRealTimers();
+}
+
+function restOn(result: { current: ReturnType<typeof useEmailDrag> }) {
+  rest(() => result.current.dragHandlers.onPointerEnter?.());
+}
+
 async function warm(result: { current: ReturnType<typeof useEmailDrag> }) {
-  act(() => result.current.dragHandlers.onPointerEnter?.());
+  restOn(result);
   await waitFor(() => expect(drag(result.current.dragHandlers).has('DownloadURL')).toBe(true), { container: document.createElement('div') });
   return drag(result.current.dragHandlers);
 }
@@ -238,7 +251,7 @@ describe('message drag blob routing', () => {
     clients.delete('login-b');
     const email = mail({ sourceClientAccountId: 'login-b', sourceAccountId: 'shared-b' });
     const { result } = renderHook(() => useEmailDrag({ email, sourceMailboxId: 'inbox' }));
-    act(() => result.current.dragHandlers.onPointerEnter?.());
+    restOn(result);
     await act(async () => { await Promise.resolve(); });
     expect(drag(result.current.dragHandlers).has('DownloadURL')).toBe(false);
     expect(requests).toEqual([]);
@@ -343,7 +356,7 @@ describe('message drag blob routing', () => {
     let finish!: (response: Response) => void;
     fetchMock.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const { result, rerender } = renderHook(({ email }) => useEmailDrag({ email, sourceMailboxId: 'inbox' }), { initialProps: { email: mail({ sourceClientAccountId: 'login-a', sourceAccountId: 'primary-a' }) } });
-    act(() => result.current.dragHandlers.onPointerEnter?.());
+    restOn(result);
     rerender({ email: mail({ sourceClientAccountId: 'login-b', sourceAccountId: 'shared-b' }) });
     const next = await warm(result);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -362,7 +375,7 @@ describe('message drag blob routing', () => {
     let finish!: (response: Response) => void;
     fetchMock.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const { result, unmount } = renderHook(() => useEmailDrag({ email: mail(), sourceMailboxId: 'inbox' }));
-    act(() => result.current.dragHandlers.onPointerEnter?.());
+    restOn(result);
     unmount();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await act(async () => { finish(blobResponse('unmounted bytes')); });
@@ -403,7 +416,8 @@ describe('message drag blob routing', () => {
     let finish!: (response: Response) => void;
     fetchMock.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const { result } = renderHook(() => useEmailDrag({ email: emails[0], sourceMailboxId: 'inbox' }));
-    act(() => result.current.dragHandlers.onPointerEnter?.());
+    restOn(result);
+    act(() => result.current.dragHandlers.onPointerDown?.());
     await waitFor(() => expect(finish).toBeDefined());
     browse('next-owner', 'login-b');
     const next = await warm(result);
@@ -417,10 +431,10 @@ describe('message drag blob routing', () => {
     expect(revoke).toHaveBeenCalledWith([...objects.keys()][1]);
   });
 
-  it('leaves a large message for the drag: crossing its row fetches nothing, a drag starts the fetch', async () => {
+  it('leaves a large message for the drag: resting on its row fetches nothing, a drag starts the fetch', async () => {
     const email = mail({ size: HOVER_PREFETCH_MAX_BYTES + 1 });
     const { result } = renderHook(() => useEmailDrag({ email, sourceMailboxId: 'inbox' }));
-    act(() => result.current.dragHandlers.onPointerEnter?.());
+    restOn(result);
     await act(async () => { await Promise.resolve(); });
     expect(requests).toEqual([]);
 
@@ -434,7 +448,7 @@ describe('message drag blob routing', () => {
     const email = mail({ size: HOVER_PREFETCH_MAX_BYTES + 1 });
     const source = { client: clients.get('login-b')!, clientAccountId: 'login-b', accountId: 'shared-b' };
     const { result } = renderHook(() => useConversationDrag(email, source, true));
-    act(() => result.current!.onPointerEnter());
+    rest(() => result.current!.onPointerEnter());
     await act(async () => { await Promise.resolve(); });
     expect(requests).toEqual([]);
 
@@ -448,12 +462,70 @@ describe('message drag blob routing', () => {
     expect(requests).toEqual([{ owner: 'shared-b', blob: 'same-blob', auth: authB }]);
   });
 
+  /** Downloads that hang until their signal ends them. */
+  function hangingDownloads() {
+    const signals: AbortSignal[] = [];
+    fetchMock.mockImplementation((_input, init) => new Promise((_resolve, reject) => {
+      const signal = init!.signal!;
+      signals.push(signal);
+      signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    }));
+    return signals;
+  }
+  const conversation = () => [mail({ id: 'one' }), mail({ id: 'two', blobId: 'two-blob' })];
+
+  it.each(['message', 'conversation'] as const)('fetches nothing for a pointer that crosses a %s', async (kind) => {
+    const threadEmails = kind === 'conversation' ? conversation() : [mail()];
+    const { result } = renderHook(() => useEmailDrag({ email: threadEmails[0], threadEmails, sourceMailboxId: 'inbox' }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => result.current.dragHandlers.onPointerEnter?.());
+    act(() => { vi.advanceTimersByTime(DRAG_REST_MS - 1); });
+    act(() => result.current.dragHandlers.onPointerLeave?.());
+    act(() => { vi.advanceTimersByTime(DRAG_REST_MS * 2); });
+    expect(requests).toEqual([]);
+  });
+
+  it.each([
+    ['message', 'onPointerLeave'], ['message', 'onPointerUp'],
+    ['conversation', 'onPointerLeave'], ['conversation', 'onPointerUp'],
+  ] as const)('stops the download of a %s on %s, unless a drag asked for it', async (kind, end) => {
+    const threadEmails = kind === 'conversation' ? conversation() : [mail()];
+    const signals = hangingDownloads();
+    const { result } = renderHook(() => useEmailDrag({ email: threadEmails[0], threadEmails, sourceMailboxId: 'inbox' }));
+    restOn(result);
+    await waitFor(() => expect(signals).toHaveLength(threadEmails.length));
+    act(() => result.current.dragHandlers[end]?.());
+    await waitFor(() => expect(signals.every((signal) => signal.aborted)).toBe(true));
+
+    restOn(result);
+    await waitFor(() => expect(signals).toHaveLength(threadEmails.length * 2));
+    drag(result.current.dragHandlers);
+    act(() => result.current.dragHandlers[end]?.());
+    await act(async () => { await Promise.resolve(); });
+    expect(signals.slice(threadEmails.length).some((signal) => signal.aborted)).toBe(false);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('zips a conversation once it is pressed, not while the pointer rests on it', async () => {
+    const threadEmails = conversation();
+    const generation = vi.spyOn(JSZip.prototype, 'generateAsync');
+    const { result } = renderHook(() => useEmailDrag({ email: threadEmails[0], threadEmails, sourceMailboxId: 'inbox' }));
+    restOn(result);
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(generation).not.toHaveBeenCalled();
+    act(() => result.current.dragHandlers.onPointerDown?.());
+    await waitFor(() => expect(objects.size).toBe(1));
+    expect(drag(result.current.dragHandlers).has('DownloadURL')).toBe(true);
+    expect(requests).toHaveLength(2);
+  });
+
   it('leaves a selection that is large together for the drag', async () => {
     const half = HOVER_PREFETCH_MAX_BYTES / 2 + 1;
     const emails = [mail({ id: 'one', size: half }), mail({ id: 'two', blobId: 'two-blob', size: half })];
     useEmailStore.setState({ emails, selectedEmailKeys: new Set(emails.map(emailKeyFor)) });
     const { result } = renderHook(() => useEmailDrag({ email: emails[0], sourceMailboxId: 'inbox' }));
-    act(() => result.current.dragHandlers.onPointerEnter?.());
+    restOn(result);
     await act(async () => { await Promise.resolve(); });
     expect(requests).toEqual([]);
   });
@@ -609,7 +681,8 @@ describe('ZIP failure handling and retry', () => {
     act(() => result.current.dragHandlers.onDragEnd({} as DragEvent<HTMLDivElement>));
     unmount();
     const retry = mount();
-    act(() => retry.result.current.dragHandlers.onPointerEnter?.());
+    restOn(retry.result);
+    act(() => retry.result.current.dragHandlers.onPointerDown?.());
     await waitFor(() => expect(objects.size).toBe(1));
     expect(failed.has('DownloadURL')).toBe(false);
     await expectComplete(drag(retry.result.current.dragHandlers));
@@ -630,8 +703,8 @@ describe('ZIP failure handling and retry', () => {
     const second = renderHook(() => useEmailDrag({ email: emails[1], sourceMailboxId: 'inbox' }));
     const calls = fetchMock.mock.calls.length;
     if (origin === 'hover') {
-      act(() => first.result.current.dragHandlers.onPointerEnter?.());
-      act(() => second.result.current.dragHandlers.onPointerEnter?.());
+      restOn(first.result);
+      restOn(second.result);
     }
     const firstPayload = drag(first.result.current.dragHandlers);
     const secondPayload = drag(second.result.current.dragHandlers);
@@ -652,7 +725,7 @@ describe('ZIP failure handling and retry', () => {
     const { result } = mount();
     const calls = fetchMock.mock.calls.length;
     for (let attempt = 1; attempt <= 3; attempt++) {
-      act(() => result.current.dragHandlers.onPointerEnter?.());
+      restOn(result);
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(calls + 2 * attempt));
       await act(async () => { await Promise.resolve(); });
       expect(toast.error).not.toHaveBeenCalled();
@@ -667,7 +740,7 @@ describe('ZIP failure handling and retry', () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
     const { result } = mount();
     const calls = fetchMock.mock.calls.length;
-    act(() => result.current.dragHandlers.onPointerEnter?.());
+    restOn(result);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(calls + 2));
     await act(async () => { await Promise.resolve(); });
     expect(toast.error).not.toHaveBeenCalled();
@@ -736,7 +809,7 @@ describe('message row drag hover wiring', () => {
     return { payload, dataTransfer };
   }
 
-  it.each(['single message', 'thread header'] as const)('prefetches on real %s pointer entry while retaining working hover actions', async (kind) => {
+  it.each(['single message', 'thread header'] as const)('prefetches for a pointer resting on a real %s while retaining working hover actions', async (kind) => {
     const stamp = { sourceClientAccountId: 'login-b', sourceAccountId: 'shared-b' };
     const emails = kind === 'single message'
       ? [mail(stamp)]
@@ -744,10 +817,12 @@ describe('message row drag hover wiring', () => {
     useEmailStore.setState({ emails });
     const { row, onDelete } = renderRows(emails);
     expect(within(row).queryByTestId('hover-action-delete')).toBeNull();
-    fireEvent.pointerEnter(row);
+    rest(() => fireEvent.pointerEnter(row));
     const button = within(row).getByTestId('hover-action-delete');
     expect(button).toBeInTheDocument();
-    // Wait for bytes without starting a drag: this must be hover prefetch.
+    // Wait for bytes without starting a drag: they come from resting, the
+    // conversation's zip from the press.
+    fireEvent.pointerDown(row);
     await waitFor(() => expect(objects.size).toBe(1));
     const { payload, dataTransfer } = rowDrag(row);
     expect(payload.has('DownloadURL')).toBe(true); // synchronous dragstart
@@ -772,7 +847,8 @@ describe('message row drag hover wiring', () => {
     ];
     select(emails);
     const { row } = renderRows([emails[0]]);
-    fireEvent.pointerEnter(row);
+    rest(() => fireEvent.pointerEnter(row));
+    fireEvent.pointerDown(row);
     await waitFor(() => expect(objects.size).toBe(1));
     const { payload } = rowDrag(row);
     expect(payload.get('application/x-email-ids')).toBe(JSON.stringify(emails.map((email) => email.id)));

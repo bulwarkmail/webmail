@@ -5,6 +5,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import type { Email } from '@/lib/jmap/types';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 
 // #1888: "Copy to" also offers the message's own login, with one account
 // signed in, and a copy there goes to copyToFolder, not to another account.
@@ -34,6 +35,24 @@ afterEach(() => {
   useAuthStore.setState(initial.auth, true);
   useAccountStore.setState(initial.accounts, true);
   useEmailStore.setState(initial.email, true);
+});
+
+describe('Copy to, for a message that is not of the open folder', () => {
+  it('goes by the login the message was read through', async () => {
+    const clientOf = (id: string) => ({ getUsername: () => `${id}@example.org`, getAccountId: () => id, getServerUrl: () => 'https://mail.example.org' });
+    const clients = new Map<string, unknown>([['acc-me', clientOf('me')], ['acc-other', clientOf('other')]]);
+    useAuthStore.setState({ client: clients.get('acc-me') as never, getClientForAccount: ((id: string) => clients.get(id)) as never, getAllConnectedClients: (() => clients) as never });
+    useAccountStore.setState({ accounts: [account('acc-me', 'me@example.org'), account('acc-other', 'other@example.org')] });
+    useEmailStore.setState({ accountMailboxes: { 'acc-me': [], 'acc-other': [] } });
+    const held = markOrigin({ id: 'm1' } as Email, mailOrigin('https://mail.example.org', 'other', 'other'));
+
+    const { result } = renderHook(() => useCopyToAccount(held, true));
+    expect(result.current.ownTarget?.accountId).toBe('acc-other');
+    expect(result.current.copyTargets.map((target) => target.accountId)).toEqual(['acc-me']);
+    await act(async () => { await result.current.copyToAccount([held], 'acc-me', 'cases'); });
+    expect(copyEmailsToAccount).toHaveBeenCalledWith([held], 'acc-me', 'cases');
+    expect(copyToFolder).not.toHaveBeenCalled();
+  });
 });
 
 describe('Copy to a folder of the same login (#1888)', () => {

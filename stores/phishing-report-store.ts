@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
 import { registerAccountStore } from '@/lib/account-state-manager';
+import type { StoreGet } from '@/stores/email/types';
 
 /**
  * The "Report phishing?" question waiting for an answer. Any menu or
@@ -9,8 +10,12 @@ import { registerAccountStore } from '@/lib/account-state-manager';
  * sends the reports and shows the outcome.
  */
 interface PhishingReportState {
-  /** The messages and every address their reports go to (one per account policy). */
-  pending: { emails: Email[]; addresses: string[] } | null;
+  /**
+   * The messages and every address their reports go to (one per account policy).
+   * `get`: the mail store they are in, a folder tab has its own. `isOver`: the
+   * list they were in is no longer shown there.
+   */
+  pending: { emails: Email[]; addresses: string[]; get?: StoreGet; isOver?: () => boolean } | null;
   /** The reports are on their way; the dialog stays open and can't be sent twice. */
   busy: boolean;
   /** Where the focus goes back to when the dialog closes. */
@@ -21,7 +26,7 @@ interface PhishingReportState {
    * links off at once, before the server's $phishing reaches it.
    */
   reported: Record<string, true>;
-  ask: (emails: Email[], addresses: string[]) => void;
+  ask: (emails: Email[], addresses: string[], get?: StoreGet, isOver?: () => boolean) => void;
   close: () => void;
   setBusy: (busy: boolean) => void;
   markReported: (keys: string[], reported: boolean) => void;
@@ -43,10 +48,10 @@ export const usePhishingReportStore = create<PhishingReportState>()((set, get) =
   busy: false,
   opener: null,
   reported: {},
-  ask: (emails, addresses) => {
+  ask: (emails, addresses, from, isOver) => {
     if (get().busy || emails.length === 0) return;
     const active = typeof document !== 'undefined' ? document.activeElement : null;
-    set({ pending: { emails, addresses }, opener: openerOf(active) });
+    set({ pending: { emails, addresses, ...(from ? { get: from } : {}), ...(isOver ? { isOver } : {}) }, opener: openerOf(active) });
   },
   close: () => {
     const { opener } = get();

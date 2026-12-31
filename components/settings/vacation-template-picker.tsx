@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import type { VacationTemplate } from '@/lib/admin/organisation-policy';
-import { isValidEmail } from '@/lib/validation';
+import { isValidRecipient } from '@/lib/validation';
 import {
   deputyFieldsNeeded,
   fillVacationTemplate,
@@ -40,7 +40,7 @@ export function VacationTemplatePicker({ library, base, onApply }: {
   const [tried, setTried] = useState(false);
   const selected = templates.find((tpl) => tpl.id === selectedId) ?? null;
   const needs = selected ? deputyFieldsNeeded(selected) : { address: false, name: false };
-  const addressError = needs.address && !isValidEmail(deputy.trim());
+  const addressError = needs.address && !isValidRecipient(deputy.trim());
   const nameError = needs.name && !deputyName.trim();
 
   if (templates.length === 0) return null;
@@ -86,7 +86,9 @@ export function VacationTemplatePicker({ library, base, onApply }: {
                 <label htmlFor={`${id}-deputy`} className="mb-1 block text-sm font-medium text-foreground">{t('deputy_label')}</label>
                 <input
                   id={`${id}-deputy`}
-                  type="email"
+                  type="text"
+                  inputMode="email"
+                  autoCapitalize="none"
                   data-testid="vacation-template-deputy"
                   value={deputy}
                   onChange={(e) => setDeputy(e.target.value)}

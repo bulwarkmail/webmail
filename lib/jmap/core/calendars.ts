@@ -23,6 +23,10 @@ export interface JmapCalendarParticipant {
   sendTo: Record<string, string> | null;
   kind: 'individual' | 'group' | 'location' | 'resource';
   roles: Record<string, boolean>;
+  /** Stalwart 1.4 on: `required`, `optional`, `chair` or `informational`. Read `roles` instead (readParticipantRoles). */
+  role?: string | null;
+  /** Stalwart 1.4 on: the server's mark for an owner of the event. Read `roles.owner` instead (readParticipantRoles). */
+  isOwner?: boolean;
   participationStatus: 'accepted' | 'declined' | 'tentative' | 'delegated' | 'needs-action';
   participationComment: string | null;
   expectReply: boolean;
@@ -259,6 +263,9 @@ export interface JmapCalendarEvent {
   start: string;
   duration: string;
   timeZone: string | null;
+  // The zone the end is shown and edited in, when it is not the start's
+  // (a flight from New York to London). The duration is exact time either way.
+  endTimeZone?: string | null;
   showWithoutTime: boolean;
   status: 'tentative' | 'confirmed' | 'cancelled';
   freeBusyStatus: 'free' | 'busy';

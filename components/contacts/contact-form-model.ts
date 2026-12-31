@@ -196,6 +196,28 @@ function entryToSave<V extends object>(original: Record<string, V> | undefined, 
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+type Notes = NonNullable<ContactCard["notes"]>;
+
+/**
+ * The key of the note the form shows: the first one with text. Outlook
+ * (MAPI) puts one of only a line break before it.
+ */
+function shownNoteKey(notes: Notes | undefined): string | undefined {
+  const keys = Object.keys(notes ?? {});
+  return keys.find(k => notes![k]?.note?.trim()) ?? keys[0];
+}
+
+/** That note's text; empty when no note has any. */
+export function shownNote(notes: Notes | undefined): string {
+  const note = notes?.[shownNoteKey(notes) ?? ""]?.note;
+  return note?.trim() ? note : "";
+}
+
+/** The card's notes with the shown one as typed; the others stay. */
+export function notesToSave(original: Notes | undefined, note: string): Notes | undefined {
+  return entryToSave(original, shownNoteKey(original), "n0", note ? { note } : null);
+}
+
 type Titles = NonNullable<ContactCard["titles"]>;
 
 /** The key of the title the form shows as the job title or as the role. */

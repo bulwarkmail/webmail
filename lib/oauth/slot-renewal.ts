@@ -4,7 +4,7 @@ import { findServerById, normalizeUrl, parseJmapServers } from '@/lib/admin/jmap
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { readSignInStamp, refreshTokenHash, writeSignInStamp, type SignInStamp } from '@/lib/auth/session-age';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { idTokenCookieName, storeIdToken } from '@/lib/oauth/end-session';
 import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
 import {
@@ -25,6 +25,7 @@ import { loggableError, oauthErrorCode } from '@/lib/oauth/answer-summary';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { makeRoomForTokens } from '@/lib/stalwart/auth-context';
 
 /**
  * Renewing a slot's access token with the refresh token in its cookie. The
@@ -69,7 +70,7 @@ export function cacheAccessToken(
   const value = encodeCachedAccessToken(accessToken, expiresIn);
   if (!value || !fitsSetCookieBudget([...otherCookieValues, value])) {
     // Drop any stale entry rather than leaving a mismatch.
-    if (cookieStore.get(name)) cookieStore.delete(name);
+    if (cookieStore.get(name)) deleteCookie(cookieStore, name);
     return null;
   }
   // The value carries its own expiry, so a session cookie needs no maxAge.
@@ -300,7 +301,7 @@ export function storeRenewedTokens(
     // Written again with the token's lifetime, so neither runs out before it.
     const serverCookie = refreshTokenServerCookieName(slot);
     if (server.serverId) cookieStore.set(serverCookie, server.serverId, options);
-    else if (cookieStore.get(serverCookie)) cookieStore.delete(serverCookie);
+    else if (cookieStore.get(serverCookie)) deleteCookie(cookieStore, serverCookie);
     if (server.upstream) writeCustomUpstream(cookieStore, slot, server.upstream, remember);
   }
 
@@ -311,5 +312,6 @@ export function storeRenewedTokens(
   if (typeof tokens.id_token === 'string' && cookieStore.get(idTokenCookieName(slot))) {
     storeIdToken(cookieStore, slot, tokens.id_token, basePath, [tokens.refresh_token, cachedAccessToken], remember);
   }
+  makeRoomForTokens(cookieStore, slot, [tokens.refresh_token, cachedAccessToken]);
   return { accessToken: tokens.access_token, expiresIn };
 }

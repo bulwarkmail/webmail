@@ -10,7 +10,7 @@ import { TableHeader, gridStyle } from "./list-rows/table-header";
 import { useListboxFocus, ROW_KEY_ATTR } from "./list-a11y";
 import { useListHeadHint } from "./use-list-head-hint";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
-import { sourceMailboxes } from "@/stores/email/routing";
+import { isInAccountOf, sourceMailboxes } from "@/stores/email/routing";
 import { MissingAccountsNotice } from "./missing-accounts-notice";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import type { Attachment } from "@/lib/jmap/types";
@@ -39,7 +39,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useAccountStore } from "@/stores/account-store";
 import { usePhishingReport } from "@/hooks/use-phishing-report";
-import { memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent, type ReactElement } from "react";
+import { memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent, type ReactElement, type SyntheticEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { selectionRowCount } from "@/lib/selection-toast";
@@ -68,7 +68,10 @@ import type { SortLevel } from "@/lib/message-list-order";
 import { useUIStore } from "@/stores/ui-store";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getThreadTagIds } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
+import { messageMatcher, singleEmailMatcher } from "@/stores/email/row-patches";
 import { listRowWhere } from "@/stores/email/row-where";
+import { hasOldRows } from "@/stores/email/list-requests";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -259,7 +262,7 @@ export const EmailList = memo(function EmailList({
   onOpenInTab,
   onFindFromSender,
   className,
-  isLoading = false,
+  isLoading: isLoadingList = false,
   hasMore,
   isLoadingMoreItems,
   onOpenConversation,
@@ -296,6 +299,11 @@ export const EmailList = memo(function EmailList({
   selectionPaneHost = null,
 }: EmailListProps) {
   const emailStore = useEmailStoreApi();
+  // Rows of the folder before, in sight for a moment while this one's list loads, but not to be used.
+  const hasRowsLeft = useEmailStore(hasOldRows);
+  // It loads then, whatever a delete or a mark that ends meanwhile says of the store.
+  const listOnItsWay = useEmailStore((state) => state.oldRows === 'loading' && !state.isScheduledView);
+  const isLoading = isLoadingList || listOnItsWay;
   const isFolderTab = useIsFolderTab();
   const t = useTranslations('email_list');
   const tContextMenu = useTranslations('context_menu');
@@ -406,6 +414,12 @@ export const EmailList = memo(function EmailList({
     () => (effectiveMailboxRole === 'drafts' ? new Set<string>() : new Set(draftThreads.values())),
     [draftThreads, effectiveMailboxRole],
   );
+  // They are the open folder's account's; a search over several lists rows of the others too.
+  const hasReplyDraft = (email: Email): boolean => {
+    if (!replyDraftThreadIds.has(email.threadId) || email.keywords?.$draft) return false;
+    const folder = viewMailboxes.find((m) => m.id === selectedMailbox);
+    return !folder || isInAccountOf(emailStore.getState(), email, folder);
+  };
 
   // The folder the rows on screen were fetched for, taken when the rows
   // change. A click on another folder changes the selection at once while
@@ -517,6 +531,8 @@ export const EmailList = memo(function EmailList({
   useEffect(() => { if (!isLoading) noteMailContentPainted(); }, [isLoading]);
   const showSkeleton = isLoading && (emails.length === 0 || (switchingPlace && skeletonPlaceKey === placeKey));
   const showLoadingOverlay = isLoading && emails.length > 0 && !switchingPlace;
+  // The mouse passes through the rows left, and a press by key ends here.
+  const refuse = hasRowsLeft ? (event: SyntheticEvent) => { event.preventDefault(); event.stopPropagation(); } : undefined;
 
   // "Group by sort order": headers for Today, Yesterday, the weekdays, Last week,
   // Last month and Older while the list runs by date, else for each sender, subject,
@@ -618,14 +634,16 @@ export const EmailList = memo(function EmailList({
   const tickedBeforeShift = useRef<Pick<EmailStore, "selectedEmailKeys" | "lastSelectedEmailKey" | "selectionFocus"> | null>(null);
   const emailOfRowAt = (target: EventTarget): Email | undefined => {
     const key = target instanceof Element ? target.closest(`[${ROW_KEY_ATTR}]`)?.getAttribute(ROW_KEY_ATTR) : null;
-    if (!key) return undefined;
+    if (!key || hasOldRows(emailStore.getState())) return undefined;
     const isRow = (email: Email) => emailKeyFor(email) === key;
     return threadGroups.map((group) => group.latestEmail).find(isRow)
       ?? emails.find(isRow)
       ?? [...threadEmailsCache.values()].flat().find(isRow);
   };
+  // The message is one of the folder left, also when the next one's rows are there at once.
+  useEffect(() => { closeContextMenu(); }, [placeKey, closeContextMenu]);
   const contextMenuEmail = contextMenu.data
-    ? emails.find((email) => emailKeyFor(email) === emailKeyFor(contextMenu.data!)) ?? contextMenu.data
+    ? emails.find(singleEmailMatcher(contextMenu.data.id, actionKeyFor(contextMenu.data))) ?? contextMenu.data
     : null;
   // A conversation row's menu marks the whole conversation read or unread, and
   // offers what its bold type says: unread while any message is (#1683).
@@ -634,16 +652,18 @@ export const EmailList = memo(function EmailList({
   const tShortcuts = useTranslations('shortcuts.global');
   const listSpaceTarget = useMenuTarget(listSpace);
   const openRowContextMenu = useCallback((e: ReactMouseEvent, email: Email, conversationKey?: string) => {
+    // By the menu key, on a row that has the focus.
+    if (hasOldRows(emailStore.getState())) return;
     setMenuConversationKey(conversationKey ?? null);
     openContextMenu(e, email);
-  }, [openContextMenu]);
+  }, [openContextMenu, emailStore]);
   const openMenuFrom: typeof openContextMenuFrom = (...args) => {
     setMenuConversationKey(null);
     openContextMenuFrom(...args);
   };
   const contextMenuConversation = menuConversationKey && contextMenuEmail
     ? allThreadGroups.find((group) => group.threadKey === menuConversationKey
-      && group.emails.some((email) => emailKeyFor(email) === emailKeyFor(contextMenuEmail))) ?? null
+      && group.emails.some(messageMatcher(contextMenuEmail))) ?? null
     : null;
   // The conversation rule for what the menu's own row actions take (lib/conversation-row.ts).
   const rowWhere = () => listRowWhere(emailStore.getState, client);
@@ -1413,7 +1433,7 @@ export const EmailList = memo(function EmailList({
           onOpenAttachment={rowHandlers.onOpenAttachment}
           loadAttachments={loadAttachments}
           listFolder={listFolder}
-          hasReplyDraft={replyDraftThreadIds.has(thread.latestEmail.threadId) && !thread.latestEmail.keywords?.$draft}
+          hasReplyDraft={hasReplyDraft(thread.latestEmail)}
         />, "border-b border-border")}
       </>
     );
@@ -1807,6 +1827,10 @@ export const EmailList = memo(function EmailList({
                 aria-multiselectable
                 aria-busy={isLoading || undefined}
                 data-setsize={footerHasMore ? -1 : itemOfThread.length}
+                className={cn(hasRowsLeft && "pointer-events-none")}
+                onClickCapture={refuse}
+                onContextMenuCapture={refuse}
+                onDragStartCapture={refuse}
               >
                 {pageItems.map((index) => (
                   <div key={items[index]?.kind === 'row' ? (items[index] as { thread: ThreadGroup }).thread.threadKey : `item-${index}`} role="presentation" data-pos={rowPosOfItem.get(index)}>
@@ -1835,7 +1859,10 @@ export const EmailList = memo(function EmailList({
               // Rows report where they are in the whole list (useListboxFocus);
               // -1 while more can still load.
               data-setsize={footerHasMore ? -1 : itemOfThread.length}
-              className={cn("transition-opacity duration-200", showLoadingOverlay && "opacity-50")}
+              className={cn("transition-opacity duration-200", showLoadingOverlay && "opacity-50", hasRowsLeft && "pointer-events-none")}
+              onClickCapture={refuse}
+              onContextMenuCapture={refuse}
+              onDragStartCapture={refuse}
               style={{
                 height: `${virtualizer.getTotalSize()}px`,
                 width: '100%',
@@ -1978,8 +2005,8 @@ export const EmailList = memo(function EmailList({
           onDelete={() => onDelete?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onArchive={() => onArchive?.(contextMenuEmail!, contextMenuConversation?.emails)}
           tagIds={contextMenuConversation ? getThreadTagIds(contextMenuConversation.emails) : undefined}
-          onSetTag={(color) => onSetTag?.(contextMenuEmail!.id, color, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
-          onMoveToMailbox={(mailboxId) => onMoveToMailbox?.(contextMenuEmail!.id, mailboxId, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
+          onSetTag={(color) => onSetTag?.(contextMenuEmail!.id, color, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails ?? [contextMenuEmail!])}
+          onMoveToMailbox={(mailboxId) => onMoveToMailbox?.(contextMenuEmail!.id, mailboxId, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails ?? [contextMenuEmail!])}
           onRemoveFromFolder={() => void removeFromFolder(contextMenuConversation ? rowMessages(contextMenuConversation.emails, 'removeFromFolder', rowWhere()) : [contextMenuEmail!])}
           onMarkAsSpam={() => onMarkAsSpam?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onUndoSpam={() => onUndoSpam?.(contextMenuEmail!, contextMenuConversation?.emails)}
@@ -2011,7 +2038,7 @@ export const EmailList = memo(function EmailList({
             // The print window opens in the click; the reader fills it once
             // the message is open.
             const target = contextMenuEmail!;
-            if (requestPrint(emailKeyFor(target), deviceSubjectOf(target, emailStore.getState))) onEmailSelect(target);
+            if (requestPrint(actionKeyFor(target), deviceSubjectOf(target, emailStore.getState))) onEmailSelect(target);
           } : undefined}
           onViewSource={contextMenuEmail && !canExport(deviceSubjectOf(contextMenuEmail, emailStore.getState)) ? undefined : onViewSource && (() => onViewSource(contextMenuEmail!))}
           onBatchMarkAsRead={(read) => markSelectionRead(read)}

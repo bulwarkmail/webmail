@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createDelayedSubmissionEnvelope } from '@/lib/jmap/email-submission';
 import { createClient } from './helpers/jmap-client';
 
 /**
@@ -76,6 +77,22 @@ describe('outgoing recipient mailboxes', () => {
     // The quoting only exists to survive the composer's comma-separated
     // string; the structured field takes the bare name.
     expect(draft.cc).toEqual([{ name: 'Doe, John', email: 'john@example.com' }]);
+  });
+
+  it('sends an international domain in ASCII form, in the headers and the envelope', async () => {
+    const client = createClient();
+    const captured = mockFlow();
+
+    await client.sendEmail(
+      ['Jörg <Jo.rg@bücher.de>'], 'Subject', 'body', ['info@BÜCHER.de'], ['b@пример.рф'], 'identity-1', 'user@example.com',
+    );
+
+    const sent = createdEmail(captured);
+    expect(sent.to).toEqual([{ name: 'Jörg', email: 'Jo.rg@xn--bcher-kva.de' }]);
+    expect(sent.cc).toEqual([{ email: 'info@xn--bcher-kva.de' }]);
+    expect(sent.bcc).toEqual([{ email: 'b@xn--e1afmkfd.xn--p1ai' }]);
+    expect(createDelayedSubmissionEnvelope('user@example.com', undefined, ['Jörg <Jo.rg@bücher.de>']))
+      .toMatchObject({ rcptTo: [{ email: 'Jo.rg@xn--bcher-kva.de' }] });
   });
 
   it('splits the mailbox when saving a draft too (#672)', async () => {

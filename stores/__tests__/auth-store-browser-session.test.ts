@@ -375,8 +375,8 @@ describe.each(['basic', 'token', 'oauth'] as const)('%s account retention with b
     await useAuthStore.getState().logout();
     expect(useAccountStore.getState().accounts).toEqual([]);
     expect(localStorage.getItem('account-registry')).toBeNull();
-    expect(calls).toContainEqual({ method: 'DELETE', url: '/api/auth/session?slot=0' });
-    expect(calls).toContainEqual({ method: 'DELETE', url: '/api/auth/token?slot=0' });
+    expect(calls).toContainEqual({ method: 'DELETE', url: '/api/auth/session?all=true' });
+    expect(calls).toContainEqual({ method: 'DELETE', url: '/api/auth/token?all=true' });
   });
 
   it('forgets an explicitly removed sign-in target after its remembered session was rejected', async () => {

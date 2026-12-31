@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { readSource, resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
@@ -109,7 +109,7 @@ export function useEmailExport(): (email: Email, followUp?: ExportFollowUp, sour
 // ── Print from the list ─────────────────────────────────────────────────
 
 interface PrintRequest {
-  /** emailKeyFor of the message to print. */
+  /** actionKeyFor of the message to print. */
   key: string;
   /** Opened in the click, so no popup blocker stands in the way; filled by the reader. */
   win: Window;
@@ -149,7 +149,7 @@ export function requestPrint(key: string, subject?: DeviceSubject): boolean {
 // ── View source from a key or the list ──────────────────────────────────
 
 interface SourceRequest {
-  /** The message (emailKeyFor) whose source was asked for; the reader that has the keyboard shows it. */
+  /** The message (actionKeyFor) whose source was asked for; the reader that has the keyboard shows it. */
   key: string | null;
   /** The message opened for its source alone: until its body shows, it was not read. */
   unread: string | null;
@@ -185,7 +185,7 @@ export function useCopyToAccount(source: Pick<Email, "sourceClientAccountId"> | 
   const copyToFolder = useEmailStore((state) => state.copyToFolder);
   const viewingAccountId = useEmailStore((state) => state.viewingAccountId);
   const activeAccountId = useAuthStore((state) => state.activeAccountId);
-  const sourceLogin = source ? source.sourceClientAccountId ?? viewingAccountId ?? activeAccountId : null;
+  const sourceLogin = source ? source.sourceClientAccountId ?? readSource(source, viewingAccountId)?.localAccountId ?? viewingAccountId ?? activeAccountId : null;
   // Re-checked when the policy changes: the device policies decide where a copy may go.
   const policyVersion = usePolicyStore((state) => state.rawPolicy);
 

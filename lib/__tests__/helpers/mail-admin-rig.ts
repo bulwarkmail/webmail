@@ -24,7 +24,7 @@ export function cookieJar(jar: Map<string, string>) {
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
     has: (name: string) => jar.has(name),
-    set: (name: string, value: string) => { jar.set(name, value); },
+    set: (name: string, value: string, options?: { maxAge?: number }) => { if (options?.maxAge === 0) jar.delete(name); else jar.set(name, value); },
     delete: (arg: string | { name: string }) => { jar.delete(typeof arg === 'string' ? arg : arg.name); },
   };
 }
@@ -86,6 +86,11 @@ const SHARED_STATE = [
 /** Fresh modules, data dirs and network. */
 export function mailAdminRig(jar: Map<string, string>): Rig {
   vi.resetModules();
+  // The routes don't wait for the count of sign-ins, so it would still write while end() clears the folder.
+  vi.doMock('@/lib/telemetry/login-tracker', async (importOriginal) => ({
+    ...await importOriginal<typeof import('@/lib/telemetry/login-tracker')>(),
+    recordLogin: async () => {},
+  }));
   jar.clear();
   for (const key of SHARED_STATE) delete (globalThis as Record<symbol, unknown>)[Symbol.for(key)];
   const dir = mkdtempSync(path.join(tmpdir(), 'bw-mail-admin-'));

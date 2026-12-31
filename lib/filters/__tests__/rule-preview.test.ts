@@ -55,6 +55,22 @@ describe('rule preview', () => {
     expect(plan!.probes[0].filter).toEqual({ operator: 'AND', conditions: [SCOPE, { minSize: 2 * 1024 * 1024 + 1 }] });
   });
 
+  it('excludes nested Trash folders by server id from both the query and returned matches', async () => {
+    const { target, queryEmailFields } = server(() => [
+      message('m1', 'a@b.example', 'x', { mailboxIds: { child: true } }),
+      message('m2', 'a@b.example', 'y'),
+    ]);
+    target.mailboxes = [...mailboxes,
+      { ...mailboxes[5], id: 'team:parent', originalId: 'parent', parentId: 'trash' },
+      { ...mailboxes[5], id: 'team:child', originalId: 'child', parentId: 'team:parent' },
+    ];
+    const preview = await previewRule(target, rule({ conditions: [{ field: 'from', comparator: 'address_is', value: 'a@b.example' }] }));
+    expect(preview!.items.map(i => i.id)).toEqual(['m2']);
+    expect(queryEmailFields.mock.calls[0][0]).toMatchObject({
+      conditions: expect.arrayContaining([{ operator: 'NOT', conditions: expect.arrayContaining([{ inMailbox: 'child' }]) }]),
+    });
+  });
+
   it('leaves out a message that is also filed in Sent, even when the server returns it', async () => {
     const both = message('m1', 'a@b.example', 'x', { mailboxIds: { sent: true, news: true } });
     const { target } = server(() => [both, message('m2', 'a@b.example', 'y')]);

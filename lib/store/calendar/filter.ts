@@ -8,6 +8,7 @@
 import { addDays, format, parseISO } from 'date-fns';
 import { isTaskLikeObject } from '@/lib/calendar-component-detection';
 import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
+import { isMarkedOwner } from '@/lib/calendar-participant-roles';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
 import type { CalendarEvent, CalendarEventFilter } from '@/lib/jmap/types';
 import { expandRecurringEvents } from '@/lib/recurrence-expansion';
@@ -49,6 +50,8 @@ type Participant = {
   calendarAddress?: string;
   participationStatus?: string;
   roles?: Record<string, boolean>;
+  role?: string;
+  isOwner?: boolean;
 };
 
 function participantsOf(object: CalendarObject): Participant[] {
@@ -66,11 +69,11 @@ function personTexts(participant: Participant): unknown[] {
 }
 
 function isOwner(participant: Participant): boolean {
-  return participant.roles?.owner === true;
+  return isMarkedOwner(participant);
 }
 
 function isAttendee(participant: Participant): boolean {
-  return !participant.roles || participant.roles.attendee === true;
+  return !participant.roles || participant.roles.attendee === true || participant.role != null;
 }
 
 function ownerTexts(object: CalendarObject): unknown[] {

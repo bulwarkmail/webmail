@@ -15,6 +15,12 @@ export function selectionRowCount(selected: readonly Email[], keyCount: number, 
   return new Set(selected.map((email) => threadKeyFor(email))).size;
 }
 
+/** Why Archive takes none of these ticked messages: they are drafts, or the user's own copies. */
+export function nothingArchivedTitle(t: Translate, messages: readonly Email[], count: number): string {
+  const drafts = messages.every((email) => email.keywords?.$draft === true);
+  return t(drafts ? "notifications.row_only_drafts" : "notifications.archive_own_copies", { count });
+}
+
 export type BatchToastAction = "archive" | "trash" | "delete" | "move";
 
 /**

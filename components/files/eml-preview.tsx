@@ -109,6 +109,9 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
   const hidden = limit === null ? [] : attachments.slice(limit);
   const rowItem = { [ROW_ITEM_ATTR]: "" };
 
+  // A header line without a clear address can leave nothing to show.
+  const recipients = (message.to ?? []).map(formatAddress).filter(Boolean).join(", ");
+
   const downloadAttachment = (att: EmlAttachment) => {
     if (!att.content) return;
     // content is a real ArrayBuffer/Uint8Array at runtime; cast for the strict
@@ -124,10 +127,10 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
       <h2 className="text-lg font-semibold text-foreground break-words">{displayText(message.subject)}</h2>
       <div className="mt-2 space-y-0.5 text-sm text-muted-foreground border-b border-border pb-3">
         {message.from && (
-          <div><span className="font-medium text-foreground">{t("from")}: </span><bdi>{formatAddress(message.from)}</bdi></div>
+          <div><span className="font-medium text-foreground">{t("from")}: </span><bdi>{formatAddress(message.from) || t("unknown_sender")}</bdi></div>
         )}
-        {message.to && message.to.length > 0 && (
-          <div><span className="font-medium text-foreground">{t("to")}: </span><bdi>{message.to.map(formatAddress).join(", ")}</bdi></div>
+        {recipients && (
+          <div><span className="font-medium text-foreground">{t("to")}: </span><bdi>{recipients}</bdi></div>
         )}
         {message.date && (
           <div><span className="font-medium text-foreground">{t("date")}: </span>{formatDateTime(message.date, timeFormat, { weekday: "short", year: "numeric", month: "short", day: "numeric" })}</div>

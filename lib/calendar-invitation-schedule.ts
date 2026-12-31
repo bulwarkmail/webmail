@@ -35,7 +35,7 @@ export function formatEventSummary(event: Partial<CalendarEvent>): EventSummary 
   const { email: organizerEmail, participant } = eventOrganizer(normalizedEvent);
   const organizer = participant?.name || organizerEmail;
   const attendeeCount = Object.values(normalizedEvent.participants ?? {})
-    .filter((p) => p.roles?.attendee || p.roles?.required).length;
+    .filter((p) => p.roles?.attendee || p.roles?.required || p.roles?.optional).length;
 
   const isAllDay = normalizedEvent.showWithoutTime ?? false;
   const { start, end, isFloating } = resolveSummaryTimes(normalizedEvent, isAllDay);

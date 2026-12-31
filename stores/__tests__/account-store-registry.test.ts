@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signedInAs } from '@/lib/offline/__tests__/helpers/store-owner';
 import { useAccountStore, waitForConnectedAccount } from '../account-store';
 import { accountColorsClash } from '@/lib/account-utils';
-import { checkStoreOwner, onStoreOwnerChanged, readStoreOwners } from '@/lib/offline/state';
+import { checkStoreOwner, readStoreOwners } from '@/lib/offline/state';
+
+const wiped = vi.hoisted(() => [] as string[]);
+vi.mock('@/lib/offline/offline-mode', () => ({ moveOutOfTheWay: async (account: string, _look: unknown, note: () => void) => { wiped.push(account); note(); }, whenSettled: async () => {} }));
 
 function stored(id: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -144,55 +148,48 @@ describe('two servers on one host with the same user name', () => {
   });
 
   describe('what the device kept for the first server', () => {
-    let wiped: string[];
-    let stop: () => void;
-
-    beforeEach(() => {
-      wiped = [];
-      stop = onStoreOwnerChanged(async (account) => { wiped.push(account); });
-    });
-    afterEach(() => stop());
+    beforeEach(() => { wiped.length = 0; });
 
     it('goes at a sign-in to a second server on another port, though nothing waited for a sign-in', async () => {
-      await checkStoreOwner(ACCOUNT, 'ee', FIRST);
-      await checkStoreOwner(ACCOUNT, 'ee', SECOND);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), FIRST);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), SECOND);
       expect(wiped).toEqual([ACCOUNT]);
       expect(readStoreOwners()[ACCOUNT]).toEqual({ jmap: 'ee', server: SECOND });
     });
 
     it('goes when a server at the root was signed in to with this version, then one under a path', async () => {
-      await checkStoreOwner(ACCOUNT, 'ee', FIRST);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), FIRST);
       expect(readStoreOwners()[ACCOUNT]).toEqual({ jmap: 'ee', server: FIRST });
-      await checkStoreOwner(ACCOUNT, 'ee', MOUNTED);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), MOUNTED);
       expect(wiped).toEqual([ACCOUNT]);
     });
 
     it('stays for the same server written another way', async () => {
-      await checkStoreOwner(ACCOUNT, 'ee', FIRST);
-      await checkStoreOwner(ACCOUNT, 'ee', 'https://MAIL.example.org:443/');
-      await checkStoreOwner(ACCOUNT, 'ee', `${FIRST}/`);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), FIRST);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), 'https://MAIL.example.org:443/');
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), `${FIRST}/`);
       expect(wiped).toEqual([]);
     });
 
     it('stays for the same mounted server written another way', async () => {
-      await checkStoreOwner(ACCOUNT, 'ee', MOUNTED);
-      await checkStoreOwner(ACCOUNT, 'ee', 'https://MAIL.example.org:443/second/');
-      await checkStoreOwner(ACCOUNT, 'ee', 'https://mail.example.org/second?x=1#y');
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), MOUNTED);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), 'https://MAIL.example.org:443/second/');
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), 'https://mail.example.org/second?x=1#y');
       expect(wiped).toEqual([]);
     });
 
     it('stays when the record names the origin only, as records from before paths were noted do', async () => {
       localStorage.setItem('bulwark-offline-owners', JSON.stringify({ [ACCOUNT]: { jmap: 'ee', server: FIRST } }));
-      await checkStoreOwner(ACCOUNT, 'ee', `${FIRST}/jmap`);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), `${FIRST}/jmap`);
       expect(wiped).toEqual([]);
       expect(readStoreOwners()[ACCOUNT]).toEqual({ jmap: 'ee', server: `${FIRST}/jmap` });
     });
 
     it('a record from before for the server at the root stays at the first sign-in there, and names the root only from then on', async () => {
       localStorage.setItem('bulwark-offline-owners', JSON.stringify({ [ACCOUNT]: { jmap: 'ee', server: FIRST } }));
-      await checkStoreOwner(ACCOUNT, 'ee', FIRST);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), FIRST);
       expect(wiped).toEqual([]);
-      await checkStoreOwner(ACCOUNT, 'ee', MOUNTED);
+      await checkStoreOwner(ACCOUNT, signedInAs('ee'), MOUNTED);
       expect(wiped).toEqual([ACCOUNT]);
     });
   });

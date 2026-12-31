@@ -1,4 +1,5 @@
 import type { Email, Identity, Mailbox } from '@/lib/jmap/types';
+import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { findDraftIdentityId } from '@/lib/reply-identity';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
 
@@ -50,6 +51,20 @@ export function resolveDraftSource(
     accountId: draft.sourceAccountId
       ?? (mailbox?.isShared ? mailbox.accountId : undefined),
   };
+}
+
+/**
+ * Whether `read` is the message `shown` stands for. A message's blob id never
+ * changes; without one on both sides, what else stays as it is has to agree,
+ * and with nothing to go by the answer is no.
+ * A draft made on this device has a stand-in for it until it is on the server.
+ */
+export function isSameMessage(shown: Partial<Email>, read: Partial<Email>): boolean {
+  // Read by its stand-in and still named by it: the one draft made here.
+  if (shown.id && isStandInId(shown.id) && shown.id === read.id) return true;
+  if (shown.blobId && read.blobId && !isStandInId(shown.blobId) && !isStandInId(read.blobId)) return shown.blobId === read.blobId;
+  const known = (['threadId', 'receivedAt', 'size'] as const).filter((key) => shown[key] !== undefined && read[key] !== undefined);
+  return known.length > 0 && known.every((key) => shown[key] === read[key]);
 }
 
 /**

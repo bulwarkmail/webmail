@@ -1334,6 +1334,63 @@ describe('the auto-reply in a managed script', () => {
       untouched(server);
     });
 
+    it('turns the legacy reply off and leaves both idle scripts alone', async () => {
+      const server = account([
+        { name: 'vacation', content: OLD_SCRIPT, isActive: true },
+        { name: 'managed', content: STALWART_MANAGED_IDLE, isActive: false },
+        { name: 'work', content: 'keep;', isActive: false },
+        { name: 'home', content: 'keep;', isActive: false },
+      ]);
+      expect(await load(server)).toEqual(oldReply(true));
+      await saveCard(server, false);
+      expect(server.active()).toBeNull();
+      expect(await load(server)).toEqual(oldReply(false));
+      expect(server.writes()).toBe(0);
+    });
+
+    it('turns the legacy reply off when the sole idle script has unsupported metadata', async () => {
+      const opaque = '/* @metadata:begin\n{"version":99}\n@metadata:end */\nkeep;';
+      const server = account([
+        { name: 'vacation', content: OLD_SCRIPT, isActive: true },
+        { name: 'managed', content: STALWART_MANAGED_IDLE, isActive: false },
+        { name: 'work', content: opaque, isActive: false },
+      ]);
+      expect(await load(server)).toEqual(oldReply(true));
+      await saveCard(server, false);
+      expect(server.active()).toBeNull();
+      expect(server.content('work')).toBe(opaque);
+      expect(await load(server)).toEqual(oldReply(false));
+      expect(server.writes()).toBe(0);
+    });
+
+    it.each([false, true])('reports failure when turning off the legacy reply is refused (follow-up read fails: %s)', async (readFails) => {
+      const server = account([
+        { name: 'vacation', content: OLD_SCRIPT, isActive: true },
+        { name: 'managed', content: STALWART_MANAGED_IDLE, isActive: false },
+        { name: 'work', content: 'keep;', isActive: false },
+        { name: 'home', content: 'keep;', isActive: false },
+      ]);
+      expect(await load(server)).toEqual(oldReply(true));
+      server.client.deactivateSieveScript.mockRejectedValueOnce(new Error('deactivation refused'));
+      if (readFails) {
+        const list = server.client.getSieveScripts.getMockImplementation()!;
+        let calls = 0;
+        server.client.getSieveScripts.mockImplementation((...args) => {
+          calls++;
+          // Call 1: readActiveFiltersId; Call 2: syncVacationWithFilters; Call 3: follow-up readVacationFilters.
+          if (calls === 3) return Promise.reject(new Error('follow-up read failed'));
+          return list(...args);
+        });
+      }
+      const err = await saveCard(server, false).then(() => null, (e) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect(err).not.toBeInstanceOf(VacationFiltersError);
+      expect((err as Error).message).toBe('deactivation refused');
+      expect(vacation().isEnabled).toBe(true);
+      expect(vacation().isSaving).toBe(false);
+      expect(server.active()).toBe('vacation');
+    });
+
     it('shows a reply that runs alone as on, and switches it off for good', async () => {
       const server = account([{ name: 'vacation', content: OLD_SCRIPT, isActive: true }]);
       expect(await load(server)).toEqual(oldReply(true));

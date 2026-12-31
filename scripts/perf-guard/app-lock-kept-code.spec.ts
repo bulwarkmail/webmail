@@ -39,6 +39,11 @@ function keptCode(page: Page) {
 /** Where the start's seal of the marker went, once the scrub has taken it out of storage. */
 async function sealedMarker(page: Page) {
   await page.waitForFunction(() => localStorage.getItem("notification-center") === null, undefined, { timeout: 20_000 });
+  return seals(page);
+}
+
+/** The marker's rows in both stores, and why the vault says a lock fell back to P-256. */
+function seals(page: Page) {
   return page.evaluate(async () => {
     const read = (name: string, store: string) => new Promise<Array<{ local?: string }>>((resolve) => {
       const opened = indexedDB.open(name);
@@ -99,6 +104,9 @@ test("a start that can't fetch the sealing code still seals with X-Wing: the wor
   await expect.poll(async () => Object.values(await keptCode(page)).flat().length, { timeout: 30_000 }).toBeGreaterThan(0);
   const kept = await keptCode(page);
   expect(Object.keys(kept)).toHaveLength(1);
+  // Switched on before its code had loaded, the lock sealed the reload with P-256. The app says so
+  // after the unlock and forgets it then: a page closed before that leaves the reason to the next start.
+  await expect.poll(async () => (await seals(page)).fallback, { timeout: 30_000 }).toBeNull();
   const keptUrls = new Set(Object.values(kept).flat());
   console.log(`kept for ${Object.keys(kept)[0]}: ${[...keptUrls].map((url) => new URL(url).pathname).join(", ")}`);
   await page.close();

@@ -14,9 +14,10 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import type { BudgetAttempt } from '@/lib/auth/verify-budget';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { jmapServerAllowed } from '@/lib/desktop/policy-schema';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { storeIdToken } from '@/lib/oauth/end-session';
 import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
+import { makeRoomForTokens } from '@/lib/stalwart/auth-context';
 import { refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -124,8 +125,9 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
     const serverCookie = refreshTokenServerCookieName(slot);
     if (parked.server_id) cookieStore.set(serverCookie, parked.server_id, getCookieOptions());
-    else cookieStore.delete(serverCookie);
+    else deleteCookie(cookieStore, serverCookie);
     storeIdToken(cookieStore, slot, parked.id_token, request.nextUrl.basePath, [parked.refresh_token, parked.server_id, aside], remember);
+    makeRoomForTokens(cookieStore, slot, [parked.refresh_token, parked.server_id, aside]);
 
     return NextResponse.json({
       flow: 'tokens',

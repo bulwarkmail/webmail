@@ -78,6 +78,8 @@ import { useMeasuredTagDisplay } from "@/hooks/use-tag-display";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useAccountTags, useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds, emailKeyFor } from "@/lib/thread-utils";
+import { actionKeyFor } from "@/lib/mail-origin";
+import { singleEmailMatcher } from "@/stores/email/row-patches";
 import { extractListHeaders } from "@/lib/email-headers";
 import { emailToReadView, readViewWith } from "@/lib/plugin-projection";
 import { EmailSourceView } from "./email-source-view";
@@ -110,7 +112,7 @@ import { useTranslations } from "next-intl";
 
 import { useShallow } from "zustand/react/shallow";
 import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
-import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
+import { bodyPictureParts, usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { useDecodedEmailBody } from "@/hooks/use-decoded-email-body";
@@ -131,7 +133,7 @@ import { useIsPaneScoped, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
+import { isOfOpenFolder, resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
 import { useDeleteDestroys } from "@/hooks/use-delete-destroys";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { trashRestoreTarget } from "@/lib/trash-restore-target";
@@ -203,6 +205,7 @@ import { useReaderConversationFolds } from "./use-reader-conversation-folds";
 import { renderReaderHeaderActions, renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
 import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 
 /** What a message from a file can't do: it is in no folder and has no address in the app. */
 const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
@@ -210,10 +213,6 @@ const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
   'read', 'star', 'pin', 'tag', 'spam', 'report_phishing', 'copy_message_link',
   'copy_conversation_link', 'create_event', 'open_window', 'export',
 ];
-
-// A draft found after typing started and the text in the box are separate.
-// Keep the latter only for this signed-in client and this message.
-const interruptedReplies = new WeakMap<object, Map<string, string>>();
 
 export interface EmailViewerProps {
   email: Email | null;
@@ -251,7 +250,7 @@ export interface EmailViewerProps {
   /** Hands the quick reply's text to another window as this one closes (useQuickReply). */
   onHandOverQuickReply?: (body: string, extra?: { identityId?: string; draftId?: string }) => boolean;
   /** Opens a reply draft saved from a quick reply that did not go out. */
-  onOpenQuickReplyDraft?: (draftId: string, login: string) => void;
+  onOpenQuickReplyDraft?: (draftId: string, login: string, answers: ReplyAnswer) => void;
   onMarkAsSpam?: () => void;
   onUndoSpam?: () => void;
   onMoveToMailbox?: (mailboxId: string) => void;
@@ -729,10 +728,7 @@ export function EmailViewer({
     ? sharedMailboxEmailOf(state, email, { clientAccountId: blobSource?.clientAccountId })
     : undefined));
   const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply,
-    // A reply found after typing started belongs to the full editor. Never
-    // replace it with the box's text or save another draft alongside it.
-    onSaveQuickReplyDraft: replyDraft ? async () => undefined : onSaveQuickReplyDraft,
-    onHandOverQuickReply: replyDraft ? undefined : onHandOverQuickReply, onOpenQuickReplyDraft,
+    hasReplyDraft: !!replyDraft, onSaveQuickReplyDraft, onHandOverQuickReply, onOpenQuickReplyDraft,
   });
   const {
     boxRef: quickReplyBoxRef,
@@ -755,16 +751,18 @@ export function EmailViewer({
     if (sourceFilled.current && !sourceFills && readerScrollRef.current) readerScrollRef.current.scrollTop = scrolledTo.current;
     sourceFilled.current = sourceFills;
   }, [sourceFills]);
+  // The message, and where it was read.
+  const messageKey = email ? actionKeyFor(email) : null;
+  const isAskedFor = (key: string | null | undefined) => !!key && !!email && singleEmailMatcher(email.id, key)(email);
   // Opened for its source alone (useSourceRequestStore): nobody has read it yet.
-  const sourceRequest = useSourceRequestStore((state) => state.key);
-  const openForSource = useSourceRequestStore((state) => state.unread !== null && !!email && state.unread === emailKeyFor(email));
+  const sourceAsked = useSourceRequestStore((state) => isAskedFor(state.key));
+  const openForSource = useSourceRequestStore((state) => isAskedFor(state.unread));
   const sourceShownFor = useRef<string | null>(null);
-  const openId = email?.id ?? null;
   useEffect(() => {
     // Back from its source: now the message itself is on screen.
-    if (!openSource && openForSource && sourceShownFor.current === openId) useSourceRequestStore.setState({ unread: null });
-    sourceShownFor.current = openSource ? openId : null;
-  }, [openForSource, openSource, openId]);
+    if (!openSource && openForSource && sourceShownFor.current === messageKey) useSourceRequestStore.setState({ unread: null });
+    sourceShownFor.current = openSource ? messageKey : null;
+  }, [openForSource, openSource, messageKey]);
   const [moreMenuOpen, setMoreMenuOpen] = useQuietState(false);
   // "Save to Files" for an attachment: where the Files app is on and the
   // message is in the login's own account, whose files hold the blob too.
@@ -794,7 +792,8 @@ export function EmailViewer({
   // Crypto-plugin rendered body (S/MIME, PGP, …): the onRenderEmailBody hook.
   // Verification/decryption status UI is provided by the crypto plugin's own
   // email-banner slot, so the host keeps no S/MIME state.
-  const { html: pluginRenderedHtml, text: pluginRenderedText, attachments: pluginRenderedAttachments, blockExternal: pluginBlocksExternal } = usePluginRenderedBody(email);
+  const pluginBody = usePluginRenderedBody(email);
+  const { html: pluginRenderedHtml, text: pluginRenderedText, attachments: pluginRenderedAttachments, opened: pluginOpened, blockExternal: pluginBlocksExternal } = pluginBody;
 
   // A winmail.dat's or an attached message's body and parts, decoded here.
   const {
@@ -838,15 +837,14 @@ export function EmailViewer({
   // what the user highlights) and the right-click menu on it. Reset per
   // message; the body documents report changes a moment after they happen.
   const [bodySelection, setBodySelection] = useQuietState<{ text: string }>(NO_BODY_SELECTION);
-  useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [email?.id, setBodySelection]);
+  useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [messageKey, setBodySelection]);
   // The next message starts at its top, whatever the last one was scrolled to.
-  const paneKey = email ? emailKeyFor(email) : null;
   useLayoutEffect(() => {
     const pane = viewerRootEl?.querySelector('[data-reader-scroll]');
     if (pane && pane.scrollTop !== 0) pane.scrollTop = 0;
     // Only as the message changes: the root element is there by then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paneKey]);
+  }, [messageKey]);
   // A page opened on a message: the plugins start once it is drawn (start-gate.ts).
   useEffect(() => { if (email && !isLoading) noteMailContentPainted(); }, [email, isLoading]);
   const onBodySelection = useCallback((text: string) => {
@@ -883,8 +881,9 @@ export function EmailViewer({
     ? rememberedTrashOrigin(emailStore.getState, email, mailboxes) ?? trashRestoreTarget(email, mailboxes, identities, moveOwnerAccountId)
     : undefined;
   // In Archive "Move to Inbox" takes Archive's place (mail-p3-4). A message
-  // window browses no folder: there the message's own folder decides.
-  const archiveInbox = onMoveToMailbox && email
+  // window browses no folder: there the message's own folder decides. A message that is
+  // not of the folder shown goes to its own Archive.
+  const archiveInbox = onMoveToMailbox && email && (!selectedMailbox || isOfOpenFolder(emailStore.getState(), email))
     ? archiveInboxTarget(mailboxes, selectedMailbox || mailboxes.find((m) => emailInMailbox(email, m))?.id)
     : undefined;
 
@@ -921,7 +920,7 @@ export function EmailViewer({
     closeMoveMenu();
     closeReaderMenu();
     closeHeadMenu();
-  }, [email?.id, closeTagMenu, closeMoveMenu, closeReaderMenu, closeHeadMenu, setMoreMenuOpen]);
+  }, [messageKey, closeTagMenu, closeMoveMenu, closeReaderMenu, closeHeadMenu, setMoreMenuOpen]);
 
   useReaderToolbarOverflow({
     toolbarRef,
@@ -963,14 +962,14 @@ export function EmailViewer({
     setReaderViewOpen(false);
     // The setters keep their identity (useQuietState); three are declared further down.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email?.id, externalContentPolicy]);
+  }, [messageKey, externalContentPolicy]);
 
   // A message left and opened again asks again.
   useEffect(() => {
     setExternalLoadedFor(null);
   }, [quickReply.key, externalContentPolicy, setExternalLoadedFor]);
 
-  const { urls: cidBlobUrls, parts: cidBlobParts } = useCidBlobUrls(blobClient, blobAccountId, email?.id, email?.attachments, pluginRenderedAttachments);
+  const { urls: cidBlobUrls, parts: cidBlobParts } = useCidBlobUrls(blobClient, blobAccountId, email?.id, bodyPictureParts(email, pluginBody), pluginRenderedAttachments);
 
   // HTML mail as plain text: Settings > Accessibility for every message, or
   // the reader's per-message switch.
@@ -983,6 +982,7 @@ export function EmailViewer({
     email,
     decrypted: pluginRenderedAttachments,
     decryptedHtml: pluginRenderedHtml,
+    opened: pluginOpened,
     tnefHtml,
     tnefText,
     tnefAttachments,
@@ -1292,29 +1292,6 @@ export function EmailViewer({
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [replyComposerOpen, email?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per reply opened
 
-  // If a draft arrived while typing, keep the box in place until the user
-  // finishes. On navigation keep that separate text with this message.
-  const [localReader] = useState(() => ({}));
-  const replyClient = messageSource?.client ?? localReader;
-  const { key: boxKey, setText: restoreText } = quickReply;
-  useEffect(() => {
-    const held = interruptedReplies.get(replyClient);
-    const text = held?.get(boxKey);
-    if (text) {
-      held?.delete(boxKey);
-      restoreText(text);
-    }
-  }, [replyClient, boxKey, restoreText]);
-  useEffect(() => {
-    if (!replyDraft || !quickReply.text.trim() || quickReply.sending) {
-      interruptedReplies.get(replyClient)?.delete(boxKey);
-      return;
-    }
-    const held = interruptedReplies.get(replyClient) ?? new Map<string, string>();
-    held.set(boxKey, quickReply.text);
-    interruptedReplies.set(replyClient, held);
-  }, [replyClient, replyDraft, boxKey, quickReply.text, quickReply.sending]);
-
   // Mountain View shows it above Reply, until it opens in place (#1937).
   const showReplyDraft = !!email && !!replyDraft && !quickReply.started && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
   // Where the quick reply box will be once the body is in. The box is drawn
@@ -1500,7 +1477,7 @@ export function EmailViewer({
 
   // Print from the list's row menu: the window waits for this message's body.
   const printRequest = usePrintRequestStore((state) => state.request);
-  const printReady = !!email && !isLoading && !!email.bodyValues && printRequest?.key === emailKeyFor(email);
+  const printReady = !!email && !isLoading && !!email.bodyValues && isAskedFor(printRequest?.key);
   const handlePrintRef = useRef(handlePrint);
   handlePrintRef.current = handlePrint;
   useEffect(() => {
@@ -1511,7 +1488,7 @@ export function EmailViewer({
 
   const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
-    if (!sourceRequest || !ownsKeyboard || !email || sourceRequest !== emailKeyFor(email)) return;
+    if (!sourceAsked || !ownsKeyboard || !email) return;
     useSourceRequestStore.setState({ key: null });
     if (devices.noExport) {
       useSourceRequestStore.setState({ unread: null });
@@ -1519,7 +1496,7 @@ export function EmailViewer({
     }
     setMvOpenCollapsed(false);
     toggleSource(email.id);
-  }, [sourceRequest, ownsKeyboard, email, devices.noExport, setMvOpenCollapsed, toggleSource]);
+  }, [sourceAsked, ownsKeyboard, email, devices.noExport, setMvOpenCollapsed, toggleSource]);
 
   // Ctrl+P and the browser's Print menu print the message alone (app/print.css),
   // not the app around it with its plugin panels and fixed heights. Only a
@@ -2254,6 +2231,7 @@ export function EmailViewer({
                 downloadsOffRef={downloadsOffRef}
                 selectionMenu={selectionMenu}
                 onCidLink={openCidLink}
+                cidParts={cidBlobParts}
                 onSelection={onBodySelection}
                 onMention={setBodyMention}
                 onReady={onFrameReady}

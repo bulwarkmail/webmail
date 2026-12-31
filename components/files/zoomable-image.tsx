@@ -25,13 +25,15 @@ interface ZoomableImageProps {
   alt: string;
   /** A click or tap that lands outside the image, e.g. to close the viewer. */
   onBackgroundClick?: () => void;
+  /** The browser can't show this picture (a TIFF outside Safari, a broken file). */
+  onBroken?: () => void;
 }
 
 /**
  * An image that fits its box and can be zoomed (wheel, pinch, double-click,
  * buttons, + / - / 0), panned by dragging while zoomed, and rotated (r).
  */
-export function ZoomableImage({ src, alt, onBackgroundClick }: ZoomableImageProps) {
+export function ZoomableImage({ src, alt, onBackgroundClick, onBroken }: ZoomableImageProps) {
   const t = useTranslations("files");
   const boxRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -283,6 +285,7 @@ export function ZoomableImage({ src, alt, onBackgroundClick }: ZoomableImageProp
         src={src}
         alt={alt}
         draggable={false}
+        onError={onBroken}
         onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
         className={cn(
           "absolute left-1/2 top-1/2 max-w-none",

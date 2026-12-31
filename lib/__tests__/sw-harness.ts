@@ -14,14 +14,20 @@ function cloneKept(res: Response): Response {
   return copy;
 }
 
+/** The Cache API leaves the fragment out when it compares addresses. */
+const withoutFragment = (url: string) => url.split('#', 1)[0];
+
 export class FakeCaches {
+  /** Every address a cache was asked for, as it was asked. */
+  asked: string[] = [];
   stores = new Map<string, Map<string, Response>>();
   async open(name: string) {
     if (!this.stores.has(name)) this.stores.set(name, new Map());
     const store = this.stores.get(name)!;
-    const keyOf = (req: string | { url: string }) => (typeof req === 'string' ? req : req.url);
+    const keyOf = (req: string | { url: string }) => withoutFragment(typeof req === 'string' ? req : req.url);
     return {
       match: async (req: string | { url: string }) => {
+        this.asked.push(typeof req === 'string' ? req : req.url);
         const hit = store.get(keyOf(req));
         return hit ? cloneKept(hit) : undefined;
       },
@@ -34,7 +40,8 @@ export class FakeCaches {
   async delete(name: string) { return this.stores.delete(name); }
   async has(name: string) { return this.stores.has(name); }
   async match(req: string | { url: string }) {
-    const key = typeof req === 'string' ? req : req.url;
+    this.asked.push(typeof req === 'string' ? req : req.url);
+    const key = withoutFragment(typeof req === 'string' ? req : req.url);
     for (const store of this.stores.values()) if (store.has(key)) return cloneKept(store.get(key)!);
     return undefined;
   }
@@ -56,7 +63,7 @@ export function loadWorker(opts: {
    * and it sent any `message` dispatched without a `source`. A test that needs other locks
    * passes its own `navigator` in `globals`.
    */
-  clients: Array<{ id: string }>;
+  clients: Array<{ id: string; url?: string }>;
   fetch?: (input: unknown, init?: RequestInit) => Promise<Response>;
   /** More globals of a real worker: Notification, NotificationEvent, MessageChannel, navigator. */
   globals?: Record<string, unknown>;

@@ -7,7 +7,7 @@ import type { StoreArea, StoreEvent } from '../area';
 import { AccountEngine } from '../engine/account-engine';
 import { FetchTransport, type StoreSession } from '../engine/transport';
 import type { StorageAdapter } from '../storage';
-import type { OpenAccountParams, StoreRpc } from './protocol';
+import { NO_SESSION_YET, type OpenAccountParams, type StoreRpc } from './protocol';
 
 /** Files in the pool that belong to no key. A name that isn't a store file's is left alone. */
 export function storeFilesToPrune(files: readonly string[], keep: readonly string[]): string[] {
@@ -55,6 +55,8 @@ export interface StoreHostOptions {
   storage: HostStorage;
   emit(event: StoreEvent): void;
   needAuth(account: string): void;
+  /** Whether the file is still the account's, by the key records. Without it (tests), it is. */
+  isAccountFile?(account: string, file: string): Promise<boolean>;
 }
 
 function rekeyStopped(): Error {
@@ -72,11 +74,40 @@ function accountClosed(): Error {
 
 export class StoreHost {
   private readonly accounts = new Map<string, OpenAccount>();
+  /** Openings under way. A close that comes in between makes one void. */
+  private readonly openings = new Map<string, { closed: boolean }>();
+  /** One opening of a file at a time, whatever id it is for. */
+  private readonly fileTurns = new Map<string, Promise<unknown>>();
   private online = true;
 
   constructor(private readonly options: StoreHostOptions) {}
 
-  async openAccount(params: OpenAccountParams): Promise<{ created: boolean }> {
+  openAccount(params: OpenAccountParams): Promise<{ created: boolean }> {
+    const turn = (this.fileTurns.get(params.file) ?? Promise.resolve()).then(() => this.openNow(params));
+    const settled = turn.catch(() => {}).then(() => { if (this.fileTurns.get(params.file) === settled) this.fileTurns.delete(params.file); });
+    this.fileTurns.set(params.file, settled);
+    return turn;
+  }
+
+  /**
+   * The page read the key a while ago, and the store may have moved to another id since: the key
+   * record says whether this file is still the account's, and is asked after every wait.
+   */
+  private async openNow(params: OpenAccountParams): Promise<{ created: boolean }> {
+    const opening = { closed: false };
+    this.openings.set(params.account, opening);
+    const stillIts = async () => (await this.options.isAccountFile?.(params.account, params.file) ?? true) && !opening.closed;
+    try {
+      if (!(await stillIts())) throw accountClosed();
+      // One file, one connection: the storage can't have two.
+      for (const [other, open] of [...this.accounts]) if ((other === params.account) !== (open.file === params.file)) await this.closeOpen(other);
+      return await this.openChecked(params, stillIts);
+    } finally {
+      if (this.openings.get(params.account) === opening) this.openings.delete(params.account);
+    }
+  }
+
+  private async openChecked(params: OpenAccountParams, stillIts: () => Promise<boolean>): Promise<{ created: boolean }> {
     const existing = this.accounts.get(params.account);
     if (existing) {
       if (params.session) this.setSession(params.account, params.session);
@@ -90,6 +121,7 @@ export class StoreHost {
     let created = false;
     try {
       created = !db.get("SELECT 1 AS yes FROM sqlite_master WHERE name = 'schema_migration'");
+      if (!(await stillIts())) throw accountClosed();
       this.startAccount(params, db, created);
       return { created };
     } catch (error) {
@@ -103,7 +135,7 @@ export class StoreHost {
   private startAccount(params: OpenAccountParams, db: StorageAdapter, created: boolean): void {
     // Nothing to sync with yet.
     const session = params.session ?? (created ? null : AccountEngine.storedSession(db));
-    if (!session) throw new Error('No session for this account yet');
+    if (!session) throw new Error(NO_SESSION_YET);
     const account: OpenAccount = { db, file: params.file, auth: params.auth, pendingAuth: [], session, engine: undefined as unknown as AccountEngine };
     const transport = new FetchTransport({
       session: () => account.session,
@@ -166,6 +198,12 @@ export class StoreHost {
   }
 
   async closeAccount(account: string): Promise<void> {
+    const opening = this.openings.get(account);
+    if (opening) opening.closed = true;
+    await this.closeOpen(account);
+  }
+
+  private async closeOpen(account: string): Promise<void> {
     const open = this.accounts.get(account);
     if (!open) return;
     if (open.copying) {

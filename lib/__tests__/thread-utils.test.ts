@@ -9,7 +9,9 @@ import {
   threadIdFromKey,
   starToggleTargets,
   tagChanges,
+  conversationInList,
 } from '../thread-utils';
+import { mailOrigin, markOrigin } from '../mail-origin';
 import type { Email, ThreadGroup } from '../jmap/types';
 
 const makeEmail = (overrides: Partial<Email> = {}): Email => ({
@@ -403,5 +405,17 @@ describe('starToggleTargets', () => {
 
   it('toggles the message itself outside a conversation', () => {
     expect(starToggleTargets(older).map((e) => e.id)).toEqual(['older']);
+  });
+});
+
+describe('the messages of a conversation in the list', () => {
+  const row = (id: string, account: string) => markOrigin(
+    { id, threadId: 't', receivedAt: '2026-11-11T10:00:00Z' } as unknown as Email, mailOrigin('https://mail.example', 'own', account));
+
+  it('are read where the message was', () => {
+    const own = [row('m1', 'own'), row('m2', 'own')];
+    const team = row('m1', 'team');
+    expect(conversationInList(own[0], own)).toEqual(own);
+    expect(conversationInList(team, own)).toEqual([team]);
   });
 });

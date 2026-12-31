@@ -121,6 +121,18 @@ describe('FileNode writes', () => {
     expect(destroyMe).toMatchObject({ accountId: 'me', destroy: ['n9'] });
   });
 
+  // 1.4.0: "Name is not in Unicode Normalization Form C."
+  it('sends names with their accents in one form', async () => {
+    const { client, calls } = makeClient({});
+    await client.createFileDirectory('Bu\u0308cher', null);
+    await client.updateFileNode('n1', { name: 'Mu\u0308ller.txt' });
+    await client.updateFileNodes({ n1: { name: 'Mu\u0308ller.txt' }, n2: { parentId: null } });
+    const [create, one, many] = sets(calls);
+    expect(create).toMatchObject({ create: { n0: { name: 'B\u00fccher' } } });
+    expect(one).toMatchObject({ update: { n1: { name: 'M\u00fcller.txt' } } });
+    expect(many.update).toEqual({ n1: { name: 'M\u00fcller.txt' }, n2: { parentId: null } });
+  });
+
   it('refuses a move into another account instead of sending a foreign id', async () => {
     const { client } = makeClient({});
     await expect(client.updateFileNode('grp:n1', { parentId: null })).rejects.toThrow('between accounts');
