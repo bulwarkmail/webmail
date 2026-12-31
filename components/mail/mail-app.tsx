@@ -38,7 +38,7 @@ import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
 import { captureOpenFolder, hasOldRows, type OpenFolder } from "@/stores/email/list-requests";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
-import { messageMatcher, singleEmailMatcher } from "@/stores/email/row-patches";
+import { listedOrOpen, messageMatcher, singleEmailMatcher } from "@/stores/email/row-patches";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
@@ -78,7 +78,7 @@ import { useNewMailAlerts } from "@/hooks/use-new-mail-alerts";
 import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcements";
 import { cn } from "@/lib/cn";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import { conversationInList, emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
+import { conversationInList, emailKeyFor, tagChanges, threadKeyFor } from "@/lib/thread-utils";
 import { actionKeyFor } from "@/lib/mail-origin";
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { clientForLogin } from "@/lib/login-client";
@@ -2297,6 +2297,51 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     });
   };
 
+  // Move or a tag in one message's ⋮ (#2703): that message alone, in the
+  // login and account the conversation is read from. The rest of the
+  // conversation stays open, and the copy on screen follows the change.
+  // The store updates a listed or open message. A conversation also holds
+  // messages that are in neither (an older one, or the user's own in Sent),
+  // so those follow from the copy the conversation shows.
+  // Where the conversation's copy shows the message after the move. The store
+  // drops a listed message from the list rather than rewriting its folders, so a
+  // message it no longer holds is taken to have left the open folder. One it
+  // still holds, without the folder it was sent to, did not move.
+  const foldersAfterMove = (target: Email, mailboxId: string): Record<string, boolean> | null => {
+    const found = listedOrOpen(emailStore.getState(), singleEmailMatcher(target.id, actionKeyFor(target)));
+    if (found) return found.mailboxIds?.[mailboxId] ? found.mailboxIds : null;
+    const next: Record<string, boolean> = {};
+    for (const [id, inIt] of Object.entries(target.mailboxIds)) if (inIt && id !== selectedMailbox) next[id] = true;
+    next[mailboxId] = true;
+    return next;
+  };
+  const moveReaderConversationEmail = (target: Email, mailboxId: string) => {
+    void (async () => {
+      // Another message of the conversation is still here, so the conversation stays open.
+      // The move takes the open message out of the list; put it back as the one shown.
+      const stays = (mvConversation ?? []).some((e) => e.id !== target.id && !e.keywords?.$draft);
+      const open = stays && selectedEmail?.id === target.id ? selectedEmail : null;
+      await handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target, stays);
+      if (open && emailStore.getState().selectedEmail?.id !== open.id) {
+        // The conversation is already on screen; selecting again must not reload it.
+        // Its copy of the open message follows the one put back, so it is not patched here.
+        const source = resolveEmailBlobContext(emailStore.getState, open, client);
+        mvConversationSettledRef.current = { emailId: open.id, threadId: open.threadId, client: source.client, accountId: source.accountId };
+        selectEmail({ ...open, mailboxIds: foldersAfterMove(target, mailboxId) ?? open.mailboxIds });
+      } else {
+        const mailboxIds = foldersAfterMove(target, mailboxId);
+        if (mailboxIds) patchMvConversation(target, (e) => ({ ...e, mailboxIds }));
+      }
+    })();
+  };
+  const tagReaderConversationEmail = (target: Email, tagId: string) => {
+    void (async () => {
+      await handleSetTag(target.id, tagId, actionKeyFor(target), undefined, target);
+      const tagged = listedOrOpen(emailStore.getState(), singleEmailMatcher(target.id, actionKeyFor(target)));
+      patchMvConversation(target, (e) => ({ ...e, keywords: tagged?.keywords ?? { ...e.keywords, ...tagChanges(e.keywords ?? {}, tagId) } }));
+    })();
+  };
+
   // The message goes, and no row is left marked: it was deleted, moved or filed away.
   const closeMessage = () => {
     if (conversationThread) closePhoneConversation();
@@ -2715,7 +2760,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
                 handleForwardAsAttachment, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox,
                 handleReply, handleReplyAll, handleReplyWithAttachments, handleSetTag, handleTogglePinned, handleUndoSpam,
-                isLoadingConversation, isUnifiedView, mailboxes: viewMailboxes, markAsRead, markReadWithUndo,
+                isLoadingConversation, isUnifiedView, mailboxes: viewMailboxes, markAsRead, markReadWithUndo, patchPhoneConversation,
                 reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx, toastUpdateFailure,
                 toggleStarWithUndo, unifiedRole,
               })
@@ -2726,7 +2771,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                   cancelScheduledForEdit, client, composeAgain, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, fullscreenReading, isFocusedMailLayout,
                   handleArchive, handleCancelScheduledSend, handleCompose, handleDelete, handleDeleteConversation, handleMoveConversation,
-                  deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
+                  deleteReaderConversationEmail, moveReaderConversationEmail, tagReaderConversationEmail,
+                  handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments,

@@ -646,7 +646,9 @@ export function useEmailActions({
     && isInAccountOf(emailStore.getState(), selectedEmail, folderToLeave);
 
   // `picked`: the message as the caller holds it, for one the list doesn't hold (any more).
-  const handleMoveToMailbox = async (emailId: string, mailboxId: string, emailKey?: string, picked?: Email) => {
+  // `stay`: a move of one message of a conversation that still has others (#2703).
+  // The conversation stays open instead of leaving as a move of the open message does.
+  const handleMoveToMailbox = async (emailId: string, mailboxId: string, emailKey?: string, picked?: Email, stay = false) => {
     if (!client) return;
     // Undo: back to its folders; a move to another account moves back the
     // same way (the receipts).
@@ -663,7 +665,7 @@ export function useEmailActions({
     const destination = destinationList.find(m => m.id === mailboxId);
     const restore = email ? restoreBatchesFor(emailStore.getState, [email], client) : null;
     const receipts: CrossAccountMoveReceipt[] = [];
-    if (email) leaveIfOpen(email);
+    if (email && !stay) leaveIfOpen(email);
     // Not open any more by now, perhaps.
     const source = email ? messageRef(emailStore.getState, email)[1] : undefined;
     try {

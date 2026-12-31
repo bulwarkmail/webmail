@@ -3,7 +3,7 @@
 import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
-import { Email, ThreadGroup } from "@/lib/jmap/types";
+import { Email, Mailbox, ThreadGroup } from "@/lib/jmap/types";
 import { displayText } from "@/lib/bidi";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
@@ -151,6 +151,10 @@ interface ThreadConversationViewProps {
   onDiscardDraft?: (email: Email) => void;
   /** Delete in a message's ⋮: that message alone (#2124). */
   onDeleteMessage?: (email: Email) => void;
+  /** Move in a message's ⋮: that message alone, to a folder (#2703). */
+  onMoveMessage?: (email: Email, mailboxId: string) => void;
+  /** Tag in a message's ⋮: assign or remove one tag on that message alone (#2703). */
+  onSetMessageTag?: (email: Email, tagId: string) => void;
   onDownloadAttachment?: ConversationAttachmentHandler;
   /** Routing captured when this conversation was opened. */
   blobSource?: EmailBlobContext;
@@ -175,6 +179,8 @@ export function ThreadConversationView({
   onEditDraft,
   onDiscardDraft,
   onDeleteMessage,
+  onMoveMessage,
+  onSetMessageTag,
   onDownloadAttachment,
   blobSource,
   onMarkAsRead,
@@ -345,6 +351,11 @@ export function ThreadConversationView({
               onReplyAll={!draft && onReplyAll ? () => onReplyAll(email) : undefined}
               onForward={!draft && onForward ? () => onForward(email) : undefined}
               onDelete={!draft && !email.isScheduled && onDeleteMessage ? () => onDeleteMessage(email) : undefined}
+              onMoveToMailbox={!draft && !email.isScheduled && onMoveMessage ? (mailboxId) => onMoveMessage(email, mailboxId) : undefined}
+              onSetTag={!draft && !email.isScheduled && onSetMessageTag ? (tagId) => onSetMessageTag(email, tagId) : undefined}
+              mailboxes={actions?.mailboxes}
+              moveHeading={actions?.moveHeading}
+              selectedMailbox={actions?.selectedMailbox}
               onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}
               onMarkAsRead={onMarkAsRead}
@@ -400,6 +411,13 @@ interface EmailCardProps {
   onEditDraft?: () => void;
   onDiscardDraft?: () => void;
   onDelete?: () => void;
+  /** Move in its ⋮: this message alone (#2703). */
+  onMoveToMailbox?: (mailboxId: string) => void;
+  /** Tag in its ⋮: this message alone (#2703). */
+  onSetTag?: (tagId: string) => void;
+  mailboxes?: Mailbox[];
+  moveHeading?: string;
+  selectedMailbox?: string;
   onDownloadAttachment?: ConversationAttachmentHandler;
   /** Routing captured when this conversation was opened. */
   blobSource?: EmailBlobContext;
@@ -493,6 +511,11 @@ function EmailCard({
   onEditDraft,
   onDiscardDraft,
   onDelete,
+  onMoveToMailbox,
+  onSetTag,
+  mailboxes,
+  moveHeading,
+  selectedMailbox,
   onDownloadAttachment,
   blobSource,
   onMarkAsRead,
@@ -684,6 +707,11 @@ function EmailCard({
               blobSource={blobSource}
               onPrint={onPrint}
               onDelete={onDelete}
+              onMoveToMailbox={onMoveToMailbox}
+              onSetTag={onSetTag}
+              mailboxes={mailboxes}
+              moveHeading={moveHeading}
+              selectedMailbox={selectedMailbox}
               onToggleDetails={() => setDetailsShown((shown) => !shown)}
               detailsShown={detailsShown}
               className="w-auto h-8 @max-md/actions:h-auto px-2 flex-shrink-0 rounded-md border border-border"

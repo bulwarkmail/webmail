@@ -1,10 +1,11 @@
 "use client";
 
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
-import { emailKeyFor, conversationInList } from "@/lib/thread-utils";
+import { emailKeyFor, conversationInList, tagChanges } from "@/lib/thread-utils";
 import { actionKeyFor } from "@/lib/mail-origin";
 import { debug } from "@/lib/debug";
 import { moveFoldersFor } from "@/stores/email/routing";
+import { listedOrOpen, singleEmailMatcher } from "@/stores/email/row-patches";
 import { type Email, type ThreadGroup, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type EmailBlobContext, type EmailActionSource } from "@/stores/email/types";
@@ -53,7 +54,7 @@ export interface PhoneConversationProps {
   handleSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMobileBack: () => void;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email, stay?: boolean) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
@@ -65,6 +66,8 @@ export interface PhoneConversationProps {
   mailboxes: Mailbox[];
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string | undefined, source?: EmailActionSource | undefined) => Promise<boolean>;
   markReadWithUndo: (target: Email | Email[], read: boolean) => Promise<void>;
+  /** Changes one message of the conversation on screen, in each place that holds it. */
+  patchPhoneConversation: (target: Email, patch: (email: Email) => Email) => void;
   reportDraftOpenFailure: (error: unknown) => void;
   selectedMailbox: string;
   setConversationEmails: React.Dispatch<React.SetStateAction<Email[]>>;
@@ -82,7 +85,7 @@ export function renderPhoneConversation(get: StoreGet, {
   handleDownloadConversationAttachment, handleEditDraft, handleForward, handleForwardAsAttachment,
   handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleReplyWithAttachments, handleSetTag,
   handleTogglePinned, handleUndoSpam, isLoadingConversation, isUnifiedView, mailboxes, markAsRead,
-  markReadWithUndo, reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx,
+  markReadWithUndo, patchPhoneConversation, reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx,
   toastUpdateFailure, toggleStarWithUndo, unifiedRole,
 }: PhoneConversationProps) {
   return (
@@ -120,6 +123,27 @@ export function renderPhoneConversation(get: StoreGet, {
       }}
       // Delete in a message's ⋮ (#2124): the rest of the conversation stays
       // open, unless that was its last message.
+      // Move and Tag in a message's ⋮ (#2703): that message alone. The copy on
+      // screen follows, so the rest of the conversation stays as it is.
+      onMoveMessage={conversationBlobSource ? (email, mailboxId) => {
+        void (async () => {
+          const stays = conversationEmails.some((e) => e.id !== email.id && !e.keywords?.$draft);
+          await handleMoveToMailbox(email.id, mailboxId, actionKeyFor(email), email, stays);
+          const moved = listedOrOpen(get(), singleEmailMatcher(email.id, actionKeyFor(email)));
+          // Still listed, and not in the folder it was sent to: the move did not happen.
+          if (moved && !moved.mailboxIds?.[mailboxId]) return;
+          // Not listed: it leaves the folder the conversation was opened from.
+          const mailboxIds = moved?.mailboxIds ?? { ...Object.fromEntries(Object.entries(email.mailboxIds).filter(([id]) => id !== selectedMailbox)), [mailboxId]: true };
+          patchPhoneConversation(email, (e) => ({ ...e, mailboxIds }));
+        })();
+      } : undefined}
+      onSetMessageTag={(email, tagId) => {
+        void (async () => {
+          await handleSetTag(email.id, tagId, actionKeyFor(email), undefined, email);
+          const tagged = listedOrOpen(get(), singleEmailMatcher(email.id, actionKeyFor(email)));
+          patchPhoneConversation(email, (e) => ({ ...e, keywords: tagged?.keywords ?? { ...e.keywords, ...tagChanges(e.keywords ?? {}, tagId) } }));
+        })();
+      }}
       onDeleteMessage={conversationBlobSource ? (email) => {
         void handleDeleteConversationMessage(email, conversationBlobSource, {
           leave: () => {

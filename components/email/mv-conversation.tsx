@@ -4,6 +4,7 @@ import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { Email, ContactCard } from "@/lib/jmap/types";
 import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
+import type { Mailbox } from "@/lib/jmap/types";
 import { EmailSourceView } from "./email-source-view";
 import { useSourceView } from "@/hooks/use-source-view";
 import { CONVERSATION_MESSAGE_ATTR, printConversationMessage, printLabels } from "./conversation-print";
@@ -203,6 +204,11 @@ export function MvExpandedConversationCard({
   onReplyAll,
   onForward,
   onDelete,
+  onMoveToMailbox,
+  onSetTag,
+  mailboxes,
+  moveHeading,
+  selectedMailbox,
   onDownloadAttachment,
   blobSource,
   compact,
@@ -228,6 +234,14 @@ export function MvExpandedConversationCard({
   onForward?: (email: Email) => void;
   /** Delete in its ⋮: this message alone (#2124). */
   onDelete?: (email: Email) => void;
+  /** Move in its ⋮: this message alone, to a folder (#2703). */
+  onMoveToMailbox?: (email: Email, mailboxId: string) => void;
+  /** Tag in its ⋮: assign or remove one tag on this message alone (#2703). */
+  onSetTag?: (email: Email, tagId: string) => void;
+  /** The folders Move offers, and the folder the conversation was opened from. */
+  mailboxes?: Mailbox[];
+  moveHeading?: string;
+  selectedMailbox?: string;
   onDownloadAttachment?: ConversationAttachmentHandler;
   blobSource?: EmailBlobContext;
 }) {
@@ -272,6 +286,10 @@ export function MvExpandedConversationCard({
     : () => { printConversationMessage(email.id, printLabels(t)); };
   const showReplies = !!(onReply || onReplyAll || onForward) && !email.keywords?.$draft && !email.isScheduled;
   const deleteThis = onDelete && !email.keywords?.$draft && !email.isScheduled ? () => onDelete(email) : undefined;
+  const moveThis = onMoveToMailbox && !email.keywords?.$draft && !email.isScheduled
+    ? (mailboxId: string) => onMoveToMailbox(email, mailboxId) : undefined;
+  const tagThis = onSetTag && !email.keywords?.$draft && !email.isScheduled
+    ? (tagId: string) => onSetTag(email, tagId) : undefined;
 
   return (
     // Focusable by a click (tabIndex -1), so Ctrl+P and File > Print know
@@ -328,7 +346,7 @@ export function MvExpandedConversationCard({
             phone={compact}
           />
         </span>
-        {(showReplies || onPrint || canViewSource || deleteThis) && (
+        {(showReplies || onPrint || canViewSource || deleteThis || moveThis || tagThis) && (
           <span className="flex items-center gap-1 ms-auto -my-2 -me-2 flex-shrink-0" data-mv-conversation-actions="">
             {showReplies && onReply && (
               <button
@@ -363,7 +381,17 @@ export function MvExpandedConversationCard({
                 <Forward className="w-5 h-5" />
               </button>
             )}
-            <ConversationMessageMenu email={email} blobSource={blobSource} onPrint={onPrint} onDelete={deleteThis} />
+            <ConversationMessageMenu
+              email={email}
+              blobSource={blobSource}
+              onPrint={onPrint}
+              onDelete={deleteThis}
+              onMoveToMailbox={moveThis}
+              onSetTag={tagThis}
+              mailboxes={mailboxes}
+              moveHeading={moveHeading}
+              selectedMailbox={selectedMailbox}
+            />
           </span>
         )}
       </div>
