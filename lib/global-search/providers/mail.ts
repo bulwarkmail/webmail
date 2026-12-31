@@ -36,7 +36,7 @@ function includesCi(haystack: string[], needle: string): boolean {
 function hasKnownTag(email: Email): boolean {
   const ids = getEmailTagIds(email.keywords);
   if (ids.length === 0) return false;
-  const known = new Set(knownTagIds().map((id) => id.toLowerCase()));
+  const known = new Set(knownTagIds(email.sourceClientAccountId).map((id) => id.toLowerCase()));
   return ids.some((id) => known.has(id.toLowerCase()));
 }
 
@@ -86,7 +86,7 @@ type JmapFilter = Record<string, unknown>;
  * exclusion. An account without the requested role has nothing to search.
  */
 export function mailFilterFor(parsed: ParsedQuery, entry: UnifiedAccountClient): JmapFilter | null {
-  const base = buildJMAPFilter(parsed.text, parsed.mail, undefined, knownTagIds(), getEffectiveTimeZone());
+  const base = buildJMAPFilter(parsed.text, parsed.mail, undefined, knownTagIds(entry.clientAccountId), getEffectiveTimeZone());
   if (parsed.mailboxRole) {
     const mailbox = findMailboxByRole(entry.mailboxes, parsed.mailboxRole);
     return mailbox ? andFilters(base, { inMailbox: jmapMailboxIdOf(entry, mailbox) }) : null;

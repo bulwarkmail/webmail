@@ -309,6 +309,8 @@ function quickConditions(quick: QuickFilter): Record<string, unknown>[] {
   if (quick.tags) {
     const tagged = quick.tags.ids.map((id) => anyOf(TAG_KEYWORD_PREFIXES.map((prefix) => ({ hasKeyword: `${prefix}${id}` }))));
     if (quick.tags.match === "none") conditions.push(...untaggedConditions(quick.tags.ids));
+    // A login without tags has no mail with one.
+    else if (tagged.length === 0) conditions.push({ hasKeyword: "$bulwark-none" });
     else if (quick.tags.match === "all") conditions.push(...tagged);
     else conditions.push(anyOf(tagged));
   }

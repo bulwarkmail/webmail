@@ -110,7 +110,7 @@ async function fetchTagFirstPage(client: IJMAPClient, selectedKeyword: string, i
   const { searchQuery: tagQuery } = get();
   const tagFilters = askedFilters(get, get().searchFilters);
   const tagFilter = !isFilterEmpty(tagFilters)
-    ? buildJMAPFilter(tagQuery, tagFilters, undefined, knownTagIds(), getEffectiveTimeZone())
+    ? buildJMAPFilter(tagQuery, tagFilters, undefined, knownTagIds(get().viewingAccountId), getEffectiveTimeZone())
     : tagQuery
       ? textFilter(tagQuery)
       : undefined;
@@ -416,7 +416,7 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
     const result = await fetchTagEmails(
       tagViewAccounts(get, client), `$label:${selectedKeyword}`, emailsPerPage, positionsByAccount(emails), getMessageListOrderFor(null),
       hasFilters
-        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone())
+        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(get().viewingAccountId), getEffectiveTimeZone())
         : textFilter(searchQuery),
     );
     if (!isCurrentView()) return undefined;
@@ -430,7 +430,7 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
     const built = tagViewAccounts(get, client);
     const scope = acrossAccountsSearchOptions(searchMailboxId);
     const result = hasFilters
-      ? await advancedSearchAcrossAccounts(built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone()), emailsPerPage, positionsByAccount(emails), scope)
+      ? await advancedSearchAcrossAccounts(built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(get().viewingAccountId), getEffectiveTimeZone()), emailsPerPage, positionsByAccount(emails), scope)
       : await searchAcrossAccounts(built, searchQuery, emailsPerPage, positionsByAccount(emails), scope);
     if (!isCurrentView()) return undefined;
     set({ unifiedErrors: result.errors });
@@ -441,7 +441,7 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
   const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
   const page = hasFilters
     ? await effectiveClient.advancedSearchEmails(
-        buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds(), getEffectiveTimeZone()), accountId, emailsPerPage, emails.length)
+        buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds(get().viewingAccountId), getEffectiveTimeZone()), accountId, emailsPerPage, emails.length)
     : await effectiveClient.searchEmails(searchQuery, jmapMailboxId, accountId, emailsPerPage, emails.length);
   return { ...page, emails: withHitSource(get, client, accountId, page.emails) };
 }

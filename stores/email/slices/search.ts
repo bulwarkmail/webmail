@@ -6,7 +6,7 @@ import type { DeferredSnippetBatch } from "@/lib/search-snippet";
 import { afterRequestDispatch } from "@/lib/after-request-dispatch";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { DEFAULT_SEARCH_FILTERS, buildJMAPFilter, isFilterEmpty, isPluginMessageList, textFilter } from "@/lib/jmap/search-utils";
-import { knownTagIds } from "@/lib/known-tag-ids";
+import { filtersForLogin, knownTagIds } from "@/lib/known-tag-ids";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { searchUnifiedEmails, advancedSearchUnifiedEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
@@ -97,14 +97,16 @@ async function findSearchPage(
   const { isUnifiedView, unifiedRole, crossView, searchMailboxId, selectedKeyword } = view;
   const { query, filters, advanced } = terms;
   const emailsPerPage = useSettingsStore.getState().emailsPerPage;
-  const fieldFilter = (mailboxId?: string) => buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds(), getEffectiveTimeZone());
+  const viewing = get().viewingAccountId;
+  const fieldFilter = (mailboxId?: string, login = viewing) =>
+    buildJMAPFilter(query, filtersForLogin(askedFilters(get, filters), login), mailboxId, knownTagIds(login), getEffectiveTimeZone());
   if (isUnifiedView && crossView) {
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (!isCurrentSearch()) return undefined;
     // Cross views apply the advanced filter (text + fields) on top of the
     // view membership; an empty filter degrades to a plain membership query.
     const page = advanced
-      ? await advancedSearchCrossViewEmails(built, crossView, fieldFilter(), emailsPerPage, 0)
+      ? await advancedSearchCrossViewEmails(built, crossView, (account) => fieldFilter(undefined, account.clientAccountId), emailsPerPage, 0)
       : await searchCrossViewEmails(built, crossView, query, emailsPerPage, 0);
     return { page, accountId: undefined };
   }
@@ -112,7 +114,7 @@ async function findSearchPage(
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (!isCurrentSearch()) return undefined;
     const page = advanced
-      ? await advancedSearchUnifiedEmails(built, unifiedRole, (mailboxId) => fieldFilter(mailboxId), emailsPerPage, 0)
+      ? await advancedSearchUnifiedEmails(built, unifiedRole, (mailboxId, account) => fieldFilter(mailboxId, account.clientAccountId), emailsPerPage, 0)
       : await searchUnifiedEmails(built, unifiedRole, query, emailsPerPage, 0);
     return { page, accountId: undefined };
   }
