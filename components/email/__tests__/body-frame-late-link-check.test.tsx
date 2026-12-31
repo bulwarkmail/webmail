@@ -70,7 +70,7 @@ describe('a link check that registers after the frame was wired', () => {
     render(<EmailBodyFrame frameRef={ref} srcDoc={srcDoc} title="body" emailId="e1" style={{}}
       printable recolorDark={false} ownDarkStyles={false} remoteContentAllowed={false}
       reading={{} as never} fit={{ enabled: false }} downloadsOffRef={{ current: false }}
-      selectionMenu={{ openRef: { current: () => false } }} onCidLink={() => {}} />);
+      selectionMenu={{ openRef: { current: () => false } }} onCidLink={() => {}} cidParts={new Map()} />);
     const iframe = ref.current!;
     const doc = iframe.contentDocument!;
     doc.body.innerHTML = srcDoc;

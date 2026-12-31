@@ -2231,6 +2231,7 @@ export function EmailViewer({
                 downloadsOffRef={downloadsOffRef}
                 selectionMenu={selectionMenu}
                 onCidLink={openCidLink}
+                cidParts={cidBlobParts}
                 onSelection={onBodySelection}
                 onMention={setBodyMention}
                 onReady={onFrameReady}
