@@ -34,6 +34,10 @@ function availableName(name: string, trash: Mailbox, folders: Mailbox[]) {
   return next;
 }
 
+function needsPermanentDelete(folder: Mailbox, trash: Mailbox | undefined, folders: readonly Mailbox[]) {
+  return !trash || !trash.myRights.mayCreateChild || !folder.myRights.mayRename || trashIds(folders).has(folder.id);
+}
+
 /** One question and one Undo for the folder row, Settings, Delete and a drop on Trash. */
 export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
   const store = useEmailStoreApi();
@@ -93,12 +97,8 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       const trash = folders.find(m => m.role === 'trash');
       if (!root || root.name !== folder.name) throw new Error('Folder changed');
       const tree = folderTree(root, folders).map(m => ({ ...m }));
-      const permanent = !trash || trash.myRights.mayCreateChild === false || trashIds(folders).has(id);
+      const permanent = needsPermanentDelete(root, trash, folders);
       assertRemovable(tree, permanent);
-      if (!permanent && (!root.myRights.mayRename || !trash.myRights.mayCreateChild)) {
-        toast.error(t('settings.folders.move_error'));
-        return false;
-      }
       const parentId = root.parentId ?? null;
       const originalPath = mailboxSievePath(folders, root.id);
       const name = root.name;
@@ -139,11 +139,10 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
       const bin = current.find(m => m.role === 'trash');
       if (!target || bin?.id !== trash?.id || (target.parentId ?? null) !== parentId
         || originalPath !== mailboxSievePath(current, id)
-        || permanent !== (!bin || bin.myRights.mayCreateChild === false || trashIds(current).has(id))) throw new FolderTreeChanged();
+        || permanent !== needsPermanentDelete(target, bin, current)) throw new FolderTreeChanged();
       const confirmedTree = folderTree(target, current);
       assertSameTree(tree, confirmedTree, permanent);
       assertRemovable(confirmedTree, permanent);
-      if (!permanent && (!target.myRights.mayRename || !bin?.myRights.mayCreateChild)) throw new Error('Rights changed');
       const nextName = bin && !permanent ? availableName(name, bin, current) : name;
       if (epoch !== currentStoreEpoch() || !connected()) return false;
       failure = 'notifications.filters_save_failed';

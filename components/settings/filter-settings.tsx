@@ -30,7 +30,7 @@ import {
 } from "@/lib/sieve/generator";
 import { statementOf } from "@/lib/sieve/own-blocks";
 import { includedScripts, scriptActions, type ScriptAction } from "@/lib/sieve/script-actions";
-import { parseScript } from "@/lib/sieve/parser";
+import { canAddVacationInclude, parseScript } from "@/lib/sieve/parser";
 import { cn } from "@/lib/cn";
 import { debug } from "@/lib/debug";
 import { formatDateTime } from "@/lib/date-format";
@@ -909,7 +909,7 @@ function AccountFilters({ managedAccountId }: { managedAccountId: string | null 
   const switchOn = async () => {
     if (!client) return;
     const stillThere = watchFilterReads();
-    if (isOpaque || !supportsInclude(sieveCapabilities)) {
+    if (!canAddVacationInclude(rawScript, parseScript(rawScript)) || !supportsInclude(sieveCapabilities)) {
       const stops = await checkReply(rawScript);
       if (stops === null || !stillThere()) return;
       if (stops && !await confirm({

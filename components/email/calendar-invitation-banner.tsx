@@ -38,7 +38,9 @@ import { useCalendarErrorMessage } from '@/hooks/use-calendar-error-message';
 import { useCollectionNames } from "@/hooks/use-collection-names";
 
 import { buildRecurrenceSummary } from '@/components/calendar/recurrence-editor';
-import { emailKeyFor } from '@/lib/thread-utils';
+import { actionKeyFor, originOf } from '@/lib/mail-origin';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
 import { getActorMessage, getBannerInfo, getBannerTitle, getParticipationLabel, getTrustMessage, getViewActionLabel } from './invitation-banner-labels';
 import { ReaderNotice } from './reader-banners';
 import { onNotTold } from '@/lib/jmap/not-told';
@@ -66,9 +68,25 @@ interface CalendarInvitationBannerProps {
 }
 
 export function CalendarInvitationBanner({ email, onForward }: CalendarInvitationBannerProps) {
-  // The reader stays mounted when switching messages. Keep the banner's
-  // local RSVP and UI state tied to its invitation message.
-  return <MessageInvitationBanner key={emailKeyFor(email)} email={email} onForward={onForward} />;
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
+  const viewedOwnerAccountId = useEmailStore((s) => {
+    const folders = s.viewingAccountId
+      ? (s.accountMailboxes?.[s.viewingAccountId] ?? (s.viewingAccountId === activeAccountId ? s.mailboxes : []))
+      : s.mailboxes;
+    const mb = folders?.find((m) => m.id === s.selectedMailbox)
+      ?? (s.viewingAccountId ? s.accountSharedMailboxes?.[s.viewingAccountId]?.find((m) => m.id === s.selectedMailbox) : undefined);
+    return mb?.isShared ? mb.accountId : undefined;
+  });
+  // The reader stays mounted when switching messages. Key on actionKeyFor(email)
+  // (carrying source stamps or mailOrigin when present) and, for unstamped rows
+  // without origin, the viewed login and shared owner so switching between two
+  // accounts' invitations with the same email id resets all RSVP and UI state.
+  const baseKey = actionKeyFor(email);
+  const scopedKey = email.sourceAccountId || originOf(email)
+    ? baseKey
+    : `${viewingAccountId ?? activeAccountId ?? ''}|${viewedOwnerAccountId ?? ''}|${baseKey}`;
+  return <MessageInvitationBanner key={scopedKey} email={email} onForward={onForward} />;
 }
 
 function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerProps) {

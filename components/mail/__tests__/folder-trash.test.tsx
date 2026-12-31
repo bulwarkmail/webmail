@@ -116,9 +116,10 @@ it('deletes only inside Trash, deepest first, without Undo', async () => {
   expect(useToastStore.getState().toasts.some(t => t.action)).toBe(false);
 });
 
-it.each(['flat', 'missing'])('asks before permanently deleting on a %s Trash account', async kind => {
+it.each(['flat', 'missing', 'unmovable'])('asks before permanently deleting on a %s folder/Trash account', async kind => {
   const folders = kind === 'missing' ? initial().filter(m => m.role !== 'trash')
-    : initial().map(m => m.role === 'trash' ? { ...m, myRights: { ...m.myRights, mayCreateChild: false } } : m);
+    : kind === 'flat' ? initial().map(m => m.role === 'trash' ? { ...m, myRights: { ...m.myRights, mayCreateChild: false } } : m)
+      : initial().map(m => m.id === 'travel' ? { ...m, myRights: { ...m.myRights, mayRename: false } } : m);
   const { client, remove, confirm } = setup(folders);
   confirm.mockResolvedValueOnce(false);
   await remove();

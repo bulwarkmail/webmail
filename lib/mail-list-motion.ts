@@ -172,9 +172,9 @@ const LEAVING: Record<string, (s: State, a: Args) => string[] | null> = {
   batchMoveToMailbox: (s, [, to, target, , named]) => unlessHere(s, to, targeted(s, target, named)),
   batchArchive: (s, [, target, named]) => (role(s) === "archive" ? null : targeted(s, target, named)),
   markAsSpam: (s, [, id, key]) => (role(s) === "junk" ? null : key ? [key as string] : resolve(s, [id as string])),
-  batchMarkAsSpam: (s, [, ids]) => (role(s) === "junk" ? null : resolve(s, ids as string[])),
+  batchMarkAsSpam: (s, [, ids, named]) => (role(s) === "junk" ? null : named ? [...(named as Set<string>)] : resolve(s, ids as string[])),
   undoSpam: (s, [, id, key]) => (role(s) === "junk" ? (key ? [key as string] : resolve(s, [id as string])) : null),
-  batchUndoSpam: (s, [, ids]) => (role(s) === "junk" ? resolve(s, ids as string[]) : null),
+  batchUndoSpam: (s, [, ids, named]) => (role(s) === "junk" ? (named ? [...(named as Set<string>)] : resolve(s, ids as string[])) : null),
   removeFromMailbox: (_s, [, emails]) => (emails as State["emails"]).map(emailKeyFor),
   crossAccountMoveEmails: (_s, [bySource, , , , , options]) =>
     (options as { keepOriginal?: boolean } | undefined)?.keepOriginal ? null : [...(bySource as Map<string, string[]>).values()].flat(),

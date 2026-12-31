@@ -16,7 +16,8 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock('@/lib/oauth/cookie-config', () => ({
+vi.mock('@/lib/oauth/cookie-config', async (original) => ({
+  ...(await original<typeof import('@/lib/oauth/cookie-config')>()),
   getCookieOptions: () => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 2592000 }),
   getSignInCookieOptions: (remember: boolean) => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', ...(remember ? { maxAge: 2592000 } : {}) }),
 }));
@@ -58,19 +59,17 @@ class FakeCookies {
   store = new Map<string, string>();
   options = new Map<string, Record<string, unknown> | undefined>();
   deleted: string[] = [];
-  deletedPaths = new Map<string, string | undefined>();
   get(name: string) {
     const value = this.store.get(name);
     return value === undefined ? undefined : { name, value };
   }
   set(name: string, value: string, opts?: Record<string, unknown>) {
-    this.store.set(name, value);
     this.options.set(name, opts);
-  }
-  delete(arg: string | { name: string; path?: string }) {
-    const name = typeof arg === 'string' ? arg : arg.name;
+    if (opts?.maxAge !== 0) {
+      this.store.set(name, value);
+      return;
+    }
     this.deleted.push(name);
-    this.deletedPaths.set(name, typeof arg === 'string' ? undefined : arg.path);
     this.store.delete(name);
   }
 }
@@ -651,7 +650,7 @@ describe('oauth token route - sign-out (#905)', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(KEYCLOAK.revocation_endpoint, expect.objectContaining({ method: 'POST' }));
     for (const name of ['jmap_rt', 'jmap_at', 'jmap_idt']) expect(cookieStore.get(name)).toBeUndefined();
-    expect(cookieStore.deletedPaths.get('jmap_idt')).toBe('/api/auth/token');
+    expect(cookieStore.options.get('jmap_idt')?.path).toBe('/api/auth/token');
   });
 
   it('keeps the grant at the provider when revocation is turned off (#1388)', async () => {

@@ -38,6 +38,8 @@ interface NotificationCenterState {
   markAllRead: () => void;
   dismiss: (id: string) => void;
   clear: () => void;
+  /** Puts entries back that were taken out with {@link clear} (lib/offline/beside-store.ts). */
+  bring: (entries: CenterEntry[]) => void;
 }
 
 function isEntry(value: unknown): value is CenterEntry {
@@ -121,6 +123,13 @@ export const useNotificationCenterStore = create<NotificationCenterState>((set, 
   clear: () => {
     set({ entries: [] });
     save([]);
+  },
+
+  bring: (older) => {
+    if (older.length === 0) return;
+    const entries = [...get().entries, ...older.filter(isEntry)].slice(0, MAX_ENTRIES);
+    set({ entries });
+    save(entries);
   },
 }));
 

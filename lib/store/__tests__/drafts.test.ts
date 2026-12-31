@@ -49,6 +49,8 @@ interface SaveOptions {
   subject?: string;
   text?: string;
   previous?: string;
+  /** The blob of the version the composer opened: the one it has here, unless said otherwise. Null: it isn't handed over. */
+  previousBlob?: string | null;
   attachments?: Array<Record<string, unknown>>;
   networkTried?: boolean;
   messageId?: string;
@@ -80,7 +82,8 @@ async function save(options: SaveOptions = {}): Promise<string> {
   const id = result.created?.c1?.id as string;
   if (!id) throw new Error(`not created: ${JSON.stringify(result.notCreated)}`);
   if (options.previous) {
-    await t.engine.answer([['Email/set', { accountId: JMAP_ACCOUNT, destroy: [options.previous], replacedBy: id }, 'd']]);
+    const { previousBlob = `raw-${options.previous}` } = options;
+    await t.engine.answer([['Email/set', { accountId: JMAP_ACCOUNT, destroy: [options.previous], replacedBy: id, ...(previousBlob ? { replacedBlobId: previousBlob } : {}) }, 'd']]);
   }
   return id;
 }
@@ -119,7 +122,7 @@ async function flush(): Promise<Run & { finished: boolean }> {
 const flushQueue = () => flushPending(t.engine, t.server);
 
 function serverDraft(subject: string, id = 'R') {
-  t.server.addEmail({ id, subject, mailboxIds: { drafts: true }, keywords: { $seen: true, $draft: true } });
+  t.server.addEmail({ id, blobId: `raw-${id}`, subject, mailboxIds: { drafts: true }, keywords: { $seen: true, $draft: true } });
 }
 
 async function hold(text: string, name = 'note.txt'): Promise<string> {
@@ -232,11 +235,29 @@ describe('a stand-in in a destroy', () => {
     expect(await t.engine.areaCall('outbox.pendingPatches', {})).toEqual([]);
   });
 
+  it('goes to the real message where that is, whichever account the request names', async () => {
+    const id = await save();
+    await flush();
+    await t.engine.answer([['Email/set', { accountId: 'other', destroy: [id] }, 'd']]);
+    expect(await t.engine.areaCall('outbox.pendingPatches', {})).toEqual([expect.objectContaining({ jmap: JMAP_ACCOUNT, recordId: 'srv1', op: 'destroy' })]);
+  });
+
+  it.each([['srv1', false], ['X', true]])('counts for the message it became, and for no other: %s', async (previous, stays) => {
+    const first = await save({ subject: 'First' });
+    await flush();
+    t.server.addEmail({ id: 'X', blobId: 'raw-X', subject: 'Another', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await t.engine.requestSync();
+    await save({ subject: 'Second', previous, previousBlob: first });
+    await flush();
+    await flushQueue();
+    expect(t.server.emails.has(previous)).toBe(stays);
+  });
+
   it('after the flush goes to the real message, by the map', async () => {
     const id = await save();
     await flush();
     const real = t.server.drafts()[0].id;
-    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id, 'local-unknown'] })).toEqual({ [id]: real, 'local-unknown': null });
+    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id, 'local-unknown'] })).toEqual({ [id]: { jmap: JMAP_ACCOUNT, id: real }, 'local-unknown': null });
     await t.engine.answer([['Email/set', { destroy: [id] }, 'd']]);
     await flushQueue();
     expect(t.server.emails.has(real)).toBe(false);
@@ -268,6 +289,41 @@ describe('a draft from the server edited offline', () => {
     await flushQueue();
     expect(t.server.log.filter((line) => /^(create|destroy)/.test(line))).toEqual(['create srv1', 'destroy R']);
     expect(t.server.drafts().map((email) => email.subject)).toEqual(['Edited']);
+  });
+
+  it.each([
+    ['another draft', { $draft: true }, 'opened'],
+    ['a draft nobody said was opened', { $draft: true }, null],
+    ['no draft', { $seen: true }, undefined],
+  ])('leaves a message with that id alone when it\'s %s', async (_, keywords, previousBlob) => {
+    t.server.addEmail({ id: 'X', blobId: 'raw-X', subject: 'Another', mailboxIds: { drafts: true }, keywords });
+    await t.engine.requestSync();
+    const id = await save({ subject: 'Mine', previous: 'X', previousBlob });
+    expect(await draftBox()).toEqual(expect.arrayContaining(['X', id]));
+    await flush();
+    await flushQueue();
+    expect(t.server.emails.has('X')).toBe(true);
+  });
+
+  it.each([['raw-X', false], ['raw-other', true]])('asks the server when the kept copy has no blob: %s there', async (blobId, stays) => {
+    t.server.addEmail({ id: 'X', blobId, subject: 'Kept without', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await t.engine.requestSync();
+    t.db.run("UPDATE email SET json = json_remove(json, '$.blobId') WHERE id = 'X'");
+    await save({ subject: 'Mine', previous: 'X' });
+    await flush();
+    await flushQueue();
+    expect(t.server.emails.has('X')).toBe(stays);
+  });
+
+  it.each(['sent up', 'discarded'])('leaves a received message alone that an entry from before names, once the draft is %s', async (end) => {
+    const state = { keywords: { $seen: true }, mailboxIds: { inbox: true } };
+    t.server.addEmail({ id: 'X', blobId: 'raw-X', subject: 'Received', ...state });
+    const id = await save({ subject: 'Mine' });
+    t.db.run('UPDATE draft_pending SET replaces = ? WHERE local_id = ?', [JSON.stringify([{ jmap: JMAP_ACCOUNT, id: 'X', base: state, subject: 'Received' }]), id]);
+    if (end === 'sent up') await flush();
+    else await t.engine.answer([['Email/set', { destroy: [id] }, 'd']]);
+    await flushQueue();
+    expect(t.server.emails.has('X')).toBe(true);
   });
 
   it('keeps both when the destroy fails: nothing is lost, and it goes again', async () => {
@@ -361,7 +417,7 @@ describe('a lost response', () => {
     expect(second.finished).toBe(true);
     expect(t.server.drafts()).toHaveLength(1);
     expect(await list()).toEqual([]);
-    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] })).toEqual({ [id]: t.server.drafts()[0].id });
+    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] })).toEqual({ [id]: { jmap: JMAP_ACCOUNT, id: t.server.drafts()[0].id } });
   });
 
   it('creates it when the lookup finds that it never arrived', async () => {
@@ -379,7 +435,7 @@ describe('a lost response', () => {
     expect((await list())[0].status).toBe('uncertain');
     await flush();
     expect(t.server.drafts().map((email) => email.id)).toEqual(['landed']);
-    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] })).toEqual({ [id]: 'landed' });
+    expect(await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] })).toEqual({ [id]: { jmap: JMAP_ACCOUNT, id: 'landed' } });
   });
 
   it('counts a tab closed on the way as uncertain', async () => {
@@ -594,6 +650,7 @@ describe('a draft naming a part that died with its message', () => {
     t.server.parts.set(part, new TextEncoder().encode(bytes));
     t.server.addEmail({
       id,
+      blobId: `raw-${id}`,
       subject: 'On the server',
       mailboxIds: { drafts: true },
       keywords: { $seen: true, $draft: true },
@@ -619,6 +676,7 @@ describe('a draft naming a part that died with its message', () => {
     t.server.parts.set('p-long', new Uint8Array(9));
     t.server.addEmail({
       id: 'R',
+      blobId: 'raw-R',
       subject: 'Two',
       mailboxIds: { drafts: true },
       keywords: { $draft: true },
@@ -772,23 +830,52 @@ describe('a version that may have reached the server, once replaced', () => {
     await flush();
     expect(t.server.emails.has('theirs')).toBe(true);
     expect(t.server.drafts().map((email) => email.subject).sort()).toEqual(['A draft', 'Theirs now']);
-    const resolved = await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] }) as Record<string, string>;
-    expect(resolved[id]).not.toBe('theirs');
+    const resolved = await t.engine.areaCall('drafts.resolveStandIns', { ids: [id] }) as Record<string, { id: string }>;
+    expect(resolved[id].id).not.toBe('theirs');
   });
 });
 
 describe('a version the device doesn\'t keep, replaced', () => {
   it('goes after the new one when it\'s a plain draft, checked against what the server says then', async () => {
-    t.server.addEmail({ id: 'R', subject: 'Not kept', mailboxIds: { drafts: true }, keywords: { $draft: true } });
-    await save({ subject: 'Mine', previous: 'R' });
+    t.server.addEmail({ id: 'R', blobId: 'raw-R', subject: 'Not kept', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await save({ subject: 'Mine', previous: 'R', previousBlob: 'raw-R' });
     await flush();
     await flushQueue();
     expect(t.server.emails.has('R')).toBe(false);
   });
 
+  it.each([
+    ['is another draft than the one opened', 'opened'],
+    ['was never said to be the one opened', null],
+  ])('stays when the draft under that id %s', async (_, previousBlob) => {
+    t.server.addEmail({ id: 'R', blobId: 'raw-R', subject: 'Another', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    const id = await save({ subject: 'Mine', previous: 'R', previousBlob });
+    const { conflicted } = await flush();
+    await flushQueue();
+    expect(t.server.emails.has('R')).toBe(true);
+    expect(conflicted).toEqual([]);
+    // Discarding the new one doesn't take it along either.
+    const again = await save({ subject: 'Mine', previous: 'R', previousBlob });
+    await t.engine.answer([['Email/set', { destroy: [again] }, 'd']]);
+    await flushQueue();
+    expect(t.server.emails.has('R')).toBe(true);
+    expect(id).not.toBe(again);
+  });
+
+  it('goes with the new one when that is discarded, unless it was sent meanwhile', async () => {
+    for (const [id, sent] of [['R', false], ['S', true]] as const) {
+      t.server.addEmail({ id, blobId: `raw-${id}`, subject: 'Not kept', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+      const mine = await save({ subject: 'Mine', previous: id, previousBlob: `raw-${id}` });
+      if (sent) t.server.updateEmail(id, { mailboxIds: { inbox: true }, keywords: { $seen: true } });
+      await t.engine.answer([['Email/set', { destroy: [mine] }, 'd']]);
+      await flushQueue();
+      expect(t.server.emails.has(id)).toBe(sent);
+    }
+  });
+
   it('stays, and the user is told, when it\'s no longer a plain draft', async () => {
-    t.server.addEmail({ id: 'R', subject: 'Moved', mailboxIds: { trash: true }, keywords: { $draft: true } });
-    await save({ subject: 'Mine', previous: 'R' });
+    t.server.addEmail({ id: 'R', blobId: 'raw-R', subject: 'Moved', mailboxIds: { trash: true }, keywords: { $draft: true } });
+    await save({ subject: 'Mine', previous: 'R', previousBlob: 'raw-R' });
     const { conflicted } = await flush();
     await flushQueue();
     expect(t.server.emails.has('R')).toBe(true);
@@ -796,8 +883,8 @@ describe('a version the device doesn\'t keep, replaced', () => {
   });
 
   it('stays when it moves between the read and the destroy', async () => {
-    t.server.addEmail({ id: 'R', subject: 'Moves', mailboxIds: { drafts: true }, keywords: { $draft: true } });
-    await save({ subject: 'Mine', previous: 'R' });
+    t.server.addEmail({ id: 'R', blobId: 'raw-R', subject: 'Moves', mailboxIds: { drafts: true }, keywords: { $draft: true } });
+    await save({ subject: 'Mine', previous: 'R', previousBlob: 'raw-R' });
     await flush();
     t.server.updateEmail('R', { mailboxIds: { trash: true } });
     await flushQueue();

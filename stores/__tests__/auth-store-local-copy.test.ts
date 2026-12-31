@@ -18,6 +18,8 @@ const offline = vi.hoisted(() => ({
 vi.mock('@/lib/offline/offline-mode', () => ({
   registerOfflineHooks: () => { offline.order.push('hooks'); },
   offlineSessionFor: async (_account: string, options?: { withFolders?: boolean }) => (options?.withFolders && !offline.ready ? null : offline.session),
+  moveOutOfTheWay: async (...[, , note]: [string, unknown, () => void]) => note(),
+  whenSettled: async () => {},
   serverUnreachable: async () => { offline.whileAsking(); return offline.gone; },
   markStartedOffline: () => { offline.order.push('startedOffline'); },
   wipeAccount: async (account: string) => {

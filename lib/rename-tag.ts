@@ -1,10 +1,56 @@
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import type { Email } from "@/lib/jmap/types";
 import { chooseKeywordId, getParentKeywordId } from "@/lib/keyword-nesting";
 import { KEYWORD_PREFIX } from "@/lib/thread-utils";
+import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { listRowSource } from "@/stores/email/routing";
+import { withCachedKeywords, withRowKeywords } from "@/stores/email/row-patches";
 import { useFilterStore } from "@/stores/filter-store";
 import type { KeywordDefinition } from "@/stores/settings-keywords";
 import { useSettingsStore } from "@/stores/settings-store";
+
+function replaceKeywordOnLoadedMail(
+  client: IJMAPClient,
+  login: string | undefined,
+  oldJmapKeyword: string,
+  newJmapKeyword: string,
+) {
+  if ((useAuthStore.getState().activeAccountId ?? undefined) !== login) return;
+  const ownAccountId = client.getAccountId?.();
+  const oldLower = oldJmapKeyword.toLowerCase();
+  const hasOld = (email: Email) =>
+    Object.entries(email.keywords ?? {}).some(([key, on]) => on && key.toLowerCase() === oldLower);
+  const retag = (keywords: Record<string, boolean> | undefined): Record<string, boolean> => {
+    const next: Record<string, boolean> = {};
+    let had = false;
+    for (const [key, on] of Object.entries(keywords ?? {})) {
+      if (key.toLowerCase() === oldLower) {
+        if (on) had = true;
+      } else {
+        next[key] = on;
+      }
+    }
+    if (had) next[newJmapKeyword] = true;
+    return next;
+  };
+  useEmailStore.setState((state) => {
+    const sourceOf = listRowSource(state);
+    const isTarget = (email: Email) => {
+      if (!hasOld(email)) return false;
+      const source = sourceOf(email);
+      return source.login === login && (!ownAccountId || !source.account || source.account === ownAccountId);
+    };
+    const anyEmail = state.emails.some(isTarget);
+    const selectedHit = !!state.selectedEmail && isTarget(state.selectedEmail);
+    const nextCache = withCachedKeywords(state.threadEmailsCache, isTarget, retag);
+    if (!anyEmail && !selectedHit && nextCache === state.threadEmailsCache) return state;
+    return {
+      ...(anyEmail || selectedHit ? withRowKeywords(state, isTarget, retag) : {}),
+      threadEmailsCache: nextCache,
+    };
+  });
+}
 
 /**
  * A personal tag also lists mail from shared accounts. Changing the keyword
@@ -55,6 +101,7 @@ export async function saveTagEdit(
 
   const oldJmapKeyword = `${KEYWORD_PREFIX}${oldId}`;
   const newJmapKeyword = `${KEYWORD_PREFIX}${next.id}`;
+  const login = useAuthStore.getState().activeAccountId ?? undefined;
   const outcome: RenameTagOutcome = { ok: true };
 
   try {
@@ -64,8 +111,15 @@ export async function saveTagEdit(
     if (emailState.selectedKeyword === oldId && !emailState.selectedKeywordAccountId) {
       useEmailStore.setState({ selectedKeyword: next.id });
     }
+    if (migration.refused === 0) {
+      replaceKeywordOnLoadedMail(client, login, oldJmapKeyword, newJmapKeyword);
+    } else {
+      outcome.partialMigration = true;
+      if ((useAuthStore.getState().activeAccountId ?? undefined) === login) {
+        void useEmailStore.getState().refreshCurrentMailbox?.(client);
+      }
+    }
     fetchTagCounts(client);
-    if (migration.refused > 0) outcome.partialMigration = true;
   } catch (error) {
     console.error("Failed to migrate keyword:", error);
     return { ok: false, migrationFailed: true };
@@ -84,8 +138,15 @@ export async function saveTagEdit(
   if (rewroteFilters) {
     try {
       const sweep = await client.migrateKeyword(oldJmapKeyword, newJmapKeyword);
+      if (sweep && sweep.refused === 0) {
+        replaceKeywordOnLoadedMail(client, login, oldJmapKeyword, newJmapKeyword);
+      } else if (sweep && sweep.refused > 0) {
+        outcome.partialMigration = true;
+        if ((useAuthStore.getState().activeAccountId ?? undefined) === login) {
+          void useEmailStore.getState().refreshCurrentMailbox?.(client);
+        }
+      }
       fetchTagCounts(client);
-      if (sweep && sweep.refused > 0) outcome.partialMigration = true;
     } catch (error) {
       console.error("Failed to sweep up mail tagged during the rename:", error);
       outcome.sweepFailed = true;

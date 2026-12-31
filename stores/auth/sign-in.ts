@@ -21,7 +21,7 @@ import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { scheduleRefresh } from './refresh-schedule';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { accountIdForSignIn, hasOtherOwner, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotTakenFrom, targetUsername, verifyJoinedSignIn, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, isOthersSignIn, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotTakenFrom, providerUsername, targetUsername, verifyJoinedSignIn, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -229,7 +229,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         accountId = account?.id ?? accountId;
         // Then only the server can tell whose name it is. Until it did,
         // nothing goes to the account's slot.
-        const otherName = !!account && account !== named;
+        const otherName = !!account && (account !== named || (!target && !already && account.id !== accountIdTyped));
         if (!account) refuseNewAccountPastLimit(username, serverUrl);
         const cookieSlot = account && !otherName ? account.cookieSlot : accountStore.getNextCookieSlot();
         refuseSlotPastLast(cookieSlot);
@@ -255,12 +255,13 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
             await verifySignInTarget(get, client, target, { ownSlot: otherName });
           } catch (error) {
             // Whether it could be a new account: not under a name an entry here goes by for somebody else.
-            const free = named ? named !== target && !hasOtherOwner(client, named) : !accountStore.getAccountById(accountIdTyped);
+            const free = named && named !== target ? !isOthersSignIn(client, named) : !accountStore.getAccountById(accountIdTyped);
             throw error instanceof Error && error.message === OTHER_ACCOUNT && !free ? new Error(NAME_IN_USE) : error;
           }
         } else {
           if (already) await verifyJoinedSignIn(get, client, already, slotWritten);
-          await accountIdForSignIn(client, username, serverUrl);
+          const id = await accountIdForSignIn(client, username, serverUrl);
+          if (!already) accountId = id;
         }
         verified = true;
         if (otherName) slotWritten = true;
@@ -421,8 +422,8 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // For OAuth/OIDC, the JMAP session account name may be the
         // preferred_username claim rather than the real email address.
         // Prefer the email from the primary identity when available.
-        const sessionName = ordered.primaryIdentity?.email || jmapUsername;
-        const username = target ? await targetUsername(client, target, sessionName) : sessionName;
+        const name = providerUsername(client, ordered.primaryIdentity?.email, serverUrl);
+        const username = target ? await targetUsername(client, target, name) : name;
         const accountId = target?.id ?? await accountIdForSignIn(client, username, serverUrl, slot);
         if (IS_LITE) {
           nameLiteRefreshToken(slot, username);
@@ -676,7 +677,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       try {
         await client.connect();
         await verifySignInTarget(get, client, account);
-        await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
+        await checkStoreOwner(accountId, client, serverUrl);
         await verifySignInTarget(get, client, account);
       } catch (err) {
         debug.error(`Failed to sign in to restored account ${accountId}:`, err);

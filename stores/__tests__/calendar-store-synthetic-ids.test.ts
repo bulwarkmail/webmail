@@ -459,6 +459,47 @@ describe('rsvpEvent on an expanded occurrence', () => {
     expect(useCalendarStore.getState().events[0].participants?.p1.participationStatus).toBe('declined');
   });
 
+  it('does not resend an RSVP when the server gave a scheduling reason such as notSaved', async () => {
+    const client = fakeClient();
+    const error = new SchedulingDeniedError('Could not save after sending', false, { code: 'notSaved', description: 'Could not save after sending' });
+    client.updateCalendarEvent.mockRejectedValueOnce(error);
+    const occ = occurrence({ sequence: 2 });
+    useCalendarStore.setState({ events: [occ] });
+
+    await expect(useCalendarStore.getState().rsvpEvent(client, 'maaaaab', 'p1', 'declined', undefined, 'occurrence')).rejects.toBe(error);
+    expect(client.updateCalendarEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a read-only refusal when the first write already sent only participants', async () => {
+    const client = fakeClient();
+    const error = new SchedulingDeniedError('You are not allowed to modify this event.');
+    client.updateCalendarEvent.mockRejectedValueOnce(error);
+    const occ = occurrence({ recurrenceOverrides: { '2026-09-08T10:00:00': { title: 'Daily standup' } } });
+    useCalendarStore.setState({ events: [occ] });
+
+    await expect(useCalendarStore.getState().rsvpEvent(client, 'maaaaab', 'p1', 'declined', undefined, 'occurrence')).rejects.toBe(error);
+    expect(client.updateCalendarEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers a browser-expanded occurrence with the people only where the user may do no more than answer', async () => {
+    const client = fakeClient();
+    client.updateCalendarEvent.mockRejectedValueOnce(new SchedulingDeniedError('You are not allowed to modify this event.'));
+    const occ = occurrence({ id: 'b:2026-09-08T10:00:00', originalId: 'b', baseEventId: undefined, recurrenceOverrides: null });
+    useCalendarStore.setState({ events: [occ] });
+
+    await useCalendarStore.getState().rsvpEvent(client, occ.id, 'p1', 'declined', undefined, 'occurrence');
+
+    expect(client.updateCalendarEvent).toHaveBeenCalledTimes(2);
+    expect(client.updateCalendarEvent).toHaveBeenLastCalledWith('b', {
+      recurrenceOverrides: {
+        '2026-09-08T10:00:00': {
+          participants: { p1: { ...occ.participants!.p1, participationStatus: 'declined' } },
+        },
+      },
+    }, true, undefined);
+    expect(useCalendarStore.getState().events[0].participants?.p1.participationStatus).toBe('declined');
+  });
+
   it('answers one occurrence as a recurrence override when the server rejects synthetic ids', async () => {
     const client = fakeClient();
     client.updateCalendarEvent.mockRejectedValueOnce(new Error(UNSUPPORTED));

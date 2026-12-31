@@ -130,6 +130,11 @@ describe('config API route', () => {
     expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
     vi.stubEnv('STALWART_FREE_BUSY_SHARING', 'true');
     expect((await getConfig()).refusesHiddenFreeBusy).toBe(true);
+    for (const value of ['"true"', 'on', 'true # stalwart 1.4']) {
+      vi.stubEnv('STALWART_FREE_BUSY_SHARING', value);
+      expect((await getConfig()).refusesHiddenFreeBusy).toBe(true);
+    }
+    vi.stubEnv('STALWART_FREE_BUSY_SHARING', 'true');
 
     vi.stubEnv('STALWART_VERSION', '1.3.1');
     expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);

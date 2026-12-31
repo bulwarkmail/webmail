@@ -152,6 +152,7 @@ describe('keyword order refill', () => {
 
   async function readTopMail(client: IJMAPClient): Promise<Email> {
     const top = topMail();
+    useAuthStore.setState({ client });
     useEmailStore.getState().selectEmail(top);
     await useEmailStore.getState().markAsRead(client, top.id, true);
     // The refill runs in the background.

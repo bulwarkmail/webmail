@@ -96,7 +96,7 @@ import { ReaderSelectionMenu, useReaderSelectionMenu } from "./reader-selection-
 import { PluginActions, targetFilter, useMessageActionTarget, usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useDeviceDetection } from "@/hooks/use-media-query";
-import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
+import { bodyPictureParts, usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { useDecodedEmailBody } from "@/hooks/use-decoded-email-body";
@@ -862,7 +862,7 @@ export function ConversationEmailBody({
   const structuredCards = useStructuredMail(phishingMarked ? null : email, source);
   const pluginBody = usePluginRenderedBody(email);
   // Inline cid: images as blob: URLs, the decrypted parts in place of the message's.
-  const { urls: cidBlobUrls, parts: cidParts } = useCidBlobUrls(blobClient, accountId, email.id, email.attachments, pluginBody.attachments);
+  const { urls: cidBlobUrls, parts: cidParts } = useCidBlobUrls(blobClient, accountId, email.id, bodyPictureParts(email, pluginBody), pluginBody.attachments);
   // The plugin can't vouch for its body: external content stays off, whatever was allowed.
   const allowExternal = externalAllowed && !pluginBody.blockExternal;
   // A winmail.dat's or an attached message's body and parts, decoded as the
@@ -923,11 +923,15 @@ export function ConversationEmailBody({
   const tnefShownApart = tnefDecoded(decoded.tnefHtml, decoded.tnefText, decoded.tnefAttachments);
   // The decrypted parts of an encrypted message take the place of its packaging.
   const decryptedShown = pluginBody.opened;
+  const decryptedParts = useMemo(
+    () => decryptedAttachmentParts(pluginBody.attachments, pluginBody.html, hideInlineImageAttachments && mailViewMode !== 'plain'),
+    [pluginBody.attachments, pluginBody.html, hideInlineImageAttachments, mailViewMode],
+  );
   const decodedParts = useMemo(
     () => (decryptedShown
-      ? decryptedAttachmentParts(pluginBody.attachments, pluginBody.html, hideInlineImageAttachments && mailViewMode !== 'plain')
-      : decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments)),
-    [decryptedShown, pluginBody.attachments, pluginBody.html, hideInlineImageAttachments, mailViewMode, decoded.tnefAttachments, decoded.embeddedAttachments],
+      ? decryptedParts
+      : [...decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments), ...decryptedParts]),
+    [decryptedShown, decryptedParts, decoded.tnefAttachments, decoded.embeddedAttachments],
   );
   const visibleAttachments = useMemo<ConversationAttachment[]>(
     () => [

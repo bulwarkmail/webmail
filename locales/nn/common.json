@@ -171,8 +171,12 @@
       "other_account": "Pålogginga vart godteken, men e-posttenaren stadfestar ikkje at det er den same kontoen.",
       "name_in_use": "Denne adressa høyrde til ein annan konto som framleis er i denne nettlesaren. Fjern først den kontoen her, og logg så inn igjen.",
       "not_waiting": "Denne kontoen vart logga inn eller fjerna i ei anna fane. Opne innloggingssida på nytt.",
-      "account_limit": "Kontolista er full. Fjern først ein konto her, og logg så inn igjen."
+      "account_limit": "Kontolista er full. Fjern først ein konto her, og logg så inn igjen.",
+      "store_not_cleared": "Data som er lagra på denne eininga under dette namnet, kunne ikkje leggjast til side. Lukk dei andre fanene til Bulwark og prøv igjen.",
+      "browser_storage_full": "Lagringa i nettlesaren for Bulwark er full, så data som er lagra her under dette namnet, kunne ikkje leggjast til side. Logg ut av ein konto du ikkje lenger treng her, og prøv igjen, eller slett dataa til denne nettstaden i nettlesarinnstillingane. Det slettar òg usende meldingar som er lagra her."
     },
+    "remove_unsent": "Blir sletta saman med denne kontoen: {items}.",
+    "remove_unsent_unknown": "Denne kontoen kan ha usende meldingar eller ulagra endringar her. Dei blir sletta.",
     "sign_in_as_new": "Logg inn som ny konto",
     "show_password": "Vis passord",
     "hide_password": "Gøym passord",
@@ -1306,6 +1310,7 @@
     "add_link": "Legg til lenkje",
     "draft_saved": "Utkast lagra",
     "save_failed": "Klarte ikkje lagre",
+    "plugin_save_failed": "Utkastet vart ikkje lagra fordi eit programtillegg ikkje kunne klargjere det.",
     "discard_signed_out": "Utkastet vart ikkje sletta: kontoen det vart lagra i, er ikkje lenger innlogga. Det vert liggjande i Utkast i den kontoen.",
     "to_placeholder": "E-postadressene til mottakarane",
     "cc_placeholder": "Mottakarar av kopi",
@@ -4510,13 +4515,13 @@
     "trash_tree_rules": "Flytte «{name}» ({contents}) til papirkorga og slå av {ruleCount, plural, =1 {filterregelen} other {filterreglane}} {rules}?",
     "disable_rules": "{ruleCount, plural, =1 {Filterregelen} other {Filterreglane}} {rules} blir slått av.",
     "readonly_rules": "{ruleCount, plural, =1 {Filterregelen} other {Filterreglane}} {rules} {ruleCount, plural, =1 {er framleis aktiv} other {er framleis aktive}}.",
-    "filters_unavailable": "Du kan ikkje kontrollere filtera her.",
+    "filters_unavailable": "Ikkje alle filter kan kontrollerast her.",
     "empty_tree": "Slette {folders} og {messages} frå papirkorga for godt?",
     "quoted": "«{name}»",
     "folder_count": "{count, plural, one {# mappe} other {# mapper}}",
     "tree_changed": "Innhaldet i mappa er endra. Sjekk det og prøv igjen.",
     "move_unknown": "Kunne ikkje stadfeste flyttinga. Sjekk papirkorga.",
-    "delete_incomplete": "Slettinga vart ikkje fullført. Sjekk kva mapper som er att.",
+    "delete_incomplete": "Nokre mapper kan allereie vere sletta. Sjekk kva mapper som er att.",
     "filters_off": "Nokre filter kan framleis vere slått av. Sjekk filtera.",
     "folder_restored": "Mappa er gjenoppretta. Sjekk kva filterreglar som framleis er slått av.",
     "hide_folder": "Gøym frå sidefeltet",
@@ -5639,8 +5644,8 @@
       "notInvited": "{names} fekk ingen invitasjon herfrå og difor heller inga avlysing.",
       "noAddress": "Det finst inga gyldig e-postadresse for {names}.",
       "over": "Møtet er over, så ingen fekk beskjed.",
-      "tooMany": "Invitasjonar går til høgst {limit} personar i timen. Prøv igjen seinare.",
-      "tooManyGuests": "Invitasjonar går til høgst {limit} personar i timen, og dette møtet har fleire.",
+      "tooMany": "Invitasjonar går til høgst {limit, plural, =1 {# person} other {# personar}} i timen. Prøv igjen seinare.",
+      "tooManyGuests": "Invitasjonar går til høgst {limit, plural, =1 {# person} other {# personar}} i timen, og dette møtet har fleire.",
       "notYours": "Ikkje blant avsendaradressene dine: {names}.",
       "organizerChanged": "Arrangøren av ei hending kan ikkje endrast.",
       "told": "{names} har alt fått meldinga.",
@@ -6987,6 +6992,19 @@
     "reload": "Last inn på nytt"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# usend melding} other {# usende meldingar}}",
+      "changes": "{count, plural, one {# endring som ikkje vart lagra på tenaren} other {# endringar som ikkje vart lagra på tenaren}}"
+    },
+    "set_aside": {
+      "text": "Ligg lukka på denne eininga frå ein tidlegare konto med dette namnet: {items}.",
+      "text_unknown": "Det kan liggje usende meldingar eller ulagra endringar frå ein tidlegare konto med dette namnet lukka på denne eininga.",
+      "delete": "Slett",
+      "delete_note": "Dei blir verken viste eller sende. Slettinga kan ikkje angrast.",
+      "checking": "Bulwark kontrollerer framleis noko som er lagra på denne eininga for denne kontoen. Det hjelper å lukke dei andre fanene.",
+      "own": "Dei tidlegare usende meldingane og endringane dine er lagra på denne eininga. Dei kjem tilbake når ikkje noko anna ventar på å bli sendt.",
+      "since": "Sidan {date}"
+    },
     "settings": {
       "title": "Fråkopla",
       "description": "Les og skriv e-post på denne eininga utan tilkopling.",
@@ -11482,7 +11500,7 @@
         "kind_sidebar_app": "App i sidepanelet",
         "kind_wopi": "Redigeringsprogram for dokument (WOPI)",
         "kind_libretranslate": "Omsetjing (LibreTranslate)",
-        "kind_sender_icons": "Avsendarikoner",
+        "kind_sender_icons": "Avsendarikon",
         "kind_error_reporting": "Feilrapportering",
         "kind_tracing": "Sporing (OTLP)",
         "kind_branding": "Merkevarebilete",

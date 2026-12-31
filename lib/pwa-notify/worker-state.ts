@@ -109,16 +109,22 @@ export function writeNotificationActionPrefs(prefs: NotificationActionPrefs): Pr
 
 /** The text typed on this message's notification, once. */
 export async function consumePendingReplyText(emailId: string): Promise<string> {
+  return takePendingReply({ emailId });
+}
+
+/** The text typed on whichever notification, once. One of a login that `leave` names stays for its page. */
+export async function takePendingReply({ emailId, leave }: { emailId?: string; leave?: (login: string) => Promise<boolean> } = {}): Promise<string> {
   try {
     if (typeof caches === 'undefined') return '';
     const cache = await caches.open(PUSH_STATE_CACHE);
     const key = pendingReplyKey(window.location.origin);
     const res = await cache.match(key);
     if (!res) return '';
-    const pending = (await res.json()) as { emailId?: unknown; text?: unknown; at?: unknown };
+    const pending = (await res.json()) as { emailId?: unknown; text?: unknown; login?: unknown; at?: unknown };
+    if (typeof pending.login === 'string' && await leave?.(pending.login)) return '';
     await cache.delete(key);
     const fresh = typeof pending.at === 'number' && Date.now() - pending.at < PENDING_REPLY_MAX_AGE_MS;
-    return fresh && pending.emailId === emailId && typeof pending.text === 'string' ? pending.text : '';
+    return fresh && (emailId === undefined || pending.emailId === emailId) && typeof pending.text === 'string' ? pending.text : '';
   } catch {
     return '';
   }

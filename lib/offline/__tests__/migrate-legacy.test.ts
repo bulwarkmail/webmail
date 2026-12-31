@@ -7,7 +7,7 @@ import { LEGACY_DB_NAME } from '../legacy-db-name';
 import { readQueue } from '../queue';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { effectiveScope, platformDefault, userChoiceFor } from '../scope';
-import { OFFLINE_SCOPE_KEY, useOfflineStore, writeChoice } from '../state';
+import { OFFLINE_SCOPE_KEY, useOfflineStore, writeChoice, writeEnabled } from '../state';
 
 /** The old database, exactly as lib/offline/db.ts laid it out. */
 const STORES = ['keys', 'emails', 'bodies', 'blobs', 'misc', 'ledger', 'queue', 'uploads'];
@@ -76,7 +76,8 @@ beforeEach(async () => {
   setStoreBackend(store);
   forgetLegacyMove();
   localStorage.clear();
-  useOfflineStore.setState({ enabled: ['acc'], choices: {} });
+  writeEnabled(['acc']);
+  useOfflineStore.setState({ choices: {} });
   await new Promise<void>((resolve) => {
     const request = indexedDB.deleteDatabase(LEGACY_DB_NAME);
     request.onsuccess = () => resolve();
@@ -148,7 +149,7 @@ describe('moving the old outbox into the store', () => {
     const db = await openOld();
     await put(db, 'queue', { id: 8, account: 'second', kind: 'send', createdAt: 8, status: 'waiting', ...(await seal({ summary: { subject: 'Second', to: [] }, item: { kind: 'email', args: [] } })) });
     db.close();
-    useOfflineStore.setState({ enabled: ['acc', 'second'] });
+    writeEnabled(['acc', 'second']);
     const realArea = store.area.bind(store);
     let failSecond = true;
     store.area = (async (account: string, name: string, params?: unknown) => {

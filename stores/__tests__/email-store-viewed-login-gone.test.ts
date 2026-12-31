@@ -47,7 +47,7 @@ function makeClient(accountId: string) {
     batchMoveEmails: ok(), batchDeleteEmails: ok(), batchMarkAsRead: ok(), batchUpdateKeywords: ok(),
     setKeyword: ok(), removeKeyword: ok(), updateEmailKeywords: ok(),
     emptyMailbox: vi.fn().mockResolvedValue(0), deleteMailbox: ok(), updateMailbox: ok(), renameMailbox: ok(),
-    createMailbox: vi.fn().mockResolvedValue({ id: 'g' }), markMailboxAsRead: vi.fn().mockResolvedValue(0),
+    createMailbox: vi.fn().mockResolvedValue({ id: 'g' }), markMailboxAsRead: vi.fn().mockResolvedValue(0), markAllAsRead: vi.fn().mockResolvedValue(0),
     markAsSpam: ok(), getMailboxes: vi.fn().mockResolvedValue(folders(accountId)), getAllMailboxes: vi.fn().mockResolvedValue(folders(accountId)),
     getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
   };
@@ -136,6 +136,7 @@ describe('the folder of a login whose client is gone stays open in the sidebar',
 
   it('Mark all as read on its folder does not mark the active login\'s folder', async () => {
     await attempt(() => useEmailStore.getState().markMailboxAsRead(asClient(), 'a'));
+    await attempt(() => useEmailStore.getState().markAllMailboxesAsRead(asClient()));
     expect(writes(active)).toEqual([]);
   });
 

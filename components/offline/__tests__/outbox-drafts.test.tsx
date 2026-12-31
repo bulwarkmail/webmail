@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setStoreBackend, type StoreBackend } from '@/lib/store/client/api';
-import { useOfflineStore } from '@/lib/offline/state';
+import { useOfflineStore, writeEnabled } from '@/lib/offline/state';
 import type { LocalDraftRow } from '@/lib/offline/queue';
 import { useAuthStore } from '@/stores/auth-store';
 import { OutboxList } from '../outbox-list';
@@ -38,12 +38,14 @@ beforeEach(() => {
   });
   setStoreBackend({ supported: () => true, area } as unknown as StoreBackend);
   useAuthStore.setState({ activeAccountId: 'acc' });
-  useOfflineStore.setState({ enabled: ['acc'], outbox: [], pendingChanges: 0, conflicts: [], localDrafts: [], draftToOpen: null, browserOffline: false, downServers: [], startedOffline: false });
+  writeEnabled(['acc']);
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], localDrafts: [], draftToOpen: null, browserOffline: false, downServers: [], startedOffline: false });
 });
 
 afterEach(() => {
   setStoreBackend(null);
-  useOfflineStore.setState({ enabled: [], conflicts: [], localDrafts: [], draftToOpen: null });
+  writeEnabled([]);
+  useOfflineStore.setState({ conflicts: [], localDrafts: [], draftToOpen: null });
 });
 
 describe('drafts that are only on this device', () => {

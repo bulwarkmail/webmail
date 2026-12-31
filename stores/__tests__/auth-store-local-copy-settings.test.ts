@@ -7,6 +7,8 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 vi.mock('@/lib/offline/offline-mode', () => ({
   registerOfflineHooks: () => {},
   offlineSessionFor: async () => ({ apiUrl: 'x' }),
+  moveOutOfTheWay: async (...[, , note]: [string, unknown, () => void]) => note(),
+  whenSettled: async () => {},
   serverUnreachable: async () => false,
   markStartedOffline: () => {},
 }));
