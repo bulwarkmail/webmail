@@ -5984,6 +5984,10 @@
   "ux_pim_event": {
     "time_zone": "Time zone",
     "time_zone_line": "Time zone: {zone}",
+    "different_end_time_zone": "Different end time zone",
+    "end_time_zone": "End time zone",
+    "end_time_zone_line": "End time zone: {zone}",
+    "use_start_time_zone": "Use start time zone",
     "your_time": "{times} your time",
     "zone_times": "{times} {zone} ({local} your time)",
     "zone_only": "{times} {zone}",

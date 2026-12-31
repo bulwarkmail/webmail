@@ -263,6 +263,9 @@ export interface JmapCalendarEvent {
   start: string;
   duration: string;
   timeZone: string | null;
+  // The zone the end is shown and edited in, when it is not the start's
+  // (a flight from New York to London). The duration is exact time either way.
+  endTimeZone?: string | null;
   showWithoutTime: boolean;
   status: 'tentative' | 'confirmed' | 'cancelled';
   freeBusyStatus: 'free' | 'busy';

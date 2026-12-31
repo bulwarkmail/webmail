@@ -5979,6 +5979,10 @@
   "ux_pim_event": {
     "time_zone": "Tidszone",
     "time_zone_line": "Tidszone: {zone}",
+    "different_end_time_zone": "Anden tidszone for slut",
+    "end_time_zone": "Tidszone for slut",
+    "end_time_zone_line": "Tidszone for slut: {zone}",
+    "use_start_time_zone": "Brug tidszonen for start",
     "your_time": "{times} din tid",
     "zone_times": "{times} {zone} ({local} din tid)",
     "zone_only": "{times} {zone}",

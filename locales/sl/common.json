@@ -5986,6 +5986,10 @@
   "ux_pim_event": {
     "time_zone": "Časovni pas",
     "time_zone_line": "Časovni pas: {zone}",
+    "different_end_time_zone": "Drug časovni pas konca",
+    "end_time_zone": "Časovni pas konca",
+    "end_time_zone_line": "Časovni pas konca: {zone}",
+    "use_start_time_zone": "Uporabi časovni pas začetka",
     "your_time": "{times} po vašem času",
     "zone_times": "{times} {zone} ({local} po vašem času)",
     "zone_only": "{times} {zone}",

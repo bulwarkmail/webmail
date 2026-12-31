@@ -5982,6 +5982,10 @@
   "ux_pim_event": {
     "time_zone": "Fus orar",
     "time_zone_line": "Fus orar: {zone}",
+    "different_end_time_zone": "Alt fus orar la încheiere",
+    "end_time_zone": "Fusul orar al încheierii",
+    "end_time_zone_line": "Fusul orar al încheierii: {zone}",
+    "use_start_time_zone": "Folosește fusul orar al începerii",
     "your_time": "{times} ora ta",
     "zone_times": "{times} {zone} ({local} ora ta)",
     "zone_only": "{times} {zone}",

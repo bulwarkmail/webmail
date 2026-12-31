@@ -5977,6 +5977,10 @@
   "ux_pim_event": {
     "time_zone": "المنطقة الزمنية",
     "time_zone_line": "المنطقة الزمنية: {zone}",
+    "different_end_time_zone": "منطقة زمنية أخرى للانتهاء",
+    "end_time_zone": "المنطقة الزمنية للانتهاء",
+    "end_time_zone_line": "المنطقة الزمنية للانتهاء: {zone}",
+    "use_start_time_zone": "استخدام المنطقة الزمنية للبدء",
     "your_time": "{times} بتوقيتك",
     "zone_times": "{times} {zone} ({local} بتوقيتك)",
     "zone_only": "{times} {zone}",

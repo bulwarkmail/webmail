@@ -5980,6 +5980,10 @@
   "ux_pim_event": {
     "time_zone": "Tidssone",
     "time_zone_line": "Tidssone: {zone}",
+    "different_end_time_zone": "Annan tidssone for slutt",
+    "end_time_zone": "Tidssone for slutt",
+    "end_time_zone_line": "Tidssone for slutt: {zone}",
+    "use_start_time_zone": "Bruk tidssona for start",
     "your_time": "{times} din tid",
     "zone_times": "{times} {zone} ({local} din tid)",
     "zone_only": "{times} {zone}",

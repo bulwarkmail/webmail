@@ -68,7 +68,7 @@ export function EventDateTime({ event, display }: { event: CalendarEvent; displa
               </div>
               {zoned && zonedText && (
                 <div className="text-muted-foreground text-xs" data-testid="event-zone-times">
-                  {tEvent("zone_only", { times: zonedText.times, zone: zoned.zone })}
+                  {tEvent("zone_only", { times: zonedText.times, zone: zonedText.zone })}
                 </div>
               )}
             </>
@@ -82,7 +82,7 @@ export function EventDateTime({ event, display }: { event: CalendarEvent; displa
               <span className="text-muted-foreground ms-1.5">{t("events.all_day")}</span>
             ) : zoned && zonedText ? (
               <div className="text-muted-foreground" data-testid="event-zone-times">
-                {tEvent("zone_times", { times: zonedText.times, zone: zoned.zone, local: zonedText.local })}
+                {tEvent("zone_times", { times: zonedText.times, zone: zonedText.zone, local: zonedText.local })}
               </div>
             ) : (
               <div className="text-muted-foreground">

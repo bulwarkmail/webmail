@@ -5982,6 +5982,10 @@
   "ux_pim_event": {
     "time_zone": "Tijdzone",
     "time_zone_line": "Tijdzone: {zone}",
+    "different_end_time_zone": "Andere tijdzone voor het einde",
+    "end_time_zone": "Tijdzone van het einde",
+    "end_time_zone_line": "Tijdzone van het einde: {zone}",
+    "use_start_time_zone": "Tijdzone van het begin gebruiken",
     "your_time": "{times} jouw tijd",
     "zone_times": "{times} {zone} ({local} jouw tijd)",
     "zone_only": "{times} {zone}",
