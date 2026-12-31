@@ -141,6 +141,20 @@ describe('forwarding in the vacation card', () => {
     expect(written.indexOf('# Vacation forwarding')).toBeLessThan(written.indexOf('# Rule: Rule a'));
   });
 
+  it('forwards to an international domain in ASCII form and shows it as typed', async () => {
+    const server = stalwart([rule('a')]);
+    await openCard(server);
+    fireEvent.change(addressInput(), { target: { value: 'kollege@bücher.de' } });
+    fireEvent.click(forwardSwitch());
+    await save(server);
+    expect(server.content('filters')).toContain('redirect "kollege@xn--bcher-kva.de";');
+    expect(addressInput().value).toBe('kollege@bücher.de');
+
+    cleanup();
+    await openCard(server);
+    expect(addressInput().value).toBe('kollege@bücher.de');
+  });
+
   it('forwards without sending any auto-reply', async () => {
     const server = stalwart([rule('a')]);
     await openCard(server);

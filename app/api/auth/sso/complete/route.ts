@@ -19,7 +19,7 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { callbackIssuerAccepted } from '@/lib/oauth/discovery';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
-import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
+import { clearSsoPending, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
 import { checkExtraAccountSignIn, phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
@@ -78,7 +78,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
   let webApp: { state: string; pending: Record<string, unknown>; challenge: string; deadline: number } | null = null;
   const forgetPending = async () => {
     if (!webAppFlow) {
-      cookieStore.delete(SSO_PENDING_COOKIE);
+      clearSsoPending(cookieStore);
       return;
     }
     if (webApp) await dropWebAppSignIn(webApp.state).catch(() => undefined);
@@ -121,7 +121,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
       pending = read;
       if (!pending) {
-        cookieStore.delete(SSO_PENDING_COOKIE);
+        clearSsoPending(cookieStore);
         return NextResponse.json({ error: 'Invalid SSO session' }, { status: 400 });
       }
     }
@@ -231,7 +231,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
 
     // Delete pending cookie
-    cookieStore.delete(SSO_PENDING_COOKIE);
+    clearSsoPending(cookieStore);
 
     if (isMobileFlow) {
       // The mobile client needs the bits it can't re-derive: the refresh

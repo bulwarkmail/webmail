@@ -313,3 +313,14 @@ describe('looksLikeEmailAddress', () => {
     expect(looksLikeEmailAddress('@example.com')).toBe(false);
   });
 });
+
+describe('unsubscribe addresses on an international domain', () => {
+  it('are taken, plain or escaped, and written to in ASCII form', () => {
+    for (const url of ['mailto:off@bücher.de?subject=Stop', 'mailto:off@b%C3%BCcher.de?subject=Stop']) {
+      expect(isValidUnsubscribeUrl(url)).toBe(true);
+      expect(parseUnsubscribeMailto(url)).toMatchObject({ to: ['off@xn--bcher-kva.de'], subject: 'Stop' });
+      expect(parseMailtoUrl(url)?.to).toEqual(['off@xn--bcher-kva.de']);
+    }
+    expect(isValidUnsubscribeUrl('mailto:off@exa%C2%ADmple.com')).toBe(false);
+  });
+});

@@ -1,3 +1,4 @@
+import { toAsciiEmail } from './idn';
 import type { CalendarEvent, CalendarParticipant } from './jmap/types';
 
 // Stalwart uses calendarAddress instead of email/sendTo. Exchange also
@@ -7,22 +8,23 @@ export function calendarEmail(address: string): string {
 }
 
 /**
- * Check if a participant matches any of the given email addresses.
+ * An address as two of them compare: without the scheme, lowercased, and its
+ * domain in ASCII form, so a guest on an international domain is one person
+ * whichever way the domain is written. '' for none.
+ */
+export function calendarAddressKey(address: string | null | undefined): string {
+  return toAsciiEmail(calendarEmail((address ?? '').trim())).toLowerCase();
+}
+
+/**
+ * Check if a participant matches any of the given email addresses (as calendarAddressKey gives them).
  * Checks p.email, p.calendarAddress (mailto:...), and p.sendTo values.
  */
 export function participantMatchesEmail(p: CalendarParticipant, lowerEmails: string[]): boolean {
-  if (p.email && lowerEmails.includes(p.email.toLowerCase())) return true;
-  if (p.calendarAddress) {
-    const addr = calendarEmail(p.calendarAddress).toLowerCase();
-    if (addr && lowerEmails.includes(addr)) return true;
-  }
-  if (p.sendTo) {
-    for (const addr of Object.values(p.sendTo)) {
-      const normalized = calendarEmail(addr).toLowerCase();
-      if (normalized && lowerEmails.includes(normalized)) return true;
-    }
-  }
-  return false;
+  return [p.email, p.calendarAddress, ...Object.values(p.sendTo ?? {})].some((address) => {
+    const key = calendarAddressKey(address);
+    return !!key && lowerEmails.includes(key);
+  });
 }
 
 /**
@@ -32,7 +34,7 @@ export function participantMatchesEmail(p: CalendarParticipant, lowerEmails: str
  */
 export function matchingParticipant(event: Partial<CalendarEvent>, emails: string[]) {
   if (!event.participants) return null;
-  const lower = emails.map((email) => email.toLowerCase());
+  const lower = emails.map(calendarAddressKey);
   let best: { id: string; participant: CalendarParticipant; rank: number } | null = null;
   for (const [id, participant] of Object.entries(event.participants)) {
     const position = lower.findIndex((email) => participantMatchesEmail(participant, [email]));
@@ -59,10 +61,7 @@ export function eventOrganizer(event: Partial<CalendarEvent>): { email: string |
 }
 
 export function normalizeEmailAddress(value?: string | null): string | null {
-  if (!value) return null;
-
-  const normalized = calendarEmail(value.trim()).toLowerCase();
-  return normalized || null;
+  return calendarAddressKey(value) || null;
 }
 
 export function normalizedParticipantEmail(participant: CalendarParticipant): string | null {

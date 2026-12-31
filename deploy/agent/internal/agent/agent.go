@@ -137,6 +137,21 @@ func (a *Agent) Prepare(ctx context.Context) error {
 	if a.Cfg.Dev {
 		a.logf("WARNING: %s is present: test images, version server or signer may be overridden", a.Paths.DevFile())
 	}
+	if a.Engine != nil && a.Engine.Docker != nil {
+		if err := a.Engine.Docker.CleanupHelpers(ctx); err != nil {
+			a.logf("clean up helper containers: %v", err)
+		}
+	}
+	openJournal := a.State.Get().Journal != nil
+	if p := a.State.Get().MailProxy; p != nil && p.Journal != nil {
+		openJournal = true
+	}
+	if openJournal {
+		// Write a heartbeat before a potentially slow recovery so the
+		// self-update guard does not roll back and skip the new agent while
+		// it is still unpacking or waiting for the webmail to become ready.
+		a.writeHeartbeat()
+	}
 	if j := a.State.Get().Journal; j != nil {
 		a.logf("recovering run %s (%s, step %s)", j.RunID, j.Action, j.Step)
 		rl, err := a.openLog(j.RunID)
@@ -519,6 +534,28 @@ func (a *Agent) runner(ctx context.Context) {
 }
 
 func (a *Agent) execute(ctx context.Context, j *job) result {
+	if j.action != "os-reboot" && j.action != "reboot" && j.action != "self-update" {
+		st := a.State.Get()
+		if st.Journal != nil {
+			close(j.started)
+			err := codes.Wrap(codes.RestoreFailed, fmt.Errorf("previous %s (%s, step %s) did not finish restoring the data; see `bulwark logs --run %s` and restart bulwark-agent once fixed",
+				st.Journal.Action, st.Journal.RunID, st.Journal.StepLabel(), st.Journal.RunID))
+			if j.request {
+				a.setRequestErr(codes.Of(err))
+			}
+			return result{Err: err}
+		}
+		if st.MailProxy != nil && st.MailProxy.Journal != nil {
+			pj := st.MailProxy.Journal
+			close(j.started)
+			err := codes.Wrap(codes.RestoreFailed, fmt.Errorf("previous mail proxy run (%s, step %s) did not finish restoring the data; see `bulwark logs --run %s` and restart bulwark-agent once fixed",
+				pj.RunID, pj.StepLabel(), pj.RunID))
+			if j.request {
+				a.setRequestErr(codes.Of(err))
+			}
+			return result{Err: err}
+		}
+	}
 	if j.pick != nil {
 		t, err := j.pick(ctx)
 		if err != nil {
@@ -768,6 +805,14 @@ func (a *Agent) Status() control.Status {
 	out.Backups = backup.Summaries(a.Engine.Backups.List())
 	out.FirstBoot = firstBootNote(a.Paths, st.LastCheck)
 	out.MailProxy = a.mailProxyStatus()
+	if st.Journal != nil && a.idle() {
+		out.PendingRecovery = fmt.Sprintf("%s %s stopped at step %s and left the webmail stopped; fix the error (`bulwark logs --run %s`) and run `systemctl restart bulwark-agent` to finish recovery",
+			st.Journal.Action, st.Journal.RunID, st.Journal.StepLabel(), st.Journal.RunID)
+	} else if st.MailProxy != nil && st.MailProxy.Journal != nil && a.idle() {
+		pj := st.MailProxy.Journal
+		out.PendingRecovery = fmt.Sprintf("mail proxy run %s stopped at step %s and left the mail proxy stopped; fix the error (`bulwark logs --run %s`) and run `systemctl restart bulwark-agent` to finish recovery",
+			pj.RunID, pj.StepLabel(), pj.RunID)
+	}
 	return out
 }
 

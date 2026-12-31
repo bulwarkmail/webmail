@@ -12,6 +12,7 @@ import type { editorProps, useEventDisplay } from "@/components/calendar/event-m
 import { formEnd, formStart, timedFormDuration } from "@/lib/calendar-event-form-values";
 import type { useEventGuests } from "@/components/calendar/use-event-guests";
 import type { useEventFields, useEventCalendar } from "@/components/calendar/use-event-fields";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 export function useEventPlugins(
   { event, onPreviewChange }: ReturnType<typeof editorProps>,
@@ -91,7 +92,7 @@ export function useEventPlugins(
       status: base?.status ?? "confirmed",
       privacy,
       participants: attendees.map((a) => {
-        const known = base?.participants.find((p) => p.email.toLowerCase() === a.email.toLowerCase());
+        const known = base?.participants.find((p) => calendarAddressKey(p.email) === calendarAddressKey(a.email));
         return known ?? { name: a.name, email: a.email, role: "attendee", status: "needs-action" };
       }),
       isRecurring: recurrence !== "none",

@@ -17,7 +17,7 @@ const BOB = 'bob@example.test@mail.example.test';
 const LOGIN_REFUSED = 'bulwark:login-refused';
 
 let passwords: Record<string, string>;
-/** What an account is called at the mail server when it was renamed there, by the name it signs in with. */
+/** What an account is called at the mail server when it was renamed there, by the name it signs in with, which it keeps as an address. */
 let renamed: Record<string, string>;
 /** The remembered sign-in of each cookie slot. */
 let slots: Map<number, { serverUrl: string; username: string; password: string }>;
@@ -67,7 +67,7 @@ function mailServer(url: string, init?: RequestInit): Response {
   const { methodCalls = [] } = JSON.parse(String(init?.body ?? '{}')) as { methodCalls?: [string, Record<string, unknown>, string][] };
   return json({
     sessionState: 's',
-    methodResponses: methodCalls.map(([name, , id]) => [name, name === 'Identity/get' ? { list: [{ id: 'i', name: renamed[user] ?? user, email: renamed[user] ?? user }], state: 's' } : { list: [], ids: [], state: 's', queryState: 's' }, id]),
+    methodResponses: methodCalls.map(([name, , id]) => [name, name === 'Identity/get' ? { list: [renamed[user] ?? user, ...Object.keys(renamed).filter((old) => renamed[old] === (renamed[user] ?? user))].map((email, i) => ({ id: `i${i}`, name: email, email })), state: 's' } : { list: [], ids: [], state: 's', queryState: 's' }, id]),
   });
 }
 
@@ -76,7 +76,7 @@ function ownServer(url: string, init?: RequestInit): Response {
   if (url.includes('/api/config')) return json(createConfig());
   if (url.includes('/api/auth/verify')) return json({ result: 'inconclusive' });
   if (url.includes('/api/auth/session')) {
-    if (init?.method === 'DELETE') slots.delete(slot);
+    if (init?.method === 'DELETE') { if (url.includes('all=true')) slots.clear(); else slots.delete(slot); }
     if (init?.method === 'POST') slots.set(slot, JSON.parse(String(init.body)));
     if (init?.method === 'PUT') return slots.has(slot) ? json(slots.get(slot)) : json({ error: 'No session' }, 401);
   }

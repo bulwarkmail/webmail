@@ -49,8 +49,8 @@ describe('an expired session saves the open drafts first', () => {
     connectedClients.clear();
     vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
     sessionStorage.clear();
-    // Every token request is refused: the session is over.
-    vi.stubGlobal('fetch', vi.fn(async () => response(401, { error: 'invalid_grant' })));
+    // Every renewal is refused: the session is over.
+    vi.stubGlobal('fetch', vi.fn(async (_input: unknown, init?: RequestInit) => (init?.method === 'DELETE' ? response(200) : response(401, { error: 'invalid_grant' }))));
     useAccountStore.setState({
       accounts: [{
         id: 'a', label: 'a', serverUrl: 'https://mail.example.test', username: 'a@example.test',

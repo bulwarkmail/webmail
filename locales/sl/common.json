@@ -171,9 +171,15 @@
       "other_account": "Prijava je bila sprejeta, vendar poštni strežnik ne potrjuje, da gre za isti račun.",
       "name_in_use": "Ta naslov je pripadal drugemu računu, ki je še vedno v tem brskalniku. Najprej tukaj odstranite tisti račun, nato se znova prijavite.",
       "not_waiting": "Ta račun je bil prijavljen ali odstranjen v drugem zavihku. Znova odprite stran za prijavo.",
-      "account_limit": "Seznam računov je poln. Najprej tukaj odstranite račun, nato se znova prijavite."
+      "account_limit": "Seznam računov je poln. Najprej tukaj odstranite račun, nato se znova prijavite.",
+      "store_not_cleared": "Podatkov, shranjenih v tej napravi pod tem imenom, ni bilo mogoče dati na stran. Zaprite druge zavihke Bulwarka in poskusite znova.",
+      "browser_storage_full": "Shramba brskalnika za Bulwark je polna, zato podatkov, shranjenih tukaj pod tem imenom, ni bilo mogoče dati na stran. Odjavite račun, ki ga tukaj ne potrebujete več, in poskusite znova ali izbrišite podatke tega spletnega mesta v nastavitvah brskalnika. S tem se izbrišejo tudi neposlana sporočila, shranjena tukaj."
     },
+    "remove_unsent": "S tem računom se izbriše: {items}.",
+    "remove_unsent_unknown": "Ta račun ima tu morda neposlana sporočila ali neshranjene spremembe. Izbrisani bodo.",
     "sign_in_as_new": "Prijava kot nov račun",
+    "sign_out_unfinished": "Odjava ni bila dokončana, zato je ta brskalnik morda še prijavljen. To konča tudi izbris podatkov tega spletnega mesta v brskalniku.",
+    "sign_out_again": "Odjava znova",
     "show_password": "Pokaži geslo",
     "hide_password": "Skrij geslo",
     "totp_toggle": "Imam kodo iz aplikacije za preverjanje pristnosti",
@@ -1306,6 +1312,7 @@
     "add_link": "Dodaj povezavo",
     "draft_saved": "Osnutek je shranjen",
     "save_failed": "Shranjevanje ni uspelo",
+    "plugin_save_failed": "Osnutek ni bil shranjen, ker ga vtičnik ni mogel pripraviti.",
     "discard_signed_out": "Osnutek ni bil izbrisan: račun, v katerem je shranjen, ni več prijavljen. Ostane v Osnutkih tega računa.",
     "to_placeholder": "E-poštni naslovi prejemnikov",
     "cc_placeholder": "Prejemniki v kopiji",
@@ -6993,6 +7000,19 @@
     "reload": "Znova naloži"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# neposlano sporočilo} two {# neposlani sporočili} few {# neposlana sporočila} other {# neposlanih sporočil}}",
+      "changes": "{count, plural, one {# sprememba, ki ni shranjena na strežniku} two {# spremembi, ki nista shranjeni na strežniku} few {# spremembe, ki niso shranjene na strežniku} other {# sprememb, ki niso shranjene na strežniku}}"
+    },
+    "set_aside": {
+      "text": "V tej napravi je iz prejšnjega računa s tem imenom zaprto shranjeno: {items}.",
+      "text_unknown": "V tej napravi so morda zaprta shranjena neposlana sporočila ali neshranjene spremembe prejšnjega računa s tem imenom.",
+      "delete": "Izbriši",
+      "delete_note": "To ni prikazano niti poslano. Brisanja ni mogoče razveljaviti.",
+      "checking": "Bulwark še preverja nekaj, kar je v tej napravi shranjeno za ta račun. Pomaga, če zaprete njegove druge zavihke.",
+      "own": "Vaša prejšnja neposlana sporočila in spremembe so shranjeni v tej napravi. Vrnejo se, ko nič drugega ne čaka na pošiljanje.",
+      "since": "Od {date}"
+    },
     "settings": {
       "title": "Brez povezave",
       "description": "Berite in pišite pošto na tej napravi brez povezave.",
@@ -10505,6 +10525,9 @@
       "website_url": "URL spletnega mesta podjetja",
       "username_placeholder": "Nadomestno besedilo polja za e-pošto pri prijavi",
       "forgot_password_url": "URL za »Ste pozabili geslo?«",
+      "welcome_title": "Pozdravni naslov",
+      "welcome_text": "Pozdravno besedilo",
+      "welcome_text_description": "Prikazano z naslovom na prijavni kartici ali ob njej pri razdeljeni postavitvi na širokem zaslonu. Prazna vrstica začne nov odstavek. Delujejo **krepko**, *ležeče* in [povezave](https://example.com).",
       "accessibility_statement_url": "URL izjave o dostopnosti",
       "accessibility_feedback_url": "Prijavi oviro (URL ali e-pošta)",
       "feedback_placeholder": "{url} ali {email}",

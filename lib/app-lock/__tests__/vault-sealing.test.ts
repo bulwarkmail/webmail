@@ -21,6 +21,7 @@ import {
   clearVaultPrevious,
   createVault,
   deleteVault,
+  dropSealed,
   openSealedDrafts,
   openSealedLocal,
   openVaultPrevious,
@@ -850,6 +851,35 @@ describe('another tab holding the vault lock and never letting go', () => {
     await clearSealed();
     expect(await allRows()).toEqual([]);
   });
+});
+
+it('takes out only the sealed rows that are asked for, and leaves one that is sealed meanwhile', async () => {
+  const key = await importLockKey(await createVault(PIN));
+  for (const name of ['own-work:["a","1"]', 'own-work:["b","1"]']) await sealLocal(name, name);
+  const until = Date.now() + 1_000;
+  await dropSealed((name, at) => !!name?.includes('"b"') && at >= until);
+  expect(await openSealedLocal(key)).toHaveLength(2);
+  for (const name of ['own-work:["a","1"]', 'own-work:["b","1"]']) await sealLocal(name, name);
+  let dropped = false;
+  setVaultPauseForTests(async (step) => {
+    if (step !== 'seal-read' || dropped) return;
+    dropped = true;
+    await dropSealed((name, at) => !!name?.includes('"a"') && at < until);
+  });
+  await sealLocal('own-work:["a","2"]', 'later');
+  setVaultPauseForTests(null);
+  expect((await openSealedLocal(key)).map(([name]) => name).sort()).toEqual(['own-work:["a","2"]', 'own-work:["b","1"]']);
+});
+
+it('takes out the rows from before a time, and leaves the later ones', async () => {
+  const key = await importLockKey(await createVault(PIN));
+  await sealLocal('own-work:["a","1"]', 'before');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const moved = Date.now();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await sealLocal('own-work:["a","2"]', 'after');
+  await dropSealed((name, at) => !!name && at < moved);
+  expect((await openSealedLocal(key)).map(([name]) => name)).toEqual(['own-work:["a","2"]']);
 });
 
 describe('a lock-time seal that crosses a wipe, a disable or a whole PIN change', () => {

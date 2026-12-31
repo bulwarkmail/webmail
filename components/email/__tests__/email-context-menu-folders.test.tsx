@@ -108,6 +108,26 @@ describe('Copy to', () => {
       fireEvent.click(screen.getByTestId('move-to:S:junk'));
       expect(onMoveToMailbox).toHaveBeenCalledWith('S:junk');
     });
+
+    it('does not open Move to from emulated mouse events after a touch tap before the click', () => {
+      const onMoveToMailbox = vi.fn();
+      renderMenu({ onMoveToMailbox });
+      const trigger = screen.getByTestId('ctx-move-to');
+
+      fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+      fireEvent.mouseEnter(trigger.parentElement!);
+      fireEvent.mouseMove(trigger);
+      expect(screen.queryByTestId('move-to:archive')).toBeNull();
+      expect(onMoveToMailbox).not.toHaveBeenCalled();
+
+      fireEvent.click(trigger);
+      expect(screen.getByTestId('move-to:archive')).toBeTruthy();
+      expect(onMoveToMailbox).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId('move-to:archive'));
+      expect(onMoveToMailbox).toHaveBeenCalledTimes(1);
+      expect(onMoveToMailbox).toHaveBeenCalledWith('archive');
+    });
   });
 
   // #1888: Copy to a folder of the message's own login, a shared (team)

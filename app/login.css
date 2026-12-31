@@ -129,6 +129,15 @@ html[data-login-bg] .login-backdrop::after {
   gap: 0.5rem;
 }
 
+/* The operator's welcome text: in the card, or beside the form (split layout). */
+.login-welcome-card {
+  margin-top: 1.5rem;
+}
+
+.login-welcome-side {
+  display: none;
+}
+
 /*
  * On a photo the footer's small text would be hard to read, so it becomes the
  * card's bottom strip: one shadow and one outline around both.
@@ -213,5 +222,33 @@ html[data-login-bg] .login-footer:empty {
     border: 0;
     border-radius: 0;
     background: none;
+  }
+
+  html[data-login-layout="split"] .login-welcome-card {
+    display: none;
+  }
+
+  /* Clear of the menus in the corners above and below. */
+  html[data-login-layout="split"] .login-welcome-side {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5rem 3rem;
+  }
+
+  .login-welcome-box {
+    min-width: 0;
+    max-width: 36rem;
+  }
+
+  /* A photo can be any colour, so the text gets a surface of its own. */
+  html[data-login-bg] .login-welcome-box {
+    padding: 2rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg, 0.5rem);
+    background: var(--color-card);
+    box-shadow: var(--login-shadow);
   }
 }

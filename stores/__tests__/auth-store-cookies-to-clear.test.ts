@@ -21,6 +21,9 @@ beforeEach(async () => {
   vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
 });
 
+/** Without a number the mark means every slot. */
+const marked = () => Object.keys(localStorage).some((key) => key.startsWith('bulwark-cookies-to-clear'));
+
 describe('the mark for cookies still to clear', () => {
   it('blocks adoption while the DELETE keeps failing, and tries it first', async () => {
     localStorage.setItem('bulwark-cookies-to-clear', '1');
@@ -32,7 +35,7 @@ describe('the mark for cookies still to clear', () => {
     expect(calls()).toContain('DELETE /api/auth/session?all=true');
     expect(calls()).not.toContain('PUT /api/auth/session');
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(localStorage.getItem('bulwark-cookies-to-clear')).toBe('1');
+    expect(marked()).toBe(true);
   });
 
   it('comes off when the DELETE worked, and nothing is adopted from what was cleared', async () => {
@@ -41,7 +44,7 @@ describe('the mark for cookies still to clear', () => {
       init?.method === 'PUT' ? new Response('{}', { status: 401 }) : new Response('{}', { status: 200 })
     )));
     await useAuthStore.getState().checkAuth();
-    expect(localStorage.getItem('bulwark-cookies-to-clear')).toBeNull();
+    expect(marked()).toBe(false);
     const list = calls();
     expect(list.indexOf('DELETE /api/auth/session?all=true')).toBeGreaterThanOrEqual(0);
     expect(list.indexOf('DELETE /api/auth/session?all=true')).toBeLessThan(list.indexOf('PUT /api/auth/session'));

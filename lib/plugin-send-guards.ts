@@ -28,7 +28,7 @@
 import { normalHash } from './plugin-sandbox/bundle-integrity';
 import { bundleOf, readBundleRecord, type PluginKey } from './plugin-sandbox/bundle-record';
 import type { InstalledPlugin } from './plugin-types';
-import { isString, writeStoredJson } from './stored-record';
+import { isString, readStoredJson, writeStoredJson } from './stored-record';
 
 export interface SendGuardSource {
   snapshot(): {
@@ -109,6 +109,12 @@ export function forgetDeclaredHooks(pluginId: string): void {
 export function rememberedHooks(plugin: PluginKey): string[] | null {
   return readBundleRecord(() => localStorage.getItem(HOOKS_KEY_PREFIX + plugin.id), bundleOf(plugin), (record) =>
     Array.isArray(record.hooks) ? record.hooks.filter(isString) : null);
+}
+
+/** Keep waiting through a bundle update until the next start replaces the declaration. */
+export function preparedDraftsAtLastStart(pluginId: string): boolean {
+  const hooks = readStoredJson<{ hooks?: unknown }>(HOOKS_KEY_PREFIX + pluginId)?.hooks;
+  return Array.isArray(hooks) && hooks.includes('onPrepareDraftSave');
 }
 
 /** Whether a plugin checks mail before it is sent. */

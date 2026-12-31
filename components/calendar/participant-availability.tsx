@@ -5,6 +5,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { BusyPeriod, Principal } from "@/lib/jmap/types";
 import { loadScopedPrincipalDirectory } from "@/lib/directory-scope";
+import { calendarAddressKey } from "@/lib/calendar-address";
 import {
   checkAvailabilityAccess, emptyMeansFree, knownAvailabilityAccess, lookUpAvailability, refusesAllLookups, revokeAvailabilityAccess,
 } from "@/lib/jmap/free-busy";
@@ -89,7 +90,7 @@ export async function loadAttendeeDirectory(client: IJMAPClient): Promise<Attend
   const directory = await loadScopedPrincipalDirectory(client);
   const byEmail = new Map<string, Principal>();
   for (const p of directory.principals) {
-    if (p.email) byEmail.set(p.email.toLowerCase(), p);
+    if (p.email) byEmail.set(calendarAddressKey(p.email), p);
   }
   return {
     byEmail,
@@ -101,7 +102,7 @@ export async function loadAttendeeDirectory(client: IJMAPClient): Promise<Attend
 /** An attendee as the directory finds them: a user here (`id`), or why they can't be looked up. */
 export interface ResolvedAttendee<T> {
   attendee: T;
-  /** Trimmed and lowercased. */
+  /** As calendarAddressKey gives it. */
   email: string;
   id?: string;
   reason?: "external" | "not_found";
@@ -119,13 +120,13 @@ export async function resolveAttendees<T extends { email: string }>(
   attendees: T[],
 ): Promise<{ own: string; ownId: string; people: ResolvedAttendee<T>[]; directoryQueriesOff: boolean }> {
   const directory = await loadAttendeeDirectory(client);
-  const own = client.getUsername()?.trim().toLowerCase() ?? "";
+  const own = calendarAddressKey(client.getUsername());
   const ownId = directory.byEmail.get(own)?.id ?? client.getAccountId();
   const seen = new Set<string>([own]);
   const people: ResolvedAttendee<T>[] = [];
   let directoryQueriesOff = false;
   for (const attendee of attendees) {
-    const email = attendee.email.trim().toLowerCase();
+    const email = calendarAddressKey(attendee.email);
     if (!email || seen.has(email)) continue;
     seen.add(email);
     const principal = directory.byEmail.get(email);
@@ -152,7 +153,7 @@ async function lookUpStatuses(
   const { byEmail, complete, directoryQueriesOff } = await loadAttendeeDirectory(client);
   const principalIds = emails.flatMap((email) => byEmail.get(email)?.id ?? []);
   const answers = await lookUpAvailability(client, principalIds, start, end);
-  const ownId = byEmail.get(client.getUsername()?.trim().toLowerCase() ?? "")?.id ?? client.getAccountId();
+  const ownId = byEmail.get(calendarAddressKey(client.getUsername()))?.id ?? client.getAccountId();
   if (await refusesAllLookups(client, answers, ownId, start, end)) return null;
   const statuses: Record<string, AttendeeAvailability> = {};
   for (const email of emails) {
@@ -203,7 +204,7 @@ export function useAttendeeAvailability(attendees: Attendee[], start: Date | nul
   const requestSeq = useRef(0);
 
   const emails = useMemo(
-    () => Array.from(new Set(attendees.map((a) => a.email.trim().toLowerCase()).filter(Boolean))),
+    () => Array.from(new Set(attendees.map((a) => calendarAddressKey(a.email)).filter(Boolean))),
     [attendees],
   );
   const emailsKey = emails.join(",");

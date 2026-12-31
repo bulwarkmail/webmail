@@ -12,6 +12,7 @@ import { Copy, Search, Mail, UserPlus, User } from "@/components/icons";
 import { copyWithToast } from "@/lib/clipboard";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
+import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { mailSearchAvailable, requestMailSearch } from "@/lib/mail-search-request";
 import { requestComposeTo } from "@/lib/protocol-handlers/mailto";
@@ -140,9 +141,10 @@ export function useAddressContextMenu(email: string, onViewContact?: (contact: C
 /** An address as text that wraps rather than being cut, with the address menu on a right-click. */
 export function AddressText({ name, email, onViewContact }: MenuAddress & { onViewContact?: (contact: ContactCard | null, email: string) => void }) {
   const { onContextMenu, menu } = useAddressContextMenu(email, onViewContact);
+  const shownEmail = useOwnDomainAddress()(email);
   return (
     <>
-      <span onContextMenu={(e) => onContextMenu(e, { name, email })}>{breakableAddress(email)}</span>
+      <span onContextMenu={(e) => onContextMenu(e, { name, email })}>{breakableAddress(shownEmail)}</span>
       {menu}
     </>
   );

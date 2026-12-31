@@ -244,6 +244,10 @@ type SetupRecord struct {
 	// (--no-caddy): set at a takeover and when the install moves to
 	// --caddy, and used again when it moves back.
 	LocalProxyDepth string `json:"localProxyDepth,omitempty"`
+	// TrustedProxies are the admin's proxies on other machines
+	// (--trusted-proxy). They are here and not in install.json because an
+	// older agent refuses an install.json with a member it doesn't know.
+	TrustedProxies []string `json:"trustedProxies,omitempty"`
 }
 
 // AdoptedRecord names the compose install setup took over.

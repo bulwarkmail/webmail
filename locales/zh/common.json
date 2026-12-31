@@ -171,9 +171,15 @@
       "other_account": "登录已被接受，但邮件服务器无法确认这是同一个账户。",
       "name_in_use": "此地址曾属于仍在此浏览器中的另一个账户。请先在此移除该账户，然后重新登录。",
       "not_waiting": "此账户已在另一个标签页中登录或移除。请重新打开登录页面。",
-      "account_limit": "账户列表已满。请先在此移除一个账户，然后重新登录。"
+      "account_limit": "账户列表已满。请先在此移除一个账户，然后重新登录。",
+      "store_not_cleared": "无法将此设备上以此名称保存的数据搁置一旁。请关闭 Bulwark 的其他标签页后重试。",
+      "browser_storage_full": "浏览器为 Bulwark 提供的存储空间已满，因此无法将此处以此名称保存的数据搁置一旁。请退出一个此处不再需要的账户后重试，或在浏览器设置中删除此网站的数据。这也会删除此处保存的未发送邮件。"
     },
+    "remove_unsent": "将随此账户一起删除:{items}。",
+    "remove_unsent_unknown": "此账户在这里可能有未发送的邮件或未保存的更改。这些内容将被删除。",
     "sign_in_as_new": "作为新账户登录",
+    "sign_out_unfinished": "退出登录未完成，此浏览器可能仍处于登录状态。在浏览器中删除此网站的数据也可以结束登录。",
+    "sign_out_again": "再次退出登录",
     "show_password": "显示密码",
     "hide_password": "隐藏密码",
     "totp_toggle": "我有身份验证器应用中的验证码",
@@ -1303,6 +1309,7 @@
     "saving": "保存中...",
     "draft_saved": "草稿已保存",
     "save_failed": "保存失败",
+    "plugin_save_failed": "插件未能完成草稿的准备工作，因此草稿未保存。",
     "discard_signed_out": "草稿未删除：保存它的账户已退出登录。草稿仍保留在该账户的草稿箱中。",
     "to_placeholder": "收件人",
     "cc_placeholder": "抄送",
@@ -6988,6 +6995,19 @@
     "reload": "重新加载"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, other {# 封未发送的邮件}}",
+      "changes": "{count, plural, other {# 项未保存到服务器的更改}}"
+    },
+    "set_aside": {
+      "text": "以前使用此名称的账户有以下内容以封存状态保留在此设备上:{items}。",
+      "text_unknown": "此设备上可能以封存状态保留着以前使用此名称的账户的未发送邮件或未保存的更改。",
+      "delete": "删除",
+      "delete_note": "这些内容既不会显示,也不会发送。删除后无法撤销。",
+      "checking": "Bulwark 仍在检查此设备上为此账户保存的内容。关闭其他标签页会有帮助。",
+      "own": "您之前未发送的邮件和更改保存在此设备上。等没有其他内容待发送时，它们就会恢复。",
+      "since": "自 {date} 起"
+    },
     "settings": {
       "title": "离线",
       "description": "在此设备上无需连接即可读写邮件。",
@@ -10500,6 +10520,9 @@
       "website_url": "公司网站 URL",
       "username_placeholder": "登录邮箱的占位符",
       "forgot_password_url": "“忘记密码？”的 URL",
+      "welcome_title": "欢迎标题",
+      "welcome_text": "欢迎内容",
+      "welcome_text_description": "与标题一起显示在登录卡片中；在宽屏上使用分栏布局时显示在卡片旁边。空行表示另起一段。支持**粗体**、*斜体*和[链接](https://example.com)。",
       "accessibility_statement_url": "无障碍声明 URL",
       "accessibility_feedback_url": "报告障碍（URL 或邮箱地址）",
       "feedback_placeholder": "{url} 或 {email}",

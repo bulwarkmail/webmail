@@ -1,7 +1,7 @@
 import type { cookies } from 'next/headers';
 import { encryptPayload, decryptPayload } from '@/lib/auth/crypto';
 import { loggableError } from '@/lib/oauth/answer-summary';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 import { discardGrant } from '@/lib/auth/pairing-store';
 import { logger } from '@/lib/logger';
 
@@ -14,7 +14,7 @@ import { logger } from '@/lib/logger';
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
-const PAIR_REAUTH_COOKIE = 'pair_reauth';
+export const PAIR_REAUTH_COOKIE = 'pair_reauth';
 const PAIR_REAUTH_TTL_MS = 5 * 60 * 1000; // matches the grant's lifetime
 
 export interface PairReauthProof {
@@ -77,5 +77,5 @@ export async function clearPairReauthInStore(cookieStore: CookieStore, slot?: nu
   const proof = readPairReauthFromStore(cookieStore);
   if (slot !== undefined && proof && !proof.owner.startsWith(`${slot}:`)) return;
   if (proof) await discard(proof.grantId);
-  cookieStore.delete(PAIR_REAUTH_COOKIE);
+  deleteCookie(cookieStore, PAIR_REAUTH_COOKIE);
 }

@@ -103,6 +103,11 @@ describe('accountOwnerOf', () => {
     expect(accountOwnerOf(null, 'Alice@Example.org')).toEqual({ name: 'Alice@Example.org', emails: ['alice@example.org'], isGroup: false });
     expect(accountOwnerOf(null, 'shared-calendar')).toBeNull();
   });
+
+  it('gives an international address once, in the form addresses are compared in', () => {
+    const principal = { id: 'anna', type: 'individual', name: 'anna', description: 'Anna', email: 'anna@bücher.example' } as const;
+    expect(accountOwnerOf(principal, 'anna@xn--bcher-kva.example')?.emails).toEqual(['anna@xn--bcher-kva.example']);
+  });
 });
 
 describe('sentByPatchValue', () => {

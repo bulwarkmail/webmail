@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { ExternalLink, FitWidth, Printer, Search, ZoomIn, ZoomOut } from "@/components/icons";
+import { Download, ExternalLink, FitWidth, Printer, Search, ZoomIn, ZoomOut } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { PreviewShell, useBackdropClose, type PreviewAction, type PreviewLayer, type PreviewNeighbours } from "@/components/files/preview-shell";
 import { PdfController } from "@/components/files/pdf-controller";
@@ -434,6 +434,14 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   };
 
   const loaded = !loading && !error;
+  // Download is offered once: here in the note, else in the header.
+  const noPreview = loaded && fileType === "unsupported";
+  const showNoPreview = () => {
+    setResolvedFileType("unsupported");
+    setObjectUrl(null);
+    setNewTabBlob(null);
+    setImageBlob(null);
+  };
   const showsPdf = loaded && fileType === "pdf" && !!pdfBlob;
   const pdfReady = showsPdf && pdfState.status === "ready";
   // A PDF that waits for its password prints as an empty page.
@@ -466,7 +474,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
     <PreviewShell
       name={emlSubject ?? name}
       onClose={onClose}
-      onDownload={downloadsOff ? undefined : download}
+      onDownload={downloadsOff || noPreview ? undefined : download}
       neighbours={neighbours}
       source={source}
       layer={layer}
@@ -509,10 +517,16 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
           </pre>
         )}
 
-        {!loading && !error && fileType === "unsupported" && (
+        {noPreview && (
           <div className={cn(note, "text-center")} onClick={(e) => e.stopPropagation()}>
             <p className="text-sm font-medium break-all" dir="auto">{name}</p>
             <p className="mt-3 text-sm text-muted-foreground">{tUx("no_preview")}</p>
+            {!downloadsOff && (
+              <Button size="sm" className="mt-4 gap-1.5" onClick={download}>
+                <Download className="w-4 h-4" />
+                {t("download")}
+              </Button>
+            )}
           </div>
         )}
 
@@ -531,7 +545,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
         {!loading && !error && fileType === "image" && objectUrl && (
           <div className="absolute inset-0" {...noMediaSavingProps(downloadsOff)}>
-            <ZoomableImage src={objectUrl} alt={name} onBackgroundClick={closeFromBackdrop} />
+            <ZoomableImage src={objectUrl} alt={name} onBackgroundClick={closeFromBackdrop} onBroken={showNoPreview} />
           </div>
         )}
 

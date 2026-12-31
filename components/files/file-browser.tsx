@@ -33,6 +33,7 @@ import type { UploadConflictQuestion } from "@/components/files/upload-conflict-
 import { useFilesNaming } from "@/components/files/use-files-naming";
 import { FolderPickerDialog } from "@/components/files/folder-picker-dialog";
 import { fileNameProblem } from "@/lib/file-name-rules";
+import { foldCase } from "@/lib/lower-case-same-length";
 import { EmptyFolder, NoSearchResults } from "@/components/files/file-empty-state";
 import { PluginFileSearchResults, usePluginFileSearchResults } from "@/components/files/plugin-file-search-results";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -63,6 +64,7 @@ import { toast } from "@/stores/toast-store";
 import { ShareCollectionDialog } from "@/components/settings/share-collection-dialog";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { FileNodeRights } from "@/lib/jmap/types";
+import { mayEditContent } from "@/lib/jmap/filenode-rights";
 import type { FileResourceView } from "@/lib/plugin-types";
 import { isAppShortcutBlocked, isArrowKeyWidgetTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
@@ -404,11 +406,16 @@ export function FileBrowser({
 
   // ---- Sharing ---------------------------------------------------------------
   // A node is shareable when the server supports JMAP Sharing, the viewer owns
-  // it (not a shared-with-me node), and holds the mayShare right (owned nodes
-  // report full rights; treat missing myRights as allowed).
+  // it (not a shared-with-me node), and holds the mayShare right. Without
+  // myRights a folder counts as allowed and a file doesn't: Stalwart 1.x takes
+  // shares on folders only and gives files no rights of their own, while 0.16
+  // reports them for files too.
   const canShare = useCallback((r: FileResource | null | undefined): boolean =>
-    !!(sharingEnabled && onShare && client && r && !r.isShared && !r.isSymlink && (r.myRights?.mayShare ?? true)),
+    !!(sharingEnabled && onShare && client && r && !r.isShared && !r.isSymlink && (r.myRights?.mayShare ?? r.isDirectory)),
     [sharingEnabled, onShare, client]);
+  const mayEdit = useCallback((file: FileResource): boolean =>
+    mayEditContent(file, file.parentId === null ? null : allFolders.find((f) => f.id === file.parentId)),
+    [allFolders]);
   // Files have content to preview, open, download or duplicate. Folders and
   // symlinks don't: a symlink row only supports rename, move and delete.
   const hasContent = useCallback((name: string): boolean => {
@@ -435,8 +442,8 @@ export function FileBrowser({
       : resources;
     if (!settings.showHiddenFiles) list = list.filter((r) => !r.name.startsWith("."));
     if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter((r) => r.name.toLowerCase().includes(q));
+      const q = foldCase(searchQuery);
+      list = list.filter((r) => foldCase(r.name).includes(q));
     }
     return [...list].sort((a, b) => {
       // Folders always first
@@ -463,16 +470,16 @@ export function FileBrowser({
   // the user's own (#1181).
   const sharedAtRoot = useMemo(() => {
     if (currentPath !== "/" || accountPickerMode) return [];
-    const q = searchQuery.toLowerCase();
-    return sharedRoots.filter((r) => r.isDirectory && (!q || r.name.toLowerCase().includes(q)));
+    const q = foldCase(searchQuery);
+    return sharedRoots.filter((r) => r.isDirectory && (!q || foldCase(r.name).includes(q)));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery]);
   // Files shared on their own are listed on one page per owner.
   const sharedPagesAtRoot = useMemo(() => {
     if (currentPath !== "/" || accountPickerMode) return [];
-    const q = searchQuery.toLowerCase();
+    const q = foldCase(searchQuery);
     return sharedFilePages(sharedRoots)
       .map((page) => ({ ...page, name: t("shared_files_from", { name: page.ownerName }) }))
-      .filter((page) => !q || page.name.toLowerCase().includes(q));
+      .filter((page) => !q || foldCase(page.name).includes(q));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery, t]);
 
   // What plugins find for the search bar's text in the open folder
@@ -1033,7 +1040,7 @@ export function FileBrowser({
     const isFile = !resource.isDirectory && !resource.isSymlink;
     const officeEditable = !!isOfficeEditable?.(resource.name);
     const places = isFile && onOpenAt ? placesOf({
-      name: resource.name, type: resource.contentType, inEditor: officeEditable, readOnly: resource.myRights?.mayModifyContent === false,
+      name: resource.name, type: resource.contentType, inEditor: officeEditable, readOnly: !mayEdit(resource),
     }) : [];
     const appAction = isFile ? appActionFor?.(resource) : null;
     // Details and Cut are always there, so More actions is never empty.
@@ -1077,7 +1084,7 @@ export function FileBrowser({
                 <ContextMenuItem key="preview" icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
               ),
               isFile && officeEditable && onEditFile && (
-                <ContextMenuItem key="edit" icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
+                <ContextMenuItem key="edit" icon={mayEdit(resource) ? Pencil : File} label={t(mayEdit(resource) ? "office_edit" : "open")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
               ),
               // Neither previewed nor edited here: Open shows what there is (pim-16).
               isFile && !isFilePreviewable(resource.name) && !(officeEditable && onEditFile) && onShowFileInfo && (
@@ -1364,7 +1371,7 @@ export function FileBrowser({
     const primary: SelectionAction | null = one.isDirectory
       ? { key: "open", icon: FolderOpen, label: t("open"), onClick: () => openResource(one), testId: "files-pane-open" }
       : one.isSymlink ? null
-        : isOfficeEditable?.(one.name) && onEditFile ? { key: "edit", icon: Pencil, label: t("office_edit"), onClick: () => onEditFile(one.name), testId: "files-pane-edit" }
+        : isOfficeEditable?.(one.name) && onEditFile ? { key: "edit", icon: mayEdit(one) ? Pencil : File, label: t(mayEdit(one) ? "office_edit" : "open"), onClick: () => onEditFile(one.name), testId: "files-pane-edit" }
           : isFilePreviewable(one.name) ? { key: "preview", icon: Eye, label: t("preview"), onClick: () => previewResource(one), testId: "files-pane-preview" }
             : onShowFileInfo ? { key: "open", icon: File, label: t("open"), onClick: () => onShowFileInfo(one.name), testId: "files-pane-open" }
               : null;

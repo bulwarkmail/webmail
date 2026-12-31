@@ -152,8 +152,8 @@ func ProxyUpdate(p *state.MailProxy, img state.Image) bool {
 	return true
 }
 
-func (e *Engine) saveProxy(f func(*state.MailProxy)) {
-	e.save(func(s *state.State) {
+func (e *Engine) saveProxy(f func(*state.MailProxy)) error {
+	return e.save(func(s *state.State) {
 		if s.MailProxy == nil {
 			s.MailProxy = &state.MailProxy{}
 		}
@@ -161,10 +161,58 @@ func (e *Engine) saveProxy(f func(*state.MailProxy)) {
 	})
 }
 
-func (e *Engine) proxyJournal(j *state.ProxyJournal, step string) {
+func (e *Engine) proxyJournal(j *state.ProxyJournal, step string) error {
 	j.Step = step
+	j.RestorePhase = ""
 	cp := *j
-	e.saveProxy(func(p *state.MailProxy) { p.Journal = &cp })
+	return e.saveProxy(func(p *state.MailProxy) { p.Journal = &cp })
+}
+
+func (e *Engine) proxyJournalPhase(j *state.ProxyJournal, step, phase string) error {
+	j.Step = step
+	j.RestorePhase = phase
+	cp := *j
+	return e.saveProxy(func(p *state.MailProxy) { p.Journal = &cp })
+}
+
+// pauseProxyRestore records a failed mail proxy restore that cannot safely
+// start the proxy yet. The proxy journal stays in state.json so
+// ReconcileProxy keeps the proxy stopped and restarting bulwark-agent retries.
+func (e *Engine) pauseProxyRestore(rl *runlog.Log, run control.Run, err error, note string) control.Run {
+	c := codes.Of(err)
+	if c == codes.Internal {
+		c = codes.RestoreFailed
+	}
+	run.Result = control.ResultFailed
+	run.Reason = &c
+	run.FinishedAt = e.Clock.Now().UTC()
+	run.Note = note
+	rl.Printf("failed: %v", err)
+	if note != "" {
+		rl.Printf("%s", note)
+	}
+	_ = e.saveProxy(func(p *state.MailProxy) {
+		r := run
+		p.Last = &r
+	})
+	AppendHistoryTo(e.Paths, run)
+	return run
+}
+
+func proxyPausedNote(err error, backupID string) string {
+	msg := plainReason(err)
+	if codes.Of(err) == codes.DiskFull {
+		return fmt.Sprintf("%s; the mail proxy data was not touched and the mail proxy stays stopped until you free disk space and run `systemctl restart bulwark-agent` to finish restoring backup %s", msg, backupID)
+	}
+	return fmt.Sprintf("%s; the mail proxy data was not changed and the mail proxy stays stopped. Fix the error and run `systemctl restart bulwark-agent` to finish restoring backup %s", msg, backupID)
+}
+
+func proxyPausedBetweenNote(err error) string {
+	return fmt.Sprintf("%s; the mail proxy data is between two states, don't start the mail proxy by hand, fix the error and run `systemctl restart bulwark-agent`", plainReason(err))
+}
+
+func proxyPausedDiscardNote(err error) string {
+	return fmt.Sprintf("%s; the backup is in place, only the old copy couldn't be removed. Fix the error and run `systemctl restart bulwark-agent`", plainReason(err))
 }
 
 func (e *Engine) finishProxy(rl *runlog.Log, run control.Run, result string, reason error, f func(*state.MailProxy)) control.Run {
@@ -242,6 +290,9 @@ func (e *Engine) UpdateProxy(ctx context.Context, img state.Image, rl *runlog.Lo
 
 	if cur != nil {
 		if err := e.stopProxyForBackup(ctx, j, rl); err != nil {
+			if codes.Of(err) == codes.DiskFull || errors.Is(err, backup.ErrUnreadableArchive) {
+				run.Note = fmt.Sprintf("%s; the mail proxy data was not changed and the previous version is running again", plainReason(err))
+			}
 			return e.undoProxy(ctx, j, run, rl, err, false)
 		}
 	}
@@ -262,6 +313,16 @@ func (e *Engine) stopProxyForBackup(ctx context.Context, j *state.ProxyJournal, 
 	}
 	if _, err := e.ProxyBackups().Create(ctx, rl.ID, j.From.Ref(), j.From.Version, j.From.Digest, ProxyVolume(), e.Clock.Now(), rl.Printf); err != nil {
 		return err
+	}
+	if plan, err := e.ProxyBackups().CheckRestore(ctx, rl.ID, j.From.Ref(), ProxyVolume()); err != nil {
+		if codes.Of(err) == codes.DiskFull || errors.Is(err, backup.ErrUnreadableArchive) {
+			return err
+		}
+		rl.Printf("warning: could not check rollback space for mail proxy backup %s: %v", rl.ID, err)
+	} else {
+		for _, w := range plan.Warnings {
+			rl.Printf("warning: %s", w)
+		}
 	}
 	j.BackupID = rl.ID
 	e.proxyJournal(j, proxyStepBackup)
@@ -389,14 +450,17 @@ func (e *Engine) undoProxy(ctx context.Context, j *state.ProxyJournal, run contr
 		return e.finishProxy(rl, run, control.ResultFailed, reason, skipIt)
 	}
 	result, why := control.ResultRolledBack, reason
+	if j.Step == proxyStepStop || j.Step == proxyStepBackup {
+		result = control.ResultFailed
+	}
 	// The data only needs the backup once the new version may have written it.
-	if j.BackupID != "" && (j.Step == proxyStepStart || j.Step == proxyStepWatch) {
-		if err := e.Docker.Stop(ctx, name, brokenStopTimeout); err != nil {
-			rl.Printf("warning: stop %s: %v", name, err)
+	if j.BackupID != "" && (j.Restored != nil || j.Step == proxyStepStart || j.Step == proxyStepWatch) {
+		paused, err := e.safeRestoreProxy(ctx, j, &run, rl, brokenStopTimeout, true)
+		if paused != nil {
+			return *paused
 		}
-		if err := e.restoreProxy(ctx, j, &run, rl); err != nil {
-			rl.Printf("restore failed: %v", err)
-			result, why = control.ResultFailed, err
+		if err != nil {
+			return e.pauseProxyRestore(rl, run, err, proxyPausedNote(err, j.BackupID))
 		}
 	}
 	if err := e.runProxy(ctx, *j.From, rl); err != nil {
@@ -406,20 +470,223 @@ func (e *Engine) undoProxy(ctx context.Context, j *state.ProxyJournal, run contr
 	return e.finishProxy(rl, run, result, why, skipIt)
 }
 
-// restoreProxy puts j's backup back into the stopped proxy's volume and notes
-// in run what that undid.
-func (e *Engine) restoreProxy(ctx context.Context, j *state.ProxyJournal, run *control.Run, rl *runlog.Log) error {
-	until := e.Clock.Now().UTC()
-	if err := e.ProxyBackups().Restore(ctx, j.BackupID, j.From.Ref(), ProxyVolume(), rl.Printf); err != nil {
-		return err
+// safeRestoreProxy executes or recovers the atomic two-phase restore of
+// j.BackupID into the mail proxy's volume.
+func (e *Engine) safeRestoreProxy(ctx context.Context, j *state.ProxyJournal, run *control.Run, rl *runlog.Log, stopTimeout time.Duration, mustComplete bool) (paused *control.Run, err error) {
+	vol := ProxyVolume()
+	helperImg := j.From.Ref()
+	if j.Restored != nil {
+		run.DataRestored = j.Restored
+		if j.RestoreDir != "" {
+			if err := e.stopWriter(ctx, layout.ContainerMailProxy, stopTimeout, rl); err != nil {
+				r := e.pauseProxyRestore(rl, *run, err, proxyPausedDiscardNote(err))
+				return &r, err
+			}
+			if err := e.ProxyBackups().DiscardAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); err != nil {
+				r := e.pauseProxyRestore(rl, *run, err, proxyPausedDiscardNote(err))
+				return &r, err
+			}
+			j.RestoreDir = ""
+			_ = e.proxyJournal(j, proxyStepWatch)
+		}
+		rl.Printf("mail proxy backup %s was already restored before the agent stopped, the data stays", j.Restored.Backup)
+		return nil, nil
 	}
-	from := until
-	if m, err := e.ProxyBackups().Get(j.BackupID); err == nil {
-		from = m.At
+
+	if cerr := e.Docker.CleanupHelpers(ctx); cerr != nil {
+		rl.Printf("warning: clean up helper containers: %v", cerr)
 	}
-	run.DataRestored = &control.DataRestored{Backup: j.BackupID, From: from, Until: until}
-	rl.Printf("the mail proxy's data is back as it was at %s; sign-ins, signatures and settings saved since then are lost", from.Format(time.RFC3339))
-	return nil
+
+	switch j.RestorePhase {
+	case state.PhaseCommit:
+		if err := e.stopWriter(ctx, layout.ContainerMailProxy, stopTimeout, rl); err != nil {
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedDiscardNote(err))
+			return &r, err
+		}
+		if j.RestoreDir != "" {
+			if err := e.ProxyBackups().DiscardAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); err != nil {
+				r := e.pauseProxyRestore(rl, *run, err, proxyPausedDiscardNote(err))
+				return &r, err
+			}
+			j.RestoreDir = ""
+		}
+		if j.Restored == nil {
+			until := e.Clock.Now().UTC()
+			from := until
+			if m, gerr := e.ProxyBackups().Get(j.BackupID); gerr == nil {
+				from = m.At
+			}
+			j.Restored = &control.DataRestored{Backup: j.BackupID, From: from, Until: until}
+			run.DataRestored = j.Restored
+		}
+		_ = e.proxyJournal(j, proxyStepWatch)
+		return nil, nil
+
+	case state.PhaseSwap:
+		if err := e.stopWriter(ctx, layout.ContainerMailProxy, stopTimeout, rl); err != nil {
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedBetweenNote(err))
+			return &r, err
+		}
+		if j.RestoreDir != "" {
+			if !mustComplete {
+				if uerr := e.ProxyBackups().UndoAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+					r := e.pauseProxyRestore(rl, *run, uerr, proxyPausedBetweenNote(uerr))
+					return &r, uerr
+				}
+				j.RestoreDir = ""
+				j.RestorePhase = ""
+				return nil, codes.Wrap(codes.Interrupted, errors.New("the mail proxy restore was interrupted during swap and was undone"))
+			}
+			m, merr := e.ProxyBackups().Get(j.BackupID)
+			if merr == nil {
+				if serr := e.ProxyBackups().SwapAll(ctx, m, helperImg, j.RestoreDir, rl.Printf); serr == nil {
+					if jerr := e.proxyJournalPhase(j, proxyStepWatch, state.PhaseCommit); jerr != nil {
+						if uerr := e.ProxyBackups().UndoAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+							r := e.pauseProxyRestore(rl, *run, jerr, proxyPausedBetweenNote(fmt.Errorf("%v (undo failed: %v)", jerr, uerr)))
+							return &r, jerr
+						}
+						j.RestoreDir = ""
+						_ = e.proxyJournal(j, proxyStepWatch)
+						r := e.pauseProxyRestore(rl, *run, jerr, proxyPausedNote(jerr, j.BackupID))
+						return &r, jerr
+					}
+					if derr := e.ProxyBackups().DiscardAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); derr != nil {
+						r := e.pauseProxyRestore(rl, *run, derr, proxyPausedDiscardNote(derr))
+						return &r, derr
+					}
+					j.RestoreDir = ""
+					j.Restored = &control.DataRestored{Backup: j.BackupID, From: m.At, Until: e.Clock.Now().UTC()}
+					run.DataRestored = j.Restored
+					_ = e.proxyJournal(j, proxyStepWatch)
+					return nil, nil
+				}
+			}
+			if uerr := e.ProxyBackups().UndoAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+				r := e.pauseProxyRestore(rl, *run, uerr, proxyPausedBetweenNote(uerr))
+				return &r, uerr
+			}
+			j.RestoreDir = ""
+			_ = e.proxyJournal(j, proxyStepWatch)
+		}
+
+	case state.PhaseStage:
+		if err := e.stopWriter(ctx, layout.ContainerMailProxy, stopTimeout, rl); err != nil {
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedNote(err, j.BackupID))
+			return &r, err
+		}
+		if j.RestoreDir != "" {
+			if derr := e.ProxyBackups().DiscardAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); derr != nil {
+				r := e.pauseProxyRestore(rl, *run, derr, proxyPausedNote(derr, j.BackupID))
+				return &r, derr
+			}
+			j.RestoreDir = ""
+		}
+		if !mustComplete {
+			j.RestorePhase = ""
+			return nil, codes.Wrap(codes.Interrupted, errors.New("the mail proxy restore was interrupted while unpacking; temporary files were removed"))
+		}
+		_ = e.proxyJournal(j, proxyStepWatch)
+	}
+
+	// Verify archive, fingerprint and free space before touching the volume.
+	if mustComplete {
+		if err := e.stopWriter(ctx, layout.ContainerMailProxy, stopTimeout, rl); err != nil {
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedNote(err, j.BackupID))
+			return &r, err
+		}
+	}
+
+	plan, err := e.ProxyBackups().CheckRestore(ctx, j.BackupID, helperImg, vol)
+	if err != nil {
+		if mustComplete {
+			_ = e.proxyJournal(j, proxyStepWatch)
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedNote(err, j.BackupID))
+			return &r, err
+		}
+		return nil, err
+	}
+
+	if !mustComplete {
+		if err := e.stopWriter(ctx, layout.ContainerMailProxy, stopTimeout, rl); err != nil {
+			return nil, err
+		}
+	}
+
+	j.RestoreDir = docker.NewRestoreDir()
+	if jerr := e.proxyJournalPhase(j, proxyStepWatch, state.PhaseStage); jerr != nil {
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		err := codes.Wrap(codes.RestoreFailed, fmt.Errorf("write mail proxy journal before staging: %w", jerr))
+		if mustComplete {
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedNote(err, j.BackupID))
+			return &r, err
+		}
+		return nil, err
+	}
+	if err := e.ProxyBackups().StageAll(ctx, plan, helperImg, j.RestoreDir, rl.Printf); err != nil {
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		if mustComplete {
+			_ = e.proxyJournal(j, proxyStepWatch)
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedNote(err, j.BackupID))
+			return &r, err
+		}
+		return nil, err
+	}
+
+	if jerr := e.proxyJournalPhase(j, proxyStepWatch, state.PhaseSwap); jerr != nil {
+		_ = e.ProxyBackups().DiscardAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf)
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		err := codes.Wrap(codes.RestoreFailed, fmt.Errorf("write mail proxy journal before swap: %w", jerr))
+		if mustComplete {
+			_ = e.proxyJournal(j, proxyStepWatch)
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedNote(err, j.BackupID))
+			return &r, err
+		}
+		return nil, err
+	}
+	if err := e.ProxyBackups().SwapAll(ctx, plan.Manifest, helperImg, j.RestoreDir, rl.Printf); err != nil {
+		if uerr := e.ProxyBackups().UndoAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedBetweenNote(fmt.Errorf("%v (undo failed: %v)", err, uerr)))
+			return &r, err
+		}
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		if mustComplete {
+			_ = e.proxyJournal(j, proxyStepWatch)
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedNote(err, j.BackupID))
+			return &r, err
+		}
+		return nil, err
+	}
+
+	if jerr := e.proxyJournalPhase(j, proxyStepWatch, state.PhaseCommit); jerr != nil {
+		if uerr := e.ProxyBackups().UndoAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); uerr != nil {
+			r := e.pauseProxyRestore(rl, *run, jerr, proxyPausedBetweenNote(fmt.Errorf("%v (undo failed: %v)", jerr, uerr)))
+			return &r, jerr
+		}
+		j.RestoreDir = ""
+		j.RestorePhase = ""
+		err := codes.Wrap(codes.RestoreFailed, fmt.Errorf("write mail proxy commit marker: %w", jerr))
+		if mustComplete {
+			_ = e.proxyJournal(j, proxyStepWatch)
+			r := e.pauseProxyRestore(rl, *run, err, proxyPausedNote(err, j.BackupID))
+			return &r, err
+		}
+		return nil, err
+	}
+
+	if derr := e.ProxyBackups().DiscardAll(ctx, vol, helperImg, j.RestoreDir, rl.Printf); derr != nil {
+		r := e.pauseProxyRestore(rl, *run, derr, proxyPausedDiscardNote(derr))
+		return &r, derr
+	}
+	j.RestoreDir = ""
+	j.Restored = &control.DataRestored{Backup: j.BackupID, From: plan.Manifest.At, Until: e.Clock.Now().UTC()}
+	run.DataRestored = j.Restored
+	_ = e.proxyJournal(j, proxyStepWatch)
+	rl.Printf("the mail proxy's data is back as it was at %s; sign-ins, signatures and settings saved since then are lost", plan.Manifest.At.Format(time.RFC3339))
+	return nil, nil
 }
 
 // RollbackProxy goes back to the previous version. The data stays, which an
@@ -439,6 +706,7 @@ func (e *Engine) RollbackProxy(ctx context.Context, restoreData bool, rl *runlog
 	backupID := ""
 	if restoreData {
 		if _, err := e.ProxyBackups().Get(p.BackupBefore); err != nil {
+			run.Note = fmt.Sprintf("%v; the mail proxy data was not changed and the mail proxy kept running", err)
 			return e.finishProxy(rl, run, control.ResultFailed, err, nil)
 		}
 		backupID = p.BackupBefore
@@ -454,15 +722,27 @@ func (e *Engine) RollbackProxy(ctx context.Context, restoreData bool, rl *runlog
 
 func (e *Engine) finishProxyRollback(ctx context.Context, j *state.ProxyJournal, run control.Run, rl *runlog.Log) control.Run {
 	name := layout.ContainerMailProxy
-	if err := e.Docker.Stop(ctx, name, proxyStopTimeout); err != nil {
-		rl.Printf("warning: stop %s: %v", name, err)
-	}
 	if j.BackupID != "" {
-		if err := e.restoreProxy(ctx, j, &run, rl); err != nil {
-			if err2 := e.Docker.Start(ctx, name); err2 != nil {
-				rl.Printf("warning: start %s: %v", name, err2)
+		paused, err := e.safeRestoreProxy(ctx, j, &run, rl, proxyStopTimeout, false)
+		if paused != nil {
+			return *paused
+		}
+		if err != nil {
+			c, ierr := e.Docker.Inspect(ctx, name)
+			keptRunning := j.Step == proxyStepWatch && j.RestorePhase == "" && ierr == nil && c.Running
+			if !keptRunning {
+				if err2 := e.Docker.Start(ctx, name); err2 != nil {
+					rl.Printf("warning: start %s: %v", name, err2)
+				}
+				run.Note = fmt.Sprintf("%s; the mail proxy data was not changed and the mail proxy is running again with it", plainReason(err))
+			} else {
+				run.Note = fmt.Sprintf("%s; the mail proxy data was not changed and the mail proxy kept running", plainReason(err))
 			}
 			return e.finishProxy(rl, run, control.ResultFailed, err, nil)
+		}
+	} else {
+		if err := e.Docker.Stop(ctx, name, proxyStopTimeout); err != nil {
+			rl.Printf("warning: stop %s: %v", name, err)
 		}
 	}
 	if err := e.runProxy(ctx, *j.From, rl); err != nil {
@@ -509,8 +789,8 @@ func (e *Engine) RecoverProxy(ctx context.Context, rl *runlog.Log) *control.Run 
 	if j.From == nil {
 		run.Action = RunProxyInstall
 	}
-	interrupted := codes.Wrap(codes.Interrupted, fmt.Errorf("the agent stopped at step %s", j.Step))
-	rl.Printf("the agent stopped during this mail proxy run at step %q, recovering", j.Step)
+	interrupted := codes.Wrap(codes.Interrupted, fmt.Errorf("the agent stopped at step %s", j.StepLabel()))
+	rl.Printf("the agent stopped during this mail proxy run at step %q, recovering", j.StepLabel())
 	var r control.Run
 	switch {
 	case j.Rollback:

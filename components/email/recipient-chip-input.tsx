@@ -12,7 +12,7 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components
 import { useContextMenu, isContextMenuKey } from "@/hooks/use-context-menu";
 import { cn } from "@/lib/cn";
 import { isComposingKey } from "@/lib/composing-key";
-import { isValidEmail } from "@/lib/validation";
+import { isValidRecipient } from "@/lib/validation";
 import { recipientDisplayName } from "@/lib/recipient-announcements";
 import {
   defaultSuggestionIndex,
@@ -365,7 +365,7 @@ export function RecipientChipInput({
 
     // A comma or semicolon after a complete address adds it, as in other mail
     // clients. Inside a name ("Doe, John" <...>) it is typed normally.
-    if ((e.key === ',' || e.key === ';') && isValidEmail(parseRecipient(inputText.trim()).email)) {
+    if ((e.key === ',' || e.key === ';') && isValidRecipient(parseRecipient(inputText.trim()).email)) {
       e.preventDefault();
       if (highlightIndex >= 0) onInsertAutocomplete(autocompleteResults[highlightIndex], field);
       else commitCurrentInput();
@@ -379,7 +379,7 @@ export function RecipientChipInput({
     const trimmedInput = inputText.trim();
     const commitOnKey =
       ((e.key === 'Enter' || e.key === 'Tab') && trimmedInput) ||
-      (e.key === ' ' && isValidEmail(trimmedInput));
+      (e.key === ' ' && isValidRecipient(trimmedInput));
     if (commitOnKey) {
       if (e.key !== 'Tab') e.preventDefault();
       commitCurrentInput();

@@ -171,9 +171,15 @@
       "other_account": "Logowanie zostało przyjęte, ale serwer poczty nie potwierdza, że to to samo konto.",
       "name_in_use": "Ten adres należał do innego konta, które nadal jest w tej przeglądarce. Najpierw usuń stąd tamto konto, a potem zaloguj się ponownie.",
       "not_waiting": "Na to konto zalogowano się na innej karcie lub zostało tam usunięte. Otwórz ponownie stronę logowania.",
-      "account_limit": "Lista kont jest pełna. Najpierw usuń stąd jedno konto, a potem zaloguj się ponownie."
+      "account_limit": "Lista kont jest pełna. Najpierw usuń stąd jedno konto, a potem zaloguj się ponownie.",
+      "store_not_cleared": "Nie udało się odłożyć na bok danych przechowywanych na tym urządzeniu pod tą nazwą. Zamknij pozostałe karty Bulwarka i spróbuj ponownie.",
+      "browser_storage_full": "Pamięć przeglądarki dla Bulwarka jest pełna, dlatego nie udało się odłożyć na bok danych przechowywanych tu pod tą nazwą. Wyloguj konto, którego już tu nie potrzebujesz, i spróbuj ponownie albo usuń dane tej witryny w ustawieniach przeglądarki. Spowoduje to też usunięcie przechowywanych tu niewysłanych wiadomości."
     },
+    "remove_unsent": "Razem z tym kontem usuniemy: {items}.",
+    "remove_unsent_unknown": "To konto może mieć tu niewysłane wiadomości lub niezapisane zmiany. Zostaną usunięte.",
     "sign_in_as_new": "Zaloguj się jako nowe konto",
+    "sign_out_unfinished": "Wylogowanie nie zostało dokończone, więc ta przeglądarka może być nadal zalogowana. Kończy to także usunięcie danych tej witryny w przeglądarce.",
+    "sign_out_again": "Wyloguj się ponownie",
     "show_password": "Pokaż hasło",
     "hide_password": "Ukryj hasło",
     "totp_toggle": "Mam kod z aplikacji uwierzytelniającej",
@@ -1303,6 +1309,7 @@
     "saving": "Zapisywanie...",
     "draft_saved": "Szkic zapisany",
     "save_failed": "Nie udało się zapisać",
+    "plugin_save_failed": "Nie zapisano szkicu, ponieważ wtyczka nie mogła go przygotować.",
     "discard_signed_out": "Wersja robocza nie została usunięta: konto, w którym ją zapisano, nie jest już zalogowane. Pozostaje w wersjach roboczych tego konta.",
     "to_placeholder": "Adresy e-mail odbiorców",
     "cc_placeholder": "Odbiorcy DW",
@@ -6989,6 +6996,19 @@
     "reload": "Odśwież"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# niewysłana wiadomość} few {# niewysłane wiadomości} many {# niewysłanych wiadomości} other {# niewysłanej wiadomości}}",
+      "changes": "{count, plural, one {# zmiana niezapisana na serwerze} few {# zmiany niezapisane na serwerze} many {# zmian niezapisanych na serwerze} other {# zmiany niezapisanej na serwerze}}"
+    },
+    "set_aside": {
+      "text": "Przechowywane na tym urządzeniu w zamknięciu, z wcześniejszego konta o tej nazwie: {items}.",
+      "text_unknown": "Na tym urządzeniu mogą być przechowywane w zamknięciu niewysłane wiadomości lub niezapisane zmiany wcześniejszego konta o tej nazwie.",
+      "delete": "Usuń",
+      "delete_note": "Nie są wyświetlane ani wysyłane. Usunięcia nie można cofnąć.",
+      "checking": "Bulwark jeszcze sprawdza coś, co jest przechowywane na tym urządzeniu dla tego konta. Pomoże zamknięcie jego pozostałych kart.",
+      "own": "Twoje wcześniejsze niewysłane wiadomości i zmiany są przechowywane na tym urządzeniu. Wrócą, gdy nic innego nie będzie czekać na wysłanie.",
+      "since": "Od {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Czytaj i pisz pocztę na tym urządzeniu bez połączenia.",
@@ -10501,6 +10521,9 @@
       "website_url": "Adres URL strony internetowej firmy",
       "username_placeholder": "Tekst zastępczy pola e-mail przy logowaniu",
       "forgot_password_url": "Adres URL dla „Nie pamiętasz hasła?”",
+      "welcome_title": "Tytuł powitalny",
+      "welcome_text": "Tekst powitalny",
+      "welcome_text_description": "Wyświetlany razem z tytułem na karcie logowania lub obok niej w układzie podzielonym na szerokim ekranie. Pusty wiersz rozpoczyna nowy akapit. Działają **pogrubienie**, *kursywa* i [linki](https://example.com).",
       "accessibility_statement_url": "Adres URL deklaracji dostępności",
       "accessibility_feedback_url": "Zgłoś barierę (adres URL lub e-mail)",
       "feedback_placeholder": "{url} lub {email}",

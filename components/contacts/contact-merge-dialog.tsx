@@ -10,6 +10,7 @@ import { genderText } from "@/lib/contacts/gender";
 import { formatAddressLines } from "@/lib/address-format";
 import { formatContactDate } from "@/lib/contact-dates";
 import { cn } from "@/lib/cn";
+import { foldCase } from "@/lib/lower-case-same-length";
 import type { ContactCard } from "@/lib/jmap/types";
 import { memberKeys, planMerge, type MergePlan } from "@/lib/contacts/merge";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
@@ -61,11 +62,11 @@ export function ContactMergeDialog({ cards: initialCards, pickFor, candidates = 
   const collator = useMemo(() => new Intl.Collator(locale, { sensitivity: "base", numeric: true }), [locale]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = foldCase(query.trim());
     const suggestedIds = new Set(suggested.map((c) => c.id));
     return candidates
       .filter((c) => !suggestedIds.has(c.id))
-      .filter((c) => !q || `${getContactDisplayName(c)} ${Object.values(c.emails ?? {}).map((e) => e.address).join(" ")}`.toLowerCase().includes(q))
+      .filter((c) => !q || foldCase(`${getContactDisplayName(c)} ${Object.values(c.emails ?? {}).map((e) => e.address).join(" ")}`).includes(q))
       // By name, as the contact list sorts, in the UI language's order.
       .sort((a, b) => collator.compare(getContactDisplayName(a) || getContactPrimaryEmail(a) || "", getContactDisplayName(b) || getContactPrimaryEmail(b) || ""))
       .slice(0, 200);
@@ -157,7 +158,7 @@ export function ContactMergeDialog({ cards: initialCards, pickFor, candidates = 
     { label: tc("detail.related_contacts"), values: Object.keys(r.relatedTo ?? {}) },
     { label: tc("detail.crypto_keys"), values: Object.keys(r.cryptoKeys ?? {}).length > 0 ? [tm("merge_kept")] : [] },
     { label: tm("merge_photo"), values: Object.keys(r.media ?? {}).length > 0 ? [tm("merge_kept")] : [] },
-    { label: t("t_notes"), values: Object.values(r.notes ?? {}).map((n) => n.note).filter(Boolean), multiline: true },
+    { label: t("t_notes"), values: Object.values(r.notes ?? {}).map((n) => n.note).filter((note) => note?.trim()), multiline: true },
     { label: t("t_categories"), values: contactKeywordNames(r.keywords) },
     { label: t("groups"), values: groupNames },
   ].filter((row) => row.values.length > 0);

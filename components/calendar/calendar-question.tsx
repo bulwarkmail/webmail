@@ -11,6 +11,7 @@ import { getEventEndDate } from "@/lib/calendar-utils";
 import { isRecurringEvent } from "@/components/calendar/series-scope";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { cn } from "@/lib/cn";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 /** Something else that answers its own keys: a dialog, a menu, a toast. */
 const OTHER_LAYER = '[role="dialog"], [role="alertdialog"], [role="menu"], .toast-item';
@@ -149,8 +150,8 @@ export function cancellationsSent(event: CalendarEvent, userEmails: string[], se
   if (!sendScheduling || !userOrganizes(event, userEmails)) return 0;
   // Nobody is written to about a meeting that is over.
   if (!isRecurringEvent(event) && getEventEndDate(event).getTime() < Date.now()) return 0;
-  const mine = new Set(userEmails.map((email) => email.trim().toLowerCase()));
-  return getParticipantList(event).filter((p) => !p.isOrganizer && !mine.has(p.email.trim().toLowerCase())).length;
+  const mine = new Set(userEmails.map(calendarAddressKey));
+  return getParticipantList(event).filter((p) => !p.isOrganizer && !mine.has(calendarAddressKey(p.email))).length;
 }
 
 /**

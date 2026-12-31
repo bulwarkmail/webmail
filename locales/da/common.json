@@ -171,9 +171,15 @@
       "other_account": "Login blev accepteret, men mailserveren bekræfter ikke, at det er den samme konto.",
       "name_in_use": "Adressen tilhørte en anden konto, som stadig er i denne browser. Fjern først den konto her, og log derefter ind igen.",
       "not_waiting": "Denne konto blev logget ind eller fjernet i en anden fane. Åbn loginsiden igen.",
-      "account_limit": "Kontolisten er fuld. Fjern først en konto her, og log derefter ind igen."
+      "account_limit": "Kontolisten er fuld. Fjern først en konto her, og log derefter ind igen.",
+      "store_not_cleared": "Data, der er gemt på denne enhed under dette navn, kunne ikke lægges til side. Luk Bulwarks andre faner, og prøv igen.",
+      "browser_storage_full": "Browserens lager til Bulwark er fuldt, så data, der er gemt her under dette navn, kunne ikke lægges til side. Log ud af en konto, du ikke længere har brug for her, og prøv igen, eller slet dette websteds data i browserens indstillinger. Det sletter også usendte beskeder, der er gemt her."
     },
+    "remove_unsent": "Slettes sammen med denne konto: {items}.",
+    "remove_unsent_unknown": "Denne konto kan have usendte beskeder eller ikke-gemte ændringer her. De slettes.",
     "sign_in_as_new": "Log ind som ny konto",
+    "sign_out_unfinished": "Du blev ikke logget helt ud, så denne browser kan stadig være logget ind. Det slutter også, hvis du sletter dette websteds data i browseren.",
+    "sign_out_again": "Log ud igen",
     "show_password": "Vis adgangskode",
     "hide_password": "Skjul adgangskode",
     "totp_toggle": "Jeg har en kode fra min godkendelsesapp",
@@ -1305,6 +1311,7 @@
     "add_link": "Tilføj link",
     "draft_saved": "Kladde gemt",
     "save_failed": "Kunne ikke gemme",
+    "plugin_save_failed": "Kladden blev ikke gemt, fordi et plugin ikke kunne klargøre den.",
     "discard_signed_out": "Kladden blev ikke slettet: kontoen, den blev gemt i, er ikke længere logget ind. Den bliver i den kontos kladder.",
     "to_placeholder": "Modtageres e-mailadresser",
     "cc_placeholder": "Cc-modtagere",
@@ -6986,6 +6993,19 @@
     "reload": "Genindlæs"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# usendt besked} other {# usendte beskeder}}",
+      "changes": "{count, plural, one {# ændring, der ikke blev gemt på serveren} other {# ændringer, der ikke blev gemt på serveren}}"
+    },
+    "set_aside": {
+      "text": "Ligger lukket på denne enhed fra en tidligere konto med dette navn: {items}.",
+      "text_unknown": "Der kan ligge usendte beskeder eller ikke-gemte ændringer fra en tidligere konto med dette navn lukket på denne enhed.",
+      "delete": "Slet",
+      "delete_note": "De hverken vises eller sendes. Sletningen kan ikke fortrydes.",
+      "checking": "Bulwark kontrollerer stadig noget, der er gemt på denne enhed til denne konto. Det hjælper at lukke de andre faner.",
+      "own": "Dine tidligere beskeder og ændringer, der ikke er sendt, er gemt på denne enhed. De kommer tilbage, når intet andet venter på at blive sendt.",
+      "since": "Siden {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Læs og skriv mail på denne enhed uden forbindelse.",
@@ -10498,6 +10518,9 @@
       "website_url": "URL til firmaets websted",
       "username_placeholder": "Eksempeltekst til e-mailadressen ved login",
       "forgot_password_url": "URL til \"Har du glemt din adgangskode?\"",
+      "welcome_title": "Velkomstoverskrift",
+      "welcome_text": "Velkomsttekst",
+      "welcome_text_description": "Vises sammen med overskriften i loginkortet eller ved siden af det i det delte layout på en bred skærm. En tom linje starter et nyt afsnit. **Fed**, *kursiv* og [links](https://example.com) virker.",
       "accessibility_statement_url": "URL til tilgængelighedserklæring",
       "accessibility_feedback_url": "Rapportér en barriere (URL eller e-mailadresse)",
       "feedback_placeholder": "{url} eller {email}",

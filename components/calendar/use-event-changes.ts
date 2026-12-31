@@ -11,7 +11,7 @@ import type { AnswerTarget } from "@/lib/calendar-delegate";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { isRecurringEvent, useScopeSeen } from "@/components/calendar/series-scope";
-import { looksLikeEmailAddress } from "@/lib/validation";
+import { guestAddress } from "@/lib/validation";
 import type { RecurrenceOption, useRecurrenceField } from "@/components/calendar/recurrence-field";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
 import type { useEventPermissions, useEventGuests, useEventFiles } from "@/components/calendar/use-event-guests";
@@ -100,7 +100,7 @@ export function useEventDiscard(
   useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
 
   const repeats = !!event && isRecurringEvent(event);
-  const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || looksLikeEmailAddress(guestText.trim()));
+  const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || !!guestAddress(guestText));
   const scopeSeen = useScopeSeen(scoped);
   const series = {
     repeats,

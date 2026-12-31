@@ -127,7 +127,7 @@ describe('after sharing with someone new (pim-26)', () => {
   it('reports who was added, not a change or a removal', async () => {
     const report = {
       id: 'r1', name: 'report.pdf', serverName: 'report.pdf', isDirectory: false, contentType: 'application/pdf', contentLength: 5,
-      lastModified: '', blobId: 'b', parentId: null, shareWith: { 'p-old': { mayRead: true } },
+      lastModified: '', blobId: 'b', parentId: null, shareWith: { 'p-old': { mayRead: true } }, myRights: { mayShare: true },
     } as unknown as FileResource;
     const client = showRoot();
     const onShare = vi.fn(async () => {});
@@ -141,6 +141,39 @@ describe('after sharing with someone new (pim-26)', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'add new' })); });
     expect(onShare).toHaveBeenLastCalledWith('r1', 'p-new', { mayRead: true });
     expect(onShared).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }), 'p-new');
+  });
+
+  it('is offered on a folder, and on a file only with the right to share it', () => {
+    const node = { serverName: '', contentType: '', contentLength: 5, lastModified: '', parentId: null };
+    const resources = [
+      { ...node, id: 'd1', name: 'Plans', isDirectory: true },
+      { ...node, id: 'f1', name: 'bare.pdf', isDirectory: false },
+      { ...node, id: 'f2', name: 'shareable.pdf', isDirectory: false, myRights: { mayShare: true } },
+    ] as unknown as FileResource[];
+    render(<FileBrowser {...browserProps(showRoot())} resources={resources} sharingEnabled onShare={vi.fn()} />);
+    const offered = (name: string) => {
+      fireEvent.contextMenu(screen.getByTitle(name));
+      const found = !!screen.queryByRole('menuitem', { name: 'files_share' });
+      fireEvent.keyDown(document, { key: 'Escape' });
+      return found;
+    };
+    expect(resources.map((r) => offered(r.name))).toEqual([true, false, true]);
+  });
+
+  it('offers to edit an office document only where the folder lets the user write', () => {
+    const file = { serverName: '', contentType: '', contentLength: 5, lastModified: '', name: 'plan.docx', isDirectory: false, isShared: true };
+    const folder = (id: string, mayModifyContent: boolean) => ({ id, name: id, isDirectory: true, isShared: true, parentId: null, myRights: { mayRead: true, mayModifyContent } });
+    const client = showRoot();
+    useFileStore.setState({ allFolders: [folder('acc:ro', false), folder('acc:rw', true)] as never });
+    const offered = (parentId: string) => {
+      const view = render(<FileBrowser {...browserProps(client)} resources={[{ ...file, id: `acc:${parentId}-f`, parentId }] as unknown as FileResource[]}
+        isOfficeEditable={() => true} onEditFile={vi.fn()} />);
+      fireEvent.contextMenu(screen.getByTitle('plan.docx'));
+      const found = !!screen.queryByRole('menuitem', { name: 'office_edit' });
+      view.unmount();
+      return found;
+    };
+    expect([offered('acc:ro'), offered('acc:rw')]).toEqual([false, true]);
   });
 
   it('links the person to the node as it is listed for them, a file with its preview', () => {

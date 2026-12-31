@@ -9,6 +9,7 @@ import type { JmapErrorInfo } from './core/errors';
 import type { JmapResponse } from './core/protocol';
 import type { DeliveryStatus, Email, EmailAddress, EmailSubmission, Identity, RejectedRecipient } from './types';
 import type { MessagePriority } from '@/lib/message-priority';
+import { toAsciiEmail } from '@/lib/idn';
 import { splitMailbox } from '@/lib/rfc5322-mailbox';
 import { generateUUID } from '@/lib/uuid';
 
@@ -311,13 +312,19 @@ export function generateMessageId(fromEmail: string): string {
   return `${Date.now().toString(36)}.${generateUUID()}@${domain}`;
 }
 
+/** A recipient as the headers and the envelope carry it: name and address apart, the domain in ASCII form. */
+export function recipientMailbox(recipient: string): { name?: string; email: string } {
+  const mailbox = splitMailbox(recipient);
+  return { ...mailbox, email: toAsciiEmail(mailbox.email) };
+}
+
 export function normalizeEnvelopeRecipients(recipients?: Array<string | EmailAddress>): Array<{ email: string }> {
   // The JMAP envelope rcptTo/mailFrom take a bare addr-spec, not an RFC 5322
   // mailbox. `to`/`cc`/`bcc` may arrive as "Name <addr>"; strip the display
   // name or the submission validator rejects the whole envelope (#…).
   return (recipients || [])
     .map((recipient) => typeof recipient === 'string' ? splitMailbox(recipient).email : recipient.email)
-    .map((email) => email.trim())
+    .map((email) => toAsciiEmail(email.trim()))
     .filter(Boolean)
     .map((email) => ({ email }));
 }

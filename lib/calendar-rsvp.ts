@@ -14,6 +14,7 @@ import {
 } from '@/lib/calendar-invitation';
 import { isOrganizer } from '@/lib/calendar-participants';
 import { dayToAnswer, inInvitationAccount } from '@/lib/invitation-update';
+import { calendarAddressKey } from '@/lib/calendar-address';
 
 export type RsvpStatus = 'accepted' | 'tentative' | 'declined';
 export type ParticipantMatch = { id: string; participant: CalendarParticipant };
@@ -77,8 +78,8 @@ export function joinAddress(
   identities: ReadonlyArray<{ email?: string | null; name?: string | null }>,
 ): { email: string; name?: string } | undefined {
   const own = identities.filter((i): i is { email: string; name?: string | null } => Boolean(i.email));
-  const recipients = [...(email.to ?? []), ...(email.cc ?? [])].map((a) => a.email?.toLowerCase());
-  const match = own.find((i) => recipients.includes(i.email.toLowerCase())) ?? own[0];
+  const recipients = [...(email.to ?? []), ...(email.cc ?? [])].map((a) => calendarAddressKey(a.email));
+  const match = own.find((i) => recipients.includes(calendarAddressKey(i.email))) ?? own[0];
   if (!match) return undefined;
   return { email: match.email, ...(match.name ? { name: match.name } : {}) };
 }
