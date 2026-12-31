@@ -12,6 +12,7 @@ import {
   clearStalwartAuthContextInStore,
   readStalwartAuthContextFromStore,
   setStalwartAuthContextInStore,
+  wopiSignInOf,
 } from '@/lib/stalwart/auth-context';
 
 vi.mock('@/lib/auth/session-secret', () => ({ getSessionSecret: () => 's'.repeat(64), hasSessionSecret: () => true }));
@@ -72,6 +73,21 @@ describe('the sign-in context of a long access token', () => {
     expect(readStalwartAuthContextFromStore(store, 0)).toBeNull();
     cache(0, access);
     expect(readStalwartAuthContextFromStore(store, 0)).not.toBeNull();
+  });
+
+  // A sign-out clears the token first, or the page asks again after it did.
+  it.each([500, 3000])('still names the sign-in whose editors end once its token of %i is gone or replaced', async (length) => {
+    const access = accessToken(length);
+    cache(0, access);
+    write(0, access);
+    const signIn = await wopiSignInOf(store, 0);
+    expect(signIn?.username).toBe('user@example.org');
+    cache(0, accessToken(length));
+    expect(await wopiSignInOf(store, 0)).toEqual(signIn);
+    store.delete('jmap_at');
+    expect(await wopiSignInOf(store, 0)).toEqual(signIn);
+    clearStalwartAuthContextInStore(store, 0);
+    expect(await wopiSignInOf(store, 0)).toBeNull();
   });
 
   it('fits no other slot, not even with its token', () => {

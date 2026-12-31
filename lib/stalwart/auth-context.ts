@@ -56,7 +56,7 @@ const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').trim().replace(/\/+$
  */
 interface ContextBesideToken extends Omit<StalwartAuthContext, 'authHeader'> {
   tokenHash: string;
-  /** The token wasn't cached, for its length, until the context needed it (makeRoomForSignIn). */
+  /** The token wasn't cached, for its length, until the context needed it (makeRoom). */
   cachedForThis?: true;
 }
 
@@ -286,15 +286,26 @@ export async function rememberedSessionPastMaxAge(session: SessionCredentials, r
 }
 
 /**
+ * Whose sign-in the slot's context was written for, also when the token it
+ * was sealed beside is gone. Only for ending that sign-in: it says nothing
+ * about who is signed in now.
+ */
+function sealedSignIn(cookieStore: CookieStore, slot: number): Pick<StalwartAuthContext, 'username' | 'signedInAt'> | null {
+  const beside = contextBesideToken(cookieStore, slot);
+  const context = beside ? { ...beside, authHeader: '' } : readStalwartAuthContextFromStore(cookieStore, slot);
+  return isValidContext(context) ? { username: context.username, signedInAt: context.signedInAt } : null;
+}
+
+/**
  * The sign-in a slot's office editor tokens belong to, as the editor launch
  * records it: the context's login and sign-in time, which counts from when
  * the limits were first enforced when the context has none. Null without a
  * context.
  */
 export async function wopiSignInOf(cookieStore: CookieStore, slot: number): Promise<WopiSignIn | null> {
-  const context = readStalwartAuthContextFromStore(cookieStore, slot);
-  if (!context) return null;
-  return { username: context.username, signedInAt: context.signedInAt ?? await limitsEnforcedSince() };
+  const signIn = sealedSignIn(cookieStore, slot);
+  if (!signIn) return null;
+  return { username: signIn.username, signedInAt: signIn.signedInAt ?? await limitsEnforcedSince() };
 }
 
 /**
