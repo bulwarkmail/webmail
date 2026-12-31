@@ -165,6 +165,8 @@ Promise.resolve()
         logger.warn("Failed to issue setup token", { error: errorMessage(err) });
       }
     }
+    const { reportServersWithoutClientSecret } = await import("./lib/oauth/token-exchange");
+    reportServersWithoutClientSecret();
     if (!shared) setLocalBootState("done");
   })
   .then(async () => {

@@ -121,6 +121,30 @@ describe('admin config secrets stay on the server', () => {
     expect(stored[0]!.oauth).toBeUndefined();
   });
 
+  it('keeps the file a client secret is read from as the configuration has it, and never takes one', async () => {
+    const withFile = { ...SERVER, oauth: { clientId: 'bulwark', clientSecretFile: '/run/secrets/bridge' } };
+    await patchConfig(req('/api/admin/config', 'PATCH', { jmapServers: [withFile] }));
+    expect(parseJmapServers(configManager.get('jmapServers'))[0]!.oauth).toEqual({ clientId: 'bulwark' });
+
+    await configManager.setAdminConfig({ jmapServers: [withFile] });
+    const shown = await (await getConfig(req('/api/admin/config', 'GET'))).json();
+    expect(shown.jmapServers.value[0].oauth).toMatchObject({ clientId: 'bulwark', hasClientSecret: true });
+    expect(JSON.stringify(shown)).not.toContain('/run/secrets/bridge');
+    shown.jmapServers.value[0].oauth.clientSecretFile = '/etc/passwd';
+    expect((await patchConfig(req('/api/admin/config', 'PATCH', { jmapServers: shown.jmapServers.value }))).status).toBe(200);
+    expect(parseJmapServers(configManager.get('jmapServers'))[0]!.oauth).toEqual(withFile.oauth);
+  });
+
+  it('marks a server the global client secret is not used for, until it has its own', async () => {
+    const marked = async (oauth: Record<string, string>) => {
+      await configManager.setAdminConfig({ oauthClientId: 'webmail', oauthClientSecret: 'global-s3cret', jmapServers: [{ ...SERVER, oauth }] });
+      return (await (await getConfig(req('/api/admin/config', 'GET'))).json()).jmapServers.value[0].oauth.needsClientSecret;
+    };
+    expect(await marked({ clientId: 'bulwark' })).toBe(true);
+    expect(await marked({ clientId: 'webmail' })).toBeUndefined();
+    expect(await marked({ clientId: 'bulwark', clientSecret: 'own' })).toBeUndefined();
+  });
+
   it('takes only the known ways to send a client secret, and keeps one set for a server', async () => {
     expect((await patchConfig(req('/api/admin/config', 'PATCH', { oauthTokenAuthMethod: 'basic' }))).status).toBe(400);
     const withMethod = (tokenAuthMethod: unknown) => ({ jmapServers: [{ ...SERVER, oauth: { ...SERVER.oauth, tokenAuthMethod } }] });

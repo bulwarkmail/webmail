@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { configManager } from '@/lib/admin/config-manager';
 import { CONFIG_ENV_MAP } from '@/lib/admin/types';
-import { parseJmapServers } from '@/lib/admin/jmap-servers';
+import { parseJmapServers, withStoredClientSecrets } from '@/lib/admin/jmap-servers';
 import { mailProxyIsMainServer } from '@/lib/mail-proxy/use-for-sign-in';
 import { effectiveConsent, updateState, reschedule } from '@/lib/telemetry';
 import { logger } from '@/lib/logger';
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
       if (value != null && !Array.isArray(value)) {
         return NextResponse.json({ error: 'jmapServers must be an array' }, { status: 400 });
       }
-      const sanitized = parseJmapServers(value);
+      const sanitized = parseJmapServers(withStoredClientSecrets(value, []));
       const incomingCount = Array.isArray(value) ? value.length : 0;
       if (sanitized.length !== incomingCount) {
         return NextResponse.json(

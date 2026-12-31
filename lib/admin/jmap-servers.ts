@@ -10,6 +10,12 @@ export interface JmapServerOAuthConfig {
   clientId?: string;
   issuerUrl?: string;
   clientSecret?: string;
+  /**
+   * Path of a file the secret is read from, as OAUTH_CLIENT_SECRET_FILE is.
+   * Only from the environment or config.json, never from the dashboard, which
+   * must not name a file of this server to send anywhere (withStoredClientSecrets).
+   */
+  clientSecretFile?: string;
   /** How the client secret goes to this server's provider; absent for automatic. Never sent to the browser outside the admin dashboard. */
   tokenAuthMethod?: SecretMethod;
   /** Text of this server's sign-in button, e.g. "Sign in with Google"; the generic SSO label otherwise. */
@@ -50,6 +56,8 @@ export interface JmapServerEntry {
      * back. Never persisted.
      */
     hasClientSecret?: boolean;
+    /** On the same view: serversWithoutClientSecret (lib/oauth/token-exchange.ts). Never persisted. */
+    needsClientSecret?: boolean;
   };
 }
 
@@ -105,15 +113,17 @@ export function parseJmapServers(raw: unknown): JmapServerEntry[] {
       const clientId = typeof o.clientId === 'string' ? o.clientId.trim() : '';
       const issuerUrl = typeof o.issuerUrl === 'string' ? trimUrl(o.issuerUrl) : '';
       const clientSecret = typeof o.clientSecret === 'string' ? o.clientSecret : '';
+      const clientSecretFile = typeof o.clientSecretFile === 'string' ? o.clientSecretFile.trim() : '';
       const tokenAuthMethod = isTokenAuthMethod(o.tokenAuthMethod) && o.tokenAuthMethod !== 'auto' ? o.tokenAuthMethod : undefined;
       const buttonLabel = typeof o.buttonLabel === 'string' ? o.buttonLabel.trim().slice(0, 64) : '';
       // Kept as written: some providers' logout path ends in a slash.
       const endSessionUrl = typeof o.endSessionUrl === 'string' ? o.endSessionUrl.trim() : '';
-      if (clientId || issuerUrl || clientSecret || tokenAuthMethod || endSessionUrl) {
+      if (clientId || issuerUrl || clientSecret || clientSecretFile || tokenAuthMethod || endSessionUrl) {
         oauth = {};
         if (clientId) oauth.clientId = clientId;
         if (issuerUrl && parseHttpUrl(issuerUrl)) oauth.issuerUrl = issuerUrl;
         if (clientSecret) oauth.clientSecret = clientSecret;
+        if (clientSecretFile) oauth.clientSecretFile = clientSecretFile;
         if (tokenAuthMethod) oauth.tokenAuthMethod = tokenAuthMethod;
         if (buttonLabel) oauth.buttonLabel = buttonLabel;
         if (endSessionUrl && parseHttpUrl(endSessionUrl)) oauth.endSessionUrl = endSessionUrl;
@@ -195,9 +205,9 @@ export function redactJmapServers(servers: JmapServerEntry[]): PublicJmapServerE
 export function redactJmapServersForAdmin(servers: JmapServerEntry[]): JmapServerEntry[] {
   return servers.map((s) => {
     if (!s.oauth) return s;
-    const { clientSecret, hasClientSecret: _ignored, ...rest } = s.oauth;
+    const { clientSecret, clientSecretFile, hasClientSecret: _ignored, ...rest } = s.oauth;
     void _ignored;
-    return { ...s, oauth: { ...rest, ...(clientSecret ? { hasClientSecret: true } : {}) } };
+    return { ...s, oauth: { ...rest, ...(clientSecret || clientSecretFile ? { hasClientSecret: true } : {}) } };
   });
 }
 
@@ -206,23 +216,23 @@ export function redactJmapServersForAdmin(servers: JmapServerEntry[]): JmapServe
  * stored. The dashboard never holds the secret, so an entry that still has an
  * OAuth block but names no `clientSecret` keeps the stored one; an explicit
  * empty string clears it, and dropping the OAuth block drops the secret with
- * it. Operates on the raw request value so the caller can still validate it.
+ * it. The path of a secret's file comes from the stored entry alone, whatever
+ * was sent. Operates on the raw request value so the caller can still validate it.
  */
 export function withStoredClientSecrets(incoming: unknown, stored: JmapServerEntry[]): unknown {
   if (!Array.isArray(incoming)) return incoming;
-  const secrets = new Map<string, string>();
-  for (const entry of stored) {
-    if (entry.oauth?.clientSecret) secrets.set(entry.id, entry.oauth.clientSecret);
-  }
+  const storedOAuth = new Map(stored.map((entry) => [entry.id, entry.oauth]));
   return incoming.map((item) => {
     if (!item || typeof item !== 'object') return item;
     const e = item as Record<string, unknown>;
     if (typeof e.id !== 'string' || !e.oauth || typeof e.oauth !== 'object') return item;
     const o = e.oauth as Record<string, unknown>;
-    const { hasClientSecret: _flag, ...oauth } = o;
+    const { hasClientSecret: _flag, clientSecretFile: _sent, ...oauth } = o;
     void _flag;
-    const storedSecret = secrets.get(e.id.trim());
-    if (oauth.clientSecret === undefined && storedSecret) oauth.clientSecret = storedSecret;
+    void _sent;
+    const { clientSecret, clientSecretFile } = storedOAuth.get(e.id.trim()) ?? {};
+    if (oauth.clientSecret === undefined && clientSecret) oauth.clientSecret = clientSecret;
+    if (clientSecretFile) oauth.clientSecretFile = clientSecretFile;
     return { ...e, oauth };
   });
 }

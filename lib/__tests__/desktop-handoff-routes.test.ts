@@ -231,6 +231,20 @@ describe('the instance admin\'s switch', () => {
 });
 
 describe('parking, after the yes', () => {
+  it("signs in with the global client secret only where the server's client is the global one", async () => {
+    config.values.oauthClientId = 'webmail';
+    config.values.oauthClientSecret = 'global-secret';
+    const secretFor = async (oauth?: Record<string, string>) => {
+      config.values.jmapServers = [{ id: 'a', label: 'A', url: SERVER, oauth }];
+      stalwartPasswordLogin.mockClear();
+      expect((await parkIt()).status).toBe(200);
+      return stalwartPasswordLogin.mock.calls[0][0].clientSecret;
+    };
+    expect(await secretFor()).toBe('global-secret');
+    expect(await secretFor({ clientId: 'webmail-a' })).toBe('');
+    expect(await secretFor({ clientId: 'webmail-a', clientSecret: 'secret-a' })).toBe('secret-a');
+  });
+
   it('hands over tokens wherever the server can give them, and leaves this browser with no session', async () => {
     const code = await parkedCode();
     expect(verifyJmapAuth).not.toHaveBeenCalled();
