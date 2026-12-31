@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
 import { useStrictestDevices } from "@/hooks/use-device-policy";
+import { useOpenSettings } from "@/hooks/use-open-settings";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { openKeyboardShortcuts, parkAppCommand, requestAppCommand, type AppCommand } from "@/lib/app-commands";
 import { onComposerOpened, composerIsOpen } from "@/lib/compose-flush-registry";
@@ -51,6 +52,9 @@ export function DesktopHost() {
   const pathname = usePathname();
   const routerRef = useRef(router);
   routerRef.current = router;
+  const openSettings = useOpenSettings();
+  const openSettingsRef = useRef(openSettings);
+  openSettingsRef.current = openSettings;
   const t = useTranslations();
   const tRef = useRef(t);
   tRef.current = t;
@@ -129,7 +133,7 @@ export function DesktopHost() {
       "go.contacts": () => routerRef.current.push("/contacts"),
       "go.files": () => routerRef.current.push("/files"),
       // Help > Settings: a page of this window, as the rail's gear opens it.
-      "go.settings": () => routerRef.current.push("/settings"),
+      "go.settings": () => openSettingsRef.current(),
       "help.shortcuts": () => openKeyboardShortcuts(),
     };
     return menu.onCommand((id) => {

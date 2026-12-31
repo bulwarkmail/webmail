@@ -114,6 +114,28 @@ describe('the offline app shell', () => {
       expect(await deep!.text()).toBe('<html>mail page</html>');
     });
 
+    it('answers Settings with a last-resort notice when its offline copy is absent, and leaves other pages to fail', async () => {
+      const caches = new FakeCaches();
+      await shellOn(caches, true);
+      const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
+      await settle();
+      const settings = await worker.request({ url: `${ORIGIN}/settings`, mode: 'navigate' });
+      expect(settings!.status).toBe(200);
+      expect(settings!.headers.get('content-type')).toContain('text/html');
+      const body = await settings!.text();
+      expect(body).toContain('Settings needs a connection');
+      expect(body).toContain('color-scheme');
+      expect(body).toContain('href="/"');
+      expect(body).toContain('Back to mail');
+      const deepSettings = await worker.request({ url: `${ORIGIN}/settings/general`, mode: 'navigate' });
+      expect(deepSettings!.status).toBe(200);
+      expect(await deepSettings!.text()).toContain('Back to mail');
+      await expect(worker.request({ url: `${ORIGIN}/mail`, mode: 'navigate' })).rejects.toThrow('Failed to fetch');
+      // The app asks whether Settings would load, and the notice isn't Settings.
+      const probe = new Headers({ 'x-bulwark-reload-probe': '1' });
+      await expect(worker.request({ url: `${ORIGIN}/settings`, mode: 'cors', headers: probe })).rejects.toThrow('Failed to fetch');
+    });
+
     it('keeps pop-out pages, and starts a message it never saw from the page kept for it', async () => {
       const caches = new FakeCaches();
       await shellOn(caches, true);
