@@ -88,7 +88,7 @@
     "next-intl": "^4.13.3",
     "otpauth": "^9.6.0",
     "pdfjs-dist": "^6.5.438",
-    "postal-mime": "^4.2.1",
+    "postal-mime": "^4.3.0",
     "pst-extractor": "1.12.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
