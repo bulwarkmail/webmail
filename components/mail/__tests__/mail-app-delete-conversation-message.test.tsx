@@ -108,6 +108,7 @@ beforeEach(() => {
     getEmail: vi.fn(async (id: string) => ({ ...onServer([sentReply, middle, latest, other].find((e) => e.id === id)!), bodyValues: {} })),
     moveToTrash: vi.fn(async (id: string) => { serverFolders.set(id, { trash: true }); }),
     deleteEmail: vi.fn().mockResolvedValue(undefined),
+    getEmailPlace: vi.fn(async (id: string) => Object.fromEntries(Object.keys(serverFolders.get(id)!).map((folder) => [folder, folder]))),
     restoreEmails: vi.fn(async (points: { id: string; mailboxIds: Record<string, boolean> }[]) => {
       for (const point of points) serverFolders.set(point.id, point.mailboxIds);
     }),
@@ -222,7 +223,7 @@ describe('Delete in a conversation message\'s menu (#2124)', () => {
     await waitFor(() => expect(reader()).toHaveTextContent('m2: m0,m2'), { timeout: 5000 });
   });
 
-  it('moves a conversation message to Trash instead of destroying it when it leaves Trash during confirmation', async () => {
+  it('leaves a conversation message where it is when it leaves Trash during confirmation, and the next Delete moves it to Trash', async () => {
     const trashMiddle = { ...middle, mailboxIds: { trash: true } } as Email;
     const trashLatest = { ...latest, mailboxIds: { trash: true } } as Email;
     serverFolders.set('m1', { trash: true });
@@ -244,7 +245,15 @@ describe('Delete in a conversation message\'s menu (#2124)', () => {
     act(() => { useEmailStore.setState({ emails: [trashLatest, inboxMiddle, other] } as never); });
 
     fireEvent.click(await screen.findByText('reader_actions.delete_forever', { selector: 'button' }));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['pwaWindows.message_moved']));
+    expect(client.moveToTrash).not.toHaveBeenCalled();
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(reader()).toHaveTextContent('m2: m0,m1,m2');
+
+    // The conversation shows it in the Inbox now.
+    fireEvent.click(screen.getByText('delete m1'));
     await waitFor(() => expect(client.moveToTrash).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('remove_questions.delete_forever_title')).toBeNull();
     expect(client.deleteEmail).not.toHaveBeenCalled();
     expect(calls(client.moveToTrash)[0].slice(0, 2)).toEqual(['m1', 'trash']);
     expect(useToastStore.getState().toasts.some((t) => t.title === 'mail_list_extra.moved_to_trash')).toBe(true);

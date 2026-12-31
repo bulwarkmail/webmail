@@ -11,6 +11,7 @@ import { setServerDown, useOfflineStore, writeEnabled } from '../state';
 
 // What offline mode passes on of the calendar changes others are to be told of.
 
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
 const page = vi.hoisted(() => ({ hooks: null as unknown }));
 vi.mock('@/lib/store/client/api', async (original) => {
   const api = await original<typeof import('@/lib/store/client/api')>();

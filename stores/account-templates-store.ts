@@ -62,6 +62,12 @@ interface AccountTemplatesState {
    * heard of.
    */
   forgetServerCopies: (accountId?: string) => void;
+  /** `from`'s templates go on under `to`, beside what that has (lib/offline/beside-store.ts). */
+  moveTemplates: (from: string, to: string) => void;
+  /** How many of them the server doesn't have. */
+  unsentOf: (accountId: string) => number;
+  /** The others go. */
+  keepUnsentOf: (accountId: string) => void;
   /** At a device wipe (of `accountId`, or null for everyone): nothing stays. */
   forgetTemplates: (accountId: string | null) => void;
 }
@@ -133,6 +139,26 @@ export const useAccountTemplatesStore = create<AccountTemplatesState>()(
           return { personal, teams: only ? without(state.teams, only) : {} };
         });
       },
+      moveTemplates: (from, to) => {
+        noteLetGo(from);
+        const { [from]: moved, ...personal } = get().personal;
+        if (!moved) return;
+        const there = personal[to];
+        const kept = there?.templates.filter((template) => !moved.templates.some(({ id }) => id === template.id)) ?? [];
+        personal[to] = there ? {
+          ...there,
+          templates: [...moved.templates, ...kept],
+          deletedTemplateIds: { ...there.deletedTemplateIds, ...moved.deletedTemplateIds },
+          serverVersions: { ...there.serverVersions, ...moved.serverVersions },
+          localOnly: { ...there.localOnly, ...moved.localOnly },
+        } : moved;
+        set((state) => ({ personal, teams: without(state.teams, from) }));
+      },
+      unsentOf: (accountId) => (get().personal[accountId] ? unsentPart(get().personal[accountId])?.templates.length ?? 0 : 0),
+      keepUnsentOf: (accountId) => set((state) => {
+        const unsent = state.personal[accountId] ? unsentPart(state.personal[accountId]) : null;
+        return { personal: { ...without(state.personal, accountId), ...(unsent && unsent.templates.length > 0 ? { [accountId]: unsent } : {}) } };
+      }),
       forgetTemplates: (accountId) => {
         noteLetGo(accountId);
         // Whose the browser's own list is stays on record while others are

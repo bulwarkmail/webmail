@@ -171,8 +171,12 @@
       "other_account": "Pålogginga vart godteken, men e-posttenaren stadfestar ikkje at det er den same kontoen.",
       "name_in_use": "Denne adressa høyrde til ein annan konto som framleis er i denne nettlesaren. Fjern først den kontoen her, og logg så inn igjen.",
       "not_waiting": "Denne kontoen vart logga inn eller fjerna i ei anna fane. Opne innloggingssida på nytt.",
-      "account_limit": "Kontolista er full. Fjern først ein konto her, og logg så inn igjen."
+      "account_limit": "Kontolista er full. Fjern først ein konto her, og logg så inn igjen.",
+      "store_not_cleared": "Data som er lagra på denne eininga under dette namnet, kunne ikkje leggjast til side. Lukk dei andre fanene til Bulwark og prøv igjen.",
+      "browser_storage_full": "Lagringa i nettlesaren for Bulwark er full, så data som er lagra her under dette namnet, kunne ikkje leggjast til side. Logg ut av ein konto du ikkje lenger treng her, og prøv igjen, eller slett dataa til denne nettstaden i nettlesarinnstillingane. Det slettar òg usende meldingar som er lagra her."
     },
+    "remove_unsent": "Blir sletta saman med denne kontoen: {items}.",
+    "remove_unsent_unknown": "Denne kontoen kan ha usende meldingar eller ulagra endringar her. Dei blir sletta.",
     "sign_in_as_new": "Logg inn som ny konto",
     "show_password": "Vis passord",
     "hide_password": "Gøym passord",
@@ -1306,6 +1310,7 @@
     "add_link": "Legg til lenkje",
     "draft_saved": "Utkast lagra",
     "save_failed": "Klarte ikkje lagre",
+    "plugin_save_failed": "Utkastet vart ikkje lagra fordi eit programtillegg ikkje kunne klargjere det.",
     "discard_signed_out": "Utkastet vart ikkje sletta: kontoen det vart lagra i, er ikkje lenger innlogga. Det vert liggjande i Utkast i den kontoen.",
     "to_placeholder": "E-postadressene til mottakarane",
     "cc_placeholder": "Mottakarar av kopi",
@@ -6987,6 +6992,19 @@
     "reload": "Last inn på nytt"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# usend melding} other {# usende meldingar}}",
+      "changes": "{count, plural, one {# endring som ikkje vart lagra på tenaren} other {# endringar som ikkje vart lagra på tenaren}}"
+    },
+    "set_aside": {
+      "text": "Ligg lukka på denne eininga frå ein tidlegare konto med dette namnet: {items}.",
+      "text_unknown": "Det kan liggje usende meldingar eller ulagra endringar frå ein tidlegare konto med dette namnet lukka på denne eininga.",
+      "delete": "Slett",
+      "delete_note": "Dei blir verken viste eller sende. Slettinga kan ikkje angrast.",
+      "checking": "Bulwark kontrollerer framleis noko som er lagra på denne eininga for denne kontoen. Det hjelper å lukke dei andre fanene.",
+      "own": "Dei tidlegare usende meldingane og endringane dine er lagra på denne eininga. Dei kjem tilbake når ikkje noko anna ventar på å bli sendt.",
+      "since": "Sidan {date}"
+    },
     "settings": {
       "title": "Fråkopla",
       "description": "Les og skriv e-post på denne eininga utan tilkopling.",
@@ -10499,6 +10517,9 @@
       "website_url": "URL til nettstaden til firmaet",
       "username_placeholder": "Plasshaldar for e-postadressa ved innlogging",
       "forgot_password_url": "URL for gløymt passord",
+      "welcome_title": "Velkomsttittel",
+      "welcome_text": "Velkomsttekst",
+      "welcome_text_description": "Blir vist saman med tittelen i innloggingskortet, eller ved sida av det med delt oppsett på ein brei skjerm. Ei tom linje startar eit nytt avsnitt. **Feit**, *kursiv* og [lenkjer](https://example.com) verkar.",
       "accessibility_statement_url": "URL til tilgjengelegheitsfråsegna",
       "accessibility_feedback_url": "Rapporter ei hindring (URL eller e-postadresse)",
       "feedback_placeholder": "{url} eller {email}",

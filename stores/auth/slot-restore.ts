@@ -1,7 +1,7 @@
 import { JMAPClient } from '@/lib/jmap/client';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { IS_LITE } from '@/lib/lite';
-import { useOfflineStore } from '@/lib/offline/state';
+import { checkStoreOwner, useOfflineStore } from '@/lib/offline/state';
 import type { AuthSet, AuthGet } from './types';
 import { syncStalwartAuthContext, clientForSession, type SlotCredential } from './slot-credentials';
 import { holdClient } from './connected-clients';
@@ -30,6 +30,8 @@ export async function connectSlotClient(
   get: AuthGet,
   entry: AccountEntry,
   credential: SlotCredential,
+  /** Another window signed in anew, and this one takes it from the slot. */
+  { newSignIn = false } = {},
 ): Promise<JMAPClient> {
   // Reading the credential may have found the account in another slot.
   const account = useAccountStore.getState().getAccountById(entry.id) ?? entry;
@@ -46,6 +48,11 @@ export async function connectSlotClient(
     client.disconnect();
     throw new Error(`Slot ${account.cookieSlot} holds another account's sign-in`);
   }
+  // Before the client is used for anything. Stopped here, the account waits for a sign-in, which says why.
+  await checkStoreOwner(account.id, client, client.getServerUrl(), { kept: !newSignIn }).catch((error) => {
+    client.disconnect();
+    throw error;
+  });
   holdClient(account.id, client);
   if (credential.expiresIn !== undefined) {
     scheduleRefresh(credential.expiresIn, () => get().refreshAccessToken({ accountId: account.id }), account.id);

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { addressLimitKey } from '@/lib/security/ip-ranges';
+import { addressLimitKey, addressLimitSteps } from '@/lib/security/ip-ranges';
 
 process.env.ADMIN_STATE_DIR = mkdtempSync(path.join(tmpdir(), 'address-limits-'));
 vi.mock('@/lib/admin/config-manager', () => ({
@@ -27,6 +27,22 @@ describe('what a limit per client address counts by', () => {
   it('is whatever a proxy sent when that is no address', () => {
     expect(addressLimitKey('unknown')).toBe('unknown');
     expect(addressLimitKey('2001:db8::1:x')).toBe('2001:db8::1:x');
+  });
+
+  it('gives the /64, /56 and /48 for IPv6, and a single key for IPv4 or non-addresses', () => {
+    expect(addressLimitSteps('2001:0DB8:0001:0234::1')).toEqual([
+      '2001:db8:1:234::/64',
+      '2001:db8:1:200::/56',
+      '2001:db8:1::/48',
+    ]);
+    expect(addressLimitSteps('[2001:db8:1:34::7]')).toEqual([
+      '2001:db8:1:34::/64',
+      '2001:db8:1:0::/56',
+      '2001:db8:1::/48',
+    ]);
+    expect(addressLimitSteps('192.0.2.7')).toEqual(['192.0.2.7']);
+    expect(addressLimitSteps('::ffff:c000:207')).toEqual(['192.0.2.7']);
+    expect(addressLimitSteps('server:https://mail.example')).toEqual(['server:https://mail.example']);
   });
 });
 

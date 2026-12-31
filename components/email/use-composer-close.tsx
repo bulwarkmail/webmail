@@ -34,7 +34,7 @@ export function useComposerClose(
   } = options;
   const {
     draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
-    saveTimeoutRef, saveFailedRef, saveDraftRef,
+    saveTimeoutRef, saveFailedRef, pluginSaveFailedRef, saveDraftRef,
   } = version;
   const {
     closedRef, explicitCloseRef, ownWindowRef, isDirtyRef, snapshotStateRef, sentRef,
@@ -160,7 +160,7 @@ export function useComposerClose(
           cleanClose();
           return;
         }
-        showSaveFailure();
+        showSaveFailure(pluginSaveFailedRef.current);
         return;
       }
       announceKeptDraft();
@@ -201,8 +201,8 @@ export function useComposerClose(
   const saveFailureQuestion = () => tUx(draftIdRef.current ? 'save_failed_close_kept' : 'save_failed_close');
 
   // A desktop window, the older shell's OS dialog, or the in-page prompt.
-  const showSaveFailure = () => {
-    toast.error(t('save_failed'));
+  const showSaveFailure = (alreadyReported = false) => {
+    if (!alreadyReported) toast.error(t('save_failed'));
     const question = saveFailureQuestion();
     const inPage = () => setShowCloseDialog(true);
     const asked = askInWindow({

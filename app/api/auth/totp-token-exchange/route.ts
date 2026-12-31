@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { getPasswordLoginScope, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
 import { readFileEnv } from '@/lib/read-file-env';
 import { configManager } from '@/lib/admin/config-manager';
@@ -299,7 +299,7 @@ async function storeAndRespond(
   if (serverId) {
     cookieStore.set(serverCookieName, serverId, getCookieOptions());
   } else {
-    cookieStore.delete(serverCookieName);
+    deleteCookie(cookieStore, serverCookieName);
   }
   if (upstream && tokens.refresh_token) writeCustomUpstream(cookieStore, slot, upstream, rememberMe);
 

@@ -305,7 +305,7 @@ describe('the selection bar', () => {
       fireEvent.click(screen.getByTestId('batch-delete'));
       fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
       // The ticked messages, by key (listSelectionFor), each destroyed as the question said.
-      await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), new Set(inTrash.map(emailKeyFor)), new Set(inTrash.map(emailKeyFor))));
+      await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), new Set(inTrash.map(emailKeyFor)), expect.objectContaining({ asked: new Map(inTrash.map((e) => [emailKeyFor(e), e])) })));
     });
 
     it('counts conversations in its toasts, as its title does (mail-18)', async () => {

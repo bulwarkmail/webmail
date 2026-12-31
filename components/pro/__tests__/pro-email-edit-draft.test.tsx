@@ -93,6 +93,7 @@ vi.mock('@/stores/pro-tab-store', () => ({
   useProTabStore: selectorStore({ openComposeTab, closeTab: () => {}, updateTabTitle: () => {} }),
 }));
 
+import { emailHooks } from '@/lib/plugin-hooks';
 import { ProEmailView } from '../pro-email-view';
 import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 import { mailOrigin, markOrigin } from '@/lib/mail-origin';
@@ -125,7 +126,7 @@ describe('Pro email view - editing a draft', () => {
     const client = { getEmail: vi.fn().mockResolvedValue(draft), getUsername: () => 'userb@example.org', getAccountId: () => 'e' };
     render(<ProEmailView emailId="eaaaaab" client={client as never} clientAccountId={clientAccountId} accountId={accountId} onClose={vi.fn()} />);
     await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
-    (viewerProps.current!.onEditDraft as () => void)();
+    await (viewerProps.current!.onEditDraft as () => void)();
     return openComposeTab.mock.calls[0][0].initialData as Record<string, unknown>;
   }
 
@@ -146,6 +147,27 @@ describe('Pro email view - editing a draft', () => {
     const initialData = await openAndEdit('e', 'userb@v10', ownDraft);
 
     expect(initialData).toMatchObject({ draftId: 'eaaaaab', draftAccountId: 'e', draftLocalAccountId: 'userb@v10', selectedIdentityId: 'userb@v10::c' });
+  });
+
+  it('opens the text and parts returned by the draft handler', async () => {
+    const part = { blobId: 'part', name: 'a.txt', size: 3, type: 'text/plain' };
+    const hook = emailHooks.onBeforeEditDraft.register('open', async draft => ({
+      ...draft, bodyValues: { '1': { value: 'Ready' } }, attachments: [part],
+    }));
+    try {
+      expect(await openAndEdit('c')).toMatchObject({ body: 'Ready', attachments: [part], draftAccountId: 'c' });
+    } finally {
+      hook.dispose();
+    }
+  });
+
+  it('replaces the message that was opened, whatever id the draft handler returns', async () => {
+    const hook = emailHooks.onBeforeEditDraft.register('open', async draft => ({ ...draft, id: 'another' }));
+    try {
+      expect(await openAndEdit('c')).toMatchObject({ draftId: 'eaaaaab', draftAccountId: 'c' });
+    } finally {
+      hook.dispose();
+    }
   });
 
   it('opens a draft of a group folder with the group account', async () => {
