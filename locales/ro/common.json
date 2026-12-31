@@ -1602,7 +1602,8 @@
   "confirm_dialog": {
     "confirm": "Confirmare",
     "cancel": "Anulează",
-    "cannot_undo": "Această acțiune nu poate fi anulată."
+    "cannot_undo": "Această acțiune nu poate fi anulată.",
+    "not_loaded": "Nu s-a putut încărca. Verificați conexiunea sau reîncărcați pagina."
   },
   "common": {
     "print": "Imprimare",

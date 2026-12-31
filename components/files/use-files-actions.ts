@@ -52,7 +52,7 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       return;
     }
     const ids = new Set(resources.filter((r) => names.includes(r.name)).map((r) => r.id));
-    const confirmed = await confirm({
+    const confirmed = await confirm(() => ({
       at,
       title: t("delete_forever_title", { count: names.length }),
       message: names.length === 1
@@ -61,7 +61,7 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       messageOnly: true,
       confirmText: t("delete_forever"),
       variant: "destructive",
-    });
+    }));
     if (!confirmed) return;
     // The list may have changed while it asked, and with it which item a name stands for.
     const asked = useFileStore.getState().resources.filter((r) => ids.has(r.id)).map((r) => r.name);
@@ -94,14 +94,14 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
 
   const trashCount = useFileStore((s) => s.trashCount);
   const handleEmptyTrash = useCallback(async (at = "") => {
-    const confirmed = await confirm({
+    const confirmed = await confirm(() => ({
       at,
       title: t("empty_trash_title"),
       message: t("empty_trash_message", { count: trashCount }),
       messageOnly: true,
       confirmText: t("empty_trash"),
       variant: "destructive",
-    });
+    }));
     if (!confirmed) return;
     try {
       await emptyTrash();

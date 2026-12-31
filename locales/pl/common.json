@@ -1602,7 +1602,8 @@
   "confirm_dialog": {
     "confirm": "Potwierdź",
     "cancel": "Anuluj",
-    "cannot_undo": "Tej operacji nie można cofnąć."
+    "cannot_undo": "Tej operacji nie można cofnąć.",
+    "not_loaded": "Nie udało się tego wczytać. Sprawdź połączenie lub odśwież stronę."
   },
   "common": {
     "print": "Drukuj",

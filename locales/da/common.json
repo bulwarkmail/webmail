@@ -1599,7 +1599,8 @@
   "confirm_dialog": {
     "confirm": "Bekræft",
     "cancel": "Annuller",
-    "cannot_undo": "Dette kan ikke fortrydes."
+    "cannot_undo": "Dette kan ikke fortrydes.",
+    "not_loaded": "Dette kunne ikke indlæses. Kontrollér din forbindelse, eller genindlæs siden."
   },
   "common": {
     "print": "Udskriv",

@@ -1598,7 +1598,8 @@
   "confirm_dialog": {
     "confirm": "Megerősítés",
     "cancel": "Mégse",
-    "cannot_undo": "Ez nem vonható vissza."
+    "cannot_undo": "Ez nem vonható vissza.",
+    "not_loaded": "Ezt nem sikerült betölteni. Ellenőrizze a kapcsolatot, vagy töltse újra az oldalt."
   },
   "common": {
     "print": "Nyomtatás",

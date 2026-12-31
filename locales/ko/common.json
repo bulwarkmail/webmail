@@ -1600,7 +1600,8 @@
   "confirm_dialog": {
     "confirm": "확인",
     "cancel": "취소",
-    "cannot_undo": "이 작업은 되돌릴 수 없어요."
+    "cannot_undo": "이 작업은 되돌릴 수 없어요.",
+    "not_loaded": "불러오지 못했습니다. 연결을 확인하거나 페이지를 새로 고치세요."
   },
   "common": {
     "print": "인쇄",

@@ -1599,7 +1599,8 @@
   "confirm_dialog": {
     "confirm": "Bekreft",
     "cancel": "Avbryt",
-    "cannot_undo": "Dette kan ikke angres."
+    "cannot_undo": "Dette kan ikke angres.",
+    "not_loaded": "Dette kunne ikke lastes. Sjekk tilkoblingen eller last inn siden på nytt."
   },
   "common": {
     "print": "Skriv ut",

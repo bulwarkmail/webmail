@@ -1604,7 +1604,8 @@
   "confirm_dialog": {
     "confirm": "Xác nhận",
     "cancel": "Hủy",
-    "cannot_undo": "Điều này không thể hoàn tác được."
+    "cannot_undo": "Điều này không thể hoàn tác được.",
+    "not_loaded": "Không tải được nội dung này. Hãy kiểm tra kết nối hoặc tải lại trang."
   },
   "common": {
     "print": "In",

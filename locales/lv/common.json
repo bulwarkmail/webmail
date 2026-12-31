@@ -1601,7 +1601,8 @@
   "confirm_dialog": {
     "confirm": "Apstiprināt",
     "cancel": "Atcelt",
-    "cannot_undo": "Šo darbību nevar atcelt."
+    "cannot_undo": "Šo darbību nevar atcelt.",
+    "not_loaded": "To neizdevās ielādēt. Pārbaudiet savienojumu vai pārlādējiet lapu."
   },
   "common": {
     "print": "Drukāt",

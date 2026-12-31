@@ -1604,7 +1604,8 @@
   "confirm_dialog": {
     "confirm": "Confirm",
     "cancel": "Cancel",
-    "cannot_undo": "This can't be undone."
+    "cannot_undo": "This can't be undone.",
+    "not_loaded": "This couldn't be loaded. Check your connection or reload the page."
   },
   "common": {
     "print": "Print",

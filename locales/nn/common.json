@@ -1600,7 +1600,8 @@
   "confirm_dialog": {
     "confirm": "Stadfest",
     "cancel": "Avbryt",
-    "cannot_undo": "Dette kan ikkje angrast."
+    "cannot_undo": "Dette kan ikkje angrast.",
+    "not_loaded": "Dette kunne ikkje lastast. Sjekk tilkoplinga eller last inn sida på nytt."
   },
   "common": {
     "print": "Skriv ut",

@@ -1602,7 +1602,8 @@
   "confirm_dialog": {
     "confirm": "Confirma",
     "cancel": "Cancel·la",
-    "cannot_undo": "Això no es pot desfer."
+    "cannot_undo": "Això no es pot desfer.",
+    "not_loaded": "No s'ha pogut carregar. Comproveu la connexió o torneu a carregar la pàgina."
   },
   "common": {
     "print": "Imprimeix",

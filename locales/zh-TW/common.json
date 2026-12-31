@@ -1601,7 +1601,8 @@
   "confirm_dialog": {
     "confirm": "確認",
     "cancel": "取消",
-    "cannot_undo": "此動作無法復原。"
+    "cannot_undo": "此動作無法復原。",
+    "not_loaded": "無法載入。請檢查網路連線或重新載入頁面。"
   },
   "common": {
     "print": "列印",

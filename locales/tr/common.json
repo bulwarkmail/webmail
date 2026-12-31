@@ -1603,7 +1603,8 @@
   "confirm_dialog": {
     "confirm": "Onayla",
     "cancel": "İptal",
-    "cannot_undo": "Bu geri alınamaz."
+    "cannot_undo": "Bu geri alınamaz.",
+    "not_loaded": "Bu yüklenemedi. Bağlantınızı kontrol edin veya sayfayı yeniden yükleyin."
   },
   "common": {
     "print": "Yazdır",

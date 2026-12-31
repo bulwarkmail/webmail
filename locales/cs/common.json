@@ -1602,7 +1602,8 @@
   "confirm_dialog": {
     "confirm": "Potvrdit",
     "cancel": "Zrušit",
-    "cannot_undo": "Tuto akci nelze vrátit zpět."
+    "cannot_undo": "Tuto akci nelze vrátit zpět.",
+    "not_loaded": "Tohle se nepodařilo načíst. Zkontrolujte připojení nebo načtěte stránku znovu."
   },
   "common": {
     "print": "Tisk",

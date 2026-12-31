@@ -1607,7 +1607,8 @@
   "confirm_dialog": {
     "confirm": "Bekräfta",
     "cancel": "Avbryt",
-    "cannot_undo": "Det går inte att ångra."
+    "cannot_undo": "Det går inte att ångra.",
+    "not_loaded": "Det gick inte att läsa in. Kontrollera anslutningen eller läs om sidan."
   },
   "common": {
     "print": "Skriv ut",

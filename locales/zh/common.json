@@ -1601,7 +1601,8 @@
   "confirm_dialog": {
     "confirm": "确认",
     "cancel": "取消",
-    "cannot_undo": "此操作无法撤销。"
+    "cannot_undo": "此操作无法撤销。",
+    "not_loaded": "无法加载。请检查网络连接或重新加载页面。"
   },
   "common": {
     "print": "打印",
