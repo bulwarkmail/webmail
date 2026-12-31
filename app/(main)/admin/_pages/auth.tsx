@@ -365,6 +365,21 @@ export function AuthPage() {
           <ConfigToggleItem label={t('password_fallback')} description={t('password_fallback_description')} configKey="oauthPasswordFallbackEnabled" value={currentValue('oauthPasswordFallbackEnabled') as boolean} source={config.oauthPasswordFallbackEnabled?.source} onChange={handleChange} onRevert={handleRevert} />
           <ConfigTextItem label={t('client_id')} configKey="oauthClientId" value={currentValue('oauthClientId') as string} source={config.oauthClientId?.source} onChange={handleChange} onRevert={handleRevert} />
           <ConfigTextItem label={t('client_secret')} configKey="oauthClientSecret" value={currentValue('oauthClientSecret') as string} source={config.oauthClientSecret?.source} onChange={handleChange} onRevert={handleRevert} type="password" placeholder={config.oauthClientSecret?.hasValue ? `••••••••  ${t('secret_saved')}` : undefined} />
+          <ConfigSelectItem
+            label={t('secret_method')}
+            description={t('secret_method_description')}
+            configKey="oauthTokenAuthMethod"
+            value={currentValue('oauthTokenAuthMethod') as string}
+            source={config.oauthTokenAuthMethod?.source}
+            options={[
+              { value: 'auto', label: t('secret_auto') },
+              { value: 'client_secret_basic', label: t('secret_header', { method: 'client_secret_basic' }) },
+              { value: 'client_secret_post', label: t('secret_body', { method: 'client_secret_post' }) },
+            ]}
+            onChange={handleChange}
+            onRevert={handleRevert}
+            advanced
+          />
           <ConfigTextItem label={t('issuer_url')} configKey="oauthIssuerUrl" value={currentValue('oauthIssuerUrl') as string} source={config.oauthIssuerUrl?.source} onChange={handleChange} onRevert={handleRevert} placeholder="https://auth.example.com" />
           <ConfigToggleItem label={t('private_endpoints')} description={t('private_endpoints_description')} configKey="oauthAllowPrivateEndpoints" value={currentValue('oauthAllowPrivateEndpoints') as boolean} source={config.oauthAllowPrivateEndpoints?.source} onChange={handleChange} onRevert={handleRevert} />
           <ConfigTextItem label={t('scopes')} description={t('scopes_description', { defaults: DEFAULT_OAUTH_SCOPES, scope: 'offline_access' })} configKey="oauthScopes" value={currentValue('oauthScopes') as string} source={config.oauthScopes?.source} onChange={handleChange} onRevert={handleRevert} placeholder={DEFAULT_OAUTH_SCOPES} />

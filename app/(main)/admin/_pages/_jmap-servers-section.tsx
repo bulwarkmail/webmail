@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { inputClass, RevertButton, SourceBadge } from '@/components/admin/config-items';
 import { ToggleSwitch } from '@/components/settings/settings-section';
 import { cn } from '@/lib/cn';
+import type { TokenAuthMethod } from '@/lib/oauth/client-auth';
 
 interface Props {
   value: JmapServerEntry[];
@@ -25,6 +26,7 @@ interface RowDraft extends JmapServerRow {
   oauthClientSecret: string;
   /** The server holds a secret the dashboard is not shown; an empty field keeps it. */
   hasClientSecret: boolean;
+  oauthTokenAuthMethod: TokenAuthMethod;
   oauthButtonLabel: string;
   oauthEndSessionUrl: string;
   oauthExpanded: boolean;
@@ -46,9 +48,10 @@ function entryToDraft(e: JmapServerEntry): RowDraft {
     oauthIssuerUrl: e.oauth?.issuerUrl ?? '',
     oauthClientSecret: '',
     hasClientSecret,
+    oauthTokenAuthMethod: e.oauth?.tokenAuthMethod ?? 'auto',
     oauthButtonLabel: e.oauth?.buttonLabel ?? '',
     oauthEndSessionUrl: e.oauth?.endSessionUrl ?? '',
-    oauthExpanded: !!(e.oauth && (e.oauth.clientId || e.oauth.issuerUrl || hasClientSecret || e.oauth.endSessionUrl)),
+    oauthExpanded: !!(e.oauth && (e.oauth.clientId || e.oauth.issuerUrl || hasClientSecret || e.oauth.tokenAuthMethod || e.oauth.endSessionUrl)),
     adminAccess: e.adminAccess === true,
     extraAccountOnly: e.extraAccountOnly === true,
   };
@@ -60,17 +63,19 @@ function draftToEntry(d: RowDraft): JmapServerEntry | null {
   const clientId = d.oauthClientId.trim();
   const issuerUrl = d.oauthIssuerUrl.trim().replace(/\/+$/, '');
   const clientSecret = d.oauthClientSecret;
+  const tokenAuthMethod = d.oauthTokenAuthMethod === 'auto' ? undefined : d.oauthTokenAuthMethod;
   const buttonLabel = d.oauthButtonLabel.trim();
   const endSessionUrl = d.oauthEndSessionUrl.trim();
   const internalUrl = d.internalUrl.trim().replace(/\/+$/, '');
   // A typed secret replaces the stored one; an empty field keeps it (the
   // server fills it back in), and the flag keeps the block alive so the
   // server knows there is still an OAuth client here.
-  const oauth = clientId || issuerUrl || clientSecret || endSessionUrl || d.hasClientSecret
+  const oauth = clientId || issuerUrl || clientSecret || tokenAuthMethod || endSessionUrl || d.hasClientSecret
     ? {
         ...(clientId ? { clientId } : {}),
         ...(issuerUrl ? { issuerUrl } : {}),
         ...(clientSecret ? { clientSecret } : d.hasClientSecret ? { hasClientSecret: true } : {}),
+        ...(tokenAuthMethod ? { tokenAuthMethod } : {}),
         ...(buttonLabel ? { buttonLabel } : {}),
         ...(endSessionUrl ? { endSessionUrl } : {}),
       }
@@ -95,6 +100,7 @@ function emptyDraft(): RowDraft {
     oauthIssuerUrl: '',
     oauthClientSecret: '',
     hasClientSecret: false,
+    oauthTokenAuthMethod: 'auto',
     oauthButtonLabel: '',
     oauthEndSessionUrl: '',
     oauthExpanded: false,
@@ -328,6 +334,19 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     placeholder={d.hasClientSecret ? `••••••••  ${tAuth('secret_saved')}` : undefined}
                     className={fieldClass}
                   />
+                </div>
+                <div className="sm:col-span-3">
+                  <label htmlFor={labelFor(i)("oauth-secret-method")} className={fieldLabelClass}>{tAuth('secret_method')}</label>
+                  <select
+                    id={labelFor(i)("oauth-secret-method")}
+                    value={d.oauthTokenAuthMethod}
+                    onChange={(e) => update(i, { oauthTokenAuthMethod: e.target.value as TokenAuthMethod })}
+                    className={cn(fieldClass, 'cursor-pointer')}
+                  >
+                    <option value="auto">{tAuth('secret_auto')}</option>
+                    <option value="client_secret_basic">{tAuth('secret_header', { method: 'client_secret_basic' })}</option>
+                    <option value="client_secret_post">{tAuth('secret_body', { method: 'client_secret_post' })}</option>
+                  </select>
                 </div>
                 <div className="sm:col-span-3">
                   <label htmlFor={labelFor(i)("oauth-button")} className={fieldLabelClass}>{t('button_label')}</label>

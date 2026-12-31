@@ -118,13 +118,13 @@ export function ConfigSelectItem({ label, description, configKey, value, source,
   const normalized = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
   return (
     <SettingItem label={label} description={description} advanced={advanced} term={term}>
-      <div className="flex items-center gap-1.5">
+      <div className="flex max-w-full items-center gap-1.5">
         <SourceBadge source={source} />
         <select
           value={value ?? ''}
           onChange={(e) => onChange(configKey, e.target.value)}
           aria-label={label}
-          className={cn(inputClass, 'pe-8 cursor-pointer')}
+          className={cn(inputClass, 'min-w-0 pe-8 cursor-pointer text-ellipsis')}
         >
           {normalized.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
