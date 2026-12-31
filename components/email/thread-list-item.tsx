@@ -54,7 +54,7 @@ import { SearchSnippetText } from "./search-snippet-text";
 import { PluginRowBadges } from "./plugin-row-badges";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
-import { isModifiedClick, pickFromOpen, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
+import { isModifiedClick, pickFromOpen, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useDesktopClicks, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
 import { AskRow, rowPlace } from "@/components/email/mail-ask";
 import { RowTranslatorsProvider, useRowTranslators } from "@/components/email/row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -568,7 +568,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     // list draws fourteen or so of these rows at a time.
     const {
       showPreview, showTagChips, tintListRowsByTag, tintListRowsByAccount, density, timeFormat, showAvatarsInJunk,
-      interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction, tableColumns, desktopClicks, hoverActionsInline,
+      interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction, tableColumns, hoverActionsInline,
     } = useSettingsStore(useShallow((state) => ({
       showPreview: state.showPreview,
       showTagChips: state.showTagChips,
@@ -583,9 +583,9 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       swipeRightAction: state.swipeRightAction,
       swipeLeftAction: state.swipeLeftAction,
       tableColumns: state.tableColumns,
-      desktopClicks: state.desktopClicks,
       hoverActionsInline: state.hoverActionsMode !== 'floating',
     })));
+    const desktopClicks = useDesktopClicks();
     const emailStore = useEmailStoreApi();
     const isUnread = !email.keywords?.$seen;
     const isStarred = email.keywords?.$flagged;
@@ -1199,7 +1199,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const showAvatarsInJunk = useSettingsStore((state) => state.showAvatarsInJunk);
     const interfaceLayout = useSettingsStore((state) => state.interfaceLayout);
     const tableColumns = useSettingsStore((state) => state.tableColumns);
-    const desktopClicks = useSettingsStore((state) => state.desktopClicks);
+    const desktopClicks = useDesktopClicks();
     const isMobile = useUIStore((state) => state.isMobile);
     const swipeRows = useSwipeRows();
     const { latestEmail, participantNames, hasUnread, hasStarred, hasPinned, hasAnswered, hasForwarded, emailCount } = thread;

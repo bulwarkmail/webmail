@@ -2546,6 +2546,10 @@
         "label": "Vis heile samtalen",
         "description": "Opnar ei melding saman med dei andre meldingane i samtalen. Når dette er av, blir berre meldinga du opnar vist."
       },
+      "desktop_clicks": {
+        "label": "Vel meldingar som i eit e-postprogram på datamaskina",
+        "description": "Ctrl-, ⌘- eller Shift-klikk tek med den opne meldinga. Eit vanleg klikk fjernar utvalet."
+      },
       "external_content": {
         "label": "Eksternt innhald",
         "description": "Korleis bilete og eksternt innhald skal handsamast",

@@ -152,7 +152,7 @@ export const SHARED_SETTINGS = [
   'mvInboxType', 'mvUnreadSectionSize', 'messageListOrderScope', 'tintListRowsByTag', 'senderFavicons', 'showAvatarsInJunk',
   'hoverActions', 'hoverActionsMode', 'hoverActionsCorner', 'swipeRightAction', 'swipeLeftAction',
   'searchDefaultScope', 'clearSearchOnFolderChange',
-  'messageSpacing', 'alwaysCollapseQuotes', 'showConversationInReader', 'attachmentImagePreviewsEnabled', 'hideInlineImageAttachments', 'attachmentActions',
+  'messageSpacing', 'alwaysCollapseQuotes', 'showConversationInReader', 'desktopClicks', 'attachmentImagePreviewsEnabled', 'hideInlineImageAttachments', 'attachmentActions',
   'filenameSpaceReplacement', 'filenameLowercase', 'filenameStripDiacritics', 'filenameCollapseSeparators', 'postExportAction',
   'recipientMentionsEnabled', 'mentionAddsRecipientTo', 'rtlEditingSupport', 'quickReplyEnabled', 'replyQuoteDisplay', 'replyUnderMessage', 'replyIdentityMatch',
   'attachmentReminderEnabled', 'attachmentReminderKeywords', 'emptySubjectWarningEnabled', 'placeholderWarningEnabled', 'requireTlsDefault',

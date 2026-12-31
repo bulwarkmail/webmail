@@ -16,6 +16,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useReturnToListChoice } from '@/hooks/use-return-to-list';
 import { chooseReturnToList, type ReturnToListChoice } from '@/lib/return-to-list';
 import { usePopoutsAvailable } from '@/hooks/use-popouts-available';
+import { useUIStore } from '@/stores/ui-store';
 import { hasDesktopWindows } from '@/lib/popout/support';
 import { useIsDesktopApp } from '@/hooks/use-is-desktop-app';
 import { ALL_ATTACHMENT_ACTIONS, type AttachmentAction, type MessageDoubleClick } from '@/stores/settings-state';
@@ -43,6 +44,9 @@ export function ReadingSettings() {
   // has its own switch under its window settings (#1814).
   const messagePopouts = usePopoutsAvailable('message');
   const offerDoubleClick = messagePopouts && !hasDesktopWindows() && !isSettingHidden('messageDoubleClick');
+  // A phone has no Ctrl or Shift to click with.
+  const phone = useUIStore((state) => state.isMobile);
+  const offerDesktopClicks = !phone && !isSettingHidden('desktopClicks');
 
   const {
     markAsReadDelay,
@@ -56,6 +60,7 @@ export function ReadingSettings() {
     emailAlwaysLightMode,
     alwaysCollapseQuotes,
     showConversationInReader,
+    desktopClicks,
     stalwartSpamHeaders,
     updateSetting,
   } = useSettingsStore();
@@ -121,6 +126,16 @@ export function ReadingSettings() {
             checked={showConversationInReader}
             onChange={(checked) => updateSetting('showConversationInReader', checked)}
             testId="settings-show-conversation"
+          />
+        </SettingItem>
+        )}
+
+        {offerDesktopClicks && (
+        <SettingItem label={t('desktop_clicks.label')} description={t('desktop_clicks.description')} locked={isSettingLocked('desktopClicks')}>
+          <ToggleSwitch
+            checked={desktopClicks}
+            onChange={(checked) => updateSetting('desktopClicks', checked)}
+            testId="settings-desktop-clicks"
           />
         </SettingItem>
         )}

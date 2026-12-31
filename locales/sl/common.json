@@ -2552,6 +2552,10 @@
         "label": "Prikaži celoten pogovor",
         "description": "Sporočilo odpre skupaj z drugimi sporočili pogovora. Ko je izklopljeno, je prikazano samo sporočilo, ki ga odprete."
       },
+      "desktop_clicks": {
+        "label": "Izbiranje sporočil kot v namiznem poštnem programu",
+        "description": "Klik s Ctrl, ⌘ ali Shift zajame tudi odprto sporočilo. Navaden klik počisti izbor."
+      },
       "external_content": {
         "label": "Zunanja vsebina",
         "description": "Kako ravnati s slikami in zunanjo vsebino",

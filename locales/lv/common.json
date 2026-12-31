@@ -2544,6 +2544,10 @@
         "label": "Rādīt visu sarunu",
         "description": "Atver ziņu kopā ar pārējām sarunas ziņām. Ja izslēgts, tiek rādīta tikai atvērtā ziņa."
       },
+      "desktop_clicks": {
+        "label": "Atlasīt vēstules kā datora e-pasta programmā",
+        "description": "Ctrl, ⌘ vai Shift + klikšķis ietver arī atvērto vēstuli. Parasts klikšķis noņem atlasi."
+      },
       "external_content": {
         "label": "Ārējais saturs",
         "description": "Kā apstrādāt attēlus un ārējo saturu",
