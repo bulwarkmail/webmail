@@ -20,6 +20,8 @@ import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { loadAccountCategories } from "@/lib/calendar-categories";
 import type { useEventFiles } from "@/components/calendar/use-event-guests";
 
+const DAY_MS = 86_400_000;
+
 export function useEventFields(
   { event, defaultDate, defaultEndDate, defaultAllDay, defaultTitle }: ReturnType<typeof editorProps>,
   { locale, defaultEventLength, timeDisplayFmt, seed }: ReturnType<typeof useEventDisplay>,
@@ -181,14 +183,17 @@ export function useEventFields(
   const handleEndTimeChange = (v: string) => {
     setEndTime(v);
     if (endZone) {
-      // The clocks of two zones don't compare: an end before the start on
-      // its day runs into the next (New York 22:00 to London 01:00), one
-      // after it is the same day (New York 10:00 to London 22:00).
-      if (endDate !== startDate || !startTime || !v) return;
+      // The clocks of two zones don't compare: an end before the start moves
+      // to the first day it is after it (New York 22:00 to London 10:00, or
+      // Sydney 11:00 to Los Angeles 06:00, whose end was on the day before),
+      // one after it stays on its day (New York 10:00 to London 22:00).
+      if (!startTime || !v) return;
       const start = wallFields(startDate, startTime);
       const end = wallFields(endDate, v);
-      if (!(compareWall(wallInZone(end, endZone, fieldZone), start) < 0)) return;
-      setEndDate(formatLocalDateTime(shiftWallClock(end, 1, 0)).slice(0, 10));
+      const early = compareWall(start, wallInZone(end, endZone, fieldZone));
+      // Only what the clocks of two zones can be apart: a date further back was typed.
+      if (!(early > 0) || early > 2 * DAY_MS) return;
+      setEndDate(formatLocalDateTime(shiftWallClock(end, Math.ceil(early / DAY_MS), 0)).slice(0, 10));
       setShowEndDate(true);
       return;
     }
@@ -196,10 +201,19 @@ export function useEventFields(
     if (next !== endDate) { setEndDate(next); setShowEndDate(true); }
   };
 
-  // The start's zone, from its picker: an end zone that is now the start's is none.
+  // The start's zone, from its picker: an end zone that is now the start's is
+  // none. The clocks stay as they are, but an end in a zone of its own that
+  // would then be before the start keeps the event's length.
   const handleTimeZoneChange = (zone: string) => {
     setTimeZone(zone);
-    if (zone === endTimeZone) setEndTimeZone(null);
+    if (zone === endTimeZone) return setEndTimeZone(null);
+    if (!endZone) return;
+    const start = wallFields(startDate, startTime);
+    const length = compareWall(wallFields(zoneEnd.endDate, zoneEnd.endTime), start);
+    if (!(length >= 0) || !(compareWall(wallInZone(wallFields(endDate, endTime), endZone, zone), start) < 0)) return;
+    const end = formatLocalDateTime(wallInZone(shiftWallClock(start, 0, length / 1000), zone, endZone));
+    setEndDate(end.slice(0, 10));
+    setEndTime(end.slice(11, 16));
   };
   // The end's zone, from its picker, or none (`null`, Use start time zone):
   // the end stays the same moment, read on the new zone's clock. The

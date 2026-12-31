@@ -185,9 +185,35 @@ describe('an event with an end zone', () => {
     editor({ ...flight, start: '2026-12-10T22:00:00', utcStart: '2026-12-11T03:00:00Z', utcEnd: '2026-12-11T10:00:00Z' } as CalendarEvent);
     expect(field('form.end_date').value).toBe('12/11/2026');
     fireEvent.change(field('form.end_date'), { target: { value: '2026-12-10' } });
-    fireEvent.change(field('form.end_time'), { target: { value: '01:00' } });
-    // 01:00 in London on the 10th is before 22:00 in New York on the 10th.
+    fireEvent.change(field('form.end_time'), { target: { value: '09:00' } });
+    // 09:00 in London on the 10th is before 22:00 in New York on the 10th.
     expect(field('form.end_date').value).toBe('12/11/2026');
+  });
+
+  it('lands on the start day over the date line, not the day before', async () => {
+    // 11:00 in Sydney on 10 December is 16:00 on the 9th in Los Angeles.
+    const { onSave } = editor({
+      ...flight, start: '2026-12-10T11:00:00', duration: 'PT1H', timeZone: 'Australia/Sydney', endTimeZone: 'America/Los_Angeles',
+      utcStart: '2026-12-10T00:00:00Z', utcEnd: '2026-12-10T01:00:00Z',
+    } as CalendarEvent);
+    expect(field('form.end_date').value).toBe('12/09/2026');
+    fireEvent.change(field('form.end_time'), { target: { value: '06:00' } });
+    const { data } = await save(onSave);
+    // 06:00 on the 10th there, 14 hours later, instead of an end before the start.
+    expect(data).toMatchObject({ start: '2026-12-10T11:00:00', duration: 'PT14H' });
+  });
+
+  it('keeps the length when another start zone would put the end before the start', async () => {
+    const { onSave } = editor({
+      ...flight, start: '2026-12-10T16:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin',
+      utcStart: '2026-12-10T15:00:00Z', utcEnd: '2026-12-10T16:00:00Z',
+    } as CalendarEvent);
+    fireEvent.click(screen.getByTestId('event-time-zone'));
+    await pickZone('New York');
+    // 17:00 in New York.
+    expect(field('form.end_time').value).toBe('22:00');
+    const { data } = await save(onSave);
+    expect(data).toMatchObject({ start: '2026-12-10T16:00:00', timeZone: 'America/New_York', duration: 'PT1H' });
   });
 
   it('"Use start time zone" removes it, keeping the end where it was', async () => {
