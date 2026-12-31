@@ -21,7 +21,7 @@ import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { scheduleRefresh } from './refresh-schedule';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { accountIdForSignIn, isOthersSignIn, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotTakenFrom, providerUsername, targetUsername, verifyJoinedSignIn, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, isOthersSignIn, lastSignInTo, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotSignedInSince, slotTakenFrom, providerUsername, targetUsername, verifyJoinedSignIn, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -190,6 +190,18 @@ function failedSignIn(get: AuthGet, error: string | null, reason: unknown): Part
   return { ...failure, isAuthenticated: false, isRateLimited: false, rateLimitUntil: null, client: null };
 }
 
+/** A slot whose cookies a sign-in wrote, and whose sign-in was there right before that request (lastSignInTo). */
+interface WrittenSlot { slot: number; before: string | undefined }
+
+/**
+ * A sign-in that failed after its tokens went to a slot leaves none there. A slot whose account is
+ * signed in, here or by another tab meanwhile, is left alone. Another tab whose own sign-in to the
+ * same free slot isn't listed yet isn't seen: that account has to sign in again.
+ */
+function clearFailedSignIn({ slot, before }: WrittenSlot): void {
+  if (!slotSignedInSince(slot, before)) void clearSlotCredentials(slot);
+}
+
 /** The server the account's client is signed in at, for what its page changes there. The list can name another one on that host. */
 function usedServer(account: AccountEntry): string {
   const url = clients.get(account.id)?.getServerUrl?.();
@@ -209,6 +221,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       const accountIdTyped = generateAccountId(username, serverUrl);
       let accountId = accountIdTyped;
       let slotWritten = false;
+      let used: WrittenSlot | null = null;
       // The slot of a sign-in under a name its account doesn't have here.
       let ownSlot: number | null = null;
 
@@ -239,6 +252,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         if (slotTakenFrom(target, cookieSlot)) throw new Error(NOT_WAITING);
         if (already && signedInMeanwhile(already)?.cookieSlot !== cookieSlot) throw new Error(NOT_WAITING);
 
+        used = { slot: cookieSlot, before: lastSignInTo(cookieSlot) };
         const { client, token, tokenLoginUnavailable } = await connectWithPassword(get, {
           serverUrl, username, password, totp, rememberMe: !!rememberMe, cookieSlot,
           accountId: () => (verified ? accountId : null),
@@ -295,12 +309,11 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Login error:', error);
-        if (ownSlot !== null) {
-          if (slotWritten && !slotHolder(ownSlot)) void clearSlotCredentials(ownSlot);
-        } else {
-          const open = slotWritten ? useAccountStore.getState().getAccountById(accountId) : undefined;
+        if (slotWritten && used) {
+          const open = ownSlot === null ? useAccountStore.getState().getAccountById(accountId) : undefined;
           const openClient = clients.get(accountId);
           if (open && openClient) void restoreSlotSignIn(open, openClient);
+          else clearFailedSignIn(used);
         }
         set(failedSignIn(get, error instanceof LoginCancelledError ? null : classifyLoginError(error), error));
         return false;
@@ -383,6 +396,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       // Lite: the slot whose refresh token this attempt wrote, until the
       // session has named its account.
       let unnamedLiteSlot: number | null = null;
+      let written: WrittenSlot | null = null;
 
       try {
         // The slot the login page parked before leaving for the provider,
@@ -400,11 +414,13 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
 
+        const before = lastSignInTo(slot);
         const tokenRes = await exchangeOAuthCode({ serverUrl, code, codeVerifier, redirectUri, slot, serverId, remember, iss });
 
         if (!tokenRes.ok) {
           throw tokenRes.status === 429 ? new TooManyAttemptsError(tokenRes.headers.get('Retry-After')) : new Error('token_exchange_failed');
         }
+        written = { slot, before };
         if (IS_LITE) unnamedLiteSlot = slot;
 
         const { access_token, expires_in } = await tokenRes.json();
@@ -457,6 +473,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // The code was redeemed but the session never came up: nothing owns
         // the refresh token the exchange stored.
         if (unnamedLiteSlot !== null) void retireLiteRefreshToken(unnamedLiteSlot, liteRevokesTokens());
+        else if (written) clearFailedSignIn(written);
         const errorMsg = signInFailureKey(error);
         notifyParent('sso:auth-failure', { error: errorMsg });
         set(failedSignIn(get, errorMsg, error));
@@ -468,6 +485,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
 
     loginWithServerSso: async (code, state, iss) => {
       set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
+      let written: WrittenSlot | null = null;
 
       try {
         // Server-side SSO: the server holds the PKCE verifier in an encrypted cookie.
@@ -484,6 +502,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
 
+        const before = lastSignInTo(slot);
         // SSO token exchange and config fetch are independent - fire both
         // up front and let them resolve in parallel.
         const [ssoRes, config] = await Promise.all([
@@ -501,6 +520,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           const errorData = await ssoRes.json().catch(() => ({ error: 'token_exchange_failed' }));
           throw new Error(errorData.error || 'token_exchange_failed');
         }
+        written = { slot, before };
 
         // `remember` is what the login page chose when the flow started.
         const { access_token, expires_in, remember, server_url } = await ssoRes.json();
@@ -516,6 +536,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Server SSO login error:', error);
+        if (written) clearFailedSignIn(written);
         const errorMsg = signInFailureKey(error);
         notifyParent('sso:auth-failure', { error: errorMsg });
         set(failedSignIn(get, errorMsg, error));
@@ -528,6 +549,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
     loginWithDesktopHandoff: async (code, verifier, { remember, rememberPassword, allowedServers, customServersAllowed }) => {
       if (IS_LITE) return 'failed';
       set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
+      let written: WrittenSlot | null = null;
       try {
         const targetId = readSignInTarget();
         const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
@@ -536,6 +558,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         refuseSlotPastLast(slot);
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
+        const before = lastSignInTo(slot);
         const res = await apiFetch('/api/auth/desktop-handoff/redeem', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -551,6 +574,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           // A password the browser checked a moment ago, down the same path as a typed one.
           return (await get().login(parked.server_url, parked.username, parked.password, undefined, rememberPassword, ...(targetId ? [targetId] as const : []))) ? 'ok' : 'failed';
         }
+        written = { slot, before };
         await adoptProviderSession(set, get, {
           serverUrl: parked.server_url,
           accessToken: parked.access_token,
@@ -562,6 +586,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return 'ok';
       } catch (error) {
         debug.error('Desktop hand-off login error:', error);
+        if (written) clearFailedSignIn(written);
         set(failedSignIn(get, signInFailureKey(error), error));
         return 'failed';
       } finally {
@@ -572,6 +597,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
     loginWithWebAppHandoff: async (state, code, verifier) => {
       if (IS_LITE) return { kind: 'failed' };
       set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
+      let written: WrittenSlot | null = null;
       try {
         const targetId = readSignInTarget();
         const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
@@ -583,6 +609,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         }
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
+        const before = lastSignInTo(slot);
         const res = await apiFetch('/api/auth/handoff/web-app', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -596,6 +623,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           if (refusal?.error === 'invalid_code') return { kind: 'expired' };
           return { kind: 'failed' };
         }
+        written = { slot, before };
         const signedIn = await res.json();
         await adoptProviderSession(set, get, {
           serverUrl: signedIn.server_url,
@@ -607,6 +635,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return { kind: 'ok' };
       } catch (error) {
         debug.error('Web app hand-off login error:', error);
+        if (written) clearFailedSignIn(written);
         const key = signInFailureKey(error);
         set(failedSignIn(get, key, error));
         return key === 'server_too_old' ? { kind: 'failed', reason: 'server_too_old' } : { kind: 'failed' };
