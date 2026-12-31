@@ -2521,6 +2521,11 @@
         "preview": "Forhåndsvis når det er mulig",
         "download": "Last ned umiddelbart"
       },
+      "attachment_preview_in": {
+        "label": "Åpne forhåndsvisninger",
+        "window": "Over hele vinduet",
+        "mail_area": "I e-postområdet"
+      },
       "emails_per_page": {
         "10": "10 e-poster",
         "25": "25 e-poster",

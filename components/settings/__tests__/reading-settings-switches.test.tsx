@@ -96,6 +96,32 @@ describe('Reading > Select messages like a desktop mail program (#2748)', () => 
   });
 });
 
+describe('Reading > Open previews (#2642)', () => {
+  beforeEach(() => {
+    useSettingsStore.getState().resetToDefaults();
+    usePolicyStore.setState({ isSettingHidden: () => false, isSettingLocked: () => false });
+  });
+
+  const choice = () => document.querySelector<HTMLSelectElement>('[data-search-label="attachment_preview_in.label"] select, [data-label="attachment_preview_in.label"] select');
+
+  it('opens over the whole window until the mail area is picked', () => {
+    render(<ReadingSettings />);
+    expect(choice()).toHaveValue('window');
+    fireEvent.change(choice()!, { target: { value: 'mail-area' } });
+    expect(useSettingsStore.getState().attachmentPreviewIn).toBe('mail-area');
+  });
+
+  it('is not offered on a phone, nor the section with only this row left', () => {
+    usePolicyStore.setState({ isSettingHidden: (key: string) => ['mailAttachmentAction', 'attachmentImagePreviewsEnabled', 'hideInlineImageAttachments', 'attachmentActions'].includes(key) });
+    render(<ReadingSettings />).unmount();
+    useUIStore.setState({ isMobile: true });
+    render(<ReadingSettings />);
+    expect(screen.queryByText('attachment_preview_in.label')).toBeNull();
+    expect(screen.queryByText('sections.attachments')).toBeNull();
+    useUIStore.setState({ isMobile: false });
+  });
+});
+
 // Settings > Reading has "Show the whole conversation", on by default.
 describe('Reading > Show the whole conversation', () => {
   beforeEach(() => {

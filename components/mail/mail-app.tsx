@@ -146,6 +146,7 @@ import { useFullscreenAddress } from "@/components/mail/use-fullscreen-address";
 import { useMailDeepLinks } from "@/components/mail/use-mail-deep-links";
 import { renderAttachmentPreview, renderMailDialogs } from "@/components/mail/mail-dialogs";
 import { PreviewArea } from "@/components/files/preview-area";
+import { usePreviewInArea } from "@/components/mail/use-open-attachment";
 import { preloadEmailViewer, renderMailReader } from "@/components/mail/mail-reader";
 import { settleStartMailLink } from "@/stores/email/snapshot";
 import { pickedEmail } from "@/stores/email/slices/selection";
@@ -1879,10 +1880,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     && Boolean(selectedEmail && !cursorOnly);
   const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
 
-  const areaFits = !isMobile || isPaneScoped;
-  const [opensInArea, setOpensInArea] = useState(areaFits);
-  if (!previewAttachment && opensInArea !== areaFits) setOpensInArea(areaFits);
-  const previewInArea = !!previewAttachment && opensInArea;
+  const previewInArea = usePreviewInArea(!!previewAttachment, !isMobile || isPaneScoped);
   const previewPlace = JSON.stringify([
     activeAccountId, selectedMailbox, selectedKeyword, viewingAccountId, isUnifiedView, unifiedRole, isScheduledView,
     searchQuery, searchFilters, searchMailboxId, picked && !cursorOnly ? emailKeyFor(picked) : null,
@@ -2417,7 +2415,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           // bottom, and between them the folders and the list in the first row and the message
           // in the last. What stands between them in the page gives way (`contents`), so
           // changing the layout draws nothing anew.
-          className={cn("flex-1 overflow-hidden", isWideMailLayout ? "relative grid grid-cols-[auto_auto_minmax(0,1fr)_auto]" : "flex")}
+          className={cn("flex-1 overflow-hidden", isWideMailLayout ? "grid grid-cols-[auto_auto_minmax(0,1fr)_auto]" : "flex", previewOverWide && "relative")}
           data-mail-layout={isMobile ? undefined : mailLayout}
           style={isWideMailLayout ? { gridTemplateRows: shouldHideHorizontalViewerPane || fullscreenReading || previewOverWide ? "minmax(0,1fr)" : `${listPaneCssSize(emailListHeight, EMAIL_LIST_HEIGHT_MIN, showComposer ? COMPOSER_PANE_MIN_HEIGHT : READING_PANE_MIN_HEIGHT)} auto minmax(0,1fr)` } : undefined}
         >

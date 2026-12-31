@@ -2512,6 +2512,11 @@
         "preview": "Wenn möglich in Vorschau öffnen",
         "download": "Sofort herunterladen"
       },
+      "attachment_preview_in": {
+        "label": "Vorschau öffnen",
+        "window": "Über dem ganzen Fenster",
+        "mail_area": "Im E-Mail-Bereich"
+      },
       "emails_per_page": {
         "10": "10 E-Mails",
         "25": "25 E-Mails",

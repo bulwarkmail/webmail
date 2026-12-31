@@ -277,6 +277,8 @@ const ENTRIES: SettingSchemaEntry[] = [
   bool('desktopClicks', 'reading', `${EB}desktop_clicks.label`),
   choice('mailAttachmentAction', 'reading', `${EB}attachment_click_action.label`,
     opts(`${EB}attachment_click_action.`, ['preview', 'download'])),
+  choice('attachmentPreviewIn', 'reading', `${EB}attachment_preview_in.label`,
+    opts(`${EB}attachment_preview_in.`, ['window', 'mail-area'], { 'mail-area': 'mail_area' })),
   bool('attachmentImagePreviewsEnabled', 'reading', `${EB}attachment_image_previews.label`),
   bool('hideInlineImageAttachments', 'reading', `${EB}hide_inline_image_attachments.label`),
   entry('attachmentActions', 'reading', `${EB}attachment_actions.label`, {

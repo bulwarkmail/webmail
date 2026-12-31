@@ -2526,6 +2526,11 @@
         "preview": "Xem trước nếu có thể",
         "download": "Tải xuống ngay"
       },
+      "attachment_preview_in": {
+        "label": "Mở bản xem trước",
+        "window": "Trên toàn bộ cửa sổ",
+        "mail_area": "Trong khu vực thư"
+      },
       "emails_per_page": {
         "10": "10 thư",
         "25": "25 thư",

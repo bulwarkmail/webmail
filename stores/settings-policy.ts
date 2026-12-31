@@ -10,6 +10,7 @@ import { isHoverEntryList } from '@/lib/hover-actions';
 import { usePolicyStore } from './policy-store';
 import {
   ALL_ATTACHMENT_ACTIONS,
+  ATTACHMENT_PREVIEW_IN,
   DEFAULT_SETTINGS,
   DEVICE_LOCAL_SETTING_KEYS,
   MESSAGE_DOUBLE_CLICK,
@@ -17,6 +18,7 @@ import {
   builtInDefault,
   isReplyQuoteDisplay,
   isSendDelaySeconds,
+  type AttachmentPreviewIn,
   type MessageDoubleClick,
   type MonthTimedEventStyle,
   type SettingsState,
@@ -138,6 +140,7 @@ function isAllowedPolicyValue(key: string, value: unknown, restriction?: Setting
   if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return false;
   if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return false;
   if (key === 'messageDoubleClick' && !MESSAGE_DOUBLE_CLICK.includes(value as MessageDoubleClick)) return false;
+  if (key === 'attachmentPreviewIn' && !ATTACHMENT_PREVIEW_IN.includes(value as AttachmentPreviewIn)) return false;
   if (key === 'density' && !isDensity(value)) return false;
   if (key === 'calendarMonthTimedEvents' && !MONTH_TIMED_EVENT_STYLES.includes(value as MonthTimedEventStyle)) return false;
   if (key === 'defaultEventLength' && !isEventLength(value)) return false;

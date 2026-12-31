@@ -333,8 +333,7 @@ test('item 13: no downloads, no export and no print hold in the reader, with the
   await expect(alice.getByAltText('chart.png')).toBeVisible({ timeout: 20_000 });
   await expect(alice.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
   await expect(alice.getByRole('button', { name: 'Open in new tab' })).toHaveCount(0);
-  await expect(alice.getByRole('region', { name: 'chart.png' })).toBeVisible();
-  await expect(alice.getByRole('region', { name: 'chart.png' }).getByRole('button', { name: 'More actions' })).toHaveCount(0);
+  await expect(alice.getByRole('dialog', { name: 'chart.png' }).getByRole('button', { name: 'More actions' })).toHaveCount(0);
   await expect(alice.getByTestId('watermark').last()).toContainText(ENT.alice);
   await alice.keyboard.press('Escape');
 

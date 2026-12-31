@@ -2521,6 +2521,11 @@
         "preview": "Forhåndsvis når muligt",
         "download": "Download med det samme"
       },
+      "attachment_preview_in": {
+        "label": "Åbn forhåndsvisninger",
+        "window": "Over hele vinduet",
+        "mail_area": "I mailområdet"
+      },
       "emails_per_page": {
         "10": "10 e-mails",
         "25": "25 e-mails",

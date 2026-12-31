@@ -2527,6 +2527,11 @@
         "preview": "Mostrar vista previa cuando sea posible",
         "download": "Descargar inmediatamente"
       },
+      "attachment_preview_in": {
+        "label": "Abrir vistas previas",
+        "window": "Sobre toda la ventana",
+        "mail_area": "En el área de correo"
+      },
       "emails_per_page": {
         "10": "10 correos",
         "25": "25 correos",

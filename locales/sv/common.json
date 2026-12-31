@@ -2529,6 +2529,11 @@
         "preview": "Förhandsgranska när det går",
         "download": "Ladda ner direkt"
       },
+      "attachment_preview_in": {
+        "label": "Öppna förhandsgranskningar",
+        "window": "Över hela fönstret",
+        "mail_area": "I e-postområdet"
+      },
       "emails_per_page": {
         "10": "10 e-postmeddelanden",
         "25": "25 e-postmeddelanden",

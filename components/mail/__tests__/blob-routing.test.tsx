@@ -456,7 +456,7 @@ describe('standard mail UI blob routing', () => {
     expect(useEmailStore.getState().selectedEmail).toMatchObject({ sourceClientAccountId: 'login-other', sourceAccountId: 'nrichmond', accountLabel: 'Richmond' });
   });
 
-  it('keeps preview fetch and download on the originating owner after the active client changes', async () => {
+  it('keeps preview fetch and download on the originating owner after navigation', async () => {
     useSettingsStore.setState({ mailAttachmentAction: 'preview' });
     const email = message({ attachments: [{ partId: '3', blobId: 'same-blob', name: 'photo.png', type: 'image/png', size: 50 }] });
     useEmailStore.setState({ selectedEmail: email });
@@ -464,7 +464,8 @@ describe('standard mail UI blob routing', () => {
     fireEvent.click(await findAttachmentOpener('photo.png'));
     await screen.findByText('Preview download');
     act(() => {
-      useAuthStore.setState({ client: asClient(other) as never });
+      useEmailStore.setState({ selectedMailbox: 'inbox', selectedEmail: message() });
+      useAuthStore.setState({ client: asClient(other) as never, activeAccountId: 'login-other' });
     });
     fireEvent.click(screen.getByText('Preview fetch'));
     fireEvent.click(screen.getByText('Preview download'));

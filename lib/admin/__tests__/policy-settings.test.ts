@@ -115,6 +115,7 @@ describe('the lock list (lib/admin/restriction-keys.ts)', () => {
       defaultReplyMode: ['reply', 'replyAll'],
       replyIdentityMatch: ['exact', 'domain'],
       messageDoubleClick: ['reading-pane', 'new-window'],
+      attachmentPreviewIn: ['window', 'mail-area'],
       mapsProvider: ['google', 'openstreetmap', 'cartes'],
     };
     for (const def of policyKeys.filter((d) => d.type === 'enum')) {

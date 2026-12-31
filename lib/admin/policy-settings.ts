@@ -298,6 +298,10 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
     { value: 'reading-pane', label: 'Open in reading pane', labelKey: `${EB}.message_double_click.reading_pane` },
     { value: 'new-window', label: 'Open in a new window', labelKey: `${EB}.message_double_click.new_window` },
   ],
+  attachmentPreviewIn: [
+    { value: 'window', label: 'Over the whole window', labelKey: `${EB}.attachment_preview_in.window` },
+    { value: 'mail-area', label: 'In the mail area', labelKey: `${EB}.attachment_preview_in.mail_area` },
+  ],
   deleteAction: [
     { value: 'trash', label: 'Move to Trash', labelKey: `${EB}.delete_action.trash` },
     { value: 'trash-and-read', label: 'Move to Trash and mark as read', labelKey: `${EB}.delete_action.trash_and_read` },

@@ -195,6 +195,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       plainTextFont: state.plainTextFont,
       printTheme: state.printTheme,
       mailAttachmentAction: state.mailAttachmentAction,
+      attachmentPreviewIn: state.attachmentPreviewIn,
       archiveMode: state.archiveMode,
       hoverActions: state.hoverActions,
       hoverActionsMode: state.hoverActionsMode,

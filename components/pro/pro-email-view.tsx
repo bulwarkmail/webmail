@@ -20,7 +20,7 @@ import { useIdentityStore } from "@/stores/identity-store";
 import { cachedIdentitiesForAccount, useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { PreviewArea } from "@/components/files/preview-area";
-import { useOpenAttachment } from "@/components/mail/use-open-attachment";
+import { useOpenAttachment, usePreviewInArea } from "@/components/mail/use-open-attachment";
 import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { composerDataFromDraft } from "@/lib/draft-composer-data";
@@ -919,7 +919,14 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   });
 
   const { openAttachment, previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent } = useOpenAttachment();
-  useEffect(() => setPreviewAttachment(null), [shownKey, replying, setPreviewAttachment]);
+  const previewInArea = usePreviewInArea(!!previewAttachment);
+  const previewPlace = `${shownKey} ${replying}`;
+  const previewPlaceRef = useRef(previewPlace);
+  useEffect(() => {
+    if (previewPlaceRef.current === previewPlace) return;
+    previewPlaceRef.current = previewPlace;
+    if (previewInArea) setPreviewAttachment(null);
+  }, [previewPlace, previewInArea, setPreviewAttachment]);
   const handleDownloadAttachment = useCallback((blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry["options"]) => {
     const messageId = source?.message?.id ?? (email?.attachments?.some((attachment) => attachment.blobId === blobId) ? email.id : undefined);
     return openAttachment({ blobId, name, type, messageId }, { ...(source ?? blobSource), policyAccount: localAccountId ?? email?.sourceClientAccountId ?? null }, {
@@ -1004,10 +1011,22 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     }, () => leave(shownKey));
   }, [email, shown?.accountId, client, sourceClient, activeClient, activeAccountId, writeSource, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);
 
+  const preview = previewAttachment && (
+    <FilePreviewModal
+      name={previewAttachment.name}
+      onClose={() => setPreviewAttachment(null)}
+      onDownload={handlePreviewAttachmentDownload}
+      getFileContent={getPreviewAttachmentContent}
+      linksOff={previewAttachment.linksOff}
+      policyAccount={previewAttachment.policyAccount ?? null}
+      layer={previewInArea ? "area" : "page"}
+    />
+  );
+
   return (
     <div ref={viewRef} aria-busy={(isLoading && !!shown) || undefined} className={cn("relative flex h-full flex-col bg-background", className)}>
       {isLoading && shown && <SlowLoadLine />}
-      <div inert={!!previewAttachment} className={cn("contents", previewAttachment && "invisible")}>
+      <div inert={previewInArea} className={cn("contents", previewInArea && "invisible")}>
       <MailAskProvider value={ask}>
       <ErrorBoundary fallback={EmailViewerErrorFallback}>
         <EmailViewer
@@ -1081,19 +1100,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onMove={(mailboxId) => void handleMoveToMailbox(mailboxId)}
         />
       )}
-      {previewAttachment && (
-        <PreviewArea>
-        <FilePreviewModal
-          name={previewAttachment.name}
-          onClose={() => setPreviewAttachment(null)}
-          onDownload={handlePreviewAttachmentDownload}
-          getFileContent={getPreviewAttachmentContent}
-          linksOff={previewAttachment.linksOff}
-          policyAccount={previewAttachment.policyAccount ?? null}
-          layer="area"
-        />
-        </PreviewArea>
-      )}
+      {previewInArea ? <PreviewArea>{preview}</PreviewArea> : preview}
     </div>
   );
 }

@@ -2528,6 +2528,11 @@
         "preview": "Predogled, kadar je mogoč",
         "download": "Takoj prenesi"
       },
+      "attachment_preview_in": {
+        "label": "Odpiranje predogledov",
+        "window": "Čez celotno okno",
+        "mail_area": "V območju pošte"
+      },
       "emails_per_page": {
         "10": "10 sporočil",
         "25": "25 sporočil",

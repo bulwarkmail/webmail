@@ -87,7 +87,7 @@ beforeEach(() => {
     getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined) as never,
     getAllConnectedClients: () => new Map([['login-a', client]]) as never,
   });
-  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', archiveMode: 'single', deleteAction: 'trash' } as never);
+  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', archiveMode: 'single', deleteAction: 'trash', attachmentPreviewIn: 'mail-area' } as never);
   useEmailStore.setState({
     emails: [], selectedEmail: null, selectedMailbox: 'a', selectedKeyword: null, mailboxes: folders,
     viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null,
@@ -173,6 +173,30 @@ describe('an attachment opened on the mail page', () => {
     act(() => { useSettingsStore.setState({ density: 'compact' } as never); useEmailStore.setState({ quota: null, emails: [] } as never); });
     expect(screen.getByRole('dialog', { name: 'statement.txt' })).toBe(dialog);
     expect(screen.queryByRole('region', { name: 'statement.txt' })).toBeNull();
+  });
+
+  it('covers the whole window by default, and stays through what closes it in the mail area', async () => {
+    useSettingsStore.setState({ attachmentPreviewIn: 'window' } as never);
+    await openStatement();
+    const dialog = await screen.findByRole('dialog', { name: 'statement.txt' }, { timeout: 5000 });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByText('message list').closest('[inert]')).toBeNull();
+    act(() => { useEmailStore.setState({ selectedEmail: { ...message } } as never); });
+    expect(screen.getByRole('dialog', { name: 'statement.txt' })).toBe(dialog);
+  });
+
+  it.each([['mail-area', 'window', 'region', 'dialog'], ['window', 'mail-area', 'dialog', 'region']])('stays in one place when the setting goes from %s to %s, and the next file follows it', async (from, to, before, after) => {
+    useSettingsStore.setState({ attachmentPreviewIn: from } as never);
+    await openStatement();
+    const file = await screen.findByRole(before, { name: 'statement.txt' }, { timeout: 5000 });
+    act(() => { useSettingsStore.setState({ attachmentPreviewIn: to } as never); });
+    expect(screen.getByRole(before, { name: 'statement.txt' })).toBe(file);
+    fireEvent.click(screen.getByRole('button', { name: 'close_preview' }));
+    await waitFor(() => expect(screen.queryByRole(before, { name: 'statement.txt' })).toBeNull());
+    expect(document.querySelector('[data-preview-area]')).toBeNull();
+    fireEvent.click(screen.getByText('message list'));
+    await screen.findByRole(after, { name: 'statement.txt' }, { timeout: 5000 });
+    expect(screen.queryByRole(before, { name: 'statement.txt' })).toBeNull();
   });
 
   it('still takes the whole screen on a phone', async () => {

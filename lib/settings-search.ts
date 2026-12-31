@@ -301,6 +301,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.email_behavior.stalwart_spam_score.label', when: 'lite' },
     { label: 'settings.reading_page.sections.attachments' },
     { label: 'settings.email_behavior.attachment_click_action.label' },
+    { label: 'settings.email_behavior.attachment_preview_in.label', when: 'notPhone' },
     { label: 'settings.email_behavior.attachment_image_previews.label' },
     { label: 'settings.email_behavior.hide_inline_image_attachments.label' },
     { label: 'settings.email_behavior.attachment_actions.label' },

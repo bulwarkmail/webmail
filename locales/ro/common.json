@@ -2524,6 +2524,11 @@
         "preview": "Previzualizați, dacă este posibil",
         "download": "Descărcați imediat"
       },
+      "attachment_preview_in": {
+        "label": "Deschide previzualizările",
+        "window": "Peste toată fereastra",
+        "mail_area": "În zona de e-mail"
+      },
       "emails_per_page": {
         "10": "10 e-mailuri",
         "25": "25 de e-mailuri",

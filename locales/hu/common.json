@@ -2520,6 +2520,11 @@
         "preview": "Előnézet, ha lehetséges",
         "download": "Azonnali letöltés"
       },
+      "attachment_preview_in": {
+        "label": "Előnézetek megnyitása",
+        "window": "A teljes ablak fölött",
+        "mail_area": "A levelek területén"
+      },
       "emails_per_page": {
         "10": "10 e-mail",
         "25": "25 e-mail",

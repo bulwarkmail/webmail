@@ -2521,6 +2521,11 @@
         "preview": "Voorbeeld tonen indien mogelijk",
         "download": "Direct downloaden"
       },
+      "attachment_preview_in": {
+        "label": "Voorbeelden openen",
+        "window": "Over het hele venster",
+        "mail_area": "In het e-mailgedeelte"
+      },
       "emails_per_page": {
         "10": "10 e-mails",
         "25": "25 e-mails",
