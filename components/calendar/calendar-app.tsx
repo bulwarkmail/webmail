@@ -6,7 +6,7 @@ import { FloatingCreateButton } from "@/components/ui/floating-button";
 import { CalendarSkeleton, CalendarSkeletonBody, calendarSkeletonText } from "@/components/boot-skeleton/calendar-skeleton";
 import { SkeletonRegion } from "@/components/boot-skeleton/kit";
 import { TasksSkeleton, TasksSkeletonBody, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
-import dynamic from "next/dynamic";
+import { lazyComponent } from "@/lib/lazy-component";
 import { TaskModal } from "@/components/calendar/task-modal";
 import { EventModal } from "@/components/calendar/event-modal";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
@@ -32,9 +32,9 @@ import { isTeamView } from "@/lib/team-availability";
 // Keep the build flag at the import boundary. Hiding the menu alone still
 // ships server-only request handlers in the static calendar chunk.
 const BookingPages = process.env.NEXT_PUBLIC_BULWARK_LITE === "1" ? null :
-  dynamic(() => import("@/components/calendar/booking-pages").then(module => module.BookingPages));
+  lazyComponent(() => import("@/components/calendar/booking-pages").then(module => module.BookingPages));
 const MeetingPolls = process.env.NEXT_PUBLIC_BULWARK_LITE === "1" ? null :
-  dynamic(() => import("@/components/calendar/meeting-polls").then(module => module.MeetingPolls));
+  lazyComponent(() => import("@/components/calendar/meeting-polls").then(module => module.MeetingPolls));
 
 export function CalendarApp(props: CalendarAppProps = {}) {
   const page = useCalendarPage(props);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import dynamic from 'next/dynamic';
+import { lazyComponent } from '@/lib/lazy-component';
 import { useTranslations } from 'next-intl';
 import { CloudOff, X } from '@/components/icons';
 import { Dialog } from '@/components/ui/dialog';
@@ -13,7 +13,7 @@ import { serverKey, useOfflineStore } from '@/lib/offline/state';
 import { useAuthStore } from '@/stores/auth-store';
 import { readText, writeText } from '@/lib/browser-storage';
 // The outbox (and offline mode behind it) loads when the dialog opens.
-const OutboxList = dynamic(() => import('./outbox-list').then((m) => m.OutboxList), { ssr: false });
+const OutboxList = lazyComponent(() => import('./outbox-list').then((m) => m.OutboxList));
 
 /**
  * A strip across the top of the apps while offline mode (#523) answers from
