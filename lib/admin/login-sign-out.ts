@@ -13,7 +13,7 @@ export async function endAdminSessionOfLogins(request: Request, slots: number[],
   try {
     // Read before the cookie goes, so the line names whose session ended.
     const actor = (await currentAdminActor()) ?? null;
-    if (await endAdminSessionOfSlots(slots)) {
+    if (await endAdminSessionOfSlots(request, slots)) {
       await auditLog('admin.logout', { reason }, getClientIP(request), actor);
     }
   } catch (error) {

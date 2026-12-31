@@ -64,15 +64,20 @@ export async function runBatchSpamAction(
   role: 'junk' | 'inbox',
   run: (actionClient: IJMAPClient, email: Email, accountId: string | undefined, destination: Mailbox | undefined) => Promise<void>,
   arrivesUnread: (email: Email) => boolean,
+  keys?: Set<string>,
 ): Promise<boolean> {
   // The answer is about this login: after an account switch it touches nothing.
   const write = setForThisLogin(set);
-  // Act on the selected emails themselves: bare ids collide across accounts,
+  // Act on the named or selected emails themselves: bare ids collide across accounts,
   // so looking them up in the list could pick another account's namesake.
-  const wanted = new Set(emailIds);
   const state = get();
-  const selected = resolveSelectedEmails(state).filter(e => wanted.has(e.id));
-  const targets = selected.length > 0 ? selected : state.emails.filter(e => wanted.has(e.id));
+  const targets = keys
+    ? resolveSelectedEmails({ ...state, selectedEmailKeys: keys })
+    : (() => {
+        const wanted = new Set(emailIds);
+        const selected = resolveSelectedEmails(state).filter(e => wanted.has(e.id));
+        return selected.length > 0 ? selected : state.emails.filter(e => wanted.has(e.id));
+      })();
   if (targets.length === 0) {
     throw new Error('Emails not found');
   }
@@ -115,6 +120,7 @@ export async function runBatchSpamAction(
 
   if (destinationByKey.size > 0) {
     const moved = targets.filter(e => destinationByKey.has(emailKeyFor(e)));
+    const movedKeys = new Set(moved.map(emailKeyFor));
     write(s => {
       // Counters change in the email's own account list (#281).
       const patch = applyBatchMailboxCounterUpdate(s, moved, (mb, group) =>
@@ -123,7 +129,7 @@ export async function runBatchSpamAction(
       return {
         emails: s.emails.filter(e => !isMoved(e)),
         selectedEmail: s.selectedEmail && isMoved(s.selectedEmail) ? null : s.selectedEmail,
-        selectedEmailKeys: new Set(),
+        selectedEmailKeys: keys ? new Set([...s.selectedEmailKeys].filter(k => !movedKeys.has(k))) : new Set(),
         ...patch,
       };
     });

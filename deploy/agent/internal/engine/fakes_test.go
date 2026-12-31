@@ -53,23 +53,49 @@ type fakeContainer struct {
 	digest string
 }
 
+type fakeStaged struct {
+	newFiles map[string]string
+	oldFiles map[string]string
+	saved    bool
+	newDone  bool
+}
+
 type fakeDocker struct {
 	mu         sync.Mutex
 	clock      *fakeClock
 	images     map[string]behaviour // digest -> behaviour
 	containers map[string]*fakeContainer
-	volumes    map[string]map[string]string // volume -> file -> content
+	volumes    map[string]map[string]string      // volume -> file -> content
+	staged     map[string]map[string]*fakeStaged // volume -> dirName -> staged state
+	volFS      map[string]docker.FSInfo          // optional per-volume filesystem info
 	imports    int
+	cleanups   int
 	pulls      []string
 	logs       string // what the containers print
 	// Where a symbolic link the image has as BUILD_ID, or below static, points.
 	buildIDLink string
 	staticLink  string
+	// Fault injection hooks for tests.
+	stopFail    map[string]error
+	stopIgnore  map[string]bool // Stop returns nil, but container keeps running
+	volFSErr    map[string]error
+	onRun       func(spec docker.RunSpec)
+	onStage     func(volume, dirName string) error
+	onSwap      func(volume, dirName string) error
+	onUndo      func(volume, dirName string) error
+	onDiscard   func(volume, dirName string) error
+	onWriteLive func(volume string) // called when live data is modified
 }
 
 func newFakeDocker(c *fakeClock) *fakeDocker {
-	return &fakeDocker{clock: c, images: map[string]behaviour{}, containers: map[string]*fakeContainer{},
-		volumes: map[string]map[string]string{"bulwark-data": {"settings/user.json": "original"}}}
+	return &fakeDocker{
+		clock:      c,
+		images:     map[string]behaviour{},
+		containers: map[string]*fakeContainer{},
+		volumes:    map[string]map[string]string{"bulwark-data": {"settings/user.json": "original"}},
+		staged:     map[string]map[string]*fakeStaged{},
+		volFS:      map[string]docker.FSInfo{},
+	}
 }
 
 func digestOf(ref string) string {
@@ -117,13 +143,18 @@ func (d *fakeDocker) start(c *fakeContainer) {
 
 func (d *fakeDocker) Run(ctx context.Context, spec docker.RunSpec) error {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	if _, ok := d.containers[spec.Name]; ok {
+		d.mu.Unlock()
 		return codes.Wrap(codes.StartFailed, errors.New("name in use"))
 	}
 	c := &fakeContainer{Container: docker.Container{Name: spec.Name, Exists: true, Labels: spec.Labels}, digest: digestOf(spec.Image)}
 	d.containers[spec.Name] = c
 	d.start(c)
+	hook := d.onRun
+	d.mu.Unlock()
+	if hook != nil {
+		hook(spec)
+	}
 	return nil
 }
 
@@ -153,6 +184,12 @@ func (d *fakeDocker) Start(ctx context.Context, name string) error {
 func (d *fakeDocker) Stop(ctx context.Context, name string, timeout time.Duration) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := d.stopFail[name]; err != nil {
+		return err
+	}
+	if d.stopIgnore[name] {
+		return nil
+	}
 	if c, ok := d.containers[name]; ok {
 		c.Running, c.Status = false, "exited"
 	}
@@ -201,13 +238,7 @@ func (d *fakeDocker) CopyFrom(ctx context.Context, name, src, dst string) error 
 	return os.WriteFile(filepath.Join(dst, "chunks", "app.js"), []byte("js"), 0o644)
 }
 
-func (d *fakeDocker) VolumeExport(ctx context.Context, image, volume string, w io.Writer) error {
-	d.mu.Lock()
-	files := map[string]string{}
-	for k, v := range d.volumes[volume] {
-		files[k] = v
-	}
-	d.mu.Unlock()
+func writeFilesTar(w io.Writer, files map[string]string) error {
 	tw := tar.NewWriter(w)
 	names := make([]string, 0, len(files))
 	for k := range files {
@@ -221,7 +252,37 @@ func (d *fakeDocker) VolumeExport(ctx context.Context, image, volume string, w i
 	return tw.Close()
 }
 
-func (d *fakeDocker) VolumeImport(ctx context.Context, image, volume string, r io.Reader) error {
+func cloneFiles(src map[string]string) map[string]string {
+	out := make(map[string]string, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
+}
+
+func (d *fakeDocker) VolumeExport(ctx context.Context, image, volume string, w io.Writer) error {
+	d.mu.Lock()
+	files := cloneFiles(d.volumes[volume])
+	d.mu.Unlock()
+	return writeFilesTar(w, files)
+}
+
+func (d *fakeDocker) VolumeFS(ctx context.Context, image, volume string) (docker.FSInfo, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.volFSErr[volume]; err != nil {
+		return docker.FSInfo{}, err
+	}
+	if fs, ok := d.volFS[volume]; ok {
+		return fs, nil
+	}
+	return docker.FSInfo{ID: "fs-default", Free: 10 << 30, BlockSize: 4096}, nil
+}
+
+func (d *fakeDocker) StageVolume(ctx context.Context, image, volume, dirName string, r io.Reader, mtimes []docker.EntryMtime) error {
+	if !docker.ValidRestoreDir(dirName) {
+		return fmt.Errorf("invalid restore dir %q", dirName)
+	}
 	tr := tar.NewReader(r)
 	files := map[string]string{}
 	for {
@@ -232,14 +293,131 @@ func (d *fakeDocker) VolumeImport(ctx context.Context, image, volume string, r i
 		if err != nil {
 			return err
 		}
-		b, _ := io.ReadAll(tr)
-		files[h.Name] = string(b)
+		b, err := io.ReadAll(tr)
+		if err != nil {
+			return err
+		}
+		if h.Typeflag == tar.TypeDir {
+			continue
+		}
+		files[strings.TrimPrefix(h.Name, "./")] = string(b)
 	}
 	d.mu.Lock()
-	d.volumes[volume] = files
+	hook := d.onStage
+	if d.staged[volume] == nil {
+		d.staged[volume] = map[string]*fakeStaged{}
+	}
+	if _, exists := d.staged[volume][dirName]; exists {
+		d.mu.Unlock()
+		return errors.New("mkdir: File exists")
+	}
+	d.staged[volume][dirName] = &fakeStaged{newFiles: files}
+	d.mu.Unlock()
+	if hook != nil {
+		if err := hook(volume, dirName); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (d *fakeDocker) ExportStaged(ctx context.Context, image, volume, dirName string, w io.Writer) error {
+	d.mu.Lock()
+	st := d.staged[volume][dirName]
+	if st == nil || st.newDone {
+		d.mu.Unlock()
+		return errors.New("no staged dir")
+	}
+	files := cloneFiles(st.newFiles)
+	d.mu.Unlock()
+	return writeFilesTar(w, files)
+}
+
+func (d *fakeDocker) SwapVolume(ctx context.Context, image, volume, dirName string) error {
+	d.mu.Lock()
+	hook := d.onSwap
+	writeHook := d.onWriteLive
+	d.mu.Unlock()
+	if hook != nil {
+		if err := hook(volume, dirName); err != nil {
+			return err
+		}
+	}
+	if writeHook != nil {
+		writeHook(volume)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := d.staged[volume][dirName]
+	if st == nil {
+		return errors.New("missing restore dir")
+	}
+	if st.newDone && st.saved {
+		return nil
+	}
+	if !st.saved {
+		st.oldFiles = cloneFiles(d.volumes[volume])
+		st.saved = true
+	}
+	d.volumes[volume] = cloneFiles(st.newFiles)
+	st.newFiles = nil
+	st.newDone = true
 	d.imports++
+	return nil
+}
+
+func (d *fakeDocker) UndoVolume(ctx context.Context, image, volume, dirName string) error {
+	d.mu.Lock()
+	hook := d.onUndo
+	d.mu.Unlock()
+	if hook != nil {
+		if err := hook(volume, dirName); err != nil {
+			return err
+		}
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := d.staged[volume][dirName]
+	if st == nil {
+		return nil
+	}
+	if st.oldFiles != nil {
+		d.volumes[volume] = cloneFiles(st.oldFiles)
+	}
+	delete(d.staged[volume], dirName)
+	return nil
+}
+
+func (d *fakeDocker) DiscardRestore(ctx context.Context, image, volume, dirName string) error {
+	d.mu.Lock()
+	hook := d.onDiscard
+	d.mu.Unlock()
+	if hook != nil {
+		if err := hook(volume, dirName); err != nil {
+			return err
+		}
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	delete(d.staged[volume], dirName)
+	return nil
+}
+
+func (d *fakeDocker) CleanupHelpers(ctx context.Context) error {
+	d.mu.Lock()
+	d.cleanups++
 	d.mu.Unlock()
 	return nil
+}
+
+func (d *fakeDocker) stagedCount() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	n := 0
+	for _, m := range d.staged {
+		n += len(m)
+	}
+	return n
 }
 
 func (d *fakeDocker) VolumeSize(ctx context.Context, image, volume string) (docker.Size, error) {

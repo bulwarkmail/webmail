@@ -24,6 +24,9 @@ export interface OpenAccountParams {
 }
 
 /** What other tabs can ask for, over the channel. */
+/** An account's store opened for the first time, with nothing to put in it. */
+export const NO_SESSION_YET = 'No session for this account yet';
+
 export interface StoreRpc {
   answer(params: { account: string; calls: MethodCall[] }): JmapResponse | null;
   sync(params: { account: string }): void;

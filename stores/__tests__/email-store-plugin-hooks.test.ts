@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '@/stores/email-store';
+import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
@@ -862,6 +863,7 @@ describe('plugin organize hooks', () => {
       moveToTrash: vi.fn().mockResolvedValue(undefined),
       deleteEmail: vi.fn().mockResolvedValue(undefined),
       batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
+      getEmailPlaces: placesAsShown,
       moveEmail: vi.fn().mockResolvedValue(undefined),
       batchMoveEmails: vi.fn().mockResolvedValue(undefined),
       batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
@@ -937,6 +939,7 @@ describe('plugin organize hooks', () => {
       openFolder('inbox', [makeEmail('e1')]);
       // A listed message is destroyed by where it is or by this setting, not by a caller's flag.
       useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+      Object.assign(client, { getEmailPlace: vi.fn().mockResolvedValue({ inbox: 'inbox' }) });
       const after = vi.fn();
       emailHooks.onAfterEmailDelete.register('t', after);
 

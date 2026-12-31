@@ -1135,6 +1135,14 @@ export async function countSealed(): Promise<number> {
   return (await rowsIn('legacy')).length + (await rowsIn('xwing')).length;
 }
 
+/** Takes out the rows `gone` says yes to, by the name they were sealed under and when. Unlike a wipe, it leaves alone what is being sealed right now. */
+export async function dropSealed(gone: (name: string | undefined, at: number) => boolean): Promise<void> {
+  if (!(await vaultExists())) return;
+  await withVaultLock(async () => {
+    for (const which of ['legacy', 'xwing'] as const) await deleteRows(which, (await rowsIn(which)).filter((row) => gone(row.local, row.at ?? 0)).map((row) => row.id!));
+  });
+}
+
 /**
  * A wipe: a device told to remove an account keeps none of its text, and most sealed text can't be
  * told apart by account. `keep`: the rows, by the name they were sealed under (none for a draft),

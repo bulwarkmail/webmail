@@ -1,23 +1,22 @@
+import { foldCase } from "@/lib/lower-case-same-length";
+
 /** Every place `query` stands in the text of `root`, in reading order, frames of the page's own included. */
 export function findInMessage(root: ParentNode, query: string): Range[] {
-  const wanted = query.toLocaleLowerCase();
+  const wanted = foldCase(query);
   if (!wanted) return [];
   const nodes: { node: Text; start: number }[] = [];
   const found: Range[] = [];
   let text = "";
   const flush = () => {
-    const hay = text.toLocaleLowerCase();
-    // A few letters change their length in lower case, and with it every place after them.
-    if (hay.length === text.length) {
-      const at = (offset: number) => nodes.findLast(({ start }) => start <= offset)!;
-      for (let i = hay.indexOf(wanted); i >= 0; i = hay.indexOf(wanted, i + wanted.length)) {
-        const first = at(i);
-        const last = at(i + wanted.length - 1);
-        const range = first.node.ownerDocument.createRange();
-        range.setStart(first.node, i - first.start);
-        range.setEnd(last.node, i + wanted.length - last.start);
-        found.push(range);
-      }
+    const hay = foldCase(text);
+    const at = (offset: number) => nodes.findLast(({ start }) => start <= offset)!;
+    for (let i = hay.indexOf(wanted); i >= 0; i = hay.indexOf(wanted, i + wanted.length)) {
+      const first = at(i);
+      const last = at(i + wanted.length - 1);
+      const range = first.node.ownerDocument.createRange();
+      range.setStart(first.node, i - first.start);
+      range.setEnd(last.node, i + wanted.length - last.start);
+      found.push(range);
     }
     text = "";
     nodes.length = 0;

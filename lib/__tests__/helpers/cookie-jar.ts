@@ -17,7 +17,7 @@ export function nextHeaders() {
   return {
     cookies: async () => ({
       get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-      set: (name: string, value: string, options?: { maxAge?: number }) => { jar.set(name, value); cookieOptions.set(name, options ?? {}); },
+      set: (name: string, value: string, options?: { maxAge?: number }) => { if (options?.maxAge === 0) jar.delete(name); else jar.set(name, value); cookieOptions.set(name, options ?? {}); },
       delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
     }),

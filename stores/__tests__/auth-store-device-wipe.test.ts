@@ -36,6 +36,8 @@ vi.mock('@/lib/offline/offline-mode', () => ({
   registerOfflineHooks: () => {},
   offlineSessionFor: async () => { order.push('local copy'); return {}; },
   markStartedOffline: () => {},
+  moveOutOfTheWay: async (...[, , note]: [string, unknown, () => void]) => note(),
+  whenSettled: async () => {},
   // Real storage deletion is covered by auth-store-retain-accounts.
   wipeAccount: async () => {},
 }));
@@ -50,7 +52,7 @@ vi.mock('@/lib/offline/credentials-rejected', () => ({
 
 import { readRefusedLogins, CREDENTIALS_REFUSED_CONFIRM_MS, markWipePending, clearWipePending } from '@/lib/devices/wipe-state';
 
-import { isEvicted, useOfflineStore } from '@/lib/offline/state';
+import { isEvicted, useOfflineStore, writeEnabled } from '@/lib/offline/state';
 import { onAccountRemoved, useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import * as nav from '@/lib/browser-navigation';
@@ -103,7 +105,7 @@ beforeEach(() => {
     if (url.includes('/api/auth/token') && init?.method === 'PUT') return json(200, { access_token: 't', expires_in: 3600 });
     return json(200, {});
   }));
-  useOfflineStore.setState({ enabled: [] });
+  writeEnabled([]);
   useAuthStore.setState({ isAuthenticated: false, activeAccountId: null, client: null });
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null } as never);
 });
@@ -115,7 +117,7 @@ describe('a start', () => {
   });
 
   it('with mail kept here checks for a wipe before it reads the local copy', async () => {
-    useOfflineStore.setState({ enabled: [ALICE] });
+    writeEnabled([ALICE]);
     await useAuthStore.getState().checkAuth();
     expect(order.slice(0, 3)).toEqual(['gate', 'gate done', 'local copy']);
   });
@@ -140,7 +142,7 @@ describe('a start', () => {
   });
 
   it('shows nothing of an account the check removed, and stops when none is left', async () => {
-    useOfflineStore.setState({ enabled: [ALICE] });
+    writeEnabled([ALICE]);
     gate.run = async () => {
       useAccountStore.setState({ accounts: [], activeAccountId: null } as never);
     };
@@ -152,7 +154,7 @@ describe('a start', () => {
   });
 
   it('goes on when the check itself breaks', async () => {
-    useOfflineStore.setState({ enabled: [ALICE] });
+    writeEnabled([ALICE]);
     gate.run = async () => { throw new Error('no'); };
     await useAuthStore.getState().checkAuth();
     expect(order).toContain('local copy');
@@ -167,7 +169,7 @@ describe('a login the server ended, at a start', () => {
 
   it('invalid_grant fires the hook, for certain, and only hides the data', async () => {
     const reasons = removalReasons();
-    useOfflineStore.setState({ enabled: [ALICE] });
+    writeEnabled([ALICE]);
     answer = (url, method) => (url.includes('/api/auth/token') && method === 'PUT' ? json(401, { error: 'invalid_grant' }) : null);
     await useAuthStore.getState().checkAuth();
     // With mail kept here the real connect goes on behind the local copy.
@@ -183,7 +185,7 @@ describe('a login the server ended, at a start', () => {
     ['a password login', 'basic', '/api/auth/session'],
     ['an OAuth login', 'oauth', '/api/auth/token'],
   ])('the session limit goes the same way, as what it is, for %s: nothing about the password', async (_name, mode, route) => {
-    useOfflineStore.setState({ enabled: [ALICE] });
+    writeEnabled([ALICE]);
     useAccountStore.setState({ accounts: [account(ALICE, 0, mode as 'basic' | 'oauth')] } as never);
     answer = (url, method) => (url.includes(route) && method === 'PUT' ? json(401, { error: 'session_expired', maxHours: 8 }) : null);
     await useAuthStore.getState().checkAuth();
@@ -223,7 +225,7 @@ describe('a login the server ended, at a switch', () => {
 
   it('invalid_grant fires the hook and hides the account, keeping its data', async () => {
     const reasons = removalReasons();
-    useOfflineStore.setState({ enabled: [ALICE, BOB] });
+    writeEnabled([ALICE, BOB]);
     answer = (url, method) => (url.includes('/api/auth/token') && method === 'PUT' ? json(401, { error: 'invalid_grant' }) : null);
     await useAuthStore.getState().switchAccount(BOB);
     expect(heard).toEqual([BOB]);
@@ -234,7 +236,7 @@ describe('a login the server ended, at a switch', () => {
   });
 
   it('the session limit fires it as what it is, and only drops the account', async () => {
-    useOfflineStore.setState({ enabled: [ALICE, BOB] });
+    writeEnabled([ALICE, BOB]);
     answer = (url, method) => (url.includes('/api/auth/token') && method === 'PUT' ? json(401, { error: 'session_expired', maxHours: 8 }) : null);
     await useAuthStore.getState().switchAccount(BOB);
     expect(heard).toEqual([BOB]);
@@ -257,7 +259,7 @@ describe('a refusal with another account signed in', () => {
   });
 
   it('writes down who was there, so the note reaches them and nobody later', async () => {
-    useOfflineStore.setState({ enabled: [ALICE, BOB] });
+    writeEnabled([ALICE, BOB]);
     answer = (url, method) => (url.includes('/api/auth/token') && method === 'PUT' ? json(401, { error: 'invalid_grant' }) : null);
     await useAuthStore.getState().refreshAccessToken({ accountId: BOB });
     expect(readRefusedLogins()[BOB]).toMatchObject({ seenBy: [ALICE], label: BOB, username: 'bob' });
@@ -269,7 +271,7 @@ describe('a login with no "Remember me", when the browser closed', () => {
     const reasons = removalReasons();
     useAccountStore.setState({ accounts: [{ ...account(ALICE, 0, 'basic'), rememberMe: false }], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
     useAuthStore.setState({ activeAccountId: ALICE });
-    useOfflineStore.setState({ enabled: [ALICE] });
+    writeEnabled([ALICE]);
     await useAuthStore.getState().checkAuth();
     await vi.waitFor(() => expect(reasons).toEqual(['explicit']));
     expect(readRefusedLogins()).toEqual({});
@@ -281,11 +283,11 @@ describe('a password the server keeps refusing', () => {
   beforeEach(() => {
     useAccountStore.setState({ accounts: [account(ALICE, 0, 'basic')], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
     useAuthStore.setState({ activeAccountId: ALICE });
-    useOfflineStore.setState({ enabled: [ALICE] });
+    writeEnabled([ALICE]);
   });
 
   it('at a start: signed out and hidden, not for certain, since one answer hasn\'t lasted', async () => {
-    useOfflineStore.setState({ enabled: [ALICE] });
+    writeEnabled([ALICE]);
     clients.connect = async (client) => {
       (client as { refused?: (ms: number) => void }).refused?.(0);
       throw new Error('Invalid username or password');
@@ -310,7 +312,7 @@ describe('a password the server keeps refusing', () => {
     }
 
     beforeEach(() => {
-      useOfflineStore.setState({ enabled: [] });
+      writeEnabled([]);
       useAccountStore.setState({ accounts: [account(ALICE, 0, 'basic'), account(BOB, 1, 'basic')] } as never);
     });
 
@@ -335,7 +337,7 @@ describe('a password the server keeps refusing', () => {
   });
 
   it('a refusal at a start in a page with no offline kept records no wait', async () => {
-    useOfflineStore.setState({ enabled: [] });
+    writeEnabled([]);
     clients.connect = async (client) => {
       (client as { refused?: (ms: number) => void }).refused?.(0);
       throw new Error('Invalid username or password');
@@ -346,7 +348,7 @@ describe('a password the server keeps refusing', () => {
   });
 
   it('at a start, with a server that only failed: no wait', async () => {
-    useOfflineStore.setState({ enabled: [] });
+    writeEnabled([]);
     clients.connect = async () => { throw new Error('Failed to get session: 500'); };
     await useAuthStore.getState().checkAuth();
     expect(readRefusedLogins()).toEqual({});
@@ -355,7 +357,7 @@ describe('a password the server keeps refusing', () => {
 
   describe('while running', () => {
     async function running(): Promise<{ refused: (ms: number) => void }> {
-      useOfflineStore.setState({ enabled: [] });
+      writeEnabled([]);
       await useAuthStore.getState().checkAuth();
       await vi.waitFor(() => expect(useAuthStore.getState().client).not.toBeNull());
       const client = useAuthStore.getState().client as unknown as { refused: (ms: number) => void };
@@ -373,7 +375,7 @@ describe('a password the server keeps refusing', () => {
 
     it('lasting a minute signs out at once and hides the data, for certain', async () => {
       const client = await running();
-      useOfflineStore.setState({ enabled: [ALICE] });
+      writeEnabled([ALICE]);
       client.refused(CREDENTIALS_REFUSED_CONFIRM_MS);
       await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ALICE)?.awaitingSignIn).toBe(true));
       expect(Object.keys(readRefusedLogins())).toEqual([ALICE]);

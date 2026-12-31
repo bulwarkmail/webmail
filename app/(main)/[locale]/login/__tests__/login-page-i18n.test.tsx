@@ -106,6 +106,27 @@ describe('login page translations', () => {
     }
   }, 30_000);
 
+  it('shows the welcome title and text only when set, in the card and beside it (#2068)', async () => {
+    const { unmount } = render(<LoginPage />);
+    await screen.findByLabelText('username_label', {}, { timeout: 10000 });
+    expect(screen.queryByTestId('login-welcome-card')).toBeNull();
+    expect(screen.queryByTestId('login-welcome-side')).toBeNull();
+    unmount();
+
+    configOverrides.value = { loginWelcomeTitle: 'Your data', loginWelcomeText: 'Stored in **Denmark**.' };
+    try {
+      const { container } = render(<LoginPage />);
+      await screen.findByLabelText('username_label', {}, { timeout: 10000 });
+      const card = screen.getByTestId('login-welcome-card');
+      const side = screen.getByTestId('login-welcome-side');
+      expect(container.querySelector('.login-card')).toContainElement(card);
+      expect(container.querySelector('.login-panel')).not.toContainElement(side);
+      for (const place of [card, side]) expect(place).toHaveTextContent('Your data' + 'Stored in Denmark.');
+    } finally {
+      configOverrides.value = {};
+    }
+  }, 30_000);
+
   it('links to the password reset page only when one is configured', async () => {
     const { unmount } = render(<LoginPage />);
     await screen.findByLabelText('username_label', {}, { timeout: 10000 });

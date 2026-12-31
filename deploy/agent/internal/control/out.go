@@ -55,6 +55,9 @@ type Run struct {
 	// DataRestored is set when the run wrote a backup back into the data
 	// volumes because the failed version had changed them.
 	DataRestored *DataRestored `json:"dataRestored,omitempty"`
+	// Note explains the state of the data after a failed, interrupted or
+	// paused restore.
+	Note string `json:"note,omitempty"`
 }
 
 // DataRestored says which backup a failed update restored and which
@@ -122,6 +125,9 @@ type Status struct {
 	FirstBoot *FirstBoot `json:"firstBoot,omitempty"`
 	// MailProxy is set on an install with the mail proxy.
 	MailProxy *MailProxy `json:"mailProxy,omitempty"`
+	// PendingRecovery is set when a run stopped with an open journal and
+	// needs operator action and an agent restart.
+	PendingRecovery string `json:"pendingRecovery,omitempty"`
 }
 
 // MailProxy is the mail proxy next to the webmail. Version is empty while it

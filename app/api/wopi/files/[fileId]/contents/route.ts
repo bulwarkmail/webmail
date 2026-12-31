@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { downloadFileBlob, getWopiFileNode, mayEditContent, updateFileNodeBlob, uploadFileBlob } from '@/lib/wopi/files';
+import { downloadFileBlob, getWopiFileNode, updateFileNodeBlob, uploadFileBlob } from '@/lib/wopi/files';
+import { mayEditContent } from '@/lib/jmap/filenode-rights';
 import { wopiContext } from '@/lib/wopi/request';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';

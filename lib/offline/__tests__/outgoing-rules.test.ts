@@ -20,6 +20,9 @@ import { writeEnabled } from '../state';
 // A message that waited in the outbox goes out under the rules in force when
 // it leaves: it is held when one came since that it never met.
 
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
+
 type Organisation = typeof DEFAULT_ORGANISATION_POLICY;
 function setPolicy(organisation: Partial<Organisation> | Record<string, unknown>, restrictions: Record<string, unknown> = {}) {
   usePolicyStore.setState({

@@ -16,7 +16,7 @@ const jar = new Map<string, string>();
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
+    set: (name: string, value: string, options?: { maxAge?: number }) => { if (options?.maxAge === 0) jar.delete(name); else jar.set(name, value); },
     delete: (name: string) => { jar.delete(name); },
   }),
 }));
@@ -115,7 +115,7 @@ describe('admin sessions with a shared store', () => {
     await setInitialAdminPassword('first-password-1');
     const token = await signIn();
     jar.set(COOKIE, token);
-    await clearAdminSessionCookie();
+    await clearAdminSessionCookie(new Request('https://webmail.example/api/admin/auth'));
     expect(Object.keys((await storedState()).revokedSessions ?? {})).toEqual([decodeSession(token, false)!.sid]);
 
     resetAdminCacheForTests(); // a fresh process
@@ -223,7 +223,7 @@ describe('admin sessions with a shared store', () => {
     await setInitialAdminPassword('first-password-1');
     await setAdminSessionCookie(post('/api/admin/auth'), { slot: 1, via: 'superuser' });
     store.down = true;
-    await expect(endAdminSessionOfSlots([1])).rejects.toThrow();
+    await expect(endAdminSessionOfSlots(new Request('https://webmail.example/api/auth/session'), [1])).rejects.toThrow();
     expect(jar.has(COOKIE)).toBe(false);
   });
 

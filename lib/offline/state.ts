@@ -8,7 +8,10 @@
 
 import { isString, readStoredList, writeStoredJson, readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 import type { TellingReason } from '@/lib/jmap/not-told';
+import { PRINCIPALS_OWNER_CAPABILITY, type JmapSession } from '@/lib/jmap/core/protocol';
 import { create } from 'zustand';
+import { IS_LITE } from '@/lib/lite';
+import { writeMakingRoom } from '@/lib/mail-traces';
 import type { StoreScope, StoreUsage } from '@/lib/store/area';
 import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
 import type { OutboxError } from '@/lib/store/outbox/items';
@@ -21,6 +24,41 @@ export const OFFLINE_ACCOUNTS_KEY = 'bulwark-offline-accounts';
 export const OFFLINE_SCOPE_KEY = 'bulwark-offline-scope';
 /** localStorage: what's known about each account's store with the store gone. Numbers only, never content. */
 export const OFFLINE_HEALTH_KEY = 'bulwark-offline-health';
+
+/**
+ * localStorage: stores moved out of the way at a new sign-in, by the id they have now. No account can
+ * have such an id, so nothing lists, opens or sends them. One goes back once it turns out to be the
+ * account's. Otherwise it is kept for what is unsent in it.
+ */
+export const OFFLINE_SET_ASIDE_KEY = 'bulwark-offline-set-aside';
+
+export interface SetAside {
+  /** The account id it was kept under. Its settings have the way to delete it. */
+  account: string;
+  at: number;
+  /** Unsent messages in it. Null until the store could say. */
+  count: number | null;
+  /** Calendar and contact edits in it the server hasn't got. */
+  changes?: number;
+  /** Templates that are only in this browser, set aside with it (stores/account-templates-store.ts). */
+  templates?: number;
+  /** Not known yet whose it is. */
+  unsure?: true;
+  /** Who it was of when it was set aside, by the record: what counts where the store has nothing to say. */
+  was?: StoreOwner;
+  /** It is the account's, and waits until the store there now has nothing unsent. */
+  own?: true;
+  /**
+   * It is on its way, out or back: a part can still be under the account's id. Cut short there, the
+   * next start moves all of it out again, whatever kind of sign-in it is, and only then asks whose
+   * it is. Nothing else is done with it.
+   */
+  open?: true;
+  /** Only a store: one found when offline mode was turned on, or the account's own that waits for the policy. What would lie beside it is of whoever is signed in, and is left alone. */
+  alone?: true;
+  /** The notice that was shown last. */
+  told?: 'checking' | 'own' | 'kept';
+}
 
 export interface UserChoice extends Partial<Pick<StoreScope, 'days' | 'attachments' | 'maxAttachmentBytes'>> {
   /** Bytes for all attachments and kept files together. Null is no limit, which only the desktop app offers. */
@@ -112,6 +150,8 @@ interface OfflineState {
   persist: PersistState;
   /** Accounts that couldn't write, and since when. Gone after the next good sync. */
   storageFull: Record<string, number>;
+  /** What was set aside here, by the id its store has now. */
+  setAside: Record<string, SetAside>;
   /** How far the sync running for an account got. */
   progress: Record<string, SyncProgress>;
   /** Accounts whose mail is being brought onto the device right now. */
@@ -119,7 +159,16 @@ interface OfflineState {
   lastSyncedAt: Record<string, number>;
 }
 
-const readEnabled = () => readStoredList(OFFLINE_ACCOUNTS_KEY, isString);
+/** The list, where the browser wouldn't store it: then it counts for this page. */
+let unwrittenList: string[] | null = null;
+
+/**
+ * As it is now, whichever window changed it last. `enabled` below is what this window knows of it: a
+ * window where offline mode isn't running, on the sign-in page for one, doesn't hear of a change.
+ * So whatever deletes, moves or writes something, or asks before it does, goes by this one.
+ * `enabled` is for what is shown, and for a client that was checked (storeIsOf).
+ */
+export const readEnabled = (): string[] => unwrittenList ?? readStoredList(OFFLINE_ACCOUNTS_KEY, isString);
 
 function readRecord<T>(key: string): Record<string, T> {
   return readStoredRecord(key, (value) => value as T);
@@ -148,19 +197,22 @@ export const useOfflineStore = create<OfflineState>()(() => ({
   health: readRecord<AccountHealth>(OFFLINE_HEALTH_KEY),
   persist: 'unknown',
   storageFull: {},
+  setAside: readRecord<SetAside>(OFFLINE_SET_ASIDE_KEY),
   progress: {},
   syncing: [],
   lastSyncedAt: {},
 }));
 
 export function writeChoice(account: string, patch: UserChoice): void {
-  const choices = { ...useOfflineStore.getState().choices, [account]: { ...useOfflineStore.getState().choices[account], ...patch } };
+  const stored = readStoredChoices();
+  const choices = { ...stored, [account]: { ...stored[account], ...patch } };
   useOfflineStore.setState({ choices });
   writeStoredRecord(OFFLINE_SCOPE_KEY, choices);
 }
 
 export function forgetAccountState(account: string): void {
-  const { choices, health, usage, storageFull, progress, lastSyncedAt, rekey, storeLost } = useOfflineStore.getState();
+  const { usage, storageFull, progress, lastSyncedAt, rekey, storeLost } = useOfflineStore.getState();
+  const [choices, health] = [readStoredChoices(), readStoredHealth()];
   const without = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => id !== account));
   const next = {
     choices: without(choices), health: without(health), usage: without(usage), storageFull: without(storageFull), progress: without(progress),
@@ -172,7 +224,7 @@ export function forgetAccountState(account: string): void {
 }
 
 export function writeHealth(account: string, patch: AccountHealth): void {
-  const { health } = useOfflineStore.getState();
+  const health = readStoredHealth();
   const current = health[account];
   if (current && Object.entries(patch).every(([key, value]) => current[key as keyof AccountHealth] === value)) return;
   const next = { ...health, [account]: { ...current, ...patch } };
@@ -192,7 +244,7 @@ export function readStoredHealth(): Record<string, AccountHealth> {
 /** Nothing is kept for anyone any more. Those still signed in stay off if they turned it off. */
 export function forgetAllAccountState(signedIn: readonly string[] = []): void {
   const off: Record<string, UserChoice> = {};
-  for (const [account, choice] of Object.entries(useOfflineStore.getState().choices)) {
+  for (const [account, choice] of Object.entries(readStoredChoices())) {
     if (choice.on === false && signedIn.includes(account)) off[account] = { on: false };
   }
   useOfflineStore.setState({ choices: off, health: {}, usage: {}, storageFull: {}, progress: {}, lastSyncedAt: {}, rekey: {}, storeLost: [], areaConflicts: [], waitingChanges: [], changesBy: {} });
@@ -200,9 +252,19 @@ export function forgetAllAccountState(signedIn: readonly string[] = []): void {
   writeStoredRecord(OFFLINE_HEALTH_KEY, {});
 }
 
-export function writeEnabled(enabled: string[]): void {
+/** False when the browser wouldn't store it. */
+export function writeEnabled(enabled: string[]): boolean {
+  let written = true;
+  if (enabled.length > 0) written = writeMakingRoom(OFFLINE_ACCOUNTS_KEY, JSON.stringify(enabled));
+  else writeStoredJson(OFFLINE_ACCOUNTS_KEY, null);
+  unwrittenList = written ? null : enabled;
   useOfflineStore.setState({ enabled });
-  writeStoredJson(OFFLINE_ACCOUNTS_KEY, enabled.length ? enabled : null);
+  return written;
+}
+
+/** Changes the list as it is now: written from what this window remembers, an account another one turned on or off meanwhile would be lost or back. */
+export function changeEnabled(change: (enabled: string[]) => string[]): boolean {
+  return writeEnabled(change(readEnabled()));
 }
 
 /** localStorage: accounts the app dropped by itself, and when. Their data waits for a new sign-in. */
@@ -216,7 +278,7 @@ export function readEvicted(): Record<string, number> {
 
 /** Only an account that keeps mail here has anything to wait for. */
 export function markEvicted(account: string, now = Date.now()): void {
-  if (useOfflineStore.getState().enabled.includes(account)) writeStoredRecord(OFFLINE_EVICTED_KEY, { ...readEvicted(), [account]: now });
+  if (readEnabled().includes(account)) writeStoredRecord(OFFLINE_EVICTED_KEY, { ...readEvicted(), [account]: now });
 }
 
 export function clearEvicted(account: string): void {
@@ -236,6 +298,33 @@ export const OFFLINE_OWNERS_KEY = 'bulwark-offline-owners';
 export interface StoreOwner {
   jmap: string;
   server: string;
+  /** What the server signs its web push with: made once for an installation. Not every server has one, and an admin can replace it. */
+  key?: string;
+  /** The address the server gave for its API, to compare with a store's session where there is no key. */
+  api?: string;
+  /** The copies here are from before its key changed. */
+  renew?: true;
+}
+
+/** A client as far as its owner goes. */
+interface StoreClientRef {
+  getAccountId(): string;
+  getServerUrl(): string;
+  getSessionSnapshot?(): unknown;
+}
+
+/** Who a client, or the session kept in a store, is signed in as: what an owner record is made of. */
+export function ownerOfSession(jmap: string, server: string, snapshot: unknown): StoreOwner {
+  const session = snapshot as { apiUrl?: unknown; capabilities?: Record<string, { applicationServerKey?: unknown } | undefined> } | null | undefined;
+  const key = session?.capabilities?.['urn:ietf:params:jmap:webpush-vapid']?.applicationServerKey;
+  return { jmap, server, ...(typeof key === 'string' ? { key } : {}), ...(typeof session?.apiUrl === 'string' ? { api: mailServerKey(session.apiUrl) } : {}) };
+}
+
+/** Whether the session says who its mailbox belongs to (RFC 9670). Where it doesn't, several logins may have the same id. */
+function saysWhoOwns(snapshot: unknown, jmap: string): boolean {
+  const mailbox = (snapshot as JmapSession | null | undefined)?.accounts?.[jmap];
+  const owner = mailbox?.accountCapabilities?.[PRINCIPALS_OWNER_CAPABILITY] as { accountIdForPrincipal?: unknown } | undefined;
+  return !!mailbox?.isPersonal && owner?.accountIdForPrincipal === jmap;
 }
 
 export function readStoreOwners(): Record<string, StoreOwner> {
@@ -244,6 +333,7 @@ export function readStoreOwners(): Record<string, StoreOwner> {
 
 /** Takes out the owner records `gone` says yes to, with what's noted beside them. */
 export function forgetStoreOwners(gone: (account: string) => boolean): void {
+  for (const account of [...unwritten.keys()]) if (gone(account)) unwritten.delete(account);
   for (const key of [OFFLINE_OWNERS_KEY, OFFLINE_ORIGIN_ONLY_OWNERS_KEY]) {
     const records = Object.entries(readRecord<unknown>(key));
     const kept = records.filter(([account]) => !gone(account));
@@ -251,37 +341,171 @@ export function forgetStoreOwners(gone: (account: string) => boolean): void {
   }
 }
 
-let storeOwnerChanged: ((account: string) => Promise<void>) | null = null;
+/** Owners the browser wouldn't store (its storage is full): they count for this page, over an older record. */
+const unwritten = new Map<string, StoreOwner>();
 
-/** Lib/offline/offline-mode.ts takes the data away. No Lite, no store: nothing does. */
-export function onStoreOwnerChanged(listener: (account: string) => Promise<void>): () => void {
-  storeOwnerChanged = listener;
-  return () => {
-    if (storeOwnerChanged === listener) storeOwnerChanged = null;
+/** The owner of what is kept under the account's id. */
+export const storeOwner = (account: string): StoreOwner | undefined => unwritten.get(account) ?? readStoreOwners()[account];
+
+/** False when the browser wouldn't store it. */
+function noteOwner(account: string, owner: StoreOwner): boolean {
+  if (writeMakingRoom(OFFLINE_OWNERS_KEY, JSON.stringify({ ...readStoreOwners(), [account]: owner }))) {
+    unwritten.delete(account);
+    return true;
+  }
+  unwritten.set(account, owner);
+  return false;
+}
+
+/** The clients that were checked, each with who it was signed in as then. */
+const checkedClients = new WeakMap<object, { account: string; owner: StoreOwner }>();
+
+/** The same key is the same server at whatever address, another one another server. */
+export function isSameServer(known: StoreOwner, now: StoreOwner, keptFromBefore = false): boolean {
+  return known.key && now.key ? known.key === now.key : sameStoreServer(known.server, now.server, keptFromBefore);
+}
+
+/** A store with another owner couldn't be closed or moved out of the way. */
+export const STORE_NOT_CLEARED = 'STORE_NOT_CLEARED';
+/** The same, because the browser's storage has no room for what has to be written down about it. */
+export const STORAGE_FULL = 'STORAGE_FULL';
+export const isStoreInTheWay = (error: unknown): boolean => error instanceof Error && [STORE_NOT_CLEARED, STORAGE_FULL].includes(error.message);
+
+/**
+ * Before an account's client is used for anything, once the server has said who it is: at a
+ * sign-in, at a start and at an account switch. The id is only `username@host`: a host can run a
+ * second server on another port or path, and an address can move to another JMAP account. The id
+ * itself doesn't include the port, because every store, setting and server-side record of an
+ * existing account is keyed by it.
+ *
+ * At a new sign-in, what is kept under the id is moved out of the way first, unless the record
+ * proves that it is this owner's: same id, same server, same key. Whose it is gets asked after that
+ * (lib/offline/offline-mode.ts settleSetAside), and this waits a moment for the answer, so that
+ * the account's own store is usually back before anything shows. A record without a key, from an
+ * older version, proves nothing: a server set up anew can give out the same ids.
+ *
+ * `kept`: the client runs on a sign-in this browser kept, not on a new one. A server that still
+ * takes it means the same account by it, also when its ids, its address or its key changed: a
+ * restored or updated server, a Legacy Proxy with a new data folder. Nothing is moved then. With
+ * another key, the copies are fetched anew. But not while something of the account is on its way
+ * (SetAside.open): what the browser kept can be from the sign-in that was cut short, so it counts
+ * as a new one.
+ */
+export async function checkStoreOwner(account: string, client: StoreClientRef, serverUrl: string, { kept = false }: { kept?: boolean } = {}): Promise<void> {
+  const keptFromBefore = !!originOnlyOwners()[account];
+  const now = ownerOfSession(client.getAccountId(), mailServerKey(serverUrl), client.getSessionSnapshot?.());
+  /** Asked again once it is this window's turn: another one may have been at it. */
+  const look = () => {
+    const known = storeOwner(account);
+    // Another window can have turned it on: one on the sign-in page doesn't hear of that.
+    const isOn = readEnabled().includes(account);
+    const sameServer = !!known && isSameServer(known, now, keptFromBefore);
+    const others = !!known && !(known.jmap === now.jmap && sameServer);
+    const proven = !!known && !others && !(!known.key && !!now.key);
+    return { known, isOn, others, elsewhere: !!known && !sameServer, move: !kept && (others || (isOn && !proven)), was: known && keptFromBefore && sameServer ? { ...known, server: now.server } : known };
   };
+  const { known, isOn, others, move } = look();
+  const unfinished = isOnItsWay(account);
+  const namesOwner = saysWhoOwns(client.getSessionSnapshot?.(), now.jmap);
+  const theirs = (entry: SetAside) => !kept && wasOf(entry, now) && (entry.account === account || namesOwner);
+  const back = Object.values(readSetAside()).some(theirs);
+  const moving = !IS_LITE && (move || unfinished || back);
+  const renew = isOn && !unfinished && (!!known?.renew || (kept && !!known?.key && !!now.key && known.key !== now.key));
+  // The first spelling of the address stays: other windows have clients that go by it.
+  const server = kept && known && !keptFromBefore && !(unfinished && others) ? known.server : now.server;
+  const key = now.key ?? (others ? undefined : known?.key);
+  const note = () => noteOwner(account, { ...now, server, ...(key ? { key } : {}), ...(renew ? { renew } : {}) });
+  if (moving) await offlineMode().then((offline) => offline.moveOutOfTheWay(account, look, note, theirs));
+  else note();
+  trustClient(account, client, server);
+  if (keptFromBefore) dropOriginOnlyOwner(account);
+  if (renew) {
+    void offlineMode().then((offline) => offline.renewCopies(account)).then(() => {
+      const { renew: _done, ...owner } = storeOwner(account) ?? now;
+      if (owner.jmap === now.jmap && owner.key === now.key) noteOwner(account, owner);
+    }).catch(() => {});
+  }
+  if (moving) await offlineMode().then((offline) => offline.whenSettled(account));
+}
+
+/** Loaded here, not signed up by the page: a sign-in can come before the page has started offline mode. */
+function offlineMode(): Promise<typeof import('./offline-mode')> {
+  return import('./offline-mode').catch((cause: unknown) => { throw new Error(STORE_NOT_CLEARED, { cause }); });
+}
+
+/** Notes who the client is signed in as. A pop-out does only this: whose the store is, the main windows say. */
+export function trustClient(account: string, client: StoreClientRef, server = mailServerKey(client.getServerUrl())): void {
+  checkedClients.set(client, { account, owner: ownerOfSession(client.getAccountId(), server, client.getSessionSnapshot?.()) });
 }
 
 /**
- * A sign-in, once the server has said who this is and before the account is added. What the device
- * keeps under this id for another server isn't theirs: a host can run a second server on another
- * port or path, under the same user name. Its data goes first, and they start with nothing, whether
- * the store waited for a sign-in or not. A store waiting for this address that belongs to another
- * JMAP account isn't theirs either: an address can be given to someone new. The id itself doesn't
- * include the port, because every store, setting and server-side record of an existing account is
- * keyed by it.
+ * Whether the store under `account` is the one of the account this client is signed in to. Only for
+ * a client that was checked and is still signed in as the same: nothing kept there is read for
+ * another one or sent with it.
  */
-export async function checkStoreOwner(account: string, jmap: string, serverUrl: string): Promise<void> {
-  const keptFromBefore = !!originOnlyOwners()[account];
-  const known = readStoreOwners()[account];
-  const server = mailServerKey(serverUrl);
-  const otherServer = !!known && !sameStoreServer(known.server, server, keptFromBefore);
-  if (known && (otherServer || (isEvicted(account) && known.jmap !== jmap))) await storeOwnerChanged?.(account);
-  if (known?.jmap !== jmap || known?.server !== server) {
-    writeStoredRecord(OFFLINE_OWNERS_KEY, { ...readStoreOwners(), [account]: { jmap, server } });
-  }
-  // From this sign-in on the record names origin and path, and matches that path only.
-  if (keptFromBefore) dropOriginOnlyOwner(account);
+export function storeIsOf(account: string, client: StoreClientRef): boolean {
+  const checked = checkedClients.get(client);
+  const owner = storeOwner(account);
+  if (checked?.account !== account || !owner || owner.jmap !== checked.owner.jmap || !isSameServer(owner, checked.owner)) return false;
+  // The check writes the key of a server that has one. Without it, only an older version has said whose the store is.
+  if (checked.owner.key && !owner.key) return false;
+  const now = ownerOfSession(client.getAccountId(), checked.owner.server, client.getSessionSnapshot?.());
+  return now.jmap === checked.owner.jmap && now.key === checked.owner.key;
 }
+
+// ---- Set aside ----
+
+/** What the id of something set aside starts with. Account ids are `name@host`. */
+export const SET_ASIDE_PREFIX = 'aside:';
+
+export const readSetAside = () => readRecord<SetAside>(OFFLINE_SET_ASIDE_KEY);
+
+/** Null takes it off the list. False when the browser wouldn't store it. */
+export function writeSetAside(id: string, entry: SetAside | null): boolean {
+  const { [id]: _before, ...rest } = readSetAside();
+  let written = true;
+  if (entry) written = writeMakingRoom(OFFLINE_SET_ASIDE_KEY, JSON.stringify({ ...rest, [id]: entry }));
+  else writeStoredRecord(OFFLINE_SET_ASIDE_KEY, rest);
+  useOfflineStore.setState({ setAside: readSetAside() });
+  return written;
+}
+
+/**
+ * localStorage: accounts whose store went aside, each with the other stores that have since forgotten
+ * the old drafts they wanted to remove through it (lib/offline/flush.ts).
+ */
+export const OFFLINE_CHANGED_OWNERS_KEY = 'bulwark-offline-changed-owners';
+
+const readChangedOwners = () => readRecord<string[]>(OFFLINE_CHANGED_OWNERS_KEY);
+
+/** Nothing any store noted before now is removed through `login`. */
+export function noteChangedOwner(login: string): void {
+  writeStoredRecord(OFFLINE_CHANGED_OWNERS_KEY, { ...readChangedOwners(), [login]: [] });
+}
+
+/** The logins the store under `account` still has to forget about. */
+export const loginsToForget = (account: string) => Object.entries(readChangedOwners()).filter(([, done]) => !done.includes(account)).map(([login]) => login);
+
+export function noteLoginForgotten(account: string, login: string): void {
+  const all = readChangedOwners();
+  if (all[login] && !all[login].includes(account)) writeStoredRecord(OFFLINE_CHANGED_OWNERS_KEY, { ...all, [login]: [...all[login], account] });
+}
+
+/** Something of the account was cut short on its way out or back, or is on it in another window. */
+const isOnItsWay = (account: string) => Object.values(readSetAside()).some((entry) => entry.account === account && !!entry.open);
+
+/** Something is set aside, and nobody can say yet whether it is this account's: nothing goes out for it that lies outside the store. */
+export const isUndecided = (account: string) => Object.values(readSetAside()).some((entry) => entry.account === account && holdsWhatIsBeside(entry));
+
+/** Settled as another account's than the one signed in then, and `owner`'s by the record. */
+const wasOf = ({ was, unsure, own, open }: SetAside, owner: StoreOwner): boolean =>
+  !!was && !unsure && !own && !open && was.jmap === owner.jmap && isSameServer(was, owner);
+
+/** While it is asked whose a store is, what lies beside it waits too, the drive on this computer and old drafts in another login. */
+export const holdsWhatIsBeside = ({ unsure, own, alone }: SetAside): boolean => !!unsure && !own && !alone;
+
+/** Whether the store's files have to stay when nobody is signed in any more. */
+export const storeHasWaiting = () => Object.keys(readEvicted()).length > 0 || Object.keys(readSetAside()).length > 0;
 
 /**
  * localStorage: '2' once the owner records on this device were sorted: every record written since
@@ -379,7 +603,7 @@ export function isEvicted(account: string): boolean {
 /** The accounts whose data may show here: not those waiting for a sign-in, which may be someone else's. */
 export function visibleAccounts(): string[] {
   const evicted = readEvicted();
-  return useOfflineStore.getState().enabled.filter((account) => !(account in evicted));
+  return readEnabled().filter((account) => !(account in evicted));
 }
 
 /**

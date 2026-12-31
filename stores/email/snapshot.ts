@@ -7,7 +7,7 @@ import { sanitizeSortLevels } from "@/lib/message-list-order";
 import { withoutHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 import { isAppLockOn } from "@/lib/app-lock/state";
 import { isPopoutWindow } from "@/lib/popout/window-role";
-import { useOfflineStore } from "@/lib/offline/state";
+import { readEnabled } from "@/lib/offline/state";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
 import type { EmailListSync, EmailStore } from "@/stores/email/types";
@@ -212,7 +212,7 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
       const account = useAuthStore.getState().activeAccountId;
       if (!account || account !== persistedAuthState()?.activeAccountId) return;
       // Its mail lives encrypted in the store, and not in plain localStorage too.
-      if (useOfflineStore.getState().enabled.includes(account)) return;
+      if (readEnabled().includes(account)) return;
       // Nor with an app lock, which must not leave subjects readable on disk.
       if (isAppLockOn()) return;
       try {
