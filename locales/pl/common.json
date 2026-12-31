@@ -178,6 +178,8 @@
     "remove_unsent": "Razem z tym kontem usuniemy: {items}.",
     "remove_unsent_unknown": "To konto może mieć tu niewysłane wiadomości lub niezapisane zmiany. Zostaną usunięte.",
     "sign_in_as_new": "Zaloguj się jako nowe konto",
+    "sign_out_unfinished": "Wylogowanie nie zostało dokończone, więc ta przeglądarka może być nadal zalogowana. Kończy to także usunięcie danych tej witryny w przeglądarce.",
+    "sign_out_again": "Wyloguj się ponownie",
     "show_password": "Pokaż hasło",
     "hide_password": "Ukryj hasło",
     "totp_toggle": "Mam kod z aplikacji uwierzytelniającej",

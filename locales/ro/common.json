@@ -178,6 +178,8 @@
     "remove_unsent": "Împreună cu acest cont se șterg: {items}.",
     "remove_unsent_unknown": "Este posibil ca acest cont să aibă aici mesaje netrimise sau modificări nesalvate. Acestea vor fi șterse.",
     "sign_in_as_new": "Autentificare ca un cont nou",
+    "sign_out_unfinished": "Deconectarea nu s-a încheiat, așa că acest browser poate fi încă autentificat. Și ștergerea datelor acestui site din browser încheie sesiunea.",
+    "sign_out_again": "Deconectare din nou",
     "show_password": "Afișează parola",
     "hide_password": "Ascunde parola",
     "totp_toggle": "Am un cod din aplicația de autentificare",

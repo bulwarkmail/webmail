@@ -42,9 +42,9 @@ function answer(status: number, body: unknown = {}): Response {
 }
 
 function tokenAnswers(next: () => Response): void {
-  vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+  vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
     if (String(input).includes('/api/config')) return answer(200, createConfig());
-    return String(input).includes('/api/auth/token') ? next() : answer(200);
+    return String(input).includes('/api/auth/token') && init?.method !== 'DELETE' ? next() : answer(200);
   }));
 }
 

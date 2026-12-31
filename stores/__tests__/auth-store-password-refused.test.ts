@@ -76,7 +76,7 @@ function ownServer(url: string, init?: RequestInit): Response {
   if (url.includes('/api/config')) return json(createConfig());
   if (url.includes('/api/auth/verify')) return json({ result: 'inconclusive' });
   if (url.includes('/api/auth/session')) {
-    if (init?.method === 'DELETE') slots.delete(slot);
+    if (init?.method === 'DELETE') { if (url.includes('all=true')) slots.clear(); else slots.delete(slot); }
     if (init?.method === 'POST') slots.set(slot, JSON.parse(String(init.body)));
     if (init?.method === 'PUT') return slots.has(slot) ? json(slots.get(slot)) : json({ error: 'No session' }, 401);
   }

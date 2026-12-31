@@ -113,13 +113,13 @@ describe('single-account sign-out and the identity provider', () => {
   it('navigates to the provider logout once the credentials are cleared', async () => {
     signIn([account()]);
     const { calls } = mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => ok({ ok: true, end_session_url: IDP_LOGOUT }),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => ok({ ok: true, end_session_url: IDP_LOGOUT }),
     });
 
     await useAuthStore.getState().logout();
 
-    expect(calls).toContain('DELETE /api/auth/token?slot=0&end_session=true');
+    expect(calls).toContain('DELETE /api/auth/token?all=true&end_session_slot=0');
     // One top-level navigation, to the provider - not the login page too.
     expect(replaceSpy).toHaveBeenCalledTimes(1);
     expect(replaceSpy).toHaveBeenCalledWith(IDP_LOGOUT);
@@ -133,8 +133,8 @@ describe('single-account sign-out and the identity provider', () => {
     signIn([account()]);
     const tokenDelete = deferred();
     mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => tokenDelete.promise,
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => tokenDelete.promise,
     });
 
     const signedOut = useAuthStore.getState().logout();
@@ -156,8 +156,8 @@ describe('single-account sign-out and the identity provider', () => {
   it('finishes on the login page when the provider has no logout endpoint', async () => {
     signIn([account()]);
     mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => ok({ ok: true }),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => ok({ ok: true }),
     });
 
     await useAuthStore.getState().logout();
@@ -173,8 +173,8 @@ describe('single-account sign-out and the identity provider', () => {
   ])('refuses %s as the provider logout', async (_label, url) => {
     signIn([account()]);
     mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => ok({ end_session_url: url }),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => ok({ end_session_url: url }),
     });
 
     await useAuthStore.getState().logout();
@@ -187,14 +187,14 @@ describe('single-account sign-out and the identity provider', () => {
     signIn([account()]);
     const { calls } = mockFetch({
       'PUT /api/auth/token?slot=0&force=true': () => Response.json({}, { status: 401 }),
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0': () => ok(),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true': () => ok(),
     });
 
     await useAuthStore.getState().refreshAccessToken();
     await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalled());
 
-    expect(calls).toContain('DELETE /api/auth/token?slot=0');
+    expect(calls).toContain('DELETE /api/auth/token?all=true');
     expect(replaceSpy).toHaveBeenCalledWith('/en/login');
     expect(sessionStorage.getItem('session_expired')).toBe('true');
     // Signing in again should stay one click (auto-SSO allowed).
@@ -204,13 +204,13 @@ describe('single-account sign-out and the identity provider', () => {
   it('leaves the provider alone for a password sign-in', async () => {
     signIn([account({ providerSession: false })]);
     const { calls } = mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0': () => ok(),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true': () => ok(),
     });
 
     await useAuthStore.getState().logout();
 
-    expect(calls).toEqual(['DELETE /api/auth/session?slot=0', 'DELETE /api/auth/token?slot=0']);
+    expect(calls).toEqual(['DELETE /api/auth/session?all=true', 'DELETE /api/auth/token?all=true']);
     expect(replaceSpy).toHaveBeenCalledWith('/en/login');
   });
 
@@ -218,25 +218,25 @@ describe('single-account sign-out and the identity provider', () => {
     vi.spyOn(iframeBridge, 'isEmbedded').mockReturnValue(true);
     signIn([account()]);
     const { calls } = mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0': () => ok(),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true': () => ok(),
     });
 
     await useAuthStore.getState().logout();
 
-    expect(calls).not.toContain('DELETE /api/auth/token?slot=0&end_session=true');
+    expect(calls).not.toContain('DELETE /api/auth/token?all=true&end_session_slot=0');
   });
 
   it('reports a cleanup the server failed instead of dropping it', async () => {
     signIn([account()]);
     mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => ({ ok: false, status: 500, json: async () => ({}) }),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => ({ ok: false, status: 500, json: async () => ({}) }),
     });
 
     await useAuthStore.getState().logout();
 
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('/api/auth/token?slot=0&end_session=true: HTTP 500'));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('/api/auth/token?all=true&end_session_slot=0: HTTP 500'));
     expect(replaceSpy).toHaveBeenCalledWith('/en/login');
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
@@ -245,8 +245,8 @@ describe('single-account sign-out and the identity provider', () => {
     vi.useFakeTimers();
     signIn([account()]);
     const { fn } = mockFetch({
-      'DELETE /api/auth/session?slot=0': () => new Promise(() => {}),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => new Promise(() => {}),
+      'DELETE /api/auth/session?all=true': () => new Promise(() => {}),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => new Promise(() => {}),
     });
 
     const signedOut = useAuthStore.getState().logout();
@@ -268,8 +268,8 @@ describe('sign-out and a token renewal in flight', () => {
     const { calls } = mockFetch({
       'PUT /api/auth/token?slot=0&force=true': () => renewal.promise,
       'POST /api/auth/stalwart-context': () => ok(),
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => ok(),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => ok(),
     });
 
     const refreshed = useAuthStore.getState().refreshAccessToken();
@@ -283,7 +283,7 @@ describe('sign-out and a token renewal in flight', () => {
     await signedOut;
 
     expect(await refreshed).toBeNull();
-    expect(calls.indexOf('DELETE /api/auth/token?slot=0&end_session=true')).toBeGreaterThan(0);
+    expect(calls.indexOf('DELETE /api/auth/token?all=true&end_session_slot=0')).toBeGreaterThan(0);
     expect(calls).not.toContain('POST /api/auth/stalwart-context');
   });
 
@@ -297,8 +297,8 @@ describe('sign-out and a token renewal in flight', () => {
           reject(new DOMException('Aborted', 'AbortError'));
         });
       }),
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => ok(),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => ok(),
     });
 
     const refreshed = useAuthStore.getState().refreshAccessToken();
@@ -308,7 +308,7 @@ describe('sign-out and a token renewal in flight', () => {
 
     expect(await refreshed).toBeNull();
     expect(calls.indexOf('abort renewal')).toBeGreaterThan(-1);
-    expect(calls.indexOf('abort renewal')).toBeLessThan(calls.indexOf('DELETE /api/auth/token?slot=0&end_session=true'));
+    expect(calls.indexOf('abort renewal')).toBeLessThan(calls.indexOf('DELETE /api/auth/token?all=true&end_session_slot=0'));
     // The failed renewal is not retried after the sign-out.
     await vi.advanceTimersByTimeAsync(600_000);
     expect(calls.filter((c) => c.startsWith('PUT'))).toHaveLength(1);
@@ -318,8 +318,8 @@ describe('sign-out and a token renewal in flight', () => {
     signIn([account()]);
     const tokenDelete = deferred();
     const { calls } = mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => tokenDelete.promise,
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => tokenDelete.promise,
     });
 
     const signedOut = useAuthStore.getState().logout();
@@ -437,8 +437,8 @@ describe('signing out of several accounts', () => {
     notifySpy.mockClear();
     signIn([alice], 'alice');
     mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => ok(),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => ok(),
     });
 
     await useAuthStore.getState().logout();
@@ -455,8 +455,8 @@ describe('signing out of several accounts', () => {
         clone() { return this; },
         json: async () => body,
       }),
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0': () => ok(),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true': () => ok(),
     });
     const notifySpy = vi.spyOn(iframeBridge, 'notifyParent').mockImplementation(() => {});
     signIn([account()]);
@@ -501,8 +501,8 @@ describe('after leaving for the provider logout', () => {
   it('keeps the page auth guards from cancelling that navigation', async () => {
     signIn([account()]);
     mockFetch({
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0&end_session=true': () => ok({ end_session_url: IDP_LOGOUT }),
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true&end_session_slot=0': () => ok({ end_session_url: IDP_LOGOUT }),
     });
 
     await useAuthStore.getState().logout();

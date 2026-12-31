@@ -27,7 +27,7 @@ vi.mock('next/headers', () => ({ cookies: async () => cookieStore }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: { ensureLoaded: async () => {}, get: (_key: string, fallback: unknown) => fallback },
 }));
-vi.mock('@/lib/wopi/revocation', () => ({ revokeWopiTokens: async () => {} }));
+vi.mock('@/lib/wopi/revocation', () => ({ WOPI_BROWSER_COOKIE: 'bulwark_wopi', revokeWopiTokens: async () => {} }));
 vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
 
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';

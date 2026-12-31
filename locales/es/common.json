@@ -178,6 +178,8 @@
     "remove_unsent": "Con esta cuenta se eliminarán: {items}.",
     "remove_unsent_unknown": "Es posible que esta cuenta tenga aquí mensajes sin enviar o cambios sin guardar. Se eliminarán.",
     "sign_in_as_new": "Iniciar sesión como cuenta nueva",
+    "sign_out_unfinished": "El cierre de sesión no se completó, así que la sesión puede seguir abierta en este navegador. También se cierra si borras los datos de este sitio en el navegador.",
+    "sign_out_again": "Cerrar sesión de nuevo",
     "show_password": "Mostrar contraseña",
     "hide_password": "Ocultar contraseña",
     "totp_toggle": "Tengo un código de mi aplicación de autenticación",

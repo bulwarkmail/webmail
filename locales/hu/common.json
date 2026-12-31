@@ -178,6 +178,8 @@
     "remove_unsent": "A fiókkal együtt törlődik: {items}.",
     "remove_unsent_unknown": "Lehet, hogy ennek a fióknak vannak itt el nem küldött levelei vagy nem mentett módosításai. Ezek törlődnek.",
     "sign_in_as_new": "Bejelentkezés új fiókként",
+    "sign_out_unfinished": "A kijelentkezés nem fejeződött be, ezért ez a böngésző még be lehet jelentkezve. A webhely adatainak törlése a böngészőben ezt is megszünteti.",
+    "sign_out_again": "Kijelentkezés újra",
     "show_password": "Jelszó megjelenítése",
     "hide_password": "Jelszó elrejtése",
     "totp_toggle": "Van egy kódom a hitelesítő alkalmazásomból",

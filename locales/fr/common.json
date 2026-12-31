@@ -178,6 +178,8 @@
     "remove_unsent": "Seront supprimés avec ce compte : {items}.",
     "remove_unsent_unknown": "Ce compte a peut-être ici des messages non envoyés ou des modifications non enregistrées. Ils seront supprimés.",
     "sign_in_as_new": "Se connecter comme nouveau compte",
+    "sign_out_unfinished": "La déconnexion n'est pas terminée, ce navigateur est peut-être encore connecté. Supprimer les données de ce site dans le navigateur y met fin aussi.",
+    "sign_out_again": "Se déconnecter à nouveau",
     "show_password": "Afficher le mot de passe",
     "hide_password": "Masquer le mot de passe",
     "totp_toggle": "J'ai un code de mon application d'authentification",

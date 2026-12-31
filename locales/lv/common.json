@@ -178,6 +178,8 @@
     "remove_unsent": "Kopā ar šo kontu tiks dzēsts: {items}.",
     "remove_unsent_unknown": "Šim kontam šeit var būt nenosūtītas vēstules vai nesaglabātas izmaiņas. Tās tiks izdzēstas.",
     "sign_in_as_new": "Pierakstīties kā jaunam kontam",
+    "sign_out_unfinished": "Izrakstīšanās netika pabeigta, tāpēc šis pārlūks, iespējams, joprojām ir pierakstīts. To izbeidz arī šīs vietnes datu dzēšana pārlūkā.",
+    "sign_out_again": "Izrakstīties vēlreiz",
     "show_password": "Rādīt paroli",
     "hide_password": "Slēpt paroli",
     "totp_toggle": "Man ir kods no autentifikācijas lietotnes",

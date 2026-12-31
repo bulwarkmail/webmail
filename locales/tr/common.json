@@ -178,6 +178,8 @@
     "remove_unsent": "Bu hesapla birlikte silinecekler: {items}.",
     "remove_unsent_unknown": "Bu hesabın burada gönderilmemiş iletileri veya kaydedilmemiş değişiklikleri olabilir. Bunlar silinir.",
     "sign_in_as_new": "Yeni hesap olarak oturum aç",
+    "sign_out_unfinished": "Çıkış tamamlanmadı, bu yüzden bu tarayıcıda oturum hâlâ açık olabilir. Tarayıcıda bu sitenin verilerini silmek de oturumu kapatır.",
+    "sign_out_again": "Yeniden çıkış yap",
     "show_password": "Şifreyi göster",
     "hide_password": "Şifreyi gizle",
     "totp_toggle": "Kimlik doğrulama uygulamamdan bir kodum var",

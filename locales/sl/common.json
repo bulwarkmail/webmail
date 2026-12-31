@@ -178,6 +178,8 @@
     "remove_unsent": "S tem računom se izbriše: {items}.",
     "remove_unsent_unknown": "Ta račun ima tu morda neposlana sporočila ali neshranjene spremembe. Izbrisani bodo.",
     "sign_in_as_new": "Prijava kot nov račun",
+    "sign_out_unfinished": "Odjava ni bila dokončana, zato je ta brskalnik morda še prijavljen. To konča tudi izbris podatkov tega spletnega mesta v brskalniku.",
+    "sign_out_again": "Odjava znova",
     "show_password": "Pokaži geslo",
     "hide_password": "Skrij geslo",
     "totp_toggle": "Imam kodo iz aplikacije za preverjanje pristnosti",

@@ -6,7 +6,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { clearAllStores, evictAccount } from '@/lib/account-state-manager';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
-import { clearPendingCookies } from '@/lib/app-lock/sign-out';
+import { finishSignOut, unfinishedSlots } from '@/lib/auth/unfinished-sign-out';
 import { isAppLockOn } from '@/lib/app-lock/state';
 import { IS_LITE } from '@/lib/lite';
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
@@ -438,10 +438,21 @@ async function runCheckAuth(set: AuthSet, get: AuthGet): Promise<void> {
     return;
   }
 
-  // (Not in Lite: nothing hands sessions over server-side.) Not while a
-  // forgotten PIN's cookies wait to be cleared: this would sign that
-  // login back in with no PIN. The DELETE goes first, and adoption waits for it.
-  if (accounts.length === 0 && !IS_LITE && await clearPendingCookies()) {
+  // A sign-out that isn't finished comes before any restore. An account still
+  // listed in one of its slots was signed out: a tab closed at that moment
+  // leaves it, and a sign-in since would have taken its slot out of the note.
+  const signedOut = IS_LITE ? [] : unfinishedSlots();
+  if (signedOut.length > 0) {
+    await finishSignOut();
+    for (const account of everyAccount) {
+      if (!account.awaitingSignIn && signedOut.includes(account.cookieSlot)) useAccountStore.getState().requireSignIn(account.id);
+    }
+    accounts = useAccountStore.getState().accounts.filter((account) => !accountRefusedByDesktopPolicy(account));
+  }
+
+  // (Not in Lite: nothing hands sessions over server-side.) Not while the slot
+  // belongs to an unfinished sign-out: this would sign that login back in.
+  if (accounts.length === 0 && !IS_LITE && !unfinishedSlots().includes(0)) {
     await adoptHandedOverSession();
     accounts = useAccountStore.getState().accounts;
   }

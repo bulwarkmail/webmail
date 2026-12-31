@@ -178,6 +178,8 @@
     "remove_unsent": "Blir sletta saman med denne kontoen: {items}.",
     "remove_unsent_unknown": "Denne kontoen kan ha usende meldingar eller ulagra endringar her. Dei blir sletta.",
     "sign_in_as_new": "Logg inn som ny konto",
+    "sign_out_unfinished": "Utlogginga vart ikkje fullført, så denne nettlesaren kan framleis vere innlogga. Det blir òg avslutta om du slettar dataa til denne nettstaden i nettlesaren.",
+    "sign_out_again": "Logg ut på nytt",
     "show_password": "Vis passord",
     "hide_password": "Gøym passord",
     "totp_toggle": "Eg har ein kode frå autentiseringsappen min",
