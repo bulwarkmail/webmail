@@ -649,6 +649,21 @@ describe('two tabs of one browser', () => {
     other.close();
   });
 
+  it('both know that the server has no room, and stop writing', async () => {
+    const other = await openTab();
+    anna.limit = metadataValueBytes(anna.namespace);
+    addOwnTag({ id: 'one', label: 'One', color: 'blue' });
+    await settled();
+    heard();
+    heard();
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    heard();
+    expect(writes).not.toHaveBeenCalled();
+    writes.mockRestore();
+    expect(readOwnTags()[ANNA][0].held).toBeDefined();
+    other.close();
+  });
+
   it('send what came in while a request was on its way', async () => {
     let answer!: () => void;
     const waits = new Promise<void>((resolve) => { answer = resolve; });

@@ -37,6 +37,7 @@ import { findUnrecognizedKeywords } from './keyword-discovery';
 import { MAX_KEYWORD_ID_LENGTH, MAX_KEYWORD_LABEL_LENGTH } from './keyword-nesting';
 import { MAX_METADATA_ENTRY_BYTES, MetadataTooLargeError, metadataValueBytes } from './jmap/bulwark-metadata';
 import { isRecord } from '@/lib/is-record';
+import { stableJson } from '@/lib/stable-json';
 
 /** The metadata key (namespace `org.bulwarkmail.tags`). */
 export const SHARED_TAGS_KEY = 'tags';
@@ -315,6 +316,9 @@ export const unmarkTried = (changes: SharedTagChange[], refused: { has: (name: s
 
 const numberIn = (value: unknown): number => (typeof value === 'number' ? value : 0);
 
+/** Which of two copies of one change counts: the one that makes the tag when the other only edits it (rebaseChanges). */
+const isFuller = (a: SharedTagChange, b: SharedTagChange): boolean => (a.edit === b.edit ? stableJson(a.value) >= stableJson(b.value) : !a.edit);
+
 /**
  * The waiting changes of two tabs as one queue, by key, the same whichever tab
  * joins them: each writes what differs from what it finds. Of a change that
@@ -327,9 +331,10 @@ export function joinChanges(a: SharedTagChange[], b: SharedTagChange[]): SharedT
   const renumber = renumberer();
   return [...a, ...b.filter((change) => !mine.has(change.key!))]
     .sort((x, y) => (x.key! < y.key! ? -1 : 1))
-    .map((change) => {
-      const other = theirs.get(change.key!);
-      if (!other || other === change) return renumber(change);
+    .map((own) => {
+      const found = theirs.get(own.key!);
+      if (!found || found === own) return renumber(own);
+      const [change, other] = isFuller(own, found) ? [own, found] : [found, own];
       const tried = [...new Set([...(change.tried ?? []), ...(other.tried ?? [])])].sort();
       const of = numberIn(other.of) > numberIn(change.of) ? other.of : change.of;
       const both = { ...change, ...(of === undefined ? {} : { of }), ...(tried.length > 0 ? { tried } : {}) };

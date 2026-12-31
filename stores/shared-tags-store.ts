@@ -58,6 +58,7 @@ import {
 } from '@/lib/shared-tags';
 import { OWN_TAGS_KEY, latestKeys, mergeOwnTags, onlyUnsent, readOwnTags, belongsTo, writeOwnTags, type OwnTagsOwner, type OwnTagsRecord } from '@/lib/own-tags-storage';
 import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
+import { stableJson } from '@/lib/stable-json';
 import { readStoredJson } from '@/lib/stored-record';
 import { createListeners } from '@/lib/listeners';
 import { subscribePushStateChanges } from '@/lib/push-events';
@@ -263,7 +264,13 @@ function isListedHere(login: string): boolean {
 
 const writeRecord = (login: string, record: OwnTagsRecord): void => writeOwnTags(login, isListedHere(login) ? record : onlyUnsent(record));
 
-const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const isSame = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
+
+/**
+ * The time of a new state: later than the one it takes the place of, also
+ * within the same millisecond and when the clock was set back (mergeOwnTags).
+ */
+const timeAfter = (key: string, now = Date.now()): number => Math.max(now, (entryOf(key)?.knownAt ?? 0) + 1);
 
 function keepInBrowser(key: string): void {
   const login = loginOf(key);
@@ -371,7 +378,7 @@ async function discover(key: string, client: SharedTagsClient, accountId: string
 function takeOwnRead(key: string, found: StoredSharedTags | null): void {
   const before = entryOf(key) ?? NEW_ENTRY;
   const now = Date.now();
-  const answer = { status: 'ready' as const, loadedAt: now, readFailedAt: null, knownAt: now };
+  const answer = { status: 'ready' as const, loadedAt: now, readFailedAt: null, knownAt: timeAfter(key, now) };
   if (!found) {
     // Nobody takes the whole entry away: what this browser knows of it goes up again.
     if (before.stored || before.pending.some(makesTag)) setEntry(key, { ...answer, stored: before.stored ?? NO_OWN_TAGS, unsaved: true });
@@ -460,7 +467,7 @@ function nextOffer(key: string, entry: SharedTagsEntry): SharedTagChange[] | nul
       return deletes.map(({ at: _at, ...change }) => { void _at; return change; });
     }
   }
-  setEntry(key, { held: { print, bytes: bytesRead(key) } });
+  setEntry(key, { held: { print, bytes: bytesRead(key) }, knownAt: timeAfter(key, 0) });
   tellNoRoom(key, entry.pending.length > 0 ? entry.pending.map((change) => change.key!) : [print]);
   return null;
 }
@@ -515,7 +522,7 @@ async function sendOwn(key: string, client: SharedTagsClient, accountId: string)
         noteOwnState(key, newState);
       }
       retryDelays.delete(key);
-      finish(key, offer, { stored: plan.result, unsaved: false, knownAt: Date.now(), held: undefined });
+      finish(key, offer, { stored: plan.result, unsaved: false, knownAt: timeAfter(key), held: undefined });
     } catch (error) {
       if (clients.get(key) !== client) return;
       const isTooLarge = error instanceof MetadataTooLargeError;
@@ -572,23 +579,21 @@ export function changeOwnEntry(key: string, changes: SharedTagChange[], first?: 
   const action = newKey();
   setEntry(key, {
     pending: [...(entryOf(key)?.pending ?? []), ...changes.map((change, i) => ({ ...change, key: `${action}.${String(i).padStart(3, '0')}` }))],
-    ...(first ? { ...first, unsaved: true, knownAt: Date.now() } : {}),
+    ...(first ? { ...first, unsaved: true, knownAt: timeAfter(key) } : {}),
   });
   void flushOwnTags(loginOf(key));
 }
 
 /** The login's own list has joined the tags that were started without it. */
 export function endBegun(key: string): void {
-  if (entryOf(key)?.begun) setEntry(key, { begun: false });
+  if (entryOf(key)?.begun) setEntry(key, { begun: false, knownAt: timeAfter(key, 0) });
 }
 
 /** Gives up what the server hasn't got: the browser's list has it, or the organisation sets the tags. */
 export function dropUnsent(key: string): void {
   const entry = entryOf(key);
   if (!entry) return;
-  // Later than what is in storage, also within the same millisecond (mergeOwnTags).
-  const knownAt = Math.max(Date.now(), (entry.knownAt ?? 0) + 1);
-  finish(key, entry.pending, entry.unsaved ? { stored: null, unsaved: false, begun: false, knownAt } : {});
+  finish(key, entry.pending, entry.unsaved ? { stored: null, unsaved: false, begun: false, knownAt: timeAfter(key) } : {});
 }
 
 /** Tries a login's unsent changes once more, and waits for the answer. */

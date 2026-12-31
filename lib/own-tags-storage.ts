@@ -11,6 +11,7 @@
  */
 
 import { isRecord } from '@/lib/is-record';
+import { stableJson } from '@/lib/stable-json';
 import { joinChanges, rebaseChanges, settleChanges, unmarkTried, type SharedTagChange, type StoredSharedTags } from '@/lib/shared-tags';
 import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
@@ -111,9 +112,16 @@ export function forgetOwnTags(loginId: string, { keepUnsent = false } = {}): voi
 /** The keys of all lists once, the oldest left out when they are many. */
 export const latestKeys = (...lists: string[][]): string[] => [...new Set(lists.flat())].sort().slice(-MAX_KEYS);
 
-/** Two states of one account's tags as one, in whichever order they are given. */
+/** Which of two records with the same time counts: the higher one, the same in every tab. The server's word goes before a list of ours. */
+const rankOf = ({ stored, unsaved, begun, held }: OwnTagsRecord): string => stableJson([stored ? 1 : 0, unsaved ? 0 : 1, begun ? 0 : 1, stored, held]);
+
+/**
+ * Two states of one account's tags as one. The order they are given in must
+ * not matter: each tab joins its own state with what another one wrote and
+ * writes what differs, so they would go on answering each other.
+ */
 export function mergeOwnTags(a: OwnTagsRecord, b: OwnTagsRecord): OwnTagsRecord {
-  const isLater = b.knownAt === a.knownAt ? !!b.stored || !a.stored : b.knownAt > a.knownAt;
+  const isLater = b.knownAt === a.knownAt ? rankOf(b) > rankOf(a) : b.knownAt > a.knownAt;
   const [older, newer] = isLater ? [a, b] : [b, a];
   const done = new Set([...a.done, ...b.done]);
   // A request one of them knows of may have arrived, unless the other knows better.
