@@ -7,7 +7,7 @@ import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oa
 import { clearCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { clearIdToken, storeIdToken } from '@/lib/oauth/end-session';
 import { accessTokenCookieName, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
-import { clearStalwartAuthContextInStore } from '@/lib/stalwart/auth-context';
+import { clearStalwartAuthContextInStore, makeRoomForTokens } from '@/lib/stalwart/auth-context';
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
@@ -126,4 +126,5 @@ export function writeProviderSignInCookies(
     deleteCookie(cookieStore, serverCookieName);
   }
   storeIdToken(cookieStore, slot, idToken, basePath, [refreshToken, serverId, aside], remember);
+  makeRoomForTokens(cookieStore, slot, [refreshToken, serverId, aside]);
 }

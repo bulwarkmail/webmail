@@ -46,6 +46,7 @@ vi.mock('@/lib/auth/crypto', () => ({
 }));
 
 vi.mock('@/lib/stalwart/auth-context', () => ({
+  makeRoomForTokens: vi.fn(),
   setStalwartAuthContext: vi.fn(),
   setStalwartAuthContextInStore: vi.fn(),
   clearStalwartAuthContextInStore: vi.fn(),
