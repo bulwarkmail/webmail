@@ -72,6 +72,18 @@ describe('the occurrences of a series with an end zone', () => {
     const [hydrated] = hydrateRecurrenceInstances([instance], new Map([['b', base]]));
     expect(hydrated.endTimeZone).toBeUndefined();
   });
+
+  it("lasts as long as the series when only one of the zones has changed its clock", () => {
+    // As Stalwart 1.0.3 to 1.4.0 answer for 16 March 2027: New York is on summer time, London is not yet.
+    const base = series({ start: '2027-03-02T10:00:00', utcStart: '2027-03-02T15:00:00Z', utcEnd: '2027-03-02T22:00:00Z' });
+    const instance = {
+      ...base, id: 'x1', baseEventId: 'b', recurrenceId: '2027-03-16T10:00:00', start: '2027-03-16T10:00:00',
+      duration: 'PT8H', utcStart: '2027-03-16T14:00:00Z', utcEnd: '2027-03-16T21:00:00Z', recurrenceRules: null,
+    } as unknown as CalendarEvent;
+    const [hydrated] = hydrateRecurrenceInstances([instance], new Map([['b', base]]));
+    expect(hydrated.duration).toBe('PT7H');
+    expect(new Date(hydrated.utcEnd!).toISOString()).toBe('2027-03-16T21:00:00.000Z');
+  });
 });
 
 describe('a change to every occurrence', () => {

@@ -405,7 +405,11 @@ function fillReplyStub(
  * flag, and - for an override that does not set its own duration - the
  * inherited duration (RFC 8984 §4.3.4: an override is a patch on the base
  * event; the server's own computed duration for such overrides has been seen
- * to be wrong). A title the occurrence lacks comes from the series as well
+ * to be wrong). The same goes for the occurrences of a series that ends in
+ * another zone than it starts in: Stalwart (seen on 1.0 to 1.4) works their
+ * length out from the two clocks as they were on the first date, so with only
+ * one of them on summer time a flight of 7 hours says PT8H beside a right
+ * utcEnd. A title the occurrence lacks comes from the series as well
  * (see fillReplyStub). Occurrences whose base event is not in `bases` are
  * returned unchanged.
  */
@@ -437,7 +441,7 @@ export function hydrateRecurrenceInstances(
       && !(override && 'endTimeZone' in override)) {
       hydrated.endTimeZone = base.endTimeZone;
     }
-    if (override && override.duration == null && base.duration && hydrated.duration !== base.duration) {
+    if ((override || hydrated.endTimeZone) && override?.duration == null && base.duration && hydrated.duration !== base.duration) {
       hydrated.duration = base.duration;
       if (!hydrated.showWithoutTime && hydrated.utcStart && parseDurationParts(base.duration)) {
         const start = new Date(hydrated.utcStart);
