@@ -9286,6 +9286,7 @@
       "oauth_client_id": "ID client OAuth",
       "oauth_issuer": "URL de l'émetteur OAuth",
       "oauth_secret": "Secret client OAuth",
+      "oauth_secret_needed": "Le secret global n'est pas utilisé pour ce serveur. Saisissez le sien, sauf si le client est public.",
       "button_label": "Libellé du bouton de connexion",
       "button_placeholder": "Se connecter avec Google",
       "button_hint": "Avec un ID client, ce libellé donne au serveur son propre bouton de connexion sur la page de connexion, quel que soit le serveur sélectionné et même quand OAuth est désactivé globalement.",

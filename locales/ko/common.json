@@ -9280,6 +9280,7 @@
       "oauth_client_id": "OAuth 클라이언트 ID",
       "oauth_issuer": "OAuth 발급자 URL",
       "oauth_secret": "OAuth 클라이언트 시크릿",
+      "oauth_secret_needed": "이 서버에는 전역 시크릿을 사용하지 않습니다. 공개 클라이언트가 아니라면 이 서버의 시크릿을 입력하세요.",
       "button_label": "로그인 버튼 레이블",
       "button_placeholder": "Google로 로그인",
       "button_hint": "클라이언트 ID가 있으면 이 레이블로 로그인 페이지에 이 서버 전용 로그인 버튼이 표시됩니다. 어떤 서버가 선택되어 있든, OAuth가 전체적으로 꺼져 있어도 표시됩니다.",

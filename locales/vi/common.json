@@ -9284,6 +9284,7 @@
       "oauth_client_id": "ID ứng dụng khách OAuth",
       "oauth_issuer": "URL nhà phát hành OAuth",
       "oauth_secret": "Bí mật ứng dụng khách OAuth",
+      "oauth_secret_needed": "Bí mật chung không được dùng cho máy chủ này. Hãy nhập bí mật riêng của nó, trừ khi ứng dụng khách là công khai.",
       "button_label": "Nhãn nút đăng nhập",
       "button_placeholder": "Đăng nhập bằng Google",
       "button_hint": "Khi có ID ứng dụng khách, nhãn này tạo cho máy chủ một nút đăng nhập riêng trên trang đăng nhập, dù máy chủ nào đang được chọn và ngay cả khi OAuth bị tắt trên toàn hệ thống.",

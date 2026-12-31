@@ -9282,6 +9282,7 @@
       "oauth_client_id": "OAuth-client-ID",
       "oauth_issuer": "URL van de OAuth-uitgever",
       "oauth_secret": "OAuth-clientgeheim",
+      "oauth_secret_needed": "Het globale geheim wordt niet voor deze server gebruikt. Voer het eigen geheim in, tenzij de client openbaar is.",
       "button_label": "Tekst van de aanmeldknop",
       "button_placeholder": "Aanmelden met Google",
       "button_hint": "Met een client-ID geeft deze tekst de server een eigen aanmeldknop op de aanmeldpagina, welke server ook is geselecteerd en zelfs als OAuth globaal uit staat.",

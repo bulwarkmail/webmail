@@ -9284,6 +9284,7 @@
       "oauth_client_id": "OAuth Client ID",
       "oauth_issuer": "OAuth Issuer URL",
       "oauth_secret": "OAuth Client Secret",
+      "oauth_secret_needed": "The global secret isn't used for this server. Enter its own, unless the client is public.",
       "button_label": "Sign-in button label",
       "button_placeholder": "Sign in with Google",
       "button_hint": "With a client ID, this label gives the server its own sign-in button on the login page, whichever server is selected and even while OAuth is off globally.",

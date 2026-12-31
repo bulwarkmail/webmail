@@ -9279,6 +9279,7 @@
       "oauth_client_id": "OAuth-i kliendi ID",
       "oauth_issuer": "OAuth-i väljastaja URL",
       "oauth_secret": "OAuth-i kliendi saladus",
+      "oauth_secret_needed": "Üldist saladust selle serveri jaoks ei kasutata. Sisesta serveri enda oma, välja arvatud juhul, kui klient on avalik.",
       "button_label": "Sisselogimisnupu tekst",
       "button_placeholder": "Logi sisse Google'iga",
       "button_hint": "Kliendi ID-ga saab server selle tekstiga oma sisselogimisnupu sisselogimislehel, olenemata valitud serverist ja ka siis, kui OAuth on globaalselt välja lülitatud.",

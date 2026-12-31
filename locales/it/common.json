@@ -9284,6 +9284,7 @@
       "oauth_client_id": "ID client OAuth",
       "oauth_issuer": "URL dell'emittente OAuth",
       "oauth_secret": "Segreto client OAuth",
+      "oauth_secret_needed": "Il segreto globale non viene usato per questo server. Inserisci il suo, a meno che il client sia pubblico.",
       "button_label": "Etichetta del pulsante di accesso",
       "button_placeholder": "Accedi con Google",
       "button_hint": "Con un ID client, questa etichetta dà al server un proprio pulsante di accesso nella pagina di accesso, qualunque server sia selezionato e anche quando OAuth è disattivato globalmente.",

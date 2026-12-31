@@ -9279,6 +9279,7 @@
       "oauth_client_id": "OAuth-klient-ID",
       "oauth_issuer": "URL til OAuth-utsteder",
       "oauth_secret": "OAuth-klienthemmelighet",
+      "oauth_secret_needed": "Den globale hemmeligheten brukes ikke for denne serveren. Skriv inn dens egen, med mindre klienten er offentlig.",
       "button_label": "Tekst på påloggingsknappen",
       "button_placeholder": "Logg på med Google",
       "button_hint": "Med en klient-ID får serveren sin egen påloggingsknapp med denne teksten på påloggingssiden, uansett hvilken server som er valgt, og selv når OAuth er slått av globalt.",

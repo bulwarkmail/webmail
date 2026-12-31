@@ -9281,6 +9281,7 @@
       "oauth_client_id": "ID klienta OAuth",
       "oauth_issuer": "URL vydavateľa OAuth",
       "oauth_secret": "Tajný kľúč klienta OAuth",
+      "oauth_secret_needed": "Globálny tajný kľúč sa pre tento server nepoužíva. Zadajte jeho vlastný, ak klient nie je verejný.",
       "button_label": "Označenie tlačidla prihlásenia",
       "button_placeholder": "Prihlásiť sa cez Google",
       "button_hint": "S ID klienta dostane server s týmto označením vlastné tlačidlo prihlásenia na prihlasovacej stránke, bez ohľadu na to, ktorý server je zvolený, a aj keď je OAuth globálne vypnutý.",

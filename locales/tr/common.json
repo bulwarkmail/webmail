@@ -9283,6 +9283,7 @@
       "oauth_client_id": "OAuth istemci kimliği",
       "oauth_issuer": "OAuth yayıncı URL’si",
       "oauth_secret": "OAuth istemci gizli anahtarı",
+      "oauth_secret_needed": "Genel gizli anahtar bu sunucu için kullanılmaz. İstemci herkese açık değilse sunucunun kendi anahtarını girin.",
       "button_label": "Oturum açma düğmesi etiketi",
       "button_placeholder": "Google ile giriş yap",
       "button_hint": "İstemci kimliği girildiğinde bu etiket, hangi sunucu seçili olursa olsun ve OAuth genel olarak kapalıyken bile, sunucuya giriş sayfasında kendi oturum açma düğmesini verir.",

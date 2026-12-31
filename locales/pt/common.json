@@ -9285,6 +9285,7 @@
       "oauth_client_id": "ID de cliente OAuth",
       "oauth_issuer": "URL do emissor OAuth",
       "oauth_secret": "Segredo de cliente OAuth",
+      "oauth_secret_needed": "O segredo global não é usado para este servidor. Insira o dele, a menos que o cliente seja público.",
       "button_label": "Rótulo do botão de login",
       "button_placeholder": "Entrar com o Google",
       "button_hint": "Com um ID de cliente, este rótulo dá ao servidor um botão de login próprio na página de login, seja qual for o servidor selecionado e mesmo com o OAuth desativado globalmente.",

@@ -9286,6 +9286,7 @@
       "oauth_client_id": "ID odjemalca OAuth",
       "oauth_issuer": "URL izdajatelja OAuth",
       "oauth_secret": "Skrivnost odjemalca OAuth",
+      "oauth_secret_needed": "Globalna skrivnost se za ta strežnik ne uporablja. Vnesite njegovo, razen če je odjemalec javen.",
       "button_label": "Oznaka gumba za prijavo",
       "button_placeholder": "Prijava z Googlom",
       "button_hint": "Z ID-jem odjemalca ta oznaka strežniku da lasten gumb za prijavo na strani za prijavo, ne glede na izbrani strežnik in tudi ko je OAuth globalno izklopljen.",

@@ -9282,6 +9282,7 @@
       "oauth_client_id": "ID de client OAuth",
       "oauth_issuer": "URL de l'emissor OAuth",
       "oauth_secret": "Secret de client OAuth",
+      "oauth_secret_needed": "El secret global no s'utilitza per a aquest servidor. Introduïu el seu, tret que el client sigui públic.",
       "button_label": "Text del botó d'inici de sessió",
       "button_placeholder": "Inicia la sessió amb Google",
       "button_hint": "Amb un ID de client, aquest text dona al servidor el seu propi botó d'inici de sessió a la pàgina d'inici de sessió, sigui quin sigui el servidor seleccionat i fins i tot amb OAuth desactivat globalment.",
