@@ -2529,6 +2529,11 @@
         "preview": "Förhandsgranska när det går",
         "download": "Ladda ner direkt"
       },
+      "attachment_preview_in": {
+        "label": "Öppna förhandsgranskningar",
+        "window": "Över hela fönstret",
+        "mail_area": "I e-postområdet"
+      },
       "emails_per_page": {
         "10": "10 e-postmeddelanden",
         "25": "25 e-postmeddelanden",
@@ -6484,7 +6489,7 @@
     "office_close": "Stäng redigeraren",
     "open_in_new_tab": "Öppna i ny flik",
     "title": "Filer",
-    "search_placeholder": "Sök i den här mappen",
+    "search_placeholder": "Sök filer...",
     "empty_state_title": "Inga filer än",
     "new_folder": "Ny mapp",
     "new_folder_name": "Mappnamn",
@@ -6649,6 +6654,9 @@
     "show_hidden_files": "Visa dolda filer",
     "clear_search": "Rensa sökningen",
     "no_results_for": "Inget i den här mappen matchar ”{query}”",
+    "no_names_for": "Inget filnamn matchar ”{query}”",
+    "found_inside": "Hittades inuti filen",
+    "search_inside_failed": "Det gick inte att söka inuti filerna.",
     "download_count": "{count, plural, one {Ladda ner 1 fil} other {Ladda ner # filer}}",
     "delete_count": "{count, plural, one {Ta bort 1 objekt} other {Ta bort # objekt}}",
     "close_details": "Stäng detaljerna",
@@ -9288,6 +9296,8 @@
       "oauth_client_id": "OAuth-klient-ID",
       "oauth_issuer": "OAuth-utfärdarens URL",
       "oauth_secret": "OAuth-klienthemlighet",
+      "oauth_secret_again": "Klienten eller dess leverantör har ändrats. Ange hemligheten igen.",
+      "oauth_secret_needed": "Den globala hemligheten används inte för den här servern. Ange serverns egen, om klienten inte är offentlig.",
       "button_label": "Text på inloggningsknappen",
       "button_placeholder": "Logga in med Google",
       "button_hint": "Med ett klient-ID får servern en egen inloggningsknapp med den här texten på inloggningssidan, oavsett vilken server som är vald och även när OAuth är avstängt globalt.",

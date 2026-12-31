@@ -2521,6 +2521,11 @@
         "preview": "Forhåndsvis når muligt",
         "download": "Download med det samme"
       },
+      "attachment_preview_in": {
+        "label": "Åbn forhåndsvisninger",
+        "window": "Over hele vinduet",
+        "mail_area": "I mailområdet"
+      },
       "emails_per_page": {
         "10": "10 e-mails",
         "25": "25 e-mails",
@@ -6641,6 +6646,9 @@
     "show_hidden_files": "Vis skjulte filer",
     "clear_search": "Ryd søgning",
     "no_results_for": "Intet i denne mappe matcher \"{query}\"",
+    "no_names_for": "Intet filnavn matcher \"{query}\"",
+    "found_inside": "Fundet inde i filen",
+    "search_inside_failed": "Kunne ikke søge inde i filerne.",
     "download_count": "{count, plural, one {Download 1 fil} other {Download # filer}}",
     "delete_count": "{count, plural, one {Slet 1 element} other {Slet # elementer}}",
     "close_details": "Luk detaljer",
@@ -9280,6 +9288,8 @@
       "oauth_client_id": "OAuth-klient-ID",
       "oauth_issuer": "OAuth-udsteder-URL",
       "oauth_secret": "OAuth-klienthemmelighed",
+      "oauth_secret_again": "Klienten eller dens udbyder er ændret. Angiv hemmeligheden igen.",
+      "oauth_secret_needed": "Den globale hemmelighed bruges ikke til denne server. Angiv dens egen, medmindre klienten er offentlig.",
       "button_label": "Tekst på login-knappen",
       "button_placeholder": "Log ind med Google",
       "button_hint": "Med et klient-ID giver denne tekst serveren sin egen login-knap på loginsiden, uanset hvilken server der er valgt, og selv når OAuth er slået fra globalt.",

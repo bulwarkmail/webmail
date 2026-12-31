@@ -2519,6 +2519,11 @@
         "preview": "المعاينة عند الإمكان",
         "download": "التنزيل فورًا"
       },
+      "attachment_preview_in": {
+        "label": "فتح المعاينات",
+        "window": "فوق النافذة بأكملها",
+        "mail_area": "في منطقة البريد"
+      },
       "emails_per_page": {
         "10": "10 رسائل",
         "25": "25 رسالة",
@@ -6639,6 +6644,9 @@
     "show_hidden_files": "إظهار الملفات المخفية",
     "clear_search": "مسح البحث",
     "no_results_for": "لا شيء في هذا المجلد يطابق \"{query}\"",
+    "no_names_for": "لا يوجد اسم ملف يطابق \"{query}\"",
+    "found_inside": "وُجد داخل الملف",
+    "search_inside_failed": "تعذّر البحث داخل الملفات.",
     "download_count": "{count, plural, zero {تنزيل 0 ملف} one {تنزيل ملف واحد} two {تنزيل ملفين} few {تنزيل # ملفات} many {تنزيل # ملفًا} other {تنزيل # ملف}}",
     "delete_count": "{count, plural, zero {حذف 0 عنصر} one {حذف عنصر واحد} two {حذف عنصرين} few {حذف # عناصر} many {حذف # عنصرًا} other {حذف # عنصر}}",
     "close_details": "إغلاق التفاصيل",
@@ -9278,6 +9286,8 @@
       "oauth_client_id": "معرّف عميل OAuth",
       "oauth_issuer": "عنوان URL لمُصدِر OAuth",
       "oauth_secret": "سر عميل OAuth",
+      "oauth_secret_again": "تغيّر العميل أو مزوّده. أدخل السر من جديد.",
+      "oauth_secret_needed": "لا يُستخدم السر العام لهذا الخادم. أدخل السر الخاص به، إلا إذا كان العميل عامًا.",
       "button_label": "تسمية زر تسجيل الدخول",
       "button_placeholder": "تسجيل الدخول عبر Google",
       "button_hint": "مع معرّف عميل، تمنح هذه التسمية الخادم زر تسجيل دخول خاصًا به في صفحة تسجيل الدخول، أيًّا كان الخادم المحدد، وحتى عندما يكون OAuth متوقفًا على المستوى العام.",

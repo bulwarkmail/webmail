@@ -2526,6 +2526,11 @@
         "preview": "Xem trước nếu có thể",
         "download": "Tải xuống ngay"
       },
+      "attachment_preview_in": {
+        "label": "Mở bản xem trước",
+        "window": "Trên toàn bộ cửa sổ",
+        "mail_area": "Trong khu vực thư"
+      },
       "emails_per_page": {
         "10": "10 thư",
         "25": "25 thư",
@@ -6481,7 +6486,7 @@
     "office_close": "Đóng trình chỉnh sửa",
     "open_in_new_tab": "Mở trong tab mới",
     "title": "Tệp",
-    "search_placeholder": "Tìm kiếm thư mục này",
+    "search_placeholder": "Tìm kiếm tệp...",
     "empty_state_title": "Chưa có tệp nào",
     "new_folder": "Thư mục mới",
     "new_folder_name": "Tên thư mục",
@@ -6646,6 +6651,9 @@
     "show_hidden_files": "Hiển thị các tệp ẩn",
     "clear_search": "Xóa tìm kiếm",
     "no_results_for": "Không có gì trong thư mục này khớp với \"{query}\"",
+    "no_names_for": "Không có tên tệp nào khớp với \"{query}\"",
+    "found_inside": "Tìm thấy bên trong tệp",
+    "search_inside_failed": "Không thể tìm kiếm bên trong các tệp.",
     "download_count": "{count, plural, one {Tải xuống 1 tệp} other {Tải # tệp xuống}}",
     "delete_count": "{count, plural, one {Xóa 1 mục} other {Xóa # mục}}",
     "close_details": "Đóng chi tiết",
@@ -9285,6 +9293,8 @@
       "oauth_client_id": "ID ứng dụng khách OAuth",
       "oauth_issuer": "URL nhà phát hành OAuth",
       "oauth_secret": "Bí mật ứng dụng khách OAuth",
+      "oauth_secret_again": "Ứng dụng khách hoặc nhà cung cấp của nó đã thay đổi. Hãy nhập lại bí mật.",
+      "oauth_secret_needed": "Bí mật chung không được dùng cho máy chủ này. Hãy nhập bí mật riêng của nó, trừ khi ứng dụng khách là công khai.",
       "button_label": "Nhãn nút đăng nhập",
       "button_placeholder": "Đăng nhập bằng Google",
       "button_hint": "Khi có ID ứng dụng khách, nhãn này tạo cho máy chủ một nút đăng nhập riêng trên trang đăng nhập, dù máy chủ nào đang được chọn và ngay cả khi OAuth bị tắt trên toàn hệ thống.",

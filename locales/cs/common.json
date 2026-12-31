@@ -2521,6 +2521,11 @@
         "preview": "Náhled, pokud je to možné",
         "download": "Okamžitě stáhnout"
       },
+      "attachment_preview_in": {
+        "label": "Otevírat náhledy",
+        "window": "Přes celé okno",
+        "mail_area": "V oblasti pošty"
+      },
       "emails_per_page": {
         "10": "10 zpráv",
         "25": "25 zpráv",
@@ -6279,6 +6284,9 @@
     "show_hidden_files": "Zobrazovat skryté soubory",
     "clear_search": "Vymazat hledání",
     "no_results_for": "V této složce nic neodpovídá „{query}“",
+    "no_names_for": "Žádný název souboru neodpovídá „{query}“",
+    "found_inside": "Nalezeno uvnitř souboru",
+    "search_inside_failed": "Uvnitř souborů se nepodařilo hledat.",
     "download_count": "{count, plural, one {Stáhnout 1 soubor} few {Stáhnout # soubory} many {Stáhnout # souboru} other {Stáhnout # souborů}}",
     "delete_count": "{count, plural, one {Odstranit 1 položku} few {Odstranit # položky} many {Odstranit # položky} other {Odstranit # položek}}",
     "close_details": "Zavřít podrobnosti",
@@ -9283,6 +9291,8 @@
       "oauth_client_id": "ID klienta OAuth",
       "oauth_issuer": "URL vydavatele OAuth",
       "oauth_secret": "Tajný klíč klienta OAuth",
+      "oauth_secret_again": "Klient nebo jeho poskytovatel se změnil. Zadejte tajný klíč znovu.",
+      "oauth_secret_needed": "Globální tajný klíč se pro tento server nepoužívá. Zadejte jeho vlastní, pokud klient není veřejný.",
       "button_label": "Popisek tlačítka přihlášení",
       "button_placeholder": "Přihlásit se přes Google",
       "button_hint": "S ID klienta dostane server s tímto popiskem vlastní tlačítko přihlášení na přihlašovací stránce, bez ohledu na to, který server je zvolený, a i když je OAuth globálně vypnutý.",

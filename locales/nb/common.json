@@ -2521,6 +2521,11 @@
         "preview": "Forhåndsvis når det er mulig",
         "download": "Last ned umiddelbart"
       },
+      "attachment_preview_in": {
+        "label": "Åpne forhåndsvisninger",
+        "window": "Over hele vinduet",
+        "mail_area": "I e-postområdet"
+      },
       "emails_per_page": {
         "10": "10 e-poster",
         "25": "25 e-poster",
@@ -6641,6 +6646,9 @@
     "show_hidden_files": "Vis skjulte filer",
     "clear_search": "Tøm søk",
     "no_results_for": "Ingenting i denne mappen samsvarer med «{query}»",
+    "no_names_for": "Ingen filnavn samsvarer med «{query}»",
+    "found_inside": "Funnet inne i filen",
+    "search_inside_failed": "Kunne ikke søke inne i filene.",
     "download_count": "{count, plural, one {Last ned 1 fil} other {Last ned # filer}}",
     "delete_count": "{count, plural, one {Slett 1 element} other {Slett # elementer}}",
     "close_details": "Lukk detaljer",
@@ -9280,6 +9288,8 @@
       "oauth_client_id": "OAuth-klient-ID",
       "oauth_issuer": "URL til OAuth-utsteder",
       "oauth_secret": "OAuth-klienthemmelighet",
+      "oauth_secret_again": "Klienten eller leverandøren er endret. Skriv inn hemmeligheten på nytt.",
+      "oauth_secret_needed": "Den globale hemmeligheten brukes ikke for denne serveren. Skriv inn dens egen, med mindre klienten er offentlig.",
       "button_label": "Tekst på påloggingsknappen",
       "button_placeholder": "Logg på med Google",
       "button_hint": "Med en klient-ID får serveren sin egen påloggingsknapp med denne teksten på påloggingssiden, uansett hvilken server som er valgt, og selv når OAuth er slått av globalt.",

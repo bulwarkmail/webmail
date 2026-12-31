@@ -2522,6 +2522,11 @@
         "preview": "Førehandsvis når det er mogleg",
         "download": "Last ned med éin gong"
       },
+      "attachment_preview_in": {
+        "label": "Opne førehandsvisingar",
+        "window": "Over heile vindauget",
+        "mail_area": "I e-postområdet"
+      },
       "emails_per_page": {
         "10": "10 e-postar",
         "25": "25 e-postar",
@@ -6477,7 +6482,7 @@
     "office_close": "Lukk redigeringa",
     "open_in_new_tab": "Opne i ny fane",
     "title": "Filer",
-    "search_placeholder": "Søk i denne mappa",
+    "search_placeholder": "Søk etter filer...",
     "empty_state_title": "Ingen filer enno",
     "new_folder": "Ny mappe",
     "new_folder_name": "Mappenamn",
@@ -6642,6 +6647,9 @@
     "show_hidden_files": "Vis gøymde filer",
     "clear_search": "Tøm søket",
     "no_results_for": "Ingenting i denne mappa samsvarar med «{query}»",
+    "no_names_for": "Ingen filnamn samsvarar med «{query}»",
+    "found_inside": "Funne inne i fila",
+    "search_inside_failed": "Kunne ikkje søkje inne i filene.",
     "download_count": "{count, plural, one {Last ned 1 fil} other {Last ned # filer}}",
     "delete_count": "{count, plural, one {Slett 1 element} other {Slett # element}}",
     "close_details": "Lukk detaljar",
@@ -9281,6 +9289,8 @@
       "oauth_client_id": "OAuth-klient-ID",
       "oauth_issuer": "URL til OAuth-utstedaren",
       "oauth_secret": "OAuth-klienthemmelegheit",
+      "oauth_secret_again": "Klienten eller leverandøren er endra. Skriv inn hemmelegheita på nytt.",
+      "oauth_secret_needed": "Den globale hemmelegheita vert ikkje brukt for denne tenaren. Skriv inn hans eiga, med mindre klienten er offentleg.",
       "button_label": "Tekst på innloggingsknappen",
       "button_placeholder": "Logg inn med Google",
       "button_hint": "Med ein klient-ID får tenaren sin eigen innloggingsknapp med denne teksten på innloggingssida, same kva tenar som er vald, og sjølv når OAuth er slått av globalt.",

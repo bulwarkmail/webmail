@@ -2524,6 +2524,11 @@
         "preview": "Previzualizați, dacă este posibil",
         "download": "Descărcați imediat"
       },
+      "attachment_preview_in": {
+        "label": "Deschide previzualizările",
+        "window": "Peste toată fereastra",
+        "mail_area": "În zona de e-mail"
+      },
       "emails_per_page": {
         "10": "10 e-mailuri",
         "25": "25 de e-mailuri",
@@ -6644,6 +6649,9 @@
     "show_hidden_files": "Afișează fișierele ascunse",
     "clear_search": "Golește căutarea",
     "no_results_for": "Nimic din acest folder nu corespunde cu „{query}”",
+    "no_names_for": "Niciun nume de fișier nu corespunde cu „{query}”",
+    "found_inside": "Găsit în conținutul fișierului",
+    "search_inside_failed": "Nu s-a putut căuta în conținutul fișierelor.",
     "download_count": "{count, plural, one {Descarcă 1 fișier} few {Descarcă # fișiere} other {Descarcă # de fișiere}}",
     "delete_count": "{count, plural, one {Șterge 1 element} few {Șterge # elemente} other {Șterge # de elemente}}",
     "close_details": "Închide detaliile",
@@ -9283,6 +9291,8 @@
       "oauth_client_id": "ID client OAuth",
       "oauth_issuer": "URL-ul emitentului OAuth",
       "oauth_secret": "Secret client OAuth",
+      "oauth_secret_again": "Clientul sau furnizorul lui s-a schimbat. Introduceți din nou secretul.",
+      "oauth_secret_needed": "Secretul global nu este folosit pentru acest server. Introduceți-l pe al lui, dacă clientul nu este public.",
       "button_label": "Textul butonului de autentificare",
       "button_placeholder": "Conectați-vă cu Google",
       "button_hint": "Cu un ID client, acest text îi oferă serverului propriul buton de autentificare pe pagina de conectare, indiferent de serverul selectat și chiar dacă OAuth este dezactivat global.",

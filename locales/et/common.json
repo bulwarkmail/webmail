@@ -2521,6 +2521,11 @@
         "preview": "Kuva eelvaade, kui võimalik",
         "download": "Laadi kohe alla"
       },
+      "attachment_preview_in": {
+        "label": "Ava eelvaated",
+        "window": "Üle kogu akna",
+        "mail_area": "Kirjade alal"
+      },
       "emails_per_page": {
         "10": "10 kirja",
         "25": "25 kirja",
@@ -6641,6 +6646,9 @@
     "show_hidden_files": "Näita peidetud faile",
     "clear_search": "Tühjenda otsing",
     "no_results_for": "Selles kaustas pole midagi, mis vastaks päringule „{query}”",
+    "no_names_for": "Ükski failinimi ei vasta päringule „{query}”",
+    "found_inside": "Leitud faili seest",
+    "search_inside_failed": "Failide seest ei õnnestunud otsida.",
     "download_count": "{count, plural, one {Laadi alla 1 fail} other {Laadi alla # faili}}",
     "delete_count": "{count, plural, one {Kustuta 1 üksus} other {Kustuta # üksust}}",
     "close_details": "Sulge üksikasjad",
@@ -9280,6 +9288,8 @@
       "oauth_client_id": "OAuth-i kliendi ID",
       "oauth_issuer": "OAuth-i väljastaja URL",
       "oauth_secret": "OAuth-i kliendi saladus",
+      "oauth_secret_again": "Klient või selle pakkuja on muutunud. Sisesta saladus uuesti.",
+      "oauth_secret_needed": "Üldist saladust selle serveri jaoks ei kasutata. Sisesta serveri enda oma, välja arvatud juhul, kui klient on avalik.",
       "button_label": "Sisselogimisnupu tekst",
       "button_placeholder": "Logi sisse Google'iga",
       "button_hint": "Kliendi ID-ga saab server selle tekstiga oma sisselogimisnupu sisselogimislehel, olenemata valitud serverist ja ka siis, kui OAuth on globaalselt välja lülitatud.",

@@ -12,6 +12,7 @@
 # reads config.json. Keep "oauthClientSecret" out of it. Set
 # OAUTH_CLIENT_SECRET on the Deployment from a Secret instead (secretKeyRef),
 # or mount the Secret as a file and put its path in "oauthClientSecretFile".
+# A server in "jmapServers" takes its own as "clientSecretFile" in "oauth".
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

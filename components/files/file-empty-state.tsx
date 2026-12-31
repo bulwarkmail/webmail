@@ -39,13 +39,14 @@ export function EmptyFolder({ isRoot, canCreate, onUpload, onCreateFolder }: Emp
   );
 }
 
-export function NoSearchResults({ query, onClear }: { query: string; onClear: () => void }) {
+/** `namesOnly`: nothing was looked for inside the files, and it says no more than that. */
+export function NoSearchResults({ query, namesOnly, onClear }: { query: string; namesOnly: boolean; onClear: () => void }) {
   const t = useTranslations("files");
   return (
     <EmptyState
       className="h-full"
       icon={SearchX}
-      title={t("no_results_for", { query })}
+      title={t(namesOnly ? "no_names_for" : "no_results_for", { query })}
       actions={<Button variant="outline" size="sm" onClick={onClear}>{t("clear_search")}</Button>}
     />
   );

@@ -2,11 +2,11 @@ import { logger } from '@/lib/logger';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { discoverOAuth, discoverSignInMetadata } from '@/lib/oauth/discovery';
 import type { EndpointValidator, IssuerRule, OAuthMetadata, SignInDiscovery } from '@/lib/oauth/discovery';
-import { configuredServer, discoveryBase, signInIssuerRule } from '@/lib/oauth/sign-in-servers';
+import { configuredServer, discoveryBase, globalDiscoveryBase, signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { readFileEnv } from '@/lib/read-file-env';
 import { configManager } from '@/lib/admin/config-manager';
-import { parseJmapServers, findServerById } from '@/lib/admin/jmap-servers';
+import { parseJmapServers, findServerById, type JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { getOauthResource } from '@/lib/oauth/tokens';
 import type { CustomUpstream } from '@/lib/oauth/custom-upstream';
@@ -78,6 +78,10 @@ function getServerEntry(serverId?: string | null) {
   return findServerById(servers, serverId);
 }
 
+function getGlobalClientId(): string | undefined {
+  return configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID;
+}
+
 export function getRequiredConfig(serverId?: string | null, options?: ClientConfigOptions) {
   if (options?.upstream) {
     const { clientId, serverUrl } = options.upstream;
@@ -85,7 +89,7 @@ export function getRequiredConfig(serverId?: string | null, options?: ClientConf
   }
   const entry = getServerEntry(serverId);
 
-  const globalClientId = configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID;
+  const globalClientId = getGlobalClientId();
   const { serverUrl: globalServerUrl, issuerUrl: globalIssuerUrl } = configuredServer();
 
   const clientId = entry?.oauth?.clientId || globalClientId || options?.fallbackClientId;
@@ -127,21 +131,68 @@ export async function defaultClientOptions(serverId?: string | null, upstream?: 
   return { fallbackClientId: await stalwartDefaultClientId(serverUrl, DEFAULT_CLIENT_ID, true) };
 }
 
+/**
+ * Whether an entry's client is the global one at the global provider, the
+ * only place the global secret goes. A client id or an issuer the entry names
+ * must be the global one; issuers compare as the addresses discovery runs
+ * against.
+ *
+ * An entry that names no issuer has its own mail server as provider
+ * (getRequiredConfig), and gets the global secret there on purpose: a global
+ * client beside servers without OAuth details of their own means that client
+ * on each of them.
+ */
+function hasGlobalClient({ oauth }: JmapServerEntry): boolean {
+  return (!oauth?.clientId || oauth.clientId === getGlobalClientId())
+    && (!oauth?.issuerUrl || discoveryBase(oauth.issuerUrl) === globalDiscoveryBase());
+}
+
+/**
+ * The client secret for a server and whose it is: the entry's own, the global
+ * one, or none. An entry that names a file has a secret of its own, so it gets
+ * none while the file can't be read.
+ */
+function resolveClientSecret(entry: JmapServerEntry | undefined): { secret: string; from: 'entry' | 'global' | null } {
+  const own = entry?.oauth?.clientSecret || readFileEnv(entry?.oauth?.clientSecretFile);
+  if (own) return { secret: own, from: 'entry' };
+  const usesGlobal = !entry || (!entry.oauth?.clientSecretFile && hasGlobalClient(entry));
+  return usesGlobal ? { secret: getGlobalClientSecret(), from: 'global' } : { secret: '', from: null };
+}
+
 export function getClientSecret(serverId?: string | null): string {
-  const entry = getServerEntry(serverId);
-  if (entry?.oauth?.clientSecret) return entry.oauth.clientSecret;
-  return getGlobalClientSecret();
+  return resolveClientSecret(getServerEntry(serverId)).secret;
+}
+
+/**
+ * The listed servers whose client is left without the secret its admin may
+ * expect: a global one is set but isn't theirs (hasGlobalClient), or their
+ * own file can't be read. Fine for a public client; a confidential one can't
+ * sign in until its secret is set.
+ */
+export function serversWithoutClientSecret(): JmapServerEntry[] {
+  return parseJmapServers(configManager.get<unknown>('jmapServers', [])).filter((entry) =>
+    resolveClientSecret(entry).from === null && (!!entry.oauth?.clientSecretFile || getGlobalClientSecret() !== ''));
+}
+
+/** At start: name the servers of serversWithoutClientSecret and what to set. */
+export function reportServersWithoutClientSecret(): void {
+  for (const { id, oauth } of serversWithoutClientSecret()) {
+    const why = oauth?.clientSecretFile
+      ? 'its clientSecretFile is empty or can\'t be read'
+      : 'its client ID or issuer isn\'t the global one, so the global client secret isn\'t used for it';
+    logger.warn(`The server "${id}" in the server list has no OAuth client secret of its own: ${why}. Set clientSecret or clientSecretFile in its oauth block, unless its client is public.`);
+  }
 }
 
 /**
  * How the secret of getClientSecret goes to a provider that announces `supported`.
- * The setting belongs to the secret: a server entry without a secret of its
- * own gets the global one, and with it the global setting unless it has one.
+ * The setting belongs to the secret: the global one applies to the global
+ * secret, unless the server entry has one.
  */
 export function clientSecretMethod(supported: readonly string[] | undefined, serverId?: string | null): SecretMethod {
-  const own = getServerEntry(serverId)?.oauth;
-  const setting = own?.tokenAuthMethod
-    ?? (own?.clientSecret ? 'auto' : configManager.get<string>('oauthTokenAuthMethod', 'auto'));
+  const entry = getServerEntry(serverId);
+  const setting = entry?.oauth?.tokenAuthMethod
+    ?? (resolveClientSecret(entry).from === 'global' ? configManager.get<string>('oauthTokenAuthMethod', 'auto') : 'auto');
   return secretMethod(setting, supported);
 }
 

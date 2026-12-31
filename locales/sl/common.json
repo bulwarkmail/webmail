@@ -2528,6 +2528,11 @@
         "preview": "Predogled, kadar je mogoč",
         "download": "Takoj prenesi"
       },
+      "attachment_preview_in": {
+        "label": "Odpiranje predogledov",
+        "window": "Čez celotno okno",
+        "mail_area": "V območju pošte"
+      },
       "emails_per_page": {
         "10": "10 sporočil",
         "25": "25 sporočil",
@@ -6483,7 +6488,7 @@
     "office_close": "Zapri urejevalnik",
     "open_in_new_tab": "Odpri v novem zavihku",
     "title": "Datoteke",
-    "search_placeholder": "Išči v tej mapi",
+    "search_placeholder": "Iskanje datotek...",
     "empty_state_title": "Ni še datotek",
     "new_folder": "Nova mapa",
     "new_folder_name": "Ime mape",
@@ -6648,6 +6653,9 @@
     "show_hidden_files": "Pokaži skrite datoteke",
     "clear_search": "Počisti iskanje",
     "no_results_for": "Nič v tej mapi ne ustreza »{query}«",
+    "no_names_for": "Nobeno ime datoteke ne ustreza »{query}«",
+    "found_inside": "Najdeno v vsebini datoteke",
+    "search_inside_failed": "V vsebini datotek ni bilo mogoče iskati.",
     "download_count": "{count, plural, one {Prenesi 1 datoteko} two {Prenesi # datoteki} few {Prenesi # datoteke} other {Prenesi # datotek}}",
     "delete_count": "{count, plural, one {Izbriši 1 element} two {Izbriši # elementa} few {Izbriši # elemente} other {Izbriši # elementov}}",
     "close_details": "Zapri podrobnosti",
@@ -9287,6 +9295,8 @@
       "oauth_client_id": "ID odjemalca OAuth",
       "oauth_issuer": "URL izdajatelja OAuth",
       "oauth_secret": "Skrivnost odjemalca OAuth",
+      "oauth_secret_again": "Odjemalec ali njegov ponudnik se je spremenil. Znova vnesite skrivnost.",
+      "oauth_secret_needed": "Globalna skrivnost se za ta strežnik ne uporablja. Vnesite njegovo, razen če je odjemalec javen.",
       "button_label": "Oznaka gumba za prijavo",
       "button_placeholder": "Prijava z Googlom",
       "button_hint": "Z ID-jem odjemalca ta oznaka strežniku da lasten gumb za prijavo na strani za prijavo, ne glede na izbrani strežnik in tudi ko je OAuth globalno izklopljen.",

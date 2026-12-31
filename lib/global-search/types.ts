@@ -78,6 +78,8 @@ export interface FileHit extends HitBase {
   /** Absolute folder path the node lives in (`/` for the root), for the files deep link. */
   folderPath: string;
   isFolder: boolean;
+  /** Found by what is in the file, not by its name. */
+  foundInside?: boolean;
 }
 
 export type GlobalSearchHit = MailHit | ContactHit | CalendarHit | FileHit;
@@ -101,6 +103,8 @@ export interface RemoteSearchResult {
   hits: GlobalSearchHit[];
   /** More results exist beyond `limit` (mail pagination). */
   hasMore: boolean;
+  /** Why part of this login couldn't be searched; the hits are what the rest gave. */
+  error?: unknown;
 }
 
 export interface SearchProvider {

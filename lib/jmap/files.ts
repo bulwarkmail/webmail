@@ -9,8 +9,8 @@ import type { FileNodeListings } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { fileNodeKind, fromDraftFileNode, toDraftFileNodeCreate } from "./filenode-kind";
 import { fileNodeDepth } from "./filenode-depth";
-import { jmapError } from "./core/errors";
-import { deniesAccountAccess } from "./partial-accounts";
+import { jmapError, type JmapErrorInfo } from "./core/errors";
+import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import type { ClientHost } from "./client-host";
 import { scopedId, splitScopedId } from "./scoped-ids";
 import { BLOB_CAPABILITY } from "./core/blobs";
@@ -18,7 +18,33 @@ import { FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usin
 import { acceptedFileName, composedName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
 import { folderDepthError, partialCopyError } from "@/lib/file-errors";
 import { mediaTypeEssence } from "@/lib/media-type";
+import { filterForServer } from "./word-starts";
+import { textConditions } from "./search-utils";
 import { FILE_NODE_MAX_IDS, FILE_NODE_QUERY_PAGE, fromWireFileNode, isDiscoverableOnly, withDecodedName } from "./filenode-wire";
+
+/** Where searchFileContents looks, and how much it asks for. */
+export interface FileContentSearch {
+  /** Only in this folder and the ones below it. Left out: everywhere, in the accounts shared with the user too. */
+  folderId?: string | null;
+  /** Only in this account. */
+  accountId?: string;
+  /** A folder of the user's own to leave out, with all that is in it. */
+  exceptFolderId?: string;
+  /** Per account. */
+  limit: number;
+  signal?: AbortSignal;
+}
+
+export interface FileContentMatches {
+  /** As the listings name them, each account's newest first. */
+  ids: string[];
+  /** Some account has more than `limit`. */
+  hasMore: boolean;
+  /** False when the server doesn't search inside files. */
+  supported: boolean;
+  /** An account didn't answer, so files may be missing. */
+  failed: boolean;
+}
 
 export class FileSteps {
   constructor(private readonly c: ClientHost) {}
@@ -218,6 +244,43 @@ export class FileSteps {
     }
 
     return { nodes: all, answeredAccountIds: answered };
+  }
+  /**
+   * The files with the words of `query` inside them. Names aren't searched:
+   * what `text` finds in them differs between Stalwart versions, and the
+   * listings have them all.
+   */
+  async searchFileContents(query: string, { folderId = null, accountId, exceptFolderId, limit, signal }: FileContentSearch): Promise<FileContentMatches> {
+    const primary = this.c.api.getFilesAccountId();
+    const folder = this.#resolveFileNodeId(folderId);
+    const accountIds = folderId !== null ? [folder.accountId] : accountId ? [accountId] : this.getFilesCapableAccountIds();
+    const calls = accountIds.map((id, i) => {
+      const conditions = [
+        ...(folderId !== null ? [{ ancestorId: folder.id }] : []),
+        ...(exceptFolderId && id === primary ? [{ operator: "NOT", conditions: [{ ancestorId: exceptFolderId }] }] : []),
+        ...textConditions(query, "body"),
+      ];
+      const filter = filterForServer(this.c.api, conditions.length === 1 ? conditions[0] : { operator: "AND", conditions });
+      return call("FileNode/query", { accountId: id, filter, sort: [{ property: "modified", isAscending: false }], limit: limit + 1 }, `fnc${i}`);
+    });
+
+    const matches: FileContentMatches = { ids: [], hasMore: false, supported: true, failed: false };
+    for (const group of batched(calls, this.c.api.getMaxCallsInRequest())) {
+      const { methodResponses } = await sendBatch(this.c.transport, group, this.fileUsing(), { signal });
+      for (const [, { accountId: asked }, callId] of group) {
+        const [name, result] = methodResponses.find((answer) => answer[2] === callId) ?? ["error", {}];
+        if (name === "FileNode/query") {
+          const ids = result.ids ?? [];
+          if (ids.length > limit) matches.hasMore = true;
+          for (const id of ids.slice(0, limit)) matches.ids.push(asked === primary ? id : scopedId(asked!, id));
+        } else if ((result as JmapErrorInfo).type === "unsupportedFilter") {
+          matches.supported = false;
+        } else if (asked === primary || !isAccountAccessDenial((result as JmapErrorInfo).type)) {
+          matches.failed = true;
+        }
+      }
+    }
+    return matches;
   }
   /**
    * Add, update, or remove a principal's rights on a FileNode (file or folder).

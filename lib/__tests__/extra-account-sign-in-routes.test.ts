@@ -70,6 +70,7 @@ vi.mock('@/lib/oauth/token-exchange', () => ({
   }),
   getMetadata: async () => ({}),
   getTokenEndpoint: async () => `${MAIN}/auth/token`,
+  getClientSecret: () => '',
   hasClientSecret: () => false,
   getDiscoveryValidator: () => undefined,
   buildOAuthRequest: (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' }),

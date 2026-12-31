@@ -213,6 +213,7 @@ const PAGES: Page[] = [
       'mark_read_on_reply.label': 'markReadOnReply',
       'after_action.label': 'returnToListAfterAction',
       'attachment_click_action.label': 'mailAttachmentAction',
+      'attachment_preview_in.label': 'attachmentPreviewIn',
       'attachment_image_previews.label': 'attachmentImagePreviewsEnabled',
       'hide_inline_image_attachments.label': 'hideInlineImageAttachments',
       'attachment_actions.label': 'attachmentActions',
@@ -494,6 +495,7 @@ const SECTIONS: { page: string; section: string; rows: Rows }[] = [
     section: 'attachments',
     rows: {
       'attachment_click_action.label': 'mailAttachmentAction',
+      'attachment_preview_in.label': 'attachmentPreviewIn',
       'attachment_image_previews.label': 'attachmentImagePreviewsEnabled',
       'hide_inline_image_attachments.label': 'hideInlineImageAttachments',
       'attachment_actions.label': 'attachmentActions',

@@ -33,8 +33,10 @@ import type { UploadConflictQuestion } from "@/components/files/upload-conflict-
 import { useFilesNaming } from "@/components/files/use-files-naming";
 import { FolderPickerDialog } from "@/components/files/folder-picker-dialog";
 import { fileNameProblem } from "@/lib/file-name-rules";
-import { foldCase } from "@/lib/lower-case-same-length";
 import { EmptyFolder, NoSearchResults } from "@/components/files/file-empty-state";
+import { FileSearchResults } from "@/components/files/file-search-results";
+import { useFileSearch, type FoundFile } from "@/components/files/use-file-search";
+import { wordMatcher } from "@/lib/word-matcher";
 import { PluginFileSearchResults, usePluginFileSearchResults } from "@/components/files/plugin-file-search-results";
 import { EmptyState } from "@/components/ui/empty-state";
 import { isImageFile } from "@/components/files/file-icons";
@@ -153,6 +155,8 @@ interface FileBrowserProps {
   onToggleFavorite: (path: string) => void;
   /** Open a recently used file wherever it now lives. */
   onOpenRecent: (id: string) => void;
+  /** Open what the search found outside the list. */
+  onOpenFound?: (found: FoundFile) => void;
   /** Sidebar actions on items that need not be in the open folder. */
   onRenameNode: (id: string, newName: string) => Promise<string | null | void>;
   onDeleteNode: (id: string, name: string, at?: string) => Promise<void>;
@@ -256,6 +260,7 @@ export function FileBrowser({
   recentFiles,
   onToggleFavorite,
   onOpenRecent,
+  onOpenFound,
   onRenameNode,
   onDeleteNode,
   onDownloadNode,
@@ -442,8 +447,8 @@ export function FileBrowser({
       : resources;
     if (!settings.showHiddenFiles) list = list.filter((r) => !r.name.startsWith("."));
     if (searchQuery) {
-      const q = foldCase(searchQuery);
-      list = list.filter((r) => foldCase(r.name).includes(q));
+      const matches = wordMatcher(searchQuery);
+      list = list.filter((r) => matches(r.name));
     }
     return [...list].sort((a, b) => {
       // Folders always first
@@ -470,16 +475,16 @@ export function FileBrowser({
   // the user's own (#1181).
   const sharedAtRoot = useMemo(() => {
     if (currentPath !== "/" || accountPickerMode) return [];
-    const q = foldCase(searchQuery);
-    return sharedRoots.filter((r) => r.isDirectory && (!q || foldCase(r.name).includes(q)));
+    const matches = wordMatcher(searchQuery);
+    return sharedRoots.filter((r) => r.isDirectory && matches(r.name));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery]);
   // Files shared on their own are listed on one page per owner.
   const sharedPagesAtRoot = useMemo(() => {
     if (currentPath !== "/" || accountPickerMode) return [];
-    const q = foldCase(searchQuery);
+    const matches = wordMatcher(searchQuery);
     return sharedFilePages(sharedRoots)
       .map((page) => ({ ...page, name: t("shared_files_from", { name: page.ownerName }) }))
-      .filter((page) => !q || foldCase(page.name).includes(q));
+      .filter((page) => matches(page.name));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery, t]);
 
   // What plugins find for the search bar's text in the open folder
@@ -488,6 +493,15 @@ export function FileBrowser({
   const searchFolder = useMemo(() => ({ id: currentParentId ?? null, path: currentPath }), [currentParentId, currentPath]);
   const pluginSearch = usePluginFileSearchResults(searchQuery, searchFolder, !inTrash && !accountPickerMode);
   const pluginSearchSpeaks = pluginSearch.results.length > 0 || pluginSearch.pending;
+
+  // The folders below and what is inside files, shown under the list.
+  const listedIds = useMemo(() => new Set([...displayResources, ...sharedAtRoot].map((r) => r.id)), [displayResources, sharedAtRoot]);
+  const login = useFileStore((s) => s.currentAccountId);
+  const fileSearch = useFileSearch({
+    query: searchQuery, client: storeClient, login, folderId: currentParentId, listed: listedIds, resources,
+    showHidden: settings.showHiddenFiles, enabled: !inTrash && !accountPickerMode,
+  });
+  const fileSearchSpeaks = fileSearch.named.length > 0 || fileSearch.inside.length > 0 || fileSearch.pending || fileSearch.failed;
 
   const pathOf = useCallback((r: FileResource) => (currentPath === "/" ? `/${r.name}` : `${currentPath}/${r.name}`), [currentPath]);
   const starredPaths = useMemo(() => new Set(favorites), [favorites]);
@@ -654,7 +668,6 @@ export function FileBrowser({
   // ---- Deleting --------------------------------------------------------------
   // Where a delete for good asks. Named after the login and folder too: ids repeat from
   // login to login, and a yes must not count for what is listed there.
-  const login = useFileStore((s) => s.currentAccountId);
   const placeOf = useCallback((kind: "row" | "pane" | "bar" | "trash", id = "") => `${kind}:${login}|${currentParentId}|${id}`, [login, currentParentId]);
   const treePlace = (id: string) => `tree:${login}|${id}`;
   // After what is selected: another item ticked takes the question away.
@@ -1264,8 +1277,8 @@ export function FileBrowser({
     if (!naming && (isLoading || !hasListed) && resources.length === 0) return <FilesListingSkeleton view={viewMode} />;
     // Plugins found something, or have not answered yet: the block above
     // speaks for the search, not "nothing matches".
-    if (showEmpty && searchQuery && pluginSearchSpeaks) return null;
-    if (showEmpty && searchQuery) return <NoSearchResults query={searchQuery} onClear={() => setSearchQuery("")} />;
+    if (showEmpty && searchQuery && (pluginSearchSpeaks || fileSearchSpeaks)) return null;
+    if (showEmpty && searchQuery) return <NoSearchResults query={searchQuery} namesOnly={inTrash || fileSearch.namesOnly} onClear={() => setSearchQuery("")} />;
     if (showEmpty && inTrash) {
       return <EmptyState icon={Trash2} title={t("trash_empty_title")} description={t("trash_empty_hint")} />;
     }
@@ -1549,6 +1562,14 @@ export function FileBrowser({
               />
             )}
             {listing}
+            <FileSearchResults
+              search={fileSearch}
+              quiet={pluginSearch.pending}
+              touch={touch}
+              iconOptions={iconOptions}
+              onOpen={(found) => onOpenFound?.(found)}
+              onShowInFolder={(id) => { setSearchQuery(""); void onRevealNode(id); }}
+            />
 
             {marquee && (
               <div

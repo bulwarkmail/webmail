@@ -37,6 +37,13 @@ export function configuredServer(): { serverUrl: string | undefined; issuerUrl: 
   };
 }
 
+/** The address discovery runs against for the configured server: the global provider. Null without either. */
+export function globalDiscoveryBase(): string | null {
+  const { serverUrl, issuerUrl } = configuredServer();
+  const url = issuerUrl?.trim() || serverUrl;
+  return url ? discoveryBase(url) : null;
+}
+
 /**
  * Whether this instance signs users in at exactly one provider, from the
  * settings the login page offers servers by: the `jmapServers` list, the

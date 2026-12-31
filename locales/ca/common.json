@@ -2524,6 +2524,11 @@
         "preview": "Previsualitza quan sigui possible",
         "download": "Baixa immediatament"
       },
+      "attachment_preview_in": {
+        "label": "Obre les previsualitzacions",
+        "window": "Sobre tota la finestra",
+        "mail_area": "A l'àrea del correu"
+      },
       "emails_per_page": {
         "10": "10 correus",
         "25": "25 correus",
@@ -6644,6 +6649,9 @@
     "show_hidden_files": "Mostra els fitxers ocults",
     "clear_search": "Esborra la cerca",
     "no_results_for": "No hi ha res en aquesta carpeta que coincideixi amb «{query}»",
+    "no_names_for": "Cap nom de fitxer coincideix amb «{query}»",
+    "found_inside": "Trobat dins del fitxer",
+    "search_inside_failed": "No s'ha pogut cercar dins dels fitxers.",
     "download_count": "{count, plural, one {Baixa 1 fitxer} other {Baixa # fitxers}}",
     "delete_count": "{count, plural, one {Suprimeix 1 element} other {Suprimeix # elements}}",
     "close_details": "Tanca els detalls",
@@ -9283,6 +9291,8 @@
       "oauth_client_id": "ID de client OAuth",
       "oauth_issuer": "URL de l'emissor OAuth",
       "oauth_secret": "Secret de client OAuth",
+      "oauth_secret_again": "El client o el seu proveïdor ha canviat. Torneu a introduir el secret.",
+      "oauth_secret_needed": "El secret global no s'utilitza per a aquest servidor. Introduïu el seu, tret que el client sigui públic.",
       "button_label": "Text del botó d'inici de sessió",
       "button_placeholder": "Inicia la sessió amb Google",
       "button_hint": "Amb un ID de client, aquest text dona al servidor el seu propi botó d'inici de sessió a la pàgina d'inici de sessió, sigui quin sigui el servidor seleccionat i fins i tot amb OAuth desactivat globalment.",

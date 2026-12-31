@@ -2522,6 +2522,11 @@
         "preview": "Mümkünse önizle",
         "download": "Anında indir"
       },
+      "attachment_preview_in": {
+        "label": "Önizlemeleri açma yeri",
+        "window": "Tüm pencerenin üzerinde",
+        "mail_area": "Posta alanında"
+      },
       "emails_per_page": {
         "10": "10 e-posta",
         "25": "25 e-posta",
@@ -6645,6 +6650,9 @@
     "show_hidden_files": "Gizli Dosyaları Göster",
     "clear_search": "Aramayı temizle",
     "no_results_for": "Bu klasörde \"{query}\" ile eşleşen bir şey yok",
+    "no_names_for": "\"{query}\" ile eşleşen dosya adı yok",
+    "found_inside": "Dosyanın içinde bulundu",
+    "search_inside_failed": "Dosyaların içinde arama yapılamadı.",
     "download_count": "{count, plural, one {1 dosyayı indir} other {# dosyayı indir}}",
     "delete_count": "{count, plural, one {1 ögeyi sil} other {# ögeyi sil}}",
     "close_details": "Ayrıntıları kapat",
@@ -9284,6 +9292,8 @@
       "oauth_client_id": "OAuth istemci kimliği",
       "oauth_issuer": "OAuth yayıncı URL’si",
       "oauth_secret": "OAuth istemci gizli anahtarı",
+      "oauth_secret_again": "İstemci veya sağlayıcısı değişti. Gizli anahtarı yeniden girin.",
+      "oauth_secret_needed": "Genel gizli anahtar bu sunucu için kullanılmaz. İstemci herkese açık değilse sunucunun kendi anahtarını girin.",
       "button_label": "Oturum açma düğmesi etiketi",
       "button_placeholder": "Google ile giriş yap",
       "button_hint": "İstemci kimliği girildiğinde bu etiket, hangi sunucu seçili olursa olsun ve OAuth genel olarak kapalıyken bile, sunucuya giriş sayfasında kendi oturum açma düğmesini verir.",

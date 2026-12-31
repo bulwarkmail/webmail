@@ -129,6 +129,7 @@ const ASYNC_DEFAULTS: { [K in AsyncKey]: (() => Awaited<ReturnType<IJMAPClient[K
   copyBlobs: undefined,
   copyEmailAcrossAccounts: undefined,
   copyFileNode: undefined,
+  searchFileContents: undefined,
   createAddressBook: undefined,
   createCalendar: undefined,
   createCalendarEvent: undefined,

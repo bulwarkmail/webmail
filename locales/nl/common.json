@@ -2521,6 +2521,11 @@
         "preview": "Voorbeeld tonen indien mogelijk",
         "download": "Direct downloaden"
       },
+      "attachment_preview_in": {
+        "label": "Voorbeelden openen",
+        "window": "Over het hele venster",
+        "mail_area": "In het e-mailgedeelte"
+      },
       "emails_per_page": {
         "10": "10 e-mails",
         "25": "25 e-mails",
@@ -6279,6 +6284,9 @@
     "show_hidden_files": "Verborgen bestanden tonen",
     "clear_search": "Zoekopdracht wissen",
     "no_results_for": "Niets in deze map komt overeen met \"{query}\"",
+    "no_names_for": "Geen bestandsnaam komt overeen met \"{query}\"",
+    "found_inside": "Gevonden in het bestand",
+    "search_inside_failed": "Kan niet in de bestanden zoeken.",
     "download_count": "{count, plural, one {1 bestand downloaden} other {# bestanden downloaden}}",
     "delete_count": "{count, plural, one {1 item verwijderen} other {# items verwijderen}}",
     "close_details": "Details sluiten",
@@ -9283,6 +9291,8 @@
       "oauth_client_id": "OAuth-client-ID",
       "oauth_issuer": "URL van de OAuth-uitgever",
       "oauth_secret": "OAuth-clientgeheim",
+      "oauth_secret_again": "De client of de provider is gewijzigd. Voer het geheim opnieuw in.",
+      "oauth_secret_needed": "Het globale geheim wordt niet voor deze server gebruikt. Voer het eigen geheim in, tenzij de client openbaar is.",
       "button_label": "Tekst van de aanmeldknop",
       "button_placeholder": "Aanmelden met Google",
       "button_hint": "Met een client-ID geeft deze tekst de server een eigen aanmeldknop op de aanmeldpagina, welke server ook is geselecteerd en zelfs als OAuth globaal uit staat.",

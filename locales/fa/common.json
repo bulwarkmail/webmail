@@ -2518,6 +2518,11 @@
         "preview": "پیش‌نمایش",
         "download": "دانلود"
       },
+      "attachment_preview_in": {
+        "label": "باز کردن پیش‌نمایش‌ها",
+        "window": "روی کل پنجره",
+        "mail_area": "در بخش ایمیل"
+      },
       "emails_per_page": {
         "10": "۱۰ ایمیل",
         "25": "۲۵ ایمیل",
@@ -6638,6 +6643,9 @@
     "show_hidden_files": "نمایش فایل‌های مخفی",
     "clear_search": "پاک کردن جستجو",
     "no_results_for": "هیچ موردی در این پوشه با \"{query}\" مطابقت ندارد",
+    "no_names_for": "نام هیچ فایلی با \"{query}\" مطابقت ندارد",
+    "found_inside": "یافت‌شده در داخل فایل",
+    "search_inside_failed": "جستجو در داخل فایل‌ها ممکن نشد.",
     "download_count": "{count, plural, one {دانلود ۱ فایل} other {دانلود # فایل}}",
     "delete_count": "{count, plural, one {حذف ۱ مورد} other {حذف # مورد}}",
     "close_details": "بستن جزئیات",
@@ -9277,6 +9285,8 @@
       "oauth_client_id": "شناسهٔ کلاینت OAuth",
       "oauth_issuer": "نشانی صادرکنندهٔ OAuth",
       "oauth_secret": "رمز کلاینت OAuth",
+      "oauth_secret_again": "کلاینت یا ارائه‌دهندهٔ آن تغییر کرده است. رمز را دوباره وارد کنید.",
+      "oauth_secret_needed": "رمز سراسری برای این سرور به کار نمی‌رود. رمز خودش را وارد کنید، مگر اینکه کلاینت عمومی باشد.",
       "button_label": "برچسب دکمهٔ ورود",
       "button_placeholder": "ورود با Google",
       "button_hint": "با داشتن شناسهٔ کلاینت، این برچسب به سرور دکمهٔ ورود مخصوص خودش را در صفحهٔ ورود می‌دهد، هر سروری که انتخاب شده باشد و حتی وقتی OAuth به‌طور سراسری خاموش است.",

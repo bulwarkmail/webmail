@@ -2,7 +2,7 @@
 
 import { useEffect, useCallback, useRef } from "react";
 import { Email } from "@/lib/jmap/types";
-import { isActivatableEventTarget, isAppShortcutBlocked, isEventInside, isSingleCharacterKey, shortcutKey } from "@/lib/keyboard";
+import { isActivatableEventTarget, isAppShortcutBlocked, isMailCovered, isEventInside, isSingleCharacterKey, shortcutKey } from "@/lib/keyboard";
 import { findMailKey, isTypedSign, type MailKey } from "@/lib/keyboard-shortcuts/key-table";
 import type { MailAction } from "@/lib/keyboard-shortcuts";
 import type { LayoutCommand } from "@/lib/layout-commands";
@@ -218,7 +218,7 @@ export function useKeyboardShortcuts({
       // shadow root retargets activeElement to its plain-div host (#654).
       // Nor while a dialog, menu or popup is open: Delete in the shortcuts
       // help deleted the message behind it.
-      if (isAppShortcutBlocked(event)) return;
+      if (isAppShortcutBlocked(event) || isMailCovered()) return;
       const thunderbird = keySet === "thunderbird";
       if (!singleKeyShortcuts && (isSingleCharacterKey(event) || (thunderbird && isTypedSign(event)))) {
         if (pendingGoTo.current !== null) {

@@ -12,8 +12,7 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import { reserveLoginAttempt, type BudgetAttempt } from '@/lib/auth/verify-budget';
 import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
 import { JmapAuthVerificationError, verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
-import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
-import { readFileEnv } from '@/lib/read-file-env';
+import { DEFAULT_CLIENT_ID, getClientSecret } from '@/lib/oauth/token-exchange';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readJsonBody } from '@/lib/api/json-body';
 import { noStore } from '@/lib/api/no-store';
@@ -67,12 +66,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     const configuredClientId =
       entry?.oauth?.clientId || configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID;
-    const clientSecret =
-      entry?.oauth?.clientSecret
-      || configManager.get<string>('oauthClientSecret', '')
-      || process.env.OAUTH_CLIENT_SECRET
-      || readFileEnv(process.env.OAUTH_CLIENT_SECRET_FILE)
-      || '';
+    const clientSecret = getClientSecret(entry?.id);
     const redirectUri = typeof body?.redirect_uri === 'string' && /^https?:\/\//.test(body.redirect_uri) ? body.redirect_uri : upstream;
     const login = await stalwartPasswordLogin({
       serverUrl: upstream,

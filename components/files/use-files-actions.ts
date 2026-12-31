@@ -16,7 +16,7 @@ import type { FilesUploads } from "./use-files-uploads";
 
 /** Undo, delete, trash, rename, download, new files, moving, pasting, previews and opening in a desktop app. */
 export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
-  const { accounts, activeAccountId, addRecentFile, ask, clipboard, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, getFileContent, isOfficeEditable, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
+  const { accounts, activeAccountId, addRecentFile, ask, clipboard, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, isOfficeEditable, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
   const { failureReason } = uploads;
   const handleUndo = useCallback(async (action?: UndoAction) => {
     try {
@@ -321,6 +321,7 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
   // The desktop app opens a file in the program the computer uses for it,
   // the way Edit opens an attachment (pim-16). Nothing in a browser.
   const filesLocalAccount = useFileStore((s) => s.currentAccountId) ?? activeAccountId ?? "";
+  const readResource = useFileStore((s) => s.readResource);
   const { canEdit: canOpenNameInApp, edit: openInDesktopApp } = useEditAttachment(filesLocalAccount);
   const canOpenInApp = useCallback((r: FileResource) => !r.isDirectory && !r.isSymlink && canOpenNameInApp(r.name), [canOpenNameInApp]);
   const handleOpenInApp = useCallback((r: FileResource) => {
@@ -331,11 +332,11 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       account: filesLocalAccount,
       // Saved in its program, it goes back into this node (pim-p2-1).
       source: { kind: "node", nodeId: r.id, blobId: r.blobId ?? null, parentId: r.parentId ?? null, size: r.contentLength, modified: r.lastModified },
-      load: async () => (await getFileContent(r.name)).blob,
+      load: async () => (await readResource(r)).blob,
     });
     // The program has it now: the pane has nothing more to offer (pim-p2-18).
     setInfoFile((open) => (open === r.name ? null : open));
-  }, [openInDesktopApp, filesLocalAccount, getFileContent, setInfoFile]);
+  }, [openInDesktopApp, filesLocalAccount, readResource, setInfoFile]);
 
   // What the app itself does with a file kept here (pim-p2-7).
   return { ownClipboard: isOwnClipboard ? clipboard : null, pasteBlocked, undoButton, handleDelete, handleBatchDelete, handleRestore, handleEmptyTrash, handleRename, handleDownload, handleBatchDownload, handleDownloadZip, handleDownloadToFolder, handleCreateFile, handleDuplicate, handleMoveTo, handleMoveNode, handlePaste, handlePreviewImage, handlePreviewFile, handleShowFileInfo, canOpenInApp, handleOpenInApp };

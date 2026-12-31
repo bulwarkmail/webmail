@@ -2521,6 +2521,11 @@
         "preview": "可能ならプレビューを開く",
         "download": "すぐにダウンロード"
       },
+      "attachment_preview_in": {
+        "label": "プレビューを開く場所",
+        "window": "ウィンドウ全体",
+        "mail_area": "メールの領域内"
+      },
       "emails_per_page": {
         "10": "10件",
         "25": "25件",
@@ -6279,6 +6284,9 @@
     "show_hidden_files": "隠しファイルを表示",
     "clear_search": "検索をクリア",
     "no_results_for": "このフォルダーには「{query}」に一致するアイテムがありません",
+    "no_names_for": "「{query}」に一致するファイル名はありません",
+    "found_inside": "ファイルの内容に一致",
+    "search_inside_failed": "ファイルの内容を検索できませんでした。",
     "download_count": "{count, plural, other {#件のファイルをダウンロード}}",
     "delete_count": "{count, plural, other {#件のアイテムを削除}}",
     "close_details": "詳細を閉じる",
@@ -9283,6 +9291,8 @@
       "oauth_client_id": "OAuth クライアント ID",
       "oauth_issuer": "OAuth 発行者の URL",
       "oauth_secret": "OAuth クライアントシークレット",
+      "oauth_secret_again": "クライアントまたはそのプロバイダーが変更されました。シークレットをもう一度入力してください。",
+      "oauth_secret_needed": "このサーバーには全体のシークレットは使われません。公開クライアントでない限り、このサーバー用のシークレットを入力してください。",
       "button_label": "サインインボタンのラベル",
       "button_placeholder": "Google でサインイン",
       "button_hint": "クライアント ID がある場合、このラベルで、このサーバー専用のサインインボタンがログインページに表示されます。どのサーバーが選択されていても、OAuth が全体でオフでも表示されます。",

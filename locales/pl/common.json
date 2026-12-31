@@ -2521,6 +2521,11 @@
         "preview": "Podgląd, gdy to możliwe",
         "download": "Pobierz natychmiast"
       },
+      "attachment_preview_in": {
+        "label": "Otwieraj podgląd",
+        "window": "Na całym oknie",
+        "mail_area": "W obszarze poczty"
+      },
       "emails_per_page": {
         "10": "10 wiadomości",
         "25": "25 wiadomości",
@@ -6279,6 +6284,9 @@
     "show_hidden_files": "Pokazuj ukryte pliki",
     "clear_search": "Wyczyść wyszukiwanie",
     "no_results_for": "Nic w tym folderze nie pasuje do \"{query}\"",
+    "no_names_for": "Żadna nazwa pliku nie pasuje do \"{query}\"",
+    "found_inside": "Znaleziono w treści pliku",
+    "search_inside_failed": "Nie udało się przeszukać treści plików.",
     "download_count": "{count, plural, one {Pobierz 1 plik} few {Pobierz # pliki} many {Pobierz # plików} other {Pobierz # pliku}}",
     "delete_count": "{count, plural, one {Usuń 1 element} few {Usuń # elementy} many {Usuń # elementów} other {Usuń # elementu}}",
     "close_details": "Zamknij szczegóły",
@@ -9283,6 +9291,8 @@
       "oauth_client_id": "ID klienta OAuth",
       "oauth_issuer": "Adres URL wystawcy OAuth",
       "oauth_secret": "Sekret klienta OAuth",
+      "oauth_secret_again": "Klient lub jego dostawca się zmienił. Wpisz sekret ponownie.",
+      "oauth_secret_needed": "Globalny sekret nie jest używany dla tego serwera. Wpisz jego własny, chyba że klient jest publiczny.",
       "button_label": "Etykieta przycisku logowania",
       "button_placeholder": "Zaloguj się przez Google",
       "button_hint": "Gdy podano ID klienta, ta etykieta daje serwerowi własny przycisk logowania na stronie logowania, niezależnie od wybranego serwera i nawet wtedy, gdy OAuth jest globalnie wyłączony.",

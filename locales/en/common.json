@@ -2516,6 +2516,11 @@
         "preview": "Preview when possible",
         "download": "Download immediately"
       },
+      "attachment_preview_in": {
+        "label": "Open previews",
+        "window": "Over the whole window",
+        "mail_area": "In the mail area"
+      },
       "emails_per_page": {
         "10": "10 emails",
         "25": "25 emails",
@@ -6481,7 +6486,7 @@
     "office_close": "Close editor",
     "open_in_new_tab": "Open in new tab",
     "title": "Files",
-    "search_placeholder": "Search this folder",
+    "search_placeholder": "Search files...",
     "empty_state_title": "No files yet",
     "new_folder": "New folder",
     "new_folder_name": "Folder name",
@@ -6646,6 +6651,9 @@
     "show_hidden_files": "Show hidden files",
     "clear_search": "Clear search",
     "no_results_for": "Nothing in this folder matches \"{query}\"",
+    "no_names_for": "No file name matches \"{query}\"",
+    "found_inside": "Found inside the file",
+    "search_inside_failed": "Couldn't search inside the files.",
     "download_count": "{count, plural, one {Download 1 file} other {Download # files}}",
     "delete_count": "{count, plural, one {Delete 1 item} other {Delete # items}}",
     "close_details": "Close details",
@@ -9285,6 +9293,8 @@
       "oauth_client_id": "OAuth Client ID",
       "oauth_issuer": "OAuth Issuer URL",
       "oauth_secret": "OAuth Client Secret",
+      "oauth_secret_again": "The client or its provider changed. Enter the secret again.",
+      "oauth_secret_needed": "The global secret isn't used for this server. Enter its own, unless the client is public.",
       "button_label": "Sign-in button label",
       "button_placeholder": "Sign in with Google",
       "button_hint": "With a client ID, this label gives the server its own sign-in button on the login page, whichever server is selected and even while OAuth is off globally.",

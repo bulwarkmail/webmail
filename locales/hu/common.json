@@ -2520,6 +2520,11 @@
         "preview": "Előnézet, ha lehetséges",
         "download": "Azonnali letöltés"
       },
+      "attachment_preview_in": {
+        "label": "Előnézetek megnyitása",
+        "window": "A teljes ablak fölött",
+        "mail_area": "A levelek területén"
+      },
       "emails_per_page": {
         "10": "10 e-mail",
         "25": "25 e-mail",
@@ -6640,6 +6645,9 @@
     "show_hidden_files": "Rejtett fájlok mutatása",
     "clear_search": "Keresés törlése",
     "no_results_for": "Ebben a mappában semmi sem felel meg ennek: \"{query}\"",
+    "no_names_for": "Egyetlen fájlnév sem felel meg ennek: \"{query}\"",
+    "found_inside": "A fájl tartalmában található",
+    "search_inside_failed": "Nem sikerült keresni a fájlok tartalmában.",
     "download_count": "{count, plural, one {1 fájl letöltése} other {# fájl letöltése}}",
     "delete_count": "{count, plural, one {1 elem törlése} other {# elem törlése}}",
     "close_details": "Részletek bezárása",
@@ -9279,6 +9287,8 @@
       "oauth_client_id": "OAuth-ügyfélazonosító",
       "oauth_issuer": "OAuth-kibocsátó URL-je",
       "oauth_secret": "OAuth-ügyféltitok",
+      "oauth_secret_again": "Az ügyfél vagy a szolgáltatója megváltozott. Adja meg újra a titkot.",
+      "oauth_secret_needed": "A globális titok nem érvényes erre a kiszolgálóra. Adja meg a sajátját, kivéve, ha az ügyfél nyilvános.",
       "button_label": "A bejelentkezési gomb felirata",
       "button_placeholder": "Bejelentkezés Google-fiókkal",
       "button_hint": "Ügyfélazonosítóval ez a felirat saját bejelentkezési gombot ad a szervernek a bejelentkezési oldalon, bármelyik szerver van kiválasztva, és akkor is, ha az OAuth globálisan ki van kapcsolva.",

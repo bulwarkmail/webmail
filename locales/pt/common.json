@@ -2524,6 +2524,11 @@
         "preview": "Visualizar quando possível",
         "download": "Fazer o download imediatamente"
       },
+      "attachment_preview_in": {
+        "label": "Abrir visualizações",
+        "window": "Sobre a janela inteira",
+        "mail_area": "Na área de e-mail"
+      },
       "emails_per_page": {
         "10": "10 e-mails",
         "25": "25 e-mails",
@@ -6117,7 +6122,7 @@
     "office_close": "Fechar editor",
     "open_in_new_tab": "Abrir em uma nova aba",
     "title": "Arquivos",
-    "search_placeholder": "Pesquisar nesta pasta",
+    "search_placeholder": "Pesquisar arquivos...",
     "empty_state_title": "Ainda não há arquivos",
     "new_folder": "Nova pasta",
     "new_folder_name": "Nome da pasta",
@@ -6282,6 +6287,9 @@
     "show_hidden_files": "Mostrar arquivos ocultos",
     "clear_search": "Limpar pesquisa",
     "no_results_for": "Nada nesta pasta corresponde a \"{query}\"",
+    "no_names_for": "Nenhum nome de arquivo corresponde a \"{query}\"",
+    "found_inside": "Encontrado no conteúdo do arquivo",
+    "search_inside_failed": "Não foi possível pesquisar no conteúdo dos arquivos.",
     "download_count": "{count, plural, one {Fazer o download de 1 arquivo} other {Fazer o download de # arquivos}}",
     "delete_count": "{count, plural, one {Excluir 1 item} other {Excluir # itens}}",
     "close_details": "Fechar detalhes",
@@ -9286,6 +9294,8 @@
       "oauth_client_id": "ID de cliente OAuth",
       "oauth_issuer": "URL do emissor OAuth",
       "oauth_secret": "Segredo de cliente OAuth",
+      "oauth_secret_again": "O cliente ou o provedor dele mudou. Insira o segredo novamente.",
+      "oauth_secret_needed": "O segredo global não é usado para este servidor. Insira o dele, a menos que o cliente seja público.",
       "button_label": "Rótulo do botão de login",
       "button_placeholder": "Entrar com o Google",
       "button_hint": "Com um ID de cliente, este rótulo dá ao servidor um botão de login próprio na página de login, seja qual for o servidor selecionado e mesmo com o OAuth desativado globalmente.",

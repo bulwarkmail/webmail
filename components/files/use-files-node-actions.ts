@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useState, useCallback } from "react";
-import { type FileResource, deletesToTrash, useFileStore } from "@/stores/file-store";
+import { type FileResource, deletesToTrash, isSharedLocation, useFileStore } from "@/stores/file-store";
 import { documentsOpenIn } from "@/lib/documents/open-document";
 import { splitScopedId } from "@/lib/jmap/scoped-ids";
 import { isProShellUp } from "@/lib/pro-shell";
@@ -15,6 +15,7 @@ import { departing, namesOfNode } from "@/lib/file-list-motion";
 import { useStrictestDevices } from "@/hooks/use-device-policy";
 import { isImageFile } from "@/components/files/file-icons";
 import { isFilePreviewable } from "@/lib/file-preview";
+import type { FoundFile } from "./use-file-search";
 import type { FilesShell } from "./use-files-shell";
 import type { FilesLinks } from "./use-files-links";
 import type { FilesUploads } from "./use-files-uploads";
@@ -22,7 +23,7 @@ import type { FilesActions } from "./use-files-actions";
 
 /** What a file opens in the other apps, and the actions on a node by id (sidebar, recent files). */
 export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, uploads: FilesUploads, actions: FilesActions) {
-  const { addRecentFile, ask, deleteNode, downloadNode, getFileContent, isOfficeEditable, renameNode, revealNode, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tDeepLink, trashNode } = shell;
+  const { addRecentFile, ask, deleteNode, downloadNode, isOfficeEditable, navigate, openSharedNode, renameNode, revealNode, documents, setFoundFile, setInfoFile, setPreviewFile, setPreviewImage, t, tDeepLink, trashNode } = shell;
   const { storeClient } = links;
   const { failureReason } = uploads;
   const { undoButton } = actions;
@@ -40,12 +41,13 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     if (action === "import-contacts" && !contactsOn) return null;
     return action;
   }, [calendarOn, contactsOn]);
+  const readResource = useFileStore((s) => s.readResource);
   const runAppAction = useCallback(async (r: FileResource) => {
     const action = appActionOf(r);
     if (!action) return;
     let file: File;
     try {
-      const { blob, contentType } = await getFileContent(r.name);
+      const { blob, contentType } = await readResource(r);
       file = new File([blob], r.name, { type: contentType || r.contentType || blob.type });
     } catch (err) {
       console.error("Could not read a file for its import:", err);
@@ -59,7 +61,7 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     // The preview stays open: the move to the import closes it with the page.
     // Closed first, its Back landed after that move and undid it (pim-p2-7).
     handOffFiles([file], action === "add-calendar" ? "calendar" : "contacts");
-  }, [appActionOf, getFileContent, t]);
+  }, [appActionOf, readResource, t]);
   const appActionFor = useCallback((r: FileResource) => {
     const action = appActionOf(r);
     if (!action) return null;
@@ -154,5 +156,19 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     else setInfoFile(name);
   }, [reveal, addRecentFile, isOfficeEditable, tDeepLink, documents, setInfoFile, setPreviewFile, setPreviewImage]);
 
-  return { importEml, setImportEml, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent };
+  // From the search results, which stay behind it: a folder opens as from the
+  // list, a file over the page or where documents open.
+  const handleOpenFound = useCallback((found: FoundFile) => {
+    const { resource } = found;
+    if (resource.isDirectory) {
+      if (isSharedLocation(resource.id)) void openSharedNode(resource.id, (name) => t("shared_files_from", { name }));
+      else void navigate(resource.id, resource.name);
+      return;
+    }
+    addRecentFile(resource.name, resource.id);
+    if (isOfficeEditable(resource.name)) documents.openFile(resource);
+    else if (!documents.openPreviewElsewhere(resource)) setFoundFile(found);
+  }, [addRecentFile, documents, isOfficeEditable, navigate, openSharedNode, setFoundFile, t]);
+
+  return { importEml, setImportEml, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent, handleOpenFound };
 }

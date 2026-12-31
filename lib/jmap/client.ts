@@ -195,7 +195,7 @@ const FILE_METHODS: readonly (keyof AsyncMethods<FileSteps> & string)[] = [
   'listAllFileNodesAcrossAccounts', 'listAllFileNodesWithCoverage',
   'setFileNodeShare', 'createFileDirectory', 'copyBlobs', 'createFileNode',
   'updateFileNode', 'replaceFileNodeBlob', 'updateFileNodes', 'destroyFileNodes',
-  'copyFileNode',
+  'copyFileNode', 'searchFileContents',
 ];
 const ARCHIVED_METHODS: readonly (keyof AsyncMethods<ArchivedItemSteps> & string)[] = [
   'queryArchivedItemIds', 'listArchivedEmails', 'hasArchivedEmail', 'restoreArchivedItems',

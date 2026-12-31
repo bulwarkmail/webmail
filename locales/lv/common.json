@@ -2520,6 +2520,11 @@
         "preview": "Priekšskatīt, ja iespējams",
         "download": "Lejupielādēt nekavējoties"
       },
+      "attachment_preview_in": {
+        "label": "Atvērt priekšskatījumus",
+        "window": "Pāri visam logam",
+        "mail_area": "Pasta apgabalā"
+      },
       "emails_per_page": {
         "10": "10 vēstules",
         "25": "25 vēstules",
@@ -6278,6 +6283,9 @@
     "show_hidden_files": "Rādīt slēptos failus",
     "clear_search": "Notīrīt meklēšanu",
     "no_results_for": "Šajā mapē nekas neatbilst «{query}»",
+    "no_names_for": "Neviens faila nosaukums neatbilst «{query}»",
+    "found_inside": "Atrasts faila saturā",
+    "search_inside_failed": "Neizdevās meklēt failu saturā.",
     "download_count": "{count, plural, zero {Lejupielādēt # failus} one {Lejupielādēt # failu} other {Lejupielādēt # failus}}",
     "delete_count": "{count, plural, zero {Dzēst # elementus} one {Dzēst # elementu} other {Dzēst # elementus}}",
     "close_details": "Aizvērt sīkāku informāciju",
@@ -9282,6 +9290,8 @@
       "oauth_client_id": "OAuth klienta ID",
       "oauth_issuer": "OAuth izdevēja URL",
       "oauth_secret": "OAuth klienta noslēpums",
+      "oauth_secret_again": "Klients vai tā nodrošinātājs ir mainīts. Ievadiet noslēpumu vēlreiz.",
+      "oauth_secret_needed": "Globālais noslēpums šim serverim netiek izmantots. Ievadiet tā paša noslēpumu, ja vien klients nav publisks.",
       "button_label": "Pieteikšanās pogas teksts",
       "button_placeholder": "Pierakstīties ar Google",
       "button_hint": "Ja ir norādīts klienta ID, šis teksts piešķir serverim savu pieteikšanās pogu pieteikšanās lapā neatkarīgi no tā, kurš serveris ir izvēlēts, un pat tad, ja OAuth ir globāli izslēgts.",
