@@ -194,11 +194,14 @@ async function sendEntry(account: string, client: JMAPClient, entry: OutboxEntry
   return send(...args);
 }
 
+/** Held by the tab that sends for the account. */
+const flushLockName = (account: string) => `bulwark-offline-flush:${account}`;
+
 /** Sends what waits for an account, one tab at a time. */
 export async function flushQueue(account: string, client: JMAPClient, deps: FlushDeps): Promise<void> {
   const locks = webLocks();
   const run = () => flushLocked(account, client, deps, locks !== null);
-  if (locks) await locks.request(`bulwark-offline-flush:${account}`, run);
+  if (locks) await locks.request(flushLockName(account), run);
   else await run();
 }
 
@@ -219,9 +222,14 @@ export function forgetOrphanCheck(): void {
   orphansCheckedAt.clear();
 }
 
-/** Marks sends of closed tabs uncertain (they may have gone out). */
+/**
+ * Marks sends of closed tabs uncertain (they may have gone out). With an
+ * `account` the caller holds its flush lock; without one, an account a tab is
+ * sending for is left out: its upload can take longer than SENDING_STALE_MS.
+ */
 export async function settleStaleSends(account?: string, now = Date.now()): Promise<void> {
-  const accounts = account ? [account] : visibleAccounts();
+  const held = account ? [] : (await webLocks()?.query?.().catch(() => undefined))?.held?.map((lock) => lock.name) ?? [];
+  const accounts = account ? [account] : visibleAccounts().filter((id) => !held.includes(flushLockName(id)));
   // One account's store in trouble doesn't hold up another's.
   await Promise.allSettled(accounts.map((id) => getStore().area(id, 'outbox.settleStale', { before: now - SENDING_STALE_MS })));
 }

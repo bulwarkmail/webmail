@@ -45,7 +45,7 @@ import { getSendGuardSource, guardState, guardsSending } from '@/lib/plugin-send
 import { emitPushStateChange } from '@/lib/push-events';
 import { requestOutboxSync } from '@/lib/pwa-notify/outbox-sync';
 import { emitStoreEvent } from '@/lib/offline/store-events';
-import { STORAGE_ERROR_AREA, type StoreScope, type StoreUsage } from '@/lib/store/area';
+import { STORAGE_ERROR_AREA, type StoreEvent, type StoreScope, type StoreUsage } from '@/lib/store/area';
 import type { DraftError } from '@/lib/store/drafts/pending';
 import { configureStore, getStore, type StorePageHooks } from '@/lib/store/client/api';
 import { headerValue, type RawHeader } from '@/lib/store/mail/headers';
@@ -292,43 +292,47 @@ const storeHooks: StorePageHooks = {
     notify({ kind: 'store-reset', lost });
     void refreshQueueState();
   },
-  onEvent(event) {
-    emitStoreEvent(event);
-    if (event.type === 'created' && event.collection === 'Email') {
-      const client = onlineClientFor(event.account);
-      if (client) reportStoreCreatedMail(client, event.jmap, event.ids);
-    }
-    if (event.type === 'notTold') reportNotTold(event.reasons);
-    if (event.type === 'synced') {
-      useOfflineStore.setState((s) => {
-        const { [event.account]: _full, ...storageFull } = s.storageFull;
-        const { [event.account]: _progress, ...progress } = s.progress;
-        return { lastSyncedAt: { ...s.lastSyncedAt, [event.account]: event.at }, storageFull, progress };
-      });
-      writeHealth(event.account, { lastSync: event.at });
-      forgetMailSnapshot(event.account);
-      void refreshUsage();
-      // A pass also sends what the calendar and contacts have waiting.
-      void refreshQueueState();
-    }
-    if (event.type === 'rekey') {
-      useOfflineStore.setState((s) => {
-        const { [event.account]: _before, ...rest } = s.rekey;
-        return { rekey: event.percent >= 100 ? rest : { ...rest, [event.account]: event.percent } };
-      });
-    }
-    if (event.type === 'progress') {
-      useOfflineStore.setState((s) => ({ progress: { ...s.progress, [event.account]: nextProgress(s.progress[event.account], event, Date.now()) } }));
-    }
-    if (event.type === 'error' && event.area === STORAGE_ERROR_AREA) {
-      useOfflineStore.setState((s) => ({ storageFull: { ...s.storageFull, [event.account]: s.storageFull[event.account] ?? Date.now() } }));
-      const now = Date.now();
-      if (now - lastStorageNotice < STORAGE_NOTICE_MS) return;
-      lastStorageNotice = now;
-      notify({ kind: 'storage-failed' });
-    }
-  },
+  onEvent: onStoreEvent,
 };
+
+/** What a store event means for this tab, including one that came from another tab. */
+export function onStoreEvent(event: StoreEvent): void {
+  emitStoreEvent(event);
+  if (event.type === 'created' && event.collection === 'Email') {
+    const client = onlineClientFor(event.account);
+    if (client) reportStoreCreatedMail(client, event.jmap, event.ids);
+  }
+  if (event.type === 'notTold') reportNotTold(event.reasons);
+  if (event.type === 'synced') {
+    useOfflineStore.setState((s) => {
+      const { [event.account]: _full, ...storageFull } = s.storageFull;
+      const { [event.account]: _progress, ...progress } = s.progress;
+      return { lastSyncedAt: { ...s.lastSyncedAt, [event.account]: event.at }, storageFull, progress };
+    });
+    writeHealth(event.account, { lastSync: event.at });
+    forgetMailSnapshot(event.account);
+    void refreshUsage();
+    // A pass also sends what the calendar and contacts have waiting.
+    void refreshQueueState();
+  }
+  if (event.type === 'rekey') {
+    useOfflineStore.setState((s) => {
+      const { [event.account]: _before, ...rest } = s.rekey;
+      return { rekey: event.percent >= 100 ? rest : { ...rest, [event.account]: event.percent } };
+    });
+  }
+  if (event.type === 'progress') {
+    useOfflineStore.setState((s) => ({ progress: { ...s.progress, [event.account]: nextProgress(s.progress[event.account], event, Date.now()) } }));
+  }
+  if (event.type === 'changed' && event.collections.includes('Outbox')) refreshQueueAfterEvent();
+  if (event.type === 'error' && event.area === STORAGE_ERROR_AREA) {
+    useOfflineStore.setState((s) => ({ storageFull: { ...s.storageFull, [event.account]: s.storageFull[event.account] ?? Date.now() } }));
+    const now = Date.now();
+    if (now - lastStorageNotice < STORAGE_NOTICE_MS) return;
+    lastStorageNotice = now;
+    notify({ kind: 'storage-failed' });
+  }
+}
 
 // ---- What the client asks and tells ----
 
@@ -660,13 +664,45 @@ async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; sender?:
   };
 }
 
+let eventRefreshRunning = false;
+let changedMeanwhile = false;
+
+/** A flush changes every message twice: what comes in during one reload is read by one more after it. */
+function refreshQueueAfterEvent(): void {
+  if (eventRefreshRunning) {
+    changedMeanwhile = true;
+    return;
+  }
+  eventRefreshRunning = true;
+  void refreshQueueState().finally(() => {
+    eventRefreshRunning = false;
+    if (!changedMeanwhile) return;
+    changedMeanwhile = false;
+    refreshQueueAfterEvent();
+  });
+}
+
+const EMPTY_QUEUE = { outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [] };
+
+let queueReads = 0;
+/** The latest read the store shows. One that began earlier writes nothing after it, or a message that is gone would come back. */
+let shownRead = 0;
+
+/** After an account went: a read still running says nothing about what is left. */
+function dropQueueReads(): void {
+  shownRead = ++queueReads;
+}
+
 /** Reads the queue into the store, for the outbox view and the banner. */
 export async function refreshQueueState(): Promise<void> {
   if (!offlineSupported()) return;
+  const read = ++queueReads;
   // Nothing is kept for an account that hasn't it on; and opening the
   // store would create it (on the sign-in page, after a sign-out).
   if (visibleAccounts().length === 0) {
-    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [] });
+    shownRead = read;
+    useOfflineStore.setState(EMPTY_QUEUE);
+    stopStaleCheck();
     return;
   }
   try {
@@ -683,12 +719,14 @@ export async function refreshQueueState(): Promise<void> {
       status: entry.status,
       error: entry.error,
     }));
+    const accounts = visibleAccounts();
+    const areas = await Promise.all(accounts.map(readAreaState));
+    if (read < shownRead) return;
+    shownRead = read;
     // What an account's store can't tell right now is still there.
     const shown = useOfflineStore.getState();
     const unread = shown.outbox.filter((row) => failed.includes(row.account));
     const unreadDrafts = shown.localDrafts.filter((row) => failed.includes(row.account));
-    const accounts = visibleAccounts();
-    const areas = await Promise.all(accounts.map(readAreaState));
     const changesBy = Object.fromEntries(accounts.map((account, index) => [account, (patchesBy[account] ?? 0) + areas[index].pending]));
     useOfflineStore.setState((s) => ({
       outbox: [...unread, ...rows],
@@ -701,7 +739,8 @@ export async function refreshQueueState(): Promise<void> {
       // An account that couldn't answer counts with what it last said.
       changesBy: { ...changesBy, ...Object.fromEntries(failed.map((account) => [account, s.changesBy[account] ?? 0])) },
     }));
-    if (rows.some((row) => row.status === 'sending')) checkStaleSendsLater();
+    if ([...unread, ...rows].some((row) => row.status === 'sending')) checkStaleSendsLater();
+    else stopStaleCheck();
     // What a browser clearing the store would lose. Counted here, and the
     // count is all that's kept outside the store. A store that couldn't be
     // read keeps its last count.
@@ -1719,6 +1758,7 @@ export async function wipeAccount(account: string, options: { justSignedOut?: bo
   if (readEnabled().includes(account)) {
     changeEnabled((enabled) => enabled.filter((id) => id !== account));
   }
+  dropQueueReads();
   forgetAccountState(account);
   // Still signed in (switched off in settings), the record goes on saying whose a store kept later is.
   if (!options.stays && !useAccountStore.getState().accounts.some((entry) => entry.id === account && !entry.awaitingSignIn)) forgetStoreOwners((id) => id === account);
@@ -1743,6 +1783,8 @@ export async function wipeEverything(): Promise<void> {
   for (const timer of syncTimers.values()) clearTimeout(timer);
   syncTimers.clear();
   writeEnabled([]);
+  dropQueueReads();
+  stopStaleCheck();
   // Turned off by hand and still signed in: that stays their word.
   forgetAllAccountState(signedInAccountIds());
   getStore().stop();
@@ -1757,7 +1799,7 @@ export async function wipeEverything(): Promise<void> {
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ ...EMPTY_QUEUE, syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
@@ -2013,8 +2055,7 @@ function startTimers(): void {
   cleanups.push(() => {
     clearInterval(interval);
     clearInterval(reconnect);
-    if (staleCheck) clearTimeout(staleCheck);
-    staleCheck = null;
+    stopStaleCheck();
   });
 }
 
@@ -2089,8 +2130,16 @@ function checkStaleSendsLater(): void {
   if (staleCheck) return;
   staleCheck = setTimeout(() => {
     staleCheck = null;
-    void refreshQueueState().then(() => scheduleFlushAll(0));
+    void refreshQueueState().then(() => {
+      // One still going, however long its upload takes, has its tab.
+      if (useOfflineStore.getState().outbox.some((row) => row.status === 'uncertain')) scheduleFlushAll(0);
+    });
   }, SENDING_STALE_MS + 1_000);
+}
+
+function stopStaleCheck(): void {
+  if (staleCheck) clearTimeout(staleCheck);
+  staleCheck = null;
 }
 
 /** Firefox's private windows refuse this at once, where the worker would try for half a minute. */
@@ -2124,13 +2173,15 @@ onFullSignOut(({ keepLocalStore }) => {
     getStore().stop();
     writeEnabled([]);
   }
+  dropQueueReads();
+  stopStaleCheck();
   confirmed.clear();
   named.clear();
   useOfflineStore.setState((s) => ({
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], usage: {},
+    ...EMPTY_QUEUE, usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));
