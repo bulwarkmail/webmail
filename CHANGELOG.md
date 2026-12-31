@@ -1,5 +1,107 @@
 # Changelog
 
+## 1.22.9 (2026-12-31)
+
+1.22.9 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
+
+It is 1.22.8 with more fixes, rated medium. Most are for actions that could hit a message in the wrong mailbox: editing a draft could even delete a message of another account for good. They matter if you use a shared mailbox or several accounts. We don't know of anyone who was affected. Please update soon.
+
+The Docker tags `1.22.9` and `1.22` have this release. `latest` and `1` stay on the current release, which refuses the sign-in on an older Stalwart. The admin dashboard goes on offering the current release as an update. Leave it until your server runs Stalwart 1.0.3.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@svenblum](https://github.com/svenblum)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@spss20](https://github.com/spss20)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### After you update
+
+If you use a shared mailbox and your mail server sometimes answers slowly, look for messages in the wrong place. When you opened another folder while a message was still loading, the message opened there all the same. **Move** could then put one of your own messages into the shared mailbox, where all its members can read it, or a shared message into yours. **Delete**, **Archive** and **Spam** could go to another message in the folder you had just opened. Look into its Trash, Archive and Junk. The message that opens by itself after a delete, archive or move could do the same.
+
+The same could happen in the first seconds after you clicked a notification for a message in a shared mailbox while Bulwark was open, and with a result of **Search everything** from a shared mailbox: one of your own messages opened in its place.
+
+If you use a shared mailbox and have selected all messages with Ctrl+A right after you opened another folder, look there too: what you then deleted, archived or moved could be other messages than the ones you saw, in the folder you had just opened.
+
+If you use a shared mailbox or several accounts, editing a draft could delete another message for good, without a trace in the Trash. A draft in **Drafts** that you never wrote can be a sign of it: it may hold the text of the deleted message. It could happen when you opened a draft right after switching to a folder of another account, or from a link while another account's folder was on screen. It could also happen when you wrote with a shared mailbox's address in a separate message window and reloaded that window before the draft was first saved. If a message is missing and neither the Trash nor the search has it, ask whoever runs your mail server to restore it from a backup.
+
+If **Not spam** in a shared mailbox seemed to do nothing, use it again. One of your own spam messages may have gone back to your inbox instead.
+
+Two things are new. When no folder of a link's account is in your folder list, the message stays closed and Bulwark says "This message is no longer available." A draft that was changed or sent somewhere else in the meantime says the same. And when Bulwark isn't sure about the old copy of a draft, it leaves it in Drafts, so you may find a draft there twice.
+
+If you use the Pro layout with two accounts and emptied or deleted a folder while a folder of the other account was open, look through that other account. **Empty Trash** and **Delete folder** could empty or delete its folder with the same internal number instead, for good. If mail or a folder is missing there, ask whoever runs your mail server to restore it from a backup.
+
+If you searched all folders while the Trash was open and deleted a result there, Bulwark asked "Delete this message forever?" and then deleted it for good, whichever folder it was in. If such a message is missing, ask whoever runs your mail server to restore it from a backup.
+
+The [notes of 1.22.8](https://github.com/bulwarkmail/webmail/releases/tag/1.22.8) say what else to look for.
+
+### Security
+
+- **Mail**: A message that was still loading when you opened another folder no longer opens over that folder's list (#2660)
+- **Mail**: While the folder you have just opened is still loading, clicks, keys and Select all no longer act on the messages of the folder before
+- **Mail**: A message opened from a link or a notification opens together with its own folder
+- **Search**: **Search everything** opens the result you picked, also when it is in another account (#2054)
+- **Mail**: On a phone or in a narrow window, an open conversation closes when you go to another folder
+- **Mail**: When the folder you have open is deleted or no longer shared with you, Bulwark goes to your inbox and shows its messages. The old folder's messages stayed on screen, and what you did with one could go to a message in your inbox
+- **Mail**: **Not spam** brings back the message you picked, to the folder and account it was in
+- **Composer**: Saving, sending or discarding a draft removes its old version only when it is that draft. When Bulwark can't tell, the old copy stays in **Drafts**
+- **Mail**: When the server can't read the folders of a shared mailbox for a moment, the folder you have open there stays open (#2400)
+- **Mail**: **Empty Trash**, **Delete folder**, **Rename**, **New subfolder** and **Mark folder as read** in a folder's menu in the sidebar act on that folder, also when a folder of your second account is open
+- **Mail**: With the Trash open, **Delete** deletes a message for good only when it is in the Trash and in no other folder. A result from another folder goes to the Trash
+- **Mail**: Delete goes to the messages you were asked about, also when others are selected by the time you answer
+- **Mail**: After Undo in a folder of your second account, the list shows the messages of the account you are looking at
+- **Mail**: **Mark all folders as read** marks the folders of the account you are looking at
+- **Calendar**: The answer to an invitation goes to the meeting on screen, also when two accounts have an invitation open one after the other
+
+### Fixes
+
+- **Mail**: Back and Forward show the message of the folder they go to, also when that folder is in another account, and a message you clicked just before no longer opens over it
+- **Mail**: Back to the unified inbox and the other merged views shows their list and the message you had open there
+- **Mail**: A tag opened from the unified inbox shows its own messages, not the unified list
+- **Mail**: The menu of a message and **Move to…** close when another folder opens. Messages you are dragging by then stay where they are
+- **Mail**: A folder whose list couldn't be loaded no longer stays empty once the server answers again
+- **Mail**: The message that opens after a delete keeps loading when you go to another folder and come back
+- **Composer**: A draft thrown away in a window of its own stays in **Drafts** when it can't be moved to the Trash, and Bulwark says so
+- **Composer**: A send that was cancelled while Bulwark was offline leaves the draft on the server
+- **Mail**: Before Bulwark deletes messages for good, it asks the server where they are. What was moved stays, and a notice says so. This needs a connection
+- **Mail**: When an open message covers the list, as on phones, in narrow windows, in the focused list and in full screen, Delete, Archive and the other keys act on that message. The ticks in the list stay
+- **Notifications**: **Delete** on a desktop notification moves the message to the Trash, also with **Delete permanently** set
+- **Calendar**: Moving an event to a calendar of another account says that it isn't possible
+- **Sign-in**: Cookies are cleared with the options they were set with
+- Bulwark is built on Next.js 16.5.3
+
 ## 1.22.8 (2026-12-29)
 
 1.22.8 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
