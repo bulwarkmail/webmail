@@ -635,14 +635,17 @@ function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]
   const activeAccountId = useAccountStore((s) => s.activeAccountId);
   const t = useTranslations("calendar");
   const intlFormatter = useDisplayDateFormatter();
-  if (tasks.length === 0) return <p className="pr-empty">{t("tasks.no_tasks")}</p>;
-  const labelOf = (cal: Calendar) => disambiguateCalendarLabel(
-    cal,
-    calendars,
-    (c) => shownName.calendar(c as Calendar),
-    accounts,
-    activeAccountId,
+  const calendarsById = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
+  const labelById = useMemo(
+    () => new Map(
+      calendars.map((cal) => [
+        cal.id,
+        disambiguateCalendarLabel(cal, calendars, (c) => shownName.calendar(c as Calendar), accounts, activeAccountId),
+      ]),
+    ),
+    [calendars, shownName, accounts, activeAccountId],
   );
+  if (tasks.length === 0) return <p className="pr-empty">{t("tasks.no_tasks")}</p>;
   const columns = { gridTemplateColumns: "4mm minmax(0, 1fr) 34mm 20mm" };
   return (
     <div>
@@ -654,7 +657,8 @@ function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]
       </div>
       {tasks.map((task) => {
         const done = task.progress === "completed";
-        const calendar = calendars.find((c) => task.calendarIds[c.id]);
+        const calId = Object.keys(task.calendarIds).find((id) => task.calendarIds[id]);
+        const calendar = calId ? calendarsById.get(calId) : undefined;
         const due = taskDueDisplayDate(task);
         const dueLabel = due && !isNaN(due.getTime())
           ? intlFormatter.dateTime(due, task.showWithoutTime
@@ -667,7 +671,7 @@ function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]
             <span className="pr-checkbox" aria-hidden>{done && <Check className="h-[2.8mm] w-[2.8mm]" />}</span>
             <div>
               <div className="pr-task-title"><bdi>{task.title || t("tasks.no_title")}</bdi></div>
-              {calendar && <div className="pr-task-meta"><bdi>{labelOf(calendar)}</bdi></div>}
+              {calendar && <div className="pr-task-meta"><bdi>{labelById.get(calendar.id) ?? shownName.calendar(calendar)}</bdi></div>}
             </div>
             <div className="pr-task-meta">{dueLabel}</div>
             <div className="pr-task-meta">{priority ? t(priority) : ""}</div>

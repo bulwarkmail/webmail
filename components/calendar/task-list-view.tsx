@@ -290,13 +290,12 @@ export function TaskListView({
   const accountClients = useTaskStore((s) => s.accountClients);
   const savedAccounts = useAccountStore((s) => s.accounts);
   const activeAccountId = useAccountStore((s) => s.activeAccountId);
-  const calendarLabel = useCallback(
-    (cal: Calendar) => disambiguateCalendarLabel(
-      cal,
-      calendars,
-      (c) => shownName.calendar(c as Calendar),
-      savedAccounts,
-      activeAccountId,
+  const calendarLabelById = useMemo(
+    () => new Map(
+      calendars.map((cal) => [
+        cal.id,
+        disambiguateCalendarLabel(cal, calendars, (c) => shownName.calendar(c as Calendar), savedAccounts, activeAccountId),
+      ]),
     ),
     [calendars, shownName, savedAccounts, activeAccountId],
   );
@@ -752,12 +751,12 @@ export function TaskListView({
                 className="w-2 h-2 rounded-full flex-shrink-0"
                 style={{ backgroundColor: paint(section.calendar.color || "#3b82f6") }}
               />
-              <span className="truncate">{calendarLabel(section.calendar)}</span>
+              <span className="truncate">{calendarLabelById.get(section.calendar.id) ?? shownName.calendar(section.calendar)}</span>
             </div>
           )}
           <div className="divide-y divide-border">
             {section.rows.map(({ task, depth, parent }) => {
-              const cal = calendars.find(c => task.calendarIds[c.id]);
+              const cal = calendarsById.get(primaryTaskCalendarId(task));
               const question = asking?.taskId === task.id ? asking.question : null;
               const isCompleted = task.progress === "completed";
               const priorityIcon = getTaskPriorityIcon(task.priority);
@@ -828,7 +827,7 @@ export function TaskListView({
                         {cal && !showHeaders && (
                           <span className="text-xs text-muted-foreground flex items-center gap-1">
                             <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: paint(cal.color || "#3b82f6") }} />
-                            {calendarLabel(cal)}
+                            {calendarLabelById.get(cal.id) ?? shownName.calendar(cal)}
                           </span>
                         )}
                       </span>
