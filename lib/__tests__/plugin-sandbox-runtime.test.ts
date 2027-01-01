@@ -595,3 +595,18 @@ describe('api.storage.onChange in the runtime', () => {
     expect(all).toHaveLength(3);
   }, 30_000);
 });
+
+describe('api.ui.closePage in the runtime', () => {
+  it('forwards ui.closePage with pageId and resolves to undefined', async () => {
+    await mountRuntime();
+    post(backgroundInit('erp', 'module.exports = { activate: function (api) { globalThis.__pluginApi = api; } };', { permissions: ['ui:app-page'] }));
+    await waitFor(() => expect(g.__pluginApi).toBeDefined(), { timeout: 20_000 });
+    const api = g.__pluginApi as { ui: { closePage(pageId: string): Promise<void> } };
+    const closing = api.ui.closePage('loader');
+    await waitFor(() => expect(requests('ui.closePage')).toHaveLength(1));
+    const req = requests('ui.closePage')[0];
+    expect(req.args).toEqual(['loader']);
+    post({ type: 'api-response', id: req.id, ok: true, result: undefined });
+    await expect(closing).resolves.toBeUndefined();
+  }, 30_000);
+});
