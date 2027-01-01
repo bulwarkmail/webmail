@@ -10,13 +10,61 @@ import { applyPatchObject, patchedProperties } from '@/lib/jmap/patch-object';
 import { buildCrossAccountIdPrefix, loginKeys, resolveAccountClient, splitLoginId } from '@/lib/cross-account-ids';
 import type { CalendarAccountClient } from './calendar/types';
 import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overridePatch, taskSeriesId } from '@/lib/calendar-tasks';
-import type { JmapTaskICalendar } from '@/lib/jmap/types';
 import { isPartialTaskUpdateError, markPartialTaskUpdateError } from '@/lib/jmap/calendars';
+import { taskSortOrderPatch } from '@/lib/task-order';
+import { currentStoreEpoch, setUntilSwitch } from '@/lib/store-epoch';
+import { useAuthStore } from '@/stores/auth-store';
+import { toast, useToastStore } from '@/stores/toast-store';
 
 export interface TaskReorderEntry {
   id: string;
-  patch: Partial<CalendarTask>;
-  beforeICalendar: JmapTaskICalendar | null | undefined;
+  beforeOrder: number | null;
+  afterOrder: number | null;
+}
+
+interface QueuedOrderItem {
+  id: string;
+  rawId: string;
+  sortOrder: number | null;
+  seq: number;
+}
+
+interface PendingOrderBatch {
+  items: Map<string, QueuedOrderItem>;
+  waiters: Array<{ resolve: () => void; reject: (err: unknown) => void }>;
+}
+
+interface LoginOrderQueue {
+  running: boolean;
+  waiting: PendingOrderBatch | null;
+}
+
+// Per-client serial queue so moves for one login go out in turn and waiting
+// moves for the same task coalesce into a single server write (#2626).
+const reorderQueues = new WeakMap<object, LoginOrderQueue>();
+let nextReorderSeq = 0;
+const taskLatestReorderSeq = new Map<string, number>();
+const taskUncommittedBefore = new Map<string, number | null>();
+
+function getLoginOrderQueue(client: object): LoginOrderQueue {
+  let q = reorderQueues.get(client);
+  if (!q) {
+    q = { running: false, waiting: null };
+    reorderQueues.set(client, q);
+  }
+  return q;
+}
+
+function dismissTaskOrderToasts(): void {
+  for (const item of useToastStore.getState().toasts) {
+    if (item.group === 'task-order') toast.dismiss(item.id);
+  }
+}
+
+function applyLocalSortOrder(task: CalendarTask, sortOrder: number | null): CalendarTask {
+  const patch = taskSortOrderPatch(task, sortOrder);
+  if (Object.keys(patch).length === 0) return task;
+  return applyPatchObject(task, patch) as CalendarTask;
 }
 
 function prefixTask(task: CalendarTask, localAccountId: string): CalendarTask {
@@ -113,6 +161,8 @@ interface TaskStore {
 // answer that comes late never puts an older list back.
 let latestFetch = 0;
 
+type TaskStateUpdate = Partial<TaskStore> | ((state: TaskStore) => Partial<TaskStore>);
+
 export const useTaskStore = create<TaskStore>((set, get) => ({
   tasks: [],
   filter: 'all',
@@ -146,8 +196,10 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
   fetchTasks: async (client, calendarIds) => {
     debug.log('tasks', 'TaskStore/fetchTasks start', { calendarIds: calendarIds || 'all' });
     const fetch = ++latestFetch;
-    const stillCurrent = () => fetch === latestFetch;
-    set({ isLoading: true, loads: get().loads + 1, error: null });
+    const epoch = currentStoreEpoch();
+    const stillCurrent = () => fetch === latestFetch && currentStoreEpoch() === epoch;
+    const setHere = setUntilSwitch<TaskStateUpdate>(set);
+    setHere({ isLoading: true, loads: get().loads + 1, error: null });
     try {
       const accounts = get().accountClients;
       const tasks = accounts
@@ -161,7 +213,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
             return list.map((task) => prefixTask(task, a.localAccountId));
           }))).flat()
         : await client.getCalendarTasks(calendarIds);
-      // A fetch started later decides the list.
+      // A fetch started later (or a switch/sign-out) decides the list.
       if (!stillCurrent()) return;
       debug.log('tasks', 'TaskStore/fetchTasks received', tasks.length, 'tasks');
       tasks.forEach((t, i) => {
@@ -171,11 +223,11 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
           showWithoutTime: t.showWithoutTime, calendarIds: t.calendarIds,
         });
       });
-      set({ tasks, isLoading: false });
+      setHere({ tasks, isLoading: false });
       if (taskHooks.onTasksLoaded.size > 0) void taskHooks.onTasksLoaded.emit(tasks.map(taskToView));
     } catch (error) {
       debug.error('TaskStore/fetchTasks failed', error);
-      if (stillCurrent()) set({ isLoading: false, error: TASKS_LOAD_ERROR });
+      if (stillCurrent()) setHere({ isLoading: false, error: TASKS_LOAD_ERROR });
     }
   },
 
@@ -330,73 +382,159 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
 
   reorderTasks: async (client, entries) => {
     if (entries.length === 0) return;
+    const epoch = currentStoreEpoch();
+    const startedAuthClient = useAuthStore.getState().client;
+    const isSameLogin = () => currentStoreEpoch() === epoch && useAuthStore.getState().client === startedAuthClient;
+    const setHere = setUntilSwitch<TaskStateUpdate>(set);
+    const moveSeq = ++nextReorderSeq;
     const byId = new Map(entries.map((entry) => [entry.id, entry]));
     const nowIso = new Date().toISOString();
 
-    // Optimistic update: show the new order right away.
-    set({
+    for (const entry of entries) {
+      if (!taskUncommittedBefore.has(entry.id)) {
+        taskUncommittedBefore.set(entry.id, entry.beforeOrder);
+      }
+      taskLatestReorderSeq.set(entry.id, moveSeq);
+    }
+
+    // Optimistic update: change only the local X-APPLE-SORT-ORDER number for
+    // immediate display; the server write reads fresh iCalendar before patching.
+    setHere({
       tasks: get().tasks.map((task) => {
         const entry = byId.get(task.id);
         if (!entry) return task;
-        return { ...applyPatchObject(task, entry.patch), updated: nowIso } as CalendarTask;
+        return { ...applyLocalSortOrder(task, entry.afterOrder), updated: nowIso };
       }),
     });
 
-    // Group writes by login client so each login sends one CalendarEvent/set.
-    const byLogin = new Map<string | null, Array<{ id: string; rawId: string; updates: Partial<CalendarTask> }>>();
+    // Group writes by owning login client and serialize per client, coalescing
+    // waiting writes for the same task into one batch.
+    const byLogin = new Map<string | null, QueuedOrderItem[]>();
     for (const entry of entries) {
       const target = splitLoginId(entry.id);
       const list = byLogin.get(target.localAccountId) ?? [];
-      list.push({ id: entry.id, rawId: target.raw, updates: entry.patch });
+      list.push({ id: entry.id, rawId: target.raw, sortOrder: entry.afterOrder, seq: moveSeq });
       byLogin.set(target.localAccountId, list);
     }
+
+    const sendBatchForClient = async (targetClient: IJMAPClient, batchItems: QueuedOrderItem[]): Promise<void> => {
+      if (typeof targetClient.batchSetTaskSortOrder === 'function') {
+        await targetClient.batchSetTaskSortOrder(batchItems.map((b) => ({ id: b.rawId, sortOrder: b.sortOrder })));
+        return;
+      }
+      let anySent = false;
+      try {
+        for (const item of batchItems) {
+          const fresh = await targetClient.getCalendarTask?.(item.rawId);
+          const fallback = get().tasks.find((t) => t.id === item.id);
+          const patch = taskSortOrderPatch(fresh ?? fallback ?? {}, item.sortOrder);
+          if (Object.keys(patch).length > 0) {
+            await targetClient.updateCalendarTask(item.rawId, patch);
+            anySent = true;
+          }
+        }
+      } catch (err) {
+        throw anySent ? markPartialTaskUpdateError(err) : err;
+      }
+    };
+
+    const enqueueForClient = (targetClient: IJMAPClient, items: QueuedOrderItem[]): Promise<void> => {
+      const queue = getLoginOrderQueue(targetClient);
+      return new Promise<void>((resolve, reject) => {
+        if (!queue.waiting) {
+          queue.waiting = { items: new Map(), waiters: [] };
+        }
+        for (const item of items) {
+          queue.waiting.items.set(item.rawId, item);
+        }
+        queue.waiting.waiters.push({ resolve, reject });
+        if (queue.running) return;
+
+        queue.running = true;
+        void (async () => {
+          try {
+            while (queue.waiting) {
+              const current = queue.waiting;
+              queue.waiting = null;
+              const batchItems = [...current.items.values()];
+              try {
+                await sendBatchForClient(targetClient, batchItems);
+                if (isSameLogin()) {
+                  for (const item of batchItems) {
+                    if (taskLatestReorderSeq.get(item.id) === item.seq) {
+                      taskUncommittedBefore.delete(item.id);
+                    } else {
+                      taskUncommittedBefore.set(item.id, item.sortOrder);
+                    }
+                  }
+                }
+                for (const w of current.waiters) w.resolve();
+              } catch (err) {
+                for (const w of current.waiters) w.reject(err);
+              }
+            }
+          } finally {
+            queue.running = false;
+          }
+        })();
+      });
+    };
 
     let anySucceeded = false;
     try {
       for (const [localAccountId, batch] of byLogin) {
         const targetClient = resolveAccountClient(client, localAccountId);
-        if (typeof targetClient.batchUpdateCalendarTasks === 'function') {
-          await targetClient.batchUpdateCalendarTasks(batch.map((b) => ({ id: b.rawId, updates: b.updates })));
-          anySucceeded = true;
-        } else {
-          for (const item of batch) {
-            await targetClient.updateCalendarTask(item.rawId, item.updates);
-            anySucceeded = true;
-          }
-        }
+        await enqueueForClient(targetClient, batch);
+        anySucceeded = true;
       }
+      if (!isSameLogin()) return;
       const updatedTasks = get().tasks;
       for (const entry of entries) {
+        if (taskLatestReorderSeq.get(entry.id) !== moveSeq) continue;
         const task = updatedTasks.find((t) => t.id === entry.id);
         if (task) void taskHooks.onTaskUpdate.emit(taskToView(task));
       }
     } catch (error) {
+      if (!isSameLogin()) throw error;
       // When the server already accepted some updates (within a batch or an
       // earlier batch), do not put stale numbers back: callers re-read from
       // the server after showing the notice so the list matches server state.
       if (isPartialTaskUpdateError(error) || anySucceeded) {
+        for (const entry of entries) {
+          if (taskLatestReorderSeq.get(entry.id) === moveSeq) {
+            taskUncommittedBefore.delete(entry.id);
+          }
+        }
         throw markPartialTaskUpdateError(error);
       }
-      // Revert only the `iCalendar` field of the tasks in this move so any
-      // concurrent edits on other fields or other tasks stay intact.
-      set({
-        tasks: get().tasks.map((task) => {
-          const entry = byId.get(task.id);
-          if (!entry) return task;
-          if (entry.beforeICalendar === undefined) {
-            const copy = { ...task };
-            delete copy.iCalendar;
-            return copy;
-          }
-          return { ...task, iCalendar: entry.beforeICalendar };
-        }),
-      });
+      // Roll back ONLY the tasks of this move that no newer move has replaced.
+      const revertOrders = new Map<string, number | null>();
+      for (const entry of entries) {
+        if (taskLatestReorderSeq.get(entry.id) !== moveSeq) continue;
+        const serverOrder = taskUncommittedBefore.has(entry.id)
+          ? (taskUncommittedBefore.get(entry.id) ?? null)
+          : entry.beforeOrder;
+        revertOrders.set(entry.id, serverOrder);
+        taskUncommittedBefore.delete(entry.id);
+      }
+      if (revertOrders.size > 0) {
+        setHere({
+          tasks: get().tasks.map((task) => {
+            if (!revertOrders.has(task.id)) return task;
+            return applyLocalSortOrder(task, revertOrders.get(task.id) ?? null);
+          }),
+        });
+      }
       throw error;
     }
   },
 
   clearTasks: () => {
     latestFetch += 1;
+    nextReorderSeq += 1;
+    taskLatestReorderSeq.clear();
+    taskUncommittedBefore.clear();
+    dismissTaskOrderToasts();
     set({ tasks: [], error: null, isLoading: false, loads: 0 });
   },
 }));

@@ -120,7 +120,7 @@ const ASYNC_DEFAULTS: { [K in AsyncKey]: (() => Awaited<ReturnType<IJMAPClient[K
   batchArchiveEmails: undefined,
   batchCreateCalendarEvents: undefined,
   batchDeleteCalendarEvents: undefined,
-  batchUpdateCalendarTasks: undefined,
+  batchSetTaskSortOrder: undefined,
   batchDeleteEmails: undefined,
   batchMarkAsRead: undefined,
   batchMoveEmails: undefined,

@@ -5,6 +5,8 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useOfflineStore } from '@/lib/offline/state';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
 import { LIVE_REGION_IDS, resetAnnouncerForTests } from '@/lib/announce';
 import { markPartialTaskUpdateError } from '@/lib/jmap/calendars';
 import { useCalendarTaskActions } from '../use-calendar-task-actions';
@@ -78,13 +80,15 @@ describe('TaskListView custom order', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetAnnouncerForTests();
+    useOfflineStore.setState({ browserOffline: false, downServers: [] });
     useSettingsStore.setState({ taskSortOrder: 'manual' });
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    useOfflineStore.setState({ browserOffline: false, downServers: [] });
     useSettingsStore.setState({ taskSortOrder: 'default' });
-    useTaskStore.setState({ tasks: [] });
+    useTaskStore.getState().clearTasks();
     useToastStore.getState().clearToasts();
   });
 
@@ -207,14 +211,13 @@ describe('TaskListView custom order', () => {
     useTaskStore.setState({ tasks: [t1, t2] });
 
     let rejectWrite!: (err: Error) => void;
-    const batchUpdateCalendarTasks = vi.fn(() => new Promise<void>((_, reject) => { rejectWrite = reject; }));
-    const client = { batchUpdateCalendarTasks } as unknown as IJMAPClient;
+    const batchSetTaskSortOrder = vi.fn(() => new Promise<void>((_, reject) => { rejectWrite = reject; }));
+    const client = { batchSetTaskSortOrder } as unknown as IJMAPClient;
 
-    const patch = taskSortOrderPatch(t2, 50);
     const pending = useTaskStore.getState().reorderTasks(client, [{
       id: 't2',
-      patch,
-      beforeICalendar: t2.iCalendar,
+      beforeOrder: 200,
+      afterOrder: 50,
     }]);
 
     // Optimistic state is applied immediately before the server responds.
@@ -310,11 +313,11 @@ describe('TaskListView custom order', () => {
 
   it('includes hidden tasks when renumbering under an overdue filter', () => {
     const cal = makeCalendar('cal1', 'Personal', true);
-    // A(0) and C(2) are overdue; B(1) is far in the future (hidden by filter="overdue").
+    // A(100) and C(102) are overdue; B(101) is far in the future (hidden by filter="overdue").
     const tasks = [
-      makeTask('a', 'Overdue A', 'cal1', 0, { due: '2020-01-01' }),
-      makeTask('b', 'Future B', 'cal1', 1, { due: '2099-01-01' }),
-      makeTask('c', 'Overdue C', 'cal1', 2, { due: '2020-01-02' }),
+      makeTask('a', 'Overdue A', 'cal1', 100, { due: '2020-01-01' }),
+      makeTask('b', 'Future B', 'cal1', 101, { due: '2099-01-01' }),
+      makeTask('c', 'Overdue C', 'cal1', 102, { due: '2020-01-02' }),
     ];
     const onReorderTasks = vi.fn();
 
@@ -332,16 +335,37 @@ describe('TaskListView custom order', () => {
     const visibleIds = Array.from(document.querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'));
     expect(visibleIds).toEqual(['a', 'c']);
 
-    // Move C up (before A): no room before 0, so C, A and hidden B all renumber together.
-    const cBtn = document.querySelector<HTMLButtonElement>('[data-task-focus="c"]')!;
-    fireEvent.keyDown(cBtn, { key: 'ArrowUp', altKey: true });
+    // Move A down (behind C): C(102) -> wait, move C up above A? No room between 100 and 101!
+    // Moving A down places A behind C (order 102 + 65536 = 1 write). Instead test tight gap:
+    // A(100), B(101, hidden), C(102), D(103, overdue): move D up (between A and C, behind A -> between 100 and 101)!
+    const { rerender } = render(
+      <TaskListView
+        tasks={[
+          makeTask('a', 'Overdue A', 'cal1', 100, { due: '2020-01-01' }),
+          makeTask('b', 'Future B', 'cal1', 101, { due: '2099-01-01' }),
+          makeTask('c', 'Overdue C', 'cal1', 102, { due: '2020-01-02' }),
+          makeTask('d', 'Overdue D', 'cal1', 103, { due: '2020-01-03' }),
+        ]}
+        calendars={[cal]}
+        filter="overdue"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={onReorderTasks}
+      />,
+    );
+    void rerender;
+    // Move D up one step (behind A, before C -> lands between A(100) and hidden B(101) with 0 gap).
+    const dBtn = document.querySelector<HTMLButtonElement>('[data-task-focus="d"]')!;
+    fireEvent.keyDown(dBtn, { key: 'ArrowUp', altKey: true });
 
     expect(onReorderTasks).toHaveBeenCalledTimes(1);
     const updates = onReorderTasks.mock.calls[0][0];
+    // C and D swapped; actually moving D up 1 step puts D behind A (visible: A, D, C) -> between A(100) and B(101)!
     expect(updates.map((u: { task: CalendarTask; afterOrder: number }) => [u.task.id, u.afterOrder])).toEqual([
-      ['c', 65_536],
-      ['a', 131_072],
+      ['a', 65_536],
+      ['d', 131_072],
       ['b', 196_608],
+      ['c', 262_144],
     ]);
   });
 
@@ -352,13 +376,13 @@ describe('TaskListView custom order', () => {
     const t3 = makeTask('t3', 'Third', 'cal1', 300);
     useTaskStore.setState({ tasks: [t1, t2, t3] });
 
-    const batchUpdateCalendarTasks = vi.fn().mockResolvedValue(undefined);
+    const batchSetTaskSortOrder = vi.fn().mockResolvedValue(undefined);
     const getCalendarTasks = vi.fn().mockResolvedValue([
       makeTask('t1', 'First', 'cal1', 65_536),
       makeTask('t2', 'Second', 'cal1', 200),
       makeTask('t3', 'Third', 'cal1', 300),
     ]);
-    const client = { batchUpdateCalendarTasks, getCalendarTasks } as unknown as IJMAPClient;
+    const client = { batchSetTaskSortOrder, getCalendarTasks } as unknown as IJMAPClient;
 
     const { result } = renderHook(() => useCalendarTaskActions(
       { t: (k: string) => k, describeError: (_e: unknown, fb: string) => fb, client } as never,
@@ -373,12 +397,12 @@ describe('TaskListView custom order', () => {
         task: t2, beforeOrder: 200, afterOrder: 50, beforeICalendar: t2.iCalendar,
         patch: taskSortOrderPatch(t2, 50),
       }]);
-      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 10));
       result.current.handleReorderTasks([{
         task: t3, beforeOrder: 300, afterOrder: 150, beforeICalendar: t3.iCalendar,
         patch: taskSortOrderPatch(t3, 150),
       }]);
-      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 10));
     });
 
     const toasts = useToastStore.getState().toasts;
@@ -388,14 +412,14 @@ describe('TaskListView custom order', () => {
     // Undo reverts only the last move (t3 back to 300; t2 stays 50).
     await act(async () => {
       toasts[0].action?.onClick();
-      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 10));
     });
     expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't3')!)).toBe(300);
     expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't2')!)).toBe(50);
 
     // Partial failure: error toast appears, tasks are NOT rolled back to stale numbers,
     // and fetchTasks re-reads the server's actual state.
-    batchUpdateCalendarTasks.mockRejectedValueOnce(markPartialTaskUpdateError(new Error('partial')));
+    batchSetTaskSortOrder.mockRejectedValueOnce(markPartialTaskUpdateError(new Error('partial')));
     await act(async () => {
       result.current.handleReorderTasks([{
         task: t1, beforeOrder: 100, afterOrder: 65_536, beforeICalendar: t1.iCalendar,
@@ -408,5 +432,225 @@ describe('TaskListView custom order', () => {
     expect(useToastStore.getState().toasts).toHaveLength(1);
     expect(useToastStore.getState().toasts[0].type).toBe('error');
     expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't1')!)).toBe(65_536);
+  });
+
+  it('serializes rapid moves, coalesces waiting moves for the same task, and ignores superseded failures', async () => {
+    vi.useRealTimers();
+    const t1 = makeTask('t1', 'First', 'cal1', 100);
+    const t2 = makeTask('t2', 'Second', 'cal1', 200);
+    const t3 = makeTask('t3', 'Third', 'cal1', 300);
+    useTaskStore.setState({ tasks: [t1, t2, t3] });
+
+    const resolvers: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
+    const sentCalls: Array<Array<{ id: string; sortOrder: number | null }>> = [];
+    const batchSetTaskSortOrder = vi.fn((entries: Array<{ id: string; sortOrder: number | null }>) => {
+      sentCalls.push(entries);
+      return new Promise<void>((resolve, reject) => { resolvers.push({ resolve, reject }); });
+    });
+    const client = { batchSetTaskSortOrder } as unknown as IJMAPClient;
+
+    // Move 1 starts immediately on wire (t3 -> 150).
+    const m1 = useTaskStore.getState().reorderTasks(client, [{ id: 't3', beforeOrder: 300, afterOrder: 150 }]);
+    // Moves 2 and 3 arrive while Move 1 is in flight (t3 -> 50, then t3 -> 25 + t2 -> 120).
+    const m2 = useTaskStore.getState().reorderTasks(client, [{ id: 't3', beforeOrder: 150, afterOrder: 50 }]);
+    const m3 = useTaskStore.getState().reorderTasks(client, [
+      { id: 't3', beforeOrder: 50, afterOrder: 25 },
+      { id: 't2', beforeOrder: 200, afterOrder: 120 },
+    ]);
+
+    // Only Move 1 has gone out so far!
+    expect(sentCalls).toEqual([[{ id: 't3', sortOrder: 150 }]]);
+
+    // Move 1 fails on server -> MUST NOT roll back t3 (superseded by Move 3 at 25)!
+    resolvers[0].reject(new Error('transient'));
+    await expect(m1).rejects.toThrow('transient');
+    expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't3')!)).toBe(25);
+
+    // Waiting Moves 2 and 3 now go out together as ONE coalesced write (t3 -> 25, t2 -> 120, skipping 50!).
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sentCalls).toHaveLength(2);
+    expect(sentCalls[1]).toEqual([
+      { id: 't3', sortOrder: 25 },
+      { id: 't2', sortOrder: 120 },
+    ]);
+
+    resolvers[1].resolve();
+    await Promise.all([m2, m3]);
+    expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't3')!)).toBe(25);
+    expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't2')!)).toBe(120);
+  });
+
+  it('does not let an older move response replace a newer notice or revert sort mode', async () => {
+    vi.useRealTimers();
+    const t1 = makeTask('t1', 'First', 'cal1', 100);
+    const t2 = makeTask('t2', 'Second', 'cal1', 200);
+    const t3 = makeTask('t3', 'Third', 'cal1', 300);
+    useTaskStore.setState({ tasks: [t1, t2, t3] });
+    useSettingsStore.setState({ taskSortOrder: 'default' });
+
+    const resolvers: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
+    const batchSetTaskSortOrder = vi.fn(() => new Promise<void>((resolve, reject) => {
+      resolvers.push({ resolve, reject });
+    }));
+    const client = { batchSetTaskSortOrder, getCalendarTasks: vi.fn().mockResolvedValue([]) } as unknown as IJMAPClient;
+
+    const { result } = renderHook(() => useCalendarTaskActions(
+      { t: (k: string) => k, describeError: (_e: unknown, fb: string) => fb, client } as never,
+      { taskStore: useTaskStore.getState(), toggleTaskCompleteFn: vi.fn() } as never,
+      { setPendingScopeAction: vi.fn(), setShowTaskModal: vi.fn(), editTask: null, setEditTask: vi.fn(), setDeleteAsk: vi.fn() } as never,
+      { openEditTaskModal: vi.fn() } as never,
+    ));
+
+    // Move 1 switches default -> manual and is still in flight when Move 2 arrives.
+    act(() => {
+      result.current.handleReorderTasks([{
+        task: t3, beforeOrder: 300, afterOrder: 150, beforeICalendar: t3.iCalendar,
+        patch: taskSortOrderPatch(t3, 150),
+      }]);
+      result.current.handleReorderTasks([{
+        task: t2, beforeOrder: 200, afterOrder: 50, beforeICalendar: t2.iCalendar,
+        patch: taskSortOrderPatch(t2, 50),
+      }]);
+    });
+    expect(useSettingsStore.getState().taskSortOrder).toBe('manual');
+
+    // Move 1 fails -> must NOT show an error toast or flip taskSortOrder back to default.
+    await act(async () => {
+      resolvers[0].reject(new Error('first failed'));
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+    expect(useSettingsStore.getState().taskSortOrder).toBe('manual');
+
+    // Move 2 then succeeds -> shows the single success notice for Move 2.
+    await act(async () => {
+      resolvers[1].resolve();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+    expect(useToastStore.getState().toasts[0].type).toBe('success');
+  });
+
+  it('guards in-flight failures, partial reloads, and Undo against account switch / sign-out', async () => {
+    vi.useRealTimers();
+    const acc1Task = makeTask('a', 'Acc1 Task', 'cal1', 100);
+    useTaskStore.setState({ tasks: [acc1Task] });
+
+    let rejectWrite!: (err: Error) => void;
+    const batchSetTaskSortOrder = vi.fn(() => new Promise<void>((_, reject) => { rejectWrite = reject; }));
+    const getCalendarTasks = vi.fn().mockResolvedValue([acc1Task]);
+    const acc1Client = { batchSetTaskSortOrder, getCalendarTasks } as unknown as IJMAPClient;
+
+    const { result } = renderHook(() => useCalendarTaskActions(
+      { t: (k: string) => k, describeError: (_e: unknown, fb: string) => fb, client: acc1Client } as never,
+      { taskStore: useTaskStore.getState(), toggleTaskCompleteFn: vi.fn() } as never,
+      { setPendingScopeAction: vi.fn(), setShowTaskModal: vi.fn(), editTask: null, setEditTask: vi.fn(), setDeleteAsk: vi.fn() } as never,
+      { openEditTaskModal: vi.fn() } as never,
+    ));
+
+    // Start reorder in Account 1.
+    act(() => {
+      result.current.handleReorderTasks([{
+        task: acc1Task, beforeOrder: 100, afterOrder: 50, beforeICalendar: acc1Task.iCalendar,
+        patch: taskSortOrderPatch(acc1Task, 50),
+      }]);
+    });
+
+    // Switch to Account 2 (which also has task id 'a' with its own order 999!).
+    act(() => {
+      bumpStoreEpoch();
+      useTaskStore.getState().clearTasks();
+      useTaskStore.setState({ tasks: [makeTask('a', 'Acc2 Task', 'cal2', 999)] });
+    });
+
+    // Account 1's write fails partially after the switch -> must NOT overwrite Acc2 or call Acc1 fetchTasks or show a toast!
+    rejectWrite(markPartialTaskUpdateError(new Error('partial')));
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(getCalendarTasks).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+    expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 'a')!)).toBe(999);
+    expect(useTaskStore.getState().tasks.find((t) => t.id === 'a')?.title).toBe('Acc2 Task');
+  });
+
+  it('hides drag handles, shortcuts and move menu items while offline', () => {
+    useOfflineStore.setState({ browserOffline: true });
+    const cal = makeCalendar('cal1', 'Personal', true);
+    const tasks = [
+      makeTask('t1', 'First', 'cal1', 100),
+      makeTask('t2', 'Second', 'cal1', 200),
+    ];
+    const onReorderTasks = vi.fn();
+
+    render(
+      <TaskListView
+        tasks={tasks}
+        calendars={[cal]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={onReorderTasks}
+      />,
+    );
+
+    // Manual order still displays offline, but moving is not offered.
+    const rowIds = Array.from(document.querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'));
+    expect(rowIds).toEqual(['t1', 't2']);
+    expect(screen.queryByTestId('task-drag-handle')).not.toBeInTheDocument();
+
+    const btn2 = document.querySelector<HTMLButtonElement>('[data-task-focus="t2"]')!;
+    fireEvent.keyDown(btn2, { key: 'ArrowUp', altKey: true });
+    expect(onReorderTasks).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(document.querySelector('[data-task-id="t2"]')!);
+    expect(screen.queryByTestId('task-menu-move-up')).not.toBeInTheDocument();
+  });
+
+  it('stops touchstart on drag handle, ignores a second finger, and cancels drag on lost pointer capture', () => {
+    const cal = makeCalendar('cal1', 'Personal', true);
+    const tasks = [
+      makeTask('t1', 'First', 'cal1', 100),
+      makeTask('t2', 'Second', 'cal1', 200),
+    ];
+    const onReorderTasks = vi.fn();
+
+    render(
+      <TaskListView
+        tasks={tasks}
+        calendars={[cal]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={onReorderTasks}
+      />,
+    );
+
+    const h1 = document.querySelector<HTMLButtonElement>('[data-task-handle="t1"]')!;
+    const h2 = document.querySelector<HTMLButtonElement>('[data-task-handle="t2"]')!;
+
+    // Long-pressing the drag handle for 600ms must not open the row's context menu.
+    vi.useFakeTimers();
+    fireEvent.touchStart(h1, { touches: [{ clientX: 100, clientY: 100 }] });
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(screen.queryByTestId('task-menu-move-down')).not.toBeInTheDocument();
+    fireEvent.touchEnd(h1);
+
+    // Long-pressing the row itself still opens the context menu.
+    fireEvent.touchStart(document.querySelector('[data-task-id="t1"]')!, { touches: [{ clientX: 50, clientY: 100 }] });
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(screen.getByTestId('task-menu-move-down')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    vi.useRealTimers();
+
+    // Start touch drag with pointer 1, then touch h2 with pointer 2 -> pointer 2 is ignored.
+    fireEvent.pointerDown(h1, { pointerId: 1, pointerType: 'touch', clientY: 100 });
+    expect(document.querySelector('[data-task-id="t1"]')!.className).toContain('opacity-50');
+    fireEvent.pointerDown(h2, { pointerId: 2, pointerType: 'touch', clientY: 200 });
+    expect(document.querySelector('[data-task-id="t1"]')!.className).toContain('opacity-50');
+    expect(document.querySelector('[data-task-id="t2"]')!.className).not.toContain('opacity-50');
+
+    // Lost pointer capture for pointer 1 cancels drag cleanly.
+    fireEvent.lostPointerCapture(h1, { pointerId: 1 });
+    expect(document.querySelector('[data-task-id="t1"]')!.className).not.toContain('opacity-50');
   });
 });

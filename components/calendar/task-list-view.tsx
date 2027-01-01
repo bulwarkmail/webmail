@@ -16,6 +16,8 @@ import type { CalendarTask, Calendar } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { serverKey, useOfflineStore } from "@/lib/offline/state";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
@@ -290,6 +292,8 @@ export function TaskListView({
   const taskTimeZone = useSettingsStore((s) => s.timeZone);
   const taskSortOrder = useSettingsStore((s) => s.taskSortOrder);
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
+  const serverUrl = useAuthStore((s) => s.serverUrl);
+  const isOffline = useOfflineStore((s) => s.browserOffline || (serverUrl ? s.downServers.includes(serverKey(serverUrl)) : s.downServers.length > 0));
   const { dateTime: formatDate } = useDisplayDateFormatter();
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -365,13 +369,13 @@ export function TaskListView({
   }, [sections, canonicalGroupById]);
 
   const canReorderTask = useCallback((task: CalendarTask): boolean => {
-    if (!onReorderTasks) return false;
+    if (!onReorderTasks || isOffline) return false;
     const info = rowInfo.get(task.id);
     if (!info) return false;
     const siblings = groups.get(info.groupKey);
     if (!siblings || siblings.length < 2) return false;
     return isTaskReorderable(task, calendarsById, isSubscriptionCalendar);
-  }, [onReorderTasks, rowInfo, groups, calendarsById, isSubscriptionCalendar]);
+  }, [onReorderTasks, isOffline, rowInfo, groups, calendarsById, isSubscriptionCalendar]);
 
   const focusTaskButton = useCallback((taskId: string) => {
     const root = listRef.current;
@@ -458,6 +462,17 @@ export function TaskListView({
     setDragState(null);
   }, []);
 
+  // Cancel an active drag if the dragged task disappears, becomes read-only,
+  // or no longer has a sibling to reorder against (e.g. an SSE push arrived).
+  useEffect(() => {
+    if (!dragState) return;
+    const info = rowInfo.get(dragState.taskId);
+    const siblings = info ? groups.get(info.groupKey) : undefined;
+    if (!info || !siblings || siblings.length < 2 || isOffline) {
+      cancelDrag();
+    }
+  }, [dragState, rowInfo, groups, isOffline, cancelDrag]);
+
   useEffect(() => {
     if (!dragState?.active) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -466,8 +481,13 @@ export function TaskListView({
         cancelDrag();
       }
     };
+    const onBlur = () => cancelDrag();
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("blur", onBlur);
+    };
   }, [dragState?.active, cancelDrag]);
 
   const findRowElement = (taskId: string): HTMLElement | null => {
@@ -482,6 +502,13 @@ export function TaskListView({
   const resolveDropIndex = useCallback((groupKey: string, clientY: number): number | null => {
     const siblings = groups.get(groupKey);
     if (!siblings || siblings.length < 2) return null;
+    const containerRect = listRef.current?.getBoundingClientRect();
+    const hasContainerBox = !!containerRect && containerRect.height > 0;
+    // Refuse drops well outside the visible scroll container (e.g. dragged onto the toolbar).
+    if (hasContainerBox && (clientY < containerRect.top - 24 || clientY > containerRect.bottom + 24)) {
+      return null;
+    }
+
     const bands: Array<{ index: number; top: number; bottom: number }> = [];
     for (let i = 0; i < siblings.length; i++) {
       const id = siblings[i].task.id;
@@ -491,11 +518,12 @@ export function TaskListView({
       const endEl = endId === id ? startEl : (findRowElement(endId) ?? startEl);
       const top = startEl.getBoundingClientRect().top;
       const bottom = endEl.getBoundingClientRect().bottom;
+      if (hasContainerBox && (bottom <= containerRect.top || top >= containerRect.bottom)) continue;
       bands.push({ index: i, top, bottom });
     }
     if (bands.length === 0) return null;
-    const minTop = bands[0].top;
-    const maxBottom = bands[bands.length - 1].bottom;
+    const minTop = hasContainerBox ? Math.max(bands[0].top, containerRect.top) : bands[0].top;
+    const maxBottom = hasContainerBox ? Math.min(bands[bands.length - 1].bottom, containerRect.bottom) : bands[bands.length - 1].bottom;
     // Outside this list / sibling block (e.g. dragged over another list): refuse drop.
     if (clientY < minTop - 24 || clientY > maxBottom + 24) return null;
     for (const band of bands) {
@@ -511,6 +539,8 @@ export function TaskListView({
     fromIndex: number,
   ) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Ignore a second finger / pointer while another drag is already under way.
+    if (dragRef.current) return;
     e.stopPropagation();
     e.preventDefault();
     try {
@@ -538,43 +568,70 @@ export function TaskListView({
     current.lastClientY = e.clientY;
     const active = current.active || Math.abs(e.clientY - current.startY) >= 4;
     if (!active) return;
-    const overIndex = resolveDropIndex(current.groupKey, e.clientY);
-    if (current.active === active && current.overIndex === overIndex) return;
-    const next: DragState = { ...current, active, overIndex };
+    const liveInfo = rowInfo.get(current.taskId);
+    if (!liveInfo) {
+      cancelDrag();
+      return;
+    }
+    const overIndex = resolveDropIndex(liveInfo.groupKey, e.clientY);
+    if (current.active === active && current.overIndex === overIndex && current.fromIndex === liveInfo.index && current.groupKey === liveInfo.groupKey) return;
+    const next: DragState = { ...current, active, groupKey: liveInfo.groupKey, fromIndex: liveInfo.index, overIndex };
     dragRef.current = next;
     setDragState(next);
   };
 
-  // Auto-scroll the task list when dragging near the top or bottom edge.
+  const handleDragPointerCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== e.pointerId) return;
+    cancelDrag();
+  };
+
+  // Auto-scroll the task list when dragging near the top or bottom edge, and
+  // keep the drop target in sync when scrolling with the wheel/trackpad.
   useEffect(() => {
     if (!dragState?.active) return;
+    const scroller = listRef.current;
+    const updateOverFromScroll = () => {
+      const current = dragRef.current;
+      if (!current?.active) return;
+      const liveInfo = rowInfo.get(current.taskId);
+      if (!liveInfo) {
+        cancelDrag();
+        return;
+      }
+      const overIndex = resolveDropIndex(liveInfo.groupKey, current.lastClientY);
+      if (overIndex !== current.overIndex || liveInfo.index !== current.fromIndex || liveInfo.groupKey !== current.groupKey) {
+        const next: DragState = { ...current, groupKey: liveInfo.groupKey, fromIndex: liveInfo.index, overIndex };
+        dragRef.current = next;
+        setDragState(next);
+      }
+    };
+    scroller?.addEventListener("scroll", updateOverFromScroll, { passive: true });
     let frameId = 0;
     let lastTime = performance.now();
     const tick = (now: number) => {
       const current = dragRef.current;
-      const scroller = listRef.current;
-      if (!current?.active || !scroller) return;
+      const el = listRef.current;
+      if (!current?.active || !el) return;
       const dt = now - lastTime;
       lastTime = now;
-      const rect = scroller.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
       const delta = edgeScrollStep(current.lastClientY, rect.top, rect.bottom, dt);
       if (delta !== 0) {
-        const prevTop = scroller.scrollTop;
-        scroller.scrollTop = prevTop + delta;
-        if (scroller.scrollTop !== prevTop) {
-          const overIndex = resolveDropIndex(current.groupKey, current.lastClientY);
-          if (overIndex !== current.overIndex) {
-            const next: DragState = { ...current, overIndex };
-            dragRef.current = next;
-            setDragState(next);
-          }
+        const prevTop = el.scrollTop;
+        el.scrollTop = prevTop + delta;
+        if (el.scrollTop !== prevTop) {
+          updateOverFromScroll();
         }
       }
       frameId = requestAnimationFrame(tick);
     };
     frameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameId);
-  }, [dragState?.active, resolveDropIndex]);
+    return () => {
+      cancelAnimationFrame(frameId);
+      scroller?.removeEventListener("scroll", updateOverFromScroll);
+    };
+  }, [dragState?.active, rowInfo, resolveDropIndex, cancelDrag]);
 
   const handleDragPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     const current = dragRef.current;
@@ -587,8 +644,12 @@ export function TaskListView({
     dragRef.current = null;
     setDragState(null);
     if (!current.active) return;
-    const overIndex = current.overIndex ?? resolveDropIndex(current.groupKey, e.clientY);
-    if (overIndex !== null && overIndex !== current.fromIndex) {
+    const liveInfo = rowInfo.get(current.taskId);
+    if (!liveInfo) return;
+    // Always resolve from the live pointer position and live row index so a
+    // push or wheel scroll during the drag never drops at a stale slot.
+    const overIndex = resolveDropIndex(liveInfo.groupKey, e.clientY);
+    if (overIndex !== null && overIndex !== liveInfo.index) {
       moveTaskTo(current.taskId, overIndex);
     }
   };
@@ -635,15 +696,17 @@ export function TaskListView({
     );
   }
 
-  // Compute drop line marker (above or below a task row) while dragging.
+  // Compute drop line marker (above or below a task row) while dragging, using
+  // the dragged task's live index in case a push updated the list mid-drag.
   let dropTopId: string | null = null;
   let dropBottomId: string | null = null;
   const draggedIds = dragState?.active ? descendantsById.get(dragState.taskId) : undefined;
-  if (dragState?.active && dragState.overIndex !== null && dragState.overIndex !== dragState.fromIndex) {
-    const siblings = groups.get(dragState.groupKey);
+  const liveDraggedInfo = dragState?.active ? rowInfo.get(dragState.taskId) : undefined;
+  if (dragState?.active && liveDraggedInfo && dragState.overIndex !== null && dragState.overIndex !== liveDraggedInfo.index) {
+    const siblings = groups.get(liveDraggedInfo.groupKey);
     const targetRow = siblings?.[dragState.overIndex];
-    if (targetRow) {
-      if (dragState.fromIndex < dragState.overIndex) {
+    if (targetRow && targetRow.task.id !== dragState.taskId) {
+      if (liveDraggedInfo.index < dragState.overIndex) {
         dropBottomId = blockEndById.get(targetRow.task.id) ?? targetRow.task.id;
       } else {
         dropTopId = targetRow.task.id;
@@ -753,10 +816,13 @@ export function TaskListView({
                         data-task-handle={task.id}
                         aria-label={t("tasks.drag_handle", { title: task.title || t("tasks.no_title") })}
                         onClick={(e) => e.stopPropagation()}
+                        onTouchStart={(e) => e.stopPropagation()}
+                        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
                         onPointerDown={(e) => handleDragPointerDown(e, task, info.groupKey, info.index)}
                         onPointerMove={handleDragPointerMove}
                         onPointerUp={handleDragPointerUp}
-                        onPointerCancel={cancelDrag}
+                        onPointerCancel={handleDragPointerCancel}
+                        onLostPointerCapture={handleDragPointerCancel}
                         className={cn(
                           "flex-shrink-0 flex items-center justify-center w-7 h-7 rounded text-muted-foreground",
                           "touch-none cursor-grab active:cursor-grabbing select-none",

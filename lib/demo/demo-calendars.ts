@@ -4,6 +4,7 @@ import { GONOGO_INVITE_BLOB } from './fixtures/emails';
 import { GONOGO_EVENT_ID } from './fixtures/calendars';
 import { DemoDomain } from './demo-domain';
 import { applyPatchObject } from '@/lib/jmap/patch-object';
+import { taskSortOrderPatch } from '@/lib/task-order';
 
 export class DemoCalendars extends DemoDomain {
   // ── Calendars ─────────────────────────────────────────────────
@@ -235,9 +236,14 @@ export class DemoCalendars extends DemoDomain {
     return taskId;
   }
 
-  async batchUpdateCalendarTasks(entries: Array<{ id: string; updates: Partial<CalendarTask> }>): Promise<void> {
+  async batchSetTaskSortOrder(entries: Array<{ id: string; sortOrder: number | null }>): Promise<void> {
     for (const entry of entries) {
-      await this.updateCalendarTask(entry.id, entry.updates);
+      const task = this.data.calendarTasks.find((t) => t.id === entry.id);
+      if (!task) continue;
+      const patch = taskSortOrderPatch(task, entry.sortOrder);
+      if (Object.keys(patch).length > 0) {
+        await this.updateCalendarTask(entry.id, patch);
+      }
     }
   }
 

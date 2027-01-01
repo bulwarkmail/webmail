@@ -25,6 +25,7 @@ import {
   currentGen,
   EVENT_PROPERTIES,
   eventRow,
+  hydrateTaskSortOrders,
   instantsOf,
   isSeries,
   type CalendarObject,
@@ -140,6 +141,7 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
     const query = responseFor(response, 'q')[1];
     const ids = query.ids as string[];
     const list = responseFor(response, 'g')[1].list as CalendarObject[];
+    await hydrateTaskSortOrders(ctx, jmap, list);
     cursor.position += ids.length;
     // A server may give fewer than asked for: a short page ends it only when the total is reached.
     const done = ids.length === 0 || (ids.length < page && !(typeof query.total === 'number' && cursor.position < query.total));
@@ -179,6 +181,7 @@ async function finishFullList(ctx: SyncContext, jmap: string, cursor: ListCursor
     found.push(...result.list as CalendarObject[]);
     gone.push(...result.notFound as string[]);
   }
+  await hydrateTaskSortOrders(ctx, jmap, found);
   ctx.db.transaction(() => {
     for (const event of found) storeEvent(ctx, jmap, event, cursor.gen);
     for (const id of gone) applyServerDestroy(ctx, jmap, id);
@@ -208,6 +211,7 @@ async function syncDelta(ctx: SyncContext, jmap: string, since: string, target: 
         }, 'g']], calendarUsing(ctx.session));
         fetched.push(...responseFor(response, 'g')[1].list as CalendarObject[]);
       }
+      await hydrateTaskSortOrders(ctx, jmap, fetched);
       ctx.db.transaction(() => {
         const gen = currentGen(ctx.db, jmap);
         for (const event of fetched) storeEvent(ctx, jmap, event, gen);

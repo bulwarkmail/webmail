@@ -6,7 +6,9 @@ export const X_APPLE_SORT_ORDER = 'x-apple-sort-order';
 /** Spacing between consecutive renumbered tasks (16 midpoint halvings before renumbering). */
 export const TASK_ORDER_STEP = 65_536;
 /** Stay inside signed 32-bit int so Apple Reminders, Tasks.org and Nextcloud Tasks all agree. */
+export const MIN_TASK_SORT_ORDER = -2_147_483_648;
 export const MAX_TASK_SORT_ORDER = 2_000_000_000;
+const INT32_MAX = 2_147_483_647;
 
 export type TaskSortOrder = 'default' | 'manual';
 
@@ -175,13 +177,15 @@ export function computeTaskOrderUpdates(
   }
 
   // Check whether tasks strictly after `toIndex` are already valid as-is:
-  // all numbered ones contiguous from toIndex + 1 and strictly increasing.
+  // all numbered ones contiguous from toIndex + 1 and non-decreasing.
+  // Existing duplicate numbers elsewhere do not force a renumber when the drop
+  // slot itself has room.
   let afterValid = true;
   if (lastNumberedAfter !== -1) {
     let prev: number | null = null;
     for (let i = toIndex + 1; i <= lastNumberedAfter; i++) {
       const o = orders[i];
-      if (o === null || (prev !== null && o <= prev)) {
+      if (o === null || (prev !== null && o < prev)) {
         afterValid = false;
         break;
       }
@@ -190,7 +194,7 @@ export function computeTaskOrderUpdates(
   }
 
   // Check whether tasks strictly before `toIndex` have all numbered ones
-  // strictly increasing at the front, followed by zero or more unnumbered ones.
+  // non-decreasing at the front, followed by zero or more unnumbered ones.
   let beforeValid = true;
   let firstUnnumberedBefore = toIndex;
   let lastNumBefore: number | null = null;
@@ -204,7 +208,7 @@ export function computeTaskOrderUpdates(
         beforeValid = false;
         break;
       }
-      if (lastNumBefore !== null && o <= lastNumBefore) {
+      if (lastNumBefore !== null && o < lastNumBefore) {
         beforeValid = false;
         break;
       }
@@ -306,52 +310,71 @@ export function edgeScrollStep(
 }
 
 /**
- * Allocates `count` strictly increasing integers in `(prev, next)`, or returns
- * null when there is no room (triggering a clean renumber).
+ * Allocates `count` strictly increasing signed 32-bit integers in `(prev, next)`,
+ * or returns null when there is no room (triggering a clean renumber).
  */
 function allocateBetween(prev: number | null, next: number | null, count: number): number[] | null {
   if (count <= 0) return [];
 
   // Unbounded on both sides (all-unnumbered list).
   if (prev === null && next === null) {
+    if (count * TASK_ORDER_STEP > MAX_TASK_SORT_ORDER) return null;
     return Array.from({ length: count }, (_, k) => (k + 1) * TASK_ORDER_STEP);
   }
 
   // Before the first numbered task (`next`).
   if (prev === null && next !== null) {
-    if (next < count) return null;
-    if (count === 1) {
-      if (next >= TASK_ORDER_STEP) return [next - TASK_ORDER_STEP];
-      if (next >= 2) return [Math.floor(next / 2)];
-      return [0];
+    if (next > INT32_MAX) {
+      // External app wrote >32-bit number: place clean positive 32-bit values before it.
+      if (count * TASK_ORDER_STEP > MAX_TASK_SORT_ORDER) return null;
+      return Array.from({ length: count }, (_, k) => (k + 1) * TASK_ORDER_STEP);
     }
-    const step = Math.min(TASK_ORDER_STEP, Math.floor(next / (count + 1)));
-    if (step >= 1) {
-      // Anchor right before `next` when wide enough, otherwise distribute in (0, next).
-      const start = next - count * step;
-      if (start >= 0) {
+    if (next >= count) {
+      if (count === 1) {
+        if (next >= TASK_ORDER_STEP) return [next - TASK_ORDER_STEP];
+        if (next >= 2) return [Math.floor(next / 2)];
+        return [0];
+      }
+      const step = Math.min(TASK_ORDER_STEP, Math.floor(next / (count + 1)));
+      if (step >= 1 && next - count * step >= 0) {
+        const start = next - count * step;
         return Array.from({ length: count }, (_, k) => start + k * step);
       }
     }
-    return null;
+    // Negative or near-zero `next`: step downward inside signed 32-bit range.
+    if (next < MIN_TASK_SORT_ORDER + count) return null;
+    const room = next - MIN_TASK_SORT_ORDER;
+    const step = Math.min(TASK_ORDER_STEP, Math.floor(room / count));
+    if (step < 1) return null;
+    return Array.from({ length: count }, (_, k) => next - (count - k) * step);
   }
 
   // After the last numbered task (`prev`).
   if (prev !== null && next === null) {
+    if (prev < MIN_TASK_SORT_ORDER) {
+      // External app wrote <-2^31 number: place clean positive 32-bit values after it.
+      if (count * TASK_ORDER_STEP > MAX_TASK_SORT_ORDER) return null;
+      return Array.from({ length: count }, (_, k) => (k + 1) * TASK_ORDER_STEP);
+    }
     if (prev + count * TASK_ORDER_STEP > MAX_TASK_SORT_ORDER) return null;
     return Array.from({ length: count }, (_, k) => prev + (k + 1) * TASK_ORDER_STEP);
   }
 
-  // Strictly between `prev` and `next`.
+  // Strictly between `prev` and `next`, clamped to signed 32-bit integers so
+  // arithmetic never overflows float64 and written numbers stay 32-bit safe.
   if (prev !== null && next !== null) {
-    const gap = next - prev - 1;
-    if (gap < count) return null;
+    if (prev >= INT32_MAX || next <= MIN_TASK_SORT_ORDER) return null;
+    const lo = Math.max(MIN_TASK_SORT_ORDER, prev + 1);
+    const hi = Math.min(INT32_MAX, next - 1);
+    const available = hi - lo + 1;
+    if (available < count) return null;
     if (count === 1) {
-      return [Math.floor((prev + next) / 2)];
+      return [lo + Math.floor((hi - lo) / 2)];
     }
+    const range = hi - lo + 2;
     const out: number[] = [];
     for (let k = 0; k < count; k++) {
-      out.push(prev + Math.floor(((k + 1) * (next - prev)) / (count + 1)));
+      out.push((lo - 1) + Math.floor(((k + 1) * range) / (count + 1)));
     }
     return out;
   }
