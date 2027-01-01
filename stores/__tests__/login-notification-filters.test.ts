@@ -439,6 +439,19 @@ describe('the notification filter of each login on a device with several', () =>
       expect(notificationFilterFor('a')).toEqual({ inboxOnly: true, mutes: NONE });
     });
 
+    it('keeps a policy-locked choice again after signing out and signing back in with the server unreachable', async () => {
+      usePolicyStore.setState({ policy: { ...policy, restrictions: { ...policy.restrictions, pushNotifyInboxOnly: { locked: true, value: true } } } });
+      await unread();
+      expect(notificationFilterFor('a')).toEqual({ inboxOnly: true, mutes: NONE });
+
+      // Signed out, then signs back in while /api/settings still fails.
+      forgetNotificationFilter('a');
+      expect(notificationFilterFor('a')).toBeNull();
+      await unread();
+      expect(notificationFilterFor('a')).toEqual({ inboxOnly: true, mutes: NONE });
+      expect(kept()).toEqual({ a: { inboxOnly: true, mutes: NONE } });
+    });
+
     it('goes by the screen when the server keeps none for this login, and not on a proxy\'s word', async () => {
       const missing = (body: string) => () => {
         useSettingsStore.setState({ notificationMutes: B_MUTED });

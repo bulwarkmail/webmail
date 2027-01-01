@@ -46,13 +46,22 @@ const stored = (): Filters => readStoredRecord(NOTIFICATION_FILTERS_KEY, toFilte
 
 export const useNotificationFilterStore = create<{ filters: Filters }>()(() => ({ filters: stored() }));
 
-onFullSignOut(() => useNotificationFilterStore.setState({ filters: {} }));
+// What this tab kept last. While that is still what it shows, another tab
+// may have kept a newer choice, and that one stays. Reset when the login
+// leaves so signing back in without a server answer still records its filter.
+let lastKept: [string, boolean | null, NotificationMutes | null] | null = null;
+
+onFullSignOut(() => {
+  lastKept = null;
+  useNotificationFilterStore.setState({ filters: {} });
+});
 
 const without = (filters: Filters, login: string): Filters =>
   Object.fromEntries(Object.entries(filters).filter(([id]) => id !== login));
 
 /** The login signed out, was removed or was wiped: nothing of it stays here. */
 export function forgetNotificationFilter(login: string): void {
+  if (lastKept?.[0] === login) lastKept = null;
   const { filters } = useNotificationFilterStore.getState();
   if (Object.hasOwn(filters, login)) useNotificationFilterStore.setState({ filters: without(filters, login) });
   const kept = stored();
@@ -87,20 +96,17 @@ export function startKeepingNotificationFilters(
   settings: Pick<StoreApi<SettingsState>, 'getState' | 'subscribe'>,
   onScreen: () => OwnSettings | null,
 ): (answered: boolean) => void {
-  // What this tab kept last. While that is still what it shows, another tab
-  // may have kept a newer choice, and that one stays.
-  let last: unknown = null;
   const keep = () => {
     const own = policySettled() ? onScreen() : null;
     if (!own) return;
     const { pushNotifyInboxOnly, notificationMutes } = settings.getState();
     const inboxOnly = own.isOwn('pushNotifyInboxOnly') ? pushNotifyInboxOnly : null;
     const mutes = own.isOwn('notificationMutes') ? notificationMutes : null;
-    const now = [own.login, inboxOnly, mutes];
-    if ((inboxOnly === null && mutes === null) || sameJson(last, now)) return;
-    last = now;
+    const now: [string, boolean | null, NotificationMutes | null] = [own.login, inboxOnly, mutes];
     // One of the two alone is its own while its copy can't be read: the other stays as it was.
     const known = useNotificationFilterStore.getState().filters[own.login];
+    if ((inboxOnly === null && mutes === null) || (known && sameJson(lastKept, now))) return;
+    lastKept = now;
     keepNotificationFilter(own.login, {
       inboxOnly: inboxOnly ?? known?.inboxOnly ?? pushNotifyInboxOnly,
       mutes: mutes ?? known?.mutes ?? notificationMutes,
@@ -115,7 +121,7 @@ export function startKeepingNotificationFilters(
     if (event.key === NOTIFICATION_FILTERS_KEY || event.key === null) useNotificationFilterStore.setState({ filters: stored() });
   });
   return (answered) => {
-    if (answered) last = null;
+    if (answered) lastKept = null;
     keep();
   };
 }
