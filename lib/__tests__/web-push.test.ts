@@ -1445,6 +1445,24 @@ describe('enableWebPush delivery filter (emailPush)', () => {
 
     expect(client.updatePushSubscription).not.toHaveBeenCalled();
   });
+
+  it('keeps the filter a subscription has for a login whose settings this device has not had on screen', async () => {
+    localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
+    localStorage.setItem(SUB_KEY, 'push-old');
+    // Inbox only, set while that login's own settings were on screen.
+    const kept = await buildEmailPushConfig(makeClient([], { emailPushCapability: true }), true);
+    const client = makeClient(
+      [sub('push-old', THIS_DEVICE, { emailPush: kept, types: [] })],
+      { emailPushCapability: true },
+    );
+    installFetch({});
+
+    await enableWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false, keepServerFilter: true });
+
+    // Neither rewritten nor made anew with another filter.
+    expect(client.updatePushSubscription).not.toHaveBeenCalled();
+    expect(client.createPushSubscription).not.toHaveBeenCalled();
+  });
 });
 
 // Inbox-only mode swaps the "not in Junk" mailbox condition for a positive

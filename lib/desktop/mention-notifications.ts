@@ -22,6 +22,7 @@ import { shownSenderName } from '@/lib/sender-name';
 import { isOwnNote, type NoteEntry } from '@/lib/team-mailboxes/note-format';
 import type { TeamRef } from '@/lib/team-mailboxes/team';
 import { useAccountStore } from '@/stores/account-store';
+import { alertFilterFor } from '@/stores/login-notification-filters';
 import { useSettingsStore } from '@/stores/settings-store';
 import { onMention } from '@/lib/team-mailboxes/mention-watcher';
 
@@ -70,7 +71,8 @@ export async function notifyDesktopMention(ref: TeamRef, client: IJMAPClient, no
   if (note.at > 0 && Date.now() - note.at > MAX_AGE_MS) return false;
   const settings = useSettingsStore.getState();
   if (!settings.emailNotificationsEnabled || settings.doNotDisturb) return false;
-  if (isAccountMuted(settings.notificationMutes, ref.accountId)) return false;
+  // Muted by the login the note came to, not the active one.
+  if (isAccountMuted(alertFilterFor(ref.loginId).mutes, ref.accountId)) return false;
   // By Message-ID too: Undo brings a deleted note back with a new id and the same one.
   const toldKeys = [`${ref.key}|${note.id}`, ...(note.messageId ? [`${ref.key}|<${note.messageId}>`] : [])];
   if (toldKeys.some((key) => told.includes(key))) return false;

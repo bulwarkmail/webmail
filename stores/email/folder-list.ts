@@ -5,6 +5,7 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { isMailboxMuted } from "@/lib/notification-mutes";
+import { alertFilterFor, loginIdOfClient } from "@/stores/login-notification-filters";
 import { orderKeywords } from "@/lib/message-list-order";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { threadKeyFor } from "@/lib/thread-utils";
@@ -149,12 +150,12 @@ export async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, g
 }
 
 export function notifyNewInboxMail(client: IJMAPClient, mailbox: Mailbox, email: Email, get: StoreGet) {
-  // A muted Inbox (or account) stays quiet in the app too (#1169).
+  // A muted Inbox (or account) stays quiet in the app too (#1169), muted by
+  // the login whose mail it is: the Pro sidebar can show another one's.
   const accountId = mailbox.accountId || viewedClient(get, client)?.getAccountId();
   if (!accountId) return;
-  const muted = isMailboxMuted(
-    useSettingsStore.getState().notificationMutes, accountId, jmapIdOf(mailbox),
-  );
+  const filter = alertFilterFor(get().viewingAccountId ?? loginIdOfClient(client));
+  const muted = isMailboxMuted(filter.mutes, accountId, jmapIdOf(mailbox));
   if (!muted) get().handleNewEmailNotification(email);
 }
 

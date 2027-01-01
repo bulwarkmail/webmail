@@ -60,6 +60,7 @@ vi.mock("next-intl", () => ({
 
 vi.mock("@/hooks/use-config", () => ({
   useConfig: () => ({ appName: mocks.appName }),
+  getCachedConfig: () => null,
 }));
 
 vi.mock("@/stores/auth-store", () => ({
@@ -144,6 +145,7 @@ describe("PushNotificationPrompt", () => {
     mocks.authState.isDemoMode = false;
     mocks.settingsState.emailNotificationsEnabled = true;
     mocks.settingsState.pushRelayUrl = "";
+    mocks.settingsState.pushNotifyInboxOnly = false;
     mocks.settingsState.notificationMutes = { accounts: [], mailboxes: {} };
     mocks.policyState.loaded = true;
     mocks.policyState.partial = false;
@@ -381,6 +383,7 @@ describe("PushNotificationPrompt", () => {
       accountLabel: "alice@example.com",
       inboxOnly: false,
       mutes: { accounts: [], mailboxes: {} },
+      keepServerFilter: false,
     });
     expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
@@ -573,6 +576,54 @@ describe("PushNotificationPrompt", () => {
     expect(mocks.resyncWebPush.mock.calls.map(([p]) => p.client)).toContain(bob);
   });
 
+  it("sends a changed Inbox only to every login right away, past the daily limit", async () => {
+    const bob = { getAccountId: () => "account-2" };
+    mocks.authState.connected.set("bob@mail.example.com", bob);
+    const { rerender } = render(<Page />);
+    await flushRenewal();
+    mocks.resyncWebPush.mockClear();
+
+    mocks.settingsState.pushNotifyInboxOnly = true;
+    rerender(<Page />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+
+    const forced = mocks.resyncWebPush.mock.calls.map(([p]) => p).filter((p) => p.force);
+    expect(forced.map((p) => p.client)).toEqual([mocks.authState.client, bob]);
+    for (const params of forced) expect(params).toMatchObject({ inboxOnly: true });
+  });
+
+  it("sends a filter loaded before the full policy arrives, even after today's renewal", async () => {
+    mocks.policyState.partial = true;
+    const { rerender } = render(<Page />);
+    mocks.settingsState.pushNotifyInboxOnly = true;
+    rerender(<Page />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(mocks.resyncWebPush).not.toHaveBeenCalled();
+
+    mocks.policyState.partial = false;
+    rerender(<Page />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(mocks.resyncWebPush).toHaveBeenCalledWith(
+      expect.objectContaining({ inboxOnly: true, force: true }),
+    );
+  });
+
+  it("uses the current logins when the filter changes just before switching accounts", async () => {
+    const { rerender } = render(<Page />);
+    mocks.settingsState.notificationMutes = { accounts: ["account-2"], mailboxes: {} };
+    rerender(<Page />);
+    const bob = { getAccountId: () => "account-2" };
+    mocks.authState.client = bob;
+    mocks.authState.username = "bob@example.com";
+    mocks.authState.connected = new Map([["bob@mail.example.com", bob]]);
+    rerender(<Page />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+
+    const forced = mocks.resyncWebPush.mock.calls.map(([p]) => p).filter((p) => p.force);
+    expect(forced.map((p) => p.client)).toEqual([bob]);
+    expect(forced[0].mutes).toEqual(mocks.settingsState.notificationMutes);
+  });
+
   it("does not touch push in demo mode", async () => {
     mocks.authState.isDemoMode = true;
     render(<Page />);
@@ -703,7 +754,8 @@ describe("PushNotificationPrompt", () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
       expect(mocks.resyncWebPush).not.toHaveBeenCalled();
 
-      // Once the full policy lands, background re-sync runs with the org's relay.
+      // Once the full policy lands, background re-sync runs with the org's
+      // relay, after the short pause the waiting mute change takes.
       mocks.policyState.partial = false;
       mocks.policyState.policy = {
         pushRelayUrl: "https://push.company.example",
@@ -711,7 +763,7 @@ describe("PushNotificationPrompt", () => {
         pushRelayUrlLocked: true,
       };
       rerender(<Page />);
-      await flushRenewal();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
 
       expect(mocks.resyncWebPush).toHaveBeenCalledTimes(1);
       expect(mocks.resyncWebPush).toHaveBeenCalledWith(

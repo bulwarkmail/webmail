@@ -50,7 +50,7 @@ let shownOwner: string | null | undefined;
 
 export const shownSettingsOwner = (): string | null | undefined => shownOwner;
 
-export function setShownSettingsOwner(accountId: string | null): void {
+export function setShownSettingsOwner(accountId: string | null | undefined): void {
   shownOwner = accountId;
 }
 

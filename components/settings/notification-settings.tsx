@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
+import { loginIdOfClient, pushFilterFor } from '@/stores/login-notification-filters';
 import { useEmailStore } from '@/stores/email-store';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from './settings-section';
 import { DesktopOsSettings } from './desktop-os-settings';
@@ -228,8 +229,7 @@ export function NotificationSettings() {
         relayBaseUrl: activeRelayUrl,
         accountLabel: username ?? undefined,
         forceRecreate,
-        inboxOnly: pushNotifyInboxOnly,
-        mutes: useSettingsStore.getState().notificationMutes,
+        ...pushFilterFor(loginIdOfClient(client)),
       });
       setPushStatus({ kind: 'enabled' });
     } catch (err) {
@@ -243,11 +243,11 @@ export function NotificationSettings() {
     }
   };
 
-  // Flipping "Inbox only" only writes the setting; the server-side JMAP push
-  // filter stays stale until the next app launch runs resyncWebPush. When push
-  // is already on for this device, re-run the enable flow now so the toggle
-  // takes effect immediately instead of "on next restart". The ref seeds to the
-  // mounted value so this never fires on mount or on an unrelated re-render.
+  // Flipping "Inbox only" changes this login's server-side JMAP push filter,
+  // which PushNotificationPrompt sends a moment later. When push is already on
+  // for this device, it is updated here at once, so the row shows whether it
+  // worked. The ref seeds to the mounted value so this never fires on mount or
+  // on an unrelated re-render.
   const lastSyncedInboxOnly = useRef(pushNotifyInboxOnly);
   useEffect(() => {
     if (lastSyncedInboxOnly.current === pushNotifyInboxOnly) return;
@@ -262,8 +262,8 @@ export function NotificationSettings() {
       client,
       relayBaseUrl: activeRelayUrl,
       accountLabel: username ?? undefined,
-      inboxOnly: pushNotifyInboxOnly,
-      mutes: useSettingsStore.getState().notificationMutes,
+      // This login's own: a reset while its copy can't be read is no choice.
+      ...pushFilterFor(loginIdOfClient(client)),
     })
       .then(() => { if (!cancelled) setPushStatus({ kind: 'enabled' }); })
       .catch((err) => {

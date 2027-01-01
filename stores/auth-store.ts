@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { setActiveClientLookup, setClientLookup } from './client-registry';
-import { useAccountStore } from './account-store';
+import { onAccountRemoved, useAccountStore } from './account-store';
+import { forgetNotificationFilter } from './notification-filter-store';
 import { usePolicyStore } from './policy-store';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
 import { getDesktopPolicy, onDesktopPolicyChange } from '@/lib/desktop/policy';
@@ -106,6 +107,12 @@ export const useAuthStore = create<AuthState>()(
 setClientLookup((accountId) => useAuthStore.getState().getClientForAccount(accountId));
 setActiveClientLookup(() => useAuthStore.getState().client);
 
+// Not every way out runs the login's clean-up (lib/login-leftovers.ts): a
+// reload drops a login without "Remember me", and a session that ran out
+// leaves a remembered one listed. Logins an impersonation sets aside aren't
+// removed: they come back.
+onAccountRemoved(forgetNotificationFilter);
+
 // A page somebody is signed in to holds to the strict device rules when it can't
 // get the organisation's policy; the sign-in page and the demo don't.
 const underAPolicy = (state: AuthState) => state.isAuthenticated && !state.isDemoMode;
@@ -146,6 +153,8 @@ useAuthStore.subscribe((state, prev) => {
       if (request !== policySubjectRequest) return;
     }
     usePolicyStore.getState().setPolicySubject(subject);
+  }).catch(() => {
+    if (request === policySubjectRequest) usePolicyStore.getState().setPolicySubject(null);
   });
 });
 
