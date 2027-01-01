@@ -279,9 +279,9 @@ export function olderThanCutoff(
   const valid = sanitizeOlderThan(olderThan);
   if (!valid || Number.isNaN(now.getTime())) return null;
   const today = getWallClock(now, timeZone);
-  let targetYear = today.year;
+  let targetYear: number;
   let targetMonth = today.month;
-  let targetDay = today.day;
+  let targetDay: number;
 
   if (valid.unit === "days" || valid.unit === "weeks") {
     const days = valid.unit === "weeks" ? valid.value * 7 : valid.value;
