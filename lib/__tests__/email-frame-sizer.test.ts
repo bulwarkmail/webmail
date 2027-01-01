@@ -36,4 +36,19 @@ describe('the mail frame sizer', () => {
     expect(state.sizeReads).toBe(2);
     expect(state.frame).toBe(3000);
   });
+
+  it('does not grow a document whose height depends on the viewport across repeated calls', () => {
+    const state = { frame: 300 };
+    const sizer = createFrameSizer({
+      sizes: () => ({ width: 600, height: state.frame + 40, viewport: 600 }),
+      fit: () => 1,
+      measure: () => state.frame + 40,
+      write: (height) => { state.frame = height; },
+      fitEnabled: () => true,
+    });
+    sizer(true);
+    const settled = state.frame;
+    for (let i = 0; i < 20; i++) sizer();
+    expect(state.frame).toBe(settled);
+  });
 });

@@ -49,7 +49,7 @@ import { ROW_TAG_GROUP_CLASS } from "./row-tag-classes";
 import { useEmailDrag } from "@/hooks/use-email-drag";
 import { useLongPress } from "@/hooks/use-long-press";
 import { ThreadEmailItem } from "./thread-email-item";
-import { EmailHoverActions } from "./email-hover-actions";
+import { EmailHoverActions, prepareHoverStripPlacement } from "./email-hover-actions";
 import { SearchSnippetText } from "./search-snippet-text";
 import { PluginRowBadges } from "./plugin-row-badges";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
@@ -172,16 +172,22 @@ function useSwipeRows(): boolean {
  * before it clicks, and would press the button that came up under it. Buttons
  * the mouse already brought up stay, and a finger can press them.
  */
-function useArmOnPointerOver(messageKey = ''): [boolean, () => void, (e: React.PointerEvent) => void] {
+function useArmOnPointerOver(messageKey = ''): [boolean, (row?: HTMLElement | null) => void, (e: React.PointerEvent<HTMLElement>) => void] {
   const [armedFor, setArmedFor] = React.useState<string | null>(null);
   const keyRef = React.useRef(messageKey);
   keyRef.current = messageKey;
-  const arm = React.useCallback(() => setArmedFor((prev) => (prev === keyRef.current ? prev : keyRef.current)), []);
+  const armedRef = React.useRef<string | null>(null);
+  armedRef.current = armedFor;
+  const arm = React.useCallback((row?: HTMLElement | null) => {
+    if (armedRef.current === keyRef.current) return;
+    prepareHoverStripPlacement(row ?? null);
+    setArmedFor(keyRef.current);
+  }, []);
   // Forgotten as soon as the row shows another message, so coming back to
   // this one (back to the folder) finds it unarmed too, as a new row would.
   if (armedFor !== null && armedFor !== messageKey) setArmedFor(null);
-  const onPointerOver = React.useCallback((e: React.PointerEvent) => {
-    if (e.pointerType !== 'touch') return arm();
+  const onPointerOver = React.useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'touch') return arm(e.currentTarget);
     // The menus the buttons open bubble here from outside the row; they need the buttons mounted.
     const target = e.target as Element;
     if (e.currentTarget.contains(target) && !target.closest('[data-hover-strip], [data-floating-side]')) setArmedFor(null);
@@ -823,7 +829,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         onPointerOver={armOnPointerOver}
         // The row itself takes focus on click and from the keyboard; its actions
         // come from Shift+F10 there, so only a control the keyboard focuses inside it arms them.
-        onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(); }}
+        onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(e.currentTarget); }}
         onPointerDown={(e) => {
           dragHandlers.onPointerDown?.();
           if (onPrefetch && isMousePressOnRow(e)) onPrefetch();
@@ -1519,7 +1525,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           onPointerOver={armOnPointerOver}
           // The row itself takes focus on click and from the keyboard; its actions
           // come from Shift+F10 there, so only a control the keyboard focuses inside it arms them.
-          onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(); }}
+          onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(e.currentTarget); }}
           onPointerDown={(e) => {
             dragHandlers.onPointerDown?.();
             if (onPrefetch && isMousePressOnRow(e)) onPrefetch(latestEmail);
