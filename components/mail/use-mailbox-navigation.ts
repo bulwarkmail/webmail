@@ -9,7 +9,6 @@ import { isFilterEmpty, isPluginMessageList, isQuickFilterOn, type SearchFilters
 import { SCHEDULED_MAILBOX_ID, parseScheduledMailboxId } from "@/lib/deep-links";
 import { loginClientOf } from "@/lib/login-client";
 import { currentStoreEpoch } from "@/lib/store-epoch";
-import type { ComposerCloseOutcome } from "@/components/email/email-composer";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -33,11 +32,11 @@ interface MailboxNavigationOptions {
   delayedSendSupported: boolean;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
   /** Closes a non-floating composer before leaving the current list; skips `proceed` if saving fails or overtaken. */
-  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome>;
+  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<boolean>;
 }
 
-const runDirectly = (proceed: () => void | Promise<void>): Promise<ComposerCloseOutcome> =>
-  Promise.resolve(proceed()).then(() => 'closed');
+const runDirectly = (proceed: () => void | Promise<void>): Promise<boolean> =>
+  Promise.resolve(proceed()).then(() => true);
 
 /**
  * Moving between folders, tags and the virtual views (Scheduled, the unified

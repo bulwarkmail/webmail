@@ -13,7 +13,6 @@ import type { MailAsk } from "@/components/email/mail-ask";
 import { afterRequestDispatch } from "@/lib/after-request-dispatch";
 import { generateUUID } from "@/lib/uuid";
 import { currentStoreEpoch } from "@/lib/store-epoch";
-import type { ComposerCloseOutcome } from "@/components/email/email-composer";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -40,11 +39,11 @@ interface MailSearchOptions {
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
   ask: MailAsk;
   /** Closes a non-floating composer before switching the list to a saved search. */
-  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome>;
+  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<boolean>;
 }
 
-const runDirectly = (proceed: () => void | Promise<void>): Promise<ComposerCloseOutcome> =>
-  Promise.resolve(proceed()).then(() => 'closed');
+const runDirectly = (proceed: () => void | Promise<void>): Promise<boolean> =>
+  Promise.resolve(proceed()).then(() => true);
 
 /**
  * The mail search: the text query, a contact picked from its suggestions,

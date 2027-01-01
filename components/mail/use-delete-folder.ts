@@ -22,10 +22,9 @@ import { assertRemovable, assertSameTree, destroyFolders, FolderReceivedMail, Fo
 import type { EmailStore } from '@/stores/email/types';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { MailAsk } from '@/components/email/mail-ask';
-import type { ComposerCloseOutcome } from '@/components/email/email-composer';
 
-const runDirectly = (proceed: () => void | Promise<void>): Promise<ComposerCloseOutcome> =>
-  Promise.resolve(proceed()).then(() => 'closed');
+const runDirectly = (proceed: () => void | Promise<void>): Promise<boolean> =>
+  Promise.resolve(proceed()).then(() => true);
 
 export function isPlainFolder(state: EmailStore) {
   return !state.selectedKeyword && !state.isUnifiedView && !state.searchQuery.trim() && isFilterEmpty(state.searchFilters);
@@ -45,7 +44,7 @@ function needsPermanentDelete(folder: Mailbox, trash: Mailbox | undefined, folde
 /** One question and one Undo for the folder row, Settings, Delete and a drop on Trash. */
 export function useDeleteFolder(
   ask: Pick<MailAsk, 'confirm'>,
-  beforeLeaveList: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome> = runDirectly,
+  beforeLeaveList: (proceed: () => void | Promise<void>) => Promise<boolean> = runDirectly,
 ) {
   const store = useEmailStoreApi();
   const t = useTranslations();
@@ -147,8 +146,8 @@ export function useDeleteFolder(
         && (openMsg.sourceAccountId ?? source.getAccountId()) === (owner ?? source.getAccountId())
         && tree.some(m => openMsg.mailboxIds[m.id]);
       if (affectsOpenFolder || affectsOpenEmail) {
-        const outcome = await beforeLeaveList(() => {});
-        if (outcome !== 'closed' || epoch !== currentStoreEpoch() || !connected()) return false;
+        const closed = await beforeLeaveList(() => {});
+        if (!closed || epoch !== currentStoreEpoch() || !connected()) return false;
       }
       failure = 'mailbox_context_menu.toast_error_delete';
       if (emailHooks.onBeforeMailboxDelete.size && !await emailHooks.onBeforeMailboxDelete.intercept({ mailboxId: folder.id, name })) return false;

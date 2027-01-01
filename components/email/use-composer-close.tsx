@@ -3,6 +3,10 @@
 import { useState, useRef, useEffect, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from '@/lib/compose/draft-close-toast';
+import { watchUserEdits } from '@/lib/compose/user-edits';
+import { pluginWriteRunning } from '@/lib/plugin-sandbox/composer-registry';
+import { onSendQuestion } from '@/lib/outgoing/send-pipeline';
+import { subscribe as subscribeHostDialogs } from '@/lib/plugin-sandbox/host-dialog';
 import { waitForPendingUploads } from '@/lib/email-composer-utils';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { askInWindow } from '@/lib/desktop/dialog-window';
@@ -31,6 +35,7 @@ export type ComposerRequestClose = (
 interface CloseOptions extends Pick<EmailComposerProps,
   'onClose' | 'onDiscardDraft' | 'onRestoreDiscarded' | 'onDiscardStarted' | 'requestCloseRef'> {
   attachmentsRef: RefObject<ComposerAttachment[]>;
+  composerRootRef?: RefObject<HTMLElement | null>;
   cancelSendAttempt: () => void;
   clearStateSnapshot: () => void;
   finishEdits: () => void;
@@ -45,7 +50,8 @@ export function useComposerClose(
 ) {
   const {
     onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef, attachmentsRef,
-    cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent, isSendActive, keptDraftToastRef,
+    composerRootRef, cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent, isSendActive,
+    keptDraftToastRef,
   } = options;
   const {
     draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
@@ -67,13 +73,51 @@ export function useComposerClose(
     afterClose?: () => void;
     onAbort?: (outcome: 'stayed' | 'overtaken') => void;
   } | null>(null);
+  const stopWatchingPendingRef = useRef<(() => void) | null>(null);
+
+  const stopWatchingPending = () => {
+    stopWatchingPendingRef.current?.();
+    stopWatchingPendingRef.current = null;
+  };
 
   const settlePending = (outcome: ComposerCloseOutcome) => {
+    stopWatchingPending();
     const pending = pendingCloseRef.current;
     pendingCloseRef.current = null;
     if (!pending) return;
     if (outcome === 'closed') pending.afterClose?.();
     else pending.onAbort?.(outcome);
+  };
+  const settlePendingRef = useRef(settlePending);
+  settlePendingRef.current = settlePending;
+
+  // A waiting navigation target only counts while it stays the user's last
+  // action: editing the composer or being asked / answering a sending question
+  // drops it immediately.
+  const watchPendingClose = () => {
+    stopWatchingPending();
+    if (!pendingCloseRef.current) return;
+    const root = composerRootRef?.current ?? null;
+    const isOwnClose = (e: Event) => e.target instanceof Element && !!e.target.closest('[data-testid="composer-close"]');
+    const unwatchEdits = watchUserEdits(root, (event) => {
+      if (!isOwnClose(event)) settlePending('stayed');
+    });
+    const onFieldChange = (event: Event) => {
+      if (pluginWriteRunning() || isOwnClose(event)) return;
+      if (event.target instanceof Element && root?.contains(event.target)) settlePending('stayed');
+    };
+    document.addEventListener('change', onFieldChange, true);
+    const dropOnQuestion = () => {
+      if (isSendActive?.()) settlePending('stayed');
+    };
+    const unwatchQuestions = onSendQuestion(dropOnQuestion);
+    const unwatchDialogs = subscribeHostDialogs(dropOnQuestion);
+    stopWatchingPendingRef.current = () => {
+      unwatchEdits();
+      document.removeEventListener('change', onFieldChange, true);
+      unwatchQuestions();
+      unwatchDialogs();
+    };
   };
 
   // Only the close attempt is cancelled here; uploads keep their existing
@@ -84,7 +128,7 @@ export function useComposerClose(
     const sent = sentRef;
     return () => {
       if (attempts.current) attempts.current.cancelled = true;
-      settlePending(sent.current ? 'closed' : 'stayed');
+      settlePendingRef.current(sent.current ? 'closed' : 'stayed');
     };
   }, [saveCloseAttemptRef, sentRef]);
   const [showCloseDialog, setShowCloseDialog] = useState(false);
@@ -315,9 +359,11 @@ export function useComposerClose(
       pendingCloseRef.current = { afterClose, onAbort: closeOptions?.onAbort };
     }
     if (closeOptions?.waitForSend && isSendActive?.() && !sentRef.current) {
+      watchPendingClose();
       return;
     }
     if (saveCloseAttemptRef.current) {
+      watchPendingClose();
       return;
     }
     if (sentRef.current || uneditedRef.current || (!isDirtyRef.current && !draftIdRef.current)) {
@@ -333,6 +379,7 @@ export function useComposerClose(
       cleanClose();
       return;
     }
+    watchPendingClose();
     void handleSaveDraftAndClose();
   };
 

@@ -28,7 +28,6 @@ import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
 import type { MailboxMoveScope } from "@/stores/email/types";
-import type { ComposerCloseOutcome } from "@/components/email/email-composer";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface FolderActionsOptions {
@@ -42,11 +41,11 @@ interface FolderActionsOptions {
   showListOnPhone: () => void;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
   /** Closes a non-floating composer before bringing up a folder for a destructive prompt. */
-  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome>;
+  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<boolean>;
 }
 
-const runDirectly = (proceed: () => void | Promise<void>): Promise<ComposerCloseOutcome> =>
-  Promise.resolve(proceed()).then(() => 'closed');
+const runDirectly = (proceed: () => void | Promise<void>): Promise<boolean> =>
+  Promise.resolve(proceed()).then(() => true);
 
 /**
  * What a folder's context menu does (the sidebar's, the list header's ⋮, the
@@ -86,19 +85,6 @@ export function useFolderActions({
   const isOtherLoginShown = () => {
     const { viewingAccountId } = emailStore.getState();
     return !!viewingAccountId && viewingAccountId !== useAuthStore.getState().activeAccountId;
-  };
-
-  /**
-   * Before a change from the folder list's menu, which is the active login's: with
-   * another login's folder open, the store would look the id up in that login's folders,
-   * where the same id is another folder.
-   */
-  const toActiveLogin = (mailboxId?: string) => {
-    const { mailboxes: own } = emailStore.getState();
-    if (!isOtherLoginShown()) return;
-    const target = mailboxId ?? (own.find((mb) => mb.role === 'inbox' && !mb.isShared) ?? own[0])?.id;
-    if (target) void openFolder(target).catch(() => {}); // the list says what went wrong
-    else emailStore.getState().selectAccountMailbox(null, '');
   };
 
   const refreshLoginMailboxes = async (viewing: string | null, folderClient: IJMAPClient) => {
@@ -544,6 +530,6 @@ export function useFolderActions({
     handleEmptyUnifiedMailbox, handleCreateSubfolder, handleCreateFolder, folderNaming,
     handleRenameFolder, handleMoveFolder, handleShareFolderFromContextMenu, handleDeleteFolder,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
-    sharingMailbox, setSharingMailboxId, supportsMailboxSharing, toActiveLogin,
+    sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
   };
 }

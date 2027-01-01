@@ -158,27 +158,31 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
   // refresh would leave the old counts indefinitely. Keep the write error
   // even when a background read fails too.
   async function markReadInView(client: IJMAPClient, write: () => Promise<number | null>, mailboxId?: string, change?: FolderChange) {
+    const epoch = currentStoreEpoch();
     const current = captureEmailListView(get);
-    const { selectedMailbox, selectedKeyword, isUnifiedView } = get();
+    const { selectedMailbox, selectedKeyword, isUnifiedView, viewingAccountId } = get();
     const viewingId = loginOfChange(get, change);
+    const sameLogin = viewingAccountId === viewingId;
     // The folder itself, or another view (a tag, the unified inbox, another
     // folder) that may show the same messages.
-    const showsFolder = !!selectedMailbox && !selectedKeyword && !isUnifiedView && (!mailboxId || selectedMailbox === mailboxId);
+    const showsFolder = sameLogin && !!selectedMailbox && !selectedKeyword && !isUnifiedView && (!mailboxId || selectedMailbox === mailboxId);
     try {
       return await write();
     } catch (error) {
-      if (current()) {
+      if (currentStoreEpoch() === epoch) {
         const refresh = async () => {
           if (viewingId) await get().fetchAccountMailboxes(resolveActionClient(get, client, viewingId), viewingId);
           else await get().fetchMailboxes(client);
         };
-        await Promise.allSettled([
-          refresh(),
-          get().fetchTagCounts(client),
-          showsFolder
-            ? get().fetchEmails(client, selectedMailbox, { background: true }) : get().refreshCurrentMailbox(client),
-        ]);
-        if (current()) set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
+        const recovery: Promise<unknown>[] = [refresh()];
+        if (!viewingId) recovery.push(get().fetchTagCounts(client));
+        if (current() && (sameLogin || isUnifiedView)) {
+          recovery.push(showsFolder
+            ? get().fetchEmails(client, selectedMailbox, { background: true })
+            : get().refreshCurrentMailbox(client));
+        }
+        await Promise.allSettled(recovery);
+        if (current() && sameLogin) set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
       }
       throw error;
     }

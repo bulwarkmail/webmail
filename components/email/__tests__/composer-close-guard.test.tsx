@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { EmailComposer, type ComposerRequestClose } from '../email-composer';
+import { registerPreSendCheck } from '@/lib/outgoing/send-pipeline';
+import { useExternalRecipientConfirmStore } from '@/stores/external-recipient-confirm-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { LIVE_REGION_IDS, resetAnnouncerForTests } from '@/lib/announce';
 
@@ -587,6 +589,75 @@ describe('composer close guard with a follow-up', () => {
     await waitFor(() => expect(onAbort).toHaveBeenCalledWith('stayed'));
     expect(afterClose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('drops a waiting navigation click as soon as the user keeps editing the composer', async () => {
+    let finishFirstSave!: (id: string) => void;
+    const createDraft = savingClient(
+      vi.fn()
+        .mockImplementationOnce(() => new Promise<string>((resolve) => { finishFirstSave = resolve; }))
+        .mockResolvedValue('draft-after-edit'),
+    );
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const { requestCloseRef, afterClose } = renderWithCloseRef({ onSend });
+    const onAbort = vi.fn();
+
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+
+    act(() => requestCloseRef.current!(afterClose, { waitForSend: true, onAbort }));
+    expect(onAbort).not.toHaveBeenCalled();
+
+    // Editing the subject drops the stale click immediately.
+    fireEvent.change(screen.getByDisplayValue('Half-written more'), { target: { value: 'Edited again' } });
+    expect(onAbort).toHaveBeenCalledWith('stayed');
+
+    await act(async () => { finishFirstSave('draft-1'); });
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(afterClose).not.toHaveBeenCalled();
+  });
+
+  it('drops a waiting navigation click when a sending question is asked or answered', async () => {
+    savingClient();
+    let answerPrompt!: (ok: boolean) => void;
+    const unregister = registerPreSendCheck('confirm-before-send', 1, () => new Promise<boolean>((resolve) => {
+      answerPrompt = resolve;
+    }));
+    try {
+      const onSend = vi.fn().mockResolvedValue(undefined);
+      const { requestCloseRef, afterClose } = renderWithCloseRef({ onSend });
+      const onAbort = vi.fn();
+
+      fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+      await waitFor(() => expect(answerPrompt).toBeTypeOf('function'));
+
+      // Clicking a folder while the sending question is open gets dropped once answered.
+      act(() => requestCloseRef.current!(afterClose, { waitForSend: true, onAbort }));
+      await act(async () => { answerPrompt(true); });
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+      expect(onAbort).toHaveBeenCalledWith('stayed');
+      expect(afterClose).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
+
+    // A question that opens after a click (e.g. external recipients) drops the earlier click too.
+    let finishFirstSave!: (id: string) => void;
+    const createDraft = savingClient(vi.fn(() => new Promise<string>((resolve) => { finishFirstSave = resolve; })));
+    const onSend2 = vi.fn().mockResolvedValue(undefined);
+    const second = renderWithCloseRef({ onSend: onSend2 });
+    const onAbort2 = vi.fn();
+    fireEvent.click(screen.getAllByTestId('composer-send').at(-1)!);
+    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+    act(() => second.requestCloseRef.current!(second.afterClose, { waitForSend: true, onAbort: onAbort2 }));
+    expect(onAbort2).not.toHaveBeenCalled();
+    act(() => {
+      void useExternalRecipientConfirmStore.getState().ask([{ address: 'ext@other.test', domain: 'other.test', field: 'to' }]);
+    });
+    expect(onAbort2).toHaveBeenCalledWith('stayed');
+    act(() => { useExternalRecipientConfirmStore.getState().cancelAll(); });
+    await act(async () => { finishFirstSave('draft-ext'); });
+    expect(second.afterClose).not.toHaveBeenCalled();
   });
 
   it('lets a message that is already being sent go out when requestClose is called', async () => {

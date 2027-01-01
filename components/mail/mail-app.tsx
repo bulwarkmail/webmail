@@ -9,7 +9,7 @@ import { useConfig } from "@/hooks/use-config";
 import { productName } from "@/lib/product-name";
 import { displayText } from "@/lib/bidi";
 import { MessageListTabs, useMessageListPanelProps } from "@/components/email/message-list-tabs";
-import type { ComposerCloseOutcome, ComposerDraftData } from "@/components/email/email-composer";
+import type { ComposerDraftData } from "@/components/email/email-composer";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { ReplyDock, type DockedMessage } from "@/components/mail/reply-dock";
 import { toUnicodeEmail } from "@/lib/idn";
@@ -1820,33 +1820,32 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
 
   // Closes a non-floating composer through its own close (keeping the draft,
-  // asking when saving fails) before running `proceed`. Always settles with
-  // 'closed' (proceed ran), 'stayed' (save failed/cancelled or send failed),
-  // or 'overtaken' (a newer navigation target replaced this one).
-  // Mountain View's floating window stays open across navigation (#1229); with
-  // `keepInline`, an inline reply there also stays open so folder navigation
-  // moves it into the floating window.
+  // asking when saving fails) before running `proceed`. Resolves true once
+  // `proceed` ran, or false when the composer stayed open or a newer click
+  // took its place. Mountain View's floating window stays open across
+  // navigation (#1229); with `keepInline`, an inline reply there also stays
+  // open so folder navigation moves it into the floating window.
   const closeComposerThen = (
     proceed: () => void | Promise<void>,
     opts?: { keepInline?: boolean },
-  ): Promise<ComposerCloseOutcome> => {
+  ): Promise<boolean> => {
     const staysOpen = floatingComposer || (opts?.keepInline && mvInlineReply);
     if (!showComposerRef.current || staysOpen) {
-      return Promise.resolve(proceed()).then(() => 'closed' as const);
+      return Promise.resolve(proceed()).then(() => true);
     }
     const requestClose = composerRequestCloseRef.current;
     if (!requestClose) {
       clearComposer();
-      return Promise.resolve(proceed()).then(() => 'closed' as const);
+      return Promise.resolve(proceed()).then(() => true);
     }
-    return new Promise<ComposerCloseOutcome>((resolve, reject) => {
+    return new Promise<boolean>((resolve, reject) => {
       requestClose(
         () => {
-          Promise.resolve(proceed()).then(() => resolve('closed'), reject);
+          Promise.resolve(proceed()).then(() => resolve(true), reject);
         },
         {
           waitForSend: true,
-          onAbort: (outcome) => resolve(outcome),
+          onAbort: () => resolve(false),
         },
       );
     });
@@ -2142,7 +2141,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   ): Promise<OpenEmailOutcome> => {
     const activeClient = useAuthStore.getState().client ?? client;
     if (!activeClient || !email) return new Error('the mail page is not ready');
-    setCursorOnly(false);
+    setCursorOnly(!!opts?.cursor);
     setOpenFailure(null);
     if (!opts?.cursor) closePhoneConversation();
 
@@ -2303,7 +2302,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       if (currentStoreEpoch() !== epoch) return;
       outcome = await openSelectedEmail(email, opts);
     });
-    if (closed !== 'closed') return new Error('composer stayed open');
+    if (!closed) return new Error('composer stayed open');
     return outcome;
   };
 
@@ -2655,7 +2654,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, openInTabRef, paneConversationView,
               proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, searchFilters,
               searchMailboxId, searchQuery, selectEmail, selectedEmail: picked, selectedMailbox, selectionPaneHost,
-              setCursorOnly, setRescheduleTarget, t, toastUpdateFailure,
+              setRescheduleTarget, t, toastUpdateFailure,
               toggleStarWithUndo: toggleStarRow, viewMailboxes, viewingAccountId, windowDoubleClick,
               onRetry: () => reloadCurrentList(), onOpenedElsewhere: uncoverList, showSource,
             })}

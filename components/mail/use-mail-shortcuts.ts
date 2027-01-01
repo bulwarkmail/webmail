@@ -241,17 +241,11 @@ export function useMailShortcuts({
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
       const next = stepFrom(1);
-      if (next) {
-        void handleEmailSelect(next, { cursor: keysMoveCursor });
-        if (keysMoveCursor) setCursorOnly(true);
-      }
+      if (next) void handleEmailSelect(next, { cursor: keysMoveCursor });
     },
     onPreviousEmail: () => {
       const previous = stepFrom(-1);
-      if (previous) {
-        void handleEmailSelect(previous, { cursor: keysMoveCursor });
-        if (keysMoveCursor) setCursorOnly(true);
-      }
+      if (previous) void handleEmailSelect(previous, { cursor: keysMoveCursor });
     },
     // `n`: open the next unread message below the current one, in the order
     // the list has loaded. Only the loaded rows count; say so when none is

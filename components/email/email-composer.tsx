@@ -99,8 +99,8 @@ import { ComposerTitle } from "./composer-title";
 import { ComposerIdentityOptions } from "./composer-identity-options";
 import { ComposerDiscardButton, ComposerSendButton } from "./composer-send-buttons";
 import { canRenameChip, useComposerAttachmentActions } from "./use-composer-attachment-actions";
-import { useComposerClose, type ComposerCloseOptions, type ComposerCloseOutcome, type ComposerRequestClose } from "./use-composer-close";
-export type { ComposerCloseOptions, ComposerCloseOutcome, ComposerRequestClose };
+import { useComposerClose, type ComposerCloseOptions, type ComposerRequestClose } from "./use-composer-close";
+export type { ComposerCloseOptions, ComposerRequestClose };
 import { serializeEditorContent } from "@/components/email/quoted-html";
 import { containsEmbeddedSignature } from "@/components/email/signature-markers";
 import { buildInitialBody, withSignatureEmbedded } from "@/components/email/compose-initial-body";
@@ -171,7 +171,7 @@ import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
 import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
-import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
+import { finalizeOutgoing, runPreSendChecks, noteSendQuestion, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { sniffFile } from "@/lib/outgoing/send-check-payload";
@@ -1223,7 +1223,15 @@ function ComposerSession({
   };
   // Asks before sending at once when the account can't hold a message back.
   const { dialogProps: noDelayDialogProps, confirm: confirmNoDelay } = useConfirmDialog();
-  const { dialogProps: sendConfirmDialogProps, confirm: confirmSend } = useConfirmDialog();
+  const { dialogProps: sendConfirmDialogProps, confirm: rawConfirmSend } = useConfirmDialog();
+  const confirmSend: typeof rawConfirmSend = async (opts) => {
+    noteSendQuestion();
+    try {
+      return await rawConfirmSend(opts);
+    } finally {
+      noteSendQuestion();
+    }
+  };
   // Send's menu (schedule, plugins): the ContextMenu, as every menu (R6).
   const sendMenu = useContextMenu<null>();
   const showSendMenu = sendMenu.contextMenu.isOpen;
@@ -4080,10 +4088,12 @@ function ComposerSession({
       if (composerEdits.holdsEdits()) {
         if (confirmingSendRef.current) return;
         confirmingSendRef.current = true;
+        noteSendQuestion();
         try {
           if (!(await composerEdits.confirmSend())) return;
         } finally {
           confirmingSendRef.current = false;
+          noteSendQuestion();
         }
         if (isSendingRef.current || attempt.cancelled) return;
       }
@@ -4131,7 +4141,7 @@ function ComposerSession({
     isSavingAndClosing, saveFailureDialog, uploadWait,
   } = useComposerClose(draftVersion, draftSession, {
     onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef,
-    attachmentsRef, cancelSendAttempt, clearStateSnapshot, finishEdits: () => composerEdits.finish(),
+    attachmentsRef, composerRootRef, cancelSendAttempt, clearStateSnapshot, finishEdits: () => composerEdits.finish(),
     hasDraftContent: () => draftHasContent(draftRecipients().toAddresses),
     isSendActive: () => !!sendAttemptRef.current && !sendAttemptRef.current.cancelled,
     keptDraftToastRef,
