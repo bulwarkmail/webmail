@@ -206,24 +206,7 @@ export function useListboxFocus(listRef: RefObject<HTMLElement | null>, activeKe
       if (el !== target) el.setAttribute("tabindex", "-1");
     });
     if (!target) return;
-    let tabIndexFrame: number | null = null;
-    if (target.getAttribute("tabindex") !== "0") {
-      // Flipping tabindex on the currently focused element right after a DOM
-      // commit forces Chromium to re-check focusability synchronously. Since
-      // the row already has focus, deferring by one animation frame keeps Tab
-      // order intact without forcing a layout.
-      if (target === document.activeElement && typeof requestAnimationFrame === "function") {
-        tabIndexFrame = requestAnimationFrame(() => {
-          tabIndexFrame = null;
-          if (target.isConnected && target.getAttribute("tabindex") !== "0") target.setAttribute("tabindex", "0");
-        });
-      } else {
-        target.setAttribute("tabindex", "0");
-      }
-    }
-    const cancelDeferredTabIndex = () => {
-      if (tabIndexFrame !== null) cancelAnimationFrame(tabIndexFrame);
-    };
+    if (target.getAttribute("tabindex") !== "0") target.setAttribute("tabindex", "0");
     // The list keeps a row on screen for the next message at its place (a
     // folder switch, a search; see useRowSlots). A focused row that now shows
     // another message hands the focus on through the list to its Tab stop,
@@ -233,14 +216,13 @@ export function useListboxFocus(listRef: RefObject<HTMLElement | null>, activeKe
     if (held && document.activeElement === held.row && held.row.getAttribute(ROW_KEY_ATTR) !== held.key) {
       focusedRow.current = null;
       list.focus({ preventScroll: true });
-      return cancelDeferredTabIndex;
+      return;
     }
-    if (!follow.current || !row) return cancelDeferredTabIndex;
+    if (!follow.current || !row) return;
     follow.current = false;
     const active = document.activeElement;
     if (active && active !== row && list.contains(active)) {
       row.focus({ preventScroll: false });
     }
-    return cancelDeferredTabIndex;
   }, [listRef, activeKey, renderVersion]);
 }
