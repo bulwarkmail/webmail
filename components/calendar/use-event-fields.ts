@@ -275,6 +275,7 @@ export function useEventCalendar(
   // New events go to the account on screen (pim-p2-4): the calendar last
   // picked there, else its default one. Never a task list (pim-p2-2).
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
+  const accountClientsActiveId = useCalendarStore((s) => s.accountClientsActiveId);
   const lastEventCalendarIds = useCalendarStore((s) => s.lastEventCalendarIds);
   const preferred = useCollectionDefaults('calendar', calendars).current;
   const [calendarId, setCalendarId] = useState<string>(() => {
@@ -302,8 +303,8 @@ export function useEventCalendar(
   );
   // Whether the selected calendar belongs to another JMAP account or login than the event.
   const isCrossAccountMove = useMemo(
-    () => !!event && isInOtherAccount(event, { [calendarId]: true }, calendars, activeLocalAccountId),
-    [event, calendarId, calendars, activeLocalAccountId],
+    () => !!event && isInOtherAccount(event, { [calendarId]: true }, calendars, accountClientsActiveId),
+    [event, calendarId, calendars, accountClientsActiveId],
   );
   // Only the calendar's owner sets an event's privacy (Stalwart answers a
   // sharee's change with forbidden), so a shared calendar offers no field.

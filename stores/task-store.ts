@@ -319,7 +319,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     if (source.localAccountId) {
       const dest = updates.calendarIds ? stripCalendarIds(updates.calendarIds) : null;
       const sourceClient = resolveAccountClient(client, source.localAccountId);
-      if (dest?.localAccountId && dest.localAccountId !== source.localAccountId && before) {
+      if (dest?.localAccountId && dest.localAccountId !== source.localAccountId) {
         // Into a list of another login: use the safe 5-step cross-account move
         // (fresh read, uid pre-check, attachment transfer, verification, rollback).
         const destClient = resolveAccountClient(client, dest.localAccountId);

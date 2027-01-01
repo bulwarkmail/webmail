@@ -6,11 +6,13 @@ import { useCalendarStore } from "@/stores/calendar-store";
 import { toast, useToastStore } from "@/stores/toast-store";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { baseEventStoreId, isServerRecurrenceInstance, storeIdBeside } from "@/lib/recurrence-instances";
-import { movedEvent, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from "@/lib/recurrence-series-changes";
+import { movedEvent, whenAfterMove, type EventEditorState } from "@/lib/recurrence-series-changes";
 import { deleteOccurrence, saveOccurrenceEdit } from "@/lib/recurrence-scope-edit";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
 import { isInOtherAccount } from "@/stores/calendar/routing";
-import { CalendarMoveError } from "@/lib/jmap/calendar-move";
+import { assertEventMovableAcrossAccounts, CalendarMoveError } from "@/lib/jmap/calendar-move";
+import { useOfflineStore } from "@/lib/offline/state";
+import type { EventSaveOptions } from "@/components/calendar/event-modal";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useAuthStore } from "@/stores/auth-store";
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
@@ -201,13 +203,26 @@ export function useCalendarSave(
     refetchCurrentRange, describeError, t, tOffline, setShowEventModal, setEditEvent, orWithoutTelling,
   ]);
 
-  const handleSaveEvent = useCallback(async (data: Partial<CalendarEvent>, requestedScheduling?: boolean, editor?: EventEditorState, scope: RecurrenceEditScope = "this") => {
+  const handleSaveEvent = useCallback(async (
+    data: Partial<CalendarEvent>,
+    requestedScheduling?: boolean,
+    editor?: EventEditorState,
+    scope: RecurrenceEditScope = "this",
+    saveOptions?: EventSaveOptions,
+  ) => {
     if (!client) { toast.error(t("notifications.event_error")); return; }
+    // Decision G: capture epoch & auth client at the click (before any await)
+    // so an account switch or sign-out while a move runs never touches the new
+    // account's editor or shows a toast/Undo there.
+    const startEpoch = currentStoreEpoch();
+    const startAuthClient = useAuthStore.getState().client;
+    const isSameSession = () => currentStoreEpoch() === startEpoch && useAuthStore.getState().client === startAuthClient;
+
     const save = async (sendSchedulingMessages: boolean | undefined): Promise<void> => {
       try {
         if (editEvent) {
           const recurring = isRecurringEvent(editEvent);
-          const { calendars: allCalendars, accountClientsActiveId } = useCalendarStore.getState();
+          const { calendars: allCalendars, accountClientsActiveId, isSubscriptionCalendar } = useCalendarStore.getState();
           if (isInOtherAccount(editEvent, data.calendarIds, allCalendars, accountClientsActiveId)) {
             if (recurring && scope !== "all") {
               throw new CalendarMoveError("occurrence");
@@ -216,54 +231,141 @@ export function useCalendarSave(
             if (!destCalendarId) throw new CalendarMoveError("readonly");
             const sourceCalendarId = getPrimaryCalendarId(editEvent);
             const userEmails = userEmailsFor(editEvent);
-            let targetEvent = editEvent;
-            let moveUpdates: Partial<CalendarEvent> = data;
-            if (recurring) {
-              const master = await findMasterEvent(editEvent);
-              if (!master) throw new CalendarMoveError("occurrence");
-              targetEvent = master;
-              if (editor) {
-                moveUpdates = seriesUpdatesFromOccurrence(editEvent, master, data, editor, {
-                  userEmail: userEmails[0],
-                  userEmails,
-                  resolveName: resolveContactName,
-                });
-              } else {
-                const { recurrenceId: _rid, ...rest } = data;
-                moveUpdates = rest;
-              }
+
+            // Decision A: check move eligibility & connectivity BEFORE saving
+            // any edit so nobody saves half by surprise.
+            const offline = useOfflineStore.getState();
+            if (
+              (typeof navigator !== "undefined" && navigator.onLine === false)
+              || offline.browserOffline
+              || offline.startedOffline
+            ) {
+              throw new CalendarMoveError("offline");
             }
-            const moved = await moveEventToAccount(client, targetEvent, destCalendarId, {
-              updates: moveUpdates,
+            assertEventMovableAcrossAccounts(editEvent, {
+              calendars: allCalendars,
+              isSubscriptionCalendar,
               userEmails,
+              destCalendarId,
+              updates: data,
               scope: recurring ? "all" : undefined,
             });
-            // null: a plugin stopped the move and said why; keep the editor open.
-            if (!moved) return;
+
+            // Determine whether anything besides the calendar changed.
+            const hasOtherChanges = saveOptions?.hasOtherChanges ?? hasNonCalendarUpdates(editEvent, data);
+
+            // Decision A: edit first in the source account, then move unchanged.
+            let editSaved = false;
+            if (hasOtherChanges) {
+              const sourceData: Partial<CalendarEvent> = { ...data, calendarIds: editEvent.calendarIds };
+              if (recurring) {
+                const editResult = await saveOccurrenceEdit("all", {
+                  event: editEvent,
+                  updates: sourceData,
+                  editor,
+                  sendScheduling: false,
+                  userEmails,
+                  resolveName: resolveContactName,
+                }, { client, updateEvent, createEvent, findMasterEvent });
+                if (!editResult || editResult === "stopped") return;
+              } else {
+                const editOk = await updateEvent(client, editEvent.id, sourceData, false);
+                if (!editOk) return;
+              }
+              editSaved = true;
+            }
+
+            let targetEvent = editEvent;
+            if (recurring) {
+              const master = await findMasterEvent(editEvent);
+              if (!master) {
+                if (editSaved && isSameSession()) {
+                  setShowEventModal(false);
+                  setEditEvent(null);
+                  toast.error(t("notifications.event_saved_move_failed", {
+                    reason: describeError(new CalendarMoveError("occurrence"), t("notifications.event_move_error")),
+                  }));
+                  return;
+                }
+                throw new CalendarMoveError("occurrence");
+              }
+              targetEvent = master;
+            }
+
+            let moved: CalendarEvent | null;
+            try {
+              moved = await moveEventToAccount(client, targetEvent, destCalendarId, {
+                userEmails,
+                scope: recurring ? "all" : undefined,
+              });
+            } catch (moveError) {
+              if (!isSameSession()) return;
+              if (editSaved) {
+                setShowEventModal(false);
+                setEditEvent(null);
+                const reason = describeError(moveError, t("notifications.event_move_error"));
+                if (
+                  moveError instanceof CalendarMoveError
+                  && (moveError.code === "both_exist" || moveError.code === "delete_uncertain")
+                ) {
+                  toast.error(reason);
+                } else {
+                  toast.error(t("notifications.event_saved_move_failed", { reason }));
+                }
+                return;
+              }
+              throw moveError;
+            }
+
+            // null: a plugin stopped the move and said why.
+            if (!moved) {
+              if (editSaved && isSameSession()) {
+                setShowEventModal(false);
+                setEditEvent(null);
+                toast.success(t("notifications.event_updated"));
+              }
+              return;
+            }
+
+            // Decision G: after a login switch or sign-out, leave the new account's UI alone.
+            if (!isSameSession()) return;
+
             if (data.start) {
               focusCalendarOnEvent({ start: data.start, showWithoutTime: data.showWithoutTime ?? editEvent.showWithoutTime });
             }
             setShowEventModal(false);
             setEditEvent(null);
-            const epoch = currentStoreEpoch();
-            const startedAuthClient = useAuthStore.getState().client;
-            let undone = false;
+            // Decision A & H: Undo takes back the move only and can be retried after a failure.
+            let undoInFlight = false;
+            let undoDone = false;
+            const runUndo = () => {
+              if (!sourceCalendarId || undoInFlight || undoDone) return;
+              if (!isSameSession()) return;
+              undoInFlight = true;
+              void moveEventToAccount(client, moved, sourceCalendarId, {
+                userEmails: userEmailsFor(moved),
+                scope: isRecurringEvent(moved) ? "all" : undefined,
+              }).then((restored) => {
+                undoInFlight = false;
+                if (!restored) return;
+                undoDone = true;
+                if (isSameSession()) toast.success(t("notifications.event_moved"));
+              }).catch((error: unknown) => {
+                undoInFlight = false;
+                if (isSameSession()) {
+                  toast.error(describeError(error, t("notifications.event_move_error")), {
+                    action: {
+                      label: t("status.retry"),
+                      onClick: runUndo,
+                    },
+                  });
+                }
+              });
+            };
             const toastId = toast.success(t("notifications.event_moved"), {
               action: sourceCalendarId ? {
                 label: t("notifications.undo"),
-                onClick: () => {
-                  if (undone) return;
-                  if (currentStoreEpoch() !== epoch || useAuthStore.getState().client !== startedAuthClient) return;
-                  undone = true;
-                  void moveEventToAccount(client, moved, sourceCalendarId, {
-                    userEmails: userEmailsFor(moved),
-                    scope: isRecurringEvent(moved) ? "all" : undefined,
-                  }).then((restored) => {
-                    if (restored) toast.success(t("notifications.event_moved"));
-                  }).catch((error: unknown) => {
-                    toast.error(describeError(error, t("notifications.event_move_error")));
-                  });
-                },
+                onClick: runUndo,
               } : undefined,
             });
             keepEventClearOfToast(moved.id, toastId);
@@ -324,7 +426,9 @@ export function useCalendarSave(
           if (ok) await save(false);
           return;
         }
-        toast.error(describeError(error, t("notifications.event_error")));
+        if (isSameSession()) {
+          toast.error(describeError(error, t("notifications.event_error")));
+        }
       }
     };
     await save(requestedScheduling);
@@ -335,6 +439,18 @@ export function useCalendarSave(
   ]);
 
   return { changeSeries, orWithoutTelling, revealAt, handleSaveEvent };
+}
+
+/** Whether `data` modifies any field of `event` besides its calendar assignment. */
+function hasNonCalendarUpdates(event: CalendarEvent, data: Partial<CalendarEvent>): boolean {
+  for (const [key, value] of Object.entries(data)) {
+    if (key === "calendarIds" || value === undefined) continue;
+    const prev = (event as unknown as Record<string, unknown>)[key];
+    if (JSON.stringify(prev ?? null) !== JSON.stringify(value ?? null)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

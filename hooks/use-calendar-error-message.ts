@@ -24,6 +24,7 @@ export function useCalendarErrorMessage(): (error: unknown, fallback: string) =>
       return /[\u3040-\u30ff\u4e00-\u9fff]$/.test(what) ? `${what}。${why}` : `${what}. ${why}`;
     }
     if (error instanceof CalendarMoveError) {
+      const prefix = error.kind === "task" ? "task_move_" : "event_move_";
       switch (error.code) {
         case "guests": return t("event_move_guests");
         case "invitation": return t("event_move_invitation");
@@ -31,18 +32,21 @@ export function useCalendarErrorMessage(): (error: unknown, fallback: string) =>
         case "readonly": return t("event_move_readonly");
         case "subscription": return t("event_move_subscription");
         case "birthday": return t("event_move_birthday");
-        case "offline": return t("event_move_offline");
-        case "already_exists": return t("event_move_already_exists");
+        case "offline": return t(`${prefix}offline`);
+        case "already_exists": return t(`${prefix}already_exists`);
         case "attachment_failed":
           return error.attachmentName
             ? t("event_move_attachment_failed", { name: error.attachmentName })
             : t("event_move_attachment_failed_generic");
-        case "verification_failed": return t("event_move_verification_failed");
-        case "delete_refused": return t("event_move_delete_refused");
-        case "both_exist": return t("event_move_both_exist");
-        case "create_uncertain": return t("event_move_create_uncertain");
-        case "delete_uncertain": return t("event_move_delete_uncertain");
-        case "not_found": return t("event_move_not_found");
+        case "verification_failed": return t(`${prefix}verification_failed`);
+        case "delete_refused": return t(`${prefix}delete_refused`);
+        case "both_exist": return t(`${prefix}both_exist`);
+        case "create_uncertain": return t(`${prefix}create_uncertain`);
+        case "delete_uncertain": return t(`${prefix}delete_uncertain`);
+        case "not_found": return t(`${prefix}not_found`);
+        case "changed_elsewhere": return t(`${prefix}changed_elsewhere`);
+        case "custom_timezone": return t("event_move_custom_timezone");
+        case "private_in_shared": return t("event_move_private_in_shared");
       }
     }
     if (error instanceof OtherAccountCalendarError) return t("event_move_other_account");

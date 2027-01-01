@@ -118,15 +118,15 @@ export interface CalendarStore {
   /**
    * Moves an event (or whole recurring series) into a calendar of another
    * account (a shared calendar on the same server, or another signed-in login).
-   * Reads fresh, creates there with `sendSchedulingMessages: false`, compares,
-   * then removes the original. Resolves to null when a plugin stopped it.
+   * Reads fresh, creates there unchanged with `sendSchedulingMessages: false`,
+   * compares, re-reads and destroys the original with `ifInState`. Resolves to
+   * null when a plugin stopped it.
    */
   moveEventToAccount: (
     client: IJMAPClient,
     event: CalendarEvent,
     destCalendarId: string,
     options?: {
-      updates?: Partial<CalendarEvent>;
       userEmails?: string[];
       scope?: 'this' | 'this_and_future' | 'all';
     },

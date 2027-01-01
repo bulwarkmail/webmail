@@ -13,6 +13,7 @@ import { CalendarMoveError, type CalendarMoveErrorCode } from '@/lib/jmap/calend
 import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-channel';
 import { makeCalendar } from '@/stores/__tests__/helpers/calendars';
 import { setClientLookup } from '@/stores/client-registry';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarSave } from '@/components/calendar/use-calendar-save';
@@ -36,13 +37,15 @@ function makeFakeMoveClient(accountMap: Record<string, Map<string, Record<string
     getCalendarObjectFull: vi.fn(async (id: string, accountId?: string) => {
       const acc = accountId ?? primaryAccountId;
       const found = accountMap[acc]?.get(id);
-      return found ? structuredClone(found) : null;
+      return found ? { object: structuredClone(found), state: 's1' } : null;
     }),
-    findCalendarObjectIdsByUid: vi.fn(async (uid: string, accountId?: string) => {
+    findCalendarObjectIdsByUid: vi.fn(async (uid: string, accountId?: string, options?: { inCalendar?: string }) => {
       const acc = accountId ?? primaryAccountId;
       const map = accountMap[acc];
       if (!map) return [];
-      return Array.from(map.values()).filter((e) => e.uid === uid).map((e) => String(e.id));
+      return Array.from(map.values())
+        .filter((e) => e.uid === uid && (!options?.inCalendar || (e.calendarIds as Record<string, boolean>)?.[options.inCalendar]))
+        .map((e) => String(e.id));
     }),
     createCalendarObjectRaw: vi.fn(async (payload: Record<string, unknown>, accountId?: string) => {
       const acc = accountId ?? primaryAccountId;
@@ -54,6 +57,18 @@ function makeFakeMoveClient(accountMap: Record<string, Map<string, Record<string
       const acc = accountId ?? primaryAccountId;
       accountMap[acc]?.delete(id);
     }),
+    updateCalendarEvent: vi.fn(async (id: string, updates: Record<string, unknown>, _send?: boolean, accountId?: string) => {
+      const acc = accountId ?? primaryAccountId;
+      const existing = accountMap[acc]?.get(id);
+      if (existing) accountMap[acc]!.set(id, { ...existing, ...updates });
+      return true;
+    }),
+    getCalendarEvent: vi.fn(async (id: string, accountId?: string) => {
+      const acc = accountId ?? primaryAccountId;
+      const found = accountMap[acc]?.get(id);
+      return found ? structuredClone(found) : null;
+    }),
+    uploadBlob: vi.fn(async () => ({ blobId: 'up-1', type: 'text/plain', size: 4 })),
     queryAllCalendarEvents: vi.fn(async (_filter: unknown, _sort?: unknown, _limit?: unknown, opts?: { accountIds?: string[] }) => {
       const accs = opts?.accountIds ?? Object.keys(accountMap);
       const out: CalendarEvent[] = [];
@@ -152,9 +167,9 @@ describe('EventModal cross-account editing UX', () => {
     expect(radiosBack.every((r) => !r.disabled)).toBe(true);
   });
 
-  it('prevents closing the editor via Close, Cancel, or Escape while a move/save is in flight', async () => {
-    let finishSave!: () => void;
-    const onSave = vi.fn(() => new Promise<void>((resolve) => { finishSave = resolve; }));
+  it('does NOT lock closing for hanging ordinary saves, and unlocks cross-account moves after the timeout cap (Decision F, Item 6)', async () => {
+    let finishOrdinary!: () => void;
+    const onSaveOrdinary = vi.fn(() => new Promise<void>((resolve) => { finishOrdinary = resolve; }));
     const onClose = vi.fn();
     const onSavingChange = vi.fn();
     const ev = {
@@ -163,14 +178,85 @@ describe('EventModal cross-account editing UX', () => {
       calendarIds: { 'cal-a': true }, accountId: 'acc-a', isOrigin: true,
     } as unknown as CalendarEvent;
 
+    const { unmount } = render(
+      <EventModal
+        event={ev}
+        startInEditMode
+        calendars={[calA, calB]}
+        onSave={onSaveOrdinary}
+        onClose={onClose}
+        onSavingChange={onSavingChange}
+        currentUserEmails={['alice@a.test']}
+      />,
+    );
+
+    // Ordinary same-account save that hangs: Close, Cancel, and Escape stay usable!
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Meeting edited' } });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await vi.waitFor(() => expect(onSaveOrdinary).toHaveBeenCalled());
+    expect(onSavingChange).not.toHaveBeenCalledWith(true);
+    expect(screen.getByLabelText('close')).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'form.cancel' })).not.toBeDisabled();
+    fireEvent.click(screen.getByLabelText('close'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await act(async () => { finishOrdinary(); });
+    unmount();
+
+    // Cross-account move: locks closing initially, then releases after moveLockTimeoutMs!
+    let finishMove!: () => void;
+    const onSaveMove = vi.fn(() => new Promise<void>((resolve) => { finishMove = resolve; }));
+    const onCloseMove = vi.fn();
+    const onSavingChangeMove = vi.fn();
     render(
       <EventModal
         event={ev}
         startInEditMode
         calendars={[calA, calB]}
+        onSave={onSaveMove}
+        onClose={onCloseMove}
+        onSavingChange={onSavingChangeMove}
+        moveLockTimeoutMs={60}
+        currentUserEmails={['alice@a.test']}
+      />,
+    );
+
+    fireEvent.change(screen.getByTestId('calendar-select'), { target: { value: calB.id } });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await vi.waitFor(() => expect(onSaveMove).toHaveBeenCalled());
+    expect(onSavingChangeMove).toHaveBeenCalledWith(true);
+    expect(screen.getByLabelText('close')).toBeDisabled();
+
+    // After timeout elapses, the editor unlocks even though the move is still running!
+    await vi.waitFor(() => expect(screen.getByLabelText('close')).not.toBeDisabled(), { timeout: 1000 });
+    expect(onSavingChangeMove).toHaveBeenLastCalledWith(false);
+    fireEvent.click(screen.getByLabelText('close'));
+    expect(onCloseMove).toHaveBeenCalledTimes(1);
+    await act(async () => { finishMove(); });
+  });
+
+  it('refuses cross-account move with guests BEFORE uploading any new attachment (Decision A, Item 18)', async () => {
+    const accounts = { 'acc-a': new Map(), 'acc-b': new Map() };
+    const client = makeFakeMoveClient(accounts, 'acc-a');
+    useAuthStore.setState({ client: client as never });
+    const onSave = vi.fn();
+    const meeting = {
+      id: 'ev-g', uid: 'u-g', '@type': 'Event', title: 'With guest', description: '',
+      start: '2026-11-10T09:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin', showWithoutTime: false,
+      calendarIds: { 'cal-a': true }, accountId: 'acc-a', isOrigin: true,
+      organizerCalendarAddress: 'mailto:alice@a.test',
+      participants: {
+        p1: { '@type': 'Participant', email: 'alice@a.test', roles: { owner: true } },
+        p2: { '@type': 'Participant', email: 'bob@a.test', roles: { attendee: true } },
+      },
+    } as unknown as CalendarEvent;
+
+    render(
+      <EventModal
+        event={meeting}
+        startInEditMode
+        calendars={[calA, calB]}
         onSave={onSave}
-        onClose={onClose}
-        onSavingChange={onSavingChange}
+        onClose={vi.fn()}
         currentUserEmails={['alice@a.test']}
       />,
     );
@@ -178,25 +264,48 @@ describe('EventModal cross-account editing UX', () => {
     fireEvent.change(screen.getByTestId('calendar-select'), { target: { value: calB.id } });
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
 
-    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSavingChange).toHaveBeenCalledWith(true);
-    expect(screen.getByLabelText('close')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'form.cancel' })).toBeDisabled();
+    await vi.waitFor(() => {
+      expect(useToastStore.getState().toasts.some((t) => t.title === 'event_move_guests')).toBe(true);
+    });
+    expect(onSave).not.toHaveBeenCalled();
+    expect((client as unknown as { uploadBlob: ReturnType<typeof vi.fn> }).uploadBlob).not.toHaveBeenCalled();
+  });
 
-    // Pressing Escape while saving must not close the editor.
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onClose).not.toHaveBeenCalled();
+  it('uses accountClientsActiveId consistently so single-login events agree between editor and save (Item 19)', () => {
+    // In single-login mode accountClientsActiveId is null even if account-store has an activeAccountId.
+    useAccountStore.setState({ accounts: [{ id: 'login-1', email: 'alice@a.test' } as never], activeAccountId: 'login-1' });
+    useCalendarStore.setState({ accountClientsActiveId: null });
+    const singleCalA = makeCal({ id: 'cal-a', name: 'A', accountId: 'acc-a' });
+    const singleCalB = makeCal({ id: 'cal-b', name: 'B', accountId: 'acc-a' });
+    const ev = {
+      id: 'ev-1', uid: 'u1', '@type': 'Event', title: 'Same acc', description: '',
+      start: '2026-11-10T09:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin', showWithoutTime: false,
+      calendarIds: { 'cal-a': true }, accountId: 'acc-a', isOrigin: true,
+      recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly' }],
+    } as unknown as CalendarEvent;
 
-    await act(async () => { finishSave(); });
-    await vi.waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false));
+    render(
+      <EventModal
+        event={ev}
+        startInEditMode
+        calendars={[singleCalA, singleCalB]}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        currentUserEmails={['alice@a.test']}
+      />,
+    );
+    fireEvent.change(screen.getByTestId('calendar-select'), { target: { value: 'cal-b' } });
+    // Same account -> single occurrence scope MUST remain enabled.
+    const radios = Array.from(screen.getByTestId('series-scope').querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    expect(radios.find((r) => r.value === 'this')?.disabled).toBe(false);
   });
 });
 
-describe('calendar store moveEventToAccount — plugins, broadcast, colliding-uid refetch, and Undo', () => {
+describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh, edit-first, and retryable Undo', () => {
   const calA = makeCal({ id: 'cal-a', originalId: 'cal-a', name: 'Mine', accountId: 'acc-a', accountName: 'alice@a.test' });
   const calB = makeCal({ id: 'acc-b:cal-b', originalId: 'cal-b', name: 'Shared', accountId: 'acc-b', accountName: 'bob@a.test', isShared: true });
 
-  it('fires create and delete plugin hooks and respects plugin vetoes before writing anything', async () => {
+  it('fires before/after hooks, skips onCreatingEvent transform (Decision A, Item 14), and broadcasts', async () => {
     const accounts = {
       'acc-a': new Map([['e1', { id: 'e1', '@type': 'Event', uid: 'u1', title: 'Hooked', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
       'acc-b': new Map<string, Record<string, unknown>>(),
@@ -212,9 +321,11 @@ describe('calendar store moveEventToAccount — plugins, broadcast, colliding-ui
     expect(client.createCalendarObjectRaw).not.toHaveBeenCalled();
     clearAllHooks();
 
-    // Register after-hooks and BroadcastChannel listener.
+    // Register onCreatingEvent (must NOT be called on cross-account move) plus after-hooks.
+    const onCreating = vi.fn(({ localEvent, serverEvent }) => ({ localEvent, serverEvent }));
     const onAfterCreate = vi.fn();
     const onAfterDelete = vi.fn();
+    calendarHooks.onCreatingEvent.register('enc-plugin', onCreating);
     calendarHooks.onAfterEventCreate.register('p1', onAfterCreate);
     calendarHooks.onAfterEventDelete.register('p1', onAfterDelete);
     const otherTab = new BroadcastChannel('bulwark-calendar-sync');
@@ -223,6 +334,7 @@ describe('calendar store moveEventToAccount — plugins, broadcast, colliding-ui
 
     const moved = await useCalendarStore.getState().moveEventToAccount(client, storeEv, calB.id, { userEmails: ['alice@a.test'] });
     expect(moved).not.toBeNull();
+    expect(onCreating).not.toHaveBeenCalled();
     expect(moved!.calendarIds).toEqual({ [calB.id]: true });
     expect(useCalendarStore.getState().events).toHaveLength(1);
     expect(useCalendarStore.getState().events[0].id).toBe(moved!.id);
@@ -232,34 +344,135 @@ describe('calendar store moveEventToAccount — plugins, broadcast, colliding-ui
     otherTab.close();
   });
 
-  it('refetches a colliding account when an SSE partial reload brings a uid still cached in another account', async () => {
-    // Second browser scenario: acc-b (shared) has stale copy of uid-1; SSE reloads acc-a which now has uid-1.
+  it('finishes the server move cleanly without writing into the new account store or UI after a login switch (Decision G, Item 7)', async () => {
     const accounts = {
-      'acc-a': new Map([['new-1', { id: 'new-1', '@type': 'Event', uid: 'uid-1', title: 'Moved', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
-      'acc-b': new Map<string, Record<string, unknown>>(), // already deleted on server!
+      'acc-a': new Map([['e1', { id: 'e1', '@type': 'Event', uid: 'u-switch', title: 'In flight', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
+      'acc-b': new Map<string, Record<string, unknown>>(),
     };
     const client = makeFakeMoveClient(accounts, 'acc-a');
-    const staleShared = {
-      id: 'acc-b:old-1', originalId: 'old-1', uid: 'uid-1', title: 'Moved',
-      start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { [calB.id]: true }, accountId: 'acc-b', isShared: true,
-    } as unknown as CalendarEvent;
+    let releaseCreate!: () => void;
+    const origCreate = client.createCalendarObjectRaw.getMockImplementation() as (
+      payload: Record<string, unknown>,
+      accId?: string,
+    ) => Promise<Record<string, unknown>>;
+    client.createCalendarObjectRaw.mockImplementation(async (payload: Record<string, unknown>, accId?: string) => {
+      await new Promise<void>((resolve) => { releaseCreate = resolve; });
+      return origCreate(payload, accId);
+    });
+    useAuthStore.setState({ client: client as never });
+    const storeEv = { ...accounts['acc-a'].get('e1'), originalId: 'e1', accountId: 'acc-a', isOrigin: true } as unknown as CalendarEvent;
+    useCalendarStore.setState({ calendars: [calA, calB], events: [storeEv] });
+
+    const setShowEventModal = vi.fn();
+    const setEditEvent = vi.fn();
+    const { result } = renderHook(() => useCalendarSave(
+      { t: (k: string) => k, describeError: (_e: unknown, f: string) => f, tOffline: (k: string) => k, client } as never,
+      {
+        events: useCalendarStore.getState().events,
+        createEvent: useCalendarStore.getState().createEvent,
+        updateEvent: useCalendarStore.getState().updateEvent,
+        moveEventToAccount: useCalendarStore.getState().moveEventToAccount,
+        deleteEvent: useCalendarStore.getState().deleteEvent,
+      } as never,
+      { rememberEventCalendar: vi.fn(), userEmailsFor: () => ['alice@a.test'], resolveContactName: () => undefined } as never,
+      { setShowEventModal, confirmAction: vi.fn(), editEvent: storeEv, setEditEvent, setJustSaved: vi.fn() } as never,
+      { jumpTo: vi.fn() } as never,
+      { refetchCurrentRange: vi.fn() } as never,
+    ));
+
+    const savePromise = result.current.handleSaveEvent({ calendarIds: { [calB.id]: true } }, false, undefined, 'this', { hasOtherChanges: false });
+    await vi.waitFor(() => expect(releaseCreate).toBeDefined());
+
+    // User switches login while the move is in flight!
+    bumpStoreEpoch();
+    const otherLoginEvent = { id: 'other-ev', uid: 'u-other', title: 'Login B event', calendarIds: { 'b-cal': true } } as unknown as CalendarEvent;
+    useCalendarStore.setState({ calendars: [makeCal({ id: 'b-cal', name: 'Login B', accountId: 'login-b' })], events: [otherLoginEvent] });
+
+    releaseCreate();
+    await savePromise;
+
+    // Server move finished cleanly (never left half-done between create and destroy)...
+    expect(accounts['acc-a'].size).toBe(0);
+    expect(accounts['acc-b'].size).toBe(1);
+    // ...and Login B's store, editor, and toast list were NOT touched!
+    expect(useCalendarStore.getState().events.map((e) => e.id)).toEqual(['other-ev']);
+    expect(setShowEventModal).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
+
+  it('refreshes both accounts in the store after an unclear move outcome (Decision H, Item 17)', async () => {
+    const accounts = {
+      'acc-a': new Map([['e1', { id: 'e1', '@type': 'Event', uid: 'u-unc', title: 'Unclear', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
+      'acc-b': new Map<string, Record<string, unknown>>(),
+    };
+    const client = makeFakeMoveClient(accounts, 'acc-a');
+    // Refuse destroy AND refuse rollback -> both_exist!
+    client.destroyCalendarObjectRaw.mockRejectedValue(Object.assign(new Error('Forbidden'), { jmapType: 'forbidden' }));
+    const storeEv = { ...accounts['acc-a'].get('e1'), originalId: 'e1', accountId: 'acc-a', isOrigin: true } as unknown as CalendarEvent;
     useCalendarStore.setState({
       calendars: [calA, calB],
-      events: [staleShared],
+      events: [storeEv],
       dateRange: { start: '2026-11-01T00:00:00Z', end: '2026-12-01T00:00:00Z' },
       eventsLoadError: false,
     });
 
-    await useCalendarStore.getState().fetchEvents(client, '2026-11-01T00:00:00Z', '2026-12-01T00:00:00Z', { silent: true, accountIds: ['acc-a'] });
+    await expect(useCalendarStore.getState().moveEventToAccount(client, storeEv, calB.id, { userEmails: ['alice@a.test'] }))
+      .rejects.toMatchObject({ code: 'both_exist' });
 
-    // Wait for follow-up silent refetch of acc-b to clear the stale duplicate.
     await vi.waitFor(() => {
-      expect(useCalendarStore.getState().events).toHaveLength(1);
-      expect(useCalendarStore.getState().events[0].accountId).toBe('acc-a');
+      expect(client.queryAllCalendarEvents).toHaveBeenCalledWith(
+        expect.anything(), undefined, undefined, expect.objectContaining({ accountIds: ['acc-a', 'acc-b'] }),
+      );
+      expect(useCalendarStore.getState().events).toHaveLength(2);
     });
   });
 
-  it('offers Undo toast after cross-account move and moves the event back on click', async () => {
+  it('saves field edits first in source account, moves unchanged, notices when edit worked and move failed, and preserves override iCalendar (Decision A, Item 4)', async () => {
+    const accounts = {
+      'acc-a': new Map([['e1', {
+        id: 'e1', '@type': 'Event', uid: 'u-edit-first', title: 'Before',
+        start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true },
+        recurrenceRule: { '@type': 'RecurrenceRule', frequency: 'weekly' },
+        recurrenceOverrides: { '2026-11-17T09:00:00': { title: 'Special', iCalendar: { name: 'vevent', properties: [['x-keep', {}, 'text', 'yes']] } } },
+      }]]),
+      'acc-b': new Map<string, Record<string, unknown>>(),
+    };
+    const client = makeFakeMoveClient(accounts, 'acc-a');
+    useAuthStore.setState({ client: client as never });
+    const storeEv = { ...accounts['acc-a'].get('e1'), originalId: 'e1', accountId: 'acc-a', isOrigin: true } as unknown as CalendarEvent;
+    useCalendarStore.setState({ calendars: [calA, calB], events: [storeEv] });
+
+    // Case 1: Edit succeeds in acc-a, then move fails (destination already has uid) -> reports event_saved_move_failed.
+    accounts['acc-b'].set('dup', { id: 'dup', uid: 'u-edit-first', calendarIds: { 'cal-b': true } });
+    const setShowEventModal = vi.fn();
+    const setEditEvent = vi.fn();
+    const { result } = renderHook(() => useCalendarSave(
+      { t: (k: string, p?: Record<string, string>) => (p?.reason ? `${k}:${p.reason}` : k), describeError: (e: unknown, f: string) => (e instanceof CalendarMoveError ? e.code : f), tOffline: (k: string) => k, client } as never,
+      {
+        events: useCalendarStore.getState().events,
+        createEvent: useCalendarStore.getState().createEvent,
+        updateEvent: useCalendarStore.getState().updateEvent,
+        moveEventToAccount: useCalendarStore.getState().moveEventToAccount,
+        deleteEvent: useCalendarStore.getState().deleteEvent,
+      } as never,
+      { rememberEventCalendar: vi.fn(), userEmailsFor: () => ['alice@a.test'], resolveContactName: () => undefined } as never,
+      { setShowEventModal, confirmAction: vi.fn(), editEvent: storeEv, setEditEvent, setJustSaved: vi.fn() } as never,
+      { jumpTo: vi.fn() } as never,
+      { refetchCurrentRange: vi.fn() } as never,
+    ));
+
+    await act(async () => {
+      await result.current.handleSaveEvent({ title: 'After', calendarIds: { [calB.id]: true } }, false, undefined, 'all', { hasOtherChanges: true });
+    });
+
+    // Source event was updated with the new title (keeping override iCalendar!) and stayed in acc-a.
+    expect(accounts['acc-a'].get('e1')?.title).toBe('After');
+    expect((accounts['acc-a'].get('e1')?.recurrenceOverrides as Record<string, Record<string, unknown>>)['2026-11-17T09:00:00'].iCalendar).toBeDefined();
+    expect(useToastStore.getState().toasts.some((t) => t.title === 'notifications.event_saved_move_failed:already_exists')).toBe(true);
+    expect(setShowEventModal).toHaveBeenCalledWith(false);
+  });
+
+  it('offers Undo toast after cross-account move, retries Undo after a transient failure, and moves back (Decision A & H, Item 16)', async () => {
     const accounts = {
       'acc-a': new Map([['e1', { id: 'e1', '@type': 'Event', uid: 'u-undo', title: 'Dentist', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
       'acc-b': new Map<string, Record<string, unknown>>(),
@@ -287,7 +500,7 @@ describe('calendar store moveEventToAccount — plugins, broadcast, colliding-ui
     ));
 
     await act(async () => {
-      await result.current.handleSaveEvent({ title: 'Dentist', calendarIds: { [calB.id]: true } });
+      await result.current.handleSaveEvent({ title: 'Dentist', calendarIds: { [calB.id]: true } }, false, undefined, 'this', { hasOtherChanges: false });
     });
 
     expect(accounts['acc-a'].size).toBe(0);
@@ -295,9 +508,22 @@ describe('calendar store moveEventToAccount — plugins, broadcast, colliding-ui
     const toastEntry = useToastStore.getState().toasts.find((t) => t.title === 'notifications.event_moved');
     expect(toastEntry?.action?.label).toBe('notifications.undo');
 
-    // Click Undo -> moves back to acc-a with the same 5-step care!
+    // First Undo click fails because momentarily offline -> must offer Retry on the error toast and NOT permanently lock Undo!
+    useOfflineStore.setState({ browserOffline: true });
     await act(async () => {
       toastEntry!.action!.onClick();
+    });
+    await vi.waitFor(() => {
+      expect(useToastStore.getState().toasts.some((t) => t.title === 'notifications.event_move_error')).toBe(true);
+    });
+    const errorToast = useToastStore.getState().toasts.find((t) => t.title === 'notifications.event_move_error');
+    expect(errorToast?.action?.label).toBe('status.retry');
+    expect(accounts['acc-b'].size).toBe(1);
+
+    // Back online: clicking Retry on the error toast succeeds and moves the event back!
+    useOfflineStore.setState({ browserOffline: false });
+    await act(async () => {
+      errorToast!.action!.onClick();
     });
 
     await vi.waitFor(() => {
@@ -326,11 +552,29 @@ describe('useCalendarErrorMessage for all CalendarMoveError codes', () => {
     ['create_uncertain', 'event_move_create_uncertain'],
     ['delete_uncertain', 'event_move_delete_uncertain'],
     ['not_found', 'event_move_not_found'],
+    ['changed_elsewhere', 'event_move_changed_elsewhere'],
+    ['custom_timezone', 'event_move_custom_timezone'],
+    ['private_in_shared', 'event_move_private_in_shared'],
   ];
 
-  it.each(cases)('maps %s to %s', (code, key) => {
+  it.each(cases)('maps event %s to %s', (code, key) => {
     const { result } = renderHook(() => useCalendarErrorMessage());
     expect(result.current(new CalendarMoveError(code), 'fallback')).toBe(key);
+  });
+
+  it.each<[CalendarMoveErrorCode, string]>([
+    ['offline', 'task_move_offline'],
+    ['already_exists', 'task_move_already_exists'],
+    ['verification_failed', 'task_move_verification_failed'],
+    ['delete_refused', 'task_move_delete_refused'],
+    ['both_exist', 'task_move_both_exist'],
+    ['create_uncertain', 'task_move_create_uncertain'],
+    ['delete_uncertain', 'task_move_delete_uncertain'],
+    ['not_found', 'task_move_not_found'],
+    ['changed_elsewhere', 'task_move_changed_elsewhere'],
+  ])('maps task %s to %s (Item 19)', (code, key) => {
+    const { result } = renderHook(() => useCalendarErrorMessage());
+    expect(result.current(new CalendarMoveError(code, { kind: 'task' }), 'fallback')).toBe(key);
   });
 
   it('maps attachment_failed with and without attachmentName', () => {

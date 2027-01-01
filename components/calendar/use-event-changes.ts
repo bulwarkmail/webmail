@@ -167,7 +167,11 @@ export function useEventDiscard(
     onClose();
   }, [onDraftChange, onClose]);
 
-  return { initialForm, series, backToView, closeSaved };
+  const hasOtherChanges = changed.some((key) => key !== "calendarId")
+    || pendingAttachments.length > 0
+    || removedAttachments.length > 0;
+
+  return { initialForm, series, backToView, closeSaved, hasOtherChanges };
 }
 
 export function useEventKeyboard(
@@ -177,7 +181,7 @@ export function useEventKeyboard(
   { canEditBody, canRsvp, userParticipantId }: ReturnType<typeof useEventPermissions>,
   { backToView, series: { seen } }: ReturnType<typeof useEventDiscard>,
   handleSave: () => Promise<void>,
-  isSaving = false,
+  blockDismissal = false,
 ) {
   // The user's own answer, and the owner's in a calendar shared with them
   // (lib/calendar-delegate.ts).
@@ -232,8 +236,8 @@ export function useEventKeyboard(
   useEffect(() => {
     if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (isSaving) return;
       if (e.key === "Escape") {
+        if (blockDismissal) return;
         // Expanded first goes back to the sheet, as the composer's full screen does.
         if (expanded && onToggleExpand) {
           onToggleExpand();
@@ -246,6 +250,7 @@ export function useEventKeyboard(
         }
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        if (blockDismissal) return;
         e.preventDefault();
         // A time field hands on its typed time on this Enter, and React
         // renders it in a microtask queued before this one: save after that,
@@ -257,7 +262,7 @@ export function useEventKeyboard(
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [ownsKeyboard, isSaving, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question, seen]);
+  }, [ownsKeyboard, blockDismissal, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question, seen]);
 
   return {
     answerView, handleAnswer, handleDuplicate, titleRef, primaryRef, isModal, modalRef,

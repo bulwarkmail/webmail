@@ -1,7 +1,7 @@
 "use client";
 
 import { PANE_HEAD_CLASS, PANE_HEAD_TITLE_CLASS } from "@/components/ui/pane-head";
-import { useState, useId, useEffect, type ReactNode } from "react";
+import { useState, useId, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useTranslations, useLocale } from "next-intl";
@@ -20,6 +20,7 @@ import { useIsPaneScoped } from "@/hooks/use-pane-context";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { useCollectionNames } from "@/hooks/use-collection-names";
+import { useCalendarErrorMessage } from "@/hooks/use-calendar-error-message";
 import { useRecurrenceField } from "@/components/calendar/recurrence-field";
 import { useEventPermissions, useEventGuests, useEventFiles, useEventAttendees } from "@/components/calendar/use-event-guests";
 import { useEventFields, useEventCalendar, useEventAlerts, useEventCategories } from "@/components/calendar/use-event-fields";
@@ -40,6 +41,13 @@ export interface PendingEventPreview {
   calendarId: string;
 }
 
+export const MOVE_DISMISS_LOCK_MAX_MS = 30_000;
+
+export interface EventSaveOptions {
+  /** Whether any field besides `calendarId` changed in this save (edit-first-then-move). */
+  hasOtherChanges?: boolean;
+}
+
 interface EventModalProps {
   event?: CalendarEvent | null;
   calendars: Calendar[];
@@ -56,7 +64,13 @@ interface EventModalProps {
    * more than the event it was opened on (every occurrence of a series).
    * `scope`: which occurrences of a recurring event it is for.
    */
-  onSave: (data: Partial<CalendarEvent>, sendSchedulingMessages?: boolean, editor?: EventEditorState, scope?: RecurrenceEditScope) => void | Promise<void>;
+  onSave: (
+    data: Partial<CalendarEvent>,
+    sendSchedulingMessages?: boolean,
+    editor?: EventEditorState,
+    scope?: RecurrenceEditScope,
+    options?: EventSaveOptions,
+  ) => void | Promise<void>;
   onDelete?: (id: string, sendSchedulingMessages?: boolean) => void;
   /** Opens the editor on an unsaved copy of the event (copyOf). */
   onDuplicate?: (event: CalendarEvent) => void;
@@ -68,8 +82,10 @@ interface EventModalProps {
   /** `sentBy`: answering for the calendar's owner (lib/calendar-delegate.ts). False keeps the view open: it asks something first. */
   onRsvp?: (eventId: string, participantId: string, status: CalendarParticipant['participationStatus'], sentBy?: string) => void | false;
   onClose: () => void;
-  /** Told while a save or cross-account move is in flight so the host cannot dismiss the editor by accident. */
+  /** Told while a cross-account move is locked in flight (capped at 30 s) so the host cannot dismiss the editor by accident. */
   onSavingChange?: (saving: boolean) => void;
+  /** Max time (ms) a cross-account move blocks closing the editor before releasing. Defaults to 30 s. */
+  moveLockTimeoutMs?: number;
   /** Asked in place of the button row, e.g. before the event is deleted. */
   question?: ReactNode;
   onPreviewChange?: (preview: PendingEventPreview | null) => void;
@@ -112,6 +128,7 @@ export function editorProps({
   onRsvp,
   onClose,
   onSavingChange,
+  moveLockTimeoutMs,
   onPreviewChange,
   onMore,
   question,
@@ -128,7 +145,7 @@ export function editorProps({
 }: EventModalProps) {
   return {
     event, calendars, defaultDate, defaultEndDate, defaultAllDay, defaultTitle, startInEditMode,
-    defaultCalendarId, onSave, onDelete, onDuplicate, copyOf, onRsvp, onClose, onSavingChange, onPreviewChange,
+    defaultCalendarId, onSave, onDelete, onDuplicate, copyOf, onRsvp, onClose, onSavingChange, moveLockTimeoutMs, onPreviewChange,
     onMore, question, onDraftChange, onDiscard, restore, currentUserEmails, isSubscriptionCalendar, maxParticipants, isMobile,
     expanded, onToggleExpand, overlapEvents,
   };
@@ -150,6 +167,7 @@ export function useEventDisplay(
   const tSchedule = useTranslations("scheduling_assistant");
   const tReminders = useTranslations("desktopReminders");
   const shownName = useCollectionNames();
+  const describeError = useCalendarErrorMessage();
   // The header's close goes to its start when the window's own close is at its end.
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(header);
@@ -174,7 +192,7 @@ export function useEventDisplay(
   const [mode, setMode] = useState<"view" | "edit">(isEdit && !startInEditMode && !restore ? "view" : "edit");
 
   return {
-    t, paint, noThirdParty, labelFor, tCommon, tEvent, tDelegate, tFind, tSchedule, tReminders, shownName,
+    t, paint, noThirdParty, labelFor, tCommon, tEvent, tDelegate, tFind, tSchedule, tReminders, shownName, describeError,
     setHeader, closeFirst, locale, timeFormat, defaultEventLength, timeDisplayFmt, mobileRootClass,
     isEdit, seed, formatEventDate, formatDateRangeLabel, mode, setMode,
   };
@@ -198,9 +216,24 @@ function useEventForm(input: EventModalProps) {
   const form = { props, display, permissions, when, calendar, repeat, alerts, guests, files, categories, discard,
     availability, plugins, attendees };
   const handleSave = () => saveEvent(form);
-  const keyboard = useEventKeyboard(props, display, permissions, discard, handleSave, guests.isSaving);
+  // Decision F: ordinary saves behave as on main (only the Save button disables).
+  // Only a cross-account move locks closing the editor, and for at most 30 s.
+  const [moveLockExpired, setMoveLockExpired] = useState(false);
+  const movingInFlight = guests.isSaving && calendar.isCrossAccountMove;
+  useEffect(() => {
+    if (!movingInFlight) {
+      setMoveLockExpired(false);
+      return;
+    }
+    setMoveLockExpired(false);
+    const timeoutMs = props.moveLockTimeoutMs ?? MOVE_DISMISS_LOCK_MAX_MS;
+    const timer = setTimeout(() => setMoveLockExpired(true), timeoutMs);
+    return () => clearTimeout(timer);
+  }, [movingInFlight, props.moveLockTimeoutMs]);
+  const moveLocked = movingInFlight && !moveLockExpired;
+  const keyboard = useEventKeyboard(props, display, permissions, discard, handleSave, moveLocked);
   const schedule = useEventSchedule(props, display, permissions, when, guests, files, availability);
-  return { ...form, save: { handleSave }, keyboard, schedule };
+  return { ...form, save: { handleSave, moveLocked }, keyboard, schedule };
 }
 
 export type EventForm = ReturnType<typeof useEventForm>;
@@ -213,13 +246,13 @@ export function EventModal(input: EventModalProps) {
   const { t, paint, tCommon, shownName, setHeader, closeFirst, mobileRootClass, isEdit, mode, setMode } = form.display;
   const { canEditBody, rsvpMode } = form.permissions;
   const { isSaving } = form.guests;
-  useEffect(() => {
-    onSavingChange?.(isSaving);
+  const { handleSave, moveLocked } = form.save;
+  useLayoutEffect(() => {
+    onSavingChange?.(moveLocked);
     return () => onSavingChange?.(false);
-  }, [isSaving, onSavingChange]);
+  }, [moveLocked, onSavingChange]);
   const { series, backToView } = form.discard;
   const saveSeries = useSeriesSaveLabel("event", series.scope);
-  const { handleSave } = form.save;
   const { answerView, handleAnswer, handleDuplicate, primaryRef, isModal, modalRef } = form.keyboard;
   const { hasParticipants } = form.schedule;
 
@@ -228,7 +261,7 @@ export function EventModal(input: EventModalProps) {
     <IconButton
       label={expanded ? t("form.restore_size") : t("form.expand")}
       onClick={onToggleExpand}
-      disabled={isSaving}
+      disabled={moveLocked}
       className="flex-shrink-0 text-muted-foreground"
       data-testid="event-editor-expand"
     >
@@ -314,7 +347,7 @@ export function EventModal(input: EventModalProps) {
   }
 
   const editClose = (
-    <IconButton label={tCommon("close")} onClick={onClose} disabled={isSaving} className="flex-shrink-0 text-muted-foreground">
+    <IconButton label={tCommon("close")} onClick={onClose} disabled={moveLocked} className="flex-shrink-0 text-muted-foreground">
       <X />
     </IconButton>
   );
@@ -340,12 +373,12 @@ export function EventModal(input: EventModalProps) {
         {series.scoped && <SeriesScopeField ref={series.seen.ref} item="event" value={series.scope} onChange={series.setScope} disabledScopes={series.disabledScopes} className="mb-3" />}
         <div className="flex flex-wrap items-center gap-2">
           {isEdit && onDelete && (
-            <IconButton size="icon" label={t("events.delete")} disabled={isSaving} onClick={() => onDelete(event!.id, hasParticipants || undefined)} className="text-destructive hover:text-destructive">
+            <IconButton size="icon" label={t("events.delete")} disabled={moveLocked} onClick={() => onDelete(event!.id, hasParticipants || undefined)} className="text-destructive hover:text-destructive">
               <Trash2 className="w-4 h-4" />
             </IconButton>
           )}
           {isEdit && onDuplicate && (
-            <IconButton size="icon" label={t("events.duplicate")} disabled={isSaving} onClick={handleDuplicate}>
+            <IconButton size="icon" label={t("events.duplicate")} disabled={moveLocked} onClick={handleDuplicate}>
               <CopyPlus className="w-4 h-4" />
             </IconButton>
           )}
@@ -354,7 +387,7 @@ export function EventModal(input: EventModalProps) {
             <Button
               variant="outline"
               onClick={isEdit ? backToView : onClose}
-              disabled={isSaving}
+              disabled={moveLocked}
               className="whitespace-nowrap"
             >
               {t("form.cancel")}

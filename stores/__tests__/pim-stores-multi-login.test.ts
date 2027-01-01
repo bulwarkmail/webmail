@@ -282,7 +282,7 @@ describe('contacts, calendars and tasks of several logins', () => {
       deleteCalendarTask: vi.fn().mockResolvedValue(undefined),
       getCalendarObjectFull: vi.fn().mockImplementation(async (id: string) => {
         const found = store.get(id);
-        return found ? structuredClone(found) : null;
+        return found ? { object: structuredClone(found), state: 's1' } : null;
       }),
       findCalendarObjectIdsByUid: vi.fn().mockImplementation(async (uid: string) =>
         Array.from(store.values()).filter((o) => o.uid === uid).map((o) => String(o.id)),
@@ -352,7 +352,19 @@ describe('contacts, calendars and tasks of several logins', () => {
       await useTaskStore.getState().fetchTasks(a);
       await useTaskStore.getState().updateTask(a, 'login-a::t1', { calendarIds: { 'login-b::b1': true } });
       expect(b.createCalendarObjectRaw).toHaveBeenCalledWith(expect.objectContaining({ calendarIds: { b1: true }, title: 't1' }), 'acc-b', 'new-task');
-      expect(a.destroyCalendarObjectRaw).toHaveBeenCalledWith('t1', 'acc-a');
+      expect(a.destroyCalendarObjectRaw).toHaveBeenCalledWith('t1', 'acc-a', { ifInState: 's1' });
+    });
+
+    it('still moves cross-login cleanly when the task is not in the local store (Item 8)', async () => {
+      const freshA = fakeClient('a', [task('t1', 'e')]);
+      const freshB = fakeClient('b', [task('t9', 'b1')]);
+      setClientLookup((id) => (id === 'login-a' ? freshA : id === 'login-b' ? freshB : undefined));
+      // Do NOT populate useTaskStore.tasks so `before` is undefined.
+      useTaskStore.setState({ tasks: [] } as never);
+      await useTaskStore.getState().updateTask(freshA, 'login-a::t1', { calendarIds: { 'login-b::b1': true } });
+      expect(freshB.createCalendarObjectRaw).toHaveBeenCalledWith(expect.objectContaining({ calendarIds: { b1: true }, title: 't1' }), 'acc-b', 'new-task');
+      expect(freshA.destroyCalendarObjectRaw).toHaveBeenCalledWith('t1', 'acc-a', { ifInState: 's1' });
+      expect(freshA.updateCalendarTask).not.toHaveBeenCalled();
     });
   });
 
