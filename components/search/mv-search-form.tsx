@@ -1,10 +1,26 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import type { SearchFilters } from "@/lib/jmap/search-utils";
+import {
+  MAX_OLDER_THAN_BY_UNIT,
+  OLDER_THAN_PRESETS,
+  OLDER_THAN_UNITS,
+  type OlderThanUnit,
+  type SearchFilters,
+} from "@/lib/jmap/search-utils";
 import { cn } from "@/lib/cn";
 import { DateField } from "@/components/ui/date-field";
+import {
+  DATE_PRESETS,
+  datePresetOf,
+  daysAgo,
+  olderThanLabelKey,
+  olderThanUnitKey,
+  parseOlderThanInput,
+  sameOlderThan,
+  type DateFilterMode,
+} from "./search-date-filter";
 
 interface MvSearchFormProps {
   filters: SearchFilters;
@@ -29,6 +45,25 @@ const FIELD = "w-full h-8 bg-transparent border-0 border-b border-border px-0 te
  */
 export function MvSearchForm({ filters, onChange, query, onQueryChange, onSearch, onClear, folderSelect }: MvSearchFormProps) {
   const t = useTranslations("advanced_search");
+  const [dateMode, setDateMode] = useState<DateFilterMode>(null);
+  const [olderAmount, setOlderAmount] = useState(() => (filters.olderThan ? String(filters.olderThan.value) : ""));
+  const [olderUnit, setOlderUnit] = useState<OlderThanUnit>(() => filters.olderThan?.unit ?? "months");
+  const [prevPropOlder, setPrevPropOlder] = useState(filters.olderThan);
+
+  if (!sameOlderThan(filters.olderThan, prevPropOlder)) {
+    setPrevPropOlder(filters.olderThan);
+    if (filters.olderThan) {
+      setOlderAmount(String(filters.olderThan.value));
+      setOlderUnit(filters.olderThan.unit);
+      if (dateMode !== "older_custom") setDateMode(null);
+    } else if (dateMode !== "custom" && !(dateMode === "older_custom" && !parseOlderThanInput(olderAmount, olderUnit))) {
+      setOlderAmount("");
+      setDateMode(null);
+    }
+  }
+
+  const datePreset = dateMode ?? datePresetOf(filters);
+  const parsedAmount = parseOlderThanInput(olderAmount, olderUnit)?.value ?? 2;
 
   const row = (label: string, field: ReactNode) => (
     <label className="grid grid-cols-[8rem_1fr] items-end gap-4 py-1">
@@ -89,11 +124,118 @@ export function MvSearchForm({ filters, onChange, query, onQueryChange, onSearch
         </span>
       ))}
       {row(t("date_within"), (
-        <span className="grid grid-cols-2 gap-4">
-          <DateField aria-label={t("date_after")} className={DATE_FIELD} inputClassName="h-8 px-0" value={filters.dateAfter} onChange={(dateAfter) => onChange({ dateAfter })} />
-          <DateField aria-label={t("date_before")} className={DATE_FIELD} inputClassName="h-8 px-0" value={filters.dateBefore} onChange={(dateBefore) => onChange({ dateBefore })} />
-        </span>
+        <select
+          className={FIELD}
+          value={datePreset}
+          onChange={(e) => {
+            const key = e.target.value;
+            if (key === "custom") {
+              setDateMode("custom");
+              if (filters.olderThan) {
+                setOlderAmount("");
+                onChange({ olderThan: null });
+              }
+              return;
+            }
+            if (key === "older_custom") {
+              setDateMode("older_custom");
+              if (filters.olderThan) {
+                setOlderAmount(String(filters.olderThan.value));
+                setOlderUnit(filters.olderThan.unit);
+              } else {
+                setOlderAmount("");
+              }
+              if (filters.dateAfter || filters.dateBefore) {
+                onChange({ dateAfter: "", dateBefore: "" });
+              }
+              return;
+            }
+            setDateMode(null);
+            const olderPreset = OLDER_THAN_PRESETS.find((p) => p.key === key);
+            if (olderPreset) {
+              const next = { value: olderPreset.value, unit: olderPreset.unit };
+              setOlderAmount(String(next.value));
+              setOlderUnit(next.unit);
+              onChange({ dateAfter: "", dateBefore: "", olderThan: next });
+              return;
+            }
+            const preset = DATE_PRESETS.find((p) => p.key === key);
+            if (filters.olderThan) {
+              setOlderAmount("");
+            }
+            onChange({
+              dateAfter: preset ? daysAgo(preset.days) : "",
+              dateBefore: "",
+              ...(filters.olderThan ? { olderThan: null } : {}),
+            });
+          }}
+        >
+          <option value="any">{t("any_time")}</option>
+          {DATE_PRESETS.map((p) => (
+            <option key={p.key} value={p.key}>{t(p.key)}</option>
+          ))}
+          {OLDER_THAN_PRESETS.map((p) => (
+            <option key={p.key} value={p.key}>{t(olderThanLabelKey(p.unit), { count: p.value })}</option>
+          ))}
+          <option value="older_custom">{t("older_than_other")}</option>
+          <option value="custom">{t("custom_range")}</option>
+        </select>
       ))}
+      {datePreset === "older_custom" && (
+        <div className="grid grid-cols-[8rem_1fr] gap-4 py-1">
+          <span className="col-start-2 grid grid-cols-[minmax(0,5rem)_minmax(0,1fr)] gap-4">
+            <input
+              type="number"
+              min={1}
+              max={MAX_OLDER_THAN_BY_UNIT[olderUnit]}
+              inputMode="numeric"
+              className={FIELD}
+              placeholder="3"
+              aria-label={t("older_than_amount")}
+              value={olderAmount}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setOlderAmount(raw);
+                const next = parseOlderThanInput(raw, olderUnit);
+                if (!sameOlderThan(next, filters.olderThan)) {
+                  onChange(next ? { dateAfter: "", dateBefore: "", olderThan: next } : { olderThan: null });
+                }
+              }}
+            />
+            <select
+              aria-label={t("older_than_unit")}
+              className={FIELD}
+              value={olderUnit}
+              onChange={(e) => {
+                const nextUnit = e.target.value as OlderThanUnit;
+                setOlderUnit(nextUnit);
+                const trimmed = olderAmount.trim();
+                let nextRaw = olderAmount;
+                if (/^\d+$/.test(trimmed) && Number(trimmed) > MAX_OLDER_THAN_BY_UNIT[nextUnit]) {
+                  nextRaw = String(MAX_OLDER_THAN_BY_UNIT[nextUnit]);
+                  setOlderAmount(nextRaw);
+                }
+                const next = parseOlderThanInput(nextRaw, nextUnit);
+                if (next) {
+                  onChange({ dateAfter: "", dateBefore: "", olderThan: next });
+                }
+              }}
+            >
+              {OLDER_THAN_UNITS.map((u) => (
+                <option key={u} value={u}>{t(olderThanUnitKey(u), { count: parsedAmount })}</option>
+              ))}
+            </select>
+          </span>
+        </div>
+      )}
+      {datePreset === "custom" && (
+        <div className="grid grid-cols-[8rem_1fr] gap-4 py-1">
+          <span className="col-start-2 grid grid-cols-2 gap-4">
+            <DateField aria-label={t("date_after")} className={DATE_FIELD} inputClassName="h-8 px-0" value={filters.dateAfter} onChange={(dateAfter) => onChange(filters.olderThan ? { dateAfter, olderThan: null } : { dateAfter })} />
+            <DateField aria-label={t("date_before")} className={DATE_FIELD} inputClassName="h-8 px-0" value={filters.dateBefore} onChange={(dateBefore) => onChange(filters.olderThan ? { dateBefore, olderThan: null } : { dateBefore })} />
+          </span>
+        </div>
+      )}
       {folderSelect && row(t("search_in"), folderSelect)}
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
@@ -106,7 +248,11 @@ export function MvSearchForm({ filters, onChange, query, onQueryChange, onSearch
       <div className="flex items-center justify-end gap-2 pb-2">
         <button
           type="button"
-          onClick={onClear}
+          onClick={() => {
+            setDateMode(null);
+            setOlderAmount("");
+            onClear();
+          }}
           className="h-9 rounded-full px-4 text-sm font-medium text-muted-foreground hover:bg-muted transition-colors"
         >
           {t("clear")}

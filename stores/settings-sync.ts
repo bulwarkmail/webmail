@@ -22,7 +22,7 @@ import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { writeStoredRecord } from '@/lib/stored-record';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
 import { ownSettings } from './settings-layer';
-import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner, type SettingsLoadOutcome } from './settings-owner';
+import { readSettingsOwner, setShownSettingsOwner, settleSettingsLoad, shownSettingsOwner, writeSettingsOwner, type SettingsLoadOutcome } from './settings-owner';
 import {
   CROSS_ACCOUNT_VIEW_KEYS,
   DEFAULT_SETTINGS,
@@ -34,6 +34,7 @@ import {
   type SettingsState,
 } from './settings-state';
 import { isRecord } from '@/lib/is-record';
+import { sameDismissedPairs, sanitizeDismissedPairs } from '@/lib/contacts/not-duplicates';
 
 type SettingsStoreApi = Pick<StoreApi<SettingsState>, 'getState' | 'setState' | 'subscribe'> & {
   persist: { hasHydrated: () => boolean };
@@ -72,10 +73,6 @@ let requestSync: (() => void) | null = null;
 // another account's. enableSync leaves sync off for it, or the next change
 // would push the other account's settings under its name (#1185).
 let blockedSyncAccountId: string | null = null;
-// The account whose settings this tab has in memory. Another tab can write its
-// own account's into the storage without this one taking them over. Undefined
-// until startSettingsSync: then the storage says it.
-let shownOwner: string | null | undefined;
 // The account the server had no settings of at the last load: what goes up is
 // its first copy (asFirstCopy).
 let firstCopyFor: string | null = null;
@@ -131,14 +128,14 @@ export function saveLocalStamps(local: LocalSettingStamps): void {
 
 /** Whether what the browser keeps now is another tab's account's, not the one synced or, while sync is off, shown here. */
 export function storageIsAnothers(): boolean {
-  const own = syncedAccountId() ?? shownOwner;
+  const own = syncedAccountId() ?? shownSettingsOwner();
   const owner = own ? readSettingsOwner() : null;
   return owner !== null && owner !== own;
 }
 
 /** What the tab shows and what the browser keeps are this account's from now on. */
 function ownBy(accountId: string | null): void {
-  shownOwner = accountId;
+  setShownSettingsOwner(accountId);
   writeSettingsOwner(accountId);
 }
 
@@ -237,13 +234,19 @@ function signedInFolderOwners() {
 
 function forgetSignedOutViews(set: SetSettings, get: GetSettings, owners: ReadonlySet<string>) {
   const folders = get().customUnifiedFolders;
-  if (Object.keys(folders).every(id => owners.has(id))) return;
+  const dismissed = get().dismissedContactDuplicates;
+  const foldersStale = !Object.keys(folders).every(id => owners.has(id));
+  const dismissedStale = !Object.keys(dismissed).every(id => owners.has(id));
+  if (!foldersStale && !dismissedStale) return;
   // Removing the local copy must not replace the last pending push with
   // an empty list just before sign-out flushes it.
   const wasLoading = isLoadingFromServer;
   isLoadingFromServer = true;
   try {
-    set({ customUnifiedFolders: Object.fromEntries(Object.entries(folders).filter(([id]) => owners.has(id))) });
+    const patch: Partial<SettingsState> = {};
+    if (foldersStale) patch.customUnifiedFolders = Object.fromEntries(Object.entries(folders).filter(([id]) => owners.has(id)));
+    if (dismissedStale) patch.dismissedContactDuplicates = Object.fromEntries(Object.entries(dismissed).filter(([id]) => owners.has(id)));
+    set(patch);
   } finally {
     isLoadingFromServer = wasLoading;
   }
@@ -564,6 +567,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     keepCrossAccountViews?: boolean;
     keepSavedSearches?: boolean;
     keepFolderOwners?: ReadonlySet<string>;
+    keepAccountId?: string;
   }) => {
     const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const key of DEVICE_LOCAL_SETTING_KEYS) delete defaults[key];
@@ -578,6 +582,13 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         Object.entries(get().customUnifiedFolders).filter(([id]) => owners.has(id)),
       );
     }
+    // Keep dismissed marks only for logins in this browser's account list
+    // (including the one signing in); drop any previous user who left without signing out.
+    const dismissedOwners = signedInFolderOwners();
+    if (opts?.keepAccountId) dismissedOwners.add(opts.keepAccountId);
+    defaults.dismissedContactDuplicates = Object.fromEntries(
+      Object.entries(get().dismissedContactDuplicates).filter(([id]) => dismissedOwners.has(id)),
+    );
     if (opts?.keepSavedSearches) delete defaults.savedSearches;
     // What the visitor set on the sign-in page stays, and counts as a
     // change made here, newer than the server copy (lib/signed-out-choices.ts).
@@ -651,7 +662,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
       // The storage can be this account's by now while the tab still shows
       // the one before: then what is shown isn't this account's either.
       const isAnothers = (owner: string | null | undefined) => owner !== null && owner !== undefined && owner !== accountId;
-      const heldByOther = () => isAnothers(readSettingsOwner()) || isAnothers(shownOwner);
+      const heldByOther = () => isAnothers(readSettingsOwner()) || isAnothers(shownSettingsOwner());
       // A successful load replaces this login's views. On a fetch error
       // keep its local copy too. Never carry over a removed login.
       const folderOwners = (loaded: boolean) => {
@@ -668,14 +679,14 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         // previous account left in this browser (#1185). Importing merges
         // templates and leaves keys the blob lacks as they are, so that
         // state would carry over and be pushed to this one's server copy.
-        if (foreign) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true, keepFolderOwners: folderOwners(true) });
+        if (foreign) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true, keepFolderOwners: folderOwners(true), keepAccountId: accountId });
       };
       // The local settings belong to another account and this one's could
       // not be read: show defaults and keep sync off, rather than showing
       // the other account's settings or pushing them under this name.
       const failWithoutForeignState = () => {
         if (heldByOther()) {
-          resetSyncedState({ keepSavedSearches: true, keepFolderOwners: folderOwners(false) });
+          resetSyncedState({ keepSavedSearches: true, keepFolderOwners: folderOwners(false), keepAccountId: accountId });
           ownBy(null);
           blockedSyncAccountId = accountId;
         }
@@ -718,7 +729,8 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           takeOver(keepCrossAccountViews);
           firstCopyFor = accountId;
           forgetSignedOutChoices();
-          pushAfterLoad = mirrored || localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null);
+          const dismissedAhead = Object.keys(get().dismissedContactDuplicates[accountId] ?? {}).length > 0;
+          pushAfterLoad = mirrored || localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null) || dismissedAhead;
           return false;
         }
         if (settings && typeof settings === 'object') {
@@ -734,7 +746,13 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           isLoadingFromServer = false;
           forgetSignedOutChoices();
           // Changes kept over the server copy go up now.
-          pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings);
+          const localPairs = get().dismissedContactDuplicates[accountId] ?? {};
+          const serverRaw = isRecord(settings.dismissedContactDuplicates)
+            ? settings.dismissedContactDuplicates[accountId]
+            : undefined;
+          const dismissedAhead = Object.keys(localPairs).length > 0
+            && !sameDismissedPairs(localPairs, sanitizeDismissedPairs(serverRaw));
+          pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings) || dismissedAhead;
           syncLog('Settings loaded from server successfully');
           outcome = 'copy';
           void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
@@ -763,6 +781,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         return;
       }
       resetSyncedState();
+      forgetSignedOutViews(set, get, signedInFolderOwners());
       ownBy(null);
     },
 
@@ -816,15 +835,17 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
  */
 export function startSettingsSync(store: SettingsStoreApi): void {
   settingsStore = store;
-  shownOwner = readSettingsOwner();
+  setShownSettingsOwner(readSettingsOwner());
   // Removing a background login need not load settings again. The current
   // settings owner may also be unknown after an unsuccessful switch.
   useAccountStore.subscribe?.((state, before) => {
     if (state.accounts === before.accounts) return;
     const owners = signedInFolderOwners();
-    if (before.accounts.some(a => !a.awaitingSignIn && !owners.has(a.id))) {
-      forgetSignedOutViews(store.setState, store.getState, owners);
-    }
+    const signedInBefore = new Set(before.accounts.filter(a => !a.awaitingSignIn).map(a => a.id));
+    const isOneGone = [...signedInBefore].some(id => !owners.has(id));
+    // Somebody signs in: what an earlier user left in this browser, without signing out, goes too.
+    const isOneNew = [...owners].some(id => !signedInBefore.has(id));
+    if (isOneGone || isOneNew) forgetSignedOutViews(store.setState, store.getState, owners);
   });
 
   // Each change the user makes gets a change time, before the push below
@@ -843,7 +864,14 @@ export function startSettingsSync(store: SettingsStoreApi): void {
     // A setting the admin pins keeps the pinned value: a reset or an import
     // changing it for a moment is not the user's change.
     const locked = (key: string) => usePolicyStore.getState().isSettingLocked(key);
-    const changed: string[] = STAMPED_KEYS.filter((key) => state[key] !== prev[key] && !locked(key as string));
+    const syncId = syncedAccountId();
+    const changed: string[] = STAMPED_KEYS.filter((key) => {
+      if (state[key] === prev[key] || locked(key as string)) return false;
+      if (key === 'dismissedContactDuplicates' && syncId) {
+        return !sameDismissedPairs(state.dismissedContactDuplicates[syncId], prev.dismissedContactDuplicates[syncId]);
+      }
+      return true;
+    });
     // A setting put back to its default that already had the default value
     // changes only its "chosen" mark, and that is a change all the same.
     if (state.explicitSettings !== prev.explicitSettings) {
@@ -923,13 +951,21 @@ export function startSettingsSync(store: SettingsStoreApi): void {
 
   // Auto-sync settings to server on any state change
   let prevSyncDisabled = store.getState().settingsSyncDisabled;
-  store.subscribe(() => {
-    const currentSyncDisabled = store.getState().settingsSyncDisabled;
+  store.subscribe((state, prev) => {
+    const currentSyncDisabled = state.settingsSyncDisabled;
     const syncToggleChanged = currentSyncDisabled !== prevSyncDisabled;
     prevSyncDisabled = currentSyncDisabled;
     if (syncToggleChanged) metadataSyncHooks?.onTargetChange();
     // Skip sync if disabled, unless the toggle itself just changed
     if (currentSyncDisabled && !syncToggleChanged) return;
+    // Another login's dismissed marks belong to that login, not the synced target.
+    const syncId = syncedAccountId();
+    if (syncId && state.dismissedContactDuplicates !== prev.dismissedContactDuplicates) {
+      const onlyOtherLoginDismissed = Object.keys(DEFAULT_SETTINGS).every(
+        (k) => k === 'dismissedContactDuplicates' || (state as unknown as Record<string, unknown>)[k] === (prev as unknown as Record<string, unknown>)[k],
+      ) && sameDismissedPairs(state.dismissedContactDuplicates[syncId], prev.dismissedContactDuplicates[syncId]);
+      if (onlyOtherLoginDismissed) return;
+    }
     triggerSync();
   });
 

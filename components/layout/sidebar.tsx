@@ -23,6 +23,7 @@ import {
   type KeywordNode,
 } from "@/lib/keyword-nesting";
 import { Mailbox } from "@/lib/jmap/types";
+import { useOwnTags, useOwnTagsReady } from "@/hooks/use-account-tags";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { SIDEBAR_HEAD_BUTTON, SIDEBAR_ROW_DROP, sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
 import { SidebarHeading } from "@/components/layout/sidebar/sidebar-parts";
@@ -45,6 +46,7 @@ import { useRowAsk } from "@/components/ui/ask-in-place";
 import { FolderNamingContext, newRootFolderField, type FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { useAuthStore } from "@/stores/auth-store";
 import { unifiedLoadProgress } from "@/lib/unified-mailbox";
+import { loadOwnTags } from "@/stores/own-tags";
 import { useSettingsStore } from "@/stores/settings-store";
 import { getKeywordVisibility } from "@/stores/settings-keywords";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -287,7 +289,12 @@ function SidebarImpl({
   // "Your folders" sections the user has collapsed: OWN_FOLDERS_KEY for the
   // single-account list, the accountId for each Pro account group.
   const [collapsedCustomFolders, setCollapsedCustomFolders] = usePersistedState('sidebarCollapsedCustomFolders', () => new Set<string>(), stringSetFormat);
-  const emailKeywords = useSettingsStore(s => s.emailKeywords);
+  const ownTags = useOwnTags();
+  // The rest of OwnTagSync waits until the first mail is drawn; the tags are on screen before.
+  const ownTagsReady = useOwnTagsReady(activeAccountId);
+  useEffect(() => {
+    if (activeAccountId && client && ownTagsReady) loadOwnTags(activeAccountId);
+  }, [activeAccountId, client, ownTagsReady]);
   const nestedTags = useSettingsStore(s => s.nestedTags);
   const tagsAboveShared = usePolicyStore(s => s.isFeatureEnabled('tagsAboveSharedEnabled'));
   // A tag picked in a group account's shared tags (see SharedAccountTags).
@@ -422,8 +429,8 @@ function SidebarImpl({
     };
     return mailboxes.length <= MAX_AUTO_EXPANDED_MAILBOXES ? collectExpandable(buildMailboxTree(mailboxes)) : [];
   });
-  const [expandedTags, handleToggleTagExpand] = useExpandedSet('expandedTags', emailKeywords, () =>
-    emailKeywords.filter((kw) => hasChildKeywords(kw.id, emailKeywords)).map((kw) => kw.id));
+  const [expandedTags, handleToggleTagExpand] = useExpandedSet('expandedTags', ownTags, () =>
+    ownTags.filter((kw) => hasChildKeywords(kw.id, ownTags)).map((kw) => kw.id));
 
   // When the app renders its own virtual "Scheduled" folder (for delayed
   // sends, driven by EmailSubmission), hide the server-provided scheduled
@@ -493,7 +500,7 @@ function SidebarImpl({
   const tagsShown = folderModes.includes('tags') && !allAccountsView;
   // With nothing else to show (no favourites yet, no tags) the folders are there whatever was chosen.
   const allShown = folderModes.includes('all')
-    || !(unifiedSectionShown || shortcutsShown || (tagsShown && emailKeywords.length > 0));
+    || !(unifiedSectionShown || shortcutsShown || (tagsShown && ownTags.length > 0));
   const mvFoldersHeadless = mvFlat && !unifiedSectionShown && !shortcutsShown;
   const isPrimaryFolder = (node: MailboxNode) =>
     node.role === 'inbox' || node.role === 'sent' || node.role === 'drafts';
@@ -514,8 +521,8 @@ function SidebarImpl({
   // one path whether or not the ids describe a hierarchy.
   // Kept while the tags are the same: the tag rows are memoised on their nodes.
   const tagTree: KeywordNode[] = useMemo(() => (nestedTags
-    ? buildKeywordTree(emailKeywords)
-    : emailKeywords.map((kw) => ({ ...kw, children: [], depth: 0 }))), [nestedTags, emailKeywords]);
+    ? buildKeywordTree(ownTags)
+    : ownTags.map((kw) => ({ ...kw, children: [], depth: 0 }))), [nestedTags, ownTags]);
 
   // Counts arrive from a separate JMAP round trip, one batch per group of tags;
   // a tag with no count yet is treated as visible rather than blanking it and
@@ -532,7 +539,7 @@ function SidebarImpl({
     return true;
   };
   const visibleTagTree = filterTree(tagTree, isTagVisible);
-  const hiddenTagCount = emailKeywords.length - countKeywordNodes(visibleTagTree);
+  const hiddenTagCount = ownTags.length - countKeywordNodes(visibleTagTree);
 
   // Multi-account mode (Pro shell): render every connected account as its
   // own collapsible group. The active account's tree comes from the
@@ -571,7 +578,7 @@ function SidebarImpl({
   // under "Labels", so there they always come first. Without tags to show it
   // is left out altogether.
   const tagsFirst = tagsAboveShared || mvFlat;
-  const renderTags = () => emailKeywords.length > 0 ? (
+  const renderTags = () => ownTags.length > 0 ? (
     <SidebarTagsSection
       mvFlat={mvFlat}
       label={t("tags")}
@@ -708,7 +715,7 @@ function SidebarImpl({
     ? (mailboxId: string) => {
         const client = useAuthStore.getState().client;
         if (!client) return;
-        useEmailStore.getState().setMailboxSubscribed(client, mailboxId, false)
+        useEmailStore.getState().setMailboxSubscribed(client, mailboxId, false, { ofActiveLogin: true })
           .then(() => toast.info(t("folder_hidden")))
           .catch(() => toast.error(t("folder_hide_failed")));
       }
@@ -875,7 +882,7 @@ function SidebarImpl({
   useLayoutEffect(() => {
     if (!namingRequest) return;
     if (isCollapsed) setRailOpen(true);
-    if (namingRequest.kind === 'rename' && namingRequest.section) return;
+    if (namingRequest.kind === 'rename' && (namingRequest.section || namingRequest.targetLoginId)) return;
     setFoldersExpanded(true);
     const open = (ids: string[]) => (prev: Set<string>) => (ids.some((id) => prev.has(id)) ? new Set([...prev].filter((id) => !ids.includes(id))) : prev);
     if (useMultiAccount && activeAccountId) setCollapsedAccountGroups(open([activeAccountId]));

@@ -3,7 +3,7 @@
 import { FolderTreeChanged, trashChildren } from '@/lib/folder-trash';
 import { isPlainFolder, useDeleteFolder } from './use-delete-folder';
 import { useShallow } from "zustand/react/shallow";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { UNIFIED_MAILBOX_IDS, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -82,8 +82,9 @@ export function useFolderActions({
   const toActiveLogin = (mailboxId?: string) => {
     const { mailboxes: own } = emailStore.getState();
     if (!isOtherLoginShown()) return;
-    const target = mailboxId ?? own.find((mb) => mb.role === 'inbox' && !mb.isShared)?.id;
+    const target = mailboxId ?? (own.find((mb) => mb.role === 'inbox' && !mb.isShared) ?? own[0])?.id;
     if (target) void openFolder(target).catch(() => {}); // the list says what went wrong
+    else emailStore.getState().selectAccountMailbox(null, '');
   };
 
   const refreshLoginMailboxes = async (viewing: string | null, folderClient: IJMAPClient) => {
@@ -120,7 +121,8 @@ export function useFolderActions({
 
   const handleMarkFolderTreeRead = async (mailboxId: string) => {
     if (!client) return;
-    // Only the folder list offers this: the active login's folders.
+    const epoch = currentStoreEpoch();
+    // Only the folder list offers this: the active login's folders, also when another login's is opened meanwhile.
     const folders = emailStore.getState().mailboxes;
     const collectIds = (rootId: string): string[] => {
       const ids: string[] = [rootId];
@@ -142,7 +144,9 @@ export function useFolderActions({
       let total = 0;
       let stopped = false;
       for (const id of ids) {
-        const count = await markMailboxAsRead(client, id);
+        // Signed in elsewhere meanwhile: the ids name that login's folders now.
+        if (currentStoreEpoch() !== epoch) throw new Error('Account switched');
+        const count = await markMailboxAsRead(client, id, { ofActiveLogin: true });
         if (count === null) stopped = true;
         else total += count;
       }
@@ -150,7 +154,7 @@ export function useFolderActions({
       if (stopped && total === 0) return;
       await fetchMailboxes(client);
       const { selectedMailbox: shown } = emailStore.getState();
-      if (shown && ids.includes(shown)) await fetchEmails(client, shown);
+      if (shown && ids.includes(shown) && !isOtherLoginShown()) await fetchEmails(client, shown);
       if (total > 0) {
         toast.success(t('mailbox_context_menu.toast_marked_read_count', { count: total }));
       } else {
@@ -234,7 +238,7 @@ export function useFolderActions({
     if (opened && emailStore.getState().selectedMailbox !== mailboxId) return;
     const confirmed = await ask.confirm({
       at: listPlace(mailboxId),
-      title: t(prompt.title),
+      title: t(prompt.title, prompt.values),
       message: children.length
         ? emptyTrashTreeMessage(t, children.length, children.reduce((sum, m) => sum + m.totalEmails, emptyCount))
         : t(prompt.message, prompt.values),
@@ -326,7 +330,9 @@ export function useFolderActions({
     fromFolderList = false,
     options?: { targetLoginId?: string; section?: 'unread' | 'recent' },
   ) => {
-    const targetLoginId = options?.targetLoginId;
+    const { viewingAccountId } = emailStore.getState();
+    // The open folder can be another login's.
+    const targetLoginId = options?.targetLoginId ?? (!fromFolderList && isOtherLoginShown() ? viewingAccountId : null);
     if (targetLoginId && targetLoginId !== activeAccountId) {
       if (!loginClient(targetLoginId)) return;
       const state = emailStore.getState();
@@ -442,13 +448,13 @@ export function useFolderActions({
       ? request.targetLoginId
       : undefined;
     const writeClient = otherLoginId ? loginClient(otherLoginId) : client;
+    // Another login's folder can have been opened since the name was asked for.
+    const ofActiveLogin = { ofActiveLogin: true };
     if (!writeClient) return t(rename ? 'mailbox_context_menu.toast_error_rename' : 'mailbox_context_menu.toast_error_create');
     try {
       const done = rename
-        ? await renameMailbox(writeClient, request.mailboxId, name, otherLoginId ? { loginId: otherLoginId } : undefined)
-        : request.parentId
-          ? await createMailbox(writeClient, name, request.parentId)
-          : await createMailbox(writeClient, name, undefined, request.accountId);
+        ? await renameMailbox(writeClient, request.mailboxId, name, otherLoginId ? { loginId: otherLoginId } : ofActiveLogin)
+        : await createMailbox(writeClient, name, request.parentId, request.parentId ? undefined : request.accountId, ofActiveLogin);
       // false: a plugin stopped it and said why.
       if (done) toast.success(t(rename ? 'mailbox_context_menu.toast_folder_renamed' : 'mailbox_context_menu.toast_folder_created'));
       return null;
@@ -458,6 +464,8 @@ export function useFolderActions({
     }
   };
   const { save } = useStableHandlers({ save: saveName });
+  // The names beside it are those of the login it is named for, whichever login's folder is open.
+  const ownFolders = useEmailStore((state) => state.mailboxes);
   const folderNaming = useMemo<FolderNaming | null>(() => {
     if (!naming || naming.login !== activeAccountId) return null;
     const otherLoginId = naming.request.kind === 'rename' && naming.request.targetLoginId && naming.request.targetLoginId !== activeAccountId
@@ -466,7 +474,7 @@ export function useFolderActions({
     const state = otherLoginId ? emailStore.getState() : null;
     const targetMailboxes = otherLoginId && state
       ? [...(state.accountMailboxes[otherLoginId] ?? []), ...(state.accountSharedMailboxes[otherLoginId] ?? [])]
-      : mailboxes;
+      : ownFolders;
     return {
       request: naming.request,
       onSave: (name) => save(naming.request, name),
@@ -476,12 +484,16 @@ export function useFolderActions({
       validate: (name) => (folderNameTaken(name, naming.request, targetMailboxes) ? t('mailbox_context_menu.name_taken') : null),
       placed: naming.placed,
     };
-  }, [naming, activeAccountId, emailStore, mailboxes, save, t]);
+  }, [naming, activeAccountId, emailStore, ownFolders, save, t]);
 
   // Folder sharing (mail:share): the dialog loads the folder's shareWith on
   // open, so only the id needs to be remembered here.
-  const [sharingMailboxId, setSharingMailboxId] = useState<string | null>(null);
-  const sharingMailbox = sharingMailboxId ? mailboxes.find(mb => mb.id === sharingMailboxId) ?? null : null;
+  const [sharing, setSharing] = useState<{ id: string; login: string | null } | null>(null);
+  // Another login became the active one: the dialog is over, also once this one is active again.
+  useEffect(() => setSharing(null), [activeAccountId]);
+  const setSharingMailboxId = (id: string | null) => setSharing(id === null ? null : { id, login: useAuthStore.getState().activeAccountId });
+  // Only the folder list offers it: the active login's folder, whichever login's is open.
+  const sharingMailbox = useEmailStore((state) => (sharing && sharing.login === activeAccountId ? state.mailboxes.find(mb => mb.id === sharing.id) ?? null : null));
   const supportsMailboxSharing = !!client?.supportsMailboxSharing?.();
   const handleShareFolderFromContextMenu = (mailboxId: string) => {
     if (!client) return;

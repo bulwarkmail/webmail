@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -413,6 +413,67 @@ it('F2 on a row under Unread renames that login folder in place and returns focu
     expect(document.activeElement).toBe(updatedBtn);
   });
 });
+
+describe('with a second login whose folders have the same ids', () => {
+  const bBoxes = () => [box('inbox', 'Inbox', { role: 'inbox' }), box('same-id', 'B invoices', { accountId: 'jmap-b' })];
+  let clientB: ReturnType<typeof fixtureClient>;
+  const openFolder = (login: string | null) => act(() => { useEmailStore.getState().selectAccountMailbox(login, 'same-id'); });
+  beforeEach(async () => {
+    clientB = makeClientDouble({ getAccountId: () => 'jmap-b', getServerUrl: () => 'https://b.example.test', getMailboxes: vi.fn().mockResolvedValue(bBoxes()) });
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? clientB : undefined),
+      getAllConnectedClients: () => new Map([['login-a', client], ['login-b', clientB]]),
+    } as never);
+    useEmailStore.setState({ accountMailboxes: { 'login-b': bBoxes() } });
+    service.resolve();
+    await renderMail();
+  });
+
+  it('gives the name to the folder it was asked for, whichever login is opened meanwhile', async () => {
+    const input = await openRename();
+    openFolder('login-b');
+    fireEvent.change(input, { target: { value: 'A done' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(client.updateMailbox).toHaveBeenCalledWith('same-id', { name: 'A done' }, undefined));
+    expect(clientB.updateMailbox).not.toHaveBeenCalled();
+  });
+
+  it('takes a name the other login has, and none its own login has', async () => {
+    const input = await openRename();
+    openFolder('login-b');
+    fireEvent.change(input, { target: { value: 'Other' } });
+    expect(input).toHaveAccessibleDescription('mailbox_context_menu.name_taken');
+    act(() => { useEmailStore.setState({ accountMailboxes: { 'login-b': [...bBoxes(), box('b-only', 'Personal')] } }); });
+    fireEvent.change(input, { target: { value: 'Personal' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(client.updateMailbox).toHaveBeenCalledWith('same-id', { name: 'Personal' }, undefined));
+  });
+
+  it('Scheduled is the active login\'s, opened from a folder of the other one', async () => {
+    client.hasScheduledMailbox.mockReturnValue(true);
+    clientB.hasScheduledMailbox.mockReturnValue(true);
+    act(() => { useEmailStore.setState({ scheduledTotal: 1 }); });
+    openFolder('login-b');
+    fireEvent.click((await screen.findByText('scheduled')).closest('button')!);
+    await waitFor(() => expect(client.getScheduledEmails).toHaveBeenCalled());
+    expect(useEmailStore.getState()).toMatchObject({ isScheduledView: true, viewingAccountId: null });
+    expect(clientB.getScheduledEmails).not.toHaveBeenCalled();
+  });
+
+  it('F2 asks for the open folder of the other login in a dialog, and renames that one', async () => {
+    openFolder('login-b');
+    fireEvent.keyDown(document.body, { key: 'F2' });
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByRole('textbox');
+    expect(input).toHaveValue('B invoices');
+    openFolder(null);
+    fireEvent.change(input, { target: { value: 'B paid' } });
+    fireEvent.submit(input.closest('form')!);
+    await waitFor(() => expect(clientB.updateMailbox).toHaveBeenCalledWith('same-id', { name: 'B paid' }, undefined));
+    expect(client.updateMailbox).not.toHaveBeenCalled();
+  });
+});
+
 it.each([
   { returnBefore: false, reject: false },
   { returnBefore: true, reject: false },

@@ -380,6 +380,8 @@ const ENTRIES: SettingSchemaEntry[] = [
   bool('enableCalendarTasks', 'calendar', `${CAL}enable_tasks`, { gate: 'calendarTasksEnabled' }),
   bool('showTasksOnCalendar', 'calendar', `${CAL}show_tasks_on_calendar`, { gate: 'calendarTasksEnabled' }),
   bool('showTasksApp', 'calendar', `${CAL}show_tasks_app`, { gate: 'calendarTasksEnabled' }),
+  choice('taskSortOrder', 'calendar', 'calendar.tasks.sort_by',
+    opts('calendar.tasks.sort_', ['default', 'manual']), { gate: 'calendarTasksEnabled' }),
 
   // --- Contacts ---
   bool('groupContactsByLetter', 'contacts', 'settings.contacts.group_by_letter_label'),
@@ -481,8 +483,10 @@ export const DENIED_SETTINGS: readonly string[] = [
   'folderIcons', 'folderCountModes', 'favoriteFolders', 'favoriteFolderNames', 'preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities',
   // Saved search criteria can contain private text and belong to their account.
   'savedSearches',
+  // Dismissed contact duplicate pairs belong to their login and merge per pair.
+  'dismissedContactDuplicates',
   // App bookkeeping and UI state, not preferences.
-  'onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'mvUnreadSectionCollapsed', 'mvEverythingElseCollapsed',
+  'onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'emailKeywordsMoved', 'mvUnreadSectionCollapsed', 'mvEverythingElseCollapsed',
   'vacationCalendarBlocks', 'explicitSettings', 'proofreadingNoticeSeen',
   // Trusts headers another account on the server can forge (Lite only).
   'stalwartSpamHeaders',

@@ -78,6 +78,32 @@ describe('parseSearchQuery', () => {
     expect(parsed.hasOperators).toBe(false);
   });
 
+  it('parses older_than: shorthand (d, w, m, y) and keeps it mutually exclusive with fixed dates', () => {
+    expect(parseSearchQuery('older_than:3m invoice').mail.olderThan).toEqual({ value: 3, unit: 'months' });
+    expect(parseSearchQuery('older_than:10d').mail.olderThan).toEqual({ value: 10, unit: 'days' });
+    expect(parseSearchQuery('older_than:2w').mail.olderThan).toEqual({ value: 2, unit: 'weeks' });
+    expect(parseSearchQuery('older_than:1y').mail.olderThan).toEqual({ value: 1, unit: 'years' });
+
+    // older_than after fixed dates clears fixed dates.
+    const olderWins = parseSearchQuery('after:2026-01-01 before:2026-06-01 older_than:3m');
+    expect(olderWins.mail.olderThan).toEqual({ value: 3, unit: 'months' });
+    expect(olderWins.mail.dateAfter).toBe('');
+    expect(olderWins.mail.dateBefore).toBe('');
+    expect(olderWins.after).toBeNull();
+    expect(olderWins.before).toBeNull();
+
+    // Fixed date after older_than clears older_than.
+    const dateWins = parseSearchQuery('older_than:3m before:2026-06-01');
+    expect(dateWins.mail.olderThan).toBeNull();
+    expect(dateWins.mail.dateBefore).toBe('2026-06-01');
+
+    // Invalid older_than stays free text.
+    const bad = parseSearchQuery('older_than:0m older_than:foo hello');
+    expect(bad.mail.olderThan).toBeNull();
+    expect(bad.hasOperators).toBe(false);
+    expect(bad.terms).toEqual(['older_than:0m', 'older_than:foo', 'hello']);
+  });
+
   it('is:untagged and has:notag ask for mail without a tag', () => {
     for (const query of ['is:untagged x', 'has:notag x', 'has:notags x', 'IS:Untagged x']) {
       const parsed = parseSearchQuery(query);

@@ -5,6 +5,7 @@ import { withNewRows } from "@/stores/email/row-patches";
 import type { StoreApi } from "zustand";
 import { isUnifiedMailboxId, isCrossViewId, mergedViewOf } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { ownTags } from "@/stores/own-tags";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
 import { askedFilters } from "@/stores/email/asked-filters";
@@ -24,14 +25,13 @@ import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, hasDraftBaseline, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
 import { beginFirstPage, captureEmailListQuery, newList, noList, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
+import { isClientOnScreen, mailboxesInView, noteStartingClient, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
 import { settleSavedRows } from "@/stores/email/snapshot";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
-import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
+import { acrossAccountsSearchOptions, pinSearchTime, searchTimeFor } from "@/stores/email/search-helpers";
 import { endFirstPage } from "@/stores/email/reload-list";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailListSync, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
-import { getEffectiveTimeZone } from "@/lib/timezone";
 
 /**
  * The plain folder list on screen and the key it is remembered under (see
@@ -71,7 +71,8 @@ async function fetchAggregateFirstPage(isCurrentView: () => boolean, set: StoreS
   const built = await buildUnifiedAccountClients(unifiedScopeOptions());
   if (!isCurrentView()) return;
   const hasFilters = !isFilterEmpty(searchFilters);
-  const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, 0);
+  const searchTime = hasFilters ? pinSearchTime(get) : undefined;
+  const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, 0, searchTime);
   const enrichedEmails = await prepareFetchedRows(result.emails, get);
   if (!isCurrentView()) return;
   set({
@@ -108,8 +109,9 @@ async function fetchTagFirstPage(client: IJMAPClient, selectedKeyword: string, i
   // narrowed and whole depending on which path last ran.
   const { searchQuery: tagQuery } = get();
   const tagFilters = askedFilters(get, get().searchFilters);
-  const tagFilter = !isFilterEmpty(tagFilters)
-    ? buildJMAPFilter(tagQuery, tagFilters, undefined, knownTagIds(), getEffectiveTimeZone())
+  const tagTime = !isFilterEmpty(tagFilters) ? pinSearchTime(get) : undefined;
+  const tagFilter = tagTime
+    ? buildJMAPFilter(tagQuery, tagFilters, undefined, knownTagIds(get().viewingAccountId), tagTime.timeZone, tagTime.now)
     : tagQuery
       ? textFilter(tagQuery)
       : undefined;
@@ -375,7 +377,8 @@ async function loadMoreAggregate(view: ListSnapshot, isCurrentView: () => boolea
     const position = positionsByAccount(emails);
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     const searchFilters = askedFilters(get, get().searchFilters);
-    const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, position);
+    const searchTime = !isFilterEmpty(searchFilters) ? searchTimeFor(get) : undefined;
+    const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, position, searchTime);
     const currentEmails = get().emails;
     // By row key: ids repeat across the accounts of the view.
     const existingKeys = new Set(currentEmails.map(emailKeyFor));
@@ -411,11 +414,12 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
   const { emails, searchQuery, selectedKeyword } = view;
   const searchFilters = askedFilters(get, get().searchFilters);
   const hasFilters = !isFilterEmpty(searchFilters);
+  const searchTime = hasFilters ? searchTimeFor(get) : undefined;
   if (selectedKeyword) {
     const result = await fetchTagEmails(
       tagViewAccounts(get, client), `$label:${selectedKeyword}`, emailsPerPage, positionsByAccount(emails), getMessageListOrderFor(null),
       hasFilters
-        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone())
+        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(get().viewingAccountId), searchTime?.timeZone, searchTime?.now)
         : textFilter(searchQuery),
     );
     if (!isCurrentView()) return undefined;
@@ -429,7 +433,7 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
     const built = tagViewAccounts(get, client);
     const scope = acrossAccountsSearchOptions(searchMailboxId);
     const result = hasFilters
-      ? await advancedSearchAcrossAccounts(built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone()), emailsPerPage, positionsByAccount(emails), scope)
+      ? await advancedSearchAcrossAccounts(built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(get().viewingAccountId), searchTime?.timeZone, searchTime?.now), emailsPerPage, positionsByAccount(emails), scope)
       : await searchAcrossAccounts(built, searchQuery, emailsPerPage, positionsByAccount(emails), scope);
     if (!isCurrentView()) return undefined;
     set({ unifiedErrors: result.errors });
@@ -440,7 +444,7 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
   const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
   const page = hasFilters
     ? await effectiveClient.advancedSearchEmails(
-        buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds(), getEffectiveTimeZone()), accountId, emailsPerPage, emails.length)
+        buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds(get().viewingAccountId), searchTime?.timeZone, searchTime?.now), accountId, emailsPerPage, emails.length)
     : await effectiveClient.searchEmails(searchQuery, jmapMailboxId, accountId, emailsPerPage, emails.length);
   return { ...page, emails: withHitSource(get, client, accountId, page.emails) };
 }
@@ -567,7 +571,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       if (!isClientOnScreen(get, client)) return;
       const epoch = currentStoreEpoch();
       try {
-        const keywords = useSettingsStore.getState().emailKeywords;
+        const keywords = ownTags();
         if (keywords.length === 0) {
           set({ tagCounts: {} });
           return;
@@ -611,7 +615,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     }),
 
     // Overlapping callers (login() and a slow page effect) share one load (runInitialDataLoad).
-    prefetchInitialData: async (client) => runInitialDataLoad(client, async () => {
+    prefetchInitialData: async (client, options) => runInitialDataLoad(client, async () => {
+      if (options?.becomesActive) noteStartingClient(client);
       let quotaFetched = false;
       await get().fetchMailboxes(client, {
         includeQuota: true,

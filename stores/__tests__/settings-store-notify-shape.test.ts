@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addOwnTag, changeOwnTags } from '@/stores/own-tags';
+import { startOwnTags } from '@/stores/own-tags-sync';
 
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
@@ -91,7 +93,7 @@ describe('settings store notifications', () => {
 
   it('adding a tag changes the list and its chosen mark in one write', async () => {
     const result = await record(() =>
-      useSettingsStore.getState().addKeyword({ id: 'work', label: 'Work', color: 'blue' }));
+      addOwnTag({ id: 'work', label: 'Work', color: 'blue' }));
     expect(result).toEqual({ notices: [['emailKeywords', 'explicitSettings']], writes: 1 });
   });
 
@@ -489,14 +491,16 @@ describe('settings plugin hooks', () => {
   it('reports tag definition changes as keyword views', () => {
     const changed = vi.fn();
     settingsHooks.onKeywordChange.register('test', changed);
-    useSettingsStore.getState().addKeyword({ id: 'work', label: 'Work', color: 'blue' });
+    const stop = startOwnTags();
+    addOwnTag({ id: 'work', label: 'Work', color: 'blue' });
     expect(changed).toHaveBeenCalledTimes(1);
     const { keywords } = changed.mock.calls[0][0] as { keywords: unknown[] };
     expect(keywords).toContainEqual({ id: 'work', name: 'Work', color: 'blue' });
 
     // Writing an identical list is no change.
-    useSettingsStore.getState().reorderKeywords([...useSettingsStore.getState().emailKeywords]);
+    changeOwnTags((tags) => [...tags]);
     expect(changed).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it('reports trusted senders added and removed, once each', () => {

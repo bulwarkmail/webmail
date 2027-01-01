@@ -330,12 +330,12 @@ export async function activateSession(
   // for them, and nothing else here does. Asked for before the other stores'
   // first requests and before the sign-in flips the app to signed in (below,
   // in this same task, so the auth and account stores never disagree).
-  const prefetch = (m: EmailStoreModule) => m.useEmailStore.getState().prefetchInitialData(client).catch((err) => {
+  const prefetch = (m: EmailStoreModule, options?: { becomesActive: boolean }) => m.useEmailStore.getState().prefetchInitialData(client, options).catch((err) => {
     debug.error('Initial data prefetch failed:', err);
   });
   const emailStore = session.emailStore.loaded();
-  if (emailStore) void prefetch(emailStore);
-  else session.emailStore.load.then(prefetch).catch(() => {});
+  if (emailStore) void prefetch(emailStore, { becomesActive: true });
+  else session.emailStore.load.then((m) => prefetch(m)).catch(() => {});
   // After the clear above, which would otherwise reset the new account's
   // feature flags and drop the loads just started (#1618).
   initializeFeatureStores(client);

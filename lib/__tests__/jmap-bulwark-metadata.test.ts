@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, bulwarkEntries, isValidMetadataKey } from '../jmap/bulwark-metadata';
+import { MetadataChangedError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, bulwarkEntries, isValidMetadataKey } from '../jmap/bulwark-metadata';
 import recorded from './fixtures/stalwart-1.0.0-template-metadata.json';
 import { SessionConnection } from '../jmap/core/session';
 
@@ -138,6 +138,32 @@ describe('setBulwarkMetadata', () => {
     expect(error).toBeInstanceOf(MetadataRefusedError);
     expect(error.type).toBe('forbidden');
     expect(error.message).toBe('Not allowed to modify metadata.');
+  });
+});
+
+describe('patchBulwarkMetadata tied to a read', () => {
+  const get = (state: string) => json({ methodResponses: [['Mailbox/query', { ids: ['a'] }, 'q'], ['Mailbox/get', { state, list: [{ id: 'a', metadata: {}, privateMetadata: {} }] }, 'g']] });
+
+  it('asks for the state of that read, whatever was read after it, and tells a change apart', async () => {
+    let state = 's1';
+    answer = (body) => (body.methodCalls[0][0] === 'Mailbox/set'
+      ? json({ methodResponses: [['error', { type: 'stateMismatch' }, '0']] })
+      : get(state));
+    const entries = (await client.getBulwarkMetadata('me'))!;
+    state = 's2';
+    await client.getBulwarkMetadata('me', { private: true });
+    await expect(client.patchBulwarkMetadata('me', 'tags', [{ path: [], value: {} }], { since: entries })).rejects.toBeInstanceOf(MetadataChangedError);
+    expect(requests.at(-1)!.methodCalls[0][1]).toMatchObject({ accountId: 'me', ifInState: 's1' });
+  });
+});
+
+describe('a read without a connection', () => {
+  it('says nothing about the server: it is asked again once there is one', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    answer = () => { throw new TypeError('Failed to fetch'); };
+    expect(await client.getBulwarkMetadata('me')).toBeNull();
+    online.mockReturnValue(true);
+    expect(client.supportsBulwarkMetadata('me')).toBe(true);
   });
 });
 

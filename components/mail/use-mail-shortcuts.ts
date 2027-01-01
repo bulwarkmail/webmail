@@ -280,7 +280,8 @@ export function useMailShortcuts({
     onCloseEmail: () => {
       // On a phone, Escape while reading a conversation or message uses the
       // same Back cleanup as the toolbar arrow so nothing stale stays open.
-      if (isMobile && activeView === 'viewer') {
+      // So does the notice of a message that didn't open, where it covers the list.
+      if ((isMobile && activeView === 'viewer') || (openFailure && messageCoversList)) {
         handleMobileBack();
         return;
       }

@@ -152,6 +152,8 @@ export interface ForeverDelete {
   readonly moved: Email[];
   /** Not there any more. */
   readonly gone: Email[];
+  /** Why not all that was to go went, in the login it was asked in; the store's error can be about a folder opened since. */
+  failure?: string;
 }
 
 export function foreverDelete(messages: Email[]): ForeverDelete {
@@ -389,7 +391,7 @@ function withoutDestroyedRows(state: EmailStore, wasDeleted: (email: Email) => b
  * mailbox or using a bare owner cache that can belong to a different
  * authenticated client.
  */
-async function refreshDeletedOwners(get: StoreGet, set: StoreSet, groups: DeleteGroup[], epoch: number, failures: BatchFailure[]): Promise<void> {
+async function refreshDeletedOwners(set: StoreSet, groups: DeleteGroup[], epoch: number): Promise<void> {
   await Promise.all(groups.filter(g => g.confirmed.size + g.gone.size > 0).map(async group => {
     try {
       if (!group.client) return;
@@ -410,7 +412,8 @@ async function refreshDeletedOwners(get: StoreGet, set: StoreSet, groups: Delete
         return { accountMailboxes, mailboxes: useAuthStore.getState().client === group.client ? merge(state.mailboxes) : state.mailboxes };
       });
     } catch (error) {
-      failures.push({ ids: [], error });
+      // The messages are gone all the same, and counted out already.
+      console.error('Failed to read the folders after a delete:', error);
     }
   }));
 }
@@ -504,15 +507,16 @@ export async function permanentlyDeleteSelection(get: StoreGet, set: StoreSet, p
     noteDraftsDeleted({ ids: [...new Set(left.map(e => e.id))] });
   }
 
-  await refreshDeletedOwners(get, set, groups, epoch, failures);
+  await refreshDeletedOwners(set, groups, epoch);
   // Only refill a fully deleted page. A partial page must keep its unresolved
   // rows for retry; neither a refresh nor reconciliation restores cleared selections.
   if (left.length > 0 && failures.length === 0 && isCurrentView() && get().hasMoreEmails) {
     try { await get().refreshCurrentMailbox(viewClient ?? passedClient); }
-    catch (error) { failures.push({ ids: [], error }); }
+    catch (error) { console.error('Failed to refill the list after a delete:', error); }
     reconcileList(false);
   }
   const error = failures.length > 0 ? batchFailureMessage(failures, 'delete') : null;
   if (isCurrentView()) set({ isLoading: false, error });
+  if (error && currentStoreEpoch() === epoch) forever.failure = error;
   return failures.length === 0;
 }

@@ -1,4 +1,5 @@
 import { render, screen, act, fireEvent } from '@testing-library/react';
+import { updateOwnTag } from '@/stores/own-tags';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ThreadListItem } from '../thread-list-item';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -118,7 +119,7 @@ describe('ThreadListItem tag badge', () => {
     expect(screen.getByText('Red')).toBeInTheDocument();
 
     act(() => {
-      useSettingsStore.getState().updateKeyword('red', { label: 'Urgent' });
+      updateOwnTag('red', { label: 'Urgent' });
     });
     const [thread] = groupEmailsByThread([email]);
     rerender(

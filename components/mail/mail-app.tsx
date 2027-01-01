@@ -1987,10 +1987,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           ? handleSpamRow(paletteEmail, selectedRowEmails)
           : handleMarkAsSpam(paletteEmail))),
     },
-    // Into the open folder, as the folder's own menu does it.
+    // Into the open folder, as the folder's own menu does it. An import goes to the active login:
+    // another login's folder with that id is not offered.
     {
       id: 'import', label: t('mail_import.menu_import'), icon: Upload,
-      run: () => openMailImport({ mailboxId: selectedMailbox || undefined }),
+      run: () => openMailImport({ mailboxId: viewingAccountId && viewingAccountId !== activeAccountId ? undefined : selectedMailbox || undefined }),
     },
     ...mailboxes
       .filter((mb) => !mb.id.startsWith('shared-') && mb.id !== selectedMailbox)

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from '@/components/icons';
 import { useListReorder } from '@/hooks/use-list-reorder';
+import { useOwnTags } from '@/hooks/use-account-tags';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -57,7 +58,8 @@ export function refetchCurrentList() {
  */
 export function MessageListOrderSettings() {
   const t = useTranslations('settings.appearance.message_list_order');
-  const { messageListOrder, messageListOrderScope, emailKeywords, updateSetting } = useSettingsStore();
+  const { messageListOrder, messageListOrderScope, updateSetting } = useSettingsStore();
+  const tags = useOwnTags();
   const { isSettingLocked, isSettingHidden } = usePolicyStore();
   const client = useAuthStore((s) => s.client);
 
@@ -82,7 +84,7 @@ export function MessageListOrderSettings() {
     refetchCurrentList();
   };
 
-  const firstTagId = emailKeywords[0]?.id;
+  const firstTagId = tags[0]?.id;
   const presetTagId = messageListOrder.find((l) => l.criterion === 'tag')?.tagId ?? firstTagId;
 
   const onPresetChange = (value: string) => {
@@ -119,16 +121,16 @@ export function MessageListOrderSettings() {
 
   const presetOptions = [
     ...ORDER_PRESETS
-      .filter((p) => p !== 'tagged_first' || emailKeywords.length > 0)
+      .filter((p) => p !== 'tagged_first' || tags.length > 0)
       .map((p) => ({ value: p, label: t(`preset.${p}`) })),
     ...(preset === 'custom' ? [{ value: 'custom', label: t('preset.custom') }] : []),
   ];
 
-  const tagOptions = emailKeywords.map((k) => ({ value: k.id, label: k.label }));
+  const tagOptions = tags.map((k) => ({ value: k.id, label: k.label }));
 
   const criterionOptions = (current: SortCriterion) =>
     SORT_CRITERIA
-      .filter((c) => c === current || (!usedCriteria.has(c) && (c !== 'tag' || emailKeywords.length > 0)))
+      .filter((c) => c === current || (!usedCriteria.has(c) && (c !== 'tag' || tags.length > 0)))
       .map((c) => ({ value: c, label: t(`criteria.${c}`) }));
 
   const directionOptions = (criterion: SortCriterion) => {

@@ -499,7 +499,7 @@ export function EmailViewer({
   const addToTrustedSendersBook = useContactStore((state) => state.addToTrustedSendersBook);
   // A message in a group account is tagged with that account's shared tags.
   const tagScope = useEmailTagScope(email);
-  const emailKeywords = useAccountTags(tagScope).definitions;
+  const accountTags = useAccountTags(tagScope).definitions;
   const { sortTagIds } = useKeywordFormat(tagScope);
   const mailLayout = useDrawnMailLayout();
   // The one-time code of a sign-in mail, read from the body as shown here, so
@@ -945,7 +945,7 @@ export function EmailViewer({
     showToolbarLabels,
     isLoading,
     canMoveAnywhere,
-    emailKeywords,
+    accountTags,
     currentColor,
     isInJunkFolder,
     isFocusedMailLayout,

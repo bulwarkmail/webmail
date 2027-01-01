@@ -143,6 +143,7 @@ export const CALENDAR_TASK_PROPERTIES = [
   'relatedTo',
   'links',
   'percentComplete',  // Task-only per RFC 8984 §5.2.4 - used in detection heuristic
+  'iCalendar',        // Unmapped iCalendar properties (e.g. X-APPLE-SORT-ORDER)
 ] as const;
 
 /** What isTaskObject reads: asked of every object, before the tasks are read in full. */

@@ -97,14 +97,14 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
       }
       return;
     }
-    const confirmed = await confirm({
+    const confirmed = await confirm(() => ({
       at,
       title: t("delete_forever_title", { count: 1 }),
       message: t("delete_forever_message", { name }),
       messageOnly: true,
       confirmText: t("delete_forever"),
       variant: "destructive",
-    });
+    }));
     if (!confirmed) return;
     try {
       if (!await departing(namesOfNode(id), () => deleteNode(id))) return;

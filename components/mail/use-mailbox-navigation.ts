@@ -182,13 +182,15 @@ export function useMailboxNavigation({
     // A shared account's Scheduled row arrives as "__scheduled__:<accountId>";
     // the store only ever sees the plain virtual id plus the account scope.
     const scheduledSelection = parseScheduledMailboxId(mailboxId);
-    if (linked && (scheduledSelection.isScheduled || isUnifiedMailboxId(mailboxId) || isCrossViewId(mailboxId))) setViewingAccount(null);
+    if (linked && (isUnifiedMailboxId(mailboxId) || isCrossViewId(mailboxId))) setViewingAccount(null);
     if (scheduledSelection.isScheduled) {
       if (!currentDelayedSendSupported) {
         setScheduledView(false);
         return;
       }
       if (currentUnified) exitUnifiedView();
+      // Scheduled is the active login's.
+      setViewingAccount(null);
       setScheduledView(true, scheduledSelection.accountId);
       selectMailbox(SCHEDULED_MAILBOX_ID);
       selectEmail(null);
