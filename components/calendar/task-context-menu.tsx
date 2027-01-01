@@ -9,7 +9,7 @@ import {
   ContextMenuSeparator,
   ContextMenuSubMenu,
 } from "@/components/ui/context-menu";
-import { Calendar as CalendarIcon, CalendarDue, CalendarX, Check, Eye, FolderInput, RotateCcw, Subtask, Sun, Trash2, CalendarDot, CalendarWeek } from "@/components/icons";
+import { ArrowDown, ArrowUp, Calendar as CalendarIcon, CalendarDue, CalendarX, Check, Eye, FolderInput, RotateCcw, Subtask, Sun, Trash2, CalendarDot, CalendarWeek } from "@/components/icons";
 import {
   displayNow,
   getEffectiveTimeZone,
@@ -64,6 +64,11 @@ interface TaskContextMenuProps {
   onMoveTo?: (calendarId: string) => void;
   /** Opens a new task under this one (#1048). */
   onAddSubtask?: () => void;
+  /** Reorder within the task's list (#2626). */
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
   onDelete?: () => void;
 }
 
@@ -71,7 +76,7 @@ interface TaskContextMenuProps {
  * A task's right-click menu (pim-p3-10), as events, contacts and files have: open it,
  * tick it off, give it a day, move it to another list, delete it (Del).
  */
-export function TaskContextMenu({ task, position, isOpen, onClose, menuRef, onOpen, onToggleComplete, onSetDue, lists, onMoveTo, onAddSubtask, onDelete }: TaskContextMenuProps) {
+export function TaskContextMenu({ task, position, isOpen, onClose, menuRef, onOpen, onToggleComplete, onSetDue, lists, onMoveTo, onAddSubtask, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onDelete }: TaskContextMenuProps) {
   const t = useTranslations("calendar");
   const tPc = useTranslations("ux_p3_pim_pc");
   const shownName = useCollectionNames();
@@ -109,6 +114,31 @@ export function TaskContextMenu({ task, position, isOpen, onClose, menuRef, onOp
             />
           ))}
         </ContextMenuSubMenu>
+      )}
+      {(onMoveUp || onMoveDown) && (canMoveUp || canMoveDown) && (
+        <>
+          <ContextMenuSeparator />
+          {onMoveUp && (
+            <ContextMenuItem
+              icon={ArrowUp}
+              label={t("tasks.move_up")}
+              shortcut="Alt+↑"
+              disabled={!canMoveUp}
+              onClick={handle(onMoveUp)}
+              testId="task-menu-move-up"
+            />
+          )}
+          {onMoveDown && (
+            <ContextMenuItem
+              icon={ArrowDown}
+              label={t("tasks.move_down")}
+              shortcut="Alt+↓"
+              disabled={!canMoveDown}
+              onClick={handle(onMoveDown)}
+              testId="task-menu-move-down"
+            />
+          )}
+        </>
       )}
       {onDelete && (
         <>

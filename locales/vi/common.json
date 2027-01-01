@@ -5710,7 +5710,9 @@
       "event_exported": "Đã xuất sự kiện",
       "title_copied": "Đã sao chép tiêu đề",
       "link_copied": "Đã sao chép liên kết",
-      "title_alert": "Nhắc nhở: {title}"
+      "title_alert": "Nhắc nhở: {title}",
+      "task_reordered": "Đã cập nhật thứ tự công việc",
+      "task_order_error": "Không thể lưu thứ tự công việc"
     },
     "status": {
       "loading_calendars": "Đang tải lịch…",
@@ -5915,7 +5917,14 @@
       "subtask_of": "Việc con của {title}",
       "due_today": "Hôm nay",
       "due_tomorrow": "Ngày mai",
-      "overdue": "Quá hạn"
+      "overdue": "Quá hạn",
+      "sort_by": "Sắp xếp theo",
+      "sort_default": "Ngày hết hạn",
+      "sort_manual": "Thứ tự của tôi",
+      "move_up": "Di chuyển lên",
+      "move_down": "Di chuyển xuống",
+      "drag_handle": "Sắp xếp lại {title}",
+      "moved_position": "Đã chuyển {title} đến vị trí {position} trong {total}"
     },
     "toolbar": {
       "more": "Thêm hành động",

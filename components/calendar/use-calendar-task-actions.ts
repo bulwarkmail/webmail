@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { toast } from "@/stores/toast-store";
 import { onOpenTask } from "@/lib/plugin-sandbox/open-task";
 import { dueFor, type TaskDueChoice } from "@/components/calendar/task-context-menu";
 import { useIsTabInFront } from "@/hooks/use-pane-context";
-import { useTaskStore } from "@/stores/task-store";
+import { isTaskLoginUnreachable, useTaskStore } from "@/stores/task-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { currentStoreEpoch } from "@/lib/store-epoch";
 import type { CalendarTask } from "@/lib/jmap/types";
+import { getTaskSortOrder, primaryTaskCalendarId, type TaskSortOrderUpdate } from "@/lib/task-order";
+import { isPartialTaskUpdateError } from "@/lib/jmap/calendars";
 import { executeTaskScopeAction, isRecurringTask, type PendingTaskScopeAction } from "@/lib/calendar-task-scope";
 import { debug } from "@/lib/debug";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
@@ -136,8 +141,75 @@ export function useCalendarTaskActions(
     });
   }, [client, taskStore, describeError, t]);
 
+  const latestReorderActionRef = useRef(0);
+
+  const handleReorderTasks = useCallback((updates: TaskSortOrderUpdate[]) => {
+    if (!client || updates.length === 0) return;
+    if (updates.some((u) => isTaskLoginUnreachable(u.task))) return;
+
+    const epoch = currentStoreEpoch();
+    const startedAuthClient = useAuthStore.getState().client;
+    const isSameLogin = () => currentStoreEpoch() === epoch && useAuthStore.getState().client === startedAuthClient;
+    const actionSeq = ++latestReorderActionRef.current;
+
+    const settings = useSettingsStore.getState();
+    const switchedSort = settings.taskSortOrder !== "manual";
+    if (switchedSort) settings.updateSetting("taskSortOrder", "manual");
+
+    const entries = updates.map((u) => ({
+      id: u.task.id,
+      beforeOrder: u.beforeOrder,
+      afterOrder: u.afterOrder,
+    }));
+
+    void taskStore.reorderTasks(client, entries).then(() => {
+      // Belongs to this login, and an older answer never replaces a newer notice.
+      if (!isSameLogin() || latestReorderActionRef.current !== actionSeq) return;
+      toast.success(t("notifications.task_reordered"), {
+        group: "task-order",
+        action: {
+          label: t("notifications.undo"),
+          onClick: () => {
+            if (!isSameLogin()) return;
+            if (updates.some((u) => isTaskLoginUnreachable(u.task))) return;
+            const currentTasks = useTaskStore.getState().tasks;
+            const undoEntries = updates.flatMap((u) => {
+              const current = currentTasks.find((item) => item.id === u.task.id);
+              if (!current) return [];
+              // Skip tasks that moved to another list or were reordered elsewhere since.
+              if (primaryTaskCalendarId(current) !== primaryTaskCalendarId(u.task)) return [];
+              if (getTaskSortOrder(current) !== u.afterOrder) return [];
+              return [{ id: current.id, beforeOrder: u.afterOrder, afterOrder: u.beforeOrder }];
+            });
+            if (undoEntries.length === 0) return;
+            const undoActionSeq = ++latestReorderActionRef.current;
+            if (switchedSort) useSettingsStore.getState().updateSetting("taskSortOrder", "default");
+            void taskStore.reorderTasks(client, undoEntries).catch((error: unknown) => {
+              if (!isSameLogin()) return;
+              const partial = isPartialTaskUpdateError(error);
+              if (switchedSort && !partial && latestReorderActionRef.current === undoActionSeq) {
+                useSettingsStore.getState().updateSetting("taskSortOrder", "manual");
+              }
+              toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
+              if (partial) void taskStore.fetchTasks(client);
+            });
+          },
+        },
+      });
+    }).catch((error: unknown) => {
+      if (!isSameLogin()) return;
+      const partial = isPartialTaskUpdateError(error);
+      const isLatest = latestReorderActionRef.current === actionSeq;
+      if (switchedSort && !partial && isLatest) {
+        useSettingsStore.getState().updateSetting("taskSortOrder", "default");
+      }
+      toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
+      if (partial) void taskStore.fetchTasks(client);
+    });
+  }, [client, taskStore, describeError, t]);
+
   return {
     handleToggleTaskComplete, handleSaveTask, changeTaskSeries, deleteTask, askDeleteInTaskEditor,
-    askDeleteTaskInRow, askDeleteTaskFromGrid, handleSetTaskDue, handleMoveTask,
+    askDeleteTaskInRow, askDeleteTaskFromGrid, handleSetTaskDue, handleMoveTask, handleReorderTasks,
   };
 }

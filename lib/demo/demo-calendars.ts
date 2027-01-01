@@ -4,6 +4,7 @@ import { GONOGO_INVITE_BLOB } from './fixtures/emails';
 import { GONOGO_EVENT_ID } from './fixtures/calendars';
 import { DemoDomain } from './demo-domain';
 import { applyPatchObject } from '@/lib/jmap/patch-object';
+import { taskSortOrderPatch } from '@/lib/task-order';
 
 export class DemoCalendars extends DemoDomain {
   // ── Calendars ─────────────────────────────────────────────────
@@ -225,9 +226,25 @@ export class DemoCalendars extends DemoDomain {
   }
 
   async updateCalendarTask(taskId: string, updates: Partial<CalendarTask>): Promise<string> {
-    const task = this.data.calendarTasks.find(t => t.id === taskId);
-    if (task) Object.assign(task, updates, { updated: new Date().toISOString() });
+    const idx = this.data.calendarTasks.findIndex(t => t.id === taskId);
+    if (idx >= 0) {
+      this.data.calendarTasks[idx] = {
+        ...applyPatchObject(this.data.calendarTasks[idx], updates),
+        updated: new Date().toISOString(),
+      };
+    }
     return taskId;
+  }
+
+  async batchSetTaskSortOrder(entries: Array<{ id: string; sortOrder: number | null }>): Promise<void> {
+    for (const entry of entries) {
+      const task = this.data.calendarTasks.find((t) => t.id === entry.id);
+      if (!task) continue;
+      const patch = taskSortOrderPatch(task, entry.sortOrder);
+      if (Object.keys(patch).length > 0) {
+        await this.updateCalendarTask(entry.id, patch);
+      }
+    }
   }
 
   async deleteCalendarTask(taskId: string): Promise<void> {

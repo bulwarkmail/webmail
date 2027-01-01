@@ -5680,7 +5680,9 @@
       "event_exported": "이벤트 내보내기 완료",
       "title_copied": "제목이 복사되었습니다",
       "link_copied": "링크가 복사되었습니다",
-      "title_alert": "알림: {title}"
+      "title_alert": "알림: {title}",
+      "task_reordered": "작업 순서가 저장되었습니다",
+      "task_order_error": "작업 순서를 저장할 수 없습니다"
     },
     "status": {
       "loading_calendars": "캘린더를 불러오는 중...",
@@ -5882,7 +5884,14 @@
       "subtask_of": "{title}의 하위 작업",
       "due_today": "오늘 마감",
       "due_tomorrow": "내일 마감",
-      "overdue": "기한 지남"
+      "overdue": "기한 지남",
+      "sort_by": "정렬 기준",
+      "sort_default": "마감일",
+      "sort_manual": "내 순서",
+      "move_up": "위로 이동",
+      "move_down": "아래로 이동",
+      "drag_handle": "{title} 순서 변경",
+      "moved_position": "{title} 항목을 {total}개 중 {position}번째로 이동했습니다"
     },
     "months": {
       "jan": "1월",

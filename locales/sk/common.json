@@ -5707,7 +5707,9 @@
       "event_exported": "Udalosť exportovaná",
       "title_copied": "Názov skopírovaný",
       "link_copied": "Odkaz skopírovaný",
-      "title_alert": "Pripomienka: {title}"
+      "title_alert": "Pripomienka: {title}",
+      "task_reordered": "Poradie úloh uložené",
+      "task_order_error": "Nepodarilo sa uložiť poradie úloh"
     },
     "status": {
       "loading_calendars": "Načítavanie kalendárov...",
@@ -5912,7 +5914,14 @@
       "subtask_of": "Podúloha úlohy {title}",
       "due_today": "Dnes",
       "due_tomorrow": "Zajtra",
-      "overdue": "Po termíne"
+      "overdue": "Po termíne",
+      "sort_by": "Zoradiť podľa",
+      "sort_default": "Termín",
+      "sort_manual": "Vlastné poradie",
+      "move_up": "Posunúť hore",
+      "move_down": "Posunúť dole",
+      "drag_handle": "Zmeniť poradie: {title}",
+      "moved_position": "Úloha {title} presunutá na pozíciu {position} z {total}"
     },
     "toolbar": {
       "more": "Ďalšie akcie",

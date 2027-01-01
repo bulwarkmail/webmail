@@ -380,6 +380,8 @@ const ENTRIES: SettingSchemaEntry[] = [
   bool('enableCalendarTasks', 'calendar', `${CAL}enable_tasks`, { gate: 'calendarTasksEnabled' }),
   bool('showTasksOnCalendar', 'calendar', `${CAL}show_tasks_on_calendar`, { gate: 'calendarTasksEnabled' }),
   bool('showTasksApp', 'calendar', `${CAL}show_tasks_app`, { gate: 'calendarTasksEnabled' }),
+  choice('taskSortOrder', 'calendar', 'calendar.tasks.sort_by',
+    opts('calendar.tasks.sort_', ['default', 'manual']), { gate: 'calendarTasksEnabled' }),
 
   // --- Contacts ---
   bool('groupContactsByLetter', 'contacts', 'settings.contacts.group_by_letter_label'),

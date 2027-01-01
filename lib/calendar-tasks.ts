@@ -1,6 +1,7 @@
 import { addDays, differenceInCalendarDays, format, isBefore, isSameDay, parseISO, startOfDay, endOfDay } from "date-fns";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
+import { compareTasksByManualOrder, type TaskSortOrder } from "@/lib/task-order";
 import { dateForWall, parseWall, wallClockFieldsAsUtc, wallString } from "@/lib/calendar-zoned-time";
 import { EVENT_STEPS, generateDates } from "@/lib/recurrence-dates";
 import {
@@ -424,6 +425,7 @@ export function filterTasksForList(
   hiddenTaskListIds: string[],
   filter: TaskViewFilter,
   displayZone = getEffectiveTimeZone(),
+  sortOrder: TaskSortOrder = "default",
 ): CalendarTask[] {
   const hidden = new Set(hiddenTaskListIds);
   // A series is listed as its first open occurrence.
@@ -449,7 +451,7 @@ export function filterTasksForList(
   }
 
   // Sort: overdue first, then by due date (no due date last), then by priority
-  result.sort((a, b) => {
+  const compareDefault = (a: CalendarTask, b: CalendarTask): number => {
     // Completed tasks at the bottom
     if (a.progress === "completed" && b.progress !== "completed") return 1;
     if (a.progress !== "completed" && b.progress === "completed") return -1;
@@ -468,7 +470,11 @@ export function filterTasksForList(
     const aPri = a.priority || 10;
     const bPri = b.priority || 10;
     return aPri - bPri;
-  });
+  };
+
+  result.sort(sortOrder === "manual"
+    ? (a, b) => compareTasksByManualOrder(a, b, compareDefault)
+    : compareDefault);
 
   return result;
 }

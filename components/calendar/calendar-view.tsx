@@ -48,6 +48,8 @@ function CalendarTaskList({ page }: { page: CalendarPage }) {
       tasks={taskStore.tasks}
       calendars={displayCalendars}
       filter={taskStore.filter}
+      isSubscriptionCalendar={page.data.isSubscriptionCalendar}
+      onReorderTasks={page.tasks.handleReorderTasks}
       {...taskMenuActions(page, page.tasks.askDeleteTaskInRow)}
       asking={deleteAsk?.at === "row" ? { taskId: deleteAsk.task.id, question: questionAt(page, "task", "row", "px-4"), onGone: () => page.editors.setDeleteAsk((ask) => (ask?.at === "row" ? null : ask)) } : null}
       onQuickCreate={(title, due) => {

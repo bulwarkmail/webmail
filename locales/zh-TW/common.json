@@ -5707,7 +5707,9 @@
       "event_exported": "活動已匯出",
       "title_copied": "標題已複製",
       "link_copied": "連結已複製",
-      "title_alert": "提醒：{title}"
+      "title_alert": "提醒：{title}",
+      "task_reordered": "已更新工作順序",
+      "task_order_error": "無法儲存工作順序"
     },
     "status": {
       "loading_calendars": "正在載入行事曆…",
@@ -5912,7 +5914,14 @@
       "subtask_of": "{title} 的子任務",
       "due_today": "今天",
       "due_tomorrow": "明天",
-      "overdue": "逾期"
+      "overdue": "逾期",
+      "sort_by": "排序方式",
+      "sort_default": "到期日",
+      "sort_manual": "自訂順序",
+      "move_up": "上移",
+      "move_down": "下移",
+      "drag_handle": "調整 {title} 的順序",
+      "moved_position": "已將 {title} 移至第 {position} 位，共 {total} 項"
     },
     "toolbar": {
       "more": "更多動作",

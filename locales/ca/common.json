@@ -5708,7 +5708,9 @@
       "event_exported": "Esdeveniment exportat",
       "title_copied": "Títol copiat",
       "link_copied": "Enllaç copiat",
-      "title_alert": "Recordatori: {title}"
+      "title_alert": "Recordatori: {title}",
+      "task_reordered": "S'ha actualitzat l'ordre de les tasques",
+      "task_order_error": "No s'ha pogut desar l'ordre de les tasques"
     },
     "status": {
       "loading_calendars": "Carregant els calendaris...",
@@ -5913,7 +5915,14 @@
       "subtask_of": "Subtasca de {title}",
       "due_today": "Avui",
       "due_tomorrow": "Demà",
-      "overdue": "Vençuda"
+      "overdue": "Vençuda",
+      "sort_by": "Ordena per",
+      "sort_default": "Data de venciment",
+      "sort_manual": "El meu ordre",
+      "move_up": "Mou amunt",
+      "move_down": "Mou avall",
+      "drag_handle": "Reordena {title}",
+      "moved_position": "S'ha mogut {title} a la posició {position} de {total}"
     },
     "toolbar": {
       "more": "Més accions",

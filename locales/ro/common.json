@@ -5708,7 +5708,9 @@
       "event_exported": "Eveniment exportat",
       "title_copied": "Titlu copiat",
       "link_copied": "Link copiat",
-      "title_alert": "Memento: {title}"
+      "title_alert": "Memento: {title}",
+      "task_reordered": "Ordinea sarcinilor a fost actualizată",
+      "task_order_error": "Nu s-a putut salva ordinea sarcinilor"
     },
     "status": {
       "loading_calendars": "Se încarcă calendarele...",
@@ -5913,7 +5915,14 @@
       "subtask_of": "Subsarcină a sarcinii {title}",
       "due_today": "Astăzi",
       "due_tomorrow": "Mâine",
-      "overdue": "Restant"
+      "overdue": "Restant",
+      "sort_by": "Sortează după",
+      "sort_default": "Termen",
+      "sort_manual": "Ordinea mea",
+      "move_up": "Mută mai sus",
+      "move_down": "Mută mai jos",
+      "drag_handle": "Reordonează {title}",
+      "moved_position": "{title} mutată pe poziția {position} din {total}"
     },
     "toolbar": {
       "more": "Mai multe acțiuni",

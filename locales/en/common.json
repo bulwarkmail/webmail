@@ -5710,7 +5710,9 @@
       "event_exported": "Event exported",
       "title_copied": "Title copied",
       "link_copied": "Link copied",
-      "title_alert": "Reminder: {title}"
+      "title_alert": "Reminder: {title}",
+      "task_reordered": "Task order updated",
+      "task_order_error": "Couldn't save task order"
     },
     "status": {
       "loading_calendars": "Loading calendars…",
@@ -5915,7 +5917,14 @@
       "subtask_of": "Subtask of {title}",
       "due_today": "Today",
       "due_tomorrow": "Tomorrow",
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "sort_by": "Sort by",
+      "sort_default": "Due date",
+      "sort_manual": "My order",
+      "move_up": "Move up",
+      "move_down": "Move down",
+      "drag_handle": "Reorder {title}",
+      "moved_position": "Moved {title} to position {position} of {total}"
     },
     "toolbar": {
       "more": "More actions",

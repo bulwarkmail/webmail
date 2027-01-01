@@ -5098,7 +5098,9 @@
       "event_exported": "ส่งออกกิจกรรมแล้ว",
       "title_copied": "คัดลอกชื่อเรื่องแล้ว",
       "link_copied": "คัดลอกลิงก์แล้ว",
-      "title_alert": "การเตือน: {title}"
+      "title_alert": "การเตือน: {title}",
+      "task_reordered": "บันทึกลำดับงานแล้ว",
+      "task_order_error": "ไม่สามารถบันทึกลำดับงานได้"
     },
     "status": {
       "loading_calendars": "กำลังโหลดปฏิทิน...",
@@ -5303,7 +5305,14 @@
       "subtask_of": "งานย่อยของ {title}",
       "due_today": "วันนี้",
       "due_tomorrow": "พรุ่งนี้",
-      "overdue": "เกินกำหนด"
+      "overdue": "เกินกำหนด",
+      "sort_by": "เรียงตาม",
+      "sort_default": "วันครบกำหนด",
+      "sort_manual": "ลำดับของฉัน",
+      "move_up": "เลื่อนขึ้น",
+      "move_down": "เลื่อนลง",
+      "drag_handle": "จัดลำดับ {title}",
+      "moved_position": "ย้าย {title} ไปยังตำแหน่งที่ {position} จาก {total}"
     },
     "toolbar": {
       "more": "การดำเนินการเพิ่มเติม",
