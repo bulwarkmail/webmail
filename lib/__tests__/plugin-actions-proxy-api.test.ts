@@ -273,6 +273,15 @@ describe('day labels and pages', () => {
       expect(closed).toEqual([]);
     });
 
+    it('closes at most 10 pages a minute, open or not', async () => {
+      const busy = plugin({ id: 'cp1', permissions: ['ui:app-page'] });
+      await dispatchApiCall(busy, 'ui.setPages', [[{ id: 'loader', title: 'Loader' }]]);
+      for (let i = 0; i < 10; i++) await dispatchApiCall(busy, 'ui.closePage', ['loader']);
+      onPageClose((pluginId, pageId) => { closed.push([pluginId, pageId]); });
+      await expect(dispatchApiCall(busy, 'ui.closePage', ['loader'])).rejects.toThrow(/a minute/);
+      expect(closed).toEqual([]);
+    });
+
     it('refuses invalid or hostile pageId arguments without calling toString', async () => {
       onPageClose((pluginId, pageId) => { closed.push([pluginId, pageId]); });
       const throwing = { toString() { throw new Error('boom'); } };

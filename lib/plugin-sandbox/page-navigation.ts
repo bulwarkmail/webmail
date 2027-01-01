@@ -8,9 +8,13 @@
 import { findPage, isRememberedOnly } from './pages';
 import { pluginPageHref } from '@/hooks/use-plugin-pages';
 import { latestHandler } from './latest-handler';
+import { assertWithinRate } from './host-api-input';
 
 /** The longest path a plugin may pass. */
 export const MAX_PAGE_PATH_LENGTH = 2000;
+
+/** At most this many pages closed a minute: the tab that comes up next could get a click meant for the page. */
+export const PAGE_CLOSES_PER_MINUTE = 10;
 
 export type PageNavigationHandler = (href: string) => void;
 export type PageCloseHandler = (pluginId: string, pageId: string) => void;
@@ -63,6 +67,8 @@ export function requestPageClose(pluginId: string, pageId: unknown): void {
   if (isRememberedOnly(pluginId) || !findPage(pluginId, pageId)) {
     throw new Error(`ui.closePage: "${pageId.slice(0, 64)}" is not a page of this plugin`);
   }
+  // Counted whether or not the page is open, or the limit would tell.
+  assertWithinRate('ui.closePage', 'close-page', pluginId, PAGE_CLOSES_PER_MINUTE, 'a minute');
   closeHandlers.current()?.(pluginId, pageId);
 }
 
