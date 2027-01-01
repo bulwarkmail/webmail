@@ -52,7 +52,7 @@ export class DemoFiles extends DemoDomain {
     return node;
   }
 
-  async copyBlobs(_fromAccountId: string, blobIds: string[], _toAccountId: string): Promise<Record<string, string>> {
+  async copyBlobs(_fromAccountId: string, blobIds: string[], _toAccountId: string, _options?: { networkOnly?: boolean }): Promise<Record<string, string>> {
     // One demo store holds every account's blobs.
     return Object.fromEntries(blobIds.map((id) => [id, id]));
   }

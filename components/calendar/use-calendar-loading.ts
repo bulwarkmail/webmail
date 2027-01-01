@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback, useRef } from "react";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { subscribeCalendarMoveBroadcast } from "@/stores/calendar/slices/event-range";
 import { useProTabStore } from "@/stores/pro-tab-store";
 import { useAuthGate } from "@/hooks/use-auth-gate";
 import { toast } from "@/stores/toast-store";
@@ -187,6 +188,21 @@ export function useCalendarRefresh(
     // Tasks are calendar objects too (e.g. one created over CalDAV).
     if (enableCalendarTasks && (normalizedViewMode === "tasks" || showTasksOnCalendar)) void fetchTasksFn(client);
   }, { enabled: isAuthenticated && !!client, includeBackground: multiAccountEnabled });
+
+  // Another tab moved an event between accounts: reload affected accounts right away.
+  useEffect(() => {
+    if (!isAuthenticated || !client || !supportsCalendar) return;
+    if (!isEmbedded && proInterfaceActive) return;
+    return subscribeCalendarMoveBroadcast((accountIds) => {
+      const merged = multiAccountEnabled && accountClients.length > 0 && activeAccountId;
+      if (merged || accountIds.length === 0) {
+        void refetchCurrentRange();
+      } else {
+        const { dateRange: currentRange } = useCalendarStore.getState();
+        if (currentRange) void fetchEvents(client, currentRange.start, currentRange.end, { silent: true, accountIds });
+      }
+    });
+  }, [isAuthenticated, client, supportsCalendar, isEmbedded, proInterfaceActive, multiAccountEnabled, accountClients.length, activeAccountId, refetchCurrentRange, fetchEvents]);
 
   return { refetchCurrentRange, refreshCalendar, refreshIndicator };
 }

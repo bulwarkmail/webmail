@@ -450,7 +450,8 @@ export class JmapCore extends PushConnection {
         this.hooks.log?.('error', 'Request failed:', response.status, responseText);
         // The status only: the answer may quote what was sent.
         if (!UNREPORTED_STATUSES.has(response.status)) this.hooks.reportFailure?.({ status: response.status });
-        const failure = new Error(`Request failed: ${response.status} - ${responseText.substring(0, 200)}`);
+        const failure = new Error(`Request failed: ${response.status} - ${responseText.substring(0, 200)}`) as Error & { httpStatus?: number };
+        failure.httpStatus = response.status;
         // A proxy in front of a server that's down: to the app, the same as no network.
         if (GATEWAY_STATUSES.has(response.status)) failure.name = 'GatewayError';
         throw failure;

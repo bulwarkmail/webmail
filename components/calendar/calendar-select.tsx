@@ -3,7 +3,7 @@
 import { useMemo, type ChangeEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useCollectionNames } from "@/hooks/use-collection-names";
-import { groupCalendarsByAccount, takesEvents } from "@/lib/calendar-targets";
+import { disambiguateCalendarLabel, groupCalendarsByAccount, takesEvents } from "@/lib/calendar-targets";
 import type { Calendar } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 
@@ -14,12 +14,12 @@ import { useAccountStore } from "@/stores/account-store";
  */
 export function AccountGroupedOptions<T extends { id: string; localAccountId?: string }>({ items, label }: {
   items: T[];
-  label: (item: T) => string;
+  label: (item: T, groupItems: readonly T[]) => string;
 }) {
   const accounts = useAccountStore((s) => s.accounts);
   const activeAccountId = useAccountStore((s) => s.activeAccountId);
   const groups = useMemo(() => groupCalendarsByAccount(items, accounts, activeAccountId), [items, accounts, activeAccountId]);
-  const options = (list: T[]) => list.map((item) => <option key={item.id} value={item.id}>{label(item)}</option>);
+  const options = (list: T[]) => list.map((item) => <option key={item.id} value={item.id}>{label(item, list)}</option>);
   return (
     <>
       {groups.map((group) => group.label === null
@@ -44,11 +44,20 @@ interface CalendarSelectProps {
 /** Every calendar and task list chooser: grouped by account, names as Settings shows them. */
 export function CalendarSelect({ id, calendars, value, onChange, className, title, kind = "event", ...rest }: CalendarSelectProps) {
   const shownName = useCollectionNames();
+  const accounts = useAccountStore((s) => s.accounts);
+  const activeAccountId = useAccountStore((s) => s.activeAccountId);
   const t = useTranslations("ux_p2_pim_cal");
-  const label = (cal: Calendar) => {
+  const baseLabel = (cal: Calendar) => {
     const name = shownName.calendar(cal);
     return kind === "event" && !takesEvents(cal, calendars) ? t("task_list_not_in_calendar", { name }) : name;
   };
+  const label = (cal: Calendar, groupCalendars: readonly Calendar[]) => disambiguateCalendarLabel(
+    cal,
+    groupCalendars,
+    (c) => baseLabel(c as Calendar),
+    accounts,
+    activeAccountId,
+  );
   return (
     <select
       id={id}

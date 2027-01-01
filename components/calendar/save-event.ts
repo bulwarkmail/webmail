@@ -24,6 +24,8 @@ import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 import { blankContactKeywords } from "@/lib/contacts/keywords";
 import { shiftWallClock } from "@/lib/calendar-event-time";
 import { calendarAddressKey } from "@/lib/calendar-address";
+import { useAuthStore } from "@/stores/auth-store";
+import { useCalendarStore } from "@/stores/calendar-store";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
   return {
@@ -270,11 +272,11 @@ async function applyAttachments(form: EventDraft, data: Partial<CalendarEvent>) 
 }
 
 export async function saveEvent(form: EventDraft) {
-  const { event, onSave, currentUserEmails } = form.props;
-  const { t, tReminders, seed } = form.display;
+  const { event, calendars, isSubscriptionCalendar, onSave, currentUserEmails } = form.props;
+  const { t, tReminders, seed, describeError } = form.display;
   const { userIsOrganizer, resolveContactName } = form.permissions;
   const { title, description, location, virtualLocation, setVirtualLocation } = form.when;
-  const { series, closeSaved } = form.discard;
+  const { series, closeSaved, hasOtherChanges } = form.discard;
   const {
     isSaving, setIsSaving, savingRef, initialAttendees, attendees, sendInvitations, organizerOnBehalf,
     participantInputRef,
@@ -313,6 +315,8 @@ export async function saveEvent(form: EventDraft) {
     }));
   }
 
+  const movingAcrossAccounts = form.calendar.isCrossAccountMove;
+
   // Plugin form-save hook: a handler may refresh form-derived values
   // (currently the virtual-location link) in the same save that sends
   // scheduling messages, so invites carry what plugins set here rather
@@ -324,21 +328,61 @@ export async function saveEvent(form: EventDraft) {
   savingRef.current = true;
   setIsSaving(true);
   try {
-    const pluginLink = await applyFormPlugins(form, data, startStr, effectiveAttendees);
-    if (series.repeats && !series.scoped) {
-      // A link a plugin puts in as it saves is a change like a typed one: the form
-      // takes it, and asks which occurrences get it.
-      if (pluginLink !== null && pluginLink !== virtualLocation.trim()) {
-        setVirtualLocation(pluginLink);
-        return;
-      }
-      if (!series.seriesWide) {
-        closeSaved();
+    // For cross-account moves, check every condition that can refuse the move
+    // against the fresh server event (including master overrides, custom time
+    // zones, post-edit privacy, destination UID, and both accounts' connectivity)
+    // BEFORE running plugins, uploading attachments, or saving any edit.
+    let preflightMaster: CalendarEvent | undefined;
+    let preflightChecked = false;
+    if (movingAcrossAccounts && event) {
+      try {
+        const { preflightCrossAccountEventMove } = await import("@/lib/jmap/calendar-move");
+        const authClient = useAuthStore.getState().client;
+        const preflight = await preflightCrossAccountEventMove({
+          client: authClient,
+          event,
+          destCalendarId: form.calendar.calendarId,
+          calendars,
+          isSubscriptionCalendar: isSubscriptionCalendar ?? (() => false),
+          userEmails: currentUserEmails,
+          updates: data,
+          scope: series.repeats ? series.scope : undefined,
+          loadedEvents: useCalendarStore.getState().events,
+        });
+        preflightMaster = preflight.targetEvent;
+        preflightChecked = Boolean(authClient);
+      } catch (error) {
+        toast.error(describeError(error, t("notifications.event_move_error")));
         return;
       }
     }
 
-    const shouldSendScheduling = saveGuests && effectiveAttendees.length > 0 && sendInvitations;
+    // A pure cross-account move copies the event on the server unchanged:
+    // skip form plugins and attachment uploads unless other fields changed.
+    let effectiveOtherChanges = hasOtherChanges;
+    if (!movingAcrossAccounts || hasOtherChanges) {
+      const pluginLink = await applyFormPlugins(form, data, startStr, effectiveAttendees);
+      if (pluginLink !== null && pluginLink !== virtualLocation.trim()) {
+        effectiveOtherChanges = true;
+      }
+      if (series.repeats && !series.scoped) {
+        // A link a plugin puts in as it saves is a change like a typed one: the form
+        // takes it, and asks which occurrences get it.
+        if (pluginLink !== null && pluginLink !== virtualLocation.trim()) {
+          setVirtualLocation(pluginLink);
+          return;
+        }
+        if (!series.seriesWide) {
+          savingRef.current = false;
+          setIsSaving(false);
+          form.props.onSavingChange?.(false);
+          closeSaved();
+          return;
+        }
+      }
+    }
+
+    const shouldSendScheduling = !movingAcrossAccounts && saveGuests && effectiveAttendees.length > 0 && sendInvitations;
     // Invitations are mail too: newly invited people outside the
     // organisation get the same confirm as a message (Back keeps the
     // editor open, nothing saved).
@@ -347,7 +391,9 @@ export async function saveEvent(form: EventDraft) {
       const invited = effectiveAttendees.map((a) => a.email).filter((email) => email && !known.has(calendarAddressKey(email)));
       if (!(await confirmInvitationRecipients(invited))) return;
     }
-    if (!await applyAttachments(form, data)) return;
+    if (!movingAcrossAccounts || effectiveOtherChanges) {
+      if (!await applyAttachments(form, data)) return;
+    }
     const editor: EventEditorState = {
       initialAttendees,
       attendees: effectiveAttendees,
@@ -366,7 +412,15 @@ export async function saveEvent(form: EventDraft) {
         known: [joinLineLink(seed)], word, hasGuests: effectiveAttendees.length > 0,
       }));
     }
-    await onSave(data, shouldSendScheduling, editor, series.repeats ? series.scope : undefined);
+    await onSave(
+      data,
+      shouldSendScheduling,
+      editor,
+      series.repeats ? series.scope : undefined,
+      movingAcrossAccounts
+        ? { hasOtherChanges: effectiveOtherChanges, preflightMaster, preflightChecked }
+        : undefined,
+    );
   } finally {
     savingRef.current = false;
     setIsSaving(false);

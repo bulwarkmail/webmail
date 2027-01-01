@@ -92,7 +92,7 @@ describe('event editor (pim-p2-2, p2-3, p2-4)', () => {
     render(<EventModal event={event} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
     fireEvent.click(screen.getByText('events.edit'));
     const names = within(editorSelect()).getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['default_calendar', 'Work', 'task_list_not_in_calendar']);
+    expect(names).toEqual(['default_calendar', 'default_calendar', 'Work', 'task_list_not_in_calendar']);
   });
 });
 
@@ -103,22 +103,19 @@ describe('editing an event (grouped calendar select)', () => {
     participants: null, alerts: null, recurrenceRules: null, localAccountId: 'login-a',
   } as unknown as CalendarEvent;
 
-  it("groups the event's calendars under its account address, as the create form does", () => {
+  it("groups all writable calendars under their account addresses, as the create form does", () => {
     const { unmount } = render(<EventModal calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
     const createGroups = groupsOf(editorSelect());
     unmount();
     render(<EventModal event={event} startInEditMode calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
-    expect(createGroups.filter((g) => g.label === 'pim@example.org')).toEqual([
-      { label: 'pim@example.org', options: ['default_calendar', 'Work'] },
-    ]);
-    expect(groupsOf(editorSelect())).toEqual(createGroups.filter((g) => g.label === 'pim@example.org'));
+    expect(groupsOf(editorSelect())).toEqual(createGroups);
   });
 
-  it('keeps the event in its own account and still saves a calendar picked in the grouped select', async () => {
+  it('offers other accounts\' calendars for moving and still saves a calendar picked in the grouped select', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
     const select = editorSelect();
-    expect(Array.from(select.options).map((o) => o.value)).toEqual([aDefault.id, aWork.id]);
+    expect(Array.from(select.options).map((o) => o.value)).toEqual([bDefault.id, aDefault.id, aWork.id]);
     expect(select.value).toBe(aDefault.id);
     fireEvent.change(select, { target: { value: aWork.id } });
     expect(select.value).toBe(aWork.id);
@@ -131,7 +128,7 @@ describe('editing an event (grouped calendar select)', () => {
       accounts: [{ id: 'login-a', email: 'pim@example.org', username: 'pim@example.org', displayName: 'Pim Audit', label: 'Pim Audit' }] as never,
       activeAccountId: 'login-a',
     });
-    render(<EventModal event={event} startInEditMode calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
+    render(<EventModal event={event} startInEditMode calendars={[aDefault, aWork, aTodo]} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
     expect(groupsOf(editorSelect())).toEqual([]);
     expect(Array.from(editorSelect().options).map((o) => o.textContent)).toEqual(['default_calendar', 'Work']);
   });
