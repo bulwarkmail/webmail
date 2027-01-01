@@ -26,6 +26,7 @@ import { MessageRecipientsLine } from "./message-details";
 import { ConversationDate, ignoreConversationHeaderClick } from "./mv-conversation";
 import type { ReaderBarAction, ReaderBarActions } from "./reader-bar-actions";
 import { ReceivedLabelChip } from "./received-label-chip";
+import { ConversationMessageChips } from "./conversation-message-chips";
 import { RecipientPopover } from "./recipient-popover";
 import { SenderNameLine } from "./sender-name-line";
 import { UnsubscribeBanner } from "./unsubscribe-banner";
@@ -155,6 +156,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
       <ReceivedLabelChip email={email} />
       <ImportanceChip email={email} />
       <EmailIdentityBadge email={email} identities={identities} />
+      {mvBefore.length + mvAfter.length > 0 && <ConversationMessageChips email={email} showTags={false} />}
     </>
   );
   const unsubscribe = (phone?: true) => shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (

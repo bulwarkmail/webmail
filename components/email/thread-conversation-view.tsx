@@ -22,6 +22,7 @@ import { useStructuredMail } from "./structured-mail/use-structured-mail";
 
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
+import { ConversationFolderProvider, ConversationMessageChips } from "./conversation-message-chips";
 import { ImportanceChip } from "./importance-chip";
 import { isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
 import { mailLanguage } from "@/lib/mail-language";
@@ -300,6 +301,7 @@ export function ThreadConversationView({
   return (
     <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={thread.latestEmail} messages={ordered}>
+    <ConversationFolderProvider emails={ordered}>
     <div data-reader-pane="" className="relative flex flex-col h-full bg-background">
       {/* Header */}
       <AskPlace at={readerPlace(thread.latestEmail)} className="border-b border-border px-4">
@@ -370,6 +372,7 @@ export function ThreadConversationView({
       </div>
       {focusedPrint && !focusedPrint.noPrint && <MessagePrint fields={focusedPrint.fields} />}
     </div>
+    </ConversationFolderProvider>
     </TeamNotesProvider>
     </SourceViewContext.Provider>
   );
@@ -612,6 +615,7 @@ function EmailCard({
               <Paperclip className="w-4 h-4 text-muted-foreground flex-shrink-0" />
             )}
           </div>
+          <ConversationMessageChips email={email} className="mb-0.5" />
           {/* The address under the name, as the reader has it. */}
           {isExpanded && sender?.email && sender.name && sender.name !== sender.email && (
             <div className="text-xs text-muted-foreground mb-0.5 break-words" data-conversation-sender-address=""><BreakableAddress text={formatAddress(sender.email)} /></div>
