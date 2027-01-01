@@ -142,6 +142,7 @@ import { readability } from "@/lib/plugin-sandbox/assistant/b.projection";
 import { useThemeStore } from "@/stores/theme-store";
 
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
+import { ConversationFolderProvider } from "./conversation-message-chips";
 import { requestNoteField, useTeamOf, useTeamState } from "@/components/team-mailboxes/use-team";
 import { TeamAssigneeLine, useTeamActions } from "@/components/team-mailboxes/team-actions";
 
@@ -1756,6 +1757,7 @@ export function EmailViewer({
   return (
     <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={email} messages={teamMessages}>
+    <ConversationFolderProvider emails={mvOpenIndex >= 0 ? mvConversation : undefined}>
     <div
       ref={setViewerRootEl}
       data-tour="email-viewer"
@@ -1982,7 +1984,7 @@ export function EmailViewer({
       {/* Mountain View: the open message folded like the rest of the conversation. */}
       {mvOpenFolded && email ? (
         <div className={cn("bg-background", headerActions && "flex items-center border-t border-border pe-6 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:border-t-0")} data-mv-open-folded="">
-          <MvConversationCard email={email} blobSource={messageSource ?? undefined} onOpen={() => setMvOpenFolded(false)} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} />
+          <MvConversationCard email={email} blobSource={messageSource ?? undefined} onOpen={() => setMvOpenFolded(false)} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} showTags={false} />
           {/* Folded, the open message keeps its buttons: nothing else in the reader has them. */}
           {headerActions}
         </div>
@@ -2426,6 +2428,7 @@ export function EmailViewer({
     </>
     </div>
     </div>
+    </ConversationFolderProvider>
     </TeamNotesProvider>
     </SourceViewContext.Provider>
   );

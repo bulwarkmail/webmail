@@ -147,7 +147,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
       <ReceivedLabelChip email={email} />
       <ImportanceChip email={email} />
       <EmailIdentityBadge email={email} identities={identities} />
-      {inConversation && <ConversationMessageChips email={email} showTags={false} />}
+      {mvBefore.length + mvAfter.length > 0 && <ConversationMessageChips email={email} showTags={false} />}
     </>
   );
   const unsubscribe = (phone?: true) => shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
