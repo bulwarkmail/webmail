@@ -28,6 +28,7 @@ import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
 import type { MailboxMoveScope } from "@/stores/email/types";
+import type { ComposerCloseOutcome } from "@/components/email/email-composer";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface FolderActionsOptions {
@@ -41,10 +42,11 @@ interface FolderActionsOptions {
   showListOnPhone: () => void;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
   /** Closes a non-floating composer before bringing up a folder for a destructive prompt. */
-  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<void>;
+  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome>;
 }
 
-const runDirectly = (proceed: () => void | Promise<void>): Promise<void> => Promise.resolve(proceed());
+const runDirectly = (proceed: () => void | Promise<void>): Promise<ComposerCloseOutcome> =>
+  Promise.resolve(proceed()).then(() => 'closed');
 
 /**
  * What a folder's context menu does (the sidebar's, the list header's ⋮, the
@@ -70,8 +72,15 @@ export function useFolderActions({
   })));
 
   /** A folder by its id. In the folder list that is the active login's, whichever login's folder is open. */
-  const folderOf = (mailboxId: string, fromFolderList: boolean) =>
-    (fromFolderList ? emailStore.getState().mailboxes : mailboxes).find((mb) => mb.id === mailboxId);
+  const folderOf = (mailboxId: string, fromFolderList: boolean) => {
+    const state = emailStore.getState();
+    const list = fromFolderList
+      ? state.mailboxes
+      : (state.viewingAccountId
+        ? [...(state.accountMailboxes[state.viewingAccountId] ?? []), ...(state.accountSharedMailboxes[state.viewingAccountId] ?? [])]
+        : state.mailboxes);
+    return list.find((mb) => mb.id === mailboxId) ?? mailboxes.find((mb) => mb.id === mailboxId);
+  };
 
   /** The mail on screen is another login's than the one the folder list belongs to. */
   const isOtherLoginShown = () => {
@@ -100,13 +109,14 @@ export function useFolderActions({
     }
   };
 
-  const handleMarkFolderRead = async (mailboxId: string) => {
+  const handleMarkFolderRead = async (mailboxId: string, options?: { ofActiveLogin?: boolean }) => {
     if (!client) return;
     const epoch = currentStoreEpoch();
-    const viewing = emailStore.getState().viewingAccountId;
+    const ofActiveLogin = options?.ofActiveLogin === true;
+    const viewing = ofActiveLogin ? null : emailStore.getState().viewingAccountId;
     try {
-      const folderClient = viewing ? resolveActionClient(emailStore.getState, client) : client;
-      const count = await markMailboxAsRead(client, mailboxId);
+      const folderClient = viewing ? resolveActionClient(emailStore.getState, client, viewing) : client;
+      const count = await markMailboxAsRead(client, mailboxId, ofActiveLogin ? { ofActiveLogin: true } : undefined);
       if (count === null) return; // a plugin stopped it and said why
       if (currentStoreEpoch() === epoch) {
         await refreshLoginMailboxes(viewing, folderClient);
@@ -171,12 +181,13 @@ export function useFolderActions({
   };
 
   // `at`: the place of the folder list it was started from; else the line above the list asks.
-  const handleMarkAllFoldersRead = async (at?: string) => {
+  const handleMarkAllFoldersRead = async (at?: string, options?: { ofActiveLogin?: boolean }) => {
     if (!client) return;
     const epoch = currentStoreEpoch();
-    const viewing = emailStore.getState().viewingAccountId;
+    const ofActiveLogin = options?.ofActiveLogin === true;
+    const viewing = ofActiveLogin ? null : emailStore.getState().viewingAccountId;
     if (!isFullCatalogReady()) await waitForFullCatalog();
-    if (currentStoreEpoch() !== epoch || emailStore.getState().viewingAccountId !== viewing) return;
+    if (currentStoreEpoch() !== epoch || (!ofActiveLogin && emailStore.getState().viewingAccountId !== viewing)) return;
 
     const confirmed = await ask.confirm({
       at: at ?? listPlace(emailStore.getState().selectedMailbox),
@@ -186,15 +197,15 @@ export function useFolderActions({
       confirmText: t('context_menu.mark_read'),
       variant: "default",
     });
-    if (!confirmed || currentStoreEpoch() !== epoch || emailStore.getState().viewingAccountId !== viewing) return;
+    if (!confirmed || currentStoreEpoch() !== epoch || (!ofActiveLogin && emailStore.getState().viewingAccountId !== viewing)) return;
 
     try {
-      const folderClient = viewing ? resolveActionClient(emailStore.getState, client) : client;
-      const total = await emailStore.getState().markAllMailboxesAsRead(client);
+      const folderClient = viewing ? resolveActionClient(emailStore.getState, client, viewing) : client;
+      const total = await emailStore.getState().markAllMailboxesAsRead(client, ofActiveLogin ? { ofActiveLogin: true } : undefined);
       if (total === null) return; // a plugin stopped it and said why
       if (currentStoreEpoch() === epoch) {
         await refreshLoginMailboxes(viewing, folderClient);
-        // The folder open now: from the folder list, the active login's inbox was just opened.
+        // The folder open now: from the folder list, only refresh its list if that login is shown.
         const { selectedMailbox: shown, viewingAccountId } = emailStore.getState();
         if (shown && viewingAccountId === viewing) await fetchEmails(client, shown);
       }
@@ -219,12 +230,15 @@ export function useFolderActions({
   const handleEmptyFolder = async (mailboxId: string, fromFolderList = false) => {
     if (!client) return;
     if (!fromFolderList && mailboxId === UNIFIED_MAILBOX_IDS.trash) return handleEmptyUnifiedMailbox('trash');
-    const mailbox = folderOf(mailboxId, fromFolderList);
-    if (!mailbox) return;
-    const run = async () => {
+    if (!folderOf(mailboxId, fromFolderList)) return;
+    const epoch = currentStoreEpoch();
+    await beforeLeaveList(async () => {
+      if (currentStoreEpoch() !== epoch) return;
+      const liveClient = useAuthStore.getState().client ?? client;
+      const mailbox = folderOf(mailboxId, fromFolderList);
+      if (!liveClient || !mailbox) return;
       // "Empty Trash", with how many messages go (p2-14); any other folder
       // by its name too (#1785).
-      const epoch = currentStoreEpoch();
       // The other login's folder can have the same id, and another number of messages.
       const storeState = emailStore.getState();
       const onScreen = storeState.selectedMailbox === mailboxId && isPlainFolder(storeState) && !(fromFolderList && isOtherLoginShown());
@@ -235,12 +249,16 @@ export function useFolderActions({
         onScreen ? storeState.emails.length : 0,
       );
       const opened = !fromFolderList || bringUp(mailboxId, onScreen);
-      const folders = fromFolderList ? storeState.mailboxes : mailboxes;
-      const children = trashChildren(mailbox, folders);
+      const folders = fromFolderList
+        ? storeState.mailboxes
+        : (storeState.viewingAccountId
+          ? [...(storeState.accountMailboxes[storeState.viewingAccountId] ?? []), ...(storeState.accountSharedMailboxes[storeState.viewingAccountId] ?? [])]
+          : storeState.mailboxes);
+      const children = trashChildren(mailbox, folders.length ? folders : mailboxes);
       const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
       if (!isFullCatalogReady()) await waitForFullCatalog();
       // Another folder was opened meanwhile: the question went with this one.
-      if (opened && emailStore.getState().selectedMailbox !== mailboxId) return;
+      if (currentStoreEpoch() !== epoch || (opened && emailStore.getState().selectedMailbox !== mailboxId)) return;
       const confirmed = await ask.confirm({
         at: listPlace(mailboxId),
         title: t(prompt.title, prompt.values),
@@ -255,18 +273,18 @@ export function useFolderActions({
 
       try {
         const emptied = mailbox.role === 'trash'
-          ? await emptyMailbox(client, mailboxId, children, emptyCount) : await emptyMailbox(client, mailboxId);
+          ? await emptyMailbox(liveClient, mailboxId, children, emptyCount) : await emptyMailbox(liveClient, mailboxId);
         if (emptied && currentStoreEpoch() === epoch) toast.success(t('mailbox_context_menu.toast_emptied'));
       } catch (error) {
         if (currentStoreEpoch() === epoch) toast.error(t(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : 'mailbox_context_menu.toast_error_empty'));
       }
-    };
-    if (fromFolderList) await beforeLeaveList(run);
-    else await run();
+    });
   };
 
   const handleEmptyUnifiedMailbox = async (role: UnifiedMailboxRole) => {
+    const epoch = currentStoreEpoch();
     await beforeLeaveList(async () => {
+      if (currentStoreEpoch() !== epoch) return;
       const viewId = UNIFIED_MAILBOX_IDS[role];
       const opened = bringUp(viewId, emailStore.getState().selectedMailbox === viewId);
       let accounts: UnifiedAccountClient[];
@@ -327,12 +345,10 @@ export function useFolderActions({
   const setNaming = (request: FolderNamingRequest) => setNamingState({ request, login: useAuthStore.getState().activeAccountId, placed: { current: false } });
   const handleCreateSubfolder = (parentId: string) => {
     if (!client) return;
-    toActiveLogin(parentId);
     setNaming({ kind: 'create', parentId });
   };
   const handleCreateFolder = (accountId?: string) => {
     if (!client) return;
-    toActiveLogin();
     setNaming({ kind: 'create', accountId });
   };
   const handleRenameFolder = (
@@ -354,10 +370,9 @@ export function useFolderActions({
     }
     const mailbox = folderOf(mailboxId, fromFolderList);
     if (!client || !mailbox) return;
-    if (fromFolderList) toActiveLogin(mailboxId);
     setNaming({ kind: 'rename', mailboxId, name: mailbox.name, ...(options?.section ? { targetLoginId: activeAccountId ?? undefined, section: options.section } : {}) });
   };
-  const removeFolder = useDeleteFolder(ask);
+  const removeFolder = useDeleteFolder(ask, beforeLeaveList);
   const handleDeleteFolder = async (id: string, at = folderPlace(id), login?: string) => {
     const state = emailStore.getState();
     const folders = login && login !== useAuthStore.getState().activeAccountId
@@ -376,7 +391,6 @@ export function useFolderActions({
       && canDropFolderOnTarget(source, newParentId, folders)) {
       return removeFolder(source, folderPlace(mailboxId));
     }
-    if (fromFolderList) toActiveLogin(mailboxId);
     const check = validateFolderMove(source, newParentId, folders);
     if (!check.ok) {
       if (check.reason === 'name-taken') toast.error(t('mailbox_context_menu.name_taken'));

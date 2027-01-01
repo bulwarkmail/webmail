@@ -14,6 +14,20 @@ import type { EmailComposerProps } from './email-composer';
 import type { ComposerAttachment } from './composer-attachments';
 import type { useDraftSession, useDraftVersion } from './use-draft-saving';
 
+export type ComposerCloseOutcome = 'closed' | 'stayed' | 'overtaken';
+
+export interface ComposerCloseOptions {
+  /** Keep an in-flight Send running and wait for it instead of cancelling it. */
+  waitForSend?: boolean;
+  /** Called when the close does not run: user stayed or a later request took its place. */
+  onAbort?: (outcome: 'stayed' | 'overtaken') => void;
+}
+
+export type ComposerRequestClose = (
+  afterClose?: () => void,
+  options?: ComposerCloseOptions,
+) => void;
+
 interface CloseOptions extends Pick<EmailComposerProps,
   'onClose' | 'onDiscardDraft' | 'onRestoreDiscarded' | 'onDiscardStarted' | 'requestCloseRef'> {
   attachmentsRef: RefObject<ComposerAttachment[]>;
@@ -21,6 +35,7 @@ interface CloseOptions extends Pick<EmailComposerProps,
   clearStateSnapshot: () => void;
   finishEdits: () => void;
   hasDraftContent: () => boolean;
+  isSendActive?: () => boolean;
   /** The "Draft saved" toast this composer showed on closing, if any. */
   keptDraftToastRef: { current: string | null };
 }
@@ -30,7 +45,7 @@ export function useComposerClose(
 ) {
   const {
     onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef, attachmentsRef,
-    cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent, keptDraftToastRef,
+    cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent, isSendActive, keptDraftToastRef,
   } = options;
   const {
     draftIdRef, draftAccountIdRef, draftBlobIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
@@ -45,37 +60,47 @@ export function useComposerClose(
   const tDock = useTranslations('compose_dock');
   const [isSavingAndClosing, setIsSavingAndClosing] = useState(false);
   const [isWaitingToSave, setIsWaitingToSave] = useState(false);
-  // Only the close attempt is cancelled here; uploads keep their existing
-  // removal/teardown behavior. A replaced composer must not save or close later.
-  useEffect(() => {
-    const attempts = saveCloseAttemptRef;
-    return () => {
-      if (attempts.current) attempts.current.cancelled = true;
-    };
-  }, [saveCloseAttemptRef]);
-  const [showCloseDialog, setShowCloseDialog] = useState(false);
-
   // A host can hand a follow-up to requestCloseRef - "close this session, then
   // do that". It runs only once the composer really closes, never when the
   // guard dialog is cancelled, and never before onClose has had its say.
-  const afterCloseRef = useRef<(() => void) | null>(null);
+  const pendingCloseRef = useRef<{
+    afterClose?: () => void;
+    onAbort?: (outcome: 'stayed' | 'overtaken') => void;
+  } | null>(null);
+
+  const settlePending = (outcome: ComposerCloseOutcome) => {
+    const pending = pendingCloseRef.current;
+    pendingCloseRef.current = null;
+    if (!pending) return;
+    if (outcome === 'closed') pending.afterClose?.();
+    else pending.onAbort?.(outcome);
+  };
+
+  // Only the close attempt is cancelled here; uploads keep their existing
+  // removal/teardown behavior. A replaced composer must not save or close later.
+  // If unmount happened because Send handed the message over, run the waiting step.
+  useEffect(() => {
+    const attempts = saveCloseAttemptRef;
+    const sent = sentRef;
+    return () => {
+      if (attempts.current) attempts.current.cancelled = true;
+      settlePending(sent.current ? 'closed' : 'stayed');
+    };
+  }, [saveCloseAttemptRef, sentRef]);
+  const [showCloseDialog, setShowCloseDialog] = useState(false);
 
   const emitClose = () => {
     closedRef.current = true;
     onClose?.();
-    const afterClose = afterCloseRef.current;
-    afterCloseRef.current = null;
     // A save that the server refused resets explicitCloseRef so the unmount
     // stash hands the text back to the host's continue-draft slot (#702). The
     // draft is still alive in that case, so a follow-up that would replace it
     // must not run - the rescue outranks the request that triggered it.
-    if (explicitCloseRef.current) {
-      afterClose?.();
-    }
+    settlePending(explicitCloseRef.current ? 'closed' : 'stayed');
   };
 
   const dismissCloseDialog = () => {
-    afterCloseRef.current = null;
+    settlePending('stayed');
     setShowCloseDialog(false);
   };
 
@@ -217,7 +242,7 @@ export function useComposerClose(
         if (answer === 'failed') inPage();
         else if (button === 1) handleDiscardAndClose();
         else if (button === 2) void handleSaveDraftAndClose();
-        else afterCloseRef.current = null;
+        else settlePending('stayed');
       });
       return;
     }
@@ -236,7 +261,7 @@ export function useComposerClose(
     }).then((choice) => {
       if (buttons[choice] === t('discard')) handleDiscardAndClose();
       else if (choice === 0) void handleSaveDraftAndClose();
-      else afterCloseRef.current = null;
+      else settlePending('stayed');
     });
   };
 
@@ -251,10 +276,11 @@ export function useComposerClose(
     if (saveCloseAttemptRef.current?.saving || sentRef.current) return;
     cancelSaveAndClose();
     if (!isDirtyRef.current && !draftIdRef.current) {
+      settlePending('stayed');
       cleanClose();
       return;
     }
-    afterCloseRef.current = null;
+    settlePending('stayed');
     const draftId = draftIdRef.current;
     // The login the draft was saved with, not the one the current From belongs
     // to: the same id names another message on another server.
@@ -281,10 +307,19 @@ export function useComposerClose(
   // themselves. Closing keeps the draft and says so, with Discard on the
   // toast; it asks only when the save fails. A message the user hasn't
   // touched (a reply opened and closed again) leaves nothing behind.
-  const handleClose = (afterClose?: () => void) => {
-    if (saveCloseAttemptRef.current?.saving) return;
-    cancelSaveAndClose();
-    afterCloseRef.current = afterClose ?? null;
+  // When a close save or a Send is already running, a new request replaces
+  // only the waiting follow-up so the last click wins without saving twice.
+  const handleClose: ComposerRequestClose = (afterClose, closeOptions) => {
+    settlePending('overtaken');
+    if (afterClose || closeOptions?.onAbort) {
+      pendingCloseRef.current = { afterClose, onAbort: closeOptions?.onAbort };
+    }
+    if (closeOptions?.waitForSend && isSendActive?.() && !sentRef.current) {
+      return;
+    }
+    if (saveCloseAttemptRef.current) {
+      return;
+    }
     if (sentRef.current || uneditedRef.current || (!isDirtyRef.current && !draftIdRef.current)) {
       cleanClose();
       return;
@@ -299,6 +334,13 @@ export function useComposerClose(
       return;
     }
     void handleSaveDraftAndClose();
+  };
+
+  // Called when an in-flight Send attempt ends while the composer is still mounted.
+  const onSendAttemptSettled = (sent: boolean) => {
+    if (!pendingCloseRef.current) return;
+    if (sent) cleanClose();
+    else settlePending('stayed');
   };
 
   // Expose the dirty-aware close handler so external hosts (e.g. the Pro tab
@@ -341,12 +383,12 @@ export function useComposerClose(
       <span role="status" className="text-sm text-muted-foreground">{t('attachment_uploading')}</span>
       <Button variant="outline" size="sm" onClick={() => {
         cancelSaveAndClose();
-        afterCloseRef.current = null;
+        settlePending('stayed');
       }}>{t('cancel')}</Button>
     </div>
   );
   return {
-    cleanClose, emitClose, handleClose, handleDiscardClick, showCloseDialog,
+    cleanClose, emitClose, handleClose, handleDiscardClick, onSendAttemptSettled, showCloseDialog,
     isSavingAndClosing, saveFailureDialog, uploadWait,
   };
 }

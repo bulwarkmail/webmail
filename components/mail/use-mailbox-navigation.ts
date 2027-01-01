@@ -8,6 +8,8 @@ import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { isFilterEmpty, isPluginMessageList, isQuickFilterOn, type SearchFilters } from "@/lib/jmap/search-utils";
 import { SCHEDULED_MAILBOX_ID, parseScheduledMailboxId } from "@/lib/deep-links";
 import { loginClientOf } from "@/lib/login-client";
+import { currentStoreEpoch } from "@/lib/store-epoch";
+import type { ComposerCloseOutcome } from "@/components/email/email-composer";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -30,11 +32,12 @@ interface MailboxNavigationOptions {
   /** Whether the server can hold a send until later: without it there is no Scheduled. */
   delayedSendSupported: boolean;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
-  /** Closes a non-floating composer before leaving the current list; skips `proceed` if saving fails. */
-  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<void>;
+  /** Closes a non-floating composer before leaving the current list; skips `proceed` if saving fails or overtaken. */
+  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome>;
 }
 
-const runDirectly = (proceed: () => void | Promise<void>): Promise<void> => Promise.resolve(proceed());
+const runDirectly = (proceed: () => void | Promise<void>): Promise<ComposerCloseOutcome> =>
+  Promise.resolve(proceed()).then(() => 'closed');
 
 /**
  * Moving between folders, tags and the virtual views (Scheduled, the unified
@@ -87,8 +90,7 @@ export function useMailboxNavigation({
   // folder keeps the search unless the user chose to reset it.
   // A link shows its folder: what was searched for before isn't what it names.
   const clearSearchIfFolderChangeResets = (sameFolder = false, linked = false): boolean => {
-    const activeQuery = linked ? emailStore.getState().searchQuery : searchQuery;
-    const activeFilters = linked ? emailStore.getState().searchFilters : searchFilters;
+    const { searchQuery: activeQuery, searchFilters: activeFilters } = emailStore.getState();
     // The quick filter is about the folder it was set in, unless it is pinned.
     const { quick, ...others } = activeFilters;
     if (isQuickFilterOn(quick) && !activeQuery && isFilterEmpty(others)) {
@@ -106,12 +108,13 @@ export function useMailboxNavigation({
 
   // `activeClient` stands in for `client` when the caller has just switched
   // logins and this render's `client` is still the previous one.
-  const openAccountMailbox = async (accountId: string | null, mailboxId: string, activeClient?: IJMAPClient) => {
+  const openAccountMailbox = async (accountId: string | null, mailboxId: string, activeClient?: IJMAPClient, epoch?: number) => {
+    if (epoch !== undefined && currentStoreEpoch() !== epoch) return;
     // Only through that login: another login's folder with the same id is
     // another folder.
     const viewingClient = accountId
       ? loginClientOf(accountId)
-      : activeClient ?? client;
+      : activeClient ?? useAuthStore.getState().client ?? client;
     if (accountId && !viewingClient) {
       toast.error(t('notifications.not_connected'));
       return;
@@ -140,7 +143,8 @@ export function useMailboxNavigation({
       toast.error(t('notifications.not_connected'));
       return;
     }
-    await beforeLeaveList(() => openAccountMailbox(accountId, mailboxId, activeClient));
+    const epoch = currentStoreEpoch();
+    await beforeLeaveList(() => openAccountMailbox(accountId, mailboxId, activeClient, epoch));
   };
 
   // Pro sidebar: a shared mailbox listed under another login (#1486). Shared
@@ -150,7 +154,13 @@ export function useMailboxNavigation({
   // Any open non-floating composer closes and saves in its own login before
   // switching logins.
   const handleLoginSharedMailboxSelect = async (loginId: string, mailboxId: string) => {
+    const epoch = currentStoreEpoch();
     await beforeLeaveList(async () => {
+      if (currentStoreEpoch() !== epoch) return;
+      if (!loginClientOf(loginId)) {
+        toast.error(t('notifications.not_connected'));
+        return;
+      }
       if (useAuthStore.getState().activeAccountId !== loginId) {
         const before = emailStore.getState().mailboxes;
         await switchAccount(loginId);
@@ -186,7 +196,6 @@ export function useMailboxNavigation({
   };
 
   const openFolder = async (mailboxId: string, linked: boolean, activeClient?: IJMAPClient) => {
-    const active = activeClient ?? client;
     const currentDelayedSendSupported = activeClient
       ? (activeClient.hasScheduledMailbox?.() ?? activeClient.hasDelayedSend() ?? true)
       : delayedSendSupported;
@@ -200,7 +209,10 @@ export function useMailboxNavigation({
     if (isUnifiedMailboxId(mailboxId) && !UNIFIED_ROLE_BY_ID[mailboxId]) return;
     if (isCrossViewId(mailboxId) && !crossViewForId(mailboxId)) return;
 
+    const epoch = currentStoreEpoch();
     await beforeLeaveList(async () => {
+      if (currentStoreEpoch() !== epoch) return;
+      const liveClient = activeClient ?? useAuthStore.getState().client ?? client;
       const liveState = emailStore.getState();
       const currentMailbox = liveState.selectedMailbox ?? selectedMailbox;
       const currentUnified = liveState.isUnifiedView ?? isUnifiedView;
@@ -217,7 +229,7 @@ export function useMailboxNavigation({
         selectEmail(null);
         clearSelection();
         showListOnPhone();
-        if (active) await fetchScheduledEmails(active);
+        if (liveClient) await fetchScheduledEmails(liveClient);
         return;
       }
 
@@ -235,11 +247,11 @@ export function useMailboxNavigation({
           const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
           // Keep an active search across the switch and re-run it in this view
           // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
-          if (active && !searchCleared && (!isFilterEmpty(currentFilters) || currentQuery)) {
+          if (liveClient && !searchCleared && (!isFilterEmpty(currentFilters) || currentQuery)) {
             if (!isFilterEmpty(currentFilters)) {
-              await advancedSearch(active);
+              await advancedSearch(liveClient);
             } else {
-              await searchEmails(active, currentQuery);
+              await searchEmails(liveClient, currentQuery);
             }
           } else {
             await fetchUnifiedEmailsAction(populated, role);
@@ -263,11 +275,11 @@ export function useMailboxNavigation({
           const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
           // Keep an active search across the switch and re-run it in this view
           // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
-          if (active && !searchCleared && (!isFilterEmpty(currentFilters) || currentQuery)) {
+          if (liveClient && !searchCleared && (!isFilterEmpty(currentFilters) || currentQuery)) {
             if (!isFilterEmpty(currentFilters)) {
-              await advancedSearch(active);
+              await advancedSearch(liveClient);
             } else {
-              await searchEmails(active, currentQuery);
+              await searchEmails(liveClient, currentQuery);
             }
           } else {
             await fetchCrossViewAction(populated, view);
@@ -276,6 +288,8 @@ export function useMailboxNavigation({
         });
         return;
       }
+
+      if (liveState.mailboxes.length > 0 && !liveState.mailboxes.some((mb) => mb.id === mailboxId)) return;
 
       if (currentUnified) {
         exitUnifiedView();
@@ -290,7 +304,7 @@ export function useMailboxNavigation({
       // On mobile, close sidebar and go to list view
       showListOnPhone();
 
-      if (active) {
+      if (liveClient) {
         // If there's an active search, re-run it in the new mailbox unless the
         // user opted to reset search on folder change. Advanced filters must go
         // through advancedSearch (which also includes the text query) — falling
@@ -298,11 +312,11 @@ export function useMailboxNavigation({
         // them as active (#553).
         const searchCleared = clearSearchIfFolderChangeResets(sameFolder, linked);
         if (!searchCleared && !isFilterEmpty(currentFilters)) {
-          await advancedSearch(active);
+          await advancedSearch(liveClient);
         } else if (!searchCleared && currentQuery) {
-          await searchEmails(active, currentQuery);
+          await searchEmails(liveClient, currentQuery);
         } else {
-          await fetchEmails(active, mailboxId);
+          await fetchEmails(liveClient, mailboxId);
         }
       }
     });
@@ -313,15 +327,18 @@ export function useMailboxNavigation({
   const handleLinkedFolderSelect = (mailboxId: string, activeClient?: IJMAPClient) => openFolder(mailboxId, true, activeClient);
 
   const handleTagSelect = async (keywordId: string | null, accountId: string | null = null) => {
+    const epoch = currentStoreEpoch();
     await beforeLeaveList(async () => {
+      if (currentStoreEpoch() !== epoch) return;
+      const liveClient = useAuthStore.getState().client ?? client;
       setScheduledView(false);
       selectKeyword(keywordId, accountId);
 
       // On mobile, close sidebar and go to list view
       showListOnPhone();
 
-      if (client) {
-        await fetchEmails(client);
+      if (liveClient) {
+        await fetchEmails(liveClient);
       }
     });
   };

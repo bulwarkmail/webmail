@@ -15,14 +15,16 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useUIStore } from '@/stores/ui-store';
 import { EmbeddedContext } from '@/hooks/use-is-embedded';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
+import type { ComposerCloseOptions, ComposerRequestClose } from '@/components/email/email-composer';
 
 type ComposerProps = {
   onClose: () => void;
-  requestCloseRef?: { current: ((afterClose?: () => void) => void) | null };
+  requestCloseRef?: { current: ComposerRequestClose | null };
 };
 
 const composerClose = vi.hoisted(() => ({
-  request: vi.fn<(afterClose?: () => void) => void>(),
+  request: vi.fn<ComposerRequestClose>(),
   offered: false,
   onClose: undefined as undefined | (() => void),
 }));
@@ -38,6 +40,7 @@ vi.mock('@/components/layout/sidebar', () => ({
       <div>
         <button onClick={() => (props.onMailboxSelect as (id: string) => void)('inbox')}>stub inbox</button>
         <button onClick={() => (props.onMailboxSelect as (id: string) => void)('sent')}>stub sent</button>
+        <button onClick={() => (props.onMailboxSelect as (id: string) => void)('archive')}>stub archive</button>
         <button onClick={() => (props.onCompose as () => void)?.()}>stub compose</button>
       </div>
     );
@@ -57,10 +60,11 @@ vi.mock('@/components/email/email-composer', () => ({
 }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ email, onReply, mvInlineComposer }: { email?: { id: string } | null; onReply: () => void; mvInlineComposer?: React.ReactNode }) => (
+  EmailViewer: ({ email, onReply, onBack, mvInlineComposer }: { email?: { id: string } | null; onReply: () => void; onBack?: () => void; mvInlineComposer?: React.ReactNode }) => (
     <div data-testid="viewer" data-email={email?.id ?? 'none'}>
       {email ? `reading ${email.id}` : 'welcome'}
       <button onClick={() => onReply()}>stub reply</button>
+      <button onClick={() => onBack?.()}>stub back</button>
       {mvInlineComposer && <div data-testid="mv-inline-slot">{mvInlineComposer}</div>}
     </div>
   ),
@@ -83,7 +87,30 @@ vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOp
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/mail-app-mocks')).desktopScreen());
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
-vi.mock('@/components/email/email-list', () => ({ EmailList: () => <div>message list</div> }));
+vi.mock('@/components/email/email-list', () => ({
+  EmailList: (props: Record<string, unknown>) => {
+    const emails = (props.emails as Email[]) ?? [];
+    return (
+      <div>
+        message list
+        {emails.map((e) => (
+          <button key={e.id} onClick={() => (props.onEmailSelect as (em: Email) => void)?.(e)}>
+            open {e.id}
+          </button>
+        ))}
+      </div>
+    );
+  },
+}));
+vi.mock('@/components/email/mail-list-menus', () => ({
+  MailFolderMenu: ({ onEmptyFolder }: { onEmptyFolder?: () => void }) => (
+    <button onClick={() => onEmptyFolder?.()}>list header empty</button>
+  ),
+  MailFolderMenuItems: () => null,
+  MailListMenuEntries: () => null,
+  MailGroupByDateItem: () => null,
+}));
+vi.mock('@/i18n/catalog-ready', () => ({ isFullCatalogReady: () => true, waitForFullCatalog: async () => {} }));
 
 const { MailApp } = await import('../mail-app');
 
@@ -96,13 +123,13 @@ const box = (id: string, name: string, role?: string, extra: Partial<Mailbox> = 
   id, name, role: role as Mailbox['role'], sortOrder: 0, totalEmails: 1, unreadEmails: 0,
   totalThreads: 1, unreadThreads: 0, myRights: DEFAULT_MAILBOX_RIGHTS, isSubscribed: true, ...extra,
 });
-const foldersA = [box('inbox', 'Inbox', 'inbox'), box('sent', 'Sent', 'sent'), box('archive', 'Archive', 'archive'), box('trash', 'Trash', 'trash')];
-const foldersB = [box('inbox-b', 'Inbox', 'inbox'), box('team:inbox', 'Team', 'inbox', { isShared: true, accountId: 'team', originalId: 'inbox' })];
-const msg = (id: string): Email => ({
-  id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: { $seen: true },
+const foldersA = [box('inbox', 'Inbox', 'inbox'), box('sent', 'Sent', 'sent'), box('archive', 'Archive', 'archive'), box('trash', 'Trash', 'trash'), box('work', 'Work')];
+const foldersB = [box('inbox', 'Inbox', 'inbox'), box('inbox-b', 'Inbox', 'inbox'), box('sent-b', 'Sent', 'sent'), box('team:inbox', 'Team', 'inbox', { isShared: true, accountId: 'team', originalId: 'inbox' })];
+const msg = (id: string, mailboxId = 'inbox'): Email => ({
+  id, threadId: `t-${id}`, mailboxIds: { [mailboxId]: true }, keywords: { $seen: true },
   from: [{ name: 'Ann', email: 'ann@example.org' }], to: [{ email: 'a@example.org' }],
   subject: id, preview: 'Hi', receivedAt: '2026-11-01T10:00:00Z',
-  size: 10, hasAttachment: false, textBody: [], htmlBody: [], bodyValues: {},
+  size: 10, hasAttachment: false, textBody: [], htmlBody: [], bodyValues: { '1': { value: 'hello' } },
 }) as Email;
 
 let clientA: ClientDouble;
@@ -110,6 +137,10 @@ let clientB: ClientDouble;
 let fetchEmails: ReturnType<typeof vi.fn>;
 let searchEmails: ReturnType<typeof vi.fn>;
 let switchAccount: ReturnType<typeof vi.fn>;
+let markMailboxAsReadA: ReturnType<typeof vi.fn>;
+let markMailboxAsReadB: ReturnType<typeof vi.fn>;
+let markAllAsReadA: ReturnType<typeof vi.fn>;
+let markAllAsReadB: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
@@ -128,8 +159,21 @@ beforeEach(() => {
     afterClose?.();
   });
 
-  clientA = makeClientDouble({ getAccountId: () => 'acc-a', getUsername: () => 'a@example.org', getMailboxes: async () => foldersA });
-  clientB = makeClientDouble({ getAccountId: () => 'acc-b', getUsername: () => 'b@example.org', getMailboxes: async () => foldersB });
+  markMailboxAsReadA = vi.fn().mockResolvedValue(1);
+  markMailboxAsReadB = vi.fn().mockResolvedValue(1);
+  markAllAsReadA = vi.fn().mockResolvedValue(2);
+  markAllAsReadB = vi.fn().mockResolvedValue(2);
+  clientA = makeClientDouble({
+    getAccountId: () => 'acc-a', getUsername: () => 'a@example.org', getMailboxes: async () => foldersA,
+    getEmail: async (id: string) => msg(id),
+    markMailboxAsRead: markMailboxAsReadA, markAllAsRead: markAllAsReadA,
+    updateMailbox: vi.fn().mockResolvedValue(undefined),
+  });
+  clientB = makeClientDouble({
+    getAccountId: () => 'acc-b', getUsername: () => 'b@example.org', getMailboxes: async () => foldersB,
+    getEmail: async (id: string) => msg(id),
+    markMailboxAsRead: markMailboxAsReadB, markAllAsRead: markAllAsReadB,
+  });
   switchAccount = vi.fn(async (loginId: string) => {
     const nextClient = loginId === 'login-b' ? clientB : clientA;
     useAuthStore.setState({ activeAccountId: loginId, client: nextClient as never });
@@ -149,17 +193,22 @@ beforeEach(() => {
   });
   useSettingsStore.setState({
     enableUnifiedMailbox: true, unifiedCrossAccount: true, interfaceLayout: 'default', mailLayout: 'split',
-    replyUnderMessage: true, simpleMode: false, composeFullArea: false,
+    replyUnderMessage: true, simpleMode: false, composeFullArea: false, listHeader: true, clearSearchOnFolderChange: true,
   } as never);
   fetchEmails = vi.fn().mockResolvedValue(undefined);
   searchEmails = vi.fn().mockResolvedValue(undefined);
   useEmailStore.setState({
     ...useEmailStore.getInitialState(),
-    emails: [msg('m1')], selectedEmail: msg('m1'), selectedMailbox: 'inbox', selectedKeyword: null,
+    emails: [msg('m1'), msg('m2')], selectedEmail: msg('m1'), selectedMailbox: 'inbox', selectedKeyword: null,
     mailboxes: foldersA, viewingAccountId: null, accountMailboxes: { 'login-b': foldersB },
     isUnifiedView: false, unifiedRole: null, isScheduledView: false,
     searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '',
     fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails, searchEmails,
+    fetchAccountMailboxes: vi.fn().mockResolvedValue(undefined),
+    emptyMailbox: vi.fn(async () => {
+      useEmailStore.setState({ emails: [], selectedEmail: null });
+      return true;
+    }),
     advancedSearch: vi.fn().mockResolvedValue(undefined),
     fetchUnifiedEmails: vi.fn().mockResolvedValue(undefined),
     refreshUnifiedCounts: vi.fn().mockResolvedValue(undefined),
@@ -398,5 +447,193 @@ describe('leaving a folder closes non-floating composers', () => {
     await waitFor(() => expect(composer()).toBeNull());
     expect(document.querySelector('[data-reply-dock]')).toBeNull();
     expect(useEmailStore.getState().viewingAccountId).toBe('login-b');
+  });
+
+  it('marks the active login folder read from the sidebar without closing the composer or touching the viewed login', async () => {
+    useEmailStore.setState({ viewingAccountId: 'login-b', selectedMailbox: 'inbox', selectedEmail: msg('m1') });
+    render(<EmbeddedContext.Provider value><MailApp /></EmbeddedContext.Provider>);
+    await openReply();
+
+    await act(async () => {
+      await (sidebarProps.current!.onMarkFolderRead as (id: string) => Promise<void>)('inbox');
+    });
+
+    expect(markMailboxAsReadA).toHaveBeenCalledWith('inbox', undefined);
+    expect(markMailboxAsReadB).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().viewingAccountId).toBe('login-b');
+    expect(composer()).not.toBeNull();
+    expect(composerClose.request).not.toHaveBeenCalled();
+  });
+
+  it('honors the last click during a slow save across folders, messages, Back and duplicate clicks', async () => {
+    // Mirrors useComposerClose: single in-flight save, replacing pending follow-up on each request.
+    let saving = false;
+    let saveCount = 0;
+    let pending: { afterClose?: () => void; onAbort?: ComposerCloseOptions['onAbort'] } | null = null;
+    const finishSave = () => {
+      saving = false;
+      const done = pending;
+      pending = null;
+      composerClose.onClose?.();
+      done?.afterClose?.();
+    };
+    composerClose.request.mockImplementation((afterClose, opts) => {
+      if (pending) pending.onAbort?.('overtaken');
+      pending = { afterClose, onAbort: opts?.onAbort };
+      if (saving) return;
+      saving = true;
+      saveCount += 1;
+    });
+
+    render(<MailApp />);
+
+    // Folder A then Folder B -> lands in Archive with 1 save
+    await openReply();
+    fireEvent.click(screen.getByText('stub sent'));
+    fireEvent.click(screen.getByText('stub archive'));
+    await act(async () => { finishSave(); });
+    await waitFor(() => expect(useEmailStore.getState().selectedMailbox).toBe('archive'));
+    expect(saveCount).toBe(1);
+
+    // Folder A then Message M2 -> M2 does not open early and stays open once saved
+    act(() => useEmailStore.setState({ selectedMailbox: 'inbox', selectedEmail: msg('m1') }));
+    await openReply();
+    fireEvent.click(screen.getByText('stub sent'));
+    fireEvent.click(screen.getByText('open m2'));
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m1');
+    await act(async () => { finishSave(); });
+    await waitFor(() => expect(useEmailStore.getState().selectedEmail?.id).toBe('m2'));
+    expect(useEmailStore.getState().selectedMailbox).toBe('inbox');
+
+    // Message M2 then Folder Sent -> lands in Sent
+    act(() => useEmailStore.setState({ selectedMailbox: 'inbox', selectedEmail: msg('m1') }));
+    await openReply();
+    fireEvent.click(screen.getByText('open m2'));
+    fireEvent.click(screen.getByText('stub sent'));
+    await act(async () => { finishSave(); });
+    await waitFor(() => expect(useEmailStore.getState().selectedMailbox).toBe('sent'));
+
+    // Folder Sent then Back in Focused list -> returns to Inbox list
+    act(() => {
+      useSettingsStore.setState({ mailLayout: 'focus' } as never);
+      useEmailStore.setState({ selectedMailbox: 'inbox', selectedEmail: msg('m1') });
+    });
+    await openReply();
+    fireEvent.click(screen.getByText('stub sent'));
+    fireEvent.click(screen.getByText('stub back'));
+    await act(async () => { finishSave(); });
+    await waitFor(() => expect(composer()).toBeNull());
+    expect(useEmailStore.getState().selectedMailbox).toBe('inbox');
+
+    // Same folder clicked twice -> fetchEmails runs once
+    act(() => {
+      useSettingsStore.setState({ mailLayout: 'split' } as never);
+      useEmailStore.setState({ selectedMailbox: 'inbox', selectedEmail: msg('m1') });
+    });
+    await openReply();
+    fetchEmails.mockClear();
+    fireEvent.click(screen.getByText('stub sent'));
+    fireEvent.click(screen.getByText('stub sent'));
+    await act(async () => { finishSave(); });
+    await waitFor(() => expect(useEmailStore.getState().selectedMailbox).toBe('sent'));
+    expect(fetchEmails).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops stale folder and saved-search switches after a login change and reads live search state on folder change', async () => {
+    let finishSave!: () => void;
+    composerClose.request.mockImplementation((afterClose) => {
+      finishSave = () => { composerClose.onClose?.(); afterClose?.(); };
+    });
+    render(<MailApp />);
+
+    // Live searchQuery set during slow save is cleared when clearSearchOnFolderChange is on
+    await openReply();
+    fetchEmails.mockClear();
+    searchEmails.mockClear();
+    fireEvent.click(screen.getByText('stub sent'));
+    act(() => useEmailStore.setState({ searchQuery: 'invoice' }));
+    await act(async () => { finishSave(); });
+    await waitFor(() => expect(useEmailStore.getState().selectedMailbox).toBe('sent'));
+    expect(useEmailStore.getState().searchQuery).toBe('');
+    expect(fetchEmails).toHaveBeenCalledWith(clientA, 'sent');
+    expect(searchEmails).not.toHaveBeenCalled();
+
+    // Login switches during slow save -> stale openFolder does not select login-a's folder in login-b
+    act(() => useEmailStore.setState({ selectedMailbox: 'inbox', selectedEmail: msg('m1') }));
+    await openReply();
+    fireEvent.click(screen.getByText('stub sent'));
+    await act(async () => {
+      bumpStoreEpoch();
+      useAuthStore.setState({ activeAccountId: 'login-b', client: clientB as never });
+      useEmailStore.setState({ mailboxes: foldersB, selectedMailbox: 'inbox' });
+    });
+    await act(async () => { finishSave(); });
+    expect(useEmailStore.getState().selectedMailbox).toBe('inbox');
+
+    // Login switches during slow save -> stale openSavedSearch bails
+    act(() => {
+      bumpStoreEpoch();
+      useAuthStore.setState({ activeAccountId: 'login-a', client: clientA as never });
+      useEmailStore.setState({ mailboxes: foldersA, selectedMailbox: 'inbox', selectedEmail: msg('m1') });
+    });
+    await openReply();
+    searchEmails.mockClear();
+    const saved: SavedSearch = { id: 's1', name: 'Invoices', query: 'invoice', mailboxId: '', filters: { ...DEFAULT_SEARCH_FILTERS } };
+    act(() => { void (sidebarProps.current!.onOpenSavedSearch as (s: SavedSearch) => Promise<void>)(saved); });
+    await act(async () => {
+      bumpStoreEpoch();
+      useAuthStore.setState({ activeAccountId: 'login-b', client: clientB as never });
+      useEmailStore.setState({ mailboxes: foldersB, selectedMailbox: 'inbox' });
+    });
+    await act(async () => { finishSave(); });
+    expect(searchEmails).not.toHaveBeenCalled();
+  });
+
+  it('reports a dead deep link without closing an open composer', async () => {
+    render(<MailApp />);
+    await openReply();
+
+    await act(async () => {
+      openMailLink({ kind: 'folder', ref: 'junk' }, undefined, () => {});
+    });
+
+    expect(composerClose.request).not.toHaveBeenCalled();
+    expect(composer()).not.toBeNull();
+    expect(useEmailStore.getState().selectedMailbox).toBe('inbox');
+    expect(useToastStore.getState().toasts.some((t) => t.type === 'error')).toBe(true);
+  });
+
+  it('closes the composer when emptying from the list header or deleting the open custom folder', async () => {
+    // List header Empty Trash
+    useEmailStore.setState({ selectedMailbox: 'trash', emails: [msg('m1', 'trash')], selectedEmail: msg('m1', 'trash') });
+    render(<MailApp />);
+    await openReply();
+    expect(document.querySelector('[data-reply-dock]')).not.toBeNull();
+
+    fireEvent.click(screen.getAllByText('list header empty')[0]);
+    const emptyBtn = await screen.findByRole('button', { name: /empty_folder_delete/i });
+    await act(async () => { fireEvent.click(emptyBtn); });
+    await waitFor(() => expect(composer()).toBeNull());
+    expect(document.querySelector('[data-reply-dock]')).toBeNull();
+
+    // Deleting the open custom folder closes the composer after confirmation
+    act(() => {
+      useSettingsStore.setState({ mailLayout: 'focus' } as never);
+      useEmailStore.setState({ selectedMailbox: 'work', emails: [msg('m1', 'work')], selectedEmail: msg('m1', 'work') });
+    });
+    await openReply();
+
+    let delDone!: Promise<void>;
+    act(() => {
+      delDone = (sidebarProps.current!.onDeleteFolder as (id: string) => Promise<void>)('work');
+    });
+    const confirmDel = await screen.findByRole('button', { name: /empty_folder_move/i });
+    await act(async () => {
+      fireEvent.click(confirmDel);
+      await delDone;
+    });
+    await waitFor(() => expect(composer()).toBeNull());
+    expect(useEmailStore.getState().selectedMailbox).toBe('inbox');
+    expect(listPane()).not.toHaveAttribute('inert');
   });
 });

@@ -22,6 +22,10 @@ import { assertRemovable, assertSameTree, destroyFolders, FolderReceivedMail, Fo
 import type { EmailStore } from '@/stores/email/types';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { MailAsk } from '@/components/email/mail-ask';
+import type { ComposerCloseOutcome } from '@/components/email/email-composer';
+
+const runDirectly = (proceed: () => void | Promise<void>): Promise<ComposerCloseOutcome> =>
+  Promise.resolve(proceed()).then(() => 'closed');
 
 export function isPlainFolder(state: EmailStore) {
   return !state.selectedKeyword && !state.isUnifiedView && !state.searchQuery.trim() && isFilterEmpty(state.searchFilters);
@@ -39,7 +43,10 @@ function needsPermanentDelete(folder: Mailbox, trash: Mailbox | undefined, folde
 }
 
 /** One question and one Undo for the folder row, Settings, Delete and a drop on Trash. */
-export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
+export function useDeleteFolder(
+  ask: Pick<MailAsk, 'confirm'>,
+  beforeLeaveList: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome> = runDirectly,
+) {
   const store = useEmailStoreApi();
   const t = useTranslations();
   const locale = useLocale();
@@ -131,6 +138,18 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
         variant: 'destructive',
       });
       if (!confirmed || epoch !== currentStoreEpoch() || !connected()) return false;
+      const beforeDelete = store.getState();
+      const viewingNow = beforeDelete.viewingAccountId ?? useAuthStore.getState().activeAccountId;
+      const affectsOpenFolder = login === viewingNow && isPlainFolder(beforeDelete)
+        && tree.some(m => storeId(m.id) === beforeDelete.selectedMailbox);
+      const openMsg = beforeDelete.selectedEmail;
+      const affectsOpenEmail = !!openMsg && (openMsg.sourceClientAccountId ?? viewingNow) === login
+        && (openMsg.sourceAccountId ?? source.getAccountId()) === (owner ?? source.getAccountId())
+        && tree.some(m => openMsg.mailboxIds[m.id]);
+      if (affectsOpenFolder || affectsOpenEmail) {
+        const outcome = await beforeLeaveList(() => {});
+        if (outcome !== 'closed' || epoch !== currentStoreEpoch() || !connected()) return false;
+      }
       failure = 'mailbox_context_menu.toast_error_delete';
       if (emailHooks.onBeforeMailboxDelete.size && !await emailHooks.onBeforeMailboxDelete.intercept({ mailboxId: folder.id, name })) return false;
 
@@ -223,7 +242,10 @@ export function useDeleteFolder(ask: Pick<MailAsk, 'confirm'>) {
           await refresh();
           const now = store.getState();
           if (returnTo && inboxId && (now.viewingAccountId ?? useAuthStore.getState().activeAccountId) === login
-            && now.selectedMailbox === inboxId && isPlainFolder(now)) open(returnTo);
+            && now.selectedMailbox === inboxId && isPlainFolder(now)) {
+            const targetId = returnTo;
+            void beforeLeaveList(() => open(targetId));
+          }
         }
       };
       const onClick = () => { void restore(); };

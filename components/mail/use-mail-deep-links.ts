@@ -8,6 +8,8 @@ import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store
 import { severalLogins } from "@/lib/sole-login";
 import { toast } from "@/stores/toast-store";
 import { useAuthStore } from "@/stores/auth-store";
+import { currentStoreEpoch } from "@/lib/store-epoch";
+import type { ComposerCloseOutcome } from "@/components/email/email-composer";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { requestTabReply } from "@/lib/pwa-notify/tab-reply";
@@ -43,8 +45,8 @@ export interface MailDeepLinksInput {
   t: ReturnType<typeof useTranslations>;
   /** Declared further down the page; called once it has rendered, each as that render's. */
   later: {
-    beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<void>;
-    closeComposerThen?: (proceed: () => void | Promise<void>) => Promise<void>;
+    beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome>;
+    closeComposerThen?: (proceed: () => void | Promise<void>) => Promise<ComposerCloseOutcome>;
     handleLinkedFolderSelect: (mailboxId: string, activeClient?: IJMAPClient) => Promise<void>;
     loadMvConversation: (ref: Email, fallback: IJMAPClient, source?: EmailBlobContext | undefined) => Promise<Email[] | null>;
     showListOnPhone: () => void;
@@ -134,13 +136,48 @@ export function useMailDeepLinks({
       toast.error(t('account_routing.link_names_no_account'));
       return;
     }
-    // Live deep links close any non-floating composer (and save its draft in
-    // its own login) before switching accounts or folders.
+    // Live deep links validate what is already known before closing a composer,
+    // so a link to an unavailable login or missing folder says so without
+    // disturbing an open draft.
+    const switchesAccount = !!linkAccountId && linkAccountId !== useAuthStore.getState().activeAccountId;
     const gate = !opts?.onLoad && !opensTab
       ? (link.kind === 'folder' ? beforeLeaveList : closeComposerThen)
       : undefined;
     if (gate) {
-      await gate(() => applyDeepLinkAfterComposer(link, linkAccountId, opensTab, opts));
+      if (switchesAccount) {
+        const startedOn = useAuthStore.getState().activeAccountId;
+        const startedIn = captureOpenFolder(emailStore.getState);
+        const startedWith = emailStore.getState().selectedEmail?.id ?? null;
+        if (!(await waitForConnectedAccount(linkAccountId))) {
+          toast.error(t('deep_link.account_unavailable'));
+          return;
+        }
+        if (!mailAppMountedRef.current
+          || useAuthStore.getState().activeAccountId !== startedOn
+          || !startedIn.ownsLoading()
+          || (emailStore.getState().selectedEmail?.id ?? null) !== (startedIn.stillOpen() ? startedWith : null)) return;
+      }
+      if (link.kind === 'folder') {
+        const liveState = emailStore.getState();
+        const targetClient = switchesAccount
+          ? useAuthStore.getState().getClientForAccount(linkAccountId)
+          : useAuthStore.getState().client;
+        const targetFolders = switchesAccount
+          ? [...(liveState.accountMailboxes[linkAccountId] ?? []), ...(liveState.accountSharedMailboxes[linkAccountId] ?? [])]
+          : liveState.mailboxes;
+        if (targetClient && targetFolders.length > 0) {
+          const ownerId = link.ownerAccountId === targetClient.getAccountId() ? undefined : link.ownerAccountId;
+          if (!resolveFolderRef(link.ref, targetFolders, ownerId)) {
+            toast.error(t('deep_link.folder_not_found'));
+            return;
+          }
+        }
+      }
+      const epoch = currentStoreEpoch();
+      await gate(async () => {
+        if (currentStoreEpoch() !== epoch) return;
+        await applyDeepLinkAfterComposer(link, linkAccountId, opensTab, opts);
+      });
       return;
     }
     await applyDeepLinkAfterComposer(link, linkAccountId, opensTab, opts);

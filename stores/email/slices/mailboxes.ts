@@ -982,8 +982,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       return true;
     },
 
-    markAllMailboxesAsRead: async (client) => {
-      return markReadInView(client, () => markReadAskingPlugins(resolveActionClient(get, client), {}, undefined, actionClient => actionClient.markAllAsRead()));
+    markAllMailboxesAsRead: async (client, change) => {
+      const viewing = loginOfChange(get, change);
+      return markReadInView(client, () => markReadAskingPlugins(resolveActionClient(get, client, viewing), {}, undefined, actionClient => actionClient.markAllAsRead()), undefined, change);
     },
 
     markMailboxAsRead: async (client, mailboxId, change) => markReadInView(client, async () => {

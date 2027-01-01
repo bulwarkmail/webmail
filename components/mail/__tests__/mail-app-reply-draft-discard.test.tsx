@@ -35,6 +35,7 @@ const server = vi.hoisted(() => ({
   composer: null as null | ComposerProps,
   /** The composer saves before it closes: the test says when it is done (onClose). */
   savesFirst: false,
+  afterClose: null as null | (() => void),
 }));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
@@ -46,7 +47,7 @@ vi.mock('@/components/email/email-composer', () => ({
     React.useLayoutEffect(() => {
       const ref = props.requestCloseRef;
       if (!ref || !server.savesFirst) return;
-      ref.current = () => {};
+      ref.current = (afterClose?: () => void) => { server.afterClose = afterClose ?? null; };
       return () => { ref.current = null; };
     });
     return (
@@ -137,6 +138,7 @@ beforeEach(() => {
   server.drafts = [];
   server.composer = null;
   server.savesFirst = false;
+  server.afterClose = null;
   deleteEmail.mockClear();
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -305,6 +307,13 @@ describe('the draft row on coming back to the message', () => {
   const readsOfThread = () => getThread.mock.calls.filter(([id]) => id === 't1').length;
   const saved = (id: string) => { server.drafts = [{ ...DRAFT, id }]; };
 
+  const finishClose = () => {
+    const after = server.afterClose;
+    server.afterClose = null;
+    server.composer!.onClose();
+    after?.();
+  };
+
   it('is there with what was written on, and Reply opens that draft', async () => {
     server.savesFirst = true;
     saved('d1');
@@ -314,10 +323,12 @@ describe('the draft row on coming back to the message', () => {
     fireEvent.click(await screen.findByTestId('reply-draft-edit'));
     await waitFor(() => expect(composerDraft()).toBe('d1'));
 
-    // The save is over only once the other message is open, and replaces the draft.
-    await go('m2');
+    // Switching messages waits for the composer to save and close first, replacing the draft.
+    fireEvent.click(screen.getByText('row m2'));
     saved('d2');
-    act(() => server.composer!.onClose());
+    act(() => finishClose());
+    await waitFor(() => expect(subjectOpen()).toBe('m2'));
+    await settle();
     await go('m1');
     expect(row()).not.toBeNull();
     // And again: once read, nothing is asked twice.
@@ -335,13 +346,14 @@ describe('the draft row on coming back to the message', () => {
     await go('m1');
     fireEvent.click(screen.getByText('stub reply'));
     await screen.findByTestId('stub-composer');
-    await go('m2');
     let arrive: () => void = () => {};
     getEmail.mockImplementationOnce(() => new Promise((resolve) => { arrive = () => resolve({ ...(MESSAGE as object) }); }));
+    // Click m2 then m1 while the save is still in flight; m1 replaces m2 and opens once saved.
+    fireEvent.click(screen.getByText('row m2'));
     fireEvent.click(screen.getByText('row m1'));
     await settle();
     saved('d1');
-    act(() => server.composer!.onClose());
+    act(() => finishClose());
     await act(async () => arrive());
     await waitFor(() => expect(subjectOpen()).toBe('m1'));
     expect(await screen.findByTestId('reply-draft-edit')).toBeTruthy();
@@ -389,11 +401,13 @@ describe('the draft row on coming back to the message', () => {
     server.savesFirst = true;
     fireEvent.click(screen.getByText('stub reply'));
     await screen.findByTestId('stub-composer');
-    await go('m2');
+    fireEvent.click(screen.getByText('row m2'));
     saved('d1');
     // The message can open in the same millisecond.
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
-    act(() => server.composer!.onClose());
+    act(() => finishClose());
+    await waitFor(() => expect(subjectOpen()).toBe('m2'));
+    await settle();
     await go('m1');
     clock.mockRestore();
     expect(readsOfThread()).toBe(before + 1);
