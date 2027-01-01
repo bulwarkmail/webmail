@@ -48,20 +48,24 @@ function withoutOwnedElsewhere(calendars: Calendar[], serverOf: (calendar: Calen
   });
 }
 
-// Ids of the calendars withoutOwnedElsewhere left out of the last load of
-// several logins. Their events and tasks are the kept calendar's as another
-// login sees them, so they stay out of the stores too: the grid hides them
-// with the calendar, but tasks, reminders and search read every item.
+// Ids and metadata of the calendars withoutOwnedElsewhere left out of the last
+// load of several logins. Their events and tasks are the kept calendar's as
+// another login sees them, so they stay out of the stores too: the grid hides
+// them with the calendar, but tasks, reminders and search read every item.
 let duplicateCalendarIds = new Set<string>();
-const duplicateCalendarListeners = new Set<() => void>();
-
-export function onDuplicateCalendarIdsChanged(listener: () => void): () => void {
-  duplicateCalendarListeners.add(listener);
-  return () => { duplicateCalendarListeners.delete(listener); };
-}
+let duplicateCalendarsById = new Map<string, Calendar>();
 
 export function isDuplicateCalendarId(calendarId: string): boolean {
   return duplicateCalendarIds.has(calendarId);
+}
+
+export function getDuplicateCalendar(calendarId: string): Calendar | undefined {
+  return duplicateCalendarsById.get(calendarId);
+}
+
+export function clearDuplicateCalendars(): void {
+  duplicateCalendarIds = new Set();
+  duplicateCalendarsById = new Map();
 }
 
 export function withoutDuplicateCalendarEvents<T extends { calendarIds?: Record<string, boolean> }>(items: T[]): T[] {
@@ -140,6 +144,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         const knownKinds = get().taskCalendarKinds;
         const owner = Object.keys(knownKinds).length > 0 ? subscriptionOwner(client) : '';
         const taskCalendarKinds = owner ? prunedTaskKinds(knownKinds, [owner], listed, () => owner) : knownKinds;
+        clearDuplicateCalendars();
         const calendars = sortCalendars(withTaskKinds(listed, taskCalendarKinds, () => owner));
         set({
           calendars,
@@ -192,8 +197,14 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         const all = [...results.flat(), ...notLoadedAgain(get().calendars, unloadedPrefixes)];
         const fetched = withoutOwnedElsewhere(all, (c) => servers.get(c.localAccountId ?? '') ?? '');
         const keptIds = new Set(fetched.map((c) => c.id));
-        duplicateCalendarIds = new Set(all.filter((c) => !keptIds.has(c.id)).map((c) => c.id));
-        for (const listener of duplicateCalendarListeners) listener();
+        const dropped = all.filter((c) => !keptIds.has(c.id));
+        duplicateCalendarIds = new Set(dropped.map((c) => c.id));
+        duplicateCalendarsById = new Map(dropped.map((c) => [c.id, c]));
+        if (duplicateCalendarIds.size > 0) {
+          void import('@/stores/task-store').then(({ reloadTasksIfUsingDuplicateCalendars }) => {
+            reloadTasksIfUsingDuplicateCalendars();
+          });
+        }
         const shownEvents = get().events;
         const events = withoutDuplicateCalendarEvents(shownEvents);
         const taskCalendarKinds = hasKinds ? prunedTaskKinds(knownKinds, listedOwners.filter(Boolean), fetched, ownerOf) : knownKinds;

@@ -25,7 +25,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import type { CalendarViewMode, TaskCalendarKind, ICalSubscription, CalendarAccountClient, CalendarStore } from '@/stores/calendar/types';
 import { bindCalendarStore } from '@/stores/calendar/store-handle';
 import { withEventsShown, withSyncedVisibility, migrateLocalVisibility, createVisibilitySlice } from '@/stores/calendar/slices/visibility';
-import { createCalendarListSlice } from '@/stores/calendar/slices/calendar-list';
+import { clearDuplicateCalendars, createCalendarListSlice } from '@/stores/calendar/slices/calendar-list';
 import { cancelEventLoads, createEventRangeSlice } from '@/stores/calendar/slices/event-range';
 import { createCalendarsSlice } from '@/stores/calendar/slices/calendars';
 import { createEventsSlice } from '@/stores/calendar/slices/events';
@@ -124,6 +124,7 @@ export const useCalendarStore = create<CalendarStore>()(
 
       clearState: () => {
         cancelEventLoads();
+        clearDuplicateCalendars();
         // Preserve iCal subscriptions across the account-switch teardown.
         // They're now scoped per-account via sub.accountId - wiping them
         // here would lose them from localStorage on every switch.
@@ -292,6 +293,7 @@ export function forgetLoginCalendars(localAccountId: string): void {
   const ofLogin = (item: { localAccountId?: string }) => item.localAccountId === localAccountId;
   const state = useCalendarStore.getState();
   if (!state.calendars.some(ofLogin) && !state.events.some(ofLogin) && !state.accountClients?.some(ofLogin)) return;
+  clearDuplicateCalendars();
   useCalendarStore.setState((s) => {
     const goneCalendars = new Set(s.calendars.filter(ofLogin).map((calendar) => calendar.id));
     const goneEvents = new Set(s.events.filter(ofLogin).map((event) => event.id));

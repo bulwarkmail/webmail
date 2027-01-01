@@ -21,6 +21,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useTaskStore } from '@/stores/task-store';
+import { clearDuplicateCalendars, getDuplicateCalendar } from '@/stores/calendar/slices/calendar-list';
 import { setClientLookup } from '@/stores/client-registry';
 
 const writeAll = {
@@ -103,6 +104,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  clearDuplicateCalendars();
   setClientLookup(() => undefined);
   useAccountStore.setState({ accounts: [], activeAccountId: null });
   useTaskStore.setState({ tasks: [], accountClients: null } as never);
@@ -608,20 +610,48 @@ describe('two logins with identical JMAP account ids never mix', () => {
     useTaskStore.getState().setAccountClients(accounts);
     useCalendarStore.getState().setAccountClients(accounts, 'login-carol');
 
-    // 1. Before calendars are ever loaded, tasks are already deduplicated by (server, accountId, calendarId, taskId).
+    // 1. Before calendars are ever loaded, tasks are already deduplicated by (server, accountId, calendarId, taskId, uid).
     await useTaskStore.getState().fetchTasks(clientCarol);
-    expect(useTaskStore.getState().tasks).toHaveLength(1);
+    expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-carol::a:t1']);
 
-    // 2. When calendars load, Bob's writable copy wins over Carol's read-only copy, and Bob's task copy is kept.
+    // 2. When calendars later arrive and Bob wins the shared calendar, tasks automatically reload once and switch to Bob's writable copy.
     await useCalendarStore.getState().fetchAllAccountsCalendars(accounts, 'login-carol');
     expect(useCalendarStore.getState().calendars.map((c) => c.id)).toEqual(['login-bob::a:b']);
-    await useTaskStore.getState().fetchTasks(clientCarol);
-    expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-bob::a:t1']);
+    await vi.waitFor(() => {
+      expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-bob::a:t1']);
+    });
+    expect(getDuplicateCalendar('login-carol::a:b')).toMatchObject({ name: 'Alice', myRights: readOnly });
 
-    // 3. A lone task from a duplicate calendar (e.g. while the winning login was offline) is never dropped before replacement arrives.
-    useTaskStore.setState({ tasks: [{ ...sharedTask, id: 'login-carol::a:t1', localAccountId: 'login-carol', calendarIds: { 'login-carol::a:b': true } }] });
-    await useCalendarStore.getState().fetchAllAccountsCalendars(accounts, 'login-carol');
+    // 3. If Bob's task fetch returns nothing (or fails) while Carol still saw a task, Carol's task is never dropped and its dropped calendar metadata stays available.
+    (clientBob.getCalendarTasks as ReturnType<typeof vi.fn>).mockResolvedValueOnce([]);
+    await useTaskStore.getState().fetchTasks(clientCarol);
     expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-carol::a:t1']);
+    expect(getDuplicateCalendar('login-carol::a:b')).toMatchObject({ name: 'Alice', myRights: readOnly });
+  });
+
+  it('never collapses tasks without a server URL or with different uids on a shared proxy URL', async () => {
+    const taskA = makeTask('a:t1', 'a:b', { originalId: 't1', uid: 'uid-alpha', accountId: 'a', isShared: true, title: 'Alpha' });
+    const taskB = makeTask('a:t1', 'a:b', { originalId: 't1', uid: 'uid-beta', accountId: 'a', isShared: true, title: 'Beta' });
+
+    // Case A: empty server URL must never collapse even matching uids.
+    const emptyA = { getServerUrl: () => '', getCalendarsAccountId: () => 'e', getCalendarTasks: vi.fn(async () => [taskA]) } as unknown as IJMAPClient;
+    const emptyB = { getServerUrl: () => '', getCalendarsAccountId: () => 'd', getCalendarTasks: vi.fn(async () => [taskA]) } as unknown as IJMAPClient;
+    useTaskStore.getState().setAccountClients([
+      { localAccountId: 'login-a', client: emptyA },
+      { localAccountId: 'login-b', client: emptyB },
+    ]);
+    await useTaskStore.getState().fetchTasks(emptyA);
+    expect(useTaskStore.getState().tasks).toHaveLength(2);
+
+    // Case B: shared proxy URL with matching accountId/calendarId/id but different uids must stay separate.
+    const proxyA = { getServerUrl: () => 'https://proxy.example.org/jmap', getCalendarsAccountId: () => 'e', getCalendarTasks: vi.fn(async () => [taskA]) } as unknown as IJMAPClient;
+    const proxyB = { getServerUrl: () => 'https://proxy.example.org/jmap', getCalendarsAccountId: () => 'd', getCalendarTasks: vi.fn(async () => [taskB]) } as unknown as IJMAPClient;
+    useTaskStore.getState().setAccountClients([
+      { localAccountId: 'login-a', client: proxyA },
+      { localAccountId: 'login-b', client: proxyB },
+    ]);
+    await useTaskStore.getState().fetchTasks(proxyA);
+    expect(useTaskStore.getState().tasks.map((t) => t.title)).toEqual(['Alpha', 'Beta']);
   });
 });
 
