@@ -144,6 +144,7 @@ describe('isAllowedSettingValue', () => {
 
   it('refuses the values the plan rules out', () => {
     refuse('deleteAction', 'permanent');
+    refuse('emptyFolderAction', 'permanent');
     refuse('readReceiptResponse', 'always');
     refuse('confirmDelete', false);
     refuse('confirmBulkDelete', false);

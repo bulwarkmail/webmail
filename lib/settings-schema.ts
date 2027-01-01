@@ -254,6 +254,9 @@ const ENTRIES: SettingSchemaEntry[] = [
   // No "permanent": it makes every later delete final.
   choice('deleteAction', 'message_list', `${EB}delete_action.label`,
     opts(`${EB}delete_action.`, ['trash', 'trash-and-read'], { 'trash-and-read': 'trash_and_read' })),
+  // No "permanent": it makes every later empty-folder action final.
+  choice('emptyFolderAction', 'message_list', `${EB}empty_folder_action.label`,
+    opts(`${EB}empty_folder_action.`, ['default', 'trash'])),
   choice('archiveMode', 'message_list', `${EB}archive_mode.label`, opts(`${EB}archive_mode.`, ['single', 'year', 'month']),
     { gate: 'archiveActionEnabled' }),
   // Delete safety nets: a plugin may turn them on, never off.
