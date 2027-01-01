@@ -23,7 +23,8 @@ import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
-import { disambiguateCalendarLabel } from "@/lib/calendar-targets";
+import { defaultTaskList, disambiguateCalendarLabel } from "@/lib/calendar-targets";
+export { defaultTaskList };
 import { parseTaskDue } from "@/lib/task-due-parser";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -113,17 +114,6 @@ interface TaskListViewProps extends TaskMenuActions {
 
 // A subtask's row starts further in, one step per level, up to four.
 const DEPTH_INDENT = ["ps-4", "ps-10", "ps-16", "ps-[5.5rem]", "ps-28"];
-
-/**
- * Where a new task goes: the first task-only list, else the default calendar,
- * else the first own one. The active login's own calendars come first, then
- * any other login's own; a shared list is never picked by itself.
- */
-export function defaultTaskList(calendars: Calendar[], activeAccountId?: string | null): Calendar | undefined {
-  const pick = (list: Calendar[]) => list.find((c) => c.isTasksOnly) ?? list.find((c) => c.isDefault) ?? list[0];
-  const ownActive = (c: Calendar) => !c.isShared && (!c.localAccountId || (!!activeAccountId && c.localAccountId === activeAccountId));
-  return pick(calendars.filter(ownActive)) ?? pick(calendars.filter((c) => !c.isShared));
-}
 
 /**
  * The task lists the tasks view shows in the sidebar: own task-only lists,

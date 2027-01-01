@@ -152,6 +152,17 @@ export function taskTargets(
 }
 
 /**
+ * Where a new task goes: the first task-only list, else the default calendar,
+ * else the first own one. The active login's own calendars come first, then
+ * any other login's own; a shared list is never picked by itself.
+ */
+export function defaultTaskList(calendars: Calendar[], activeAccountId?: string | null): Calendar | undefined {
+  const pick = (list: Calendar[]) => list.find((c) => c.isTasksOnly) ?? list.find((c) => c.isDefault) ?? list[0];
+  const ownActive = (c: Calendar) => !c.isShared && (!c.localAccountId || (!!activeAccountId && c.localAccountId === activeAccountId));
+  return pick(calendars.filter(ownActive)) ?? pick(calendars.filter((c) => !c.isShared));
+}
+
+/**
  * Groups task lists for a chooser: the user's own logins first (active login
  * first, under each account address), then each shared account under its own
  * address or name. Flat when one login is signed in and no shared list is shown.

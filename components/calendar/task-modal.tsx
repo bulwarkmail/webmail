@@ -33,7 +33,7 @@ import { taskToView } from "@/lib/plugin-projection";
 import { generateUUID } from "@/lib/uuid";
 import { useWritableTaskLists } from "./use-writable-task-lists";
 import { useTaskStore } from "@/stores/task-store";
-import { defaultTaskList } from "@/components/calendar/task-list-view";
+import { defaultTaskList } from "@/lib/calendar-targets";
 import { SeriesScopeField, useScopeSeen, useSeriesSaveLabel } from "@/components/calendar/series-scope";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { isRecurringTask } from "@/lib/calendar-task-scope";
